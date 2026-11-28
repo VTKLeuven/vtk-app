@@ -9,6 +9,7 @@ import { Empty } from '../../components/ui';
 import { songById, type SongBlock, type SongLine } from '../../liederboek';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../../theme/tokens';
 import { t } from '../../i18n';
+import { WEBVIEW_DECELERATION } from '../../webView';
 
 /**
  * Eén lied uit het liederboek: de paginanummers, wie het schreef, de tekst per
@@ -143,7 +144,7 @@ function Video({ id, title }: { id: string; title: string }) {
           allowsFullscreenVideo
           mediaPlaybackRequiresUserAction
           scrollEnabled={false}
-          decelerationRate="normal"
+          decelerationRate={WEBVIEW_DECELERATION}
           style={styles.web}
         />
       </View>
