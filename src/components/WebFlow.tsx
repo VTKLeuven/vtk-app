@@ -8,6 +8,7 @@ import { WebView, type WebViewNavigation } from 'react-native-webview';
 import { COLORS, FONTS, SPACING } from '../theme/tokens';
 import { HeadButton, useStatusBar } from './PageHead';
 import { t } from '../i18n';
+import { WEBVIEW_DECELERATION } from '../webView';
 
 const IN_WEBVIEW_SCHEMES = new Set(['http:', 'https:', 'about:', 'data:', 'blob:']);
 
@@ -169,9 +170,8 @@ export function WebFlow({
       </View>
 
       <WebView
-        // Zonder dit krijgt de WebView op iOS een vertraging van 0 mee en stopt
-        // scrollen meteen, alsof het vastklikt.
-        decelerationRate="normal"
+        // Vloeiend afremmen; een getal, want 'normal' laat Android omvallen.
+        decelerationRate={WEBVIEW_DECELERATION}
         source={{ uri: url }}
         originWhitelist={['*']}
         // Houdt `target="_blank"` en `window.open()` in deze WebView zodat
