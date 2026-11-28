@@ -19,7 +19,7 @@ const AnimatedRect = Animated.createAnimatedComponent(Rect);
 /**
  * Zoom-driven level of detail. Drawing 211 company names at fit-scale produces
  * illegible mush, so labels are revealed as the user zooms in:
- *   0 — shape only, 1 — stand number, 2 — stand number + company name.
+ *   0: shape only, 1: stand number, 2: stand number + company name.
  */
 export type BoothLod = 0 | 1 | 2;
 
@@ -102,7 +102,7 @@ export const BoothNode: React.FC<BoothNodeProps> = memo(
     const baseFill = (isHighlighted && highlightColor && hasCompany) ? highlightColor : COLORS.floorplan.boothDefaultFill;
     const baseStroke = (isHighlighted && highlightColor && hasCompany) ? highlightColor : COLORS.floorplan.boothDefaultStroke;
 
-    // Unassigned stands read as inert grey furniture — that alone removes a lot
+    // Unassigned stands read as inert grey furniture; that alone removes a lot
     // of visual noise from a 211-stand map.
     const fillColor = isActive
       ? COLORS.accent
@@ -136,7 +136,7 @@ export const BoothNode: React.FC<BoothNodeProps> = memo(
 
       return (
         <AnimatedG animatedProps={groupProps} onPress={handlePress}>
-          {/* Search ping — an expanding ring, drawn under the stand itself. */}
+          {/* Search ping: an expanding ring, drawn under the stand itself. */}
           {isFlickering && (
             <AnimatedRect
               x={x - 6}

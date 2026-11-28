@@ -99,7 +99,7 @@ export function WeekHero({
             source={require('../../assets/vtk-logo.png')}
             style={styles.logo}
             contentFit="contain"
-            tintColor={COLORS.headTitle}
+            tintColor={COLORS.brandCardTitle}
             accessibilityLabel="VTK"
           />
           <Text style={styles.greeting} numberOfLines={1}>
@@ -240,7 +240,7 @@ function EventCard({
         </View>
         {event.ticketSlug ? (
           <View style={styles.ticket}>
-            <Ticket color={COLORS.onYellow} size={20} />
+            <Ticket color={COLORS.strong} size={20} />
           </View>
         ) : null}
       </View>
@@ -275,15 +275,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: SIDE,
     paddingBottom: SIDE + 2,
     gap: SPACING.lg,
-    backgroundColor: COLORS.head,
+    backgroundColor: COLORS.brandCard,
     borderBottomLeftRadius: 32,
     borderBottomRightRadius: 32,
   },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.sm },
   brand: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
   logo: { width: 52, height: 30 },
-  greeting: { flexShrink: 1, fontFamily: FONTS.bold, fontSize: 19, letterSpacing: -0.3, color: COLORS.strong },
-  title: { fontFamily: FONTS.bold, fontSize: 34, lineHeight: 38, letterSpacing: -1.3, color: COLORS.headTitle },
+  greeting: { flexShrink: 1, fontFamily: FONTS.bold, fontSize: 19, letterSpacing: -0.3, color: COLORS.onBrandCard },
+  title: { fontFamily: FONTS.bold, fontSize: 34, lineHeight: 38, letterSpacing: -1.3, color: COLORS.brandCardTitle },
 
   strip: { flexDirection: 'row', gap: 6 },
   day: {
@@ -298,26 +298,28 @@ const styles = StyleSheet.create({
     borderColor: COLORS.line2,
   },
   dayBusy: { backgroundColor: COLORS.wash },
-  dayActive: { backgroundColor: COLORS.selected, borderColor: COLORS.selected },
+  dayActive: { backgroundColor: COLORS.brandDayOn, borderColor: COLORS.brandDayOn },
   pressed: { opacity: 0.7 },
-  dayName: { fontFamily: FONTS.bold, fontSize: 9, letterSpacing: 0.4, color: COLORS.strong },
-  dayNameActive: { color: COLORS.onSelectedAccent },
+  // 11 pt: het minimum van iOS. Tot eind november 2026 stond hier 9.
+  dayName: { fontFamily: FONTS.bold, fontSize: 11, letterSpacing: 0.4, color: COLORS.onBrandCard },
+  dayNameActive: { color: COLORS.onBrandDayOn },
   dayNumber: {
     fontFamily: FONTS.bold,
     fontSize: 16,
     lineHeight: 19,
-    color: COLORS.strong,
+    color: COLORS.onBrandCard,
     fontVariant: ['tabular-nums'],
   },
-  dayNumberActive: { color: COLORS.onSelected },
-  dayQuiet: { opacity: 0.55 },
+  dayNumberActive: { color: COLORS.onBrandDayOn },
+  // Een kleur en geen doorzichtigheid: navy op 70% haalt 5,53:1 op het geel.
+  dayQuiet: { color: COLORS.brandQuiet },
   dots: { flexDirection: 'row', gap: 2, height: 4 },
-  dot: { width: 4, height: 4, borderRadius: 2, backgroundColor: COLORS.strong },
-  dotActive: { backgroundColor: COLORS.onSelectedAccent },
+  dot: { width: 4, height: 4, borderRadius: 2, backgroundColor: COLORS.onBrandCard },
+  dotActive: { backgroundColor: COLORS.onBrandDayOn },
 
   dayHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: -6 },
-  dayTitle: { fontFamily: FONTS.bold, fontSize: 15, color: COLORS.strong },
-  dayCount: { fontFamily: FONTS.semibold, fontSize: 13, color: COLORS.strong },
+  dayTitle: { fontFamily: FONTS.bold, fontSize: 15, color: COLORS.onBrandCard },
+  dayCount: { fontFamily: FONTS.semibold, fontSize: 13, color: COLORS.onBrandCard },
 
   empty: {
     paddingVertical: SPACING.xl,
@@ -328,7 +330,7 @@ const styles = StyleSheet.create({
     borderColor: COLORS.line2,
     alignItems: 'center',
   },
-  emptyText: { fontFamily: FONTS.medium, fontSize: 14, color: COLORS.strong },
+  emptyText: { fontFamily: FONTS.medium, fontSize: 14, color: COLORS.onBrandCard },
 
   // Tot tegen de rand van het scherm, zodat de volgende kaart eronder uit piept.
   pager: { marginHorizontal: -SIDE },
@@ -351,7 +353,7 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: RADIUS.pill,
-    backgroundColor: COLORS.yellow,
+    backgroundColor: COLORS.wash,
     alignItems: 'center',
     justifyContent: 'center',
   },

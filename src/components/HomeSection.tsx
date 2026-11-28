@@ -3,16 +3,14 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { COLORS, FONTS, SPACING } from '../theme/tokens';
 
 /**
- * De schaduw van een witte kaart op Home: zacht en laag, zodat de kaart van het
- * papier loskomt zonder een rand. Enkel voor Home; elders blijven het registers.
+ * Was de zachte schaduw onder elke witte kaart. **In Glas (eind november 2026)
+ * heeft de inhoud geen schaduw meer**: een witte cel op papier is genoeg, en
+ * diepte komt enkel van het glas dat erboven zweeft. Dit blijft even leeg staan
+ * tot elk scherm het niet meer gebruikt.
+ *
+ * @deprecated Gebruik geen schaduw in de inhoud.
  */
-export const CARD_SHADOW = {
-  shadowColor: COLORS.navy,
-  shadowOpacity: 0.1,
-  shadowRadius: 14,
-  shadowOffset: { width: 0, height: 8 },
-  elevation: 2,
-} as const;
+export const CARD_SHADOW = {} as const;
 
 /**
  * Een deel van Home met zijn kop: een korte titel in navy ("Voor jou", "Ook

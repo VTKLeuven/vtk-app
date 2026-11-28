@@ -1,3 +1,4 @@
+import { ArrowUpRight, ChevronRight } from 'lucide-react-native';
 import { Children, isValidElement } from 'react';
 import {
   ActivityIndicator,
@@ -9,16 +10,15 @@ import {
   type ViewStyle,
 } from 'react-native';
 
-import { IS_DARK } from '../theme/mode';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../theme/tokens';
 import { CARD_SHADOW } from './HomeSection';
 import { t } from '../i18n';
 
 /**
- * De bouwstenen die op elk scherm terugkomen, in de taal van de nieuwe Home
- * (voorstel F1, november 2026): witte kaarten met ronde hoeken en een zachte
- * schaduw op een papieren grond, een zwarte pil als primaire knop, en geel enkel
- * als accent.
+ * De bouwstenen die op elk scherm terugkomen, in de taal van Glas (eind november
+ * 2026): witte kaarten en gegroepeerde lijsten op papier, zonder schaduw; een
+ * navy pil als primaire knop; en geel enkel voor de ene prominente knop van een
+ * scherm (`variant="prominent"`).
  *
  * Geen gradiënten en geen kaart in een kaart.
  */
@@ -28,7 +28,7 @@ import { t } from '../i18n';
 export function Card({
   children,
   style,
-  /** Markeert een uitgelichte kaart met een gele rand. */
+  /** Markeert een uitgelichte kaart met een navy rand (tot Glas was die geel). */
   featured = false,
 }: {
   children: React.ReactNode;
@@ -111,14 +111,19 @@ export function Button({
 }: {
   label: string;
   onPress: () => void;
-  /** `accent` is de gele knop, voor de ene hoofdactie op een donker vlak. */
-  variant?: 'primary' | 'ghost' | 'accent';
+  /**
+   * - `primary`: navy met wit (in het donker wit met zwart).
+   * - `prominent`: geel, **hoogstens één per scherm**: de hoofdactie (Betalen,
+   *   Bestellen, Beginnen, Toon aan de deur). `accent` is de oude naam.
+   * - `ghost`: wit met een rand, voor een tweede keuze.
+   */
+  variant?: 'primary' | 'prominent' | 'ghost' | 'accent';
   disabled?: boolean;
   busy?: boolean;
   onDark?: boolean;
 }) {
   const inactive = disabled || busy;
-  const accent = variant === 'accent';
+  const accent = variant === 'accent' || variant === 'prominent';
   const primary = variant === 'primary' || accent;
 
   return (
@@ -143,7 +148,7 @@ export function Button({
     >
       {busy ? (
         <ActivityIndicator
-          color={accent || (primary && onDark && IS_DARK) ? COLORS.onYellow : primary && !onDark ? COLORS.paper : COLORS.ink}
+          color={accent ? COLORS.onBrand : primary && onDark ? COLORS.onYellow : primary ? COLORS.onSelected : COLORS.ink}
           size="small"
         />
       ) : (
@@ -243,8 +248,8 @@ export function StaleNotice({ onRetry }: { onRetry: () => void }) {
 
 /**
  * De kop van een deel van een scherm: een klein woord in kapitalen, gedempt, met
- * eventueel een link rechts ("Kalender"). Zoals de koppen op Home; tot november
- * 2026 was dit een titel met de gele lijn eronder, zoals een h2 op de site.
+ * eventueel een link rechts ("Kalender"), zoals de kop boven een gegroepeerde
+ * lijst op iOS. Tot november 2026 was dit een titel met de gele lijn eronder.
  */
 export function SectionHeading({
   children,
@@ -277,7 +282,7 @@ export function WeekHead({ name, range }: { name: string; range: string }) {
   );
 }
 
-/** Een link in een `MarginRegister`. */
+/** Een link in een `LinkList`. */
 export type RegisterLink = {
   label: string;
   hint?: string;
@@ -287,12 +292,15 @@ export type RegisterLink = {
 };
 
 /**
- * Het register in de marge van de site: een kleine kop in kapitalen, een haarlijn
- * links, gedempte links met lucht ertussen. Voor wat je opzoekt of wat elders
- * staat, niet voor de hoofdzaak van een scherm. Meer gebruikt het voor zijn
+ * Een gegroepeerde lijst van links: een kop in kapitalen erboven, en de links als
+ * rijen in één witte cel, met een chevron of (naar een andere site) een pijl.
+ * Voor wat je opzoekt of wat elders staat. Meer gebruikt het voor zijn
  * snelkoppelingen, Studies voor wat op cudi of Burgieclan zelf blijft.
+ *
+ * Tot Glas (eind november 2026) was dit het register in de marge van de site: een
+ * gele lijn links met gedempte links ernaast.
  */
-export function MarginRegister({
+export function LinkList({
   title,
   links,
   style,
@@ -303,30 +311,36 @@ export function MarginRegister({
 }) {
   return (
     <View style={[styles.register, style]}>
-      {title ? <Text style={styles.registerTitle}>{title}</Text> : null}
-      <View style={styles.registerLine}>
-        {links.map((link) => (
+      {title ? <SectionHeading>{title}</SectionHeading> : null}
+      <View style={styles.registerCell}>
+        {links.map((link, index) => (
           <Pressable
             key={link.label}
             accessibilityRole={link.external ? 'link' : 'button'}
             accessibilityLabel={link.external ? t(`${link.label}, opent een browser`, `${link.label}, opens a browser`) : link.label}
             onPress={link.onPress}
-            hitSlop={4}
-            style={({ pressed }) => [styles.registerRow, pressed && styles.registerPressed]}
+            style={({ pressed }) => [styles.registerRow, index > 0 && styles.cardListDivider, pressed && styles.registerPressed]}
           >
             <Text style={styles.registerLabel}>{link.label}</Text>
-            {link.hint || link.external ? (
+            {link.hint ? (
               <Text style={styles.registerHint} numberOfLines={1}>
-                {link.hint ?? ''}
-                {link.external ? ' ↗' : ''}
+                {link.hint}
               </Text>
             ) : null}
+            {link.external ? (
+              <ArrowUpRight color={COLORS.muted} size={18} strokeWidth={2} />
+            ) : (
+              <ChevronRight color={COLORS.muted} size={18} strokeWidth={2} />
+            )}
           </Pressable>
         ))}
       </View>
     </View>
   );
 }
+
+/** @deprecated De oude naam van `LinkList`. */
+export const MarginRegister = LinkList;
 
 /**
  * Een fout die blijft staan tot ze opgelost is, op de plek waar ze over gaat:
@@ -355,9 +369,10 @@ const styles = StyleSheet.create({
   },
   headingText: {
     flexShrink: 1,
-    fontFamily: FONTS.semibold,
-    fontSize: 11,
-    letterSpacing: 1.4,
+    fontFamily: FONTS.medium,
+    fontSize: 13,
+    lineHeight: 18,
+    letterSpacing: 0.4,
     color: COLORS.muted,
   },
   week: {
@@ -373,14 +388,14 @@ const styles = StyleSheet.create({
   weekRange: { ...TYPE.small, color: COLORS.muted },
   card: {
     backgroundColor: COLORS.surface,
-    borderRadius: 20,
+    borderRadius: RADIUS.card,
     padding: SPACING.lg,
     gap: SPACING.sm,
     ...CARD_SHADOW,
   },
-  cardFeatured: { borderWidth: 2, borderColor: COLORS.yellow },
-  cardList: { backgroundColor: COLORS.surface, borderRadius: 20, ...CARD_SHADOW },
-  cardListDivider: { borderTopWidth: 1, borderTopColor: COLORS.line },
+  cardFeatured: { borderWidth: 1.5, borderColor: COLORS.strong },
+  cardList: { backgroundColor: COLORS.surface, borderRadius: RADIUS.cell, ...CARD_SHADOW },
+  cardListDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: COLORS.line2 },
   cardPressed: { opacity: 0.85 },
 
   button: {
@@ -391,20 +406,20 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderWidth: 1,
   },
-  // In het donker is de primaire knop geel: een lichte knop op zwart riep te hard.
-  buttonPrimary: IS_DARK
-    ? { backgroundColor: COLORS.selected, borderColor: COLORS.selected }
-    : { backgroundColor: COLORS.ink, borderColor: COLORS.ink },
+  // Navy met wit; in het donker wit met zwart (Glas: niet langer geel).
+  buttonPrimary: { backgroundColor: COLORS.selected, borderColor: COLORS.selected },
   buttonPrimaryOnDark: { backgroundColor: COLORS.plate, borderColor: COLORS.plate },
-  buttonAccent: { backgroundColor: COLORS.yellow, borderColor: COLORS.yellow },
-  buttonLabelAccent: { color: COLORS.onYellow, fontFamily: FONTS.bold },
+  // De ene prominente knop van een scherm: de enige gele knop in de app.
+  buttonAccent: { backgroundColor: COLORS.brand, borderColor: COLORS.brand },
+  buttonLabelAccent: { color: COLORS.onBrand, fontFamily: FONTS.bold },
   buttonGhost: { backgroundColor: COLORS.surface, borderColor: COLORS.controlBorder },
   buttonGhostOnDark: { borderColor: 'rgba(255,255,255,0.28)' },
   buttonPressed: { opacity: 0.85 },
   buttonDisabled: { opacity: 0.45 },
-  buttonLabel: { ...TYPE.body, fontFamily: TYPE.cardTitle.fontFamily },
-  buttonLabelPrimary: { color: COLORS.paper },
-  buttonLabelOnDarkPrimary: { color: IS_DARK ? COLORS.onYellow : COLORS.ink },
+  buttonLabel: { ...TYPE.headline },
+  buttonLabelPrimary: { color: COLORS.onSelected },
+  // Op de witte plaat van een donkere band: navy, in licht en donker.
+  buttonLabelOnDarkPrimary: { color: COLORS.onYellow },
   buttonLabelGhost: { color: COLORS.ink },
   buttonLabelOnDarkGhost: { color: COLORS.onDark },
 
@@ -433,26 +448,18 @@ const styles = StyleSheet.create({
   sectionTitle: { ...TYPE.sectionTitle, color: COLORS.ink },
 
   register: { gap: SPACING.sm },
-  registerTitle: {
-    fontFamily: FONTS.bold,
-    fontSize: 11.5,
-    letterSpacing: 1.1,
-    textTransform: 'uppercase',
-    color: COLORS.ink,
-  },
-  // De lijn in de marge is geel: het accent van een register.
-  registerLine: { borderLeftWidth: 2, borderLeftColor: COLORS.yellow, paddingLeft: 14 },
+  registerCell: { backgroundColor: COLORS.surface, borderRadius: RADIUS.cell, overflow: 'hidden' },
   registerRow: {
     flexDirection: 'row',
-    alignItems: 'baseline',
-    justifyContent: 'space-between',
+    alignItems: 'center',
     gap: SPACING.sm,
-    minHeight: 36,
-    paddingVertical: 7,
+    minHeight: 48,
+    paddingVertical: SPACING.sm + 2,
+    paddingHorizontal: SPACING.lg,
   },
-  registerPressed: { opacity: 0.6 },
-  registerLabel: { ...TYPE.body, color: COLORS.body },
-  registerHint: { ...TYPE.small, fontSize: 12.5, color: COLORS.muted, flexShrink: 1 },
+  registerPressed: { backgroundColor: COLORS.wash },
+  registerLabel: { ...TYPE.bodyText, color: COLORS.ink, flex: 1 },
+  registerHint: { ...TYPE.subhead, color: COLORS.muted, flexShrink: 1, textAlign: 'right' },
 
   inlineError: {
     backgroundColor: COLORS.dangerBg,

@@ -10,7 +10,7 @@ import { IS_DARK } from '../theme/mode';
 import { COLORS, FONTS, RADIUS, SPACING } from '../theme/tokens';
 import type { AppImageCrop } from '../api/contract';
 import { CroppedPhoto } from './CroppedPhoto';
-import { CARD_SHADOW } from './HomeSection';
+import { GlassButton } from './glass/GlassButton';
 import { t } from '../i18n';
 
 export type HeadTab<T extends string> = {
@@ -102,15 +102,7 @@ export function PageHead<T extends string = string>({
       <View style={[styles.head, styles.headInline, { paddingTop: insets.top + SPACING.xs }]}>
         <View style={styles.inlineRow}>
           {showBack ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={backLabel}
-              onPress={() => router.back()}
-              hitSlop={8}
-              style={({ pressed }) => [styles.back, styles.backInline, pressed && styles.pressed]}
-            >
-              <ChevronLeft color={COLORS.yellow} size={21} strokeWidth={2.4} />
-            </Pressable>
+            <GlassButton icon={ChevronLeft} accessibilityLabel={backLabel} onPress={() => router.back()} />
           ) : null}
           <View style={styles.inlineText}>
             {kicker && !inline ? <Text style={styles.kicker}>{kicker}</Text> : null}
@@ -170,20 +162,14 @@ export function PageHead<T extends string = string>({
       ]}
     >
       {showBack ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={backLabel}
-          onPress={() => router.back()}
-          hitSlop={8}
-          style={({ pressed }) => [
-            styles.back,
-            backLabel !== t('Terug', 'Back') && styles.backWithLabel,
-            pressed && styles.pressed,
-          ]}
-        >
-          <ChevronLeft color={COLORS.yellow} size={21} strokeWidth={2.4} />
-          {backLabel !== t('Terug', 'Back') ? <Text style={styles.backLabel}>{backLabel}</Text> : null}
-        </Pressable>
+        <View style={styles.backRow}>
+          <GlassButton
+            icon={ChevronLeft}
+            accessibilityLabel={backLabel}
+            label={backLabel !== t('Terug', 'Back') ? backLabel : undefined}
+            onPress={() => router.back()}
+          />
+        </View>
       ) : compact ? null : (
         <View style={styles.noBack} />
       )}
@@ -299,15 +285,9 @@ export function PhotoHead({
         {/* Een foto uit de app zelf staat er meteen; enkel een foto van het net vloeit in. */}
         <CroppedPhoto source={image} crop={crop} kind="hero" />
         {showBack ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={backLabel}
-            onPress={() => router.back()}
-            hitSlop={8}
-            style={({ pressed }) => [photo.back, { top: insets.top + SPACING.sm }, pressed && styles.pressed]}
-          >
-            <ChevronLeft color={COLORS.yellow} size={21} strokeWidth={2.4} />
-          </Pressable>
+          <View style={[photo.back, { top: insets.top + SPACING.sm }]}>
+            <GlassButton icon={ChevronLeft} accessibilityLabel={backLabel} onPress={() => router.back()} />
+          </View>
         ) : null}
       </View>
       <View style={photo.sheet}>
@@ -345,18 +325,11 @@ export function HeadButton({
   /** Voor een knop die aan of uit staat, zoals een ster. */
   selected?: boolean;
 }) {
+  // Glas: een ronde glazen knop. Dit blijft tot elk scherm `GlassButton` gebruikt.
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel}
-      accessibilityState={{ disabled, selected }}
-      disabled={disabled}
-      onPress={onPress}
-      hitSlop={4}
-      style={({ pressed }) => [styles.headButton, pressed && styles.pressed, disabled && styles.disabled]}
-    >
+    <GlassButton accessibilityLabel={accessibilityLabel} onPress={onPress} disabled={disabled} selected={selected}>
       {children}
-    </Pressable>
+    </GlassButton>
   );
 }
 
@@ -467,29 +440,12 @@ const styles = StyleSheet.create({
   badgeActive: { backgroundColor: COLORS.onSelectedAccent },
   badgeText: { fontFamily: FONTS.bold, fontSize: 12, color: COLORS.onSelectedAccent },
   badgeTextActive: { color: COLORS.selected },
-  headButton: {
-    width: 44,
-    height: 44,
-    borderRadius: RADIUS.pill,
-    backgroundColor: COLORS.raised,
-    alignItems: 'center',
-    justifyContent: 'center',
-    ...CARD_SHADOW,
-  },
+  backRow: { alignSelf: 'flex-start', marginBottom: SPACING.md },
 });
 
 const photo = StyleSheet.create({
   frame: { backgroundColor: COLORS.band, overflow: 'hidden' },
-  back: {
-    position: 'absolute',
-    left: SPACING.lg,
-    width: 44,
-    height: 44,
-    borderRadius: RADIUS.pill,
-    backgroundColor: 'rgba(255,255,255,0.92)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  back: { position: 'absolute', left: SPACING.lg },
   sheet: {
     marginTop: -30,
     paddingTop: SPACING.xl - 2,

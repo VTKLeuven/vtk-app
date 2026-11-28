@@ -28,6 +28,16 @@ import { IS_DARK } from './mode';
  * - `raised`: wat boven een kaart of een waas uitsteekt (een witte ronde knop in
  *   de kop, het gekozen segment); in het licht wit, in het donker een tint lichter.
  * - `plate`: wit dat wit blijft, achter een QR-code en de logo's van de diensten.
+ *
+ * En de rollen van Glas (eind november 2026). Geel heeft daar twee plaatsen en
+ * geen andere: de merkkaart op Home en de ene prominente knop van een scherm.
+ * - `brand`, `onBrand`: de prominente knop (`Button variant="prominent"`).
+ * - `brandCard`, `brandCardTitle`, `onBrandCard`, `brandDayOn`, `onBrandDayOn`,
+ *   `brandQuiet`: de merkkaart "Deze week bij VTK". In het donker valt het gele
+ *   vlak weg en draagt de gele titel de kaart, met de gekozen dag in het geel.
+ * - `glassFill`, `glassEdge`, `glassSolid`: het glas waar er geen Liquid Glass is
+ *   (Android, iOS voor 26): een bijna dekkende vulling met een haarlijn, en
+ *   helemaal dekkend wanneer "Verminder transparantie" aanstaat.
  */
 const LIGHT = {
   /** Tekst en donkere vlakken. */
@@ -76,13 +86,28 @@ const LIGHT = {
   onYellow: '#0E1A36',
   selected: '#0E1A36',
   onSelected: '#EFF2F8',
-  onSelectedAccent: '#FFD23F',
+  // Glas: wit op navy, niet langer geel op navy.
+  onSelectedAccent: '#EFF2F8',
   band: '#0E1A36',
   wash: 'rgba(14, 26, 54, 0.08)',
-  head: '#FFD23F',
+  // Glas: elke kop staat op papier. Het geel zit enkel nog in de merkkaart.
+  head: '#EFF2F8',
   headTitle: '#0E1A36',
   raised: '#FFFFFF',
   plate: '#FFFFFF',
+
+  // Glas (eind november 2026); zie de rollen in de uitleg bovenaan.
+  brand: '#FFD23F',
+  onBrand: '#0E1A36',
+  brandCard: '#FFD23F',
+  brandCardTitle: '#0E1A36',
+  onBrandCard: '#0E1A36',
+  brandDayOn: '#0E1A36',
+  onBrandDayOn: '#EFF2F8',
+  brandQuiet: 'rgba(14, 26, 54, 0.70)',
+  glassFill: 'rgba(239, 242, 248, 0.92)',
+  glassEdge: 'rgba(14, 26, 54, 0.10)',
+  glassSolid: '#EFF2F8',
 };
 
 /** Het donkere thema: richting D ("OLED zwart") uit de ontwerpronde van november 2026. */
@@ -91,8 +116,9 @@ const DARK: typeof LIGHT = {
   // Wat nog navy heet, is een vlak; tekst in navy heet `strong`.
   navy: '#1C1C1F',
   paper: '#000000',
-  paper2: '#1C1C1F',
-  surface: '#121214',
+  // Glas: cellen zijn #1C1C1F, dus een inzet in een cel een tint lichter.
+  paper2: '#2C2C31',
+  surface: '#1C1C1F',
   line: 'rgba(255, 255, 255, 0.10)',
   line2: 'rgba(255, 255, 255, 0.16)',
   controlBorder: 'rgba(255, 255, 255, 0.45)',
@@ -114,15 +140,28 @@ const DARK: typeof LIGHT = {
 
   strong: '#F5F5F7',
   onYellow: '#0E1A36',
-  selected: '#FFD23F',
+  // Glas: gekozen is wit met zwart, niet langer geel (enkel de dag op de merkkaart).
+  selected: '#F5F5F7',
   onSelected: '#000000',
   onSelectedAccent: '#000000',
   band: '#1C1C1F',
   wash: 'rgba(255, 255, 255, 0.10)',
   head: '#000000',
-  headTitle: '#FFD23F',
+  headTitle: '#F5F5F7',
   raised: '#2C2C31',
   plate: '#FFFFFF',
+
+  brand: '#FFD23F',
+  onBrand: '#000000',
+  brandCard: '#1C1C1F',
+  brandCardTitle: '#FFD23F',
+  onBrandCard: '#F5F5F7',
+  brandDayOn: '#FFD23F',
+  onBrandDayOn: '#000000',
+  brandQuiet: '#9A9AA2',
+  glassFill: 'rgba(28, 28, 31, 0.92)',
+  glassEdge: 'rgba(255, 255, 255, 0.10)',
+  glassSolid: '#1C1C1F',
 };
 
 export const COLORS = IS_DARK ? DARK : LIGHT;
@@ -261,11 +300,16 @@ export const SPACING = {
   xxl: 32,
 } as const;
 
-/** Kaarten en panelen zijn zacht afgerond, 16 tot 22; kleine knoppen pill. */
+/**
+ * Kaarten en panelen zijn zacht afgerond; kleine knoppen pill. In Glas is een
+ * cel van een gegroepeerde lijst 18 en een losse kaart 22.
+ */
 export const RADIUS = {
   sm: 10,
   md: 16,
   lg: 22,
+  cell: 18,
+  card: 22,
   pill: 999,
 } as const;
 
@@ -293,6 +337,26 @@ export const TYPE = {
   small: { fontFamily: FONTS.regular, fontSize: 13, lineHeight: 18 },
   /** Bovenschriftje in kapitalen, zoals `.vtk-page-kicker`. */
   kicker: { fontFamily: FONTS.semibold, fontSize: 11, letterSpacing: 1.2 },
+
+  // De tekststijlen van Glas: die van iOS (Large, de standaardgrootte), in Inter.
+  // Elk scherm gaat naar deze sleutels; de bovenstaande verdwijnen daarna.
+  /** De titel van een tabscherm. */
+  largeTitle: { fontFamily: FONTS.bold, fontSize: 34, lineHeight: 41, letterSpacing: -0.7 },
+  /** De titel van een doorklikscherm. */
+  title1: { fontFamily: FONTS.bold, fontSize: 28, lineHeight: 34, letterSpacing: -0.6 },
+  title2: { fontFamily: FONTS.bold, fontSize: 22, lineHeight: 28, letterSpacing: -0.4 },
+  /** De kop van een deel van een scherm. */
+  title3: { fontFamily: FONTS.semibold, fontSize: 20, lineHeight: 25, letterSpacing: -0.3 },
+  /** De titel van een rij of kaart, en de kleine titel in de glazen balk. */
+  headline: { fontFamily: FONTS.semibold, fontSize: 17, lineHeight: 22, letterSpacing: -0.2 },
+  bodyText: { fontFamily: FONTS.regular, fontSize: 17, lineHeight: 22, letterSpacing: -0.2 },
+  callout: { fontFamily: FONTS.regular, fontSize: 16, lineHeight: 21, letterSpacing: -0.15 },
+  /** De tweede regel van een rij. */
+  subhead: { fontFamily: FONTS.regular, fontSize: 15, lineHeight: 20, letterSpacing: -0.1 },
+  footnote: { fontFamily: FONTS.regular, fontSize: 13, lineHeight: 18 },
+  caption: { fontFamily: FONTS.regular, fontSize: 12, lineHeight: 16 },
+  /** Het kleinste dat er staat: nooit kleiner dan 11 pt. */
+  caption2: { fontFamily: FONTS.medium, fontSize: 11, lineHeight: 13 },
 } as const;
 
 /**

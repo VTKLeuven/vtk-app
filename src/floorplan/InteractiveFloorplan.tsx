@@ -164,7 +164,7 @@ export const InteractiveFloorplan: React.FC<InteractiveFloorplanProps> = ({
         </Animated.View>
       </GestureDetector>
 
-      {/* Zoom hint — shown only while the map is at rest, so it never nags. */}
+      {/* Zoom hint, shown only while the map is at rest, so it never nags. */}
       {!isZoomed && (
         <Animated.View
           entering={FadeIn.delay(600).duration(400)}
@@ -176,7 +176,7 @@ export const InteractiveFloorplan: React.FC<InteractiveFloorplanProps> = ({
         </Animated.View>
       )}
 
-      {/* Map key. Three colours, three meanings — no guessing. */}
+      {/* Map key. Three colours, three meanings, no guessing. */}
       <View style={styles.legend} pointerEvents="none">
         <LegendDot color={COLORS.floorplan.boothDefaultFill} label={t('Bedrijf', 'Company')} />
         <LegendDot color={COLORS.floorplan.boothEmptyFill} label={t('Vrij', 'Free')} />

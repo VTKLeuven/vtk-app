@@ -4,6 +4,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { COLORS, FONTS, RADIUS, SPACING } from '../theme/tokens';
+import { GlassButton } from './glass/GlassButton';
 import { t } from '../i18n';
 
 const SIDE = SPACING.xl - 4;
@@ -86,9 +87,7 @@ export function YellowHead<T extends string>({
         <>
           <View style={styles.inlineRow}>
             {showBack ? (
-              <YellowHeadButton label={t('Terug', 'Back')} onPress={() => router.back()}>
-                <ChevronLeft color={COLORS.yellow} size={21} strokeWidth={2.4} />
-              </YellowHeadButton>
+              <GlassButton icon={ChevronLeft} accessibilityLabel={t('Terug', 'Back')} onPress={() => router.back()} />
             ) : null}
             <View style={styles.inlineText}>
               <Text
@@ -135,7 +134,10 @@ export function YellowHead<T extends string>({
   );
 }
 
-/** De ronde navy knop rechts in de gele kop, met het icoon in het geel. */
+/**
+ * Was de ronde navy knop rechts in de gele kop. In Glas een ronde glazen knop;
+ * dit blijft tot elk scherm `GlassButton` gebruikt.
+ */
 export function YellowHeadButton({
   label,
   onPress,
@@ -146,15 +148,9 @@ export function YellowHeadButton({
   children: React.ReactNode;
 }) {
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      onPress={onPress}
-      hitSlop={6}
-      style={({ pressed }) => [styles.bell, pressed && styles.pressed]}
-    >
+    <GlassButton accessibilityLabel={label} onPress={onPress}>
       {children}
-    </Pressable>
+    </GlassButton>
   );
 }
 
