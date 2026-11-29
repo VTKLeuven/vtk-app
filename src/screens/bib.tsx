@@ -1,5 +1,5 @@
 import * as WebBrowser from 'expo-web-browser';
-import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ExternalLink, Star } from 'lucide-react-native';
+import { Armchair, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Star } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import {
   Pressable,
@@ -60,8 +60,8 @@ export default function BibScreen() {
       {resource.stale ? <StaleNotice onRetry={() => void resource.refresh()} /> : null}
       <Text style={styles.intro}>
         {t(
-          'Hoeveel mensen er nu binnen zijn, volgens KU Leuven Bibliotheken. Tik op een bib voor de openingsuren; met de ster zet je ze op Home.',
-          'How many people are inside right now, according to KU Leuven Libraries. Tap a library for its opening hours; the star puts it on Home.',
+          'Hoeveel mensen er nu binnen zijn, volgens KU Leuven Bibliotheken. Tik op een bib voor de openingsuren, op de stoel om een plaats te reserveren in KURT, en met de ster zet je ze op Home.',
+          'How many people are inside right now, according to KU Leuven Libraries. Tap a library for its opening hours, the chair to book a seat in KURT, and the star puts it on Home.',
         )}
       </Text>
       <CardList inset={0}>
@@ -104,18 +104,17 @@ function Row({ library, favorite, hideOccupancy }: { library: AppLibrary; favori
             <Text style={[styles.status, library.openNow && !library.unavailable && styles.open]}>{status}</Text>
             {hideOccupancy ? null : <OccupancyBar library={library} />}
           </Pressable>
-          {/* Rechtstreeks naar KURT, zonder eerst open te klappen. */}
-          <Pressable
-            accessibilityRole="link"
-            accessibilityLabel={t(`Een plaats reserveren in ${library.shortName}, in KURT`, `Book a seat in ${library.shortName}, in KURT`)}
-            hitSlop={6}
-            onPress={() => void WebBrowser.openBrowserAsync(library.kurtUrl)}
-            style={({ pressed }) => [styles.kurt, pressed && styles.kurtPressed]}
-          >
-            <Text style={styles.kurtLabel}>{t('Reserveer een plaats in KURT', 'Book a seat in KURT')}</Text>
-            <ExternalLink color={COLORS.strong} size={13} />
-          </Pressable>
         </View>
+        {/* Rechtstreeks naar KURT, zonder eerst open te klappen. */}
+        <Pressable
+          accessibilityRole="link"
+          accessibilityLabel={t(`Een plaats reserveren in ${library.shortName}, in KURT`, `Book a seat in ${library.shortName}, in KURT`)}
+          hitSlop={6}
+          onPress={() => void WebBrowser.openBrowserAsync(library.kurtUrl)}
+          style={({ pressed }) => [styles.kurt, pressed && styles.kurtPressed]}
+        >
+          <Armchair color={COLORS.strong} size={18} />
+        </Pressable>
         <Pressable
           accessibilityRole="button"
           accessibilityState={{ selected: favorite }}
@@ -293,27 +292,23 @@ const styles = StyleSheet.create({
   intro: { ...TYPE.small, color: COLORS.muted },
   row: { flexDirection: 'row', alignItems: 'center' },
   left: { flex: 1 },
-  main: { paddingTop: 14, paddingBottom: SPACING.sm, paddingLeft: SPACING.lg, paddingRight: SPACING.sm, gap: 6 },
+  main: { paddingVertical: 14, paddingLeft: SPACING.lg, paddingRight: SPACING.sm, gap: 6 },
+  // Een ronde knop naar KURT, links van de ster.
   kurt: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'flex-start',
-    gap: 5,
-    marginLeft: SPACING.lg,
-    marginBottom: 14,
-    paddingVertical: 6,
-    paddingHorizontal: 12,
+    width: 40,
+    height: 40,
     borderRadius: RADIUS.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
     backgroundColor: COLORS.wash,
   },
   kurtPressed: { opacity: 0.6 },
-  kurtLabel: { fontFamily: FONTS.semibold, fontSize: 12.5, color: COLORS.strong },
   pressed: { backgroundColor: COLORS.paper2 },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs },
   name: { ...TYPE.cardTitle, fontSize: 15, lineHeight: 20, color: COLORS.ink, flexShrink: 1 },
   status: { fontFamily: FONTS.medium, fontSize: 12.5, color: COLORS.muted },
   open: { fontFamily: FONTS.semibold, color: COLORS.okInk },
-  star: { paddingHorizontal: SPACING.lg, paddingVertical: SPACING.md, alignSelf: 'stretch', justifyContent: 'center' },
+  star: { paddingLeft: SPACING.sm, paddingRight: SPACING.lg, paddingVertical: SPACING.md, alignSelf: 'stretch', justifyContent: 'center' },
   starPressed: { opacity: 0.6 },
   details: {
     paddingHorizontal: SPACING.lg,

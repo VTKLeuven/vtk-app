@@ -1031,3 +1031,13 @@ Na een canvas met vier opties voor elk scherm:
 - **Shiften**: een opengeklapte shift is geen witte kaart meer die uit het
   register springt. Ze blijft in de lijst, en de uitleg staat eronder in een
   getint vlak (`COLORS.wash`) met afgeronde hoeken.
+- **Bibliotheken**: KURT is een ronde knop met een stoel, links van de ster,
+  in plaats van een regel tekst onder elke bib.
+- **Taal en thema wisselen werkt weer in Expo Go**: `Updates.reloadAsync` weigert
+  daar, en de terugval `DevSettings.reload` deed in een gepubliceerde update
+  niets. `src/restart.ts` valt nu terug op `reloadAppAsync` uit `expo`.
+- **Server instellen** staat onder je profiel enkel nog voor wie in het beheer
+  mag (`abilities.admin`), of voor wie al een andere server instelde.
+- **Planning**: "Per course" heet in het Engels "Course"; het paste niet.
+- De taken op Home (je broodje, je ticket, de deur, ...) komen van de site nu
+  in het Engels voor wie de app in het Engels heeft.

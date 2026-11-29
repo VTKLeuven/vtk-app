@@ -5,7 +5,7 @@ import { Bell, ChevronRight, Coins, Sandwich, TicketCheck, Wrench } from 'lucide
 import { useEffect, useState } from 'react';
 import { Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 
-import { baseUrl } from '../api/client';
+import { baseUrl, defaultBaseUrl } from '../api/client';
 import { fetchProfile } from '../api/endpoints';
 import { useResource } from '../api/useResource';
 import { signOut } from '../auth/session';
@@ -35,7 +35,10 @@ import { t } from '../i18n';
  */
 export default function ProfielScreen() {
   const router = useTabRouter();
-  const { viewer, gate, refresh, locale, setLocale } = useApp();
+  const { viewer, gate, refresh, locale, setLocale, bootstrap } = useApp();
+  // De serverinstelling is om te testen: enkel voor wie in het beheer mag, of
+  // voor wie al een andere server instelde (zodat die terug kan naar vtk.be).
+  const showServer = bootstrap?.abilities?.admin === true || baseUrl() !== defaultBaseUrl();
   const [signingOut, setSigningOut] = useState(false);
 
   const profile = useResource('profiel', () => fetchProfile(locale), locale);
@@ -61,7 +64,7 @@ export default function ProfielScreen() {
           <Settings
             locale={locale}
             setLocale={setLocale}
-            onOpenServer={() => router.push('/instellingen')}
+            onOpenServer={showServer ? () => router.push('/instellingen') : undefined}
           />
         </HeadScroll>
       </>
@@ -216,7 +219,7 @@ export default function ProfielScreen() {
         <Settings
           locale={locale}
           setLocale={setLocale}
-          onOpenServer={() => router.push('/instellingen')}
+          onOpenServer={showServer ? () => router.push('/instellingen') : undefined}
         />
 
         <Button
@@ -265,7 +268,8 @@ function Settings({
 }: {
   locale: 'nl' | 'en';
   setLocale: (locale: 'nl' | 'en') => void;
-  onOpenServer: () => void;
+  /** Ontbreekt voor wie de server niet hoort te zien. */
+  onOpenServer?: () => void;
 }) {
   return (
     <>
@@ -281,6 +285,7 @@ function Settings({
           onPress={() => setLocale(locale === 'nl' ? 'en' : 'nl')}
         />
       </Card>
+      {onOpenServer ? (
       <Card>
         <Text style={styles.title}>Server</Text>
         <Text style={styles.body}>
@@ -288,6 +293,7 @@ function Settings({
         </Text>
         <Button label={t('Server instellen', 'Set server')} variant="ghost" onPress={onOpenServer} />
       </Card>
+      ) : null}
     </>
   );
 }
