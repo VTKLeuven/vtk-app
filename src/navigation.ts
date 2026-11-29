@@ -57,6 +57,8 @@ export const TAB_ROUTES = {
     'bestellen',
     'peilingen',
     'alma',
+    // Alle bibliotheken met hun bezetting, vanaf de bibkaart onder "Voor jou".
+    'bib',
     // De openingsuren van de cursusdienst op Home openen de tijdsloten.
     'cudi-tijdsloten',
   ],

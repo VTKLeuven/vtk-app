@@ -25,10 +25,10 @@ import { COLORS, COURSE_COLORS, FONTS, PLANNING, RADIUS, SPACING, TYPE } from '.
 import { CARD_SHADOW } from '../HomeSection';
 import { Button } from '../ui';
 import { Sheet } from './PlanningSheets';
+import { useLibraries } from '../LibraryCard';
+import { KURT_URL, useFavoriteLibrary } from '../../library';
 import { IS_EN, t } from '../../i18n';
 
-/** De bibplaatsen van KU Leuven reserveer je in KURT. */
-export const KURT_URL = 'https://kurt3.ghum.kuleuven.be/';
 
 const WEEKDAYS = IS_EN ? ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] : ['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo'];
 const WEEKDAYS_LONG = IS_EN
@@ -51,7 +51,8 @@ const colourOf = (index: number) => COURSE_COLORS[index % COURSE_COLORS.length];
  *
  * De studietimer van Burgieclan staat hier niet: in de app is dat Samen blokken
  * (Studies), en een kaart verwijst ernaar. Een bibplaats reserveer je in KURT van
- * KU Leuven; dat is een andere site en opent dus in de browser.
+ * KU Leuven; dat is een andere site en opent dus in de browser, meteen bij je
+ * favoriete bib (`src/library.ts`).
  */
 export function BlokView({
   handle,
@@ -68,6 +69,9 @@ export function BlokView({
   const [selected, setSelected] = useState(view.today);
   const [month, setMonth] = useState(view.today.slice(0, 7));
   const [examSheet, setExamSheet] = useState<{ date: string; exam: AppPlanningExam | null } | null>(null);
+  // Je favoriete bib, zodat de kaart naar KURT meteen daar opent.
+  const favorite = useFavoriteLibrary();
+  const library = useLibraries().data?.libraries.find((item) => item.id === favorite) ?? null;
   const nextLabel = view.next ? (view.course(view.next.exam.subject)?.label ?? view.next.exam.subjectLabel) : '';
 
   const select = (date: string) => {
@@ -180,9 +184,13 @@ export function BlokView({
         <LinkCard
           icon={BookOpen}
           title={t('Een bibplaats nodig?', 'Need a library seat?')}
-          text={t('Reserveer een plaats in een bib van KU Leuven via KURT.', 'Book a seat in a KU Leuven library via KURT.')}
+          text={
+            library
+              ? t(`Reserveer een plaats in ${library.shortName} via KURT.`, `Book a seat in ${library.shortName} via KURT.`)
+              : t('Reserveer een plaats in een bib van KU Leuven via KURT.', 'Book a seat in a KU Leuven library via KURT.')
+          }
           external
-          onPress={() => void WebBrowser.openBrowserAsync(KURT_URL)}
+          onPress={() => void WebBrowser.openBrowserAsync(library?.kurtUrl ?? KURT_URL)}
         />
         <LinkCard
           icon={Timer}

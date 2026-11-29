@@ -17,7 +17,7 @@ import { UpcomingLessonsList, useUpcomingLessons } from '../components/planning/
 import { Prose } from '../components/Prose';
 import { RewardCoins } from '../components/RewardCoins';
 import { ServiceList } from '../components/ServiceList';
-import { KURT_URL } from '../components/planning/BlokView';
+import { LibraryCard } from '../components/LibraryCard';
 import { MagazineReader } from '../components/MagazineReader';
 import { LinkCard, TaskCard, THEOKOT_CARD_PHOTO } from '../components/TaskCard';
 import { Button, Card, ErrorState, Loading, StaleNotice } from '../components/ui';
@@ -51,7 +51,8 @@ const AHEAD_DAYS = 60;
  * - Theokot, cudi en 't ElixIr als drie witte tegels met hun logo (`ServiceList`);
  * - je lessen in één kaart (`UpcomingLessonsList`), voor wie een lessenrooster
  *   koppelde. **Daar staat enkel les**: broodjes en shiften horen onder "Voor jou";
- * - "Voor jou" als witte kaarten (`TaskCard`), en altijd een kaart naar KURT;
+ * - "Voor jou" als witte kaarten (`TaskCard`), en altijd je favoriete bib met
+ *   hoe vol ze nu zit (`LibraryCard`), die opent in KURT;
  * - de vier Alma's op campus Arenberg (`AlmaToday`);
  * - "Ook binnenkort": de evenementen vanaf morgen als schuiflijst. Wat de kop
  *   vandaag al toont, staat hier niet nog eens;
@@ -196,7 +197,7 @@ export default function HomeScreen() {
         />
 
         {/* Wat op jou wacht, tussen je lessen en de Alma's: na "wat heb ik nu"
-            komt "wat moet ik nog doen". Onderaan altijd KURT, voor een bibplaats. */}
+            komt "wat moet ik nog doen". Onderaan altijd je bib, voor een plaats in KURT. */}
         <HomeSection title={t('Voor jou', 'For you')}>
           <View style={styles.stack}>
             {today.tasks.map((task, index) => (
@@ -223,11 +224,8 @@ export default function HomeScreen() {
                 onPress={() => openMagazine(bakske)}
               />
             ) : null}
-            <LinkCard
-              title={t('Een bibplaats nodig?', 'Need a library seat?')}
-              detail={t('Reserveer een plaats in een bib van KU Leuven via KURT.', 'Book a seat in a KU Leuven library via KURT.')}
-              onPress={() => void WebBrowser.openBrowserAsync(KURT_URL)}
-            />
+            {/* Je favoriete bib en hoe vol ze nu zit; een tik opent ze in KURT. */}
+            <LibraryCard />
           </View>
         </HomeSection>
 

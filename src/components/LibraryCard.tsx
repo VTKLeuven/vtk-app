@@ -1,0 +1,162 @@
+import { useFocusEffect } from 'expo-router';
+import * as WebBrowser from 'expo-web-browser';
+import { BookOpen, ChevronRight, ExternalLink } from 'lucide-react-native';
+import { useCallback } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+
+import type { AppLibrary } from '../api/contract';
+import { fetchLibraries } from '../api/endpoints';
+import { useResource } from '../api/useResource';
+import { fillOf, KURT_URL, libraryStatusLine, occupancyLine, useFavoriteLibrary } from '../library';
+import { useTabRouter } from '../navigation';
+import { useApp } from '../state/app';
+import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../theme/tokens';
+import { CARD_SHADOW } from './HomeSection';
+import { LinkCard } from './TaskCard';
+import { t } from '../i18n';
+
+/**
+ * De bibliotheken, één keer per scherm opgehaald. Home en het scherm
+ * Bibliotheken delen dezelfde cache.
+ *
+ * Een bezetting van een uur geleden is erger dan geen: lukt de verversing niet
+ * (`stale`), dan geeft dit `null` en tekent de kaart enkel de link naar KURT.
+ * Bij terugkomen naar het scherm wordt ze stil opnieuw gevraagd.
+ */
+export function useLibraries() {
+  const { locale } = useApp();
+  const resource = useResource('bib', () => fetchLibraries(locale), locale);
+  const { reload } = resource;
+  useFocusEffect(
+    useCallback(() => {
+      void reload();
+    }, [reload]),
+  );
+  return resource;
+}
+
+/**
+ * De balk met hoe vol een bib zit. Navy zoals de balk op bib.kuleuven.be; boven
+ * 90 procent in het rood, want dan vind je er waarschijnlijk geen plaats meer.
+ */
+export function OccupancyBar({ library }: { library: AppLibrary }) {
+  const fill = fillOf(library);
+  if (fill === null) return null;
+  return (
+    <View style={styles.barRow}>
+      <View style={styles.track}>
+        <View
+          style={[
+            styles.fill,
+            { width: `${Math.max(fill * 100, 2)}%` },
+            fill >= 0.9 && styles.fillFull,
+          ]}
+        />
+      </View>
+      <Text style={styles.barText}>
+        {library.occupancy}/{library.capacity}
+      </Text>
+    </View>
+  );
+}
+
+/**
+ * De kaart onder "Voor jou" op Home: je favoriete bib, hoe vol ze nu zit, en
+ * een tik opent ze in KURT. Eronder de weg naar alle bibs, waar je met een ster
+ * een andere kiest.
+ *
+ * Zonder gegevens (de site antwoordt niet, of de verversing lukte niet) blijft
+ * dit de kaart van vroeger: "Een bibplaats nodig?" naar KURT.
+ */
+export function LibraryCard() {
+  const router = useTabRouter();
+  const favorite = useFavoriteLibrary();
+  const resource = useLibraries();
+  const known = resource.data?.libraries.find((item) => item.id === favorite) ?? null;
+  const library = resource.stale ? null : known;
+
+  if (!library || library.unavailable) {
+    return (
+      <LinkCard
+        title={t('Een bibplaats nodig?', 'Need a library seat?')}
+        detail={t('Reserveer een plaats in een bib van KU Leuven via KURT.', 'Book a seat in a KU Leuven library via KURT.')}
+        onPress={() => void WebBrowser.openBrowserAsync(known?.kurtUrl ?? KURT_URL)}
+      />
+    );
+  }
+
+  const status = libraryStatusLine(library);
+  const seats = occupancyLine(library);
+
+  return (
+    <View style={styles.card}>
+      <Pressable
+        accessibilityRole="link"
+        accessibilityLabel={[library.name, status, seats].filter(Boolean).join(', ')}
+        accessibilityHint={t('Reserveer een plaats in KURT', 'Book a seat in KURT')}
+        onPress={() => void WebBrowser.openBrowserAsync(library.kurtUrl)}
+        style={({ pressed }) => [styles.main, pressed && styles.pressed]}
+      >
+        <View style={styles.top}>
+          <View style={styles.icon}>
+            <BookOpen color={COLORS.ink} size={20} />
+          </View>
+          <View style={styles.text}>
+            <Text style={styles.title} numberOfLines={1}>
+              {library.name}
+            </Text>
+            <Text style={[styles.detail, library.openNow && styles.open]} numberOfLines={1}>
+              {status}
+            </Text>
+          </View>
+          <ExternalLink color={COLORS.muted} size={17} />
+        </View>
+        <OccupancyBar library={library} />
+        <Text style={styles.hint}>{t('Tik om een plaats te reserveren in KURT', 'Tap to book a seat in KURT')}</Text>
+      </Pressable>
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => router.push('/bib')}
+        style={({ pressed }) => [styles.footer, pressed && styles.pressed]}
+      >
+        <Text style={styles.footerText}>{t('Alle bibliotheken', 'All libraries')}</Text>
+        <ChevronRight color={COLORS.muted} size={16} />
+      </Pressable>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: { borderRadius: 20, backgroundColor: COLORS.surface, overflow: 'hidden', ...CARD_SHADOW },
+  main: { padding: SPACING.md, gap: SPACING.sm + 2 },
+  pressed: { backgroundColor: COLORS.paper2 },
+  top: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md + 2 },
+  icon: {
+    width: 48,
+    height: 48,
+    borderRadius: 14,
+    backgroundColor: COLORS.paper2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  text: { flex: 1, gap: 3 },
+  title: { fontFamily: FONTS.bold, fontSize: 16, lineHeight: 21, letterSpacing: -0.3, color: COLORS.ink },
+  detail: { ...TYPE.small, color: COLORS.muted },
+  open: { fontFamily: FONTS.semibold, color: COLORS.okInk },
+  hint: { ...TYPE.small, color: COLORS.muted },
+  barRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
+  track: { flex: 1, height: 10, borderRadius: RADIUS.pill, backgroundColor: COLORS.wash, overflow: 'hidden' },
+  fill: { height: '100%', borderRadius: RADIUS.pill, backgroundColor: COLORS.strong },
+  fillFull: { backgroundColor: COLORS.dangerLine },
+  barText: { fontFamily: FONTS.semibold, fontSize: 13, color: COLORS.body, fontVariant: ['tabular-nums'] },
+  footer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: SPACING.md,
+    paddingVertical: 12,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.line,
+  },
+  footerText: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.strong },
+});

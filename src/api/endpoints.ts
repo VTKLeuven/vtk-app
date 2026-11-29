@@ -1,5 +1,6 @@
 import { apiFetch, appApi } from './client';
 import type {
+  AppLibraries,
   AppAdminDashboard,
   AppAlma,
   AppAlbumDetail,
@@ -607,4 +608,9 @@ export function cudiCheckout(locale: AppLocale, orderId: string): Promise<{ chec
  */
 export function fetchAlma(locale: AppLocale, datum?: string, all = false): Promise<AppAlma> {
   return apiFetch<AppAlma>(appApi('/alma', { locale, datum, alle: all ? '1' : undefined }), { timeout: 15_000 });
+}
+
+/** De bibliotheken van KU Leuven: bezetting, open of niet, en de link naar KURT. */
+export function fetchLibraries(locale: AppLocale): Promise<AppLibraries> {
+  return apiFetch<AppLibraries>(appApi('/bib', { locale }), { timeout: 15_000 });
 }

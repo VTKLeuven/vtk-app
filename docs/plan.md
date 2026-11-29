@@ -993,3 +993,17 @@ Na een canvas met vier opties voor elk scherm:
 - Wat de server stuurt (evenementen, pagina's, menu's, openingsuren), kwam al in
   de gekozen taal via `?locale=`. De openingsuren van Alma en de cursusdienst
   lezen de Engelse woorden van de server nu ook, zoals `ServiceList` al deed.
+
+## Eind november 2026: de bezetting van de bibs
+
+- **Onder "Voor jou" staat je favoriete bib** in plaats van "Een bibplaats
+  nodig?": de naam, open of niet, en hoeveel plaatsen er nu bezet zijn als balk.
+  Een tik opent die bib rechtstreeks in KURT (`/locations/<nr>`), niet de
+  startpagina. Standaard de CBA.
+- **Bibliotheken** (`src/screens/bib.tsx`, vanaf de kaart): de tien bibs van
+  Leuven met hun bezetting; de ster maakt er je favoriet van. Enkel in de stack
+  van Home, want enkel Home opent het.
+- **De bron** is de JSON-API achter "Blokken in Leuven" van KU Leuven
+  Bibliotheken, dezelfde als de balk op bib.kuleuven.be/agora en wat Quivr toont.
+  De site leest ze (`/api/app/v1/bib`); zonder antwoord blijft de oude kaart.
+- De kaart naar KURT in Blok (Kalender) opent nu ook bij je favoriete bib.

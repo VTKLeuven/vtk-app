@@ -327,6 +327,14 @@ diezelfde vorm te hebben, met een terugval die werkt zonder.
   site, een half uur in de cache) en geeft ze door via `/api/app/v1/alma`. Wijzigt
   alma.be zijn opmaak, dan valt het menu weg tot `lib/alma/parse.ts` mee is; de
   app praat nooit zelf met alma.be.
+- `src/library.ts`, `src/components/LibraryCard.tsx`, `src/screens/bib.tsx` -
+  de bibliotheken van KU Leuven (eind november 2026). Onder "Voor jou" op Home
+  staat je favoriete bib (standaard de CBA) met hoe vol ze nu zit; een tik opent
+  ze rechtstreeks in KURT, "Alle bibliotheken" toont de tien en daar kies je met
+  de ster een andere. De favoriet staat op het toestel. De cijfers zijn de teller
+  aan de deur van KU Leuven Bibliotheken; vtk.be leest ze (`lib/bib/` op de site,
+  een minuut in de cache) en geeft ze door via `/api/app/v1/bib`. Een bezetting
+  die niet vernieuwd raakte, toont de app niet.
 - `src/api/useResource.ts` - het patroon van elk scherm dat gegevens ophaalt:
   cache tonen, ophalen, en het zeggen wanneer die verversing niet lukte.
 - `src/format.ts` - datums, uren en geld, altijd in `Europe/Brussels`.
