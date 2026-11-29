@@ -1,13 +1,13 @@
 """Maakt de screenshots voor de Play Store uit die voor de App Store.
 
 Google weigert een beeld waarvan de lange zijde meer dan twee keer de korte is,
-en een iPhone-screenshot (1206 x 2622) is net langer. Dit script zet elk
-screenshot uit store/apple/screenshots/ ongeschaald van vorm op een navy vlak in
-de formaten die de Play Console vraagt:
+en een iPhone-screenshot (1206 x 2622) is net langer. Dit script maakt uit elk
+screenshot in store/apple/screenshots/:
 
-- telefoon 1080 x 1920 (9:16, ook goed voor promotie);
-- tablet 7" 1200 x 1920;
-- tablet 10" 1600 x 2560 (elke zijde minstens 1080).
+- telefoon: hetzelfde screenshot, met bovenaan net genoeg weggesneden (de
+  statusbalk) om onder 2:1 te komen, 1206 x 2410;
+- tablet 7" 1200 x 1920 en tablet 10" 1600 x 2560 (elke zijde minstens 1080):
+  het screenshot ongeschaald van vorm op een navy vlak.
 
 Allemaal PNG zonder alfakanaal. Draaien: python3 scripts/play-screenshots.py
 (vraagt Pillow: pip install pillow).
@@ -24,7 +24,6 @@ OUT = ROOT / "store/play/screenshots"
 NAVY = (0x0E, 0x1A, 0x36)  # COLORS.navy in src/theme/tokens.ts
 
 FORMATS = {
-    "phone": (1080, 1920),
     "tablet-7": (1200, 1920),
     "tablet-10": (1600, 2560),
 }
@@ -60,10 +59,31 @@ def compose(shot: Image.Image, size: tuple[int, int]) -> Image.Image:
     return canvas
 
 
+# Twee pixels onder 2:1, zodat geen afronding bij Google het net te lang maakt.
+PHONE_RATIO_SLACK = 2
+
+
+def crop_top(shot: Image.Image) -> Image.Image:
+    """Snijdt bovenaan weg tot de hoogte hoogstens twee keer de breedte is."""
+    w, h = shot.size
+    target_h = min(h, 2 * w - PHONE_RATIO_SLACK)
+    return shot.convert("RGB").crop((0, h - target_h, w, h))
+
+
 def main() -> None:
     shots = sorted(SRC.glob("*.png"))
     if not shots:
         raise SystemExit(f"geen screenshots in {SRC}")
+    phone = OUT / "phone"
+    phone.mkdir(parents=True, exist_ok=True)
+    for old in phone.glob("*.png"):
+        old.unlink()
+    for path in shots:
+        with Image.open(path) as shot:
+            cropped = crop_top(shot)
+            cropped.save(phone / path.name, optimize=True)
+    print(f"phone: {len(shots)} x {cropped.width} x {cropped.height}")
+
     for name, size in FORMATS.items():
         folder = OUT / name
         folder.mkdir(parents=True, exist_ok=True)

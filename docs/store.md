@@ -139,12 +139,16 @@ versie van de app van VTK Leuven."
 2622, rechtstreeks van een iPhone, genummerd in de volgorde van de store). Google
 weigert een beeld waarvan de lange zijde meer dan twee keer de korte is, en wil
 er ook voor een 7"- en een 10"-tablet. `python3 scripts/play-screenshots.py`
-maakt ze uit die van Apple: het screenshot op een navy vlak, als PNG zonder
-alfakanaal, in `store/play/screenshots/`:
+maakt ze uit die van Apple, als PNG zonder alfakanaal, in
+`store/play/screenshots/`:
 
-- `phone/` 1080 x 1920;
-- `tablet-7/` 1200 x 1920;
-- `tablet-10/` 1600 x 2560.
+- `phone/` 1206 x 2410: hetzelfde screenshot, met bovenaan de statusbalk
+  weggesneden tot het onder 2:1 valt (geen navy vlak, november 2026);
+- `tablet-7/` 1200 x 1920 en `tablet-10/` 1600 x 2560: het screenshot op een
+  navy vlak.
+
+De volgorde (29 november 2026): Home, Voor jou, Planning, Tickets kopen,
+Cursusdienst, Samen blokken.
 
 Nieuwe screenshots: vervang die in `store/apple/screenshots/` en draai het script
 opnieuw.
