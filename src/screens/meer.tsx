@@ -408,7 +408,7 @@ function ThemePicker() {
 }
 
 /** Het feedbackformulier van de app op Dopl (`?embed=1` laat zijn eigen kop weg). */
-const FEEDBACK_FORM = 'https://dopl.vtk.be/f/dopl-app-feedback';
+const FEEDBACK_FORM = 'https://dopl.vtk.be/f/app-app-feedback';
 
 function feedbackUrl(locale: AppLocale, viewer: { name: string; email: string } | null): string {
   const params = new URLSearchParams({ embed: '1', lang: locale });
