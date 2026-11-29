@@ -147,7 +147,7 @@ maakt ze uit die van Apple, als PNG zonder alfakanaal, in
 - `tablet-7/` 1200 x 1920 en `tablet-10/` 1600 x 2560: het screenshot op een
   navy vlak.
 
-De volgorde (29 november 2026): Home, Voor jou, Planning, Tickets kopen,
+De volgorde (29 november 2026): Home, Voor jou, Planning, Evenementen, Tickets kopen,
 Cursusdienst, Samen blokken.
 
 Nieuwe screenshots: vervang die in `store/apple/screenshots/` en draai het script
