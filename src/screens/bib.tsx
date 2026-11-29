@@ -68,12 +68,6 @@ export default function BibScreen() {
       }
     >
       {resource.stale ? <StaleNotice onRetry={() => void resource.refresh()} /> : null}
-      <Text style={styles.intro}>
-        {t(
-          'Hoeveel mensen er nu binnen zijn, volgens KU Leuven Bibliotheken. Tik op een bib voor de openingsuren en je zaal, op de stoel om een plaats te reserveren in KURT, en met de ster zet je ze op Home.',
-          'How many people are inside right now, according to KU Leuven Libraries. Tap a library for its opening hours and your room, the chair to book a seat in KURT, and the star puts it on Home.',
-        )}
-      </Text>
       <CardList inset={0}>
         {libraries.map((library) => (
           <Row
@@ -344,7 +338,6 @@ function ZonePicker({ library }: { library: AppLibrary }) {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: COLORS.paper },
   content: { padding: SPACING.lg, gap: SPACING.md, paddingBottom: SPACING.xxl },
-  intro: { ...TYPE.small, color: COLORS.muted },
   row: { flexDirection: 'row', alignItems: 'center' },
   left: { flex: 1 },
   main: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, paddingVertical: 14, paddingLeft: SPACING.lg, paddingRight: SPACING.sm },
