@@ -31,7 +31,6 @@ import { dayKeyOf, todayKey } from '../monthGrid';
 import { addDays } from '../planning/grid';
 import { useApp } from '../state/app';
 import { useTabRouter } from '../navigation';
-import { CARD_SHADOW } from '../components/HomeSection';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../theme/tokens';
 import { HeadScroll } from '../components/HeadScroll';
 import { t } from '../i18n';
@@ -399,9 +398,10 @@ function ShiftRow({
   const driver = shift.ride?.driver ?? null;
 
   return (
-    // Open wordt de shift een witte kaart (eind november 2026): uitgeklapt liep de
-    // uitleg anders zonder grens over in de volgende shift.
-    <View style={[styles.shift, !first && !open && styles.shiftDivider, open && styles.shiftOpen]}>
+    // Open blijft de shift in het register, en staat de uitleg eronder in een
+    // getint vlak met afgeronde hoeken (eind november 2026). Zo loopt ze niet over
+    // in de volgende shift, zonder een witte kaart die uit de lijst springt.
+    <View style={[styles.shift, !first && styles.shiftDivider]}>
       <Pressable
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
@@ -684,20 +684,12 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.yellow,
   },
   mineTagText: { fontFamily: FONTS.bold, fontSize: 12.5, color: COLORS.onYellow },
-  shiftOpen: {
-    backgroundColor: COLORS.surface,
-    borderRadius: 16,
-    marginHorizontal: -SPACING.md,
-    paddingHorizontal: SPACING.md,
-    marginVertical: SPACING.sm,
-    ...CARD_SHADOW,
-  },
   details: {
-    paddingTop: SPACING.md,
-    paddingBottom: SPACING.lg,
+    marginBottom: SPACING.md,
+    padding: SPACING.md,
     gap: SPACING.md,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: COLORS.line2,
+    borderRadius: 14,
+    backgroundColor: COLORS.wash,
   },
   description: { fontFamily: FONTS.regular, fontSize: 14.5, lineHeight: 21, color: COLORS.body },
   // Een eigen blok onder een haarlijn: dit is een keuze, geen uitleg.
