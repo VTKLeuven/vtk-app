@@ -21,7 +21,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useTabRouter, type TabTarget } from '../navigation';
 import { useApp } from '../state/app';
 import { getPref, setPref } from '../storage';
-import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../theme/tokens';
+import { COLORS, FONTS, HEAD, RADIUS, SPACING, TYPE } from '../theme/tokens';
 import { Sheet } from './planning/PlanningSheets';
 import { t } from '../i18n';
 
@@ -110,7 +110,7 @@ export function HomeShortcut() {
         hitSlop={6}
         style={({ pressed }) => [styles.round, pressed && styles.pressed]}
       >
-        <Icon color={COLORS.yellow} size={19} />
+        <Icon color={HEAD.onButton} size={19} />
         {seen ? null : (
           <View style={styles.badge} pointerEvents="none">
             <Pencil color={COLORS.strong} size={9} strokeWidth={3} />
@@ -153,7 +153,7 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.pill,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: COLORS.band,
+    backgroundColor: HEAD.button,
   },
   // Op de rand van de knop, met een rand in de kleur van de kop zodat het los staat.
   badge: {
@@ -167,7 +167,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: COLORS.surface,
     borderWidth: 2,
-    borderColor: COLORS.head,
+    borderColor: HEAD.bg,
   },
   pressed: { opacity: 0.7 },
   hint: { ...TYPE.small, color: COLORS.muted },

@@ -174,7 +174,7 @@ diezelfde vorm te hebben, met een terugval die werkt zonder.
      titel in navy ("Voor jou", "Ook binnenkort").
    - De statusbalk staat donker, ook op Home.
    - **Er is een donker thema** (eind november 2026, richting D "OLED zwart"),
-     te kiezen onder Meer naast Feedback App. **Standaard licht, en het volgt
+     te kiezen onder Meer naast Feedback App. **Standaard geel, en het volgt
      het toestel niet.** `src/theme/mode.ts` leest de keuze bij de start en
      `tokens.ts` geeft dan `DARK` in plaats van `LIGHT`; wisselen herstart de
      app, omdat elke `StyleSheet.create` zijn kleuren al bij het laden koos. In
@@ -187,6 +187,20 @@ diezelfde vorm te hebben, met een terugval die werkt zonder.
      `head`/`headTitle`, `raised` en `plate`. In het licht zijn ze precies de
      kleuren van de site. Tekst op een geel vlak met `ink` of `strong` is in het
      donker licht op geel: dat is de fout die je het makkelijkst maakt.
+   - **Er zijn drie thema's: geel (standaard), navy en donker** (eind november
+     2026). Navy is het lichte thema met een navy kop: de titel in papierwit, geel
+     voor wat gekozen is (de pil die open staat, de dag in de strook, de ronde
+     knop), en de actieve tab op een navy pil met een geel icoon. Op papier is
+     navy gelijk aan geel. Je kiest geel of navy bij de eerste start, naast de
+     taal (`LanguageChoice`), en alle drie onder Meer (een witte pil naast
+     Feedback App die een blad opent). **Wat op de kop staat, kleurt met `HEAD`
+     en niet met `COLORS`** (`src/theme/tokens.ts`): `HEAD.ink` voor tekst en
+     iconen, `HEAD.wash`, `HEAD.selected`/`onSelected`/`onSelectedAccent`,
+     `HEAD.button`/`onButton` voor de ronde knop en de terugknop (dus een icoon in
+     een `YellowHeadButton` is `HEAD.onButton`, niet `COLORS.yellow`), en
+     `HEAD.statusBar`. `COLORS.strong` blijft navy in het navy thema, en navy op
+     de navy kop leest niet: dat is daar de fout die je het makkelijkst maakt. Een
+     witte kaart of zoekveld op de kop mag gewoon `COLORS` houden.
    **Home is de uitzondering op "geel enkel als accent"** (voorstel G.1, november
    2026): het opent met een geel vlak (`WeekHero`) met het logo en je naam, je
    bonnetjes als muntjes, "Deze week bij VTK", een strook met de komende zeven

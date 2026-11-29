@@ -10,7 +10,7 @@ import { dayKeyOf } from '../monthGrid';
 import { eventDayKeys } from '../moments';
 import { addDays } from '../planning/grid';
 import { IS_DARK } from '../theme/mode';
-import { COLORS, FONTS, RADIUS, SPACING } from '../theme/tokens';
+import { COLORS, FONTS, HEAD, RADIUS, SPACING } from '../theme/tokens';
 import { CroppedPhoto } from './CroppedPhoto';
 import { useStatusBar } from './PageHead';
 import { t } from '../i18n';
@@ -61,8 +61,8 @@ export function WeekHero({
   const [selected, setSelected] = useState<string | null>(null);
   const days = useMemo(() => Array.from({ length: WEEK_DAYS }, (_, i) => addDays(today, i)), [today]);
 
-  // Op geel hoort een donkere statusbalk.
-  useStatusBar('dark');
+  // Op geel hoort een donkere statusbalk, op navy en zwart een lichte.
+  useStatusBar(HEAD.statusBar);
 
   const byDay = useMemo(() => {
     const map = new Map<string, DayItem[]>();
@@ -99,7 +99,7 @@ export function WeekHero({
             source={require('../../assets/vtk-logo.png')}
             style={styles.logo}
             contentFit="contain"
-            tintColor={COLORS.headTitle}
+            tintColor={HEAD.title}
             accessibilityLabel="VTK"
           />
           <Text style={styles.greeting} numberOfLines={1}>
@@ -275,15 +275,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: SIDE,
     paddingBottom: SIDE + 2,
     gap: SPACING.lg,
-    backgroundColor: COLORS.head,
+    backgroundColor: HEAD.bg,
     borderBottomLeftRadius: 32,
     borderBottomRightRadius: 32,
   },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.sm },
   brand: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
   logo: { width: 52, height: 30 },
-  greeting: { flexShrink: 1, fontFamily: FONTS.bold, fontSize: 19, letterSpacing: -0.3, color: COLORS.strong },
-  title: { fontFamily: FONTS.bold, fontSize: 34, lineHeight: 38, letterSpacing: -1.3, color: COLORS.headTitle },
+  greeting: { flexShrink: 1, fontFamily: FONTS.bold, fontSize: 19, letterSpacing: -0.3, color: HEAD.ink },
+  title: { fontFamily: FONTS.bold, fontSize: 34, lineHeight: 38, letterSpacing: -1.3, color: HEAD.title },
 
   strip: { flexDirection: 'row', gap: 6 },
   day: {
@@ -295,29 +295,29 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     // In het donker staat er geen geel vlak achter: een rand houdt de dagen vierkant.
     borderWidth: IS_DARK ? 1 : 0,
-    borderColor: COLORS.line2,
+    borderColor: HEAD.line,
   },
-  dayBusy: { backgroundColor: COLORS.wash },
-  dayActive: { backgroundColor: COLORS.selected, borderColor: COLORS.selected },
+  dayBusy: { backgroundColor: HEAD.wash },
+  dayActive: { backgroundColor: HEAD.selected, borderColor: HEAD.selected },
   pressed: { opacity: 0.7 },
-  dayName: { fontFamily: FONTS.bold, fontSize: 9, letterSpacing: 0.4, color: COLORS.strong },
-  dayNameActive: { color: COLORS.onSelectedAccent },
+  dayName: { fontFamily: FONTS.bold, fontSize: 9, letterSpacing: 0.4, color: HEAD.ink },
+  dayNameActive: { color: HEAD.onSelectedAccent },
   dayNumber: {
     fontFamily: FONTS.bold,
     fontSize: 16,
     lineHeight: 19,
-    color: COLORS.strong,
+    color: HEAD.ink,
     fontVariant: ['tabular-nums'],
   },
-  dayNumberActive: { color: COLORS.onSelected },
+  dayNumberActive: { color: HEAD.onSelected },
   dayQuiet: { opacity: 0.55 },
   dots: { flexDirection: 'row', gap: 2, height: 4 },
-  dot: { width: 4, height: 4, borderRadius: 2, backgroundColor: COLORS.strong },
-  dotActive: { backgroundColor: COLORS.onSelectedAccent },
+  dot: { width: 4, height: 4, borderRadius: 2, backgroundColor: HEAD.ink },
+  dotActive: { backgroundColor: HEAD.onSelectedAccent },
 
   dayHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: -6 },
-  dayTitle: { fontFamily: FONTS.bold, fontSize: 15, color: COLORS.strong },
-  dayCount: { fontFamily: FONTS.semibold, fontSize: 13, color: COLORS.strong },
+  dayTitle: { fontFamily: FONTS.bold, fontSize: 15, color: HEAD.ink },
+  dayCount: { fontFamily: FONTS.semibold, fontSize: 13, color: HEAD.ink },
 
   empty: {
     paddingVertical: SPACING.xl,
@@ -325,10 +325,10 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     borderWidth: 1.5,
     borderStyle: 'dashed',
-    borderColor: COLORS.line2,
+    borderColor: HEAD.line,
     alignItems: 'center',
   },
-  emptyText: { fontFamily: FONTS.medium, fontSize: 14, color: COLORS.strong },
+  emptyText: { fontFamily: FONTS.medium, fontSize: 14, color: HEAD.ink },
 
   // Tot tegen de rand van het scherm, zodat de volgende kaart eronder uit piept.
   pager: { marginHorizontal: -SIDE },

@@ -26,7 +26,7 @@ import { Button, Card, ErrorState, Loading, StaleNotice } from '../../components
 import { formatClock, formatSpan } from '../../format';
 import { useApp } from '../../state/app';
 import { useTabRouter } from '../../navigation';
-import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../../theme/tokens';
+import { COLORS, FONTS, HEAD, RADIUS, SPACING, TYPE } from '../../theme/tokens';
 import type { StudiesTabs } from './tabs';
 import { IS_EN, t } from '../../i18n';
 
@@ -235,7 +235,7 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
               label={t(`Instellingen van ${group.name}`, `Settings of ${group.name}`)}
               onPress={() => router.push(`/studiegroep/${group.id}`)}
             >
-              <Settings2 color={COLORS.yellow} size={19} />
+              <Settings2 color={HEAD.onButton} size={19} />
             </YellowHeadButton>
           ) : undefined
         }

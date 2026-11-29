@@ -2,7 +2,7 @@ import { useScrollToTop } from 'expo-router';
 import { Image } from 'expo-image';
 
 import * as WebBrowser from 'expo-web-browser';
-import { ChevronDown, ChevronRight, ExternalLink, MessageSquare, Moon, Search, Sun } from 'lucide-react-native';
+import { ChevronDown, ChevronRight, ExternalLink, MessageSquare, Palette, Search } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
 
@@ -11,6 +11,8 @@ import { fetchMedia } from '../api/endpoints';
 import { useResource } from '../api/useResource';
 import type { AppLocale, AppNavTab } from '../api/contract';
 import { CARD_SHADOW } from '../components/HomeSection';
+import { Sheet } from '../components/planning/PlanningSheets';
+import { ThemeOption } from '../components/ThemeChoice';
 import { YellowHead } from '../components/YellowHead';
 import { ErrorState, Loading, MarginRegister, SectionHeading, StaleNotice, type RegisterLink } from '../components/ui';
 import { nativeRouteFor, pageSlugFor } from '../nativeRoute';
@@ -344,15 +346,31 @@ function TabTile({
 }
 
 /**
- * Licht of donker. Standaard licht, en bewust niet de instelling van het toestel:
- * de app volgt de site. Wisselen herstart de app (zie `src/theme/mode.ts`), dus
- * dat zeggen we eerst.
+ * Het thema: geel (standaard), navy of donker. Een witte pil naast Feedback App
+ * met het thema dat nu geldt; een tik opent een blad met de drie, elk met een
+ * voorbeeld in het klein. Tot eind november 2026 stonden licht en donker als
+ * twee helften in de pil; drie pasten daar niet leesbaar in.
+ *
+ * Standaard geel, en bewust niet de instelling van het toestel: de app volgt de
+ * site. Wisselen herstart de app (zie `src/theme/mode.ts`), dus dat zeggen we eerst.
  */
 function ThemePicker() {
+  const [open, setOpen] = useState(false);
+  const options: { value: ThemeMode; label: string; hint: string }[] = [
+    { value: 'light', label: t('Geel', 'Yellow'), hint: t('Een gele kop, zoals vtk.be', 'A yellow header, like vtk.be') },
+    { value: 'navy', label: 'Navy', hint: t('Een navy kop met geel als accent', 'A navy header with yellow accents') },
+    { value: 'dark', label: t('Donker', 'Dark'), hint: t('Zwart, voor \'s avonds', 'Black, for the evening') },
+  ];
+  const current = options.find((option) => option.value === THEME) ?? options[0];
+
   const choose = (next: ThemeMode) => {
-    if (next === THEME) return;
+    if (next === THEME) {
+      setOpen(false);
+      return;
+    }
+    const label = options.find((option) => option.value === next)?.label ?? next;
     Alert.alert(
-      next === 'dark' ? t('Donker thema', 'Dark theme') : t('Licht thema', 'Light theme'),
+      t(`Thema ${label}`, `${label} theme`),
       t('De app herstart om de nieuwe kleuren toe te passen.', 'The app restarts to apply the new colours.'),
       [
         { text: t('Annuleren', 'Cancel'), style: 'cancel' },
@@ -360,29 +378,37 @@ function ThemePicker() {
       ],
     );
   };
-  const options: { value: ThemeMode; label: string; Icon: typeof Sun }[] = [
-    { value: 'light', label: t('Licht', 'Light'), Icon: Sun },
-    { value: 'dark', label: t('Donker', 'Dark'), Icon: Moon },
-  ];
+
   return (
-    <View style={[styles.search, styles.flex, styles.theme]} accessibilityRole="radiogroup" accessibilityLabel={t('Thema', 'Theme')}>
-      {options.map(({ value, label, Icon }) => {
-        const active = value === THEME;
-        return (
-          <Pressable
-            key={value}
-            accessibilityRole="radio"
-            accessibilityState={{ selected: active }}
-            accessibilityLabel={`${label} thema`}
-            onPress={() => choose(value)}
-            style={({ pressed }) => [styles.themeOption, active && styles.themeOptionActive, pressed && styles.pressed]}
-          >
-            <Icon color={active ? COLORS.onSelectedAccent : COLORS.muted} size={15} />
-            <Text style={[styles.themeLabel, active && styles.themeLabelActive]}>{label}</Text>
-          </Pressable>
-        );
-      })}
-    </View>
+    <>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={t(`Thema: ${current.label}. Wijzigen`, `Theme: ${current.label}. Change`)}
+        onPress={() => setOpen(true)}
+        style={({ pressed }) => [styles.search, styles.flex, styles.pairItem, pressed && styles.pressedDark]}
+      >
+        <View style={styles.searchIcon}>
+          <Palette color={COLORS.yellow} size={15} />
+        </View>
+        <Text style={[styles.feedbackText, styles.flex]} numberOfLines={1}>
+          {current.label}
+        </Text>
+      </Pressable>
+      <Sheet visible={open} title={t('Thema', 'Theme')} onClose={() => setOpen(false)}>
+        <View style={styles.themeList} accessibilityRole="radiogroup">
+          {options.map((option) => (
+            <ThemeOption
+              key={option.value}
+              mode={option.value}
+              label={option.label}
+              hint={option.hint}
+              active={option.value === THEME}
+              onPress={() => choose(option.value)}
+            />
+          ))}
+        </View>
+      </Sheet>
+    </>
   );
 }
 
@@ -451,21 +477,9 @@ const styles = StyleSheet.create({
   },
   searchText: { ...TYPE.small, fontSize: 14, color: COLORS.muted },
   pair: { flexDirection: 'row', gap: SPACING.sm, marginTop: -SPACING.xs },
-  // De kiezer: twee helften in dezelfde witte pil als de knop ernaast.
+  // Het thema: dezelfde witte pil als de knop ernaast.
   pairItem: { marginTop: 0 },
-  theme: { marginTop: 0, paddingHorizontal: 4, gap: 4 },
-  themeOption: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 5,
-    height: 40,
-    borderRadius: RADIUS.pill,
-  },
-  themeOptionActive: { backgroundColor: COLORS.selected },
-  themeLabel: { fontFamily: FONTS.semibold, fontSize: 13, color: COLORS.muted },
-  themeLabelActive: { color: COLORS.onSelectedAccent },
+  themeList: { gap: SPACING.md },
   feedbackText: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.ink },
   searchIcon: {
     width: 30,

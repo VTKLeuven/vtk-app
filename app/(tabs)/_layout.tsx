@@ -41,7 +41,8 @@ import { t } from '../../src/i18n';
  * De balk volgt de site: papieren grond, een dunne `--line` bovenrand, navy voor
  * wat actief is. Sinds de gele koppen (november 2026) staat de actieve tab op een
  * gele pil, zoals in de ontwerpen van Home: het enige geel in de balk, en het
- * zegt waar je bent.
+ * zegt waar je bent. In het navy thema is die pil navy met een geel icoon, zoals
+ * de kop (`COLORS.tabActive`).
  */
 export default function TabsLayout() {
   return (
@@ -118,7 +119,7 @@ function tabIcon(Icon: LucideIcon) {
   return function TabIcon({ focused, color, size }: { focused: boolean; color: ColorValue; size: number }) {
     return (
       <View style={[styles.pill, focused && styles.pillActive]}>
-        <Icon color={focused ? COLORS.onYellow : typeof color === 'string' ? color : COLORS.muted} size={size} strokeWidth={focused ? 2.2 : 2} />
+        <Icon color={focused ? COLORS.onTabActive : typeof color === 'string' ? color : COLORS.muted} size={size} strokeWidth={focused ? 2.2 : 2} />
       </View>
     );
   };
@@ -132,7 +133,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  pillActive: { backgroundColor: COLORS.yellow },
+  pillActive: { backgroundColor: COLORS.tabActive },
   label: { fontFamily: FONTS.medium, fontSize: 11, marginTop: 2 },
   labelActive: { fontFamily: FONTS.bold },
 });

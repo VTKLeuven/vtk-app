@@ -29,7 +29,8 @@ import { addDays } from '../planning/grid';
 import { askPushOnce } from '../push';
 import { useApp } from '../state/app';
 import { useTabRouter } from '../navigation';
-import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../theme/tokens';
+import { IS_NAVY } from '../theme/mode';
+import { COLORS, FONTS, HEAD, RADIUS, SPACING, TYPE } from '../theme/tokens';
 import { t } from '../i18n';
 
 /** Zoveel evenementen staan er onder "Ook binnenkort"; de rest staat in Kalender. */
@@ -438,7 +439,7 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: COLORS.paper },
   scroll: { flex: 1 },
   content: { paddingBottom: SPACING.xxl },
-  // Vangt het omlaag trekken op iOS op: daar verschijnt dan geel in plaats van papier.
+  // Vangt het omlaag trekken op iOS op: daar verschijnt dan de kleur van de kop in plaats van papier.
   overscroll: {
     position: 'absolute',
     top: -1000,
@@ -456,7 +457,8 @@ const styles = StyleSheet.create({
     paddingLeft: 16,
     paddingRight: 12,
     borderRadius: RADIUS.pill,
-    backgroundColor: COLORS.band,
+    // Een navy pil op het geel; op de navy kop een licht waas, met dezelfde witte tekst.
+    backgroundColor: IS_NAVY ? HEAD.wash : COLORS.band,
   },
   pressedHead: { opacity: 0.7 },
 

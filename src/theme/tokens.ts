@@ -1,4 +1,4 @@
-import { IS_DARK } from './mode';
+import { IS_DARK, IS_NAVY } from './mode';
 
 /**
  * De kleuren en maten van de site, als waarden.
@@ -28,6 +28,11 @@ import { IS_DARK } from './mode';
  * - `raised`: wat boven een kaart of een waas uitsteekt (een witte ronde knop in
  *   de kop, het gekozen segment); in het licht wit, in het donker een tint lichter.
  * - `plate`: wit dat wit blijft, achter een QR-code en de logo's van de diensten.
+ * - `tabActive`, `onTabActive`: de pil achter de actieve tab in de tabbalk en het
+ *   icoon erop. Geel met navy, behalve in het navy thema.
+ *
+ * Wat **op** de kop staat, kleurt niet met deze rollen maar met `HEAD` hieronder:
+ * in het navy thema is de kop donker terwijl het papier eronder licht blijft.
  */
 const LIGHT = {
   /** Tekst en donkere vlakken. */
@@ -83,6 +88,22 @@ const LIGHT = {
   headTitle: '#0E1A36',
   raised: '#FFFFFF',
   plate: '#FFFFFF',
+  tabActive: '#FFD23F',
+  onTabActive: '#0E1A36',
+};
+
+/**
+ * Het navy thema (eind november 2026): het lichte thema, met de kop in navy en de
+ * titel erop in papierwit. Op papier verandert er niets; wat op de kop staat,
+ * kleurt met `HEAD`. De actieve tab staat op een navy pil met een geel icoon, in
+ * de taal van de kop.
+ */
+const NAVY: typeof LIGHT = {
+  ...LIGHT,
+  head: '#0E1A36',
+  headTitle: '#EFF2F8',
+  tabActive: '#0E1A36',
+  onTabActive: '#FFD23F',
 };
 
 /** Het donkere thema: richting D ("OLED zwart") uit de ontwerpronde van november 2026. */
@@ -123,9 +144,87 @@ const DARK: typeof LIGHT = {
   headTitle: '#FFD23F',
   raised: '#2C2C31',
   plate: '#FFFFFF',
+  tabActive: '#FFD23F',
+  onTabActive: '#0E1A36',
 };
 
-export const COLORS = IS_DARK ? DARK : LIGHT;
+export const COLORS = IS_DARK ? DARK : IS_NAVY ? NAVY : LIGHT;
+
+/**
+ * Alles wat op de kop staat: de gele kop in het licht, de navy kop in het navy
+ * thema, de zwarte kop in het donker. Een scherm dat iets in `right` of
+ * `children` van een kop zet, of zelf een kop tekent, kleurt het hiermee en niet
+ * met `COLORS`: `COLORS.strong` is in het navy thema navy, en navy op navy leest
+ * niet.
+ *
+ * - `bg`, `title`: het vlak en de titel (`COLORS.head`, `COLORS.headTitle`).
+ * - `ink`: tekst en iconen op de kop. Geen grijs: navy, wit of geel.
+ * - `wash`: het waas achter een pil, een dag of een knop die niet gekozen is.
+ * - `line`: een rand op de kop, zoals de stippellijn van een lege dag.
+ * - `selected`, `onSelected`, `onSelectedAccent`: wat gekozen is (de pil die open
+ *   staat, de dag in de strook) en de tekst erop.
+ * - `button`, `onButton`: de ronde knop (`YellowHeadButton`, de terugknop) en het
+ *   icoon erop. Navy met geel op de gele kop, geel met navy op de navy kop.
+ * - `raised`: de witte ronde knop (`HeadButton`) en een wit vlak op de kop.
+ * - `statusBar`: de stijl van de statusbalk boven de kop.
+ */
+const HEAD_LIGHT = {
+  bg: LIGHT.head,
+  title: LIGHT.headTitle,
+  ink: '#0E1A36',
+  wash: 'rgba(14, 26, 54, 0.08)',
+  line: 'rgba(14, 26, 54, 0.18)',
+  selected: '#0E1A36',
+  onSelected: '#EFF2F8',
+  onSelectedAccent: '#FFD23F',
+  button: '#0E1A36',
+  onButton: '#FFD23F',
+  raised: '#FFFFFF',
+  statusBar: 'dark' as 'light' | 'dark',
+};
+
+const HEAD_NAVY: typeof HEAD_LIGHT = {
+  bg: NAVY.head,
+  title: NAVY.headTitle,
+  ink: '#EFF2F8',
+  wash: 'rgba(239, 242, 248, 0.12)',
+  line: 'rgba(239, 242, 248, 0.28)',
+  selected: '#FFD23F',
+  onSelected: '#0E1A36',
+  onSelectedAccent: '#0E1A36',
+  button: '#FFD23F',
+  onButton: '#0E1A36',
+  raised: '#FFFFFF',
+  statusBar: 'light',
+};
+
+const HEAD_DARK: typeof HEAD_LIGHT = {
+  bg: DARK.head,
+  title: DARK.headTitle,
+  ink: DARK.strong,
+  wash: DARK.wash,
+  line: DARK.line2,
+  selected: DARK.selected,
+  onSelected: DARK.onSelected,
+  onSelectedAccent: DARK.onSelectedAccent,
+  button: DARK.band,
+  onButton: '#FFD23F',
+  raised: DARK.raised,
+  statusBar: 'light',
+};
+
+export const HEAD = IS_DARK ? HEAD_DARK : IS_NAVY ? HEAD_NAVY : HEAD_LIGHT;
+
+/**
+ * Een voorbeeld van elk thema in het klein (de kop, een pil erop, het papier),
+ * voor de keuze bij de eerste start en onder Meer. Vast per thema en niet uit
+ * `COLORS`, want je ziet ze naast elkaar, ook de thema's die nu niet gelden.
+ */
+export const THEME_PREVIEW = {
+  light: { head: LIGHT.head, pill: LIGHT.navy, paper: LIGHT.paper, card: LIGHT.surface },
+  navy: { head: NAVY.head, pill: LIGHT.yellow, paper: LIGHT.paper, card: LIGHT.surface },
+  dark: { head: '#1C1C1F', pill: DARK.yellow, paper: DARK.paper, card: DARK.surface },
+} as const;
 
 /**
  * Een QR-code is in elk thema donker op wit: een scanner aan een deur leest een

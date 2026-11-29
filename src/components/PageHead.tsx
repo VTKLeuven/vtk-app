@@ -7,7 +7,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { IS_DARK } from '../theme/mode';
-import { COLORS, FONTS, RADIUS, SPACING } from '../theme/tokens';
+import { COLORS, FONTS, HEAD, RADIUS, SPACING } from '../theme/tokens';
 import type { AppImageCrop } from '../api/contract';
 import { CroppedPhoto } from './CroppedPhoto';
 import { CARD_SHADOW } from './HomeSection';
@@ -91,7 +91,7 @@ export function PageHead<T extends string = string>({
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const showBack = back && router.canGoBack();
-  useStatusBar('dark');
+  useStatusBar(HEAD.statusBar);
 
   // De titel naast de terugknop (eind november 2026, zoals Beheer): wie terug kan,
   // krijgt geen aparte regel voor de knop meer. Een tabscherm zonder terugknop
@@ -109,7 +109,7 @@ export function PageHead<T extends string = string>({
               hitSlop={8}
               style={({ pressed }) => [styles.back, styles.backInline, pressed && styles.pressed]}
             >
-              <ChevronLeft color={COLORS.yellow} size={21} strokeWidth={2.4} />
+              <ChevronLeft color={HEAD.onButton} size={21} strokeWidth={2.4} />
             </Pressable>
           ) : null}
           <View style={styles.inlineText}>
@@ -181,7 +181,7 @@ export function PageHead<T extends string = string>({
             pressed && styles.pressed,
           ]}
         >
-          <ChevronLeft color={COLORS.yellow} size={21} strokeWidth={2.4} />
+          <ChevronLeft color={HEAD.onButton} size={21} strokeWidth={2.4} />
           {backLabel !== t('Terug', 'Back') ? <Text style={styles.backLabel}>{backLabel}</Text> : null}
         </Pressable>
       ) : compact ? null : (
@@ -312,14 +312,19 @@ export function PhotoHead({
       </View>
       <View style={photo.sheet}>
         {pin ? <View style={photo.pin}>{pin}</View> : null}
-        {kicker ? <Text style={[styles.kicker, pin ? photo.besidePin : null]}>{kicker}</Text> : null}
+        {kicker ? <Text style={[styles.kicker, photo.onPaper, pin ? photo.besidePin : null]}>{kicker}</Text> : null}
         <Text
           accessibilityRole="header"
-          style={[styles.title, title.length > LONG_TITLE && styles.titleLong, !kicker && pin ? photo.besidePin : null]}
+          style={[
+            styles.title,
+            photo.title,
+            title.length > LONG_TITLE && styles.titleLong,
+            !kicker && pin ? photo.besidePin : null,
+          ]}
         >
           {title}
         </Text>
-        {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
+        {subtitle ? <Text style={[styles.subtitle, photo.onPaper]}>{subtitle}</Text> : null}
         {children}
       </View>
     </View>
@@ -392,7 +397,7 @@ function TabPill<T extends string>({
 
 const styles = StyleSheet.create({
   head: {
-    backgroundColor: COLORS.head,
+    backgroundColor: HEAD.bg,
     paddingHorizontal: SPACING.xl - 4,
     paddingBottom: SPACING.xl - 4,
     borderBottomLeftRadius: 32,
@@ -417,10 +422,10 @@ const styles = StyleSheet.create({
     height: 44,
     marginBottom: SPACING.md,
     borderRadius: RADIUS.pill,
-    backgroundColor: COLORS.band,
+    backgroundColor: HEAD.button,
   },
   backWithLabel: { width: undefined, paddingLeft: 10, paddingRight: 16 },
-  backLabel: { fontFamily: FONTS.bold, fontSize: 14, color: COLORS.yellow },
+  backLabel: { fontFamily: FONTS.bold, fontSize: 14, color: HEAD.onButton },
   noBack: { height: SPACING.lg },
   pressed: { opacity: 0.6 },
   disabled: { opacity: 0.4 },
@@ -429,11 +434,11 @@ const styles = StyleSheet.create({
   rowCompact: { alignItems: 'center' },
   right: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, paddingBottom: 2 },
   rightCompact: { paddingBottom: 0 },
-  kicker: { fontFamily: FONTS.semibold, fontSize: 13, color: COLORS.strong },
-  title: { fontFamily: FONTS.bold, fontSize: 32, lineHeight: 36, letterSpacing: -1.1, color: COLORS.headTitle },
+  kicker: { fontFamily: FONTS.semibold, fontSize: 13, color: HEAD.ink },
+  title: { fontFamily: FONTS.bold, fontSize: 32, lineHeight: 36, letterSpacing: -1.1, color: HEAD.title },
   titleCompact: { fontSize: 24, lineHeight: 28, letterSpacing: -0.7 },
   titleLong: { fontSize: 24, lineHeight: 28, letterSpacing: -0.6 },
-  subtitle: { fontFamily: FONTS.semibold, fontSize: 14, lineHeight: 20, color: COLORS.strong },
+  subtitle: { fontFamily: FONTS.semibold, fontSize: 14, lineHeight: 20, color: HEAD.ink },
   tabs: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm, marginTop: SPACING.lg },
   tabsCompact: { marginTop: SPACING.md },
   // Tot tegen de rand van het scherm, zodat de laatste pil zichtbaar doorloopt.
@@ -448,30 +453,30 @@ const styles = StyleSheet.create({
     minHeight: 38,
     paddingHorizontal: 16,
     borderRadius: RADIUS.pill,
-    backgroundColor: COLORS.wash,
+    backgroundColor: HEAD.wash,
   },
-  tabActive: { backgroundColor: COLORS.selected },
-  tabLabel: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.strong },
-  tabLabelActive: { color: COLORS.onSelectedAccent, fontFamily: FONTS.bold },
-  tabCount: { fontFamily: FONTS.medium, fontSize: 13, color: COLORS.strong, opacity: 0.6 },
-  tabCountActive: { color: COLORS.onSelectedAccent, opacity: 0.8 },
+  tabActive: { backgroundColor: HEAD.selected },
+  tabLabel: { fontFamily: FONTS.semibold, fontSize: 14, color: HEAD.ink },
+  tabLabelActive: { color: HEAD.onSelectedAccent, fontFamily: FONTS.bold },
+  tabCount: { fontFamily: FONTS.medium, fontSize: 13, color: HEAD.ink, opacity: 0.6 },
+  tabCountActive: { color: HEAD.onSelectedAccent, opacity: 0.8 },
   badge: {
     minWidth: 22,
     height: 22,
     paddingHorizontal: 6,
     borderRadius: RADIUS.pill,
-    backgroundColor: COLORS.selected,
+    backgroundColor: HEAD.selected,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  badgeActive: { backgroundColor: COLORS.onSelectedAccent },
-  badgeText: { fontFamily: FONTS.bold, fontSize: 12, color: COLORS.onSelectedAccent },
-  badgeTextActive: { color: COLORS.selected },
+  badgeActive: { backgroundColor: HEAD.onSelectedAccent },
+  badgeText: { fontFamily: FONTS.bold, fontSize: 12, color: HEAD.onSelectedAccent },
+  badgeTextActive: { color: HEAD.selected },
   headButton: {
     width: 44,
     height: 44,
     borderRadius: RADIUS.pill,
-    backgroundColor: COLORS.raised,
+    backgroundColor: HEAD.raised,
     alignItems: 'center',
     justifyContent: 'center',
     ...CARD_SHADOW,
@@ -501,6 +506,10 @@ const photo = StyleSheet.create({
     borderTopRightRadius: 28,
   },
   pin: { position: 'absolute', right: SPACING.xl - 4, top: -30 },
+  // De titel van een foto-kop staat op papier en niet op de kop: navy, en in het
+  // donker het geel van de koppen. In het navy thema is `HEAD.title` wit.
+  title: { color: IS_DARK ? COLORS.headTitle : COLORS.strong },
+  onPaper: { color: COLORS.strong },
   // Naast de pin blijft er plaats vrij, zodat de tekst er niet onder loopt.
   besidePin: { paddingRight: 72 },
 });

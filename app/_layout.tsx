@@ -18,8 +18,7 @@ import { LanguageChoice } from '../src/components/LanguageChoice';
 import { languageChosen } from '../src/i18n';
 import { AppProvider, useApp } from '../src/state/app';
 import { trackEvent, UsageTracker } from '../src/usage';
-import { IS_DARK } from '../src/theme/mode';
-import { COLORS, SCANNER } from '../src/theme/tokens';
+import { COLORS, HEAD, SCANNER } from '../src/theme/tokens';
 
 void SplashScreen.preventAutoHideAsync();
 
@@ -83,7 +82,7 @@ export default function RootLayout() {
         <AppProvider>
           {/* De schermkop is licht, dus de statusbalk staat donker. Ook op het
               gele vlak bovenaan Home (`WeekHero`). In het donkere thema omgekeerd. */}
-          <StatusBar style={IS_DARK ? 'light' : 'dark'} />
+          <StatusBar style={HEAD.statusBar} />
           <Usage />
           <Stack
             screenOptions={{

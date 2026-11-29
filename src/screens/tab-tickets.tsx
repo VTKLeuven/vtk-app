@@ -31,7 +31,7 @@ import { formatDay, formatEuro, formatTime } from '../format';
 import { useApp } from '../state/app';
 import { addToAppleWallet, addToGoogleWallet } from '../wallet';
 import { useTabRouter } from '../navigation';
-import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../theme/tokens';
+import { COLORS, FONTS, HEAD, RADIUS, SPACING, TYPE } from '../theme/tokens';
 import { useTabParam } from '../useTabParam';
 import { useTrackView } from '../usage';
 import { t } from '../i18n';
@@ -99,7 +99,7 @@ export default function TicketsScreen() {
       right={
         bootstrap?.abilities?.scanTickets ? (
           <YellowHeadButton label={t('Tickets scannen', 'Scan tickets')} onPress={() => router.push('/deur')}>
-            <ScanLine color={COLORS.yellow} size={21} />
+            <ScanLine color={HEAD.onButton} size={21} />
           </YellowHeadButton>
         ) : undefined
       }

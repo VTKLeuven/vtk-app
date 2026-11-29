@@ -1,33 +1,48 @@
 import { Image } from 'expo-image';
 import { Check } from 'lucide-react-native';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { applyLanguage, type Lang } from '../i18n';
-import { COLORS, FONTS, RADIUS, SPACING } from '../theme/tokens';
+import { applyLanguage, LANG, type Lang } from '../i18n';
+import { restartApp } from '../restart';
+import { storeTheme, THEME, type ThemeMode } from '../theme/mode';
+import { COLORS, FONTS, HEAD, RADIUS, SPACING } from '../theme/tokens';
+import { ThemeOption } from './ThemeChoice';
 
 /**
- * De eerste vraag van de app: Nederlands of Engels. Nederlands staat al
- * gekozen; wie gewoon verdergaat, krijgt de app in het Nederlands. Engels
- * herstart de app, want elke tekst ligt bij de start vast (`src/i18n.ts`).
+ * De eerste vraag van de app: Nederlands of Engels, en sinds eind november 2026
+ * ook de kleur van de kop, geel of navy. Nederlands en geel staan al gekozen; wie
+ * gewoon verdergaat, krijgt de app zoals altijd. Een andere taal of kleur
+ * herstart de app, want beide liggen bij de start vast (`src/i18n.ts`,
+ * `src/theme/mode.ts`). Het donkere thema staat hier niet bij: dat is een
+ * voorkeur voor later, onder Meer.
  *
  * Staat bewust in beide talen tegelijk: wie nog niets koos, leest misschien
  * geen Nederlands.
  */
 export function LanguageChoice({ onDone }: { onDone: () => void }) {
   const insets = useSafeAreaInsets();
-  const [choice, setChoice] = useState<Lang>('nl');
+  const [language, setLanguage] = useState<Lang>('nl');
+  const [theme, setTheme] = useState<ThemeMode>(THEME === 'navy' ? 'navy' : 'light');
 
-  const options: { value: Lang; label: string; hint: string }[] = [
+  const languages: { value: Lang; label: string; hint: string }[] = [
     { value: 'nl', label: 'Nederlands', hint: 'De app in het Nederlands' },
     { value: 'en', label: 'English', hint: 'The app in English' },
   ];
+  const themes: { value: ThemeMode; label: string; hint: string }[] = [
+    { value: 'light', label: 'Geel · Yellow', hint: 'Een gele kop, zoals vtk.be\nA yellow header, like vtk.be' },
+    { value: 'navy', label: 'Navy', hint: 'Een navy kop met geel als accent\nA navy header with yellow accents' },
+  ];
 
   const go = () => {
-    void applyLanguage(choice);
-    // Bij Nederlands herstart er niets; dan gaat de app hier gewoon verder.
-    if (choice === 'nl') onDone();
+    storeTheme(theme);
+    // Bewaart de taal ook als ze niet wijzigt (zo weet de app dat de vraag
+    // beantwoord is), en herstart bij een andere taal, met het thema van hierboven.
+    void applyLanguage(language);
+    if (language !== LANG) return;
+    if (theme !== THEME) void restartApp();
+    else onDone();
   };
 
   return (
@@ -37,25 +52,26 @@ export function LanguageChoice({ onDone }: { onDone: () => void }) {
           source={require('../../assets/vtk-logo.png')}
           style={styles.logo}
           contentFit="contain"
-          tintColor={COLORS.headTitle}
+          tintColor={HEAD.title}
           accessibilityLabel="VTK"
         />
         <Text accessibilityRole="header" style={styles.title}>
-          Kies je taal
+          Welkom bij VTK
         </Text>
-        <Text style={styles.subtitle}>Choose your language</Text>
+        <Text style={styles.subtitle}>Welcome to VTK</Text>
       </View>
 
-      <View style={styles.body}>
+      <ScrollView style={styles.flex} contentContainerStyle={styles.body}>
+        <Text style={styles.section}>TAAL · LANGUAGE</Text>
         <View accessibilityRole="radiogroup" style={styles.options}>
-          {options.map((option) => {
-            const active = option.value === choice;
+          {languages.map((option) => {
+            const active = option.value === language;
             return (
               <Pressable
                 key={option.value}
                 accessibilityRole="radio"
                 accessibilityState={{ selected: active }}
-                onPress={() => setChoice(option.value)}
+                onPress={() => setLanguage(option.value)}
                 style={({ pressed }) => [styles.option, active && styles.optionActive, pressed && styles.pressed]}
               >
                 <View style={styles.optionText}>
@@ -69,10 +85,25 @@ export function LanguageChoice({ onDone }: { onDone: () => void }) {
             );
           })}
         </View>
+
+        <Text style={[styles.section, styles.sectionNext]}>KLEUR · COLOUR</Text>
+        <View accessibilityRole="radiogroup" style={styles.options}>
+          {themes.map((option) => (
+            <ThemeOption
+              key={option.value}
+              mode={option.value}
+              label={option.label}
+              hint={option.hint}
+              active={option.value === theme}
+              onPress={() => setTheme(option.value)}
+            />
+          ))}
+        </View>
+
         <Text style={styles.note}>
           {'Je kan dit later wijzigen onder Meer.\nYou can change this later under More.'}
         </Text>
-      </View>
+      </ScrollView>
 
       <View style={[styles.footer, { paddingBottom: insets.bottom + SPACING.lg }]}>
         <Pressable
@@ -80,7 +111,7 @@ export function LanguageChoice({ onDone }: { onDone: () => void }) {
           onPress={go}
           style={({ pressed }) => [styles.button, pressed && styles.pressed]}
         >
-          <Text style={styles.buttonLabel}>{choice === 'en' ? 'Continue' : 'Verder'}</Text>
+          <Text style={styles.buttonLabel}>{language === 'en' ? 'Continue' : 'Verder'}</Text>
         </Pressable>
       </View>
     </View>
@@ -89,8 +120,9 @@ export function LanguageChoice({ onDone }: { onDone: () => void }) {
 
 const styles = StyleSheet.create({
   root: { backgroundColor: COLORS.paper, zIndex: 10 },
+  flex: { flex: 1 },
   head: {
-    backgroundColor: COLORS.head,
+    backgroundColor: HEAD.bg,
     paddingHorizontal: SPACING.xl,
     paddingBottom: SPACING.xl,
     gap: SPACING.sm,
@@ -98,9 +130,11 @@ const styles = StyleSheet.create({
     borderBottomRightRadius: 32,
   },
   logo: { width: 64, height: 36, marginBottom: SPACING.lg },
-  title: { fontFamily: FONTS.bold, fontSize: 34, lineHeight: 38, letterSpacing: -1.3, color: COLORS.headTitle },
-  subtitle: { fontFamily: FONTS.semibold, fontSize: 17, color: COLORS.strong },
-  body: { flex: 1, padding: SPACING.xl, gap: SPACING.lg },
+  title: { fontFamily: FONTS.bold, fontSize: 34, lineHeight: 38, letterSpacing: -1.3, color: HEAD.title },
+  subtitle: { fontFamily: FONTS.semibold, fontSize: 17, color: HEAD.ink },
+  body: { padding: SPACING.xl, gap: SPACING.md },
+  section: { fontFamily: FONTS.semibold, fontSize: 11, letterSpacing: 1.2, color: COLORS.muted },
+  sectionNext: { marginTop: SPACING.md },
   options: { gap: SPACING.md },
   option: {
     flexDirection: 'row',
@@ -127,8 +161,15 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   radioActive: { backgroundColor: COLORS.selected, borderColor: COLORS.selected },
-  note: { fontFamily: FONTS.regular, fontSize: 13, lineHeight: 19, color: COLORS.muted, textAlign: 'center' },
-  footer: { paddingHorizontal: SPACING.xl },
+  note: {
+    marginTop: SPACING.sm,
+    fontFamily: FONTS.regular,
+    fontSize: 13,
+    lineHeight: 19,
+    color: COLORS.muted,
+    textAlign: 'center',
+  },
+  footer: { paddingHorizontal: SPACING.xl, paddingTop: SPACING.md },
   button: {
     minHeight: 54,
     borderRadius: RADIUS.pill,

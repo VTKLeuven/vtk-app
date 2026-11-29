@@ -19,7 +19,7 @@ import { addDays, mondayOf } from '../planning/grid';
 import { getPref, setPref } from '../storage';
 import { useApp } from '../state/app';
 import { useTabRouter } from '../navigation';
-import { COLORS, FONTS, SPACING, TYPE } from '../theme/tokens';
+import { COLORS, FONTS, HEAD, SPACING, TYPE } from '../theme/tokens';
 import { useTabParam } from '../useTabParam';
 import { useTrackView } from '../usage';
 import { t } from '../i18n';
@@ -177,7 +177,7 @@ export default function KalenderScreen() {
   };
   const bell = viewer ? (
     <YellowHeadButton label={t('Meldingen instellen', 'Notification settings')} onPress={() => router.push('/meldingen')}>
-      <Bell color={COLORS.yellow} size={19} />
+      <Bell color={HEAD.onButton} size={19} />
     </YellowHeadButton>
   ) : undefined;
 

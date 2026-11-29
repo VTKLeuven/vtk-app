@@ -14,7 +14,7 @@ import { Empty, ErrorState, Loading, MarginRegister, StaleNotice } from '../../c
 import { formatShortDate } from '../../format';
 import { useApp } from '../../state/app';
 import { useTabRouter } from '../../navigation';
-import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../../theme/tokens';
+import { COLORS, FONTS, HEAD, RADIUS, SPACING, TYPE } from '../../theme/tokens';
 import { CARD_SHADOW } from '../../components/HomeSection';
 import { t } from '../../i18n';
 
@@ -109,7 +109,7 @@ export default function VakScreen() {
                 if (!starBusy) void toggleStar();
               }}
             >
-              <Star size={20} color={COLORS.yellow} fill={starred ? COLORS.yellow : 'transparent'} />
+              <Star size={20} color={HEAD.onButton} fill={starred ? HEAD.onButton : 'transparent'} />
             </YellowHeadButton>
           }
           tabs={

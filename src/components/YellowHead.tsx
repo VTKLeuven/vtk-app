@@ -3,7 +3,8 @@ import { ChevronLeft } from 'lucide-react-native';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { COLORS, FONTS, RADIUS, SPACING } from '../theme/tokens';
+import { COLORS, FONTS, HEAD, RADIUS, SPACING } from '../theme/tokens';
+import { useStatusBar } from './PageHead';
 import { t } from '../i18n';
 
 const SIDE = SPACING.xl - 4;
@@ -55,6 +56,7 @@ export function YellowHead<T extends string>({
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const showBack = back && router.canGoBack();
+  useStatusBar(HEAD.statusBar);
   const pills = tabs?.options.map((option) => {
     const active = option.value === tabs?.value;
     return (
@@ -90,7 +92,7 @@ export function YellowHead<T extends string>({
           <View style={styles.inlineRow}>
             {showBack ? (
               <YellowHeadButton label={t('Terug', 'Back')} onPress={() => router.back()}>
-                <ChevronLeft color={COLORS.yellow} size={21} strokeWidth={2.4} />
+                <ChevronLeft color={HEAD.onButton} size={21} strokeWidth={2.4} />
               </YellowHeadButton>
             ) : null}
             <View style={styles.inlineText}>
@@ -247,7 +249,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: SIDE,
     paddingBottom: SIDE,
     gap: SPACING.lg,
-    backgroundColor: COLORS.head,
+    backgroundColor: HEAD.bg,
     borderBottomLeftRadius: 32,
     borderBottomRightRadius: 32,
   },
@@ -262,20 +264,20 @@ const styles = StyleSheet.create({
     fontSize: 34,
     lineHeight: 38,
     letterSpacing: -1.3,
-    color: COLORS.headTitle,
+    color: HEAD.title,
   },
   inlineRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, minHeight: 44 },
   inlineText: { flex: 1, gap: 2 },
   titleInline: { fontSize: 26, lineHeight: 30, letterSpacing: -0.8 },
   titleInlineLong: { fontSize: 21, lineHeight: 25, letterSpacing: -0.5 },
-  subtitle: { fontFamily: FONTS.semibold, fontSize: 13, color: COLORS.strong },
+  subtitle: { fontFamily: FONTS.semibold, fontSize: 13, color: HEAD.ink },
   bell: {
     width: 44,
     height: 44,
     borderRadius: RADIUS.pill,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: COLORS.band,
+    backgroundColor: HEAD.button,
   },
   pressed: { opacity: 0.7 },
   disabled: { opacity: 0.35 },
@@ -288,7 +290,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: SPACING.lg,
     borderRadius: RADIUS.pill,
-    backgroundColor: COLORS.wash,
+    backgroundColor: HEAD.wash,
   },
   pillWithBadge: {
     flexDirection: 'row',
@@ -296,7 +298,7 @@ const styles = StyleSheet.create({
     gap: SPACING.sm,
     paddingRight: SPACING.sm,
   },
-  pillActive: { backgroundColor: COLORS.selected },
+  pillActive: { backgroundColor: HEAD.selected },
   // Het bolletje draait de kleuren van de pil om: navy op het waas, geel op navy.
   badge: {
     minWidth: 22,
@@ -305,18 +307,18 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.pill,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: COLORS.selected,
+    backgroundColor: HEAD.selected,
   },
-  badgeActive: { backgroundColor: COLORS.onSelectedAccent },
+  badgeActive: { backgroundColor: HEAD.onSelectedAccent },
   badgeLabel: {
     fontFamily: FONTS.bold,
     fontSize: 12,
-    color: COLORS.onSelectedAccent,
+    color: HEAD.onSelectedAccent,
     fontVariant: ['tabular-nums'],
   },
-  badgeLabelActive: { color: COLORS.selected },
-  pillLabel: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.strong },
-  pillLabelActive: { fontFamily: FONTS.bold, color: COLORS.onSelectedAccent },
+  badgeLabelActive: { color: HEAD.selected },
+  pillLabel: { fontFamily: FONTS.semibold, fontSize: 14, color: HEAD.ink },
+  pillLabelActive: { fontFamily: FONTS.bold, color: HEAD.onSelectedAccent },
 
   segmented: {
     flexDirection: 'row',

@@ -18,7 +18,7 @@ import { useApp } from '../../state/app';
 import { useTabRouter } from '../../navigation';
 import { checkoutErrorText, decodeQuantities, paymentErrorText } from '../../ticketOrder';
 import { IS_DARK } from '../../theme/mode';
-import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../../theme/tokens';
+import { COLORS, FONTS, HEAD, RADIUS, SPACING, TYPE } from '../../theme/tokens';
 import { t } from '../../i18n';
 
 /**
@@ -504,12 +504,12 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     paddingHorizontal: 14,
     paddingVertical: SPACING.sm,
-    backgroundColor: COLORS.wash,
+    backgroundColor: HEAD.wash,
   },
-  summaryLine: { height: StyleSheet.hairlineWidth, backgroundColor: IS_DARK ? COLORS.line2 : 'rgba(14, 26, 54, 0.2)' },
+  summaryLine: { height: StyleSheet.hairlineWidth, backgroundColor: IS_DARK ? COLORS.line2 : HEAD.line },
   line: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, paddingVertical: SPACING.sm },
-  lineText: { ...TYPE.body, fontSize: 15, color: COLORS.strong, flex: 1 },
-  linePrice: { fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.strong, fontVariant: ['tabular-nums'] },
+  lineText: { ...TYPE.body, fontSize: 15, color: HEAD.ink, flex: 1 },
+  linePrice: { fontFamily: FONTS.semibold, fontSize: 15, color: HEAD.ink, fontVariant: ['tabular-nums'] },
   total: { fontFamily: FONTS.bold },
 
   body: { ...TYPE.body, color: COLORS.body },

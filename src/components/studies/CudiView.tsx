@@ -37,7 +37,7 @@ import { formatDayShort, formatTime } from '../../format';
 import { useTabRouter } from '../../navigation';
 import { useApp } from '../../state/app';
 import { IS_DARK } from '../../theme/mode';
-import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../../theme/tokens';
+import { COLORS, FONTS, HEAD, RADIUS, SPACING, TYPE } from '../../theme/tokens';
 import { SearchField } from '../SearchField';
 import { Stepper } from '../Stepper';
 import { Button, Card, CardList, Empty, ErrorState, Loading, MarginRegister, StaleNotice } from '../ui';
@@ -152,7 +152,7 @@ export function CudiView({ tabs, linked }: { tabs: StudiesTabs; linked: boolean 
       right={
         viewer ? (
           <YellowHeadButton label={t('Al je bestellingen', 'All your orders')} onPress={() => router.push('/cudi-bestellingen')}>
-            <ShoppingBag color={COLORS.yellow} size={19} />
+            <ShoppingBag color={HEAD.onButton} size={19} />
           </YellowHeadButton>
         ) : undefined
       }

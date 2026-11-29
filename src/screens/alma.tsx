@@ -26,7 +26,7 @@ import { YellowHead } from '../components/YellowHead';
 import { PhotoViewer, type ViewerPhoto } from '../components/PhotoViewer';
 import { CardList, Empty, ErrorState, Loading, MarginRegister, SectionHeading, StaleNotice } from '../components/ui';
 import { useApp } from '../state/app';
-import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../theme/tokens';
+import { COLORS, FONTS, HEAD, RADIUS, SPACING, TYPE } from '../theme/tokens';
 import { t } from '../i18n';
 
 type Slug = AppAlmaRestaurant['slug'];
@@ -389,10 +389,12 @@ function DaySquares({
               pressed && styles.pressed,
             ]}
           >
-            <Text style={[styles.squareWeekday, active && styles.squareTextActive]}>
+            <Text style={[styles.squareWeekday, !open && styles.squareTextOff, active && styles.squareTextActive]}>
               {weekday.format(noon).replace('.', '')}
             </Text>
-            <Text style={[styles.squareDay, active && styles.squareTextActive]}>{dayOfMonth.format(noon)}</Text>
+            <Text style={[styles.squareDay, !open && styles.squareTextOff, active && styles.squareTextActive]}>
+              {dayOfMonth.format(noon)}
+            </Text>
           </Pressable>
         );
       })}
@@ -674,8 +676,9 @@ const styles = StyleSheet.create({
     gap: 1,
     backgroundColor: COLORS.surface,
   },
-  squareOff: { backgroundColor: COLORS.wash },
-  squareActive: { backgroundColor: COLORS.selected },
+  // Een witte dag leest in navy; een gesloten dag staat als waas op de kop zelf.
+  squareOff: { backgroundColor: HEAD.wash },
+  squareActive: { backgroundColor: HEAD.selected },
   squareWeekday: {
     fontFamily: FONTS.semibold,
     fontSize: 10,
@@ -684,7 +687,8 @@ const styles = StyleSheet.create({
     color: COLORS.strong,
   },
   squareDay: { fontFamily: FONTS.bold, fontSize: 18, color: COLORS.strong, fontVariant: ['tabular-nums'] },
-  squareTextActive: { color: COLORS.onSelectedAccent },
+  squareTextOff: { color: HEAD.ink },
+  squareTextActive: { color: HEAD.onSelectedAccent },
   dayHeading: {
     fontFamily: FONTS.bold,
     fontSize: 22,
