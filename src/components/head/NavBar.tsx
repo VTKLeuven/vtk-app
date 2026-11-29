@@ -16,6 +16,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { t } from '../../i18n';
 import { IS_DARK } from '../../theme/mode';
 import { COLORS, SPACING, TYPE } from '../../theme/tokens';
+import { LIQUID_GLASS, useReduceTransparency } from '../glass/availability';
 import { GlassButton } from '../glass/GlassButton';
 import { BarGlassContext, GlassSurface } from '../glass/GlassSurface';
 import type { CollapsingHead } from './useCollapsingHead';
@@ -69,6 +70,7 @@ function FloatingBar({
 }: BarProps & { head: CollapsingHead; overPhoto: boolean }) {
   const insets = useSafeAreaInsets();
   const reduceMotion = useReducedMotion();
+  const reduceTransparency = useReduceTransparency();
   const [scrolled, setScrolled] = useState(false);
   // Enkel de gedeelde waarden naar de UI-thread: `head` draagt ook de
   // scrollhandler, en die kan een worklet niet meenemen.
@@ -88,6 +90,14 @@ function FloatingBar({
     return { opacity: interpolate(y, [end - 16, end], [0, 1], Extrapolation.CLAMP) };
   });
 
+  // Zonder Liquid Glass is de balk een dekkend vlak, en dat komt op de UI-thread
+  // tevoorschijn, op hetzelfde moment als de inhoud eronder schuift. Via React zou
+  // het op een druk toestel even achterlopen, en dan schijnt de inhoud door de
+  // statusbalk. Liquid Glass zelf mag geen opacity onder 1 krijgen: dat wisselt
+  // met `glass` en tekent zijn eigen overgang.
+  const liquid = LIQUID_GLASS && !reduceTransparency;
+  const solidStyle = useAnimatedStyle(() => ({ opacity: scrollY.value > glassFrom.value ? 1 : 0 }));
+
   useBarStatusStyle(overPhoto && !scrolled ? 'light' : 'dark');
 
   return (
@@ -96,7 +106,11 @@ function FloatingBar({
       pointerEvents={scrolled ? 'auto' : 'box-none'}
       style={[styles.floating, { paddingTop: insets.top }]}
     >
-      <GlassSurface glass={scrolled} style={StyleSheet.absoluteFill} pointerEvents="none" />
+      {liquid ? (
+        <GlassSurface glass={scrolled} style={StyleSheet.absoluteFill} pointerEvents="none" />
+      ) : (
+        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.solid, solidStyle]} />
+      )}
       <BarGlassContext value={scrolled}>
         <BarRow
           back={back}
@@ -191,6 +205,11 @@ function useBarStatusStyle(style: 'light' | 'dark') {
 
 const styles = StyleSheet.create({
   floating: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 10 },
+  solid: {
+    backgroundColor: COLORS.glassSolid,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: COLORS.glassEdge,
+  },
   static: {
     backgroundColor: COLORS.paper,
     borderBottomWidth: StyleSheet.hairlineWidth,
