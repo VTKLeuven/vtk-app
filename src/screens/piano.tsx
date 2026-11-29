@@ -348,7 +348,7 @@ function SlotRow({
         />
       ) : slot.bookable ? (
         <SlotAction
-          label={busy === slot.startsAt ? t('Even...', 'One moment...') : t('Neem', 'Take')}
+          label={busy === slot.startsAt ? t('Even...', 'One moment...') : t('Reserveer', 'Book')}
           kind="primary"
           disabled={busy !== null || full}
           onPress={onReserve}
