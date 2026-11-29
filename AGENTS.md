@@ -207,8 +207,10 @@ diezelfde vorm te hebben, met een terugval die werkt zonder.
    opent met `PhotoHead`: de foto over de volle breedte en de titel
    op papier eronder. Ook Tickets, Meer, Alma en Broodjes hebben de gele kop:
    Alma met de restaurants als pillen, de dagen als vierkantjes en bovenaan elke
-   dag de openingsuren van de week; Broodjes met de verkoopdagen in het geel, en
-   je bestelling eronder als je er al een hebt. De actieve tab in de tabbalk
+   dag de openingsuren van de week; Broodjes met enkel de titel in het geel en
+   de verkoopdagen eronder als lijst, zoals de shiften (eind november 2026): per
+   dag besteld, tot wanneer of wanneer het opent, en een tik klapt de dag open
+   om te bestellen of je bestelling te zien. De actieve tab in de tabbalk
    staat op een gele pil. **De transportplanning (`vervoer.tsx`) volgt de app, maar
    haar agenda is exact die van logistiek.vtk.be** (drie dagen naast elkaar, de
    hele dag in beeld, dezelfde kleuren, arceringen en randen); verander daar
