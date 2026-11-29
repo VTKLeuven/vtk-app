@@ -1024,3 +1024,7 @@ Na een canvas met vier opties voor elk scherm:
   staat in een afgeronde lijst op papier, de knoppen zijn witte tegels met de
   zachte schaduw en de tellers staan in één witte kaart. De kop blijft vast, want
   de camera heeft geen scroll.
+- **Bibliotheken, tweede ronde**: onder elke bib staat meteen "Reserveer een
+  plaats in KURT", zonder eerst open te klappen. Opengeklapt zie je enkel deze
+  week; opzij vegen of de pijltjes tonen de volgende. Op Home staat de foto van
+  de bib over de volle hoogte van de kaart, zoals bij het broodje en 't Bakske.

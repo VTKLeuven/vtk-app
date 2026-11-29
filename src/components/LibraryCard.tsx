@@ -98,34 +98,37 @@ export function LibraryCard() {
         onPress={() => void WebBrowser.openBrowserAsync(library.kurtUrl)}
         style={({ pressed }) => [styles.main, pressed && styles.pressed]}
       >
-        <View style={styles.top}>
-          {/* Een foto van de bib, van bib.kuleuven.be; zonder foto (EBIB, een oudere server) het boek. */}
-          <View style={styles.icon}>
-            {library.imageUrl ? (
-              <Image
-                source={{ uri: library.imageUrl }}
-                style={styles.photo}
-                contentFit="cover"
-                transition={150}
-                cachePolicy="disk"
-                accessible={false}
-              />
-            ) : (
-              <BookOpen color={COLORS.ink} size={20} />
-            )}
+        {/* De foto over de volle hoogte, zoals bij het broodje en 't Bakske; zonder
+            foto (EBIB, een oudere server) het boek op hetzelfde vlak. */}
+        {library.imageUrl ? (
+          <Image
+            source={{ uri: library.imageUrl }}
+            style={styles.photo}
+            contentFit="cover"
+            transition={150}
+            cachePolicy="disk"
+            accessible={false}
+          />
+        ) : (
+          <View style={[styles.photo, styles.noPhoto]}>
+            <BookOpen color={COLORS.muted} size={26} />
           </View>
-          <View style={styles.text}>
-            <Text style={styles.title} numberOfLines={1}>
+        )}
+        <View style={styles.text}>
+          <View style={styles.titleRow}>
+            <Text style={styles.title} numberOfLines={2}>
               {library.name}
             </Text>
-            <Text style={[styles.detail, library.openNow && styles.open]} numberOfLines={1}>
-              {status}
-            </Text>
+            <ExternalLink color={COLORS.muted} size={16} style={styles.external} />
           </View>
-          <ExternalLink color={COLORS.muted} size={17} />
+          <Text style={[styles.detail, library.openNow && styles.open]} numberOfLines={1}>
+            {status}
+          </Text>
+          <OccupancyBar library={library} />
+          <Text style={styles.hint} numberOfLines={1}>
+            {t('Reserveer een plaats in KURT', 'Book a seat in KURT')}
+          </Text>
         </View>
-        <OccupancyBar library={library} />
-        <Text style={styles.hint}>{t('Tik om een plaats te reserveren in KURT', 'Tap to book a seat in KURT')}</Text>
       </Pressable>
       <Pressable
         accessibilityRole="button"
@@ -141,21 +144,14 @@ export function LibraryCard() {
 
 const styles = StyleSheet.create({
   card: { borderRadius: 20, backgroundColor: COLORS.surface, overflow: 'hidden', ...CARD_SHADOW },
-  main: { padding: SPACING.md, gap: SPACING.sm + 2 },
+  main: { flexDirection: 'row', minHeight: 116 },
   pressed: { backgroundColor: COLORS.paper2 },
-  top: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md + 2 },
-  icon: {
-    width: 48,
-    height: 48,
-    borderRadius: 14,
-    backgroundColor: COLORS.paper2,
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
-  },
-  photo: { width: '100%', height: '100%' },
-  text: { flex: 1, gap: 3 },
-  title: { fontFamily: FONTS.bold, fontSize: 16, lineHeight: 21, letterSpacing: -0.3, color: COLORS.ink },
+  photo: { width: 120, backgroundColor: COLORS.paper2 },
+  noPhoto: { alignItems: 'center', justifyContent: 'center' },
+  text: { flex: 1, gap: 4, justifyContent: 'center', padding: SPACING.md, paddingLeft: SPACING.md + 2 },
+  titleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: SPACING.sm },
+  external: { marginTop: 2 },
+  title: { flex: 1, fontFamily: FONTS.bold, fontSize: 16, lineHeight: 21, letterSpacing: -0.3, color: COLORS.ink },
   detail: { ...TYPE.small, color: COLORS.muted },
   open: { fontFamily: FONTS.semibold, color: COLORS.okInk },
   hint: { ...TYPE.small, color: COLORS.muted },
