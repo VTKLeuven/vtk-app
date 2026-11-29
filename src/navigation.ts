@@ -64,6 +64,8 @@ export const TAB_ROUTES = {
   ],
   kalender: ['evenement/[id]', 'ticket/[slug]',
     'ticket-bestellen/[slug]', 'mijn-tickets', 'meldingen',
+    // Meldingen opent de bibliotheken, voor je bib en je zaal.
+    'bib',
     // Een vak in de planner (Per vak) opent zijn pagina op Burgieclan, en daar een document.
     'vak/[id]', 'pdf'],
   studies: [
@@ -94,6 +96,8 @@ export const TAB_ROUTES = {
     'profiel',
     'bonnetjes',
     'meldingen',
+    // Meldingen opent de bibliotheken, voor je bib en je zaal.
+    'bib',
     'scannen',
     'deur',
     'categorie/[slug]',

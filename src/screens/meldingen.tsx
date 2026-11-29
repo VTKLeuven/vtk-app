@@ -17,6 +17,7 @@ import { useApp } from '../state/app';
 import { useTabRouter } from '../navigation';
 import { COLORS, RADIUS, SPACING, TYPE } from '../theme/tokens';
 import { CARD_SHADOW } from '../components/HomeSection';
+import { LibraryReminders } from '../components/LibraryReminders';
 import { HeadScroll } from '../components/HeadScroll';
 import { t } from '../i18n';
 
@@ -93,6 +94,9 @@ export default function MeldingenScreen() {
             <Text style={styles.body}>{t('Meldingen hangen aan je account en aan je toestel.', 'Notifications are linked to your account and your device.')}</Text>
             <Button label={t('Inloggen', 'Log in')} onPress={() => router.push('/inloggen')} />
           </Card>
+          {/* De bibmeldingen staan op het toestel en vragen geen account. */}
+          <Text style={styles.sectionTitle}>{t('Bibliotheek', 'Library')}</Text>
+          <LibraryReminders />
         </HeadScroll>
       </>
     );
@@ -225,6 +229,9 @@ export default function MeldingenScreen() {
         {settings.categories.length === 0 ? (
           <Text style={styles.hint}>{t('Er staan nog geen categorieën klaar.', 'There are no categories yet.')}</Text>
         ) : null}
+
+        <Text style={styles.sectionTitle}>{t('Bibliotheek', 'Library')}</Text>
+        <LibraryReminders />
       </HeadScroll>
     </>
   );

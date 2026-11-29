@@ -2,13 +2,14 @@ import { Image } from 'expo-image';
 import { useFocusEffect } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { BookOpen, ChevronRight, ExternalLink } from 'lucide-react-native';
-import { useCallback } from 'react';
+import { useCallback, useEffect } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { AppLibrary } from '../api/contract';
 import { fetchLibraries } from '../api/endpoints';
 import { useResource } from '../api/useResource';
-import { fillOf, KURT_URL, libraryStatusLine, occupancyLine, useFavoriteLibrary } from '../library';
+import { fillOf, kurtLinkFor, KURT_URL, libraryStatusLine, occupancyLine, useFavoriteLibrary, useFavoriteZone } from '../library';
+import { syncLibraryReminders } from '../libraryReminders';
 import { useTabRouter } from '../navigation';
 import { useApp } from '../state/app';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../theme/tokens';
@@ -72,16 +73,24 @@ export function OccupancyBar({ library }: { library: AppLibrary }) {
 export function LibraryCard() {
   const router = useTabRouter();
   const favorite = useFavoriteLibrary();
+  // Tekent opnieuw bij een andere zaal, zodat de tik meteen daar opent.
+  useFavoriteZone(favorite);
   const resource = useLibraries();
   const known = resource.data?.libraries.find((item) => item.id === favorite) ?? null;
   const library = resource.stale ? null : known;
+
+  // Elke keer dat Home de bibs heeft, staan de bibmeldingen voor twee weken klaar.
+  const libraries = resource.data?.libraries;
+  useEffect(() => {
+    if (libraries) void syncLibraryReminders(libraries);
+  }, [libraries]);
 
   if (!library || library.unavailable) {
     return (
       <LinkCard
         title={t('Een bibplaats nodig?', 'Need a library seat?')}
         detail={t('Reserveer een plaats in een bib van KU Leuven via KURT.', 'Book a seat in a KU Leuven library via KURT.')}
-        onPress={() => void WebBrowser.openBrowserAsync(known?.kurtUrl ?? KURT_URL)}
+        onPress={() => void WebBrowser.openBrowserAsync(known ? kurtLinkFor(known.id, known.kurtUrl) : KURT_URL)}
       />
     );
   }
@@ -95,7 +104,7 @@ export function LibraryCard() {
         accessibilityRole="link"
         accessibilityLabel={[library.name, status, seats].filter(Boolean).join(', ')}
         accessibilityHint={t('Reserveer een plaats in KURT', 'Book a seat in KURT')}
-        onPress={() => void WebBrowser.openBrowserAsync(library.kurtUrl)}
+        onPress={() => void WebBrowser.openBrowserAsync(kurtLinkFor(library.id, library.kurtUrl))}
         style={({ pressed }) => [styles.main, pressed && styles.pressed]}
       >
         {/* De foto over de volle hoogte, zoals bij het broodje en 't Bakske; zonder

@@ -1,5 +1,6 @@
 import * as WebBrowser from 'expo-web-browser';
-import { Armchair, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Star } from 'lucide-react-native';
+import { Image } from 'expo-image';
+import { Armchair, BookOpen, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Star } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import {
   Pressable,
@@ -20,7 +21,16 @@ import { OccupancyBar, useLibraries } from '../components/LibraryCard';
 import { PageHead } from '../components/PageHead';
 import { CardList, ErrorState, Loading, StaleNotice } from '../components/ui';
 import { formatDayShort, formatShortDate } from '../format';
-import { libraryStatusLine, occupancyLine, setFavoriteLibrary, useFavoriteLibrary } from '../library';
+import {
+  kurtLinkFor,
+  LIBRARY_ZONES,
+  libraryStatusLine,
+  occupancyLine,
+  setFavoriteLibrary,
+  setFavoriteZone,
+  useFavoriteLibrary,
+  useFavoriteZone,
+} from '../library';
 import { useApp } from '../state/app';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../theme/tokens';
 import { t } from '../i18n';
@@ -60,8 +70,8 @@ export default function BibScreen() {
       {resource.stale ? <StaleNotice onRetry={() => void resource.refresh()} /> : null}
       <Text style={styles.intro}>
         {t(
-          'Hoeveel mensen er nu binnen zijn, volgens KU Leuven Bibliotheken. Tik op een bib voor de openingsuren, op de stoel om een plaats te reserveren in KURT, en met de ster zet je ze op Home.',
-          'How many people are inside right now, according to KU Leuven Libraries. Tap a library for its opening hours, the chair to book a seat in KURT, and the star puts it on Home.',
+          'Hoeveel mensen er nu binnen zijn, volgens KU Leuven Bibliotheken. Tik op een bib voor de openingsuren en je zaal, op de stoel om een plaats te reserveren in KURT, en met de ster zet je ze op Home.',
+          'How many people are inside right now, according to KU Leuven Libraries. Tap a library for its opening hours and your room, the chair to book a seat in KURT, and the star puts it on Home.',
         )}
       </Text>
       <CardList inset={0}>
@@ -84,6 +94,8 @@ function Row({ library, favorite, hideOccupancy }: { library: AppLibrary; favori
   const status = libraryStatusLine(library);
   const seats = hideOccupancy ? null : occupancyLine(library);
   const Chevron = open ? ChevronUp : ChevronDown;
+  // Tekent opnieuw bij een andere zaal, zodat de stoel meteen daar opent.
+  useFavoriteZone(library.id);
 
   return (
     <View>
@@ -97,12 +109,29 @@ function Row({ library, favorite, hideOccupancy }: { library: AppLibrary; favori
             onPress={() => setOpen((value) => !value)}
             style={({ pressed }) => [styles.main, pressed && styles.pressed]}
           >
-            <View style={styles.nameRow}>
-              <Text style={styles.name}>{library.name}</Text>
-              <Chevron color={COLORS.muted} size={18} />
+            {/* Een kleine foto, zodat je de bib herkent; zonder foto het boek. */}
+            {library.imageUrl ? (
+              <Image
+                source={{ uri: library.imageUrl }}
+                style={styles.thumb}
+                contentFit="cover"
+                transition={150}
+                cachePolicy="disk"
+                accessible={false}
+              />
+            ) : (
+              <View style={[styles.thumb, styles.thumbEmpty]}>
+                <BookOpen color={COLORS.muted} size={20} />
+              </View>
+            )}
+            <View style={styles.mainText}>
+              <View style={styles.nameRow}>
+                <Text style={styles.name}>{library.name}</Text>
+                <Chevron color={COLORS.muted} size={18} />
+              </View>
+              <Text style={[styles.status, library.openNow && !library.unavailable && styles.open]}>{status}</Text>
+              {hideOccupancy ? null : <OccupancyBar library={library} />}
             </View>
-            <Text style={[styles.status, library.openNow && !library.unavailable && styles.open]}>{status}</Text>
-            {hideOccupancy ? null : <OccupancyBar library={library} />}
           </Pressable>
         </View>
         {/* Rechtstreeks naar KURT, zonder eerst open te klappen. */}
@@ -110,7 +139,7 @@ function Row({ library, favorite, hideOccupancy }: { library: AppLibrary; favori
           accessibilityRole="link"
           accessibilityLabel={t(`Een plaats reserveren in ${library.shortName}, in KURT`, `Book a seat in ${library.shortName}, in KURT`)}
           hitSlop={6}
-          onPress={() => void WebBrowser.openBrowserAsync(library.kurtUrl)}
+          onPress={() => void WebBrowser.openBrowserAsync(kurtLinkFor(library.id, library.kurtUrl))}
           style={({ pressed }) => [styles.kurt, pressed && styles.kurtPressed]}
         >
           <Armchair color={COLORS.strong} size={18} />
@@ -147,41 +176,33 @@ function clock(minutes: number): string {
 
 type Day = NonNullable<AppLibrary['days']>[number];
 
-/** De maandag van de week van een datumsleutel, als datumsleutel. */
-function mondayOf(date: string): string {
-  const noon = new Date(`${date}T12:00:00Z`);
-  const offset = (noon.getUTCDay() + 6) % 7;
-  noon.setUTCDate(noon.getUTCDate() - offset);
-  return noon.toISOString().slice(0, 10);
-}
-
 function addDays(date: string, days: number): string {
   const noon = new Date(`${date}T12:00:00Z`);
   noon.setUTCDate(noon.getUTCDate() + days);
   return noon.toISOString().slice(0, 10);
 }
 
-/** De dagen per week, maandag tot zondag; de eerste week begint bij vandaag. */
-function byWeek(days: Day[]): { monday: string; days: Day[] }[] {
-  const weeks: { monday: string; days: Day[] }[] = [];
-  for (const day of days) {
-    const monday = mondayOf(day.date);
-    const last = weeks[weeks.length - 1];
-    if (last && last.monday === monday) last.days.push(day);
-    else weeks.push({ monday, days: [day] });
-  }
-  return weeks;
+/**
+ * De dagen per zeven, vanaf vandaag: eerst de komende zeven dagen, dan de zeven
+ * erna. Geen kalenderweek, want op zondag bleef er dan enkel zondag over.
+ */
+function bySeven(days: Day[]): { start: string; days: Day[] }[] {
+  const pages: { start: string; days: Day[] }[] = [];
+  days.forEach((day, index) => {
+    if (index % 7 === 0) pages.push({ start: day.date, days: [] });
+    pages[pages.length - 1].days.push(day);
+  });
+  return pages;
 }
 
 /**
- * Wat onder een opengeklapte bib staat: de uren van deze week, en opzij vegen
- * (of de pijltjes) voor de volgende. Zoveel weken als de bib al kent, tot twee
- * weken ver. Deze week begint bij vandaag: de dagen die voorbij zijn, stuurt de
- * server niet mee.
+ * Wat onder een opengeklapte bib staat: je favoriete zaal, en de uren van de
+ * komende zeven dagen, met opzij vegen (of de pijltjes) voor de zeven erna.
+ * Zoveel dagen als de bib al kent, tot twee weken ver.
  */
 function Details({ library }: { library: AppLibrary }) {
   const { locale } = useApp();
-  const weeks = byWeek(library.days ?? []);
+  const weeks = bySeven(library.days ?? []);
   const today = library.days?.[0]?.date ?? null;
   const [width, setWidth] = useState(0);
   const [page, setPage] = useState(0);
@@ -190,6 +211,7 @@ function Details({ library }: { library: AppLibrary }) {
   if (weeks.length === 0) {
     return (
       <View style={styles.details}>
+        <ZonePicker library={library} />
         <Text style={styles.status}>
           {t('De uren van de komende dagen zijn niet bekend.', 'The hours of the coming days are not known.')}
         </Text>
@@ -206,12 +228,13 @@ function Details({ library }: { library: AppLibrary }) {
     if (width > 0) setPage(Math.round(event.nativeEvent.contentOffset.x / width));
   };
   const week = weeks[page] ?? weeks[0];
-  const range = `${formatShortDate(`${week.monday}T12:00:00Z`, locale, false)} - ${formatShortDate(`${addDays(week.monday, 6)}T12:00:00Z`, locale, false)}`;
-  const title =
-    page === 0 ? t('Deze week', 'This week') : page === 1 ? t('Volgende week', 'Next week') : range;
+  const last = week.days[week.days.length - 1]?.date ?? addDays(week.start, 6);
+  const range = `${formatShortDate(`${week.start}T12:00:00Z`, locale, false)} - ${formatShortDate(`${last}T12:00:00Z`, locale, false)}`;
+  const title = page === 0 ? t('Komende 7 dagen', 'Next 7 days') : range;
 
   return (
     <View style={styles.details}>
+      <ZonePicker library={library} />
       <View style={styles.weekBar}>
         <Pressable
           accessibilityRole="button"
@@ -226,7 +249,7 @@ function Details({ library }: { library: AppLibrary }) {
         </Pressable>
         <View style={styles.weekText} accessibilityLiveRegion="polite">
           <Text style={styles.weekTitle}>{title}</Text>
-          {page < 2 ? <Text style={styles.weekRange}>{range}</Text> : null}
+          {page === 0 ? <Text style={styles.weekRange}>{range}</Text> : null}
         </View>
         <Pressable
           accessibilityRole="button"
@@ -251,7 +274,7 @@ function Details({ library }: { library: AppLibrary }) {
             onMomentumScrollEnd={onSwipe}
           >
             {weeks.map((item) => (
-              <View key={item.monday} style={{ width }}>
+              <View key={item.start} style={{ width }}>
                 {item.days.map((day) => {
                   const noon = `${day.date}T12:00:00Z`;
                   const isToday = day.date === today;
@@ -278,10 +301,42 @@ function Details({ library }: { library: AppLibrary }) {
       {weeks.length > 1 ? (
         <View style={styles.dots} importantForAccessibility="no-hide-descendants">
           {weeks.map((item, index) => (
-            <View key={item.monday} style={[styles.dot, index === page && styles.dotActive]} />
+            <View key={item.start} style={[styles.dot, index === page && styles.dotActive]} />
           ))}
         </View>
       ) : null}
+    </View>
+  );
+}
+
+/**
+ * Je favoriete zaal in deze bib: de stoel en de bibmelding van 18:00 openen
+ * KURT dan meteen daar. Nog eens tikken zet het terug op de bib zelf. Een bib
+ * met geen of één zaal heeft hier niets te kiezen.
+ */
+function ZonePicker({ library }: { library: AppLibrary }) {
+  const zones = LIBRARY_ZONES[library.id] ?? [];
+  const chosen = useFavoriteZone(library.id);
+  if (zones.length < 2) return null;
+  return (
+    <View style={styles.zones}>
+      <Text style={styles.zonesLabel}>{t('Je zaal in KURT', 'Your room in KURT')}</Text>
+      <View style={styles.zoneChips} accessibilityRole="radiogroup">
+        {zones.map((zone) => {
+          const active = zone.id === chosen;
+          return (
+            <Pressable
+              key={zone.id}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: active }}
+              onPress={() => setFavoriteZone(library.id, active ? null : zone.id)}
+              style={({ pressed }) => [styles.zoneChip, active && styles.zoneChipActive, pressed && styles.kurtPressed]}
+            >
+              <Text style={[styles.zoneLabel, active && styles.zoneLabelActive]}>{zone.name}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
     </View>
   );
 }
@@ -292,7 +347,10 @@ const styles = StyleSheet.create({
   intro: { ...TYPE.small, color: COLORS.muted },
   row: { flexDirection: 'row', alignItems: 'center' },
   left: { flex: 1 },
-  main: { paddingVertical: 14, paddingLeft: SPACING.lg, paddingRight: SPACING.sm, gap: 6 },
+  main: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, paddingVertical: 14, paddingLeft: SPACING.lg, paddingRight: SPACING.sm },
+  mainText: { flex: 1, gap: 6 },
+  thumb: { width: 52, height: 52, borderRadius: 12, backgroundColor: COLORS.paper2 },
+  thumbEmpty: { alignItems: 'center', justifyContent: 'center' },
   // Een ronde knop naar KURT, links van de ster.
   kurt: {
     width: 40,
@@ -318,6 +376,19 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: COLORS.line,
   },
+  zones: { gap: SPACING.sm, paddingBottom: SPACING.xs },
+  zonesLabel: { ...TYPE.kicker, color: COLORS.muted, textTransform: 'uppercase' },
+  zoneChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  zoneChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: RADIUS.pill,
+    borderWidth: 1,
+    borderColor: COLORS.controlBorder,
+  },
+  zoneChipActive: { backgroundColor: COLORS.selected, borderColor: COLORS.selected },
+  zoneLabel: { fontFamily: FONTS.medium, fontSize: 13, color: COLORS.body },
+  zoneLabelActive: { fontFamily: FONTS.semibold, color: COLORS.onSelected },
   weekBar: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
   weekText: { flex: 1, alignItems: 'center' },
   weekTitle: { fontFamily: FONTS.bold, fontSize: 14, color: COLORS.ink },

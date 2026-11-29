@@ -351,6 +351,9 @@ diezelfde vorm te hebben, met een terugval die werkt zonder.
   aan de deur van KU Leuven Bibliotheken; vtk.be leest ze (`lib/bib/` op de site,
   een minuut in de cache) en geeft ze door via `/api/app/v1/bib`. Een bezetting
   die niet vernieuwd raakte, toont de app niet.
+  Twee lokale meldingen (`src/libraryReminders.ts`, standaard uit, onder
+  Meldingen): om 18:00 reserveren en 25 minuten na je gewone uur inchecken. Je
+  zaal per bib (`LIBRARY_ZONES` in `src/library.ts`) bepaalt waar KURT opent.
 - `src/api/useResource.ts` - het patroon van elk scherm dat gegevens ophaalt:
   cache tonen, ophalen, en het zeggen wanneer die verversing niet lukte.
 - `src/format.ts` - datums, uren en geld, altijd in `Europe/Brussels`.

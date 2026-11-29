@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 
 import type { AppLibrary } from './api/contract';
-import { getPref, setPref } from './storage';
+import { clearPref, getPref, setPref } from './storage';
 import { t } from './i18n';
 
 /**
@@ -33,6 +33,11 @@ function read(): string {
   return getPref(KEY) ?? DEFAULT_LIBRARY;
 }
 
+/** Je favoriete bib, buiten React (de meldingen). */
+export function favoriteLibrary(): string {
+  return read();
+}
+
 /** De afkorting van je favoriete bib ("cba"); Home tekent opnieuw wanneer ze wijzigt. */
 export function useFavoriteLibrary(): string {
   return useSyncExternalStore(subscribe, read);
@@ -41,6 +46,131 @@ export function useFavoriteLibrary(): string {
 export function setFavoriteLibrary(id: string): void {
   setPref(KEY, id);
   listeners.forEach((listener) => listener());
+}
+
+/** De locatie van elke bib in KURT, voor wanneer de lijst van de site nog niet binnen is. */
+const KURT_LOCATIONS: Record<string, number> = {
+  cba: 1,
+  agora: 10,
+  mgas: 2,
+  lbib: 3,
+  fbib: 9,
+  rbib: 26,
+  gbib: 11,
+  ebib: 7,
+  pbib: 16,
+  sbib: 12,
+};
+
+export type LibraryZone = { id: number; name: string };
+
+/**
+ * De zalen van elke bib in KURT (`/zone/<nr>`), met de namen zoals KURT ze
+ * gebruikt. De bibliotheek Wijsbegeerte (FBIB) heeft geen aparte zalen; Maurits
+ * Sabbe (GBIB) heeft er één, en die opent dan altijd. Wijzigt KU Leuven iets aan
+ * KURT, dan moet deze lijst mee.
+ */
+export const LIBRARY_ZONES: Record<string, LibraryZone[]> = {
+  cba: [
+    { id: 11, name: 'Boekenzaal' },
+    { id: 8, name: 'Kelder' },
+    { id: 13, name: 'Le Ville-zaal' },
+    { id: 10, name: 'Leeszaal' },
+    { id: 14, name: 'Zolder' },
+    { id: 9, name: 'Tulp 0' },
+    { id: 12, name: 'Tulp 1' },
+  ],
+  mgas: [
+    { id: 35, name: 'Back' },
+    { id: 36, name: 'Flex' },
+    { id: 33, name: 'Inkom' },
+    { id: 34, name: 'Leeszaal' },
+  ],
+  agora: [
+    { id: 1, name: 'Silent Study 1' },
+    { id: 2, name: 'Silent Study 2' },
+  ],
+  lbib: [
+    { id: 15, name: 'Floor 0' },
+    { id: 16, name: 'Floor 2' },
+    { id: 17, name: 'Floor 3' },
+    { id: 18, name: 'Floor 4' },
+    { id: 19, name: 'Floor 5' },
+    { id: 20, name: 'Floor 6' },
+    { id: 21, name: 'Floor 7' },
+  ],
+  fbib: [],
+  rbib: [
+    { id: 24, name: 'Zaal 1A' },
+    { id: 25, name: 'Zaal 1B' },
+    { id: 27, name: 'Zaal 2A' },
+    { id: 28, name: 'Zaal 2B' },
+    { id: 29, name: 'Zaal 2C' },
+  ],
+  gbib: [{ id: 79, name: 'Leeszaal' }],
+  ebib: [
+    { id: 38, name: 'Deloitte' },
+    { id: 37, name: 'Flexispace' },
+    { id: 41, name: 'Kelder' },
+    { id: 40, name: 'Quiet Study' },
+    { id: 39, name: 'Reslab' },
+  ],
+  pbib: [
+    { id: 22, name: 'Ground floor' },
+    { id: 23, name: 'Kelder' },
+  ],
+  sbib: [
+    { id: 49, name: 'Anthropology room' },
+    { id: 48, name: 'Communication room' },
+    { id: 50, name: 'Economics room' },
+    { id: 52, name: 'Political Science' },
+    { id: 51, name: 'Psychology room' },
+  ],
+};
+
+const ZONE_KEY = (library: string) => `bib-zaal:${library}`;
+
+function readZone(library: string): number | null {
+  const zones = LIBRARY_ZONES[library] ?? [];
+  // Eén zaal: die is het altijd.
+  if (zones.length === 1) return zones[0].id;
+  const stored = Number(getPref(ZONE_KEY(library)));
+  return zones.some((zone) => zone.id === stored) ? stored : null;
+}
+
+/** Je favoriete zaal in een bib, of `null` als je er geen koos. */
+export function useFavoriteZone(library: string): number | null {
+  return useSyncExternalStore(subscribe, () => readZone(library));
+}
+
+export function favoriteZone(library: string): LibraryZone | null {
+  const id = readZone(library);
+  return LIBRARY_ZONES[library]?.find((zone) => zone.id === id) ?? null;
+}
+
+/** Kiest een zaal; `null` zet ze weer op de bib zelf. */
+export function setFavoriteZone(library: string, zone: number | null): void {
+  if (zone === null) clearPref(ZONE_KEY(library));
+  else setPref(ZONE_KEY(library), String(zone));
+  listeners.forEach((listener) => listener());
+}
+
+/**
+ * Waar KURT opent voor een bib: je favoriete zaal als je er een koos, anders de
+ * bib zelf (van de site, of uit de lijst hierboven).
+ */
+export function kurtLinkFor(library: string, kurtUrl?: string): string {
+  const zone = readZone(library);
+  if (zone !== null) return `${KURT_URL}zone/${zone}`;
+  if (kurtUrl) return kurtUrl;
+  const location = KURT_LOCATIONS[library];
+  return location ? `${KURT_URL}locations/${location}` : KURT_URL;
+}
+
+/** Luistert naar een andere favoriete bib of zaal, buiten React (de meldingen). */
+export function onLibraryPrefsChange(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
 }
 
 /** Hoe vol, als breuk van 0 tot 1; `null` wanneer niet bekend of gesloten. */

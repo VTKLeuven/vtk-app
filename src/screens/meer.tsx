@@ -4,7 +4,7 @@ import { Image } from 'expo-image';
 import * as WebBrowser from 'expo-web-browser';
 import { ChevronDown, ChevronRight, ExternalLink, MessageSquare, Palette, Search } from 'lucide-react-native';
 import { useRef, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
 
 import { baseUrl, mediaUrl } from '../api/client';
 import { fetchMedia } from '../api/endpoints';
@@ -352,7 +352,7 @@ function TabTile({
  * twee helften in de pil; drie pasten daar niet leesbaar in.
  *
  * Standaard geel, en bewust niet de instelling van het toestel: de app volgt de
- * site. Wisselen herstart de app (zie `src/theme/mode.ts`), dus dat zeggen we eerst.
+ * site. Wisselen herlaadt de app meteen (zie `src/theme/mode.ts`), zonder het eerst te vragen, zoals de taal.
  */
 function ThemePicker() {
   const [open, setOpen] = useState(false);
@@ -368,15 +368,10 @@ function ThemePicker() {
       setOpen(false);
       return;
     }
-    const label = options.find((option) => option.value === next)?.label ?? next;
-    Alert.alert(
-      t(`Thema ${label}`, `${label} theme`),
-      t('De app herstart om de nieuwe kleuren toe te passen.', 'The app restarts to apply the new colours.'),
-      [
-        { text: t('Annuleren', 'Cancel'), style: 'cancel' },
-        { text: t('Herstarten', 'Restart'), onPress: () => void applyTheme(next) },
-      ],
-    );
+    // Meteen toepassen, zoals de taal: de app herlaadt in een oogwenk, en een
+    // venster dat dat eerst aankondigt was een extra tik voor niets.
+    setOpen(false);
+    void applyTheme(next);
   };
 
   return (

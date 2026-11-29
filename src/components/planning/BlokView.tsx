@@ -26,7 +26,7 @@ import { CARD_SHADOW } from '../HomeSection';
 import { Button } from '../ui';
 import { Sheet } from './PlanningSheets';
 import { useLibraries } from '../LibraryCard';
-import { KURT_URL, useFavoriteLibrary } from '../../library';
+import { kurtLinkFor, useFavoriteLibrary } from '../../library';
 import { IS_EN, t } from '../../i18n';
 
 
@@ -190,7 +190,7 @@ export function BlokView({
               : t('Reserveer een plaats in een bib van KU Leuven via KURT.', 'Book a seat in a KU Leuven library via KURT.')
           }
           external
-          onPress={() => void WebBrowser.openBrowserAsync(library?.kurtUrl ?? KURT_URL)}
+          onPress={() => void WebBrowser.openBrowserAsync(library ? kurtLinkFor(library.id, library.kurtUrl) : kurtLinkFor(favorite))}
         />
         <LinkCard
           icon={Timer}

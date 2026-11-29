@@ -7,6 +7,7 @@ import {
 } from '@expo-google-fonts/inter';
 import { InstrumentSerif_400Regular_Italic } from '@expo-google-fonts/instrument-serif';
 import * as Notifications from 'expo-notifications';
+import * as WebBrowser from 'expo-web-browser';
 import { Stack, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
@@ -16,6 +17,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { LanguageChoice } from '../src/components/LanguageChoice';
 import { languageChosen } from '../src/i18n';
+import { libraryReminderTarget } from '../src/libraryReminders';
 import { AppProvider, useApp } from '../src/state/app';
 import { trackEvent, UsageTracker } from '../src/usage';
 import { COLORS, HEAD, SCANNER } from '../src/theme/tokens';
@@ -62,7 +64,15 @@ export default function RootLayout() {
   useEffect(() => {
     const subscription = Notifications.addNotificationResponseReceivedListener((response) => {
       trackEvent('push_open');
-      const path = response.notification.request.content.data?.path;
+      const data = response.notification.request.content.data;
+      // Een bibmelding van het toestel zelf: KURT, met het adres dat de app zelf
+      // berekent (`src/libraryReminders.ts`), nooit een URL uit de melding.
+      const kurt = libraryReminderTarget(data?.kind);
+      if (kurt) {
+        void WebBrowser.openBrowserAsync(kurt);
+        return;
+      }
+      const path = data?.path;
       if (typeof path === 'string' && path.startsWith('/')) {
         // Met het tabscherm eronder, zodat terug niet uit de tab valt.
         router.push(path as never, { withAnchor: true });

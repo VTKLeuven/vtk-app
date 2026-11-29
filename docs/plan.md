@@ -1041,3 +1041,27 @@ Na een canvas met vier opties voor elk scherm:
 - **Planning**: "Per course" heet in het Engels "Course"; het paste niet.
 - De taken op Home (je broodje, je ticket, de deur, ...) komen van de site nu
   in het Engels voor wie de app in het Engels heeft.
+
+## Eind november 2026: twee bibmeldingen en je zaal in KURT
+
+- **Bibplaats reserveren** (standaard uit): elke dag om 18:00, wanneer KURT de
+  plaatsen voor over acht dagen openzet. Een tik opent KURT bij je favoriete
+  bib, in je favoriete zaal als je er een koos.
+- **Inchecken** (standaard uit): 25 minuten na het uur waarop je reservatie
+  meestal begint (per halfuur in te stellen), want na 30 minuten vervalt ze.
+- Allebei **lokale meldingen** (`src/libraryReminders.ts`): bib, zaal en uur
+  staan op het toestel, dus de site moet ze niet kennen en ze werken ook zonder
+  account of pushtoken. Er staan telkens twee weken klaar, per dag; een dag
+  waarop de bib zeker dicht is, slaan ze over. Home plant ze opnieuw telkens
+  het de bibs ophaalt. Een tik volgt geen URL uit de melding: de app berekent
+  het adres zelf (`libraryReminderTarget`).
+- **Je zaal**: de zalen van elke bib in KURT staan in `LIBRARY_ZONES`
+  (`src/library.ts`); opengeklapt kies je er een. De stoel, de kaart op Home en
+  de melding openen dan `/zone/<nr>`. Maurits Sabbe heeft één zaal en opent
+  die altijd; Wijsbegeerte heeft er geen.
+- **Openingsuren** tonen de komende zeven dagen vanaf vandaag, en opzij vegen
+  de zeven erna (geen kalenderweek meer: op zondag bleef er enkel zondag over).
+- Elke bib in de lijst heeft links een kleine foto.
+- **Thema wisselen** vraagt niet meer eerst om te herstarten: het herlaadt
+  meteen, zoals de taal. Zonder herladen zou betekenen dat de ongeveer honderd
+  stijlbladen hun kleuren via een hook nemen; dat blijft een eigen taak.
