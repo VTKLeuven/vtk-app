@@ -20,8 +20,9 @@ const SIDE = SPACING.xl - 4;
  * (Meer) begint de kop meteen met `children`. Een doorklikscherm (`back`) houdt
  * zijn titel naast de terugknop.
  *
- * `children` komt onderaan in het geel: wat bij het tabblad hoort (de week van de
- * planning, de voortgang per vak, Lijst of Agenda).
+ * `children` komt onderaan in het geel. Op een tabscherm van Kalender, Studies
+ * en Tickets blijft het leeg (eind november 2026): daar is de kop op elk tabblad
+ * even hoog, en staat wat bij het tabblad hoort eronder. Meer zet er je profiel.
  */
 export function YellowHead<T extends string>({
   title,
@@ -181,8 +182,9 @@ export function YellowHeadButton({
 }
 
 /**
- * Een keuze tussen twee of drie weergaven op het geel (Lijst of Agenda): een navy
- * waas met de gekozen weergave in het wit.
+ * Een keuze tussen twee of drie weergaven (Lijst of Agenda): een navy waas met de
+ * gekozen weergave in het wit. Sinds eind november 2026 staat ze onder het geel,
+ * op papier, en leest ze daar even goed.
  */
 export function YellowSegmented<T extends string>({
   value,

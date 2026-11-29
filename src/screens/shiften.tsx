@@ -31,6 +31,7 @@ import { dayKeyOf, todayKey } from '../monthGrid';
 import { addDays } from '../planning/grid';
 import { useApp } from '../state/app';
 import { useTabRouter } from '../navigation';
+import { CARD_SHADOW } from '../components/HomeSection';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../theme/tokens';
 import { HeadScroll } from '../components/HeadScroll';
 import { t } from '../i18n';
@@ -398,7 +399,9 @@ function ShiftRow({
   const driver = shift.ride?.driver ?? null;
 
   return (
-    <View style={[styles.shift, !first && styles.shiftDivider]}>
+    // Open wordt de shift een witte kaart (eind november 2026): uitgeklapt liep de
+    // uitleg anders zonder grens over in de volgende shift.
+    <View style={[styles.shift, !first && !open && styles.shiftDivider, open && styles.shiftOpen]}>
       <Pressable
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
@@ -463,7 +466,7 @@ function ShiftRow({
               <Text style={styles.hint}>{t('Ook zonder Nederlands', 'Also without Dutch')}</Text>
             </View>
           ) : null}
-          {shift.description ? <Text style={styles.body}>{shift.description}</Text> : null}
+          {shift.description ? <Text style={styles.description}>{shift.description}</Text> : null}
           {shift.instructions ? <Prose>{shift.instructions}</Prose> : null}
 
           {/* Een bijrijdshift waarop je zelf staat: wie er rijdt en op welk
@@ -542,7 +545,7 @@ function ShiftRow({
           ) : null}
 
           {shift.replaceableOption && (shift.registered || shift.canRegister) ? (
-            <View style={styles.switchRow}>
+            <View style={[styles.switchRow, styles.section]}>
               <View style={styles.flex}>
                 <Text style={styles.switchLabel}>{t('Een student mag mijn plaats innemen', 'A student may take my spot')}</Text>
                 <Text style={styles.hint}>
@@ -681,7 +684,24 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.yellow,
   },
   mineTagText: { fontFamily: FONTS.bold, fontSize: 12.5, color: COLORS.onYellow },
-  details: { paddingBottom: SPACING.md, gap: SPACING.sm },
+  shiftOpen: {
+    backgroundColor: COLORS.surface,
+    borderRadius: 16,
+    marginHorizontal: -SPACING.md,
+    paddingHorizontal: SPACING.md,
+    marginVertical: SPACING.sm,
+    ...CARD_SHADOW,
+  },
+  details: {
+    paddingTop: SPACING.md,
+    paddingBottom: SPACING.lg,
+    gap: SPACING.md,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: COLORS.line2,
+  },
+  description: { fontFamily: FONTS.regular, fontSize: 14.5, lineHeight: 21, color: COLORS.body },
+  // Een eigen blok onder een haarlijn: dit is een keuze, geen uitleg.
+  section: { paddingTop: SPACING.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: COLORS.line2 },
   factRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
   factLabel: { ...TYPE.kicker, color: COLORS.muted, textTransform: 'uppercase' },
   driver: { gap: 4 },
@@ -695,7 +715,7 @@ const styles = StyleSheet.create({
     textDecorationColor: COLORS.yellow,
     fontVariant: ['tabular-nums'],
   },
-  roster: { gap: SPACING.sm, marginTop: SPACING.xs },
+  roster: { gap: SPACING.sm },
   people: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },
   person: {
     flexDirection: 'row',

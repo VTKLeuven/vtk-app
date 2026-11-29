@@ -3,7 +3,7 @@ import { useLocalSearchParams, useScrollToTop } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { Image } from 'expo-image';
 import { useKeepAwake } from 'expo-keep-awake';
-import { CircleCheck, Clock, FileText, MapPin, Maximize2, ScanLine, Wallet, X } from 'lucide-react-native';
+import { ChevronDown, CircleCheck, Clock, FileText, History, MapPin, Maximize2, ScanLine, Ticket, Wallet, X } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import {
   Modal,
@@ -330,12 +330,23 @@ function MyTickets({
         stale={resource.stale}
       >
         {upcoming.length === 0 ? (
-          <Empty
-            flush
-            title={past.length > 0 ? t('Geen tickets voor aankomende evenementen', 'No tickets for upcoming events') : t('Nog geen tickets', 'No tickets yet')}
-            hint={t('Wat je koopt, komt hier te staan en blijft ook zonder netwerk zichtbaar.', 'What you buy shows up here and stays visible without a network.')}
-            action={{ label: t('Naar de verkoop', 'To the sales'), onPress: onShop }}
-          />
+          // Een kaart en geen losse tekst met twee even zware knoppen eronder (eind
+          // november 2026): de verkoop is wat je hier zoekt, de voorbije tickets
+          // een rij eronder.
+          <View style={[styles.card, styles.emptyCard]}>
+            <View style={styles.emptyIcon}>
+              <Ticket color={COLORS.onYellow} size={26} />
+            </View>
+            <Text style={styles.emptyTitle}>
+              {past.length > 0 ? t('Geen tickets voor aankomende evenementen', 'No tickets for upcoming events') : t('Nog geen tickets', 'No tickets yet')}
+            </Text>
+            <Text style={styles.emptyHint}>
+              {t('Wat je koopt, komt hier te staan en blijft ook zonder netwerk zichtbaar.', 'What you buy shows up here and stays visible without a network.')}
+            </Text>
+            <View style={styles.emptyAction}>
+              <Button label={t('Naar de verkoop', 'To the sales')} onPress={onShop} />
+            </View>
+          </View>
         ) : (
           <Text accessibilityRole="header" style={styles.heading}>
             {t('Komend', 'Upcoming')}
@@ -353,15 +364,19 @@ function MyTickets({
         ) : null}
 
         {past.length > 0 ? (
-          <Button
-            label={
-              showPast
-                ? t('Voorbije evenementen verbergen', 'Hide past events')
-                : t(`Voorbije evenementen tonen (${past.length})`, `Show past events (${past.length})`)
-            }
-            variant="ghost"
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ expanded: showPast }}
             onPress={() => setShowPast(!showPast)}
-          />
+            style={({ pressed }) => [styles.card, styles.pastRow, pressed && styles.pressed]}
+          >
+            <History color={COLORS.muted} size={18} />
+            <Text style={styles.pastLabel}>
+              {t('Voorbije evenementen', 'Past events')}
+            </Text>
+            <Text style={styles.pastCount}>{past.length}</Text>
+            <ChevronDown color={COLORS.muted} size={18} style={showPast ? styles.chevronOpen : undefined} />
+          </Pressable>
         ) : null}
 
         {showPast
@@ -712,6 +727,23 @@ const styles = StyleSheet.create({
     ...CARD_SHADOW,
   },
   pressed: { opacity: 0.85 },
+  emptyCard: { alignItems: 'center', paddingHorizontal: SPACING.xl, paddingTop: SPACING.xl, paddingBottom: SPACING.lg, gap: SPACING.sm },
+  emptyIcon: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: COLORS.yellow,
+    marginBottom: SPACING.xs,
+  },
+  emptyTitle: { ...TYPE.cardTitle, color: COLORS.ink, textAlign: 'center' },
+  emptyHint: { ...TYPE.small, color: COLORS.muted, textAlign: 'center' },
+  emptyAction: { alignSelf: 'stretch', marginTop: SPACING.sm },
+  pastRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, paddingHorizontal: SPACING.lg, paddingVertical: 14 },
+  pastLabel: { flex: 1, fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.ink },
+  pastCount: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.muted, fontVariant: ['tabular-nums'] },
+  chevronOpen: { transform: [{ rotate: '180deg' }] },
   // Lager dan 16:9, zodat er meer onder elkaar past.
   shot: {
     aspectRatio: 2.4,

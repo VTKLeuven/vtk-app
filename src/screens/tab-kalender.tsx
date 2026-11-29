@@ -8,6 +8,7 @@ import { fetchCalendar, setEventInterest } from '../api/endpoints';
 import { messageFor, useResource } from '../api/useResource';
 import { AGENDA_WEEKS, AgendaGrid } from '../components/AgendaGrid';
 import { EventRow, MyEventCard } from '../components/EventRow';
+import { CARD_SHADOW } from '../components/HomeSection';
 import { YellowHead, YellowHeadButton, YellowRoundButton, YellowSegmented } from '../components/YellowHead';
 import { PlanningView } from '../components/planning/PlanningView';
 import { Button, Card, Empty, ErrorState, Loading, StaleNotice } from '../components/ui';
@@ -231,24 +232,17 @@ export default function KalenderScreen() {
     />
   );
 
-  const headExtra = mine ? (
-    resource.data ? (
-      <Text style={styles.headLabel}>
-        {events.length === 0
-          ? t('Nog niets aangeduid', 'Nothing marked yet')
-          : events.length === 1
-            ? t('1 evenement aangeduid', '1 event marked')
-            : t(`${events.length} evenementen aangeduid`, `${events.length} events marked`)}
-      </Text>
-    ) : null
-  ) : agenda ? (
+  // Onder het geel en niet erin (eind november 2026): zo is de kop op elk tabblad
+  // van Kalender, Studies en Tickets even hoog, en springt ze niet wanneer je van
+  // tabblad wisselt. Mijn lijst heeft geen balk; hoeveel je aanduidde, zie je zo.
+  const toolbar = mine ? null : agenda ? (
     <>
-      <View style={styles.headRow}>
-        <View style={styles.headNav}>
+      <View style={styles.toolbar}>
+        <View style={styles.toolbarNav}>
           <YellowRoundButton label={t('Vorige weken', 'Previous weeks')} onPress={() => setPage(page - 1)}>
             <ChevronLeft size={17} color={COLORS.strong} strokeWidth={2.4} />
           </YellowRoundButton>
-          <Text style={styles.headLabel} numberOfLines={1}>
+          <Text style={styles.toolbarLabel} numberOfLines={1}>
             {shortRange(agendaStart, agendaEnd, locale)}
           </Text>
           <YellowRoundButton label={t('Volgende weken', 'Next weeks')} onPress={() => setPage(page + 1)}>
@@ -257,18 +251,20 @@ export default function KalenderScreen() {
         </View>
         {switcher}
       </View>
-      <AgendaGrid
-        start={agendaStart}
-        today={today}
-        selected={day}
-        counts={counts}
-        locale={locale}
-        onSelect={setSelectedDay}
-      />
+      <View style={styles.gridCard}>
+        <AgendaGrid
+          start={agendaStart}
+          today={today}
+          selected={day}
+          counts={counts}
+          locale={locale}
+          onSelect={setSelectedDay}
+        />
+      </View>
     </>
   ) : (
-    <View style={styles.headRow}>
-      <Text style={styles.headLabel}>{t('Vanaf vandaag', 'From today')}</Text>
+    <View style={styles.toolbar}>
+      <Text style={styles.toolbarLabel}>{t('Vanaf vandaag', 'From today')}</Text>
       {switcher}
     </View>
   );
@@ -362,11 +358,12 @@ export default function KalenderScreen() {
         }
       >
         <View style={styles.overscroll} />
-        <YellowHead title={t('Kalender', 'Calendar')} tabs={tabs} right={bell}>
-          {headExtra}
-        </YellowHead>
+        <YellowHead title={t('Kalender', 'Calendar')} tabs={tabs} right={bell} />
         {resource.stale ? <StaleNotice onRetry={() => void resource.refresh()} /> : null}
-        <View style={styles.content}>{body}</View>
+        <View style={styles.content}>
+          {toolbar}
+          {body}
+        </View>
       </ScrollView>
     </View>
   );
@@ -432,9 +429,10 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: SPACING.xl - 4, paddingTop: SPACING.xl - 2, gap: SPACING.md },
   group: { gap: 10, marginBottom: SPACING.md },
 
-  headRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.sm },
-  headNav: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 },
-  headLabel: { flexShrink: 1, fontFamily: FONTS.bold, fontSize: 15, color: COLORS.strong },
+  toolbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.sm },
+  toolbarNav: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 },
+  toolbarLabel: { flexShrink: 1, fontFamily: FONTS.bold, fontSize: 15, color: COLORS.strong },
+  gridCard: { backgroundColor: COLORS.surface, borderRadius: 20, padding: SPACING.md, marginBottom: SPACING.sm, ...CARD_SHADOW },
 
   dayTitle: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: SPACING.sm },
   dayTitleText: { fontFamily: FONTS.bold, fontSize: 22, letterSpacing: -0.5, color: COLORS.strong },

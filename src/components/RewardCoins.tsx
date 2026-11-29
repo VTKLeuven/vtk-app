@@ -35,6 +35,7 @@ export function RewardCoins({
     width: look.coin,
     height: look.coin,
     borderRadius: look.coin / 2,
+    borderWidth: look.rim,
   };
   return (
     <View style={[styles.row, { gap: look.gap }]} accessible accessibilityRole="text" accessibilityLabel={label}>
@@ -82,10 +83,15 @@ function Stamp({ size, withheld }: { size: number; withheld: boolean }) {
   );
 }
 
+/**
+ * `rim` is de rand. Op de site is die overal 1,5 px, maar daar is de gewone munt
+ * 20 px en hier 18 pt; op Home oogde de rand daardoor dikker dan op de site (eind
+ * november 2026). Een rand van 1 op de kleine munten komt er dichter bij.
+ */
 const SIZES = {
-  sm: { coin: 14, gap: 5, font: 13 },
-  md: { coin: 18, gap: 6, font: 15 },
-  lg: { coin: 32, gap: 12, font: 42 },
+  sm: { coin: 14, gap: 5, font: 13, rim: 1 },
+  md: { coin: 18, gap: 6, font: 15, rim: 1 },
+  lg: { coin: 32, gap: 12, font: 42, rim: 1.5 },
 } as const;
 
 const styles = StyleSheet.create({
@@ -97,7 +103,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     overflow: 'hidden',
     backgroundColor: COLORS.yellow,
-    borderWidth: 1.5,
     borderColor: COLORS.coinRim,
   },
   face: {

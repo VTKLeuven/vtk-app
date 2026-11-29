@@ -8,6 +8,7 @@ import {
   HandHeart,
   MapPin,
   Music,
+  Pencil,
   Sandwich,
   ScanLine,
   Ticket,
@@ -25,6 +26,8 @@ import { Sheet } from './planning/PlanningSheets';
 import { t } from '../i18n';
 
 const KEY = 'home-snelknop';
+/** Gezet zodra je één keer gekozen hebt: dan weet je het, en gaat het potloodje weg. */
+const SEEN_KEY = 'home-snelknop-gezien';
 
 type Choice = {
   key: string;
@@ -66,12 +69,16 @@ const DEFAULT = 'broodjes';
 /**
  * De ronde navy knop links van je bonnetjes in de kop van Home: één tik opent
  * wat je koos, lang drukken laat je kiezen. Je keuze blijft op dit toestel.
+ *
+ * Dat lang drukken zag niemand (eind november 2026). Daarom staat er een
+ * potloodje op de knop tot je één keer gekozen hebt.
  */
 export function HomeShortcut() {
   const router = useTabRouter();
   const { bootstrap } = useApp();
   const [chosen, setChosen] = useState(() => getPref(KEY) ?? DEFAULT);
   const [picking, setPicking] = useState(false);
+  const [seen, setSeen] = useState(() => getPref(SEEN_KEY) === '1');
 
   const allowed = CHOICES.filter((choice) => !choice.needs || bootstrap?.abilities?.[choice.needs]);
   const current = allowed.find((choice) => choice.key === chosen) ?? allowed[0];
@@ -83,6 +90,14 @@ export function HomeShortcut() {
     setPicking(false);
   };
 
+  const openPicker = () => {
+    setPicking(true);
+    if (!seen) {
+      setPref(SEEN_KEY, '1');
+      setSeen(true);
+    }
+  };
+
   return (
     <>
       <Pressable
@@ -90,12 +105,17 @@ export function HomeShortcut() {
         accessibilityLabel={current.label}
         accessibilityHint={t('Lang drukken om te kiezen wat deze knop opent', 'Long press to choose what this button opens')}
         onPress={() => router.push(current.to())}
-        onLongPress={() => setPicking(true)}
+        onLongPress={openPicker}
         delayLongPress={350}
         hitSlop={6}
         style={({ pressed }) => [styles.round, pressed && styles.pressed]}
       >
         <Icon color={COLORS.yellow} size={19} />
+        {seen ? null : (
+          <View style={styles.badge} pointerEvents="none">
+            <Pencil color={COLORS.strong} size={9} strokeWidth={3} />
+          </View>
+        )}
       </Pressable>
 
       <Sheet visible={picking} title={t('Wat opent deze knop?', 'What does this button open?')} onClose={() => setPicking(false)}>
@@ -134,6 +154,20 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: COLORS.band,
+  },
+  // Op de rand van de knop, met een rand in de kleur van de kop zodat het los staat.
+  badge: {
+    position: 'absolute',
+    right: -3,
+    bottom: -3,
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: COLORS.surface,
+    borderWidth: 2,
+    borderColor: COLORS.head,
   },
   pressed: { opacity: 0.7 },
   hint: { ...TYPE.small, color: COLORS.muted },

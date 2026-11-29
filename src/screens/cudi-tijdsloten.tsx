@@ -143,12 +143,7 @@ export default function CudiTijdslotenScreen() {
           </Text>
         ) : null}
       </View>
-    ) : (
-      <Text style={styles.headHint}>
-        {t('Kies wanneer je je cursussen komt halen.', 'Choose when you come to collect your course books.')}
-        {data.oneTimeslotPerDay ? t(' Eén tijdslot per dag.', ' One time slot per day.') : ''}
-      </Text>
-    );
+    ) : null;
 
   return (
     <View style={styles.root}>
@@ -167,6 +162,13 @@ export default function CudiTijdslotenScreen() {
         {head(mineCard)}
         <View style={styles.content}>
           {resource.stale ? <StaleNotice onRetry={() => void resource.refresh()} /> : null}
+          {/* Onder het geel en niet erin (eind november 2026): het is uitleg, geen kop. */}
+          {mineCard ? null : (
+            <Text style={styles.lead}>
+              {t('Kies wanneer je je cursussen komt halen.', 'Choose when you come to collect your course books.')}
+              {data.oneTimeslotPerDay ? t(' Eén tijdslot per dag.', ' One time slot per day.') : ''}
+            </Text>
+          )}
 
           {data.days.length === 0 ? (
             <Text style={styles.hint}>{t('Er staan nog geen tijdsloten open. Kijk later opnieuw.', 'There are no time slots open yet. Check again later.')}</Text>
@@ -269,7 +271,7 @@ const styles = StyleSheet.create({
   title: { ...TYPE.cardTitle, color: COLORS.ink },
   body: { ...TYPE.body, color: COLORS.body },
   hint: { ...TYPE.small, color: COLORS.muted },
-  headHint: { fontFamily: FONTS.semibold, fontSize: 14, lineHeight: 20, color: COLORS.strong },
+  lead: { fontFamily: FONTS.medium, fontSize: 14, lineHeight: 20, color: COLORS.body, marginBottom: -SPACING.sm },
 
   // Je tijdslot: een witte kaart in het geel.
   mine: { backgroundColor: COLORS.surface, borderRadius: 20, padding: SPACING.lg, gap: SPACING.sm, ...CARD_SHADOW },

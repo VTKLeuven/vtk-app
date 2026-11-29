@@ -197,9 +197,11 @@ diezelfde vorm te hebben, met een terugval die werkt zonder.
    je lessen, "Voor jou", Alma, "Ook binnenkort" (de evenementen vanaf morgen als
    schuiflijst) en "Snel naar". **Broodjes en shiften staan nooit tussen je
    lessen.** **Kalender volgt Home** (november 2026): een geel vlak
-   (`YellowHead`) met de titel, de bel en de tabbladen als pillen, en daarin
-   wat bij het tabblad hoort (de dagen die je ziet in de week, de voortgang per
-   vak als één balk, Lijst of Agenda). Een VTK-evenement in de planning is
+   (`YellowHead`) met de bel en de tabbladen als pillen. **Op Kalender, Studies
+   en Tickets is de gele kop op elk tabblad even hoog** (eind november 2026):
+   enkel de pillen en de ronde knop. Wat bij een tabblad hoort (Lijst of Agenda,
+   het zoekveld van Burgieclan, de regel over je groep), staat eronder op
+   papier. Een VTK-evenement in de planning is
    lichtgeel met een gele rand en het logo, een eigen item papier met een
    stippelrand; geen gekleurde rail aan één kant. Een scherm met een eigen beeld (een evenement, een ticket)
    opent met `PhotoHead`: de foto over de volle breedte en de titel

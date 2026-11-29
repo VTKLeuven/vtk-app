@@ -39,11 +39,9 @@ export function BurgieclanView({ tabs, linked }: { tabs: StudiesTabs; linked: bo
   useScrollToTop(topRef);
   const router = useTabRouter();
   const { locale, viewer } = useApp();
-  const head = (
-    <YellowHead title="Studies" tabs={tabs}>
-      <Text style={styles.headLine}>{t('Samenvattingen, examens en notities per vak', 'Summaries, exams and notes per course')}</Text>
-    </YellowHead>
-  );
+  // Enkel de pillen: de kop is op elk tabblad van Studies even hoog (eind november
+  // 2026). Wat er tot dan in het geel stond, staat eronder.
+  const head = <YellowHead title="Studies" tabs={tabs} />;
 
   const resource = useResource(
     'burgieclan-vakken',
@@ -125,18 +123,17 @@ export function BurgieclanView({ tabs, linked }: { tabs: StudiesTabs; linked: bo
       }
     >
       <View style={styles.overscroll} />
-      {/* Het zoekveld staat in het geel, zoals op het voorstel van november 2026. */}
-      <YellowHead title="Studies" tabs={tabs}>
+      {head}
+      <View style={styles.content}>
+        {/* Onder het geel sinds eind november 2026; daarvoor stond het zoekveld erin
+            en was de kop van Burgieclan hoger dan die van de andere tabbladen. */}
         <SearchField
           value={query}
           onChange={setQuery}
           placeholder={t('Zoek een vak op naam of code', 'Search a course by name or code')}
           label={t('Vakken zoeken', 'Search courses')}
-          // In de gele kop: zonder eigen marge, de kop zet de ruimte al.
-          style={styles.headSearch}
+          style={styles.search}
         />
-      </YellowHead>
-      <View style={styles.content}>
         {resource.stale ? <StaleNotice onRetry={() => void resource.refresh()} /> : null}
 
         {searching ? (
@@ -305,7 +302,7 @@ export function courseMeta(course: AppBurgieclanCourse): string {
 }
 
 const styles = StyleSheet.create({
-  headSearch: { margin: 0 },
+  search: { margin: 0, marginBottom: -SPACING.sm },
   root: { flex: 1, backgroundColor: COLORS.paper },
   scroll: { paddingBottom: SPACING.xxl },
   content: { padding: SPACING.xl - 4, gap: SPACING.xl, paddingBottom: SPACING.xxl },
@@ -318,7 +315,6 @@ const styles = StyleSheet.create({
     height: 1000,
     backgroundColor: COLORS.head,
   },
-  headLine: { fontFamily: FONTS.bold, fontSize: 17, color: COLORS.strong },
   heading: { fontFamily: FONTS.bold, fontSize: 22, letterSpacing: -0.5, color: COLORS.strong },
   flex: { flex: 1 },
   block: { gap: SPACING.md },

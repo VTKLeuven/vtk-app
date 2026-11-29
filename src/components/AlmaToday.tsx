@@ -20,6 +20,11 @@ import { t } from '../i18n';
  * Een tik opent het volledige menu van dat restaurant; een tik op de foto toont
  * die meteen in het groot, zoals op het Alma-scherm.
  *
+ * Is een Alma vandaag dicht (het weekend, een feestdag), dan staat de foto van
+ * de eerstvolgende dag met een menu erbij (eind november 2026): een soepkom op
+ * zondag zegt niets, het gerecht van maandag wel. Daarvoor vraagt dit blok die
+ * dag apart op, enkel wanneer het nodig is.
+ *
  * Haalt zijn eigen gegevens, los van `/vandaag`: alma.be is een andere bron die
  * trager of plat kan zijn, en dan hoort Home niet mee te wachten. Lukt het niet
  * en ligt er niets in de cache, dan tekent dit blok niets; een foutmelding over
@@ -31,6 +36,15 @@ export function AlmaToday() {
   const resource = useResource('alma', () => fetchAlma(locale), locale);
   const restaurants = resource.data?.restaurants ?? [];
   const [viewing, setViewing] = useState<ViewerPhoto | null>(null);
+  // De eerstvolgende dag met een menu, voor wie vandaag dicht is.
+  const nextDate = resource.data?.dates.find((date) => date > resource.data!.date) ?? null;
+  const needsNext = restaurants.some((restaurant) => !restaurant.unavailable && closedToday(restaurant));
+  const next = useResource(
+    'alma-volgende',
+    () => fetchAlma(locale, nextDate ?? undefined),
+    `${locale}:${nextDate}`,
+    Boolean(nextDate) && needsNext,
+  );
   if (restaurants.length === 0 || restaurants.every((restaurant) => restaurant.unavailable)) return null;
 
   const open = (slug?: string) =>
@@ -47,6 +61,7 @@ export function AlmaToday() {
             key={restaurant.slug}
             restaurant={restaurant}
             last={index === restaurants.length - 1}
+            later={closedToday(restaurant) ? next.data?.restaurants.find((other) => other.slug === restaurant.slug) : undefined}
             onPress={() => open(restaurant.slug)}
             onPhoto={setViewing}
           />
@@ -62,13 +77,31 @@ export function AlmaToday() {
   );
 }
 
+/** Vandaag geen enkel venster of geen menu: dan is de Alma vandaag niet open. */
+function closedToday(restaurant: AppAlmaRestaurant): boolean {
+  return restaurant.today.length === 0 || restaurant.menu.length === 0;
+}
+
+/** De foto van het gerecht van de dag; anders die van het eerste gerecht met een foto. */
+function photoOf(restaurant: AppAlmaRestaurant) {
+  const highlights = almaHighlights(restaurant);
+  return (
+    highlights?.dishes.find((dish) => dish.imageUrl) ??
+    restaurant.menu.flatMap((section) => section.groups.flatMap((group) => group.dishes)).find((dish) => dish.imageUrl) ??
+    null
+  );
+}
+
 function Row({
   restaurant,
+  later,
   last,
   onPress,
   onPhoto,
 }: {
   restaurant: AppAlmaRestaurant;
+  /** Dezelfde Alma op de eerstvolgende dag met een menu, als ze vandaag dicht is. */
+  later?: AppAlmaRestaurant;
   last: boolean;
   onPress: () => void;
   onPhoto: (photo: ViewerPhoto) => void;
@@ -77,11 +110,7 @@ function Row({
   const highlights = almaHighlights(restaurant);
   const dishes = highlights?.dishes.map((dish) => dish.name).join(' · ') ?? null;
   const line = highlights?.kind === 'soep' ? `Soep: ${dishes}` : dishes;
-  // De foto van het gerecht van de dag; anders die van het eerste gerecht met een foto.
-  const photoDish =
-    highlights?.dishes.find((dish) => dish.imageUrl) ??
-    restaurant.menu.flatMap((section) => section.groups.flatMap((group) => group.dishes)).find((dish) => dish.imageUrl) ??
-    null;
+  const photoDish = photoOf(restaurant) ?? (later ? photoOf(later) : null);
   const photo = photoDish?.imageUrl ?? null;
 
   return (
