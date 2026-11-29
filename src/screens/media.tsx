@@ -1,6 +1,5 @@
 import { Image } from 'expo-image';
 import * as WebBrowser from 'expo-web-browser';
-import { BookOpen } from 'lucide-react-native';
 import { useState } from 'react';
 import {
   FlatList,
@@ -18,12 +17,11 @@ import { mediaUrl } from '../api/client';
 import { fetchMedia } from '../api/endpoints';
 import { messageFor, useResource } from '../api/useResource';
 import { PageHead } from '../components/PageHead';
-import { PatternBand } from '../components/PatternBand';
 import { MagazineReader } from '../components/MagazineReader';
 import { Empty, ErrorState, Loading, StaleNotice } from '../components/ui';
 import { formatDate } from '../format';
 import { useApp } from '../state/app';
-import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../theme/tokens';
+import { COLORS, FONTS, SPACING, TYPE } from '../theme/tokens';
 import { HeadScroll } from '../components/HeadScroll';
 import { t } from '../i18n';
 
@@ -110,7 +108,7 @@ function canOpen(item: AppPublication): boolean {
 /**
  * De plank van één blad: de naam groot, het nieuwste nummer met zijn kaft en
  * ernaast wat het is, en de oudere nummers als kleine kaften in een rij.
- * Ir.Reëel staat op de navy band (`dark`), 't Bakske op papier.
+ * Beide staan op hetzelfde papier; een tik op de kaft opent het nummer.
  *
  * Een nummer opent in de lezer, als de server zijn bladzijden al getekend heeft.
  * Daarvoor ging het naar de browser, en Chrome op Android toont een pdf niet maar
@@ -128,53 +126,46 @@ function Shelf({
   locale: AppLocale;
   onOpen: (item: AppPublication) => void;
 }) {
-  const dark = kind === 'ir-reeel';
   // De server stuurt nieuwste eerst.
   const [latest, ...older] = issues;
   const name = KIND_LABEL[kind];
 
   return (
-    <View style={[styles.shelf, dark ? styles.shelfDark : styles.shelfLight]}>
-      {dark ? <PatternBand offset={[-180, -320]} /> : null}
+    <View style={styles.shelf}>
       <View style={styles.shelfHead}>
         <View style={styles.rule}>
-          <Text accessibilityRole="header" style={[styles.shelfTitle, dark && styles.onDark]}>
+          <Text accessibilityRole="header" style={styles.shelfTitle}>
             {name}
           </Text>
         </View>
-        <Text style={[styles.count, dark && styles.mutedOnDark]}>
+        <Text style={styles.count}>
           {t(`${issues.length} ${issues.length === 1 ? 'nummer' : 'nummers'}`, `${issues.length} ${issues.length === 1 ? 'issue' : 'issues'}`)}
         </Text>
       </View>
 
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={t(`${name}, nieuwste nummer: ${latest.issue ?? latest.title}. Lezen`, `${name}, latest issue: ${latest.issue ?? latest.title}. Read`)}
+        accessibilityLabel={t(`${name}, nieuwste nummer: ${latest.issue ?? latest.title}`, `${name}, latest issue: ${latest.issue ?? latest.title}`)}
+        accessibilityHint={canOpen(latest) ? t('Opent het nummer', 'Opens the issue') : undefined}
         disabled={!canOpen(latest)}
         onPress={() => onOpen(latest)}
         style={({ pressed }) => [styles.latest, pressed && styles.pressed]}
       >
         <MagazineCover publication={latest} style={styles.coverLarge} />
         <View style={styles.latestText}>
-          <Text style={[styles.kicker, dark && styles.mutedOnDark]}>{t('NIEUWSTE NUMMER', 'LATEST ISSUE')}</Text>
-          <Text style={[styles.issueTitle, dark && styles.onDark]} numberOfLines={3}>
+          <Text style={styles.kicker}>{t('NIEUWSTE NUMMER', 'LATEST ISSUE')}</Text>
+          <Text style={styles.issueTitle} numberOfLines={3}>
             {latest.issue ?? latest.title}
           </Text>
           {latest.publishedAt ? (
-            <Text style={[styles.date, dark && styles.mutedOnDark]}>{formatDate(latest.publishedAt, locale)}</Text>
-          ) : null}
-          {canOpen(latest) ? (
-            <View style={[styles.read, dark && styles.readOnDark]}>
-              <BookOpen color={dark ? COLORS.onYellow : COLORS.onSelectedAccent} size={16} />
-              <Text style={[styles.readLabel, dark && styles.readLabelOnDark]}>{t('Lezen', 'Read')}</Text>
-            </View>
+            <Text style={styles.date}>{formatDate(latest.publishedAt, locale)}</Text>
           ) : null}
         </View>
       </Pressable>
 
       {older.length > 0 ? (
         <View style={styles.archive}>
-          <Text style={[styles.kicker, styles.archiveKicker, dark && styles.mutedOnDark]}>
+          <Text style={[styles.kicker, styles.archiveKicker]}>
             {t('EERDERE NUMMERS', 'EARLIER ISSUES')}
           </Text>
           <FlatList
@@ -192,7 +183,7 @@ function Shelf({
                 style={({ pressed }) => [styles.small, pressed && styles.pressed]}
               >
                 <MagazineCover publication={item} style={styles.coverSmall} compact />
-                <Text style={[styles.smallLabel, dark && styles.mutedOnDark]} numberOfLines={2}>
+                <Text style={styles.smallLabel} numberOfLines={2}>
                   {item.issue ?? item.title}
                 </Text>
               </Pressable>
@@ -248,9 +239,15 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.85 },
   stale: { paddingHorizontal: SPACING.lg, paddingTop: SPACING.lg },
 
-  shelf: { paddingTop: SPACING.xl + 4, paddingBottom: SPACING.xl + 4, gap: SPACING.lg, overflow: 'hidden' },
-  shelfLight: { backgroundColor: COLORS.paper2 },
-  shelfDark: { backgroundColor: COLORS.band },
+  // Beide magazines op hetzelfde papier (eind november 2026); Ir.Reëel stond tot
+  // dan op een navy band met het patroon.
+  shelf: {
+    paddingTop: SPACING.xl + 4,
+    paddingBottom: SPACING.xl + 4,
+    gap: SPACING.lg,
+    overflow: 'hidden',
+    backgroundColor: COLORS.paper2,
+  },
   shelfHead: {
     flexDirection: 'row',
     alignItems: 'flex-end',
@@ -261,28 +258,12 @@ const styles = StyleSheet.create({
   rule: { alignSelf: 'flex-start', paddingBottom: 6, borderBottomWidth: 3, borderBottomColor: COLORS.yellow },
   shelfTitle: { ...TYPE.heading, color: COLORS.strong },
   count: { ...TYPE.small, color: COLORS.muted, paddingBottom: 8 },
-  onDark: { color: COLORS.onDark },
-  mutedOnDark: { color: COLORS.onDarkMuted },
 
   latest: { flexDirection: 'row', gap: SPACING.lg, paddingHorizontal: SPACING.lg, alignItems: 'flex-end' },
   latestText: { flex: 1, gap: 6, paddingBottom: SPACING.xs },
   kicker: { ...TYPE.kicker, color: COLORS.muted },
   issueTitle: { ...TYPE.cardTitle, fontSize: 18, lineHeight: 23, color: COLORS.ink },
   date: { ...TYPE.small, color: COLORS.muted },
-  read: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'flex-start',
-    gap: 6,
-    marginTop: SPACING.sm,
-    height: 38,
-    paddingHorizontal: 16,
-    borderRadius: RADIUS.pill,
-    backgroundColor: COLORS.selected,
-  },
-  readOnDark: { backgroundColor: COLORS.yellow },
-  readLabel: { fontFamily: FONTS.bold, fontSize: 14, color: COLORS.onSelectedAccent },
-  readLabelOnDark: { color: COLORS.onYellow },
 
   archive: { gap: SPACING.sm + 2, marginTop: SPACING.xs },
   archiveKicker: { paddingHorizontal: SPACING.lg },
