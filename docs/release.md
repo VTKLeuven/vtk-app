@@ -22,10 +22,18 @@ komen er naast.
   Google. iOS heeft geen microfoon, herinneringen, "altijd"-locatie of beweging
   meer in zijn `Info.plist`; dat waren standaardteksten in het Engels voor iets
   dat de app nooit vraagt, en daar stelt App Review vragen over.
-- **Enkel iPhone** (`supportsTablet: false`). Met iPad-ondersteuning eist Apple
-  iPad-screenshots en test het de app op een iPad, en ze is voor een telefoon
-  ontworpen. Eens een versie met iPad in de store staat, kan je die
-  ondersteuning niet meer weghalen; omgekeerd kan het later wel.
+- **iPhone en iPad** (`supportsTablet: true`, sinds Glas, eind november 2026).
+  Op een iPad in alle vier de richtingen (`UISupportedInterfaceOrientations~ipad`)
+  en zonder `UIRequiresFullScreen`, dus ook in Split View en Slide Over; een
+  iPhone blijft staand. De layouts passen zich aan de breedte aan (zie "Tablet en
+  iPad" in AGENTS.md). Apple eist nu iPad-screenshots (13 inch, 2064 x 2752) en
+  test de app ook op een iPad. **Eens een versie met iPad in de store staat, kan
+  je die ondersteuning niet meer weghalen.**
+- **Deze instelling verandert de runtimeversie op iOS én Android.**
+  `@expo/fingerprint` hasht de hele app-config, ook het deel `ios` voor de
+  Android-build. Een `eas update --branch production` bereikt de builds van voor
+  deze wijziging dus niet meer: bouw eerst voor beide stores opnieuw (versie
+  1.4.0), en stuur pas daarna updates naar productie.
 - **Account verwijderen** staat onder Meer -> je naam, als link naar
   `vtk.be/account#privacy`. Apple eist dat (richtlijn 5.1.1(v)) voor elke app
   waarin je een account kan aanmaken, en de login linkt naar `/registreren`.
