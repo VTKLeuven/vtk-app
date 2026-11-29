@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 
+import { useLayout } from '../theme/layout';
 import { COLORS, FONTS, RADIUS, SPACING } from '../theme/tokens';
 
 export type Segment<T extends string> = {
@@ -120,14 +121,15 @@ export function SegmentedControl<T extends string>({
  * staat op een navy waas. Geen geel (Glas, eind november 2026).
  *
  * `inset` is de marge van het scherm: de eerste chip lijnt uit met de titel, de
- * laatste loopt zichtbaar door.
+ * laatste loopt zichtbaar door. Standaard die van de kop (`layout.gutter`);
+ * in de inhoud geef je `layout.inset`.
  */
 export function ChipRow<T extends string>({
   options,
   value,
   onChange,
   accessibilityLabel,
-  inset = SPACING.xl - 4,
+  inset,
   style,
 }: {
   options: readonly Segment<T>[];
@@ -137,14 +139,16 @@ export function ChipRow<T extends string>({
   inset?: number;
   style?: StyleProp<ViewStyle>;
 }) {
+  const layout = useLayout();
+  const edge = inset ?? layout.gutter;
   return (
     <ScrollView
       horizontal
       showsHorizontalScrollIndicator={false}
       accessibilityRole="tablist"
       accessibilityLabel={accessibilityLabel}
-      style={[styles.chipScroll, { marginHorizontal: -inset }, style]}
-      contentContainerStyle={[styles.chipRow, { paddingHorizontal: inset }]}
+      style={[styles.chipScroll, { marginHorizontal: -edge }, style]}
+      contentContainerStyle={[styles.chipRow, { paddingHorizontal: edge }]}
     >
       {options.map((option) => {
         const active = option.value === value;

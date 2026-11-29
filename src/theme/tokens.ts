@@ -27,7 +27,8 @@ import { IS_DARK } from './mode';
  *   het donker valt het vlak weg en draagt de gele titel de kop.
  * - `raised`: wat boven een kaart of een waas uitsteekt (een witte ronde knop in
  *   de kop, het gekozen segment); in het licht wit, in het donker een tint lichter.
- * - `plate`: wit dat wit blijft, achter een QR-code en de logo's van de diensten.
+ * - `plate`: wit dat wit blijft, achter een QR-code en de logo's van de diensten;
+ *   `onPlate` is de navy tekst erop (de datumpin), ook in het donker.
  *
  * En de rollen van Glas (eind november 2026). Geel heeft daar twee plaatsen en
  * geen andere: de merkkaart op Home en de ene prominente knop van een scherm.
@@ -35,9 +36,10 @@ import { IS_DARK } from './mode';
  * - `brandCard`, `brandCardTitle`, `onBrandCard`, `brandDayOn`, `onBrandDayOn`,
  *   `brandQuiet`: de merkkaart "Deze week bij VTK". In het donker valt het gele
  *   vlak weg en draagt de gele titel de kaart, met de gekozen dag in het geel.
- * - `glassFill`, `glassEdge`, `glassSolid`: het glas waar er geen Liquid Glass is
- *   (Android, iOS voor 26): een bijna dekkende vulling met een haarlijn, en
- *   helemaal dekkend wanneer "Verminder transparantie" aanstaat.
+ * - `glassSolid`, `glassEdge`: het glas waar er geen Liquid Glass is (Android,
+ *   iOS voor 26, "Verminder transparantie"): een dekkend vlak met een haarlijn.
+ *   Dekkend en niet half doorzichtig: zonder vervaging leest tekst die onder
+ *   een doorzichtige balk doorschijnt als een fout.
  */
 const LIGHT = {
   /** Tekst en donkere vlakken. */
@@ -95,6 +97,7 @@ const LIGHT = {
   headTitle: '#0E1A36',
   raised: '#FFFFFF',
   plate: '#FFFFFF',
+  onPlate: '#0E1A36',
 
   // Glas (eind november 2026); zie de rollen in de uitleg bovenaan.
   brand: '#FFD23F',
@@ -105,7 +108,6 @@ const LIGHT = {
   brandDayOn: '#0E1A36',
   onBrandDayOn: '#EFF2F8',
   brandQuiet: 'rgba(14, 26, 54, 0.70)',
-  glassFill: 'rgba(239, 242, 248, 0.92)',
   glassEdge: 'rgba(14, 26, 54, 0.10)',
   glassSolid: '#EFF2F8',
 };
@@ -150,6 +152,7 @@ const DARK: typeof LIGHT = {
   headTitle: '#F5F5F7',
   raised: '#2C2C31',
   plate: '#FFFFFF',
+  onPlate: '#0E1A36',
 
   brand: '#FFD23F',
   onBrand: '#000000',
@@ -159,7 +162,6 @@ const DARK: typeof LIGHT = {
   brandDayOn: '#FFD23F',
   onBrandDayOn: '#000000',
   brandQuiet: '#9A9AA2',
-  glassFill: 'rgba(28, 28, 31, 0.92)',
   glassEdge: 'rgba(255, 255, 255, 0.10)',
   glassSolid: '#1C1C1F',
 };

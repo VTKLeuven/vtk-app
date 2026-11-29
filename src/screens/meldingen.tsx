@@ -1,7 +1,6 @@
-
-import { Bell } from 'lucide-react-native';
+import { Bell, Check } from 'lucide-react-native';
 import { useState } from 'react';
-import { Alert, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { AppNotificationTopic } from '../api/contract';
 import {
@@ -10,14 +9,12 @@ import {
   setNotificationTopic,
 } from '../api/endpoints';
 import { messageFor, useResource } from '../api/useResource';
-import { PageHead } from '../components/PageHead';
-import { Button, Card, ErrorState, Loading } from '../components/ui';
+import { GlassScroll } from '../components/head';
+import { Button, Card, CardList, ErrorState, ListRow, Loading, Section, Toggle } from '../components/ui';
 import { disablePush, enablePush, hasBeenAsked, pushIsOn } from '../push';
 import { useApp } from '../state/app';
 import { useTabRouter } from '../navigation';
 import { COLORS, RADIUS, SPACING, TYPE } from '../theme/tokens';
-import { CARD_SHADOW } from '../components/HomeSection';
-import { HeadScroll } from '../components/HeadScroll';
 import { t } from '../i18n';
 
 /**
@@ -80,24 +77,30 @@ export default function MeldingenScreen() {
   const [pushOn, setPushOn] = useState(pushIsOn);
   const [busy, setBusy] = useState(false);
 
+  const title = t('Meldingen', 'Notifications');
+
   if (!viewer) {
     return (
-      <>
-        <HeadScroll head={<PageHead title={t('Meldingen', 'Notifications')} />} contentContainerStyle={styles.content} style={styles.root}>
-          <Card>
-            <Text style={styles.title}>{t('Log eerst in', 'Log in first')}</Text>
-            <Text style={styles.body}>{t('Meldingen hangen aan je account en aan je toestel.', 'Notifications are linked to your account and your device.')}</Text>
-            <Button label={t('Inloggen', 'Log in')} onPress={() => router.push('/inloggen')} />
-          </Card>
-        </HeadScroll>
-      </>
+      <GlassScroll title={title} contentContainerStyle={styles.content}>
+        <Card>
+          <Text style={styles.title}>{t('Log eerst in', 'Log in first')}</Text>
+          <Text style={styles.body}>{t('Meldingen hangen aan je account en aan je toestel.', 'Notifications are linked to your account and your device.')}</Text>
+          <Button label={t('Inloggen', 'Log in')} onPress={() => router.push('/inloggen')} />
+        </Card>
+      </GlassScroll>
     );
   }
 
-  if (resource.loading) return <Loading label={t('Instellingen ophalen', 'Loading settings')} />;
-  if (!resource.data) {
+  // Laden en fouten in het scherm zelf, zodat de terugknop er al staat.
+  if (resource.loading || !resource.data) {
     return (
-      <ErrorState message={messageFor(resource.error)} onRetry={() => void resource.refresh()} />
+      <GlassScroll title={title} contentContainerStyle={styles.content}>
+        {resource.loading ? (
+          <Loading label={t('Instellingen ophalen', 'Loading settings')} />
+        ) : (
+          <ErrorState message={messageFor(resource.error)} onRetry={() => void resource.refresh()} />
+        )}
+      </GlassScroll>
     );
   }
 
@@ -151,8 +154,11 @@ export default function MeldingenScreen() {
   };
 
   return (
-    <>
-      <HeadScroll head={<PageHead title={t('Meldingen', 'Notifications')} subtitle={t('Waarvoor je telefoon afgaat', 'What your phone notifies you about')} />} contentContainerStyle={styles.content} style={styles.root}>
+    <GlassScroll
+      title={title}
+      subtitle={t('Waarvoor je telefoon afgaat', 'What your phone notifies you about')}
+      contentContainerStyle={styles.content}
+    >
         <Card featured={!pushOn}>
           <View style={styles.headRow}>
             <Bell color={COLORS.strong} size={20} />
@@ -171,98 +177,81 @@ export default function MeldingenScreen() {
           />
         </Card>
 
-        <Text style={styles.sectionTitle}>{t('Soorten bericht', 'Kinds of notification')}</Text>
-        <View style={styles.list}>
-          {settings.topics.map((entry) => {
-            const copy = TOPICS[entry.topic];
-            if (!copy) return null;
-            return (
-              <View key={entry.topic} style={styles.switchRow}>
-                <View style={styles.switchText}>
-                  <Text style={styles.rowLabel}>{copy.label}</Text>
-                  <Text style={styles.hint}>{copy.hint}</Text>
-                </View>
-                <Switch
-                  value={enabledFor(entry.topic)}
-                  onValueChange={(next) => toggleTopic(entry.topic, next)}
-                  trackColor={{ true: COLORS.yellow, false: COLORS.line2 }}
-                  thumbColor={COLORS.plate}
+        <Section title={t('Soorten bericht', 'Kinds of notification')}>
+          <CardList inset={0}>
+            {settings.topics.map((entry) => {
+              const copy = TOPICS[entry.topic];
+              if (!copy) return null;
+              return (
+                <ListRow
+                  key={entry.topic}
+                  title={copy.label}
+                  subtitle={copy.hint}
+                  accessory={
+                    <Toggle
+                      value={enabledFor(entry.topic)}
+                      onValueChange={(next) => toggleTopic(entry.topic, next)}
+                      accessibilityLabel={copy.label}
+                    />
+                  }
                 />
-              </View>
-            );
-          })}
-        </View>
+              );
+            })}
+          </CardList>
+        </Section>
 
-        <Text style={styles.sectionTitle}>{t('Categorieën volgen', 'Follow categories')}</Text>
-        <Text style={styles.hint}>
-          {t('Krijg een bericht wanneer er een evenement bijkomt in een categorie die je volgt. Tik om aan of uit te zetten.', 'Get a notification when an event is added to a category you follow. Tap to turn it on or off.')}
-        </Text>
-        <View style={styles.chips}>
-          {settings.categories.map((category) => {
-            const active = followed.includes(category.slug);
-            return (
-              <Pressable
-                key={category.slug}
-                accessibilityRole="button"
-                accessibilityState={{ selected: active }}
-                accessibilityLabel={
-                  active ? t(`${category.name} niet meer volgen`, `Stop following ${category.name}`) : t(`${category.name} volgen`, `Follow ${category.name}`)
-                }
-                onPress={() => toggleFollow(category.slug, !active)}
-                style={[styles.chip, active && styles.chipActive]}
-              >
-                <Text style={[styles.chipLabel, active && styles.chipLabelActive]}>
-                  {category.name}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-        {settings.categories.length === 0 ? (
-          <Text style={styles.hint}>{t('Er staan nog geen categorieën klaar.', 'There are no categories yet.')}</Text>
-        ) : null}
-      </HeadScroll>
-    </>
+        <Section
+          title={t('Categorieën volgen', 'Follow categories')}
+          footer={
+            settings.categories.length === 0
+              ? t('Er staan nog geen categorieën klaar.', 'There are no categories yet.')
+              : t('Krijg een bericht wanneer er een evenement bijkomt in een categorie die je volgt. Tik om aan of uit te zetten.', 'Get a notification when an event is added to a category you follow. Tap to turn it on or off.')
+          }
+        >
+          <View style={styles.chips}>
+            {settings.categories.map((category) => {
+              const active = followed.includes(category.slug);
+              return (
+                <Pressable
+                  key={category.slug}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: active }}
+                  accessibilityLabel={
+                    active ? t(`${category.name} niet meer volgen`, `Stop following ${category.name}`) : t(`${category.name} volgen`, `Follow ${category.name}`)
+                  }
+                  onPress={() => toggleFollow(category.slug, !active)}
+                  style={({ pressed }) => [styles.chip, active && styles.chipActive, pressed && styles.pressed]}
+                >
+                  {active ? <Check color={COLORS.onSelected} size={15} strokeWidth={2.6} /> : null}
+                  <Text style={[styles.chipLabel, active && styles.chipLabelActive]}>{category.name}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </Section>
+    </GlassScroll>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: COLORS.paper },
-  content: { padding: SPACING.lg, gap: SPACING.md, paddingBottom: SPACING.xxl },
+  content: { paddingTop: SPACING.sm, gap: SPACING.xl },
   headRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
-  sectionTitle: { ...TYPE.sectionTitle, color: COLORS.ink, marginTop: SPACING.md },
-
-  list: {
-    backgroundColor: COLORS.surface,
-    borderRadius: 20,
-    overflow: 'hidden',
-    ...CARD_SHADOW,
-  },
-  switchRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.md,
-    paddingHorizontal: SPACING.lg,
-    paddingVertical: SPACING.md,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: COLORS.line,
-  },
-  switchText: { flex: 1, gap: 2 },
-  rowLabel: { ...TYPE.body, fontFamily: TYPE.cardTitle.fontFamily, color: COLORS.ink },
 
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },
   chip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    minHeight: 36,
     borderRadius: RADIUS.pill,
-    paddingHorizontal: SPACING.lg,
-    paddingVertical: SPACING.sm,
-    backgroundColor: COLORS.surface,
-    ...CARD_SHADOW,
+    paddingHorizontal: 14,
+    backgroundColor: COLORS.wash,
   },
-  chipActive: { backgroundColor: COLORS.yellow, borderColor: COLORS.yellow },
-  chipLabel: { ...TYPE.small, color: COLORS.body },
-  chipLabelActive: { color: COLORS.onYellow, fontFamily: TYPE.cardTitle.fontFamily },
+  chipActive: { backgroundColor: COLORS.selected },
+  chipLabel: { ...TYPE.subhead, color: COLORS.strong },
+  chipLabelActive: { color: COLORS.onSelected, fontFamily: TYPE.headline.fontFamily },
+  pressed: { opacity: 0.7 },
 
-  title: { ...TYPE.cardTitle, color: COLORS.ink },
-  body: { ...TYPE.body, color: COLORS.body },
-  hint: { ...TYPE.small, color: COLORS.muted },
+  title: { ...TYPE.headline, color: COLORS.ink },
+  body: { ...TYPE.bodyText, color: COLORS.body },
 });

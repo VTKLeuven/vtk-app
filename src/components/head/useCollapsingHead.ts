@@ -42,16 +42,15 @@ export function useCollapsingHead(options?: {
   const scrollY = useSharedValue(0);
   const titleEnd = useSharedValue(80);
   const glassFrom = useSharedValue(2);
+  // Geef een vaste functie mee (`useCallback`): de handler wordt opnieuw gebouwd
+  // zodra ze verandert. Een lijst met afhankelijkheden telt op native niet.
   const onScroll = options?.onScroll;
-  const scrollHandler = useAnimatedScrollHandler(
-    {
-      onScroll: (event) => {
-        scrollY.value = event.contentOffset.y;
-        if (onScroll) scheduleOnRN(onScroll, event.contentOffset.y);
-      },
+  const scrollHandler = useAnimatedScrollHandler({
+    onScroll: (event) => {
+      scrollY.value = event.contentOffset.y;
+      if (onScroll) scheduleOnRN(onScroll, event.contentOffset.y);
     },
-    [onScroll],
-  );
+  });
   return {
     scrollY,
     titleEnd,

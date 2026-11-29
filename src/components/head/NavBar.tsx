@@ -1,4 +1,4 @@
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useCanGoBack, useFocusEffect, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { ChevronLeft } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
@@ -68,17 +68,20 @@ function FloatingBar({
   const insets = useSafeAreaInsets();
   const reduceMotion = useReducedMotion();
   const [scrolled, setScrolled] = useState(false);
+  // Enkel de gedeelde waarden naar de UI-thread: `head` draagt ook de
+  // scrollhandler, en die kan een worklet niet meenemen.
+  const { scrollY, glassFrom, titleEnd } = head;
 
   useAnimatedReaction(
-    () => head.scrollY.value > head.glassFrom.value,
+    () => scrollY.value > glassFrom.value,
     (on, was) => {
       if (on !== was) scheduleOnRN(setScrolled, on);
     },
   );
 
   const titleStyle = useAnimatedStyle(() => {
-    const end = head.titleEnd.value;
-    const y = head.scrollY.value;
+    const end = titleEnd.value;
+    const y = scrollY.value;
     if (reduceMotion) return { opacity: y >= end ? 1 : 0 };
     return { opacity: interpolate(y, [end - 16, end], [0, 1], Extrapolation.CLAMP) };
   });
@@ -151,7 +154,9 @@ function BarRow({
   title: React.ReactNode;
 }) {
   const router = useRouter();
-  const showBack = back && router.canGoBack();
+  // De hook en niet `router.canGoBack()`: die laatste kan tijdens het tekenen verouderd zijn.
+  const canGoBack = useCanGoBack();
+  const showBack = back && canGoBack;
   return (
     <View style={styles.row}>
       <View style={styles.side}>

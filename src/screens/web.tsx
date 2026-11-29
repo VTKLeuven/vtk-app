@@ -6,15 +6,19 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { WebView, type WebViewNavigation } from 'react-native-webview';
 
 import { baseUrl } from '../api/client';
-import { HeadButton, PageHead } from '../components/PageHead';
+import { GlassButton } from '../components/glass/GlassButton';
+import { NavBar, useBottomInset } from '../components/head';
 import { handleShouldStartLoad } from '../components/WebFlow';
 import { Empty } from '../components/ui';
-import { COLORS } from '../theme/tokens';
+import { COLORS, SPACING } from '../theme/tokens';
 import { t } from '../i18n';
 import { WEBVIEW_DECELERATION } from '../webView';
 
 /**
- * Een pagina van vtk.be of cudi in de app, onder een gewone kop met terugknop.
+ * Een pagina van vtk.be of cudi in de app, onder een vaste balk met terugknop,
+ * titel en herladen (Glas: de pagina scrolt zelf, dus de balk schuift niet mee).
+ * De pagina eindigt boven de zwevende tabbalk, zodat ook de onderkant van een
+ * formulier bereikbaar blijft.
  *
  * **Waarvoor, en waarvoor niet.** Regel 2 zegt: alles native, behalve identiteit
  * en geld. Dit scherm is de uitzondering die daar sinds november 2026 bij kwam,
@@ -46,14 +50,15 @@ export default function WebScreen() {
   // Herladen monteert de WebView opnieuw en begint bij de pagina die je opende.
   const [nonce, setNonce] = useState(0);
   const [loading, setLoading] = useState(true);
+  const bottom = useBottomInset(0);
 
   const target = typeof url === 'string' ? url : '';
   if (!isAllowed(target)) {
     return (
-      <>
-        <PageHead title={title ?? 'vtk.be'} />
+      <View style={styles.root}>
+        <NavBar title={title ?? 'vtk.be'} />
         <Empty title={t('Deze pagina opent niet in de app', 'This page does not open in the app')} hint={t("Enkel pagina's van vtk.be openen hier.", 'Only vtk.be pages open here.')} />
-      </>
+      </View>
     );
   }
 
@@ -73,35 +78,33 @@ export default function WebScreen() {
   };
 
   return (
-    <View style={styles.root}>
-      <PageHead
+    <View style={[styles.root, { paddingBottom: bottom }]}>
+      <NavBar
         title={title ?? 'vtk.be'}
-        right={
-          <HeadButton accessibilityLabel={t('Herladen', 'Reload')} onPress={() => setNonce((n) => n + 1)}>
-            <RotateCw color={COLORS.ink} size={19} />
-          </HeadButton>
-        }
+        right={<GlassButton icon={RotateCw} accessibilityLabel={t('Herladen', 'Reload')} onPress={() => setNonce((n) => n + 1)} />}
       />
-      <WebView
-        // Vloeiend afremmen; een getal, want 'normal' laat Android omvallen.
-        decelerationRate={WEBVIEW_DECELERATION}
-        key={nonce}
-        source={{ uri: target }}
-        originWhitelist={['*']}
-        setSupportMultipleWindows={false}
-        injectedJavaScriptBeforeContentLoaded={flag ? MARK_AS_APP : undefined}
-        onShouldStartLoadWithRequest={(request) => shouldStart(request.url)}
-        onNavigationStateChange={(event: WebViewNavigation) => setLoading(event.loading)}
-        onLoadEnd={() => setLoading(false)}
-        sharedCookiesEnabled
-        thirdPartyCookiesEnabled
-        style={styles.web}
-      />
-      {loading ? (
-        <View style={styles.loading} pointerEvents="none">
-          <ActivityIndicator color={COLORS.strong} />
-        </View>
-      ) : null}
+      <View style={styles.page}>
+        <WebView
+          // Vloeiend afremmen; een getal, want 'normal' laat Android omvallen.
+          decelerationRate={WEBVIEW_DECELERATION}
+          key={nonce}
+          source={{ uri: target }}
+          originWhitelist={['*']}
+          setSupportMultipleWindows={false}
+          injectedJavaScriptBeforeContentLoaded={flag ? MARK_AS_APP : undefined}
+          onShouldStartLoadWithRequest={(request) => shouldStart(request.url)}
+          onNavigationStateChange={(event: WebViewNavigation) => setLoading(event.loading)}
+          onLoadEnd={() => setLoading(false)}
+          sharedCookiesEnabled
+          thirdPartyCookiesEnabled
+          style={styles.web}
+        />
+        {loading ? (
+          <View style={styles.loading} pointerEvents="none">
+            <ActivityIndicator color={COLORS.strong} />
+          </View>
+        ) : null}
+      </View>
     </View>
   );
 }
@@ -135,6 +138,7 @@ function isAllowed(value: string): boolean {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: COLORS.paper },
+  page: { flex: 1 },
   web: { flex: 1, backgroundColor: COLORS.paper },
-  loading: { position: 'absolute', top: 140, left: 0, right: 0, alignItems: 'center' },
+  loading: { position: 'absolute', top: SPACING.xxl, left: 0, right: 0, alignItems: 'center' },
 });

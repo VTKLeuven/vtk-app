@@ -132,13 +132,16 @@ const styles = StyleSheet.create({
   item: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2, minHeight: 44 },
   itemBeside: { flexDirection: 'row' },
   pill: {
-    minWidth: 52,
+    minWidth: 56,
     height: 30,
-    borderRadius: RADIUS.pill,
+    borderRadius: 15,
     alignItems: 'center',
     justifyContent: 'center',
+    // Altijd een achtergrond, ook doorzichtig: krijgt een vlak er op Android pas
+    // later een, dan tekent het zijn afgeronde hoeken niet en wordt de pil vierkant.
+    backgroundColor: 'transparent',
   },
-  pillBeside: { flexDirection: 'row', gap: 6, height: 40, paddingHorizontal: 14 },
+  pillBeside: { flexDirection: 'row', gap: 6, height: 40, paddingHorizontal: 14, borderRadius: 20 },
   pillOn: { backgroundColor: COLORS.wash },
   label: { fontFamily: FONTS.medium, fontSize: 11, lineHeight: 13 },
   labelBeside: { fontSize: 13, lineHeight: 16 },

@@ -3,16 +3,17 @@ import { useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { CalendarCheck, CalendarPlus, Info, Smartphone, Star } from 'lucide-react-native';
 import { useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { baseUrl } from '../../api/client';
 import { fetchCalendarEvent, fetchTicketEvent, setEventInterest } from '../../api/endpoints';
 import { messageFor, useResource } from '../../api/useResource';
 import { Prose } from '../../components/Prose';
 import { DatePin } from '../../components/DatePin';
-import { HeadButton, PageHead, PhotoHead } from '../../components/PageHead';
+import { GlassScroll } from '../../components/head';
+import { IconButton } from '../../components/IconButton';
 import { TicketOrderBar, TicketTypes, useTicketSelection } from '../../components/TicketShop';
-import { Button, CardList, ErrorState, Loading, SectionHeading } from '../../components/ui';
+import { Button, CardList, ErrorState, Loading, Section } from '../../components/ui';
 import { addEventToDeviceCalendar, addResultMessage } from '../../deviceCalendar';
 import { formatDayShort, formatEventWhen, formatTimeRange } from '../../format';
 import { markdownToPlainText } from '../../markdown';
@@ -23,15 +24,15 @@ import { getPref, setPref } from '../../storage';
 import { useTabRouter } from '../../navigation';
 import { encodeQuantities } from '../../ticketOrder';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../../theme/tokens';
-import { CARD_SHADOW } from '../../components/HomeSection';
 import { t } from '../../i18n';
 
 /**
  * Eén evenement.
  *
- * Opgebouwd zoals de eventpagina van de site (`/kalender/<slug>`): de donkere
- * paginakop met de titel, de affiche als plaat zonder waas eronder, de feiten als
- * gelabelde rijen (geen kaart) en "Over dit event" met de gele lijn.
+ * Opgebouwd zoals de eventpagina van de site (`/kalender/<slug>`), in Glas (eind
+ * november 2026): de affiche over de volle breedte met de witte datumpin op de
+ * rand, de titel op papier eronder, de feiten als gelabelde rijen in een cel en
+ * "Over dit event" eronder. Zonder affiche gewoon de grote titel.
  *
  * **Hangt er een ticketverkoop aan, dan staan de tickets hier zelf** (november
  * 2026), met de stappers en de balk onderaan, zoals de eventpagina op de site.
@@ -103,10 +104,16 @@ export function EventView({ id }: { id: string }) {
   );
   const selection = useTicketSelection(ticket.data);
 
-  if (resource.loading) return <Loading />;
-  if (!resource.data) {
+  // Laden en fouten in het scherm zelf, zodat de terugknop er al staat.
+  if (resource.loading || !resource.data) {
     return (
-      <ErrorState message={messageFor(resource.error)} onRetry={() => void resource.refresh()} />
+      <GlassScroll title="">
+        {resource.loading ? (
+          <Loading />
+        ) : (
+          <ErrorState message={messageFor(resource.error)} onRetry={() => void resource.refresh()} />
+        )}
+      </GlassScroll>
     );
   }
 
@@ -161,23 +168,34 @@ export function EventView({ id }: { id: string }) {
   const themes = event.categories.map((category) => category.name).join(', ');
 
   return (
-    <View style={styles.root}>
-      <ScrollView style={styles.root} contentContainerStyle={styles.content}>
-        <View style={styles.overscroll} />
-        {event.imageUrl ? (
-          // De affiche over de volle breedte, met de gele datumpin op de rand.
-          <PhotoHead
-            image={{ uri: event.imageUrl }}
-            crop={event.imageCrop}
-            title={event.title}
-            subtitle={event.groupName}
-            pin={<DatePin iso={leadMoment(event)?.start ?? event.start} locale={locale} shadow />}
+    <GlassScroll
+      title={event.title}
+      subtitle={event.groupName}
+      // De affiche over de volle breedte, met de witte datumpin op de rand.
+      photo={
+        event.imageUrl
+          ? {
+              image: { uri: event.imageUrl },
+              crop: event.imageCrop,
+              pin: <DatePin iso={leadMoment(event)?.start ?? event.start} locale={locale} shadow />,
+            }
+          : undefined
+      }
+      contentContainerStyle={styles.body}
+      floating={
+        ticket.data && ticketSlug ? (
+          <TicketOrderBar
+            selection={selection}
+            onOrder={() =>
+              router.push({
+                pathname: `/ticket-bestellen/${ticketSlug}`,
+                params: { aantallen: encodeQuantities(selection.quantities) },
+              })
+            }
           />
-        ) : (
-          <PageHead title={event.title} subtitle={event.groupName} />
-        )}
-
-        <View style={styles.body}>
+        ) : null
+      }
+    >
           <CardList>
             <Fact label={t('Wanneer', 'When')}>
               {series && upcomingMoments.length > 0 ? (
@@ -228,12 +246,13 @@ export function EventView({ id }: { id: string }) {
             <TicketTypes event={ticket.data} selection={selection} onNeedsLogin={() => router.push('/inloggen')} />
           ) : event.ticketSlug && !ticket.loading ? (
             // De verkoop kon niet geladen worden: dan toch de weg naar de ticketpagina.
-            <Button label="Tickets" onPress={() => router.push(`/ticket/${event.ticketSlug}`)} />
+            <Button label="Tickets" variant="prominent" onPress={() => router.push(`/ticket/${event.ticketSlug}`)} />
           ) : null}
           {event.formSlug ? (
+            // Zonder ticketverkoop is inschrijven de hoofdactie, de gele knop.
             <Button
               label={t('Inschrijven', 'Sign up')}
-              variant={event.ticketSlug ? 'ghost' : 'primary'}
+              variant={event.ticketSlug ? 'ghost' : 'prominent'}
               onPress={() =>
                 void WebBrowser.openBrowserAsync(`${baseUrl()}/formulieren/${event.formSlug}`)
               }
@@ -249,16 +268,16 @@ export function EventView({ id }: { id: string }) {
                 onPress={toggleInterest}
                 style={({ pressed }) => [
                   styles.action,
-                  event.interested ? styles.actionActive : styles.actionPrimary,
+                  event.interested && styles.actionActive,
                   pressed && styles.actionPressed,
                 ]}
               >
                 <Star
-                  color={event.interested ? COLORS.onYellow : COLORS.paper}
-                  fill={event.interested ? COLORS.onYellow : 'transparent'}
-                  size={17}
+                  color={event.interested ? COLORS.onSelected : COLORS.strong}
+                  fill={event.interested ? COLORS.onSelected : 'transparent'}
+                  size={18}
                 />
-                <Text style={[styles.actionLabel, event.interested ? styles.onYellowText : styles.actionLabelPrimary]}>
+                <Text style={[styles.actionLabel, event.interested && styles.actionLabelActive]}>
                   {event.interested ? t('In mijn lijst', 'In my list') : t('Ik ga misschien', 'I might go')}
                 </Text>
               </Pressable>
@@ -270,9 +289,7 @@ export function EventView({ id }: { id: string }) {
           {event.interestedCount || (viewer && event.interested) ? (
             <Text style={styles.note}>
               {event.interestedCount
-                ? locale === 'en'
-                  ? `${event.interestedCount} going. `
-                  : `${event.interestedCount} studenten komen. `
+                ? t(`${event.interestedCount} studenten komen. `, `${event.interestedCount} going. `)
                 : ''}
               {viewer && event.interested
                 ? t('Je krijgt een dag vooraf een bericht. Dit is geen inschrijving en geen ticket.', 'You get a notification a day before. This is not a registration and not a ticket.')
@@ -342,7 +359,7 @@ export function EventView({ id }: { id: string }) {
                 onPress={() => void addToCalendar()}
                 style={({ pressed }) => [styles.saveButton, (pressed || addingToCalendar) && styles.actionPressed]}
               >
-                <Smartphone color={COLORS.ink} size={18} />
+                <Smartphone color={COLORS.strong} size={18} />
                 <Text style={styles.saveButtonLabel} numberOfLines={1}>
                   {t('In je agenda', 'In your calendar')}
                 </Text>
@@ -360,38 +377,33 @@ export function EventView({ id }: { id: string }) {
                     (pressed || planning.busy) && styles.actionPressed,
                   ]}
                 >
-                  {inPlanning ? <CalendarCheck color={COLORS.onYellow} size={18} /> : <CalendarPlus color={COLORS.ink} size={18} />}
-                  <Text style={[styles.saveButtonLabel, inPlanning && styles.onYellowText]} numberOfLines={1}>
+                  {inPlanning ? <CalendarCheck color={COLORS.onSelected} size={18} /> : <CalendarPlus color={COLORS.strong} size={18} />}
+                  <Text style={[styles.saveButtonLabel, inPlanning && styles.saveButtonLabelActive]} numberOfLines={1}>
                     {inPlanning ? t('In je planning', 'In your planning') : t('In planning', 'In planning')}
                   </Text>
                 </Pressable>
               ) : null}
-              <HeadButton accessibilityLabel={t('Wat is het verschil?', 'What is the difference?')} onPress={() => setExplain(true)}>
-                <Info color={COLORS.ink} size={19} />
-              </HeadButton>
+              <IconButton icon={Info} accessibilityLabel={t('Wat is het verschil?', 'What is the difference?')} onPress={() => setExplain(true)} />
             </View>
           )}
 
           {event.description ? (
-            <View style={styles.about}>
-              <SectionHeading>{t('Over dit event', 'About this event')}</SectionHeading>
+            <Section title={t('Over dit event', 'About this event')} style={styles.about}>
               <Prose>{event.description}</Prose>
-            </View>
+            </Section>
           ) : null}
 
           {event.isAlumniEvent && event.attendees.length > 0 ? (
-            <View style={styles.about}>
-              <SectionHeading>{locale === 'en' ? 'Who is coming' : 'Wie er komt'}</SectionHeading>
-              <Text style={styles.note}>
-                {locale === 'en'
-                  ? 'Only those who chose to be visible. The counter above counts everyone.'
-                  : 'Alleen wie zelf aangaf zichtbaar te willen zijn. De teller hierboven telt iedereen.'}
-              </Text>
+            <Section
+              title={t('Wie er komt', 'Who is coming')}
+              footer={t('Alleen wie zelf aangaf zichtbaar te willen zijn. De teller hierboven telt iedereen.', 'Only those who chose to be visible. The counter above counts everyone.')}
+              style={styles.about}
+            >
               <CardList>
                 {event.attendees.map((attendee) => (
                   <View key={attendee.key} style={styles.attendee}>
                     <Text style={[styles.attendeeName, !attendee.name && styles.attendeeAnon]}>
-                      {attendee.name ?? (locale === 'en' ? 'Anonymous' : 'Anoniem')}
+                      {attendee.name ?? t('Anoniem', 'Anonymous')}
                     </Text>
                     <Text style={styles.attendeeMeta}>
                       {[
@@ -404,23 +416,9 @@ export function EventView({ id }: { id: string }) {
                   </View>
                 ))}
               </CardList>
-            </View>
+            </Section>
           ) : null}
-
-        </View>
-      </ScrollView>
-      {ticket.data && ticketSlug ? (
-        <TicketOrderBar
-          selection={selection}
-          onOrder={() =>
-            router.push({
-              pathname: `/ticket-bestellen/${ticketSlug}`,
-              params: { aantallen: encodeQuantities(selection.quantities) },
-            })
-          }
-        />
-      ) : null}
-    </View>
+    </GlassScroll>
   );
 }
 
@@ -471,25 +469,14 @@ function SaveRow({
         <Text style={styles.saveHint}>{hint}</Text>
       </View>
       <View style={[styles.saveAction, active && styles.saveActionActive]}>
-        <Text style={[styles.saveActionLabel, active && styles.onYellowText]}>{action}</Text>
+        <Text style={[styles.saveActionLabel, active && styles.saveActionLabelActive]}>{action}</Text>
       </View>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: COLORS.paper },
-  content: { paddingBottom: SPACING.xxl },
-  overscroll: {
-    position: 'absolute',
-    top: -1000,
-    left: 0,
-    right: 0,
-    height: 1000,
-    backgroundColor: COLORS.paper,
-  },
-  body: { paddingHorizontal: SPACING.xl - 4, paddingTop: SPACING.lg, gap: SPACING.md },
-
+  body: { paddingTop: SPACING.md, gap: SPACING.md },
 
   fact: {
     flexDirection: 'row',
@@ -497,27 +484,28 @@ const styles = StyleSheet.create({
     paddingVertical: 11,
   },
   factLabel: {
+    ...TYPE.footnote,
     width: 92,
-    paddingTop: 3,
+    paddingTop: 2,
     fontFamily: FONTS.semibold,
-    fontSize: 11.5,
-    letterSpacing: 0.7,
+    letterSpacing: 0.4,
     textTransform: 'uppercase',
     color: COLORS.muted,
   },
   factValue: { flex: 1 },
-  factText: { ...TYPE.body, color: COLORS.ink },
+  factText: { ...TYPE.bodyText, color: COLORS.ink },
 
   moments: { gap: SPACING.sm },
   momentRow: { flexDirection: 'row', gap: SPACING.md, alignItems: 'flex-start' },
-  momentDay: { ...TYPE.body, color: COLORS.body, width: 86 },
-  // De eerstvolgende keer in het vet, zoals het gele vakje in de strip op de site.
+  momentDay: { ...TYPE.bodyText, color: COLORS.body, width: 86 },
+  // De eerstvolgende keer in het vet, zoals het vakje in de strip op de site.
   momentNext: { fontFamily: FONTS.semibold, color: COLORS.ink },
   momentText: { flex: 1 },
-  momentTime: { ...TYPE.body, color: COLORS.ink },
-  momentPlace: { ...TYPE.small, color: COLORS.muted },
-  momentsToggle: { ...TYPE.small, color: COLORS.strong, textDecorationLine: 'underline' },
+  momentTime: { ...TYPE.bodyText, color: COLORS.ink },
+  momentPlace: { ...TYPE.footnote, color: COLORS.muted },
+  momentsToggle: { ...TYPE.subhead, fontFamily: FONTS.semibold, color: COLORS.strong },
 
+  // "Ik ga misschien": een navy waas; in je lijst is het de kleur van wat gekozen is.
   actions: { flexDirection: 'row', gap: SPACING.sm },
   action: {
     flex: 1,
@@ -525,21 +513,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: SPACING.sm,
-    minHeight: 46,
+    minHeight: 48,
     paddingHorizontal: SPACING.md,
     borderRadius: RADIUS.pill,
-    borderWidth: 1,
-    borderColor: COLORS.line2,
+    backgroundColor: COLORS.wash,
   },
-  actionPrimary: { backgroundColor: COLORS.ink, borderColor: COLORS.ink },
-  actionActive: { backgroundColor: COLORS.yellow, borderColor: COLORS.yellow },
+  actionActive: { backgroundColor: COLORS.selected },
   actionPressed: { opacity: 0.8 },
-  actionLabel: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.ink },
-  actionLabelPrimary: { color: COLORS.paper },
-  // Tekst op een geel vlak blijft navy, ook in het donkere thema.
-  onYellowText: { color: COLORS.onYellow },
-  note: { ...TYPE.small, color: COLORS.muted },
-
+  actionLabel: { ...TYPE.headline, color: COLORS.strong },
+  actionLabelActive: { color: COLORS.onSelected },
+  note: { ...TYPE.footnote, color: COLORS.muted, paddingHorizontal: SPACING.lg },
 
   save: {
     flexDirection: 'row',
@@ -549,7 +532,7 @@ const styles = StyleSheet.create({
   },
   saveText: { flex: 1, gap: 2 },
   gotIt: { alignSelf: 'flex-start', paddingVertical: SPACING.md },
-  gotItLabel: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.strong, textDecorationLine: 'underline' },
+  gotItLabel: { ...TYPE.subhead, fontFamily: FONTS.semibold, color: COLORS.strong },
   saveButtons: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
   saveButton: {
     flex: 1,
@@ -560,32 +543,32 @@ const styles = StyleSheet.create({
     minHeight: 48,
     paddingHorizontal: SPACING.md,
     borderRadius: RADIUS.pill,
-    backgroundColor: COLORS.surface,
-    ...CARD_SHADOW,
+    backgroundColor: COLORS.wash,
   },
-  saveButtonActive: { backgroundColor: COLORS.yellow },
-  saveButtonLabel: { flexShrink: 1, fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.ink },
-  saveLabel: { fontFamily: FONTS.semibold, fontSize: 15, lineHeight: 20, color: COLORS.ink },
-  saveHint: { ...TYPE.small, color: COLORS.muted },
+  saveButtonActive: { backgroundColor: COLORS.selected },
+  saveButtonLabel: { ...TYPE.subhead, flexShrink: 1, fontFamily: FONTS.semibold, color: COLORS.strong },
+  saveButtonLabelActive: { color: COLORS.onSelected },
+  saveLabel: { ...TYPE.headline, color: COLORS.ink },
+  saveHint: { ...TYPE.footnote, color: COLORS.muted },
   saveAction: {
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: RADIUS.pill,
-    backgroundColor: COLORS.surface,
-    ...CARD_SHADOW,
+    backgroundColor: COLORS.wash,
   },
-  saveActionActive: { backgroundColor: COLORS.yellow, borderColor: COLORS.yellow },
-  saveActionLabel: { fontFamily: FONTS.semibold, fontSize: 13, color: COLORS.ink },
+  saveActionActive: { backgroundColor: COLORS.selected },
+  saveActionLabel: { ...TYPE.footnote, fontFamily: FONTS.semibold, color: COLORS.strong },
+  saveActionLabelActive: { color: COLORS.onSelected },
 
-  about: { gap: SPACING.md, marginTop: SPACING.md },
+  about: { marginTop: SPACING.md },
 
   attendee: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     gap: SPACING.md,
-    paddingVertical: SPACING.sm,
+    paddingVertical: SPACING.sm + 2,
   },
-  attendeeName: { ...TYPE.body, color: COLORS.ink, flex: 1 },
+  attendeeName: { ...TYPE.bodyText, color: COLORS.ink, flex: 1 },
   attendeeAnon: { color: COLORS.muted, fontStyle: 'italic' },
-  attendeeMeta: { ...TYPE.small, color: COLORS.muted },
+  attendeeMeta: { ...TYPE.subhead, color: COLORS.muted },
 });

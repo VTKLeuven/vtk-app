@@ -1,15 +1,16 @@
 import { type ImageSource } from 'expo-image';
 import { useScrollToTop } from 'expo-router';
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { RefreshControl, StyleSheet, View, type ScrollViewProps, type StyleProp, type ViewStyle } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { AppImageCrop } from '../../api/contract';
 import { useLayout } from '../../theme/layout';
-import { COLORS } from '../../theme/tokens';
+import { COLORS, SPACING } from '../../theme/tokens';
 import { CroppedPhoto } from '../CroppedPhoto';
 import { ContentWidth, type ContentKind } from './ContentWidth';
+import { useBottomInset } from './insets';
 import { LargeTitle } from './LargeTitle';
 import { NavBar } from './NavBar';
 import { useCollapsingHead } from './useCollapsingHead';
@@ -42,10 +43,21 @@ type Props = Omit<ScrollViewProps, 'onScroll' | 'refreshControl' | 'contentConta
   onRefresh?: () => void;
   /** Hoe breed de inhoud op een tablet mag worden; zie `ContentWidth`. */
   width?: ContentKind;
+  /**
+   * De marge links en rechts van de inhoud (`layout.inset`: 16 op een telefoon,
+   * meer op een tablet). Uit voor inhoud die zelf tot de rand loopt.
+   */
+  inset?: boolean;
   /** De stijl van de inhoud onder de kop. */
   contentContainerStyle?: StyleProp<ViewStyle>;
   /** De scrollpositie, voor een scherm dat er zelf iets mee doet. */
   onScrollY?: (y: number) => void;
+  /**
+   * Een balk die vlak boven de tabbalk zweeft, zoals het totaal met "Bestellen".
+   * De inhoud krijgt onderaan ruimte voor zijn hoogte, zodat de laatste rij
+   * erboven uitkomt.
+   */
+  floating?: React.ReactNode;
 };
 
 /**
@@ -75,8 +87,10 @@ export function GlassScroll({
   refreshing = false,
   onRefresh,
   width = 'reading',
+  inset = true,
   contentContainerStyle,
   onScrollY,
+  floating,
   children,
   ...rest
 }: Props) {
@@ -85,6 +99,9 @@ export function GlassScroll({
   const layout = useLayout();
   const inner = useRef<Animated.ScrollView>(null);
   useScrollToTop(inner);
+  const floatingBottom = useBottomInset(SPACING.sm);
+  const [floatingHeight, setFloatingHeight] = useState(0);
+  const bottomRoom = head.bottomInset + (floating ? floatingHeight + SPACING.sm : 0);
 
   const setRef = useCallback(
     (node: Animated.ScrollView | null) => {
@@ -109,7 +126,7 @@ export function GlassScroll({
         ref={setRef}
         onScroll={head.scrollHandler}
         scrollEventThrottle={16}
-        scrollIndicatorInsets={{ top: head.barHeight, bottom: head.bottomInset }}
+        scrollIndicatorInsets={{ top: head.barHeight, bottom: bottomRoom }}
         refreshControl={
           onRefresh ? (
             <RefreshControl
@@ -122,7 +139,7 @@ export function GlassScroll({
             />
           ) : undefined
         }
-        contentContainerStyle={{ paddingBottom: head.bottomInset }}
+        contentContainerStyle={{ paddingBottom: bottomRoom }}
         {...rest}
       >
         {hasPhoto ? (
@@ -146,10 +163,22 @@ export function GlassScroll({
         >
           {headChildren}
         </LargeTitle>
-        <ContentWidth kind={width} style={contentContainerStyle}>
+        <ContentWidth kind={width} style={[inset && { paddingHorizontal: layout.inset }, contentContainerStyle]}>
           {children}
         </ContentWidth>
       </Animated.ScrollView>
+      {floating ? (
+        <View
+          pointerEvents="box-none"
+          onLayout={(event) => setFloatingHeight(Math.round(event.nativeEvent.layout.height))}
+          style={[
+            styles.floating,
+            { bottom: floatingBottom, left: (layout.width - layout.contentWidth) / 2, width: layout.contentWidth },
+          ]}
+        >
+          {floating}
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -158,4 +187,5 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: COLORS.paper },
   photo: { backgroundColor: COLORS.band, overflow: 'hidden' },
   pin: { position: 'absolute', bottom: -30, zIndex: 2 },
+  floating: { position: 'absolute' },
 });

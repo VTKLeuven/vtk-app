@@ -20,9 +20,10 @@ export const BarGlassContext = createContext(false);
  * - Met Liquid Glass (iOS 26+): `GlassView`. `glass={false}` laat het glas
  *   wegvloeien zonder de doorzichtigheid aan te raken; Apple raadt een opacity
  *   onder 1 af op glas of op zijn ouders, want dan valt het effect weg.
- * - Met "Verminder transparantie": een dekkend vlak.
- * - Elders (Android, oudere iOS): een bijna dekkende vulling met een haarlijn,
- *   of `raised` voor een ronde knop die als een witte knop moet lezen.
+ * - Met "Verminder transparantie", op Android en op iOS voor 26: een dekkend
+ *   vlak met een haarlijn (`glassSolid`), of `raised` voor een ronde knop die
+ *   als een witte knop moet lezen. Niet half doorzichtig: zonder vervaging
+ *   schijnt de tekst eronder scherp door, en dat leest als een fout.
  */
 export function GlassSurface({
   glass = true,
@@ -66,7 +67,7 @@ export function GlassSurface({
     <View
       style={[
         glass && styles.edge,
-        glass && { backgroundColor: reduce ? COLORS.glassSolid : fallback === 'raised' ? COLORS.raised : COLORS.glassFill },
+        glass && { backgroundColor: fallback === 'raised' ? COLORS.raised : COLORS.glassSolid },
         style,
       ]}
       {...rest}
