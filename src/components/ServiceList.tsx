@@ -1,5 +1,5 @@
 import { Image } from 'expo-image';
-import { CalendarClock, ChevronRight, Sandwich } from 'lucide-react-native';
+import { CalendarClock, ChevronRight } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -14,6 +14,7 @@ import { useApp } from '../state/app';
 import { IS_DARK } from '../theme/mode';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../theme/tokens';
 import { CARD_SHADOW } from './HomeSection';
+import { Broodje } from './icons/Broodje';
 import { t } from '../i18n';
 
 /**
@@ -152,7 +153,7 @@ function TheokotNext({ locale }: { locale: AppLocale }) {
     const what = count === 1 ? t('Je broodje', 'Your sandwich') : t(`Je ${count} broodjes`, `Your ${count} sandwiches`);
     return (
       <ExtraLink
-        icon={<Sandwich size={18} color={COLORS.onYellow} />}
+        icon={<Broodje size={18} color={COLORS.onYellow} />}
         title={t(
           `${what}: ${dayWord(next.pickupStart, locale)} van ${formatTime(next.pickupStart, locale)} tot ${formatTime(next.pickupEnd, locale)}`,
           `${what}: ${dayWord(next.pickupStart, locale)} from ${formatTime(next.pickupStart, locale)} to ${formatTime(next.pickupEnd, locale)}`,
@@ -164,7 +165,7 @@ function TheokotNext({ locale }: { locale: AppLocale }) {
   }
   return (
     <ExtraLink
-      icon={<Sandwich size={18} color={COLORS.onYellow} />}
+      icon={<Broodje size={18} color={COLORS.onYellow} />}
       title={t('Broodjes bestellen', 'Order sandwiches')}
       detail={viewer ? t('Bestel en haal af met je studentenkaart', 'Order and pick up with your student card') : t('Log in om te bestellen', 'Log in to order')}
       onPress={() => router.push('/broodjes')}

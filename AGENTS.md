@@ -129,7 +129,12 @@ diezelfde vorm te hebben, met een terugval die werkt zonder.
    rol `SCANNER` geven, aan de deur, aan wie komt bijspringen.
 4. **iOS en Android doen hetzelfde.** Geen platformspecifieke schermen.
 5. **Geen dependency die de Expo SDK al dekt.**
-6. **Geen emoji in de UI**; iconen komen uit `lucide-react-native`.
+6. **Geen emoji in de UI**; iconen komen uit `lucide-react-native`. Eén eigen
+   icoon in dezelfde stijl (raster van 24, lijn 2, ronde uiteinden): `Broodje`
+   in `src/components/icons/Broodje.ts` (uit Glas, eind november 2026), want het
+   brood van lucide had een spits dak en leek naast het huisje van Home op een
+   tweede huis. Een nieuw eigen icoon maak je net zo, met `createLucideIcon`, en
+   enkel wanneer lucide er echt geen heeft.
 7. **Tweetalig: Nederlands en Engels** (eind november 2026). Nederlands is de
    standaard; bij de eerste start kies je (`LanguageChoice`), later onder Meer ›
    je naam. **Elke tekst die de app zelf toont, staat er in beide talen**, naast

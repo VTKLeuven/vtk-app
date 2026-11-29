@@ -5,7 +5,6 @@ import {
   ExternalLink,
   MessageSquareText,
   Music,
-  Sandwich,
   ScanLine,
   TicketCheck,
   TriangleAlert,
@@ -18,6 +17,7 @@ import type { AppTodayTask } from '../api/contract';
 import { useTabRouter } from '../navigation';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../theme/tokens';
 import { CARD_SHADOW } from './HomeSection';
+import { Broodje } from './icons/Broodje';
 import { t } from '../i18n';
 
 /**
@@ -37,8 +37,8 @@ const THEOKOT_PHOTO = require('../../assets/snel/theokot.jpg');
 
 const ICONS: Record<AppTodayTask['kind'], React.ComponentType<{ color: string; size: number }>> = {
   gate: TriangleAlert,
-  'theokot-pickup': Sandwich,
-  'theokot-order': Sandwich,
+  'theokot-pickup': Broodje,
+  'theokot-order': Broodje,
   ticket: TicketCheck,
   shift: Wrench,
   piano: Music,

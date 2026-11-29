@@ -1,6 +1,6 @@
 import { useScrollToTop } from 'expo-router';
 import { Image } from 'expo-image';
-import { ExternalLink, Sandwich } from 'lucide-react-native';
+import { ExternalLink } from 'lucide-react-native';
 import * as WebBrowser from 'expo-web-browser';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
@@ -12,6 +12,7 @@ import { messageFor, useResource } from '../api/useResource';
 import { AlmaToday } from '../components/AlmaToday';
 import { CroppedPhoto } from '../components/CroppedPhoto';
 import { HomeShortcut } from '../components/HomeShortcut';
+import { Broodje } from '../components/icons/Broodje';
 import { CARD_SHADOW, HomeSection } from '../components/HomeSection';
 import { UpcomingLessonsList, useUpcomingLessons } from '../components/planning/UpcomingLessons';
 import { Prose } from '../components/Prose';
@@ -209,7 +210,7 @@ export default function HomeScreen() {
               <LinkCard
                 title={t('Broodjes bestellen', 'Order sandwiches')}
                 detail={t('Bij het Theokot, af te halen met je studentenkaart.', 'At the Theokot, pick up with your student card.')}
-                icon={Sandwich}
+                icon={Broodje}
                 photo={THEOKOT_CARD_PHOTO}
                 external={false}
                 onPress={() => router.push('/broodjes')}

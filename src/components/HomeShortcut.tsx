@@ -9,7 +9,6 @@ import {
   MapPin,
   Music,
   Pencil,
-  Sandwich,
   ScanLine,
   Ticket,
   UtensilsCrossed,
@@ -22,6 +21,7 @@ import { useTabRouter, type TabTarget } from '../navigation';
 import { useApp } from '../state/app';
 import { getPref, setPref } from '../storage';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../theme/tokens';
+import { Broodje } from './icons/Broodje';
 import { Sheet } from './planning/PlanningSheets';
 import { t } from '../i18n';
 
@@ -43,9 +43,12 @@ type Choice = {
  * Wat de ronde knop in de gele kop van Home kan openen. Tot eind november 2026
  * opende hij altijd "Code scannen", en enkel voor wie iets te scannen had; dat
  * werd niet gebruikt. Nu kiest iedereen zelf.
+ *
+ * De broodjes hebben een eigen icoon (`Broodje`): het brood van lucide had een
+ * spits dak en leek naast het huisje van Home op een tweede huis.
  */
 const CHOICES: Choice[] = [
-  { key: 'broodjes', label: t('Broodjes', 'Sandwiches'), icon: Sandwich, to: () => '/broodjes' },
+  { key: 'broodjes', label: t('Broodjes', 'Sandwiches'), icon: Broodje, to: () => '/broodjes' },
   {
     key: 'planning',
     label: 'Planning',

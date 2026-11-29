@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 
 import * as WebBrowser from 'expo-web-browser';
-import { Bell, ChevronRight, Coins, Sandwich, TicketCheck, Wrench } from 'lucide-react-native';
+import { Bell, ChevronRight, Coins, TicketCheck, Wrench } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 
@@ -9,6 +9,7 @@ import { baseUrl } from '../api/client';
 import { fetchProfile } from '../api/endpoints';
 import { useResource } from '../api/useResource';
 import { signOut } from '../auth/session';
+import { Broodje } from '../components/icons/Broodje';
 import { PageHead } from '../components/PageHead';
 import { Button, Card, SectionTitle } from '../components/ui';
 import { formatDay, formatTimeRange } from '../format';
@@ -121,7 +122,7 @@ export default function ProfielScreen() {
           onPress={() => router.push('/tickets?tab=mijne')}
         />
         <Row
-          icon={<Sandwich color={COLORS.strong} size={20} />}
+          icon={<Broodje color={COLORS.strong} size={20} />}
           label={t('Mijn broodjes', 'My sandwiches')}
           onPress={() => router.push('/broodjes')}
         />
