@@ -183,10 +183,9 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
     return (
       <ScrollView style={styles.root} contentContainerStyle={styles.scroll}>
         <View style={styles.overscroll} />
-        <YellowHead title="Studies" tabs={tabs}>
-          <Text style={styles.headLine}>{t('Blok samen met je vrienden', 'Study together with your friends')}</Text>
-        </YellowHead>
+        <YellowHead title="Studies" tabs={tabs} />
         <View style={styles.content}>
+          <Text style={styles.lead}>{t('Blok samen met je vrienden', 'Study together with your friends')}</Text>
           <Card>
             <Text style={styles.cardTitle}>{t('Log eerst in', 'Log in first')}</Text>
             <Text style={styles.body}>
@@ -202,9 +201,7 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
   if (resource.loading && !overview) {
     return (
       <View style={styles.root}>
-        <YellowHead title="Studies" tabs={tabs}>
-          <Text style={styles.headLine}>{t('Blok samen met je vrienden', 'Study together with your friends')}</Text>
-        </YellowHead>
+        <YellowHead title="Studies" tabs={tabs} />
         <Loading label={t('Studeren ophalen', 'Loading studying')} />
       </View>
     );
@@ -212,9 +209,7 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
   if (!overview) {
     return (
       <View style={styles.root}>
-        <YellowHead title="Studies" tabs={tabs}>
-          <Text style={styles.headLine}>{t('Blok samen met je vrienden', 'Study together with your friends')}</Text>
-        </YellowHead>
+        <YellowHead title="Studies" tabs={tabs} />
         <ErrorState message={messageFor(resource.error)} onRetry={() => void resource.refresh()} />
       </View>
     );
@@ -244,11 +239,12 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
             </YellowHeadButton>
           ) : undefined
         }
-      >
-        <Text style={styles.headLine}>{roomLine(group, overview)}</Text>
-      </YellowHead>
+      />
 
       <View style={styles.content}>
+        {/* Onder het geel en niet erin (eind november 2026): het is de stand van je
+            groep, geen deel van de kop. */}
+        <Text style={styles.lead}>{roomLine(group, overview)}</Text>
         {resource.stale ? <StaleNotice onRetry={() => void resource.refresh()} /> : null}
 
         <SessionPanel
@@ -891,7 +887,7 @@ const styles = StyleSheet.create({
     height: 1000,
     backgroundColor: COLORS.head,
   },
-  headLine: { fontFamily: FONTS.bold, fontSize: 17, color: COLORS.strong },
+  lead: { fontFamily: FONTS.bold, fontSize: 17, color: COLORS.strong, paddingHorizontal: SPACING.xs, marginBottom: -SPACING.xs },
   section: { gap: SPACING.md },
   sectionTitle: { flexShrink: 1, fontFamily: FONTS.bold, fontSize: 22, letterSpacing: -0.5, color: COLORS.strong },
   groupTitle: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, alignSelf: 'flex-start', paddingHorizontal: SPACING.xs },

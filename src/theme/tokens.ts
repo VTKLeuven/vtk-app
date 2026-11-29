@@ -181,36 +181,43 @@ export const DARK_GLASS = {
 
 /**
  * De planning (Kalender, tabblad Planning): de lessen uit het KU Leuven-rooster
- * per soort, zoals de planner van Burgieclan ze kleurt (`--color-plan-*` in
- * `frontend/src/app/globals.css` van burgieclan, lichte modus). Het is dezelfde
- * planning op twee plaatsen, dus een les heeft op beide dezelfde kleur.
+ * per soort. Tot eind november 2026 waren dat de kleuren van de planner van
+ * Burgieclan (`--color-plan-*`); naast het verzadigde geel van de app lazen die
+ * pastels flets. Nu is het "pastel, bijgestemd" (ronde 2 van de kleuren): drie
+ * stevigere tinten (korenbloem, jade, violet), elk als vlak van 20 procent op wit,
+ * zonder rand, met de titel in een donkere versie van de kleur zelf. Burgieclan
+ * heeft dus niet meer exact dezelfde kleur, wel dezelfde soorten.
  *
- * Een VTK-evenement krijgt geen eigen tint maar de gele rail, zoals een
- * uitgelichte kaart op de site; een verplichte les de rode rail van Burgieclan.
+ * Per soort: `Bg` het vlak, `Title` de titel, `Text` het uur en het lokaal,
+ * `Border` een middentoon voor een rail of een randje elders (de lessen op Home,
+ * het semesteroverzicht), `Fill` de volle kleur (afgevinkt, de voortgangsbalk).
  *
- * De vulkleuren staan een tikje donkerder dan bij Burgieclan: in de app ligt het
- * raster op een witte kaart, en daar vielen de lichtste tinten bijna weg. De
- * randen en de tekst zijn die van Burgieclan.
+ * Een VTK-evenement krijgt geen eigen tint maar lichtgeel met een gele rand; een
+ * verplichte les de rode rail van Burgieclan.
  */
 const PLANNING_LIGHT = {
-  // Hoorcolleges hemelsblauw, practica en oefenzittingen teal, de rest lavendel.
-  lectureBg: '#dbeafb',
-  lectureBorder: '#a9cdf3',
-  lectureText: '#0b4f8c',
-  practiceBg: '#d3efe5',
-  practiceBorder: '#94d6c2',
-  practiceText: '#0b5c4c',
-  otherBg: '#e6e3fa',
-  otherBorder: '#c9c4f3',
-  otherText: '#463c9f',
+  // Hoorcolleges korenbloem (#3B7BE8), practica en oefenzittingen jade (#12A086),
+  // de rest violet (#8A63E6).
+  lectureBg: '#D8E5FA',
+  lectureBorder: '#A7C4F5',
+  lectureText: '#254C90',
+  lectureTitle: '#1D386B',
+  practiceBg: '#D0ECE7',
+  practiceBorder: '#94D4C9',
+  practiceText: '#0B6353',
+  practiceTitle: '#0D4646',
+  otherBg: '#E8E0FA',
+  otherBorder: '#CAB9F4',
+  otherText: '#563D8F',
+  otherTitle: '#3B2F6B',
   /** De rail van een verplichte les en de nu-lijn, `--color-danger` bij Burgieclan. */
   danger: '#dc2626',
   dangerText: '#b91c1c',
-  // Afgevinkt: de volle kleur van de soort (`--color-plan-*-fill`), in het
-  // semesteroverzicht en de voortgangsbalk per vak.
-  lectureFill: '#2477c9',
-  practiceFill: '#129278',
-  otherFill: '#6b5fd6',
+  // Afgevinkt: de volle kleur van de soort, in het semesteroverzicht en de
+  // voortgangsbalk per vak.
+  lectureFill: '#3B7BE8',
+  practiceFill: '#12A086',
+  otherFill: '#8A63E6',
   // "In te halen": voorbij en niet afgevinkt (`--color-plan-catchup-*`).
   catchupBg: '#fdf0f6',
   catchupBorder: '#f5bdd5',
@@ -219,24 +226,28 @@ const PLANNING_LIGHT = {
 } as const;
 
 /**
- * In het donker: dezelfde drie soorten, als donkere tint met een lichte tekst in
- * dezelfde kleur. Afgevinkt blijft de volle kleur, die leest op zwart even goed.
+ * In het donker: dezelfde drie tinten, als vlak van 22 procent op zwart, met het
+ * uur in een lichte versie van de kleur en de titel nog lichter. Afgevinkt blijft
+ * de volle kleur, die leest op zwart even goed.
  */
 const PLANNING_DARK: { [K in keyof typeof PLANNING_LIGHT]: string } = {
-  lectureBg: '#0F2740',
-  lectureBorder: '#1F4D7A',
-  lectureText: '#9CCBF7',
-  practiceBg: '#0C2A24',
-  practiceBorder: '#1C5C4E',
-  practiceText: '#8EDCC6',
-  otherBg: '#1E1B3A',
-  otherBorder: '#3D3778',
-  otherText: '#C3BDF6',
+  lectureBg: '#0D1B33',
+  lectureBorder: '#204480',
+  lectureText: '#A7C4F5',
+  lectureTitle: '#D4E2FA',
+  practiceBg: '#04231D',
+  practiceBorder: '#0A584A',
+  practiceText: '#94D4C9',
+  practiceTitle: '#CBEAE5',
+  otherBg: '#1E1633',
+  otherBorder: '#4C367F',
+  otherText: '#CAB9F4',
+  otherTitle: '#E5DDFA',
   danger: '#F05252',
   dangerText: '#FF9B8F',
-  lectureFill: '#2F86DB',
-  practiceFill: '#17A589',
-  otherFill: '#7C70E6',
+  lectureFill: '#3B7BE8',
+  practiceFill: '#12A086',
+  otherFill: '#8A63E6',
   catchupBg: '#33121F',
   catchupBorder: '#7A2A4B',
   catchupText: '#F7A6C7',

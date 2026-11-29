@@ -150,7 +150,12 @@ diezelfde vorm te hebben, met een terugval die werkt zonder.
      een navy terugknop met een geel pijltje, en tabbladen als pillen (navy met
      geel voor wat open staat, een navy waas voor de rest). **Op een scherm met
      een terugknop staat de titel naast die knop**, niet eronder (eind november
-     2026, zoals Beheer); enkel een tabscherm heeft de grote titel op een eigen regel. Een actie rechts is
+     2026, zoals Beheer). **Een tabscherm heeft geen zichtbare titel** (voorstel
+     A, eind november 2026): de tabbalk zegt al waar je bent, dus de pillen en de
+     ronde knop staan samen op de eerste regel, en de titel is er enkel voor de
+     schermlezer. Zonder pillen (Meer) begint de kop met je profiel. Wat de stand
+     van iets zegt ("2 van de 5 zijn nu bezig"), staat onder het geel en niet
+     erin. Een actie rechts is
      een `HeadButton` (wit, rond) of een `YellowHeadButton` (navy, rond). Wat in
      `right` of `children` staat, staat op het geel: navy en wit, geen grijs.
    - **De kop schuift mee weg** (eind november 2026): ze staat in de scroll

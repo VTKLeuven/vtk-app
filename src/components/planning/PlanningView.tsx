@@ -79,15 +79,21 @@ function storedMode(): PlanningMode | null {
   return value && (PLANNING_MODES as readonly string[]).includes(value) ? (value as PlanningMode) : null;
 }
 
+/**
+ * `borderColor` is de rand die je ziet, `edge` de rand van een verborgen les (een
+ * stippellijn). Een les heeft sinds eind november 2026 geen zichtbare rand meer
+ * ("pastel, bijgestemd"): de rand heeft de kleur van het vlak, zodat de rode rail
+ * van een verplichte les en de stippels van een verborgen les nog werken.
+ */
 const BLOCK_STYLE = {
-  lecture: { backgroundColor: PLANNING.lectureBg, borderColor: PLANNING.lectureBorder, color: PLANNING.lectureText },
-  practice: { backgroundColor: PLANNING.practiceBg, borderColor: PLANNING.practiceBorder, color: PLANNING.practiceText },
-  other: { backgroundColor: PLANNING.otherBg, borderColor: PLANNING.otherBorder, color: PLANNING.otherText },
+  lecture: { backgroundColor: PLANNING.lectureBg, borderColor: PLANNING.lectureBg, edge: PLANNING.lectureBorder, color: PLANNING.lectureText, title: PLANNING.lectureTitle },
+  practice: { backgroundColor: PLANNING.practiceBg, borderColor: PLANNING.practiceBg, edge: PLANNING.practiceBorder, color: PLANNING.practiceText, title: PLANNING.practiceTitle },
+  other: { backgroundColor: PLANNING.otherBg, borderColor: PLANNING.otherBg, edge: PLANNING.otherBorder, color: PLANNING.otherText, title: PLANNING.otherTitle },
   // VTK: lichtgeel met een gele rand en het logo, als een vierde soort naast de lessen
   // (voorstel B van november 2026). Geen gekleurde rail aan één kant.
-  vtk: { backgroundColor: COLORS.lowBg, borderColor: COLORS.yellowDeep, color: COLORS.lowInk },
+  vtk: { backgroundColor: COLORS.lowBg, borderColor: COLORS.yellowDeep, edge: COLORS.yellowDeep, color: COLORS.lowInk, title: COLORS.ink },
   // Je eigen privé items: papier met een stippelrand, want geel is sinds dan van VTK.
-  personal: { backgroundColor: COLORS.paper, borderColor: COLORS.controlBorder, color: COLORS.body },
+  personal: { backgroundColor: COLORS.paper, borderColor: COLORS.controlBorder, edge: COLORS.controlBorder, color: COLORS.body, title: COLORS.ink },
 } as const;
 
 /**
@@ -200,7 +206,7 @@ export const PlanningView = memo(function PlanningView({
   );
   const settingsButton = data?.subscribed ? (
     <ToolbarButton label={t('Instellingen van de planning', 'Planning settings')} onPress={() => setSettings(true)}>
-      <Settings2 size={19} color={COLORS.ink} />
+      <Settings2 size={17} color={COLORS.ink} />
     </ToolbarButton>
   ) : null;
   const sheets = data ? (
@@ -432,10 +438,10 @@ export const PlanningView = memo(function PlanningView({
         toolbarRight={
           <>
             <ToolbarButton label={t('Exporteren naar je agenda', 'Export to your calendar')} onPress={() => setExporting(true)}>
-              <CalendarPlus size={19} color={COLORS.ink} />
+              <CalendarPlus size={17} color={COLORS.ink} />
             </ToolbarButton>
             <ToolbarButton label={t('Instellingen van de planning', 'Planning settings')} onPress={() => setSettings(true)}>
-              <Settings2 size={19} color={COLORS.ink} />
+              <Settings2 size={17} color={COLORS.ink} />
             </ToolbarButton>
           </>
         }
@@ -997,7 +1003,7 @@ const DayColumn = memo(function DayColumn({
                 left: block.lane * laneWidth + 2,
                 width: laneWidth - 4,
                 backgroundColor: look.backgroundColor,
-                borderColor: look.borderColor,
+                borderColor: block.hidden ? look.edge : look.borderColor,
               },
               block.tone === 'vtk' && styles.blockVtk,
               block.tone === 'personal' && styles.blockPersonal,
@@ -1022,7 +1028,7 @@ const DayColumn = memo(function DayColumn({
               {block.mandatory ? <Flag size={10} color={PLANNING.danger} /> : null}
               {block.done ? <Check size={11} color={look.color} /> : null}
             </View>
-            <Text numberOfLines={lines} style={[styles.blockTitle, block.done && styles.struck]}>
+            <Text numberOfLines={lines} style={[styles.blockTitle, { color: look.title }, block.done && styles.struck]}>
               {block.title}
             </Text>
             {height > 70 && block.place ? (
@@ -1251,8 +1257,8 @@ const styles = StyleSheet.create({
   column: { height: DAY_HEIGHT, borderLeftWidth: 1, borderLeftColor: COLORS.line },
   weekend: { backgroundColor: IS_DARK ? 'rgba(255, 255, 255, 0.03)' : 'rgba(14, 26, 54, 0.03)' },
 
-  // Getinte blokken met een rand van 1 px in de kleur van de soort, zodat een les
-  // ook op de witte kaart duidelijk afsteekt; de kleur zegt de soort.
+  // Getinte blokken; de kleur zegt de soort. De rand van 1 px heeft bij een les
+  // de kleur van het vlak (zie `BLOCK_STYLE`), bij VTK en je eigen items niet.
   block: {
     position: 'absolute',
     overflow: 'hidden',

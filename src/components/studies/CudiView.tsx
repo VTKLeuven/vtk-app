@@ -1,7 +1,7 @@
 import * as WebBrowser from 'expo-web-browser';
 import { Image } from 'expo-image';
 import { useFocusEffect, useScrollToTop } from 'expo-router';
-import { CalendarClock, Check, ChevronDown, ChevronRight, Clock, ShoppingBag, X } from 'lucide-react-native';
+import { CalendarClock, Check, ChevronDown, ChevronRight, ShoppingBag, X } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -137,11 +137,13 @@ export function CudiView({ tabs, linked }: { tabs: StudiesTabs; linked: boolean 
   const hours = overview.data?.hours ?? null;
   // De uren van de week staan dicht, zoals bij Alma.
   const [hoursOpen, setHoursOpen] = useState(false);
+  const showHours = Boolean(hours && !hours.unavailable && hours.entries.length > 0);
   /**
-   * De gele kop: het logo van de cursusdienst met wanneer ze open is, en rechts
-   * al je bestellingen. De knop naar de tijdsloten stond hier ook, maar dan stond
-   * hij twee keer op het scherm; hij staat in de kaart eronder (`ReadyCard` of
-   * `TimeslotCard`), die er altijd is wanneer cudi met tijdsloten werkt.
+   * De gele kop: de pillen en rechts al je bestellingen. Het logo en wanneer de
+   * cursusdienst open is, stonden hier tot eind november 2026 ook, maar dat stond
+   * dan twee keer op het scherm: de openingsuren staan eronder (`HoursCard`), met
+   * het logo. De knop naar de tijdsloten staat in de kaart daaronder (`ReadyCard`
+   * of `TimeslotCard`), die er altijd is wanneer cudi met tijdsloten werkt.
    */
   const head = (
     <YellowHead
@@ -154,20 +156,7 @@ export function CudiView({ tabs, linked }: { tabs: StudiesTabs; linked: boolean 
           </YellowHeadButton>
         ) : undefined
       }
-    >
-      <View style={styles.headRow}>
-        <Image
-          source={require('../../../assets/openingsuren/cursusdienst.png')}
-          style={styles.headLogo}
-          tintColor={IS_DARK ? COLORS.ink : undefined}
-          contentFit="contain"
-          accessibilityLabel={t('Cursusdienst', 'Course shop')}
-        />
-        <Text style={styles.headStatus}>
-          {hours && !hours.unavailable ? hoursLine(hours.openNow, hours.detail) : t('Je cursussen reserveren en afhalen', 'Reserve and collect your course books')}
-        </Text>
-      </View>
-    </YellowHead>
+    />
   );
 
   if (!viewer) {
@@ -346,23 +335,29 @@ export function CudiView({ tabs, linked }: { tabs: StudiesTabs; linked: boolean 
 
         {placed ? <PlacedNotice result={placed} /> : null}
 
-        {hours && !hours.unavailable && hours.entries.length > 0 ? (
-          <HoursCard hours={hours} open={hoursOpen} onToggle={() => setHoursOpen((current) => !current)} />
-        ) : null}
+        {/* Wanneer je langs kan en wanneer je komt, horen samen: dichter bij elkaar
+            dan de rest van het scherm. */}
+        {showHours || ready.length > 0 || timeslots.data?.enabled ? (
+          <View style={styles.pickup}>
+            {showHours && hours ? (
+              <HoursCard hours={hours} open={hoursOpen} onToggle={() => setHoursOpen((current) => !current)} />
+            ) : null}
 
-        {ready.length > 0 ? (
-          <ReadyCard
-            ready={ready}
-            locale={locale}
-            timeslots={timeslots.data}
-            onTimeslots={() => router.push('/cudi-tijdsloten')}
-          />
-        ) : timeslots.data?.enabled ? (
-          <TimeslotCard
-            timeslots={timeslots.data}
-            locale={locale}
-            onOpen={() => router.push('/cudi-tijdsloten')}
-          />
+            {ready.length > 0 ? (
+              <ReadyCard
+                ready={ready}
+                locale={locale}
+                timeslots={timeslots.data}
+                onTimeslots={() => router.push('/cudi-tijdsloten')}
+              />
+            ) : timeslots.data?.enabled ? (
+              <TimeslotCard
+                timeslots={timeslots.data}
+                locale={locale}
+                onOpen={() => router.push('/cudi-tijdsloten')}
+              />
+            ) : null}
+          </View>
         ) : null}
 
         {waiting.map((order) => (
@@ -982,9 +977,7 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.head,
   },
   heading: { fontFamily: FONTS.bold, fontSize: 22, letterSpacing: -0.5, color: COLORS.strong },
-  headRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
-  headLogo: { width: 53, height: 38 },
-  headStatus: { flex: 1, fontFamily: FONTS.bold, fontSize: 15, color: COLORS.strong },
+  pickup: { gap: SPACING.md },
   flex: { flex: 1 },
   block: { gap: SPACING.md },
   pressed: { opacity: 0.6 },
@@ -1057,6 +1050,7 @@ const styles = StyleSheet.create({
   pillFull: { backgroundColor: COLORS.paper2, color: COLORS.muted },
 
   hoursCard: { backgroundColor: COLORS.surface, borderRadius: 20, ...CARD_SHADOW },
+  hoursLogo: { width: 34, height: 24 },
   hoursHead: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, padding: SPACING.lg },
   hoursTitle: { fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.ink },
   hoursSummary: { ...TYPE.small, color: COLORS.muted, marginTop: 2, fontVariant: ['tabular-nums'] },
@@ -1170,7 +1164,13 @@ function HoursCard({
         onPress={onToggle}
         style={({ pressed }) => [styles.hoursHead, pressed && styles.pressed]}
       >
-        <Clock color={COLORS.strong} size={18} />
+        <Image
+          source={require('../../../assets/openingsuren/cursusdienst.png')}
+          style={styles.hoursLogo}
+          tintColor={IS_DARK ? COLORS.ink : undefined}
+          contentFit="contain"
+          accessible={false}
+        />
         <View style={styles.flex}>
           <Text style={styles.hoursTitle}>{t('Openingsuren', 'Opening hours')}</Text>
           {!open ? (

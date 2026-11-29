@@ -14,8 +14,14 @@ const SIDE = SPACING.xl - 4;
  * met gele letters voor wat open staat, een navy waas voor de rest. Kalender en
  * Studies openen ermee.
  *
+ * **Een tabscherm heeft geen zichtbare titel** (voorstel A, eind november 2026):
+ * de tabbalk zegt al waar je bent, dus de pillen en de ronde knop staan samen op
+ * de eerste regel en de titel is er enkel voor de schermlezer. Zonder pillen
+ * (Meer) begint de kop meteen met `children`. Een doorklikscherm (`back`) houdt
+ * zijn titel naast de terugknop.
+ *
  * `children` komt onderaan in het geel: wat bij het tabblad hoort (de week van de
- * planning, de voortgang per vak, Lijst of Agenda, wanneer cudi open is).
+ * planning, de voortgang per vak, Lijst of Agenda).
  */
 export function YellowHead<T extends string>({
   title,
@@ -48,11 +54,6 @@ export function YellowHead<T extends string>({
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const showBack = back && router.canGoBack();
-  const titleText = (
-    <Text accessibilityRole="header" style={[styles.title, back && styles.titleDetail]}>
-      {title}
-    </Text>
-  );
   const pills = tabs?.options.map((option) => {
     const active = option.value === tabs?.value;
     return (
@@ -64,6 +65,7 @@ export function YellowHead<T extends string>({
         onPress={() => tabs?.onChange(option.value)}
         style={({ pressed }) => [
           styles.pill,
+          !back && styles.pillCompact,
           option.badge ? styles.pillWithBadge : null,
           active && styles.pillActive,
           pressed && styles.pressed,
@@ -79,7 +81,7 @@ export function YellowHead<T extends string>({
     );
   });
   return (
-    <View style={[styles.head, { paddingTop: insets.top + SPACING.sm }]}>
+    <View style={[styles.head, !back && styles.headCompact, { paddingTop: insets.top + SPACING.sm }]}>
       {back ? (
         // De titel naast de terugknop (eind november 2026, zoals Beheer): geen
         // aparte regel meer voor de knop. De regel eronder staat over de volle breedte.
@@ -105,15 +107,35 @@ export function YellowHead<T extends string>({
           </View>
         </>
       ) : (
-        <View style={styles.top}>
-          <View style={styles.titleBlock}>
-            {titleText}
-            {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
-          </View>
-          {right}
-        </View>
+        <>
+          {/* Enkel voor de schermlezer; zichtbaar zegt de tabbalk het al. */}
+          <Text accessibilityRole="header" style={styles.hiddenTitle}>
+            {title}
+          </Text>
+          {tabs || right ? (
+            <View style={styles.compactRow}>
+              {tabs ? (
+                // Opzij scrollen in plaats van afbreken: op een smal toestel of met
+                // grotere tekst passen drie pillen en een knop niet altijd naast elkaar.
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  style={styles.compactPills}
+                  contentContainerStyle={styles.compactPillRow}
+                  accessibilityRole="tablist"
+                >
+                  {pills}
+                </ScrollView>
+              ) : (
+                <View style={styles.compactPills} />
+              )}
+              {right}
+            </View>
+          ) : null}
+          {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
+        </>
       )}
-      {tabs ? (
+      {back && tabs ? (
         tabs.scroll ? (
           <ScrollView
             horizontal
@@ -227,12 +249,12 @@ const styles = StyleSheet.create({
     borderBottomLeftRadius: 32,
     borderBottomRightRadius: 32,
   },
-  top: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    minHeight: 44,
-  },
+  headCompact: { gap: SPACING.md },
+  hiddenTitle: { position: 'absolute', width: 1, height: 1, opacity: 0 },
+  compactRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, minHeight: 44 },
+  compactPills: { flex: 1 },
+  compactPillRow: { gap: 6, alignItems: 'center' },
+  pillCompact: { paddingHorizontal: SPACING.md },
   title: {
     fontFamily: FONTS.bold,
     fontSize: 34,
@@ -240,12 +262,10 @@ const styles = StyleSheet.create({
     letterSpacing: -1.3,
     color: COLORS.headTitle,
   },
-  titleDetail: { fontSize: 30, lineHeight: 34, letterSpacing: -1 },
   inlineRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, minHeight: 44 },
   inlineText: { flex: 1, gap: 2 },
   titleInline: { fontSize: 26, lineHeight: 30, letterSpacing: -0.8 },
   titleInlineLong: { fontSize: 21, lineHeight: 25, letterSpacing: -0.5 },
-  titleBlock: { flexShrink: 1, gap: 4 },
   subtitle: { fontFamily: FONTS.semibold, fontSize: 13, color: COLORS.strong },
   bell: {
     width: 44,

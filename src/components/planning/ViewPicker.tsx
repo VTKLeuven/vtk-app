@@ -93,24 +93,27 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: SPACING.sm,
     paddingHorizontal: SPACING.xl - 4,
-    paddingTop: SPACING.lg,
-    paddingBottom: SPACING.md,
+    // Smaller dan de rest van de app (eind november 2026, voorstel A): elke pt hier
+    // gaat naar de uren van de week eronder.
+    paddingTop: SPACING.md,
+    paddingBottom: SPACING.sm,
   },
   tabs: {
     flex: 1,
     flexDirection: 'row',
-    padding: 4,
+    padding: 3,
     borderRadius: RADIUS.pill,
     backgroundColor: COLORS.surface,
     ...CARD_SHADOW,
   },
-  tab: { flex: 1, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: RADIUS.pill },
+  tab: { flex: 1, height: 30, alignItems: 'center', justifyContent: 'center', borderRadius: RADIUS.pill },
   tabActive: { backgroundColor: COLORS.selected },
   tabLabel: { fontFamily: FONTS.semibold, fontSize: 12.5, color: COLORS.body },
   tabLabelActive: { fontFamily: FONTS.bold, color: COLORS.onSelected },
+  // 36 en geen 44, met `hitSlop` erbij: zo blijft het raakvlak groot genoeg.
   button: {
-    width: 44,
-    height: 44,
+    width: 36,
+    height: 36,
     borderRadius: RADIUS.pill,
     alignItems: 'center',
     justifyContent: 'center',
