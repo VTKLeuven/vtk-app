@@ -1,7 +1,7 @@
 import * as WebBrowser from 'expo-web-browser';
-import { ChevronRight, Crosshair, Navigation } from 'lucide-react-native';
+import { ArrowUpRight, Crosshair, Navigation } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
-import { FlatList, Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { fetchRooms } from '../api/endpoints';
 import type { AppBuilding, AppCampusMap, AppRoom } from '../api/contract';
@@ -10,11 +10,11 @@ import { metres, type LatLng } from '../campus/geo';
 import { usePosition, type PositionState } from '../campus/position';
 import { nearestNode, prepare, shortestPathToAny } from '../campus/route';
 import { CampusMap } from '../components/CampusMap';
-import { PageHead } from '../components/PageHead';
+import { GlassList, GlassScroll } from '../components/head';
 import { SearchField } from '../components/SearchField';
-import { Empty, ErrorState, Loading, StaleNotice } from '../components/ui';
-import { COLORS, RADIUS, SPACING, TYPE } from '../theme/tokens';
-import { CARD_SHADOW } from '../components/HomeSection';
+import { CardList, Empty, ErrorState, GroupedItem, Loading, StaleNotice } from '../components/ui';
+import { useLayout } from '../theme/layout';
+import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../theme/tokens';
 import { t } from '../i18n';
 
 /**
@@ -29,6 +29,10 @@ import { t } from '../i18n';
  *
  * De kaart eronder is `CampusMap`; de route wordt hier berekend en niet daar,
  * zodat de kaart puur tekent en dit scherm de toestand houdt.
+ *
+ * In Glas (eind november 2026): de grote titel met het zoekveld eronder, de kaart
+ * tussen de kop en de lijst, en de lokalen als gegroepeerde lijst. Op een brede
+ * tablet staan de kaart en de lijst naast elkaar.
  */
 
 /** Kleine letters, punten en spaties weg. Zelfde regel als in de API. */
@@ -94,10 +98,11 @@ function openInMaps(building: AppBuilding): void {
 
 function floorLabel(floor: number | null): string | null {
   if (floor === null) return null;
-  return floor === 0 ? 'gelijkvloers' : `verdieping ${floor}`;
+  return floor === 0 ? t('gelijkvloers', 'ground floor') : t(`verdieping ${floor}`, `floor ${floor}`);
 }
 
 export default function LokalenScreen() {
+  const layout = useLayout();
   const [query, setQuery] = useState('');
   const [picked, setPicked] = useState<string | null>(null);
   const resource = useResource('lokalen', () => fetchRooms());
@@ -181,118 +186,156 @@ export default function LokalenScreen() {
       : null;
   }, [data, graph, focus, position.state]);
 
-  if (resource.loading) {
+  const title = t('Lokalen', 'Rooms');
+  const subtitle = t('Zoek een lokaal op de campus', 'Find a room on campus');
+
+  // Laden en fouten in het scherm zelf, zodat de terugknop er al staat.
+  if (resource.loading || !data) {
     return (
-      <View style={styles.root}>
-        <PageHead title={t('Lokalen', 'Rooms')} subtitle={t('Zoek een lokaal op de campus', 'Find a room on campus')} />
-        <Loading />
-      </View>
+      <GlassScroll title={title} subtitle={subtitle}>
+        {resource.loading ? (
+          <Loading />
+        ) : (
+          <ErrorState message={messageFor(resource.error)} onRetry={() => void resource.refresh()} />
+        )}
+      </GlassScroll>
     );
   }
 
-  if (!data) {
-    return (
-      <View style={styles.root}>
-        <PageHead title={t('Lokalen', 'Rooms')} subtitle={t('Zoek een lokaal op de campus', 'Find a room on campus')} />
-        <ErrorState message={messageFor(resource.error)} onRetry={() => void resource.refresh()} />
+  const search = (
+    <SearchField
+      value={query}
+      onChange={(next) => {
+        setQuery(next);
+        // Opnieuw beginnen te typen laat de keuze los; anders blijft de
+        // kaart een gebouw tonen dat niet meer in de lijst staat.
+        setPicked(null);
+      }}
+      placeholder="200K 00.06, aula, Franklin"
+      label={t('Zoek een lokaal of gebouw', 'Search a room or building')}
+      style={styles.searchField}
+    />
+  );
+
+  const note = positionNote(position.state);
+
+  // De kaart met wat erbij hoort: waar de route heen gaat, vanaf waar, en de
+  // knoppen om dat te veranderen.
+  const map = (
+    <View style={styles.mapBlock}>
+      {resource.stale ? <StaleNotice onRetry={() => void resource.refresh()} /> : null}
+
+      <CampusMap
+        buildings={data.buildings}
+        campus={data.campus}
+        selectedId={focus}
+        routePoints={route?.points ?? []}
+        here={position.state.kind === 'ok' ? position.state.at : null}
+        onSelect={(id) => setPicked((current) => (current === id ? null : id))}
+        height={layout.wide ? 420 : layout.regular ? 340 : 260}
+      />
+
+      <View style={styles.legendRow}>
+        <Text style={route ? styles.routeText : styles.legend}>
+          {route
+            ? `${route.building.name}${route.building.shortCode ? ` (${route.building.shortCode})` : ''} · ${t(
+                `${Math.round(route.metres)} m te voet vanaf ${route.from}`,
+                `${Math.round(route.metres)} m on foot from ${route.from}`,
+              )}`
+            : t('Tik een gebouw aan of zoek een lokaal; de route wordt hier berekend.', 'Tap a building or search a room; the route is calculated here.')}
+        </Text>
+
+        <View style={styles.actions}>
+          {position.state.kind !== 'ok' ? (
+            <SmallButton
+              icon={<Crosshair color={COLORS.strong} size={16} />}
+              label={position.state.kind === 'busy' ? t('Zoeken', 'Search') : t('Vanaf hier', 'From here')}
+              disabled={position.state.kind === 'busy'}
+              onPress={() => void position.locate()}
+            />
+          ) : (
+            <SmallButton
+              icon={<Crosshair color={COLORS.strong} size={16} />}
+              label={t('Vanaf de halte', 'From the bus stop')}
+              onPress={position.forget}
+            />
+          )}
+          {route ? (
+            <SmallButton
+              icon={<Navigation color={COLORS.strong} size={16} />}
+              label={t('In kaart-app', 'In maps app')}
+              onPress={() => openInMaps(route.building)}
+            />
+          ) : null}
+        </View>
+
+        {note ? <Text style={styles.note}>{note}</Text> : null}
       </View>
+    </View>
+  );
+
+  /* KULag screent enkel op toegankelijkheid, dus niet elk lokaal staat
+     erin. Doen alsof een bureau niet bestaat is erger dan zeggen waar
+     het wel te vinden is. */
+  const empty = (
+    <Empty
+      flush
+      title={t('Niets gevonden', 'Nothing found')}
+      hint={t("Deze lijst komt uit de KU Leuven Access Guide en bevat de aula's, leslokalen en inkomhallen. Een bureau of labo staat er niet altijd in.", 'This list comes from the KU Leuven Access Guide and contains the lecture halls, classrooms and entrance halls. An office or lab is not always included.')}
+      action={{
+        label: t('Zoeken bij KU Leuven', 'Search at KU Leuven'),
+        onPress: () => void WebBrowser.openBrowserAsync(data.sourceUrl),
+      }}
+    />
+  );
+
+  // Op een brede tablet de kaart en de lijst naast elkaar. Daar volstaat een
+  // gewone lijst: het zijn er een honderdvijftig, en een tablet tekent die vlot.
+  if (layout.wide) {
+    return (
+      <GlassScroll
+        title={title}
+        subtitle={subtitle}
+        headChildren={search}
+        width="dashboard"
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={styles.content}
+      >
+        <View style={styles.split}>
+          <View style={styles.pane}>{map}</View>
+          <View style={styles.pane}>
+            {results.length > 0 ? (
+              <CardList inset={0}>
+                {results.map((room) => (
+                  <RoomRow key={room.id} room={room} />
+                ))}
+              </CardList>
+            ) : (
+              empty
+            )}
+          </View>
+        </View>
+      </GlassScroll>
     );
   }
 
   return (
-    <View style={styles.root}>
-      <FlatList
-        data={results}
-        keyExtractor={(room) => room.id}
-        style={styles.root}
-        contentContainerStyle={styles.list}
-        keyboardShouldPersistTaps="handled"
-        // De kop, het zoekveld en de kaart staan in de lijst en schuiven mee weg.
-        ListHeaderComponent={
-          <View style={styles.headWrap}>
-            <View style={styles.overscroll} />
-            <PageHead title={t('Lokalen', 'Rooms')} subtitle={t('Zoek een lokaal op de campus', 'Find a room on campus')} />
-            {resource.stale ? <StaleNotice onRetry={() => void resource.refresh()} /> : null}
-
-            <View style={styles.search}>
-              <SearchField
-                value={query}
-                onChange={(next) => {
-                  setQuery(next);
-                  // Opnieuw beginnen te typen laat de keuze los; anders blijft de
-                  // kaart een gebouw tonen dat niet meer in de lijst staat.
-                  setPicked(null);
-                }}
-                placeholder="200K 00.06, aula, Franklin"
-                label={t('Zoek een lokaal of gebouw', 'Search a room or building')}
-              />
-
-              <CampusMap
-                buildings={data.buildings}
-                campus={data.campus}
-                selectedId={focus}
-                routePoints={route?.points ?? []}
-                here={position.state.kind === 'ok' ? position.state.at : null}
-                onSelect={(id) => setPicked((current) => (current === id ? null : id))}
-              />
-
-              <View style={styles.legendRow}>
-                <Text style={styles.legend}>
-                  {route
-                    ? `${route.building.name}${route.building.shortCode ? ` (${route.building.shortCode})` : ''} · ${t(
-                        `${Math.round(route.metres)} m te voet vanaf ${route.from}`,
-                        `${Math.round(route.metres)} m on foot from ${route.from}`,
-                      )}`
-                    : t('Tik een gebouw aan of zoek een lokaal; de route wordt hier berekend.', 'Tap a building or search a room; the route is calculated here.')}
-                </Text>
-
-                <View style={styles.actions}>
-                  {position.state.kind !== 'ok' ? (
-                    <SmallButton
-                      icon={<Crosshair color={COLORS.strong} size={14} />}
-                      label={position.state.kind === 'busy' ? t('Zoeken', 'Search') : t('Vanaf hier', 'From here')}
-                      disabled={position.state.kind === 'busy'}
-                      onPress={() => void position.locate()}
-                    />
-                  ) : (
-                    <SmallButton
-                      icon={<Crosshair color={COLORS.strong} size={14} />}
-                      label={t('Vanaf de halte', 'From the bus stop')}
-                      onPress={position.forget}
-                    />
-                  )}
-                  {route ? (
-                    <SmallButton
-                      icon={<Navigation color={COLORS.strong} size={14} />}
-                      label={t('In kaart-app', 'In maps app')}
-                      onPress={() => openInMaps(route.building)}
-                    />
-                  ) : null}
-                </View>
-
-                {positionNote(position.state) ? (
-                  <Text style={styles.note}>{positionNote(position.state)}</Text>
-                ) : null}
-              </View>
-            </View>
-          </View>
-        }
-        ListEmptyComponent={
-          /* KULag screent enkel op toegankelijkheid, dus niet elk lokaal staat
-             erin. Doen alsof een bureau niet bestaat is erger dan zeggen waar
-             het wel te vinden is. */
-          <Empty
-            title={t('Niets gevonden', 'Nothing found')}
-            hint={t("Deze lijst komt uit de KU Leuven Access Guide en bevat de aula's, leslokalen en inkomhallen. Een bureau of labo staat er niet altijd in.", 'This list comes from the KU Leuven Access Guide and contains the lecture halls, classrooms and entrance halls. An office or lab is not always included.')}
-            action={{
-              label: t('Zoeken bij KU Leuven', 'Search at KU Leuven'),
-              onPress: () => void WebBrowser.openBrowserAsync(data.sourceUrl),
-            }}
-          />
-        }
-        renderItem={({ item }) => <RoomRow room={item} />}
-      />
-    </View>
+    <GlassList
+      title={title}
+      subtitle={subtitle}
+      headChildren={search}
+      // De kaart staat tussen de kop en de lijst en schuift mee weg.
+      header={<View style={[styles.header, { width: layout.contentWidth }]}>{map}</View>}
+      data={results}
+      keyExtractor={(room) => room.id}
+      keyboardShouldPersistTaps="handled"
+      ListEmptyComponent={<View style={[styles.emptyWrap, { width: layout.contentWidth }]}>{empty}</View>}
+      renderItem={({ item, index }) => (
+        <GroupedItem index={index} count={results.length}>
+          <RoomRow room={item} />
+        </GroupedItem>
+      )}
+    />
   );
 }
 
@@ -311,7 +354,7 @@ function positionNote(state: PositionState): string | null {
       return t('Je positie is niet te bepalen, bijvoorbeeld binnen in een gebouw. De route vertrekt bij de bushalte.', 'Your position cannot be determined, for example inside a building. The route starts at the bus stop.');
     case 'away':
       return t(
-        `Je staat ${Math.round(state.metres / 100) / 10} km van de campus. Deze kaart houdt op aan de rand van Celestijnenlaan 200; gebruik t('In kaart-app', 'In maps app') om er te geraken.`,
+        `Je staat ${Math.round(state.metres / 100) / 10} km van de campus. Deze kaart houdt op aan de rand van Celestijnenlaan 200; gebruik "In kaart-app" om er te geraken.`,
         `You are ${Math.round(state.metres / 100) / 10} km from campus. This map stops at the edge of Celestijnenlaan 200; use "In maps app" to get there.`,
       );
     default:
@@ -337,21 +380,31 @@ function SmallButton({
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [styles.small, pressed && styles.rowPressed, disabled && styles.dim]}
+      style={({ pressed }) => [styles.small, pressed && styles.pressed, disabled && styles.dim]}
     >
       {icon}
-      <Text style={styles.smallText}>{label}</Text>
+      <Text style={styles.smallText} maxFontSizeMultiplier={1.4}>
+        {label}
+      </Text>
     </Pressable>
   );
 }
 
+/**
+ * Een lokaal als rij van de gegroepeerde lijst: de code, de naam en waar het is.
+ * Een tik opent de fiche in de KU Leuven Access Guide, op hun site; daarom het
+ * pijltje naar buiten en geen chevron, en zegt de schermlezer het ook.
+ */
 function RoomRow({ room }: { room: AppRoom }) {
   const where = [room.buildingName, floorLabel(room.floor)].filter(Boolean).join(' · ');
 
   return (
     <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`${room.label}, ${room.name}, ${where}`}
+      accessibilityRole="link"
+      accessibilityLabel={t(
+        `${room.label}, ${room.name}, ${where}, opent een browser`,
+        `${room.label}, ${room.name}, ${where}, opens a browser`,
+      )}
       onPress={() => void WebBrowser.openBrowserAsync(room.kulagUrl)}
       style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
     >
@@ -364,47 +417,52 @@ function RoomRow({ room }: { room: AppRoom }) {
           {where}
         </Text>
       </View>
-      <ChevronRight color={COLORS.muted} size={18} />
+      <ArrowUpRight color={COLORS.muted} size={18} strokeWidth={2} />
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: COLORS.paper },
-  search: { padding: SPACING.lg, paddingBottom: SPACING.sm, gap: SPACING.md },
+  content: { paddingTop: SPACING.sm },
+  searchField: { margin: 0 },
+  // Even breed als de rijen eronder (`GroupedItem`), ook op een tablet.
+  header: { alignSelf: 'center', paddingBottom: SPACING.lg },
+  emptyWrap: { alignSelf: 'center' },
+  split: { flexDirection: 'row', alignItems: 'flex-start', gap: SPACING.xl },
+  pane: { flex: 1, minWidth: 0 },
+
+  mapBlock: { gap: SPACING.md },
   legendRow: { gap: SPACING.sm },
-  legend: { ...TYPE.small, color: COLORS.muted },
-  note: { ...TYPE.small, color: COLORS.body },
+  // Met een route is dit het antwoord, zonder enkel een aanwijzing.
+  routeText: { ...TYPE.subhead, color: COLORS.ink },
+  legend: { ...TYPE.footnote, color: COLORS.muted },
+  note: { ...TYPE.footnote, color: COLORS.body },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },
+  // Een tweede keuze: een navy waas, geen witte pil met schaduw.
   small: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingVertical: 7,
-    paddingHorizontal: SPACING.md,
+    minHeight: 36,
+    paddingHorizontal: 14,
     borderRadius: RADIUS.pill,
-    backgroundColor: COLORS.surface,
-    ...CARD_SHADOW,
+    backgroundColor: COLORS.wash,
   },
-  smallText: { ...TYPE.small, fontFamily: TYPE.cardTitle.fontFamily, color: COLORS.ink },
-  dim: { opacity: 0.5 },
-  list: { paddingHorizontal: SPACING.lg, paddingBottom: SPACING.xxl, gap: SPACING.sm },
-  headWrap: { marginHorizontal: -SPACING.lg },
-  overscroll: { position: 'absolute', top: -1000, left: 0, right: 0, height: 1000, backgroundColor: COLORS.head },
-
+  smallText: { ...TYPE.subhead, fontFamily: FONTS.semibold, color: COLORS.strong },
+  pressed: { opacity: 0.7 },
+  dim: { opacity: 0.45 },
 
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACING.md,
-    backgroundColor: COLORS.surface,
-    borderRadius: 20,
-    padding: SPACING.md,
-    ...CARD_SHADOW,
+    minHeight: 48,
+    paddingVertical: 11,
+    paddingHorizontal: SPACING.lg,
   },
-  rowPressed: { backgroundColor: COLORS.paper2 },
-  rowText: { flex: 1, gap: 2 },
-  rowCode: { ...TYPE.body, fontFamily: TYPE.cardTitle.fontFamily, color: COLORS.ink },
-  rowName: { ...TYPE.small, color: COLORS.body },
-  rowMeta: { ...TYPE.small, color: COLORS.muted },
+  rowPressed: { backgroundColor: COLORS.wash },
+  rowText: { flex: 1, gap: 1 },
+  rowCode: { ...TYPE.headline, color: COLORS.ink },
+  rowName: { ...TYPE.subhead, color: COLORS.body },
+  rowMeta: { ...TYPE.footnote, color: COLORS.muted },
 });

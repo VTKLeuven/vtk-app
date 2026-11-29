@@ -1,18 +1,17 @@
 import * as WebBrowser from 'expo-web-browser';
 import { Hourglass, PackageCheck, Wallet } from 'lucide-react-native';
 import { useState } from 'react';
-import { Alert, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { Alert, StyleSheet, Text, View } from 'react-native';
 
 import type { AppCudiOrder } from '../api/contract';
 import { cancelCudiLine, cudiCheckout, fetchCudiOverview } from '../api/endpoints';
 import { messageFor, useResource } from '../api/useResource';
-import { PageHead } from '../components/PageHead';
+import { GlassScroll } from '../components/head';
 import { CudiOrderCard, euro, TONES } from '../components/studies/CudiOrderCard';
 import { Button, Card, Empty, ErrorState, Loading, SectionHeading, StaleNotice } from '../components/ui';
 import { useTabRouter } from '../navigation';
 import { useApp } from '../state/app';
-import { COLORS, FONTS, SPACING, TYPE } from '../theme/tokens';
-import { HeadScroll } from '../components/HeadScroll';
+import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../theme/tokens';
 import { t } from '../i18n';
 
 /**
@@ -36,47 +35,47 @@ export default function CudiBestellingenScreen() {
   );
   const [busy, setBusy] = useState<string | null>(null);
 
-  const head = <PageHead title={t('Bestellingen', 'Orders')} subtitle={t('Bij de cursusdienst', 'At the course shop')} />;
+  const title = t('Bestellingen', 'Orders');
+  const subtitle = t('Bij de cursusdienst', 'At the course shop');
 
   // Een oude link of een pushbericht kan hier binnenkomen zonder dat je ingelogd bent.
   if (!viewer) {
     return (
-      <>
-        <HeadScroll head={head} style={styles.root} contentContainerStyle={styles.content}>
-          <Card>
-            <Text style={styles.title}>{t('Log eerst in', 'Log in first')}</Text>
-            <Text style={styles.body}>{t('Je bestellingen bij de cursusdienst hangen aan je VTK-account.', 'Your course shop orders are linked to your VTK account.')}</Text>
-            <Button label={t('Inloggen', 'Log in')} onPress={() => router.push('/inloggen')} />
-          </Card>
-        </HeadScroll>
-      </>
+      <GlassScroll title={title} subtitle={subtitle} contentContainerStyle={styles.content}>
+        <Card>
+          <Text style={styles.title}>{t('Log eerst in', 'Log in first')}</Text>
+          <Text style={styles.body}>{t('Je bestellingen bij de cursusdienst hangen aan je VTK-account.', 'Your course shop orders are linked to your VTK account.')}</Text>
+          <Button label={t('Inloggen', 'Log in')} onPress={() => router.push('/inloggen')} />
+        </Card>
+      </GlassScroll>
     );
   }
 
-  if (resource.loading && !resource.data) {
-    return (
-      <>
-        {head}
-        <Loading />
-      </>
-    );
-  }
+  // Laden en fouten in het scherm zelf, zodat de terugknop er al staat.
   if (!resource.data) {
     return (
-      <>
-        {head}
-        <ErrorState message={messageFor(resource.error)} onRetry={() => void resource.refresh()} />
-      </>
+      <GlassScroll title={title} subtitle={subtitle} contentContainerStyle={styles.content}>
+        {resource.loading ? (
+          <Loading />
+        ) : (
+          <ErrorState message={messageFor(resource.error)} onRetry={() => void resource.refresh()} />
+        )}
+      </GlassScroll>
     );
   }
 
   const data = resource.data;
   if (data.orders.length === 0) {
     return (
-      <>
-        {head}
-        <Empty title={t('Nog geen bestellingen', 'No orders yet')} hint={t('Wat je bij de cursusdienst reserveert, staat hier.', 'What you reserve at the course shop shows up here.')} />
-      </>
+      <GlassScroll
+        title={title}
+        subtitle={subtitle}
+        refreshing={resource.refreshing}
+        onRefresh={() => void resource.refresh()}
+        contentContainerStyle={styles.content}
+      >
+        <Empty flush title={t('Nog geen bestellingen', 'No orders yet')} hint={t('Wat je bij de cursusdienst reserveert, staat hier.', 'What you reserve at the course shop shows up here.')} />
+      </GlassScroll>
     );
   }
 
@@ -138,34 +137,34 @@ export default function CudiBestellingenScreen() {
   );
 
   return (
-    <>
-      <HeadScroll head={head}
-        style={styles.root}
-        contentContainerStyle={styles.content}
-        refreshControl={<RefreshControl refreshing={resource.refreshing} onRefresh={() => void resource.refresh()} />}
-      >
-        {resource.stale ? <StaleNotice onRetry={() => void resource.refresh()} /> : null}
-        {open.length > 0 ? (
-          <View style={styles.tiles}>
-            <Tile icon={PackageCheck} tone={TONES.ok} value={String(ready)} label={ready === 1 ? t('cursus ligt klaar', 'course book ready') : t('cursussen liggen klaar', 'course books ready')} />
-            <Tile icon={Hourglass} tone={TONES.waiting} value={String(waiting)} label={t('op de wachtlijst', 'on the waiting list')} />
-            <Tile icon={Wallet} tone={TONES.info} value={euro(toPay)} label={t('nog te betalen', 'still to pay')} />
-          </View>
-        ) : null}
-        {open.length > 0 ? (
-          <View style={styles.block}>
-            <SectionHeading>{t(`Lopend · ${open.length}`, `In progress · ${open.length}`)}</SectionHeading>
-            {open.map(card)}
-          </View>
-        ) : null}
-        {done.length > 0 ? (
-          <View style={styles.block}>
-            <SectionHeading>{t(`Afgehandeld · ${done.length}`, `Completed · ${done.length}`)}</SectionHeading>
-            {done.map(card)}
-          </View>
-        ) : null}
-      </HeadScroll>
-    </>
+    <GlassScroll
+      title={title}
+      subtitle={subtitle}
+      refreshing={resource.refreshing}
+      onRefresh={() => void resource.refresh()}
+      contentContainerStyle={styles.content}
+    >
+      {resource.stale ? <StaleNotice onRetry={() => void resource.refresh()} /> : null}
+      {open.length > 0 ? (
+        <View style={styles.tiles}>
+          <Tile icon={PackageCheck} tone={TONES.ok} value={String(ready)} label={ready === 1 ? t('cursus ligt klaar', 'course book ready') : t('cursussen liggen klaar', 'course books ready')} />
+          <Tile icon={Hourglass} tone={TONES.waiting} value={String(waiting)} label={t('op de wachtlijst', 'on the waiting list')} />
+          <Tile icon={Wallet} tone={TONES.info} value={euro(toPay)} label={t('nog te betalen', 'still to pay')} />
+        </View>
+      ) : null}
+      {open.length > 0 ? (
+        <View style={styles.block}>
+          <SectionHeading>{t(`Lopend · ${open.length}`, `In progress · ${open.length}`)}</SectionHeading>
+          {open.map(card)}
+        </View>
+      ) : null}
+      {done.length > 0 ? (
+        <View style={styles.block}>
+          <SectionHeading>{t(`Afgehandeld · ${done.length}`, `Completed · ${done.length}`)}</SectionHeading>
+          {done.map(card)}
+        </View>
+      ) : null}
+    </GlassScroll>
   );
 }
 
@@ -195,13 +194,12 @@ function Tile({
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: COLORS.paper },
-  content: { padding: SPACING.xl - 4, gap: SPACING.xl, paddingBottom: SPACING.xxl },
+  content: { paddingTop: SPACING.sm, gap: SPACING.xl },
   block: { gap: SPACING.md },
   tiles: { flexDirection: 'row', gap: SPACING.sm },
-  tile: { flex: 1, borderRadius: 18, padding: SPACING.md, gap: 4 },
-  tileValue: { fontFamily: FONTS.bold, fontSize: 22, letterSpacing: -0.5, fontVariant: ['tabular-nums'] },
-  tileLabel: { ...TYPE.small, fontSize: 12, lineHeight: 15, fontFamily: FONTS.medium },
-  title: { ...TYPE.cardTitle, color: COLORS.ink },
-  body: { ...TYPE.body, color: COLORS.body },
+  tile: { flex: 1, borderRadius: RADIUS.cell, padding: SPACING.md, gap: 4 },
+  tileValue: { ...TYPE.title2, fontVariant: ['tabular-nums'] },
+  tileLabel: { ...TYPE.caption, fontFamily: FONTS.medium },
+  title: { ...TYPE.headline, color: COLORS.ink },
+  body: { ...TYPE.bodyText, color: COLORS.body },
 });

@@ -1,12 +1,15 @@
 import { Image } from 'expo-image';
-import { X } from 'lucide-react-native';
+import { X, type LucideIcon } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  ActivityIndicator,
   FlatList,
   Modal,
   Pressable,
   StyleSheet,
+  View,
   useWindowDimensions,
+  type ModalProps,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from 'react-native';
@@ -24,8 +27,9 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { AppPhoto } from '../api/contract';
-import { COLORS, SPACING, TYPE } from '../theme/tokens';
+import { COLORS, RADIUS, SPACING, TYPE } from '../theme/tokens';
 import { t } from '../i18n';
+import { GlassSurface } from './glass/GlassSurface';
 
 /**
  * Wat de viewer van een beeld nodig heeft. Een `AppPhoto` uit een album past
@@ -44,6 +48,19 @@ const MAX_SCALE = 4;
 const TAP_SCALE = 2.5;
 
 /**
+ * Een tablet mag draaien. Zonder dit opent een modal op iOS altijd staand, ook
+ * als de app liggend staat; wat het toestel zelf toelaat (Info.plist) blijft de
+ * grens.
+ */
+const ORIENTATIONS: ModalProps['supportedOrientations'] = [
+  'portrait',
+  'portrait-upside-down',
+  'landscape',
+  'landscape-left',
+  'landscape-right',
+];
+
+/**
  * De schermvullende fotoviewer: vegen tussen de foto's, knijpen om in te zoomen,
  * en omhoog of omlaag vegen of naast de foto tikken om terug naar het album te
  * gaan, zoals in Foto's op iOS.
@@ -54,11 +71,15 @@ const TAP_SCALE = 2.5;
  * dat geen viewer maar een doodlopende weg.
  *
  * Bladeren gebeurt met een gewone horizontale `FlatList` op `pagingEnabled`, niet
- * met een pager-bibliotheek: de app staat vast in portret, dus de paginabreedte
- * is de schermbreedte en `getItemLayout` klopt altijd.
+ * met een pager-bibliotheek: een pagina is precies de breedte van het venster,
+ * dus `getItemLayout` klopt altijd. Een telefoon blijft staand; draait een tablet
+ * terwijl de viewer openstaat, dan springt de lijst opnieuw naar de foto die
+ * openstond (zie `Pager`).
  *
- * De knoppen bovenaan komen van de beller mee. De viewer weet niet wat "bewaren"
- * betekent; hij weet enkel welke foto in beeld staat.
+ * De knoppen bovenaan zijn glas (`ViewerButton`), zoals de knoppen in de
+ * navigatiebalk: ze zweven boven een beeld. Die rechts komen van de beller mee.
+ * De viewer weet niet wat "bewaren" betekent; hij weet enkel welke foto in beeld
+ * staat.
  */
 export function PhotoViewer({
   photos,
@@ -72,7 +93,7 @@ export function PhotoViewer({
   index: number | null;
   onIndexChange: (index: number) => void;
   onClose: () => void;
-  /** De knoppen rechtsboven, bv. delen en bewaren. */
+  /** De knoppen rechtsboven, bv. delen en bewaren (`ViewerButton`). */
   actions?: React.ReactNode;
 }) {
   return (
@@ -86,6 +107,7 @@ export function PhotoViewer({
       onRequestClose={onClose}
       // Zonder dit staat de statusbalk op Android over de foto.
       statusBarTranslucent
+      supportedOrientations={ORIENTATIONS}
     >
       {/* Een tweede `GestureHandlerRootView`, binnen de modal. Een modal is een
           eigen native venster, dus gebaren erin bereiken de root buiten de modal
@@ -159,6 +181,16 @@ function Pager({
     list.current?.scrollToOffset({ offset: initialIndex * width, animated: false });
   }, [initialIndex, width]);
 
+  // Draait een tablet terwijl de viewer openstaat, dan verandert de paginabreedte
+  // en blijft de lijst op de oude afstand staan, tussen twee foto's in. Dan
+  // opnieuw naar de foto die openstond.
+  const pageWidth = useRef(width);
+  useEffect(() => {
+    if (pageWidth.current === width) return;
+    pageWidth.current = width;
+    list.current?.scrollToOffset({ offset: index * width, animated: false });
+  }, [width, index]);
+
   const onMomentumEnd = useCallback(
     (event: NativeSyntheticEvent<NativeScrollEvent>) => {
       const next = Math.round(event.nativeEvent.contentOffset.x / width);
@@ -207,22 +239,68 @@ function Pager({
       />
 
       <Animated.View style={[styles.bar, { top: insets.top + SPACING.md }, chrome]}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t('Sluiten', 'Close')}
-          onPress={close}
-          hitSlop={14}
-          style={styles.button}
-        >
-          <X color={COLORS.onDark} size={24} />
-        </Pressable>
+        <ViewerButton icon={X} accessibilityLabel={t('Sluiten', 'Close')} onPress={close} />
         {actions}
       </Animated.View>
 
       <Animated.Text style={[styles.counter, { bottom: insets.bottom + SPACING.xl }, chrome]}>
-        {index + 1} van {photos.length}
+        {t(`${index + 1} van ${photos.length}`, `${index + 1} of ${photos.length}`)}
       </Animated.Text>
     </Animated.View>
+  );
+}
+
+/**
+ * Een ronde knop boven de foto: sluiten, delen, bewaren. Glas van 44 pt, zoals
+ * `GlassButton` in de navigatiebalk, want hij zweeft boven een beeld (Glas, eind
+ * november 2026; daarvoor een donker rondje met een wit icoon).
+ *
+ * Twee dingen die `GlassButton` niet heeft en de viewer wel nodig heeft:
+ * - `busy`: een draaier in plaats van het icoon, terwijl een origineel van tien
+ *   megabyte binnenkomt; de schermlezer hoort dat het bezig is.
+ * - `selected`: de kleur van wat gekozen is (navy met wit, in het donker wit met
+ *   zwart), voor een foto die net bewaard is. Tot Glas was dat geel.
+ */
+export function ViewerButton({
+  icon: Icon,
+  accessibilityLabel,
+  onPress,
+  busy = false,
+  selected = false,
+  disabled = false,
+}: {
+  icon: LucideIcon;
+  accessibilityLabel: string;
+  onPress: () => void;
+  busy?: boolean;
+  selected?: boolean;
+  disabled?: boolean;
+}) {
+  const color = selected ? COLORS.onSelected : COLORS.strong;
+  const content = busy ? (
+    <ActivityIndicator color={color} size="small" />
+  ) : (
+    <Icon color={color} size={20} strokeWidth={2.2} />
+  );
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      accessibilityState={{ busy, selected, disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      hitSlop={8}
+      style={({ pressed }) => pressed && styles.buttonPressed}
+    >
+      {selected ? (
+        <View style={[styles.button, styles.buttonSelected]}>{content}</View>
+      ) : (
+        <GlassSurface interactive fallback="raised" style={styles.button}>
+          {/* Het icoon dimt, niet het glas: een opacity op het glas laat het verdwijnen. */}
+          <View style={disabled && !busy ? styles.buttonDimmed : undefined}>{content}</View>
+        </GlassSurface>
+      )}
+    </Pressable>
   );
 }
 
@@ -549,14 +627,23 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
+  // Een vlak onder het icoon, zodat het ook op een lichte foto leesbaar blijft:
+  // glas, of zonder Liquid Glass een wit rondje (`fallback="raised"`).
   button: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 44,
+    height: 44,
+    borderRadius: RADIUS.pill,
     alignItems: 'center',
     justifyContent: 'center',
-    // Een lichte vulling, zodat de icoontjes ook op een lichte foto leesbaar zijn.
-    backgroundColor: 'rgba(0,0,0,0.45)',
   },
-  counter: { ...TYPE.small, color: COLORS.onDarkMuted, alignSelf: 'center', position: 'absolute' },
+  buttonSelected: { backgroundColor: COLORS.selected },
+  buttonPressed: { transform: [{ scale: 0.94 }] },
+  buttonDimmed: { opacity: 0.4 },
+  counter: {
+    ...TYPE.footnote,
+    color: COLORS.onDarkMuted,
+    fontVariant: ['tabular-nums'],
+    alignSelf: 'center',
+    position: 'absolute',
+  },
 });

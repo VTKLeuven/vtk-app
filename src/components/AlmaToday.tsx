@@ -9,8 +9,8 @@ import { useResource } from '../api/useResource';
 import { almaHighlights, almaStatusLine } from '../alma';
 import { useTabRouter } from '../navigation';
 import { useApp } from '../state/app';
-import { COLORS, FONTS, SPACING, TYPE } from '../theme/tokens';
-import { CARD_SHADOW, HomeSection } from './HomeSection';
+import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../theme/tokens';
+import { HomeSection } from './HomeSection';
 import { PhotoViewer, type ViewerPhoto } from './PhotoViewer';
 import { t } from '../i18n';
 
@@ -25,6 +25,8 @@ import { t } from '../i18n';
  * en ligt er niets in de cache, dan tekent dit blok niets; een foutmelding over
  * de Alma's bovenaan Home zou meer storen dan helpen.
  */
+const PHOTO = 56;
+
 export function AlmaToday() {
   const { locale } = useApp();
   const router = useTabRouter();
@@ -76,7 +78,7 @@ function Row({
   const status = almaStatusLine(restaurant);
   const highlights = almaHighlights(restaurant);
   const dishes = highlights?.dishes.map((dish) => dish.name).join(' · ') ?? null;
-  const line = highlights?.kind === 'soep' ? `Soep: ${dishes}` : dishes;
+  const line = highlights?.kind === 'soep' ? `${t('Soep', 'Soup')}: ${dishes}` : dishes;
   // De foto van het gerecht van de dag; anders die van het eerste gerecht met een foto.
   const photoDish =
     highlights?.dishes.find((dish) => dish.imageUrl) ??
@@ -89,8 +91,10 @@ function Row({
       accessibilityRole="button"
       accessibilityLabel={[restaurant.name, status, line].filter(Boolean).join(', ')}
       onPress={onPress}
-      style={({ pressed }) => [styles.row, !last && styles.divider, pressed && styles.pressed]}
+      style={({ pressed }) => [styles.row, pressed && styles.pressed]}
     >
+      {/* De haarlijn begint bij de tekst, zoals in elke gegroepeerde lijst. */}
+      {!last ? <View style={styles.divider} /> : null}
       {photo && photoDish ? (
         <Pressable
           accessibilityRole="imagebutton"
@@ -127,31 +131,38 @@ function Row({
 }
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: COLORS.surface, borderRadius: 20, ...CARD_SHADOW },
+  card: { backgroundColor: COLORS.surface, borderRadius: RADIUS.cell, overflow: 'hidden' },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACING.md,
-    paddingVertical: 14,
+    paddingVertical: SPACING.md,
     paddingHorizontal: SPACING.lg,
   },
-  divider: { borderBottomWidth: 1, borderBottomColor: COLORS.line },
-  pressed: { backgroundColor: COLORS.paper2 },
-  text: { flex: 1, gap: 4 },
+  divider: {
+    position: 'absolute',
+    bottom: 0,
+    right: 0,
+    left: SPACING.lg + PHOTO + SPACING.md,
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: COLORS.line2,
+  },
+  pressed: { backgroundColor: COLORS.wash },
+  text: { flex: 1, gap: 2 },
   head: { flexDirection: 'row', alignItems: 'baseline', gap: SPACING.sm },
-  name: { ...TYPE.cardTitle, fontSize: 15, lineHeight: 20, color: COLORS.ink, flexShrink: 0 },
-  status: { flexShrink: 1, fontFamily: FONTS.medium, fontSize: 12.5, color: COLORS.muted },
+  name: { ...TYPE.headline, color: COLORS.ink, flexShrink: 0 },
+  status: { ...TYPE.footnote, flexShrink: 1, color: COLORS.muted },
   statusOpen: { fontFamily: FONTS.semibold, color: COLORS.okInk },
   // Het gerecht van de dag, links: zonder foto zag een rij er levenloos uit.
   photo: {
-    width: 60,
-    height: 60,
-    borderRadius: 14,
+    width: PHOTO,
+    height: PHOTO,
+    borderRadius: 12,
     overflow: 'hidden',
     backgroundColor: COLORS.paper2,
     alignItems: 'center',
     justifyContent: 'center',
   },
   photoPressed: { opacity: 0.75 },
-  dishes: { ...TYPE.small, color: COLORS.body },
+  dishes: { ...TYPE.subhead, color: COLORS.body },
 });

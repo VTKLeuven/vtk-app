@@ -1,15 +1,15 @@
 import { Clock, MapPin } from 'lucide-react-native';
 import { useLocalSearchParams } from 'expo-router';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import type { AppTicketEventDetail } from '../../api/contract';
 import { fetchCalendar, fetchTicketEvent } from '../../api/endpoints';
 import { messageFor, useResource } from '../../api/useResource';
 import { DatePin } from '../../components/DatePin';
-import { PageHead, PhotoHead } from '../../components/PageHead';
+import { GlassScroll } from '../../components/head';
 import { Prose } from '../../components/Prose';
-import { ShopHeading, TicketOrderBar, TicketTypes, useTicketSelection } from '../../components/TicketShop';
-import { Card, CardList, ErrorState, Loading } from '../../components/ui';
+import { TicketOrderBar, TicketTypes, useTicketSelection } from '../../components/TicketShop';
+import { CardList, ErrorState, Loading, Section } from '../../components/ui';
 import { formatEventWhen } from '../../format';
 import { dayKeyOf } from '../../monthGrid';
 import { addDays } from '../../planning/grid';
@@ -31,9 +31,13 @@ import { t } from '../../i18n';
  * contract zegt het niet rechtstreeks; een verkoop zonder evenement blijft deze
  * ticketpagina.
  *
- * Zodra er iets gekozen is, staat onderaan een zwevende balk met het totaal en
- * "Bestellen". Die opent `ticket-bestellen/[slug]`, waar je de namen en je
- * gegevens invult en betaalt.
+ * In Glas (eind november 2026) ziet die eruit als de pagina van een evenement:
+ * de banner over de volle breedte met de witte datumpin op de rand, de titel op
+ * papier eronder, wanneer en waar in een cel, de tickets, en "Over dit event".
+ *
+ * Zodra er iets gekozen is, zweeft boven de tabbalk een glazen balk met het
+ * totaal en "Bestellen", de gele knop van dit scherm. Die opent
+ * `ticket-bestellen/[slug]`, waar je de namen en je gegevens invult en betaalt.
  */
 export default function TicketShopScreen() {
   const router = useTabRouter();
@@ -52,9 +56,20 @@ export default function TicketShopScreen() {
     day !== '',
   );
 
-  if (resource.loading || (linked.loading && !linked.data)) return <Loading />;
+  // Laden en fouten in het scherm zelf, zodat de terugknop er al staat.
+  if (resource.loading || (linked.loading && !linked.data)) {
+    return (
+      <GlassScroll title="">
+        <Loading />
+      </GlassScroll>
+    );
+  }
   if (!resource.data) {
-    return <ErrorState message={messageFor(resource.error)} onRetry={() => void resource.refresh()} />;
+    return (
+      <GlassScroll title="">
+        <ErrorState message={messageFor(resource.error)} onRetry={() => void resource.refresh()} />
+      </GlassScroll>
+    );
   }
   if (linked.data?.id) return <EventView id={linked.data.id} />;
 
@@ -87,62 +102,48 @@ function Shop({
   const selection = useTicketSelection(event);
 
   return (
-    <View style={styles.root}>
-      <ScrollView contentContainerStyle={styles.content} style={styles.root}>
-        {event.imageUrl ? null : (
-          <View style={styles.bleed}>
-            <PageHead title={event.title} subtitle={event.ownerGroupName} />
-          </View>
-        )}
-        {event.imageUrl ? (
-          // De banner van /tickets over de volle breedte, met de gele datumpin.
-          <View style={styles.bleed}>
-            <PhotoHead
-              image={{ uri: event.imageUrl }}
-              title={event.title}
-              subtitle={event.ownerGroupName}
-              pin={<DatePin iso={event.startsAt} locale={locale} shadow />}
-            />
-          </View>
-        ) : null}
-
-        {/* Wanneer en waar in één kaart, met een haarlijn ertussen. */}
-        <CardList>
+    <GlassScroll
+      title={event.title}
+      subtitle={event.ownerGroupName}
+      // De banner van /tickets over de volle breedte, met de witte datumpin op de rand.
+      // Zonder banner gewoon de grote titel.
+      photo={
+        event.imageUrl
+          ? { image: { uri: event.imageUrl }, pin: <DatePin iso={event.startsAt} locale={locale} shadow /> }
+          : undefined
+      }
+      contentContainerStyle={styles.body}
+      floating={<TicketOrderBar selection={selection} onOrder={() => onOrder(selection.quantities)} />}
+    >
+      {/* Wanneer en waar in één cel, met een haarlijn ertussen. */}
+      <CardList>
+        <View style={styles.fact}>
+          <Clock color={COLORS.muted} size={17} />
+          <Text style={styles.factText}>{formatEventWhen(event.startsAt, event.endsAt, false, locale)}</Text>
+        </View>
+        {event.location ? (
           <View style={styles.fact}>
-            <Clock color={COLORS.muted} size={17} />
-            <Text style={styles.factText}>{formatEventWhen(event.startsAt, event.endsAt, false, locale)}</Text>
+            <MapPin color={COLORS.muted} size={17} />
+            <Text style={styles.factText}>{event.location}</Text>
           </View>
-          {event.location ? (
-            <View style={styles.fact}>
-              <MapPin color={COLORS.muted} size={17} />
-              <Text style={styles.factText}>{event.location}</Text>
-            </View>
-          ) : null}
-        </CardList>
-
-        {/* Eerst de tickets en dan de uitleg: wie hier komt, wil kopen. */}
-        <TicketTypes event={event} selection={selection} onNeedsLogin={onNeedsLogin} />
-
-        {event.description ? (
-          <>
-            <ShopHeading>{t('Over dit event', 'About this event')}</ShopHeading>
-            <Card>
-              <Prose>{event.description}</Prose>
-            </Card>
-          </>
         ) : null}
-      </ScrollView>
+      </CardList>
 
-      <TicketOrderBar selection={selection} onOrder={() => onOrder(selection.quantities)} />
-    </View>
+      {/* Eerst de tickets en dan de uitleg: wie hier komt, wil kopen. */}
+      <TicketTypes event={event} selection={selection} onNeedsLogin={onNeedsLogin} />
+
+      {event.description ? (
+        <Section title={t('Over dit event', 'About this event')} style={styles.about}>
+          <Prose>{event.description}</Prose>
+        </Section>
+      ) : null}
+    </GlassScroll>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: COLORS.paper },
-  content: { padding: SPACING.lg, gap: SPACING.md, paddingBottom: SPACING.xxl },
-  // De kop met de foto loopt tot tegen de randen, buiten de marge van de inhoud.
-  bleed: { marginHorizontal: -SPACING.lg, marginTop: -SPACING.lg },
+  body: { paddingTop: SPACING.md, gap: SPACING.md },
   fact: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 13 },
-  factText: { ...TYPE.body, color: COLORS.body, flexShrink: 1 },
+  factText: { ...TYPE.bodyText, color: COLORS.ink, flexShrink: 1 },
+  about: { marginTop: SPACING.md },
 });

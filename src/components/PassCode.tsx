@@ -20,8 +20,9 @@ import { t } from '../i18n';
  * staat altijd iemand met netwerk. Anders dan een ticket: dat is bewust wél
  * offline te tonen, want aan de ingang van een zaal is het netwerk vaak weg.
  *
- * De code staat groot en op wit. Een scanner heeft aan een klein vierkantje
- * achter een telefoonhoesje te weinig.
+ * De code staat groot en op een witte plaat (`COLORS.plate`), ook in het donkere
+ * thema. Een scanner heeft aan een klein vierkantje achter een telefoonhoesje te
+ * weinig, en een omgekeerde code leest hij niet altijd.
  */
 export function PassCode({ caption }: { caption?: string }) {
   const { width } = useWindowDimensions();
@@ -73,7 +74,7 @@ export function PassCode({ caption }: { caption?: string }) {
         ) : (
           <View style={[styles.placeholder, { width: size, height: size }]}>
             {busy ? (
-              <ActivityIndicator color={COLORS.strong} />
+              <ActivityIndicator color={COLORS.onPlate} />
             ) : (
               <Text style={styles.error}>{error ?? t('Geen code', 'No code')}</Text>
             )}
@@ -95,16 +96,18 @@ export function PassCode({ caption }: { caption?: string }) {
 
 const styles = StyleSheet.create({
   wrap: { alignItems: 'center', gap: SPACING.sm },
+  // De witte plaat: in het licht met een haarlijn, zodat ze op een witte cel nog als plaat leest.
   frame: {
     alignItems: 'center',
-    backgroundColor: '#FFFFFF',
-    borderRadius: RADIUS.md,
-    borderWidth: 1,
-    borderColor: COLORS.line,
+    backgroundColor: COLORS.plate,
+    borderRadius: RADIUS.cell,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: COLORS.line2,
     padding: SPACING.lg,
   },
   placeholder: { alignItems: 'center', justifyContent: 'center' },
-  caption: { ...TYPE.body, color: COLORS.body, textAlign: 'center' },
-  hint: { ...TYPE.small, color: COLORS.muted, textAlign: 'center' },
-  error: { ...TYPE.small, color: COLORS.muted, textAlign: 'center' },
+  caption: { ...TYPE.bodyText, color: COLORS.body, textAlign: 'center' },
+  hint: { ...TYPE.footnote, color: COLORS.muted, textAlign: 'center' },
+  // Op de witte plaat, ook in het donker: dus de navy van de plaat en niet `muted`.
+  error: { ...TYPE.footnote, color: COLORS.onPlate, textAlign: 'center' },
 });

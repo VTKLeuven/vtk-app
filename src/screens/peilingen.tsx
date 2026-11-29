@@ -1,25 +1,15 @@
 import { useState } from 'react';
-import {
-  Alert,
-  Pressable,
-  RefreshControl,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { ApiError } from '../api/client';
 import type { AppPoll, AppPollQuestion } from '../api/contract';
 import { answerPoll, fetchPolls } from '../api/endpoints';
 import { messageFor, useResource } from '../api/useResource';
-import { PageHead } from '../components/PageHead';
+import { GlassScroll } from '../components/head';
 import { Button, Card, Empty, ErrorState, Loading, StaleNotice } from '../components/ui';
 import { useApp } from '../state/app';
 import { useTabRouter } from '../navigation';
-import { COLORS, RADIUS, SPACING, TYPE } from '../theme/tokens';
-import { CARD_SHADOW } from '../components/HomeSection';
-import { HeadScroll } from '../components/HeadScroll';
+import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../theme/tokens';
 import { t } from '../i18n';
 
 /** Ruim genoeg voor een alinea; dezelfde grens als op de site (`MAX_OPEN_ANSWER_LENGTH`). */
@@ -32,76 +22,99 @@ const MAX_OPEN_ANSWER = 2000;
  * komen vertaald van de server) en dezelfde regels: elke vraag mag je overslaan,
  * opnieuw versturen vervangt je vorige antwoord, en **je ziet geen tussenstand**.
  * Anoniem: de server bewaart bij een antwoord geen gebruiker.
+ *
+ * In Glas (eind november 2026) is een peiling die je nog niet beantwoordde een
+ * kaart met een navy rand, en een gekozen antwoord navy. Versturen is enkel de
+ * gele knop als er maar één open peiling is: bij twee zijn er twee hoofdacties,
+ * en dan is geen van beide het.
  */
 export default function PeilingenScreen() {
   const router = useTabRouter();
   const { locale, viewer } = useApp();
   const resource = useResource('peilingen', () => fetchPolls(locale), locale);
 
+  const title = t('Peilingen', 'Polls');
+  const subtitle = t('Je RiVers vragen je mening', 'Your study representatives want your opinion');
+
   if (!viewer) {
     return (
-      <>
-        <HeadScroll head={<PageHead title={t('Peilingen', 'Polls')} subtitle={t('Je RiVers vragen je mening', 'Your study representatives want your opinion')} />} contentContainerStyle={styles.content} style={styles.root}>
-          <Card>
-            <Text style={styles.title}>{t('Log eerst in', 'Log in first')}</Text>
-            <Text style={styles.body}>
-              {t('Een peiling is voor de studenten van een richting, en welke richting jij volgt, staat in je account. Je antwoord blijft anoniem.', 'A poll is for the students of a programme, and which programme you follow is in your account. Your answer stays anonymous.')}
-            </Text>
-            <Button label={t('Inloggen', 'Log in')} onPress={() => router.push('/inloggen')} />
-          </Card>
-        </HeadScroll>
-      </>
+      <GlassScroll title={title} subtitle={subtitle} contentContainerStyle={styles.content}>
+        <Card>
+          <Text style={styles.title}>{t('Log eerst in', 'Log in first')}</Text>
+          <Text style={styles.body}>
+            {t('Een peiling is voor de studenten van een richting, en welke richting jij volgt, staat in je account. Je antwoord blijft anoniem.', 'A poll is for the students of a programme, and which programme you follow is in your account. Your answer stays anonymous.')}
+          </Text>
+          <Button label={t('Inloggen', 'Log in')} onPress={() => router.push('/inloggen')} />
+        </Card>
+      </GlassScroll>
     );
   }
 
-  if (resource.loading) return <Loading label={t('Peilingen ophalen', 'Loading polls')} />;
+  // Laden en fouten in het scherm zelf, zodat de terugknop er al staat.
   if (!resource.data) {
     return (
-      <ErrorState message={messageFor(resource.error)} onRetry={() => void resource.refresh()} />
+      <GlassScroll title={title} subtitle={subtitle} contentContainerStyle={styles.content}>
+        {resource.loading ? (
+          <Loading label={t('Peilingen ophalen', 'Loading polls')} />
+        ) : (
+          <ErrorState message={messageFor(resource.error)} onRetry={() => void resource.refresh()} />
+        )}
+      </GlassScroll>
     );
   }
 
   const { polls, missingProgramme } = resource.data;
 
   return (
-    <>
-      <HeadScroll head={<PageHead title={t('Peilingen', 'Polls')} subtitle={t('Je RiVers vragen je mening', 'Your study representatives want your opinion')} />}
-        style={styles.root}
-        contentContainerStyle={styles.content}
-        keyboardDismissMode="on-drag"
-        keyboardShouldPersistTaps="handled"
-        refreshControl={
-          <RefreshControl
-            refreshing={resource.refreshing}
-            onRefresh={() => void resource.refresh()}
+    <GlassScroll
+      title={title}
+      subtitle={subtitle}
+      keyboardDismissMode="on-drag"
+      keyboardShouldPersistTaps="handled"
+      refreshing={resource.refreshing}
+      onRefresh={() => void resource.refresh()}
+      contentContainerStyle={styles.content}
+    >
+      {resource.stale ? <StaleNotice onRetry={() => void resource.refresh()} /> : null}
+
+      {polls.length === 0 ? (
+        missingProgramme ? (
+          <Empty
+            flush
+            title={t('We weten je richting niet', 'We do not know your programme')}
+            hint={t('Een peiling is voor de studenten van een richting. Vul je richting in bij je gegevens op vtk.be; daarna verschijnen hier de vragen van je RiVers.', 'A poll is for the students of a programme. Fill in your programme in your details on vtk.be; then the questions of your study representatives show up here.')}
           />
-        }
-      >
-        {resource.stale ? <StaleNotice onRetry={() => void resource.refresh()} /> : null}
+        ) : (
+          <Empty
+            flush
+            title={t('Geen open peilingen', 'No open polls')}
+            hint={t('Je RiVers vragen hier je mening voor de volgende POC. Er staat nu niets open.', 'Your study representatives ask your opinion here for the next POC. Nothing is open right now.')}
+          />
+        )
+      ) : null}
 
-        {polls.length === 0 ? (
-          missingProgramme ? (
-            <Empty
-              title={t('We weten je richting niet', 'We do not know your programme')}
-              hint={t('Een peiling is voor de studenten van een richting. Vul je richting in bij je gegevens op vtk.be; daarna verschijnen hier de vragen van je RiVers.', 'A poll is for the students of a programme. Fill in your programme in your details on vtk.be; then the questions of your study representatives show up here.')}
-            />
-          ) : (
-            <Empty
-              title={t('Geen open peilingen', 'No open polls')}
-              hint={t('Je RiVers vragen hier je mening voor de volgende POC. Er staat nu niets open.', 'Your study representatives ask your opinion here for the next POC. Nothing is open right now.')}
-            />
-          )
-        ) : null}
-
-        {polls.map((poll) => (
-          <PollCard key={poll.id} poll={poll} onSaved={() => void resource.reload()} />
-        ))}
-      </HeadScroll>
-    </>
+      {polls.map((poll) => (
+        <PollCard
+          key={poll.id}
+          poll={poll}
+          prominent={polls.length === 1 && !poll.answered}
+          onSaved={() => void resource.reload()}
+        />
+      ))}
+    </GlassScroll>
   );
 }
 
-function PollCard({ poll, onSaved }: { poll: AppPoll; onSaved: () => void }) {
+function PollCard({
+  poll,
+  prominent,
+  onSaved,
+}: {
+  poll: AppPoll;
+  /** Versturen is de hoofdactie van het scherm: de ene gele knop. */
+  prominent: boolean;
+  onSaved: () => void;
+}) {
   // De antwoorden als strings, zoals het formulier op de site ze stuurt.
   const [answers, setAnswers] = useState<Record<string, string>>(() =>
     Object.fromEntries(
@@ -163,6 +176,7 @@ function PollCard({ poll, onSaved }: { poll: AppPoll; onSaved: () => void }) {
 
       <Button
         label={poll.answered || saved ? t('Antwoord aanpassen', 'Update answer') : t('Versturen', 'Send')}
+        variant={prominent && !saved ? 'prominent' : 'primary'}
         busy={busy}
         disabled={!filled}
         onPress={() => void submit()}
@@ -194,7 +208,7 @@ function Question({
 
       {question.kind === 'YES_NO' ? (
         <View style={styles.choices}>
-          <Choice label="Ja" selected={value === '1'} onPress={() => toggle('1')} />
+          <Choice label={t('Ja', 'Yes')} selected={value === '1'} onPress={() => toggle('1')} />
           <Choice label={t('Nee', 'No')} selected={value === '0'} onPress={() => toggle('0')} />
         </View>
       ) : question.kind === 'SCORE' ? (
@@ -233,6 +247,7 @@ function Question({
   );
 }
 
+/** Een antwoord: een navy waas, en navy met wit wanneer het gekozen is. */
 function Choice({
   label,
   selected,
@@ -257,7 +272,9 @@ function Choice({
         pressed && styles.choicePressed,
       ]}
     >
-      <Text style={[styles.choiceLabel, selected && styles.choiceLabelSelected]}>{label}</Text>
+      <Text style={[styles.choiceLabel, selected && styles.choiceLabelSelected]} maxFontSizeMultiplier={1.4}>
+        {label}
+      </Text>
     </Pressable>
   );
 }
@@ -284,35 +301,34 @@ function pollErrorText(error: unknown): string {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: COLORS.paper },
-  content: { padding: SPACING.lg, gap: SPACING.md, paddingBottom: SPACING.xxl },
-  title: { ...TYPE.cardTitle, color: COLORS.ink },
-  pollTitle: { ...TYPE.sectionTitle, color: COLORS.ink },
-  body: { ...TYPE.body, color: COLORS.body },
-  hint: { ...TYPE.small, color: COLORS.muted },
-  kicker: { ...TYPE.kicker, color: COLORS.muted },
-  thanks: { ...TYPE.body, color: COLORS.ink },
+  content: { paddingTop: SPACING.sm, gap: SPACING.xl },
+  title: { ...TYPE.headline, color: COLORS.ink },
+  pollTitle: { ...TYPE.title3, color: COLORS.ink },
+  body: { ...TYPE.bodyText, color: COLORS.body },
+  hint: { ...TYPE.footnote, color: COLORS.muted },
+  kicker: { ...TYPE.footnote, fontFamily: FONTS.semibold, letterSpacing: 0.4, color: COLORS.muted },
+  thanks: { ...TYPE.bodyText, color: COLORS.ink },
   questions: { gap: SPACING.lg, marginVertical: SPACING.sm },
   question: { gap: SPACING.sm },
-  questionText: { ...TYPE.body, fontFamily: TYPE.cardTitle.fontFamily, color: COLORS.ink },
+  questionText: { ...TYPE.headline, color: COLORS.ink },
   choices: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },
   choice: {
+    minHeight: 44,
+    minWidth: 64,
     borderRadius: RADIUS.pill,
     paddingHorizontal: SPACING.lg,
-    paddingVertical: SPACING.sm,
-    backgroundColor: COLORS.surface,
-    minWidth: 64,
     alignItems: 'center',
-    ...CARD_SHADOW,
+    justifyContent: 'center',
+    backgroundColor: COLORS.wash,
   },
   choiceSquare: { minWidth: 44, paddingHorizontal: SPACING.md },
-  choiceSelected: { backgroundColor: COLORS.selected, borderColor: COLORS.selected },
+  choiceSelected: { backgroundColor: COLORS.selected },
   choicePressed: { opacity: 0.7 },
-  choiceLabel: { ...TYPE.body, color: COLORS.ink },
-  choiceLabelSelected: { color: COLORS.onSelected },
+  choiceLabel: { ...TYPE.subhead, fontFamily: FONTS.medium, color: COLORS.strong },
+  choiceLabelSelected: { fontFamily: FONTS.semibold, color: COLORS.onSelected },
   scale: { flexDirection: 'row', justifyContent: 'space-between', gap: SPACING.md },
   input: {
-    ...TYPE.body,
+    ...TYPE.bodyText,
     color: COLORS.ink,
     borderRadius: 12,
     paddingHorizontal: SPACING.md,

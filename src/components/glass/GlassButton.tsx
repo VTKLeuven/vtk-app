@@ -24,6 +24,7 @@ export function GlassButton({
   icon: Icon,
   label,
   children,
+  capsule = false,
   badge,
   selected,
   disabled = false,
@@ -38,6 +39,8 @@ export function GlassButton({
   label?: string;
   /** Een eigen icoon in plaats van `icon`. */
   children?: React.ReactNode;
+  /** Een capsule ook zonder `label`, voor eigen inhoud die breder is (de muntjes van de bonnetjes). */
+  capsule?: boolean;
   /** Een aantal (of enkel een stip) rechtsboven, buiten het glas. */
   badge?: number | true;
   /** Voor een knop die aan of uit staat, zoals een ster: het icoon wordt gevuld. */
@@ -57,7 +60,7 @@ export function GlassButton({
       hitSlop={4}
       style={({ pressed }) => [pressed && styles.pressed]}
     >
-      <GlassSurface interactive fallback="raised" style={[styles.surface, label != null && styles.capsule]}>
+      <GlassSurface interactive fallback="raised" style={[styles.surface, (label != null || capsule) && styles.capsule]}>
         <View style={[styles.content, disabled && styles.disabled]}>
           {Icon ? (
             <Icon

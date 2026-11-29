@@ -1,6 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { COLORS, FONTS, SPACING } from '../theme/tokens';
+import { useLayout } from '../theme/layout';
+import { COLORS, FONTS, SPACING, TYPE } from '../theme/tokens';
 
 /**
  * Was de zachte schaduw onder elke witte kaart. **In Glas (eind november 2026)
@@ -13,13 +14,13 @@ import { COLORS, FONTS, SPACING } from '../theme/tokens';
 export const CARD_SHADOW = {} as const;
 
 /**
- * Een deel van Home met zijn kop: een korte titel in navy ("Voor jou", "Ook
- * binnenkort") en eventueel een link rechts. Voorstel G.1 van november 2026; tot
- * dan was de kop een klein woord in kapitalen, maar onder het gele vlak verdween
- * dat.
+ * Een deel van Home met zijn kop: een korte titel ("Voor jou", "Ook binnenkort")
+ * en eventueel een link rechts. Zoals de delen van de App Store: een titel in
+ * het vet, geen kapitalen, want Home is een overzicht en geen instellingenlijst.
  *
- * `bleed` laat de inhoud tot tegen de rand van het scherm lopen, voor een lijst
- * die je opzij veegt; de kop houdt zijn marge.
+ * Het deel zet zelf geen marge: het staat in de inhoud van `GlassScroll`, die
+ * die al heeft. `bleed` laat de inhoud tot tegen de rand van het scherm lopen,
+ * voor een lijst die je opzij veegt; de kop houdt zijn marge.
  */
 export function HomeSection({
   title,
@@ -32,10 +33,11 @@ export function HomeSection({
   bleed?: boolean;
   children: React.ReactNode;
 }) {
+  const layout = useLayout();
   return (
-    <View style={[styles.section, bleed && styles.bleed]}>
-      <View style={[styles.head, bleed && styles.headBleed]}>
-        <Text accessibilityRole="header" style={styles.title}>
+    <View style={[styles.section, bleed && { marginHorizontal: -layout.inset }]}>
+      <View style={[styles.head, bleed && { paddingHorizontal: layout.inset + SPACING.xs }]}>
+        <Text accessibilityRole="header" style={styles.title} maxFontSizeMultiplier={1.6}>
           {title}
         </Text>
         {link ? (
@@ -55,15 +57,14 @@ export function HomeSection({
 }
 
 const styles = StyleSheet.create({
-  section: { marginTop: SPACING.xl + 4, paddingHorizontal: SPACING.lg, gap: SPACING.md },
-  bleed: { paddingHorizontal: 0 },
+  section: { gap: SPACING.md },
   head: {
     flexDirection: 'row',
     alignItems: 'baseline',
     justifyContent: 'space-between',
+    gap: SPACING.md,
     paddingHorizontal: SPACING.xs,
   },
-  headBleed: { paddingHorizontal: SPACING.lg + SPACING.xs },
-  title: { fontFamily: FONTS.bold, fontSize: 22, letterSpacing: -0.5, color: COLORS.strong },
-  link: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.strong },
+  title: { ...TYPE.title2, flexShrink: 1, color: COLORS.ink },
+  link: { ...TYPE.subhead, fontFamily: FONTS.semibold, color: COLORS.strong },
 });

@@ -5,7 +5,6 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
-  ExternalLink,
   GraduationCap,
   Pencil,
   Timer,
@@ -13,7 +12,7 @@ import {
   X,
 } from 'lucide-react-native';
 import { useEffect, useMemo, useState } from 'react';
-import { Alert, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import type { AppPlanningExam, AppPlanningTask } from '../../api/contract';
 import { searchBurgieclanCourses } from '../../api/endpoints';
@@ -21,9 +20,10 @@ import { buildBlok, dayDistance, monthWeeks, shiftMonth, type BlokView as Blok }
 import { shortDay, weekdayOf } from '../../planning/grid';
 import type { PlanningHandle } from '../../planning/usePlanning';
 import { useApp } from '../../state/app';
+import { useLayout } from '../../theme/layout';
 import { COLORS, COURSE_COLORS, FONTS, PLANNING, RADIUS, SPACING, TYPE } from '../../theme/tokens';
-import { CARD_SHADOW } from '../HomeSection';
-import { Button } from '../ui';
+import { IconButton } from '../IconButton';
+import { Button, CardList, ListRow, ROW_ICON_INSET, RowIcon, Toggle } from '../ui';
 import { Sheet } from './PlanningSheets';
 import { IS_EN, t } from '../../i18n';
 
@@ -43,6 +43,9 @@ const longDay = (date: string) =>
 const monthTitle = (month: string) => `${MONTHS_LONG[Number(month.slice(5, 7)) - 1]} ${month.slice(0, 4)}`;
 const colourOf = (index: number) => COURSE_COLORS[index % COURSE_COLORS.length];
 
+/** Zo breed moet elke kolom minstens zijn voor de kalender en de dag naast elkaar staan. */
+const MIN_COLUMN = 340;
+
 /**
  * Het tabblad Blok van de planner van Burgieclan: een kalender die je zelf
  * invult. Je examens op hun dag, per dag wat je wil doen voor welk vak
@@ -50,25 +53,31 @@ const colourOf = (index: number) => COURSE_COLORS[index % COURSE_COLORS.length];
  * en het werkt ook zonder lessenrooster.
  *
  * De studietimer van Burgieclan staat hier niet: in de app is dat Samen blokken
- * (Studies), en een kaart verwijst ernaar. Een bibplaats reserveer je in KURT van
+ * (Studies), en een rij verwijst ernaar. Een bibplaats reserveer je in KURT van
  * KU Leuven; dat is een andere site en opent dus in de browser.
+ *
+ * Enkel de inhoud: de kop met de tabbladen en de weergave staat erboven, in de
+ * scroll van `PlanningView` (Glas, eind november 2026). Op een tablet met plaats
+ * genoeg staan de kalender en de gekozen dag naast elkaar, zoals in Agenda op een
+ * iPad; anders onder elkaar, in dezelfde volgorde.
  */
 export function BlokView({
   handle,
-  header,
   onOpenStudies,
 }: {
   handle: PlanningHandle;
-  /** De werkbalk, die meeschuift met de rest. */
-  header: React.ReactNode;
   onOpenStudies: () => void;
 }) {
   const data = handle.data!;
+  const layout = useLayout();
   const view = useMemo(() => buildBlok(data), [data]);
   const [selected, setSelected] = useState(view.today);
   const [month, setMonth] = useState(view.today.slice(0, 7));
   const [examSheet, setExamSheet] = useState<{ date: string; exam: AppPlanningExam | null } | null>(null);
   const nextLabel = view.next ? (view.course(view.next.exam.subject)?.label ?? view.next.exam.subjectLabel) : '';
+  const available = layout.regular ? Math.min(layout.width - 2 * layout.inset, layout.dashboardWidth) : 0;
+  const twoColumns = available >= 2 * MIN_COLUMN + SPACING.xl;
+  const readable = layout.regular ? { maxWidth: layout.readingWidth } : null;
 
   const select = (date: string) => {
     setSelected(date);
@@ -76,120 +85,128 @@ export function BlokView({
   };
 
   return (
-    <View style={styles.gap}>
-      {header}
-      <View style={styles.content}>
-        <View style={styles.hero}>
-          <Text style={styles.heroTitle}>
-            {view.next
-              ? view.next.days === 0
-                ? t(`Vandaag: examen ${nextLabel}`, `Today: exam ${nextLabel}`)
-                : view.next.days === 1
-                  ? t('Morgen je volgende examen', 'Your next exam is tomorrow')
-                  : t(`Nog ${view.next.days} dagen tot je volgende examen`, `${view.next.days} days until your next exam`)
-              : t('Je blok', 'Your exam period')}
+    <View style={styles.stack}>
+      <View style={[styles.hero, readable]}>
+        <Text style={styles.heroTitle}>
+          {view.next
+            ? view.next.days === 0
+              ? t(`Vandaag: examen ${nextLabel}`, `Today: exam ${nextLabel}`)
+              : view.next.days === 1
+                ? t('Morgen je volgende examen', 'Your next exam is tomorrow')
+                : t(`Nog ${view.next.days} dagen tot je volgende examen`, `${view.next.days} days until your next exam`)
+            : t('Je blok', 'Your exam period')}
+        </Text>
+        <Text style={styles.heroText}>
+          {view.next && view.next.days > 0
+            ? t(
+                `Volgende: ${nextLabel}, ${shortDay(view.next.exam.date)}${view.next.exam.time ? ` om ${view.next.exam.time}` : ''}.`,
+                `Next: ${nextLabel}, ${shortDay(view.next.exam.date)}${view.next.exam.time ? ` at ${view.next.exam.time}` : ''}.`,
+              )
+            : t('Zet je examens in de kalender en plan per dag wat je wil doen. Tik op een dag om te beginnen.', 'Put your exams in the calendar and plan what you want to do each day. Tap a day to start.')}
+        </Text>
+      </View>
+
+      {view.missed.length > 0 ? (
+        <View style={[styles.catchup, readable]}>
+          <Text style={styles.catchupText}>
+            <Text style={styles.catchupStrong}>
+              {view.missed.length === 1
+                ? t('1 taak is voorbij en niet afgevinkt.', '1 task is past and not checked off.')
+                : t(
+                    `${view.missed.length} taken zijn voorbij en niet afgevinkt.`,
+                    `${view.missed.length} tasks are past and not checked off.`,
+                  )}
+            </Text>{' '}
+            {t(
+              'Zet ze op vandaag, of open de dag om ze ergens anders te zetten.',
+              'Move them to today, or open the day to put them somewhere else.',
+            )}
           </Text>
-          <Text style={styles.heroText}>
-            {view.next && view.next.days > 0
-              ? t(
-                  `Volgende: ${nextLabel}, ${shortDay(view.next.exam.date)}${view.next.exam.time ? ` om ${view.next.exam.time}` : ''}.`,
-                  `Next: ${nextLabel}, ${shortDay(view.next.exam.date)}${view.next.exam.time ? ` at ${view.next.exam.time}` : ''}.`,
-                )
-              : t('Zet je examens in de kalender en plan per dag wat je wil doen. Tik op een dag om te beginnen.', 'Put your exams in the calendar and plan what you want to do each day. Tap a day to start.')}
-          </Text>
-        </View>
-
-        {view.missed.length > 0 ? (
-          <View style={styles.catchup}>
-            <Text style={styles.catchupText}>
-              <Text style={styles.catchupStrong}>
-                {view.missed.length === 1
-                  ? t('1 taak is voorbij en niet afgevinkt.', '1 task is past and not checked off.')
-                  : t(
-                      `${view.missed.length} taken zijn voorbij en niet afgevinkt.`,
-                      `${view.missed.length} tasks are past and not checked off.`,
-                    )}
-              </Text>{' '}
-              {t(
-                'Zet ze op vandaag, of open de dag om ze ergens anders te zetten.',
-                'Move them to today, or open the day to put them somewhere else.',
-              )}
-            </Text>
-            <Pressable
-              accessibilityRole="button"
-              disabled={handle.busy}
-              onPress={() => void handle.run({ op: 'catchUp', date: view.today }).then((ok) => ok && select(view.today))}
-              style={({ pressed }) => [styles.catchupButton, pressed && styles.pressed]}
-            >
-              <ArrowRight size={15} color={COLORS.plate} />
-              <Text style={styles.catchupButtonText}>{t('Naar vandaag', 'Move to today')}</Text>
-            </Pressable>
-          </View>
-        ) : null}
-
-        <MonthCalendar view={view} month={month} selected={selected} onMonth={setMonth} onSelect={setSelected} />
-
-        <View style={styles.courses}>
-          {view.courses.map((c) => (
-            <Pressable
-              key={c.key}
-              accessibilityRole="button"
-              disabled={!c.exam}
-              onPress={() => c.exam && select(c.exam.date)}
-              style={({ pressed }) => [styles.courseChip, pressed && styles.pressed]}
-            >
-              <View style={[styles.swatch, { backgroundColor: colourOf(c.colour) }]} />
-              <View style={styles.flexShrink}>
-                <Text style={styles.courseChipLabel} numberOfLines={1}>
-                  {c.label}
-                </Text>
-                <Text style={styles.courseChipMeta} numberOfLines={1}>
-                  {c.exam
-                    ? `${shortDay(c.exam.date)}${c.exam.date >= view.today ? `, ${dayDistance(c.exam.date, view.today)}` : ''}`
-                    : t('Geen examen ingevuld', 'No exam set')}
-                  {c.tasks > 0 ? t(` · ${c.done}/${c.tasks} gedaan`, ` · ${c.done}/${c.tasks} done`) : ''}
-                </Text>
-                {c.missed > 0 ? (
-                  <Text style={styles.missedSmall}>
-                    {c.missed === 1 ? t('1 taak in te halen', '1 task to catch up') : t(`${c.missed} taken in te halen`, `${c.missed} tasks to catch up`)}
-                  </Text>
-                ) : null}
-              </View>
-            </Pressable>
-          ))}
           <Pressable
             accessibilityRole="button"
-            onPress={() => setExamSheet({ date: selected, exam: null })}
-            style={({ pressed }) => [styles.courseChip, styles.addChip, pressed && styles.pressed]}
+            disabled={handle.busy}
+            onPress={() => void handle.run({ op: 'catchUp', date: view.today }).then((ok) => ok && select(view.today))}
+            style={({ pressed }) => [styles.catchupButton, pressed && styles.pressed]}
           >
-            <GraduationCap size={16} color={COLORS.ink} />
-            <Text style={styles.courseChipLabel}>{t('Examen toevoegen', 'Add exam')}</Text>
+            <ArrowRight size={15} color={COLORS.plate} />
+            <Text style={styles.catchupButtonText}>{t('Naar vandaag', 'Move to today')}</Text>
           </Pressable>
         </View>
+      ) : null}
 
-        <DayDetails
-          key={selected}
-          date={selected}
-          view={view}
-          handle={handle}
-          onAddExam={() => setExamSheet({ date: selected, exam: null })}
-          onEditExam={(exam) => setExamSheet({ date: exam.date, exam })}
-          onToday={selected !== view.today ? () => select(view.today) : undefined}
-        />
+      <View style={twoColumns ? styles.columns : styles.stack}>
+        <View style={[styles.stack, twoColumns && styles.column]}>
+          <MonthCalendar view={view} month={month} selected={selected} onMonth={setMonth} onSelect={setSelected} />
 
-        <LinkCard
-          icon={BookOpen}
-          title={t('Een bibplaats nodig?', 'Need a library seat?')}
-          text={t('Reserveer een plaats in een bib van KU Leuven via KURT.', 'Book a seat in a KU Leuven library via KURT.')}
-          external
-          onPress={() => void WebBrowser.openBrowserAsync(KURT_URL)}
-        />
-        <LinkCard
-          icon={Timer}
-          title={t('Samen blokken', 'Study together')}
-          text={t('Zet de studietimer aan en zie wie van je studiegroep nu ook zit.', 'Start the study timer and see who in your study group is studying too.')}
-          onPress={onOpenStudies}
-        />
+          <View style={styles.courses}>
+            {view.courses.map((c) => (
+              <Pressable
+                key={c.key}
+                accessibilityRole="button"
+                disabled={!c.exam}
+                onPress={() => c.exam && select(c.exam.date)}
+                style={({ pressed }) => [styles.courseChip, pressed && styles.pressed]}
+              >
+                <View style={[styles.swatch, { backgroundColor: colourOf(c.colour) }]} />
+                <View style={styles.flexShrink}>
+                  <Text style={styles.courseChipLabel} numberOfLines={1}>
+                    {c.label}
+                  </Text>
+                  <Text style={styles.courseChipMeta} numberOfLines={1}>
+                    {c.exam
+                      ? `${shortDay(c.exam.date)}${c.exam.date >= view.today ? `, ${dayDistance(c.exam.date, view.today)}` : ''}`
+                      : t('Geen examen ingevuld', 'No exam set')}
+                    {c.tasks > 0 ? t(` · ${c.done}/${c.tasks} gedaan`, ` · ${c.done}/${c.tasks} done`) : ''}
+                  </Text>
+                  {c.missed > 0 ? (
+                    <Text style={styles.missedSmall}>
+                      {c.missed === 1 ? t('1 taak in te halen', '1 task to catch up') : t(`${c.missed} taken in te halen`, `${c.missed} tasks to catch up`)}
+                    </Text>
+                  ) : null}
+                </View>
+              </Pressable>
+            ))}
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setExamSheet({ date: selected, exam: null })}
+              style={({ pressed }) => [styles.courseChip, styles.addChip, pressed && styles.pressed]}
+            >
+              <GraduationCap size={16} color={COLORS.strong} />
+              <Text style={styles.courseChipLabel}>{t('Examen toevoegen', 'Add exam')}</Text>
+            </Pressable>
+          </View>
+        </View>
+
+        <View style={[styles.stack, twoColumns && styles.column]}>
+          <DayDetails
+            key={selected}
+            date={selected}
+            view={view}
+            handle={handle}
+            onAddExam={() => setExamSheet({ date: selected, exam: null })}
+            onEditExam={(exam) => setExamSheet({ date: exam.date, exam })}
+            onToday={selected !== view.today ? () => select(view.today) : undefined}
+          />
+
+          {/* Twee rijen in één cel, zoals een gegroepeerde lijst: KURT verlaat de
+              app (een pijl naar buiten, en de schermlezer zegt het), Samen blokken
+              niet. Tot Glas waren het twee kaarten met een geel rondje. */}
+          <CardList inset={0} separatorInset={ROW_ICON_INSET}>
+            <ListRow
+              leading={<RowIcon icon={BookOpen} />}
+              title={t('Een bibplaats nodig?', 'Need a library seat?')}
+              subtitle={t('Reserveer een plaats in een bib van KU Leuven via KURT.', 'Book a seat in a KU Leuven library via KURT.')}
+              accessory="external"
+              onPress={() => void WebBrowser.openBrowserAsync(KURT_URL)}
+            />
+            <ListRow
+              leading={<RowIcon icon={Timer} />}
+              title={t('Samen blokken', 'Study together')}
+              subtitle={t('Zet de studietimer aan en zie wie van je studiegroep nu ook zit.', 'Start the study timer and see who in your study group is studying too.')}
+              onPress={onOpenStudies}
+            />
+          </CardList>
+        </View>
       </View>
 
       {examSheet ? (
@@ -206,38 +223,6 @@ export function BlokView({
         />
       ) : null}
     </View>
-  );
-}
-
-function LinkCard({
-  icon: Icon,
-  title,
-  text,
-  external,
-  onPress,
-}: {
-  icon: typeof BookOpen;
-  title: string;
-  text: string;
-  external?: boolean;
-  onPress: () => void;
-}) {
-  return (
-    <Pressable
-      accessibilityRole={external ? 'link' : 'button'}
-      accessibilityHint={external ? t('Opent in de browser', 'Opens in the browser') : undefined}
-      onPress={onPress}
-      style={({ pressed }) => [styles.linkCard, pressed && styles.pressed]}
-    >
-      <View style={styles.linkIcon}>
-        <Icon size={19} color={COLORS.onYellow} />
-      </View>
-      <View style={styles.flex}>
-        <Text style={styles.linkTitle}>{title}</Text>
-        <Text style={styles.linkText}>{text}</Text>
-      </View>
-      {external ? <ExternalLink size={17} color={COLORS.muted} /> : <ChevronRight size={18} color={COLORS.muted} />}
-    </Pressable>
   );
 }
 
@@ -258,15 +243,11 @@ function MonthCalendar({
 }) {
   const weeks = monthWeeks(month);
   return (
-    <View style={styles.card}>
+    <View style={[styles.card, styles.monthCard]}>
       <View style={styles.monthHead}>
         <Text style={styles.monthTitle}>{monthTitle(month)}</Text>
-        <Pressable accessibilityRole="button" accessibilityLabel={t('Vorige maand', 'Previous month')} hitSlop={8} onPress={() => onMonth(shiftMonth(month, -1))} style={styles.monthNav}>
-          <ChevronLeft size={20} color={COLORS.ink} />
-        </Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel={t('Volgende maand', 'Next month')} hitSlop={8} onPress={() => onMonth(shiftMonth(month, 1))} style={styles.monthNav}>
-          <ChevronRight size={20} color={COLORS.ink} />
-        </Pressable>
+        <IconButton icon={ChevronLeft} size={32} accessibilityLabel={t('Vorige maand', 'Previous month')} onPress={() => onMonth(shiftMonth(month, -1))} />
+        <IconButton icon={ChevronRight} size={32} accessibilityLabel={t('Volgende maand', 'Next month')} onPress={() => onMonth(shiftMonth(month, 1))} />
       </View>
       <View style={styles.weekRow}>
         {WEEKDAYS.map((day) => (
@@ -301,6 +282,7 @@ function MonthCalendar({
                 onPress={() => onSelect(date)}
                 style={[styles.cell, day.free && styles.cellFree, isSelected && styles.cellSelected]}
               >
+                {/* Vandaag een navy rondje (in het donker wit), de gekozen dag een navy rand. */}
                 <View style={[styles.dayNumber, isToday && styles.dayToday]}>
                   <Text style={[styles.dayText, !inMonth && styles.dayOutside, isToday && styles.dayTextToday]}>
                     {Number(date.slice(8, 10))}
@@ -382,23 +364,27 @@ function DayDetails({
 
   return (
     <View style={[styles.card, styles.dayCard]}>
-      <View>
-        {isToday ? <Text style={styles.kicker}>{t('Vandaag', 'Today')}</Text> : null}
+      <View style={styles.dayHead}>
+        {/* Vandaag in navy met wit, zoals de dag in de kalender erboven. */}
+        {isToday ? (
+          <View style={styles.todayTag}>
+            <Text style={styles.todayTagText}>{t('Vandaag', 'Today')}</Text>
+          </View>
+        ) : null}
         <Text style={styles.dayTitle}>{longDay(date).replace(/^./, (c) => c.toUpperCase())}</Text>
       </View>
       <View style={styles.freeRow}>
         <Text style={styles.freeText}>{t('Vrije dag', 'Day off')}</Text>
-        <Switch
+        <Toggle
           value={day.free}
           disabled={handle.busy}
           onValueChange={(value) => void handle.run({ op: 'freeDay', date, value })}
-          trackColor={{ true: COLORS.ink, false: COLORS.line2 }}
           accessibilityLabel={t('Vrije dag', 'Day off')}
         />
       </View>
 
       {day.exams.length > 0 ? (
-        <View style={styles.stack}>
+        <View style={styles.stackSmall}>
           <Text style={styles.label}>{t('Examens', 'Exams')}</Text>
           {day.exams.map((exam) => (
             <View key={exam.id} style={[styles.exam, { backgroundColor: colourOf(view.course(exam.subject)?.colour ?? 0) }]}>
@@ -425,7 +411,7 @@ function DayDetails({
         </View>
       ) : null}
 
-      <View style={styles.stack}>
+      <View style={styles.stackSmall}>
         <Text style={styles.label}>{t('Wat wil je doen?', 'What do you want to do?')}</Text>
         {day.tasks.length === 0 ? (
           <Text style={styles.muted}>{day.free ? (isToday ? t('Vandaag is een vrije dag. Geniet ervan.', 'Today is a day off. Enjoy it.') : t('Een vrije dag.', 'A day off.')) : t('Nog niets gepland.', 'Nothing planned yet.')}</Text>
@@ -461,7 +447,7 @@ function DayDetails({
 
       <View style={styles.dayActions}>
         <Pressable accessibilityRole="button" onPress={onAddExam} style={({ pressed }) => [styles.smallButton, pressed && styles.pressed]}>
-          <GraduationCap size={15} color={COLORS.ink} />
+          <GraduationCap size={15} color={COLORS.strong} />
           <Text style={styles.smallButtonText}>{t('Examen op deze dag', 'Exam on this day')}</Text>
         </Pressable>
         {onToday ? (
@@ -491,7 +477,7 @@ function TaskRow({ task, view, handle, onEdit }: { task: AppPlanningTask; view: 
         style={styles.taskCheckHit}
       >
         <View style={[styles.taskCheck, task.done && styles.taskCheckDone, missed && { borderColor: PLANNING.catchupFill }]}>
-          {task.done ? <Check size={13} color={COLORS.surface} strokeWidth={3} /> : null}
+          {task.done ? <Check size={13} color={COLORS.onSelected} strokeWidth={3} /> : null}
         </View>
       </Pressable>
       <View style={styles.flex}>
@@ -511,7 +497,7 @@ function TaskRow({ task, view, handle, onEdit }: { task: AppPlanningTask; view: 
       </Pressable>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`${label} verwijderen`}
+        accessibilityLabel={t(`${label} verwijderen`, `Remove ${label}`)}
         hitSlop={6}
         disabled={handle.busy}
         onPress={() => void handle.run({ op: 'deleteTask', id: task.id })}
@@ -576,7 +562,7 @@ function CoursePicker({
         <Text style={styles.pickedText} numberOfLines={2}>
           {value.label}
         </Text>
-        <Pressable accessibilityRole="button" accessibilityLabel={`${value.label} wissen`} hitSlop={8} onPress={() => onChange(null)}>
+        <Pressable accessibilityRole="button" accessibilityLabel={t(`${value.label} wissen`, `Clear ${value.label}`)} hitSlop={12} onPress={() => onChange(null)}>
           <X size={16} color={COLORS.muted} />
         </Pressable>
       </View>
@@ -621,7 +607,7 @@ function CoursePicker({
 
 function Suggestion({ label, colour, onPress }: { label: string; colour?: string; onPress: () => void }) {
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.suggestion, pressed && styles.pressed]}>
+    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.suggestion, pressed && styles.rowPressed]}>
       <View style={[styles.swatchSmall, { backgroundColor: colour ?? COLORS.line2 }]} />
       <Text style={styles.suggestionText} numberOfLines={2}>
         {label}
@@ -683,6 +669,7 @@ function TaskForm({
         ) : null}
         <Pressable
           accessibilityRole="button"
+          accessibilityState={{ disabled: !ready || busy }}
           disabled={!ready || busy}
           onPress={() => void submit()}
           style={({ pressed }) => [styles.addButton, (!ready || busy) && styles.disabled, pressed && styles.pressed]}
@@ -754,36 +741,39 @@ function ExamSheet({
 }
 
 const styles = StyleSheet.create({
-  gap: { gap: 0 },
-  content: { paddingHorizontal: SPACING.lg, gap: SPACING.md, paddingBottom: SPACING.xxl },
+  stack: { gap: SPACING.md },
+  stackSmall: { gap: SPACING.sm },
+  columns: { flexDirection: 'row', alignItems: 'flex-start', gap: SPACING.xl },
+  column: { flex: 1, minWidth: 0 },
   flex: { flex: 1 },
   flexShrink: { flexShrink: 1 },
-  pressed: { opacity: 0.65 },
+  pressed: { opacity: 0.7 },
+  rowPressed: { backgroundColor: COLORS.wash },
   disabled: { opacity: 0.4 },
-  muted: { ...TYPE.small, color: COLORS.muted },
-  label: { fontFamily: FONTS.semibold, fontSize: 12, letterSpacing: 0.6, textTransform: 'uppercase', color: COLORS.muted },
-  kicker: { fontFamily: FONTS.semibold, fontSize: 11, letterSpacing: 1, textTransform: 'uppercase', color: PLANNING.lectureText },
-  link: { ...TYPE.small, fontFamily: FONTS.semibold, color: COLORS.ink, textDecorationLine: 'underline' },
-  error: { ...TYPE.small, color: COLORS.dangerInk },
+  muted: { ...TYPE.footnote, color: COLORS.muted },
+  // Zoals de kop boven een gegroepeerde lijst: klein, in kapitalen, gedempt.
+  label: { ...TYPE.footnote, fontFamily: FONTS.medium, letterSpacing: 0.4, textTransform: 'uppercase', color: COLORS.muted },
+  link: { ...TYPE.subhead, fontFamily: FONTS.semibold, color: COLORS.strong },
+  error: { ...TYPE.footnote, color: COLORS.dangerInk },
   struck: { textDecorationLine: 'line-through', color: COLORS.muted },
-  stack: { gap: SPACING.sm },
-  divider: { height: 1, backgroundColor: COLORS.line, marginVertical: 2 },
+  divider: { height: StyleSheet.hairlineWidth, backgroundColor: COLORS.line2, marginVertical: 2 },
 
-  card: { backgroundColor: COLORS.surface, borderRadius: 20, ...CARD_SHADOW },
+  // Een witte cel op papier, zonder schaduw (Glas).
+  card: { backgroundColor: COLORS.surface, borderRadius: RADIUS.card },
 
   hero: { paddingHorizontal: SPACING.xs, gap: 2 },
-  heroTitle: { ...TYPE.heading, color: COLORS.ink },
-  heroText: { ...TYPE.body, color: COLORS.body },
+  heroTitle: { ...TYPE.title3, color: COLORS.ink },
+  heroText: { ...TYPE.bodyText, color: COLORS.body },
 
   catchup: {
     gap: SPACING.sm,
     padding: SPACING.md,
-    borderRadius: 16,
+    borderRadius: RADIUS.cell,
     backgroundColor: PLANNING.catchupBg,
     borderWidth: 1,
     borderColor: PLANNING.catchupBorder,
   },
-  catchupText: { ...TYPE.small, color: PLANNING.catchupText },
+  catchupText: { ...TYPE.footnote, color: PLANNING.catchupText },
   catchupStrong: { fontFamily: FONTS.semibold },
   catchupButton: {
     alignSelf: 'flex-start',
@@ -795,13 +785,22 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.pill,
     backgroundColor: PLANNING.catchupText,
   },
-  catchupButtonText: { fontFamily: FONTS.semibold, fontSize: 13, color: COLORS.plate },
+  catchupButtonText: { ...TYPE.footnote, fontFamily: FONTS.semibold, color: COLORS.plate },
 
-  monthHead: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: SPACING.md, paddingTop: SPACING.md, paddingBottom: SPACING.xs },
-  monthTitle: { fontFamily: FONTS.bold, fontSize: 17, color: COLORS.ink, flex: 1, textTransform: 'capitalize' },
-  monthNav: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
+  monthCard: { paddingBottom: SPACING.sm },
+  monthHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.sm,
+    paddingLeft: SPACING.lg,
+    paddingRight: SPACING.md,
+    paddingTop: SPACING.md,
+    paddingBottom: SPACING.xs,
+  },
+  monthTitle: { ...TYPE.headline, color: COLORS.ink, flex: 1, textTransform: 'capitalize' },
   weekRow: { flexDirection: 'row', paddingHorizontal: 6 },
-  weekday: { flex: 1, textAlign: 'center', ...TYPE.small, fontSize: 11.5, color: COLORS.muted, paddingVertical: 4 },
+  weekday: { ...TYPE.caption, flex: 1, textAlign: 'center', color: COLORS.muted, paddingVertical: 4 },
+  // De rand staat er altijd (doorzichtig): zo verspringt er niets wanneer je een dag kiest.
   cell: {
     flex: 1,
     height: 58,
@@ -812,18 +811,19 @@ const styles = StyleSheet.create({
     marginVertical: 1,
     borderWidth: 1.5,
     borderColor: 'transparent',
+    backgroundColor: 'transparent',
   },
   cellFree: { backgroundColor: COLORS.paper2 },
-  cellSelected: { borderColor: COLORS.ink },
+  cellSelected: { borderColor: COLORS.strong },
   dayNumber: { minWidth: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
-  dayToday: { backgroundColor: COLORS.yellow },
-  dayText: { fontFamily: FONTS.semibold, fontSize: 13.5, color: COLORS.ink, fontVariant: ['tabular-nums'] },
-  dayTextToday: { color: COLORS.onYellow },
+  dayToday: { backgroundColor: COLORS.selected },
+  dayText: { ...TYPE.footnote, fontFamily: FONTS.semibold, color: COLORS.ink, fontVariant: ['tabular-nums'] },
+  dayTextToday: { color: COLORS.onSelected },
   dayOutside: { color: COLORS.line2 },
   examBar: { width: '72%', height: 5, borderRadius: 3 },
   dots: { flexDirection: 'row', gap: 3 },
   dot: { width: 6, height: 6, borderRadius: 3 },
-  freeLabel: { fontFamily: FONTS.medium, fontSize: 9.5, color: COLORS.muted },
+  freeLabel: { ...TYPE.caption2, color: COLORS.muted },
 
   courses: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },
   courseChip: {
@@ -833,23 +833,31 @@ const styles = StyleSheet.create({
     maxWidth: '100%',
     paddingHorizontal: SPACING.md,
     paddingVertical: 8,
-    borderRadius: 16,
+    borderRadius: RADIUS.md,
     backgroundColor: COLORS.surface,
-    ...CARD_SHADOW,
   },
-  addChip: { borderWidth: 1, borderStyle: 'dashed', borderColor: COLORS.line2, shadowOpacity: 0, elevation: 0 },
+  // Wat nog moet komen: enkel een stippelrand op papier.
+  addChip: { borderWidth: 1, borderStyle: 'dashed', borderColor: COLORS.controlBorder, backgroundColor: 'transparent' },
   swatch: { width: 12, height: 12, borderRadius: 4 },
   swatchSmall: { width: 10, height: 10, borderRadius: 3 },
-  courseChipLabel: { fontFamily: FONTS.semibold, fontSize: 13.5, color: COLORS.ink },
-  courseChipMeta: { ...TYPE.small, fontSize: 12, color: COLORS.muted },
-  missedSmall: { fontFamily: FONTS.medium, fontSize: 12, color: PLANNING.catchupText },
+  courseChipLabel: { ...TYPE.subhead, fontFamily: FONTS.semibold, color: COLORS.ink },
+  courseChipMeta: { ...TYPE.footnote, color: COLORS.muted },
+  missedSmall: { ...TYPE.caption, fontFamily: FONTS.medium, color: PLANNING.catchupText },
 
   dayCard: { padding: SPACING.lg, gap: SPACING.md },
-  dayTitle: { ...TYPE.heading, color: COLORS.ink },
-  freeRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  freeText: { ...TYPE.body, color: COLORS.body },
+  dayHead: { alignItems: 'flex-start', gap: 6 },
+  todayTag: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: RADIUS.pill,
+    backgroundColor: COLORS.selected,
+  },
+  todayTagText: { ...TYPE.caption2, fontFamily: FONTS.semibold, color: COLORS.onSelected },
+  dayTitle: { ...TYPE.title3, color: COLORS.ink },
+  freeRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.md },
+  freeText: { ...TYPE.bodyText, color: COLORS.body },
   exam: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, paddingHorizontal: SPACING.md, paddingVertical: 10, borderRadius: 12 },
-  examText: { flex: 1, fontFamily: FONTS.semibold, fontSize: 14.5, color: COLORS.plate },
+  examText: { ...TYPE.subhead, flex: 1, fontFamily: FONTS.semibold, color: COLORS.plate },
   examTime: { fontFamily: FONTS.regular, opacity: 0.85 },
   examAction: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
 
@@ -865,22 +873,22 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  taskCheckDone: { backgroundColor: COLORS.ink, borderColor: COLORS.ink },
+  taskCheckDone: { backgroundColor: COLORS.selected, borderColor: COLORS.selected },
   taskCourse: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  taskCourseText: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.ink, flexShrink: 1 },
-  taskTitle: { ...TYPE.body, color: COLORS.ink },
+  taskCourseText: { ...TYPE.subhead, fontFamily: FONTS.semibold, color: COLORS.ink, flexShrink: 1 },
+  taskTitle: { ...TYPE.bodyText, color: COLORS.ink },
   iconHit: { width: 34, height: 40, alignItems: 'center', justifyContent: 'center' },
 
   form: { gap: SPACING.sm },
   formActions: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: SPACING.lg },
   input: {
+    ...TYPE.bodyText,
     minHeight: 44,
     paddingHorizontal: SPACING.md,
     borderRadius: 12,
     borderWidth: 1,
     borderColor: COLORS.controlBorder,
     backgroundColor: COLORS.surface,
-    ...TYPE.body,
     color: COLORS.ink,
   },
   inputInvalid: { borderColor: COLORS.dangerLine },
@@ -895,27 +903,37 @@ const styles = StyleSheet.create({
     borderColor: COLORS.controlBorder,
     backgroundColor: COLORS.surface,
   },
-  pickedText: { ...TYPE.body, color: COLORS.ink, flex: 1 },
+  pickedText: { ...TYPE.bodyText, color: COLORS.ink, flex: 1 },
   suggestions: {
     marginTop: 4,
     borderRadius: 12,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     borderColor: COLORS.line2,
     backgroundColor: COLORS.surface,
     overflow: 'hidden',
   },
-  suggestion: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, paddingHorizontal: SPACING.md, minHeight: 42, borderTopWidth: 1, borderTopColor: COLORS.line },
-  suggestionText: { ...TYPE.small, fontSize: 14, color: COLORS.ink, flex: 1 },
+  suggestion: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.sm,
+    paddingHorizontal: SPACING.md,
+    minHeight: 44,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: COLORS.line2,
+  },
+  suggestionText: { ...TYPE.subhead, color: COLORS.ink, flex: 1 },
+  // Bewaren in het formulier: navy met wit, de kleur van wat primair is.
   addButton: {
     minHeight: 40,
     justifyContent: 'center',
     paddingHorizontal: SPACING.lg,
     borderRadius: RADIUS.pill,
-    backgroundColor: COLORS.ink,
+    backgroundColor: COLORS.selected,
   },
-  addButtonText: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.paper },
+  addButtonText: { ...TYPE.subhead, fontFamily: FONTS.semibold, color: COLORS.onSelected },
 
   dayActions: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.md, flexWrap: 'wrap' },
+  // Een tweede keuze: een navy waas, al in de basis (anders verliest Android de ronde hoeken).
   smallButton: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -923,28 +941,7 @@ const styles = StyleSheet.create({
     minHeight: 40,
     paddingHorizontal: SPACING.md,
     borderRadius: RADIUS.pill,
-    borderWidth: 1,
-    borderColor: COLORS.line2,
+    backgroundColor: COLORS.wash,
   },
-  smallButtonText: { fontFamily: FONTS.semibold, fontSize: 13, color: COLORS.ink },
-
-  linkCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.md,
-    padding: SPACING.md,
-    borderRadius: 18,
-    backgroundColor: COLORS.surface,
-    ...CARD_SHADOW,
-  },
-  linkIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: COLORS.yellow,
-  },
-  linkTitle: { fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.ink },
-  linkText: { ...TYPE.small, color: COLORS.muted },
+  smallButtonText: { ...TYPE.footnote, fontFamily: FONTS.semibold, color: COLORS.strong },
 });

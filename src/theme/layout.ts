@@ -49,7 +49,7 @@ export type Layout = {
   readingWidth: number;
   /** De maximale breedte van een overzicht met kolommen. */
   dashboardWidth: number;
-  /** De breedte die een gecentreerde leeskolom echt krijgt. */
+  /** De breedte van de inhoud in een gecentreerde leeskolom, zonder de marge: zo breed is wat in `GlassScroll` staat. */
   contentWidth: number;
   /** Aantal kolommen voor een raster van kaarten. */
   columns: 1 | 2 | 3;
@@ -84,7 +84,7 @@ export function layoutFor(
     inset,
     readingWidth,
     dashboardWidth: DASHBOARD_WIDTH,
-    contentWidth: Math.min(usable - 2 * inset, readingWidth),
+    contentWidth: Math.min(usable, readingWidth) - 2 * inset,
     columns: wide ? 3 : regular ? 2 : 1,
     tabLabels: regular && fontScale <= 1.2 ? 'beside' : 'below',
     tabBarMaxWidth: regular ? 560 : width - 28,

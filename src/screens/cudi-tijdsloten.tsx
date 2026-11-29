@@ -1,16 +1,15 @@
-import { CalendarClock } from 'lucide-react-native';
+import { CalendarClock, Check } from 'lucide-react-native';
 import { useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { AppCudiTimeslot, AppCudiTimeslots } from '../api/contract';
 import { fetchCudiTimeslots, releaseCudiTimeslot, reserveCudiTimeslot } from '../api/endpoints';
 import { messageFor, useResource } from '../api/useResource';
-import { YellowHead } from '../components/YellowHead';
-import { CardList, Empty, ErrorState, Loading, StaleNotice } from '../components/ui';
+import { GlassScroll } from '../components/head';
+import { Card, CardList, Empty, ErrorState, Loading, Section, StaleNotice } from '../components/ui';
 import { formatDay, formatTime } from '../format';
 import { useApp } from '../state/app';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../theme/tokens';
-import { CARD_SHADOW } from '../components/HomeSection';
 import { t } from '../i18n';
 
 /**
@@ -22,10 +21,11 @@ import { t } from '../i18n';
  * een aantal uur voor de start. Dit scherm schakelt enkel knoppen uit; weigert
  * cudi toch, dan zegt een melding waarom.
  *
- * Sinds eind november 2026 in de gele kop: daarin staat je tijdslot (of de uitleg
- * wanneer je er nog geen hebt), en per dag staan de momenten als rijen in één
- * witte kaart, met hoeveel er nog vrij zijn en een knop om te kiezen. Tot dan
- * waren het drie tegels naast elkaar per dag, en die lazen als een rooster.
+ * Bovenaan staat je tijdslot (of de uitleg wanneer je er nog geen hebt), en per
+ * dag staan de momenten als rijen van een gegroepeerde lijst, met hoeveel er nog
+ * vrij zijn en een navy knop om te kiezen. Een tik kiest meteen; er is geen
+ * bevestiging, want een tijdslot verwijder je even makkelijk. Tot eind november
+ * 2026 waren het drie tegels naast elkaar per dag, en die lazen als een rooster.
  */
 export default function CudiTijdslotenScreen() {
   const { locale, viewer } = useApp();
@@ -39,37 +39,30 @@ export default function CudiTijdslotenScreen() {
   const [busy, setBusy] = useState<string | null>(null);
 
   const data = state ?? resource.data;
-  const head = (extra?: React.ReactNode) => (
-    <YellowHead title={t('Tijdslot', 'Time slot')} subtitle={t('Je cursussen afhalen bij de cursusdienst', 'Collect your course books at the course shop')} back>
-      {extra}
-    </YellowHead>
-  );
+  const title = t('Tijdslot', 'Time slot');
+  const subtitle = t('Je cursussen afhalen bij de cursusdienst', 'Collect your course books at the course shop');
 
-  if (resource.loading && !data) {
-    return (
-      <View style={styles.root}>
-        {head()}
-        <Loading />
-      </View>
-    );
-  }
+  // Laden en fouten in het scherm zelf, zodat de terugknop er al staat.
   if (!data) {
     return (
-      <View style={styles.root}>
-        {head()}
-        <ErrorState message={messageFor(resource.error)} onRetry={() => void resource.refresh()} />
-      </View>
+      <GlassScroll title={title} subtitle={subtitle} contentContainerStyle={styles.content}>
+        {resource.loading ? (
+          <Loading />
+        ) : (
+          <ErrorState message={messageFor(resource.error)} onRetry={() => void resource.refresh()} />
+        )}
+      </GlassScroll>
     );
   }
   if (!data.enabled) {
     return (
-      <View style={styles.root}>
-        {head()}
+      <GlassScroll title={title} subtitle={subtitle} contentContainerStyle={styles.content}>
         <Empty
+          flush
           title={t('Geen tijdsloten nodig', 'No time slots needed')}
           hint={t('De cursusdienst werkt nu zonder tijdsloten. Kom gewoon langs tijdens de openingsuren.', 'The course shop works without time slots right now. Just come by during opening hours.')}
         />
-      </View>
+      </GlassScroll>
     );
   }
 
@@ -106,131 +99,122 @@ export default function CudiTijdslotenScreen() {
   const slotLabel = (start: string, end: string) =>
     `${formatDay(start, locale)}, ${formatTime(start, locale)} - ${formatTime(end, locale)}`;
 
-  // In het geel: je tijdslot, of wat je hier doet als je er nog geen hebt.
-  const mineCard =
-    data.mine.length > 0 ? (
-      <View style={styles.mine}>
-        <View style={styles.mineHead}>
-          <CalendarClock size={18} color={COLORS.okInk} />
-          <Text style={[styles.title, styles.flex]}>{data.mine.length === 1 ? t('Je tijdslot', 'Your time slot') : t('Je tijdsloten', 'Your time slots')}</Text>
-        </View>
-        {data.mine.map((mine) => (
-          <View key={mine.registrationId} style={styles.mineRow}>
-            <Text style={[styles.body, styles.flex]}>{slotLabel(mine.start, mine.end)}</Text>
-            {mine.cancelable ? (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={t(`${slotLabel(mine.start, mine.end)} verwijderen`, `Remove ${slotLabel(mine.start, mine.end)}`)}
-                disabled={busy !== null}
-                onPress={() => void release(mine.registrationId)}
-                style={({ pressed }) => [styles.release, pressed && styles.pressed]}
-              >
-                {busy === mine.registrationId ? (
-                  <ActivityIndicator size="small" color={COLORS.strong} />
-                ) : (
-                  <Text style={styles.releaseLabel}>{t('Verwijderen', 'Remove')}</Text>
-                )}
-              </Pressable>
-            ) : (
-              <Text style={styles.hint}>{t('Staat vast', 'Confirmed')}</Text>
-            )}
-          </View>
-        ))}
-        {data.cutoffHours > 0 ? (
-          <Text style={styles.hint}>
-            {t('Vanaf', 'From')} {data.cutoffHours} uur voor de start staat een tijdslot vast. Kom je niet, dan telt dat als niet
-            opgedaagd.
-          </Text>
-        ) : null}
-      </View>
-    ) : (
-      <Text style={styles.headHint}>
-        {t('Kies wanneer je je cursussen komt halen.', 'Choose when you come to collect your course books.')}
-        {data.oneTimeslotPerDay ? t(' Eén tijdslot per dag.', ' One time slot per day.') : ''}
-      </Text>
-    );
-
   return (
-    <View style={styles.root}>
-      <ScrollView
-        style={styles.root}
-        contentContainerStyle={styles.scroll}
-        refreshControl={
-          <RefreshControl
-            refreshing={resource.refreshing}
-            tintColor={COLORS.strong}
-            onRefresh={() => void resource.refresh().then(() => setState(null))}
-          />
-        }
-      >
-        <View style={styles.overscroll} />
-        {head(mineCard)}
-        <View style={styles.content}>
-          {resource.stale ? <StaleNotice onRetry={() => void resource.refresh()} /> : null}
+    <GlassScroll
+      title={title}
+      subtitle={subtitle}
+      refreshing={resource.refreshing}
+      onRefresh={() => void resource.refresh().then(() => setState(null))}
+      contentContainerStyle={styles.content}
+    >
+      {/* Je tijdslot, of wat je hier doet als je er nog geen hebt. */}
+      {data.mine.length > 0 ? (
+        <Card featured>
+          <View style={styles.mineHead}>
+            <CalendarClock size={18} color={COLORS.okInk} />
+            <Text style={[styles.title, styles.flex]}>{data.mine.length === 1 ? t('Je tijdslot', 'Your time slot') : t('Je tijdsloten', 'Your time slots')}</Text>
+          </View>
+          {data.mine.map((mine) => (
+            <View key={mine.registrationId} style={styles.mineRow}>
+              <Text style={[styles.body, styles.flex]}>{slotLabel(mine.start, mine.end)}</Text>
+              {mine.cancelable ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={t(`${slotLabel(mine.start, mine.end)} verwijderen`, `Remove ${slotLabel(mine.start, mine.end)}`)}
+                  disabled={busy !== null}
+                  onPress={() => void release(mine.registrationId)}
+                  hitSlop={4}
+                  style={({ pressed }) => [styles.release, pressed && styles.pressed]}
+                >
+                  {busy === mine.registrationId ? (
+                    <ActivityIndicator size="small" color={COLORS.strong} />
+                  ) : (
+                    <Text style={styles.releaseLabel}>{t('Verwijderen', 'Remove')}</Text>
+                  )}
+                </Pressable>
+              ) : (
+                <Text style={styles.hint}>{t('Staat vast', 'Confirmed')}</Text>
+              )}
+            </View>
+          ))}
+          {data.cutoffHours > 0 ? (
+            <Text style={styles.hint}>
+              {t(
+                `Vanaf ${data.cutoffHours} uur voor de start staat een tijdslot vast. Kom je niet, dan telt dat als niet opgedaagd.`,
+                `From ${data.cutoffHours} hours before the start a time slot is fixed. If you do not come, it counts as a no-show.`,
+              )}
+            </Text>
+          ) : null}
+        </Card>
+      ) : (
+        <Text style={styles.note}>
+          {t('Kies wanneer je je cursussen komt halen.', 'Choose when you come to collect your course books.')}
+          {data.oneTimeslotPerDay ? t(' Eén tijdslot per dag.', ' One time slot per day.') : ''}
+        </Text>
+      )}
 
-          {data.days.length === 0 ? (
-            <Text style={styles.hint}>{t('Er staan nog geen tijdsloten open. Kijk later opnieuw.', 'There are no time slots open yet. Check again later.')}</Text>
-          ) : (
-            data.days.map((day) => (
-              <View key={day.date} style={styles.day}>
-                <Text accessibilityRole="header" style={styles.dayName}>
-                  {formatDay(`${day.date}T12:00:00Z`, locale)}
-                </Text>
-                <CardList>
-                  {day.slots.map((slot) => {
-                    const free = slot.capacity - slot.taken;
-                    const off = (slot.full || slot.blockedByOtherSlot) && !slot.mine;
-                    const disabled = slot.mine || slot.full || slot.blockedByOtherSlot || busy !== null;
-                    return (
-                      <Pressable
-                        key={slot.id}
-                        accessibilityRole="button"
-                        accessibilityState={{ disabled, selected: slot.mine, busy: busy === slot.id }}
-                        accessibilityLabel={`${formatTime(slot.start, locale)} - ${formatTime(slot.end, locale)}, ${
-                          slot.mine ? t('jouw tijdslot', 'your time slot') : slot.full ? t('volzet', 'full') : t(`${free} vrij`, `${free} free`)
-                        }`}
-                        disabled={disabled}
-                        onPress={() => void reserve(slot)}
-                        style={({ pressed }) => [styles.slot, pressed && styles.pressed]}
+      {resource.stale ? <StaleNotice onRetry={() => void resource.refresh()} /> : null}
+
+      {data.days.length === 0 ? (
+        <Text style={styles.note}>{t('Er staan nog geen tijdsloten open. Kijk later opnieuw.', 'There are no time slots open yet. Check again later.')}</Text>
+      ) : (
+        data.days.map((day) => (
+          <Section key={day.date} title={formatDay(`${day.date}T12:00:00Z`, locale)}>
+            <CardList inset={0}>
+              {day.slots.map((slot) => {
+                const free = slot.capacity - slot.taken;
+                const off = (slot.full || slot.blockedByOtherSlot) && !slot.mine;
+                const disabled = slot.mine || slot.full || slot.blockedByOtherSlot || busy !== null;
+                return (
+                  <Pressable
+                    key={slot.id}
+                    accessibilityRole="button"
+                    accessibilityState={{ disabled, selected: slot.mine, busy: busy === slot.id }}
+                    accessibilityLabel={`${formatTime(slot.start, locale)} - ${formatTime(slot.end, locale)}, ${
+                      slot.mine ? t('jouw tijdslot', 'your time slot') : slot.full ? t('volzet', 'full') : t(`${free} vrij`, `${free} free`)
+                    }`}
+                    disabled={disabled}
+                    onPress={() => void reserve(slot)}
+                    style={({ pressed }) => [styles.slot, pressed && styles.rowPressed]}
+                  >
+                    <View style={styles.flex}>
+                      <Text style={[styles.slotTime, off && styles.slotTimeOff]}>
+                        {formatTime(slot.start, locale)} - {formatTime(slot.end, locale)}
+                      </Text>
+                      <Text
+                        style={[
+                          styles.slotFree,
+                          slot.full ? styles.slotFreeFull : free <= 2 ? styles.slotFreeLow : null,
+                        ]}
                       >
-                        <View style={styles.flex}>
-                          <Text style={[styles.slotTime, off && styles.slotTimeOff]}>
-                            {formatTime(slot.start, locale)} - {formatTime(slot.end, locale)}
-                          </Text>
-                          <Text
-                            style={[
-                              styles.slotFree,
-                              slot.full ? styles.slotFreeFull : free <= 2 ? styles.slotFreeLow : null,
-                            ]}
-                          >
-                            {slot.full
-                              ? t('Volzet', 'Full')
-                              : slot.blockedByOtherSlot && !slot.mine
-                                ? t(`${free} vrij, je hebt al een tijdslot op deze dag`, `${free} free, you already have a time slot on this day`)
-                                : t(`${free} vrij`, `${free} free`)}
-                          </Text>
-                        </View>
-                        {busy === slot.id ? (
-                          <ActivityIndicator size="small" color={COLORS.strong} />
-                        ) : slot.mine ? (
-                          <View style={[styles.choose, styles.chooseMine]}>
-                            <Text style={[styles.chooseLabel, styles.chooseLabelMine]}>{t('Jouw slot', 'Your slot')}</Text>
-                          </View>
-                        ) : !off ? (
-                          <View style={styles.choose}>
-                            <Text style={styles.chooseLabel}>{t('Kies', 'Pick')}</Text>
-                          </View>
-                        ) : null}
-                      </Pressable>
-                    );
-                  })}
-                </CardList>
-              </View>
-            ))
-          )}
-        </View>
-      </ScrollView>
-    </View>
+                        {slot.full
+                          ? t('Volzet', 'Full')
+                          : slot.blockedByOtherSlot && !slot.mine
+                            ? t(`${free} vrij, je hebt al een tijdslot op deze dag`, `${free} free, you already have a time slot on this day`)
+                            : t(`${free} vrij`, `${free} free`)}
+                      </Text>
+                    </View>
+                    {busy === slot.id ? (
+                      <ActivityIndicator size="small" color={COLORS.strong} />
+                    ) : slot.mine ? (
+                      // Jouw slot in de kleur van wat gekozen is, met een vinkje.
+                      <View style={styles.choose}>
+                        <Check size={14} color={COLORS.onSelected} strokeWidth={2.6} />
+                        <Text style={styles.chooseLabel}>{t('Jouw slot', 'Your slot')}</Text>
+                      </View>
+                    ) : !off ? (
+                      <View style={styles.choose}>
+                        <Text style={styles.chooseLabel}>{t('Kies', 'Pick')}</Text>
+                      </View>
+                    ) : null}
+                  </Pressable>
+                );
+              })}
+            </CardList>
+          </Section>
+        ))
+      )}
+    </GlassScroll>
   );
 }
 
@@ -252,27 +236,16 @@ function timeslotError(code: string, message: string): string {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: COLORS.paper },
-  scroll: { paddingBottom: SPACING.xxl },
-  // Wat boven de kop verschijnt als je op iOS omlaag trekt: geel, zoals de kop.
-  overscroll: {
-    position: 'absolute',
-    top: -1000,
-    left: 0,
-    right: 0,
-    height: 1000,
-    backgroundColor: COLORS.head,
-  },
-  content: { paddingHorizontal: SPACING.xl - 4, paddingTop: SPACING.xl - 2, gap: SPACING.xl },
+  content: { paddingTop: SPACING.sm, gap: SPACING.xl },
   flex: { flex: 1 },
-  pressed: { opacity: 0.6 },
-  title: { ...TYPE.cardTitle, color: COLORS.ink },
-  body: { ...TYPE.body, color: COLORS.body },
-  hint: { ...TYPE.small, color: COLORS.muted },
-  headHint: { fontFamily: FONTS.semibold, fontSize: 14, lineHeight: 20, color: COLORS.strong },
+  pressed: { opacity: 0.7 },
+  rowPressed: { backgroundColor: COLORS.wash },
+  title: { ...TYPE.headline, color: COLORS.ink },
+  body: { ...TYPE.bodyText, color: COLORS.body },
+  hint: { ...TYPE.footnote, color: COLORS.muted },
+  // Een losse regel, op de lijn van de tekst in de cellen eronder.
+  note: { ...TYPE.subhead, color: COLORS.muted, paddingHorizontal: SPACING.lg },
 
-  // Je tijdslot: een witte kaart in het geel.
-  mine: { backgroundColor: COLORS.surface, borderRadius: 20, padding: SPACING.lg, gap: SPACING.sm, ...CARD_SHADOW },
   mineHead: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
   mineRow: {
     flexDirection: 'row',
@@ -282,6 +255,7 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: COLORS.line2,
   },
+  // Verwijderen: een tweede keuze, als pil op een navy waas.
   release: {
     minHeight: 40,
     minWidth: 92,
@@ -289,33 +263,32 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderRadius: RADIUS.pill,
     paddingHorizontal: SPACING.md,
-    backgroundColor: COLORS.paper,
+    backgroundColor: COLORS.wash,
   },
-  releaseLabel: { fontFamily: FONTS.semibold, fontSize: 13, color: COLORS.strong },
+  releaseLabel: { ...TYPE.footnote, fontFamily: FONTS.semibold, color: COLORS.strong },
 
-  day: { gap: SPACING.sm },
-  dayName: {
-    fontFamily: FONTS.bold,
-    fontSize: 20,
-    letterSpacing: -0.4,
-    color: COLORS.strong,
-    textTransform: 'capitalize',
-    paddingHorizontal: SPACING.xs,
+  slot: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.md,
+    minHeight: 60,
+    paddingVertical: SPACING.sm,
+    paddingHorizontal: SPACING.lg,
   },
-  slot: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, minHeight: 60, paddingVertical: SPACING.sm },
-  slotTime: { fontFamily: FONTS.semibold, fontSize: 16, color: COLORS.ink, fontVariant: ['tabular-nums'] },
+  slotTime: { ...TYPE.headline, color: COLORS.ink, fontVariant: ['tabular-nums'] },
   slotTimeOff: { color: COLORS.muted },
-  slotFree: { ...TYPE.small, color: COLORS.okInk, marginTop: 2 },
+  slotFree: { ...TYPE.footnote, color: COLORS.okInk, marginTop: 2 },
   slotFreeLow: { color: COLORS.lowInk },
   slotFreeFull: { color: COLORS.muted },
+  // Kiezen en je eigen slot: navy met wit, zoals een primaire knop en wat gekozen is.
   choose: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
     height: 36,
-    justifyContent: 'center',
     paddingHorizontal: SPACING.lg,
     borderRadius: RADIUS.pill,
-    backgroundColor: COLORS.band,
+    backgroundColor: COLORS.selected,
   },
-  chooseMine: { backgroundColor: COLORS.yellow },
-  chooseLabel: { fontFamily: FONTS.bold, fontSize: 13, color: COLORS.yellow },
-  chooseLabelMine: { color: COLORS.onYellow },
+  chooseLabel: { ...TYPE.footnote, fontFamily: FONTS.bold, color: COLORS.onSelected },
 });

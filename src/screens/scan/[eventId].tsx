@@ -1,6 +1,7 @@
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useKeepAwake } from 'expo-keep-awake';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import {
   AlertCircle,
   Camera,
@@ -20,11 +21,12 @@ import {
   X,
   XCircle,
 } from 'lucide-react-native';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { HeadButton, PageHead } from '../../components/PageHead';
+import { GlassButton } from '../../components/glass/GlassButton';
+import { BAR_ROW } from '../../components/head';
 import { ConflictBanner, OfflineBanner, QueueBanner } from '../../components/scanner/Banners';
 import { ScannerFeedback } from '../../components/scanner/ScannerFeedback';
 import { ScanCounters } from '../../components/scanner/SessionPanel';
@@ -37,7 +39,8 @@ import {
   ScannersSheet,
 } from '../../components/scanner/Sheets';
 import { useScanner } from '../../scanner/useScanner';
-import { COLORS, FONTS, HIT_TARGET, RADIUS, SCANNER, SPACING } from '../../theme/tokens';
+import { IS_DARK } from '../../theme/mode';
+import { COLORS, FONTS, HIT_TARGET, RADIUS, SCANNER, SPACING, TYPE } from '../../theme/tokens';
 import { t } from '../../i18n';
 
 type Sheet = 'none' | 'gate' | 'manual' | 'card' | 'names' | 'history' | 'scanners';
@@ -55,9 +58,11 @@ type Sheet = 'none' | 'gate' | 'manual' | 'card' | 'names' | 'history' | 'scanne
  * knoppen zijn waar je per ongeluk op tikt terwijl er een rij voor je staat, en
  * een veeg naar beneden mag de scanner niet sluiten. Dicht gaat met het kruis.
  *
- * Tot november 2026 was dit het enige donkere scherm van de app. Nu draagt het de
- * navy `PageHead` en het lichte ontwerp van de rest (`SCANNER` uit de tokens); enkel
- * het camerabeeld en de feedback na een scan zijn nog een gekleurd vlak.
+ * Tot november 2026 was dit het enige donkere scherm van de app. In Glas (eind
+ * november 2026) draagt het een vaste kop zoals de navigatiebalk van de rest, op
+ * papier, en is wat je aantikt navy (in het donker wit) in plaats van geel. Enkel
+ * het camerabeeld met zijn gele richtkader en de feedback na een scan zijn nog
+ * een gekleurd vlak.
  */
 export default function ScanScreen() {
   const router = useRouter();
@@ -76,32 +81,45 @@ export default function ScanScreen() {
   // Een telefoon die na dertig seconden in slaap valt is aan een deur onbruikbaar.
   useKeepAwake();
 
+  const kicker = t('Tickets scannen', 'Scan tickets');
+  // Het kruis staat er ook terwijl de scanner laadt of faalt: een veeg sluit dit
+  // scherm niet, en op een iPhone is er geen terugknop.
+  const closeButton = (
+    <GlassButton icon={X} accessibilityLabel={t('Scanner sluiten', 'Close scanner')} onPress={close} />
+  );
+
   if (scanner.loading) {
     return (
-      <SafeAreaView style={[styles.screen, styles.center]}>
-        <ActivityIndicator color={SCANNER.accent} />
-        <Text style={styles.muted}>{t('Scanner laden', 'Loading scanner')}</Text>
+      <SafeAreaView style={styles.screen} edges={['bottom']}>
+        <ScannerHead kicker={kicker} right={closeButton} />
+        <View style={styles.center}>
+          <ActivityIndicator color={SCANNER.accent} />
+          <Text style={styles.muted}>{t('Scanner laden', 'Loading scanner')}</Text>
+        </View>
       </SafeAreaView>
     );
   }
 
   if (!scanner.bootstrap || scanner.bootstrapError) {
     return (
-      <SafeAreaView style={[styles.screen, styles.center]}>
-        <XCircle size={32} color={SCANNER.countRejected} />
-        <Text style={styles.errorTitle}>{t('Scanner niet beschikbaar', 'Scanner not available')}</Text>
-        <Text style={styles.muted}>{scanner.bootstrapError}</Text>
-        <Pressable
-          style={styles.retry}
-          onPress={() => void scanner.loadBootstrap()}
-          accessibilityRole="button"
-        >
-          <RefreshCw size={16} color={SCANNER.accentInk} />
-          <Text style={styles.retryText}>{t('Opnieuw proberen', 'Try again')}</Text>
-        </Pressable>
-        <Pressable onPress={close} hitSlop={12} accessibilityRole="button">
-          <Text style={styles.muted}>{t('Sluiten', 'Close')}</Text>
-        </Pressable>
+      <SafeAreaView style={styles.screen} edges={['bottom']}>
+        <ScannerHead kicker={kicker} right={closeButton} />
+        <View style={styles.center}>
+          <XCircle size={32} color={SCANNER.countRejected} />
+          <Text style={styles.errorTitle}>{t('Scanner niet beschikbaar', 'Scanner not available')}</Text>
+          <Text style={styles.muted}>{scanner.bootstrapError}</Text>
+          <Pressable
+            style={({ pressed }) => [styles.retry, pressed && styles.pressed]}
+            onPress={() => void scanner.loadBootstrap()}
+            accessibilityRole="button"
+          >
+            <RefreshCw size={16} color={SCANNER.accentInk} />
+            <Text style={styles.retryText}>{t('Opnieuw proberen', 'Try again')}</Text>
+          </Pressable>
+          <Pressable onPress={close} hitSlop={12} accessibilityRole="button">
+            <Text style={styles.muted}>{t('Sluiten', 'Close')}</Text>
+          </Pressable>
+        </View>
       </SafeAreaView>
     );
   }
@@ -112,14 +130,13 @@ export default function ScanScreen() {
 
   return (
     <SafeAreaView style={styles.screen} edges={['bottom']}>
-      <PageHead
-        kicker={t('Tickets scannen', 'Scan tickets')}
+      <ScannerHead
+        kicker={kicker}
         title={bootstrap.event.title}
-        back={false}
-        compact
         right={
-          <View style={styles.headActions}>
+          <>
             <View
+              accessible
               style={[styles.pill, scanner.online ? styles.pillOnline : styles.pillOffline]}
               accessibilityLabel={scanner.online ? 'Online' : 'Offline'}
             >
@@ -133,23 +150,20 @@ export default function ScanScreen() {
               </Text>
             </View>
             {bootstrap.canManageScanners ? (
-              <HeadButton
+              <GlassButton
+                icon={UserRoundCog}
                 accessibilityLabel={t('Scanners beheren', 'Manage scanners')}
                 onPress={() => setSheet('scanners')}
                 disabled={!scanner.online}
-              >
-                <UserRoundCog size={20} color={COLORS.ink} />
-              </HeadButton>
+              />
             ) : null}
-            <HeadButton accessibilityLabel={t('Scanner sluiten', 'Close scanner')} onPress={close}>
-              <X size={21} color={COLORS.ink} />
-            </HeadButton>
-          </View>
+            {closeButton}
+          </>
         }
       />
 
       <Pressable
-        style={styles.gateRow}
+        style={({ pressed }) => [styles.gateRow, pressed && styles.rowPressed]}
         onPress={() => setSheet('gate')}
         disabled={bootstrap.gates.length === 0}
         accessibilityRole="button"
@@ -173,6 +187,8 @@ export default function ScanScreen() {
         <ConflictBanner conflicts={scanner.conflicts} onDismiss={scanner.clearConflicts} />
       ) : null}
 
+      {/* Het camerabeeld: de uitzondering op Glas. Donker, met het gele richtkader,
+          en na een scan het vlak in de kleur van het oordeel. */}
       <View style={styles.videoWrap}>
         {cameraReady ? (
           <CameraView
@@ -190,15 +206,16 @@ export default function ScanScreen() {
             <Text style={styles.cameraEmptyTitle}>
               {permission?.granted ? t('Camera is uitgeschakeld', 'Camera is turned off') : t('Cameratoegang is nodig', 'Camera access is needed')}
             </Text>
+            {/* Op het donkere vlak een witte knop met navy, zoals een primaire knop op een donkere band. */}
             <Pressable
-              style={[styles.retry, styles.retryOnDark]}
+              style={({ pressed }) => [styles.retry, styles.retryOnDark, pressed && styles.pressed]}
               onPress={() => {
                 if (permission?.granted) setCameraOn(true);
                 else void requestPermission();
               }}
               accessibilityRole="button"
             >
-              <Camera size={16} color={COLORS.ink} />
+              <Camera size={16} color={COLORS.onPlate} />
               <Text style={[styles.retryText, styles.retryTextOnDark]}>
                 {permission?.granted ? t('Camera starten', 'Start camera') : t('Toegang geven', 'Grant access')}
               </Text>
@@ -207,7 +224,10 @@ export default function ScanScreen() {
               <View style={styles.cameraDenied}>
                 <AlertCircle size={15} color={SCANNER.onStatusMuted} />
                 <Text style={styles.cameraDeniedText}>
-                  Cameratoegang werd geweigerd; zet ze aan in de instellingen van je toestel.
+                  {t(
+                    'Cameratoegang werd geweigerd; zet ze aan in de instellingen van je toestel.',
+                    'Camera access was denied; turn it on in the settings of your device.',
+                  )}
                 </Text>
               </View>
             ) : null}
@@ -261,7 +281,7 @@ export default function ScanScreen() {
       <View style={styles.session}>
         <ScanCounters counts={scanner.sessionCounts} stats={scanner.serverStats} />
         <Pressable
-          style={styles.historyButton}
+          style={({ pressed }) => [styles.historyButton, pressed && styles.rowPressed]}
           onPress={() => setSheet('history')}
           accessibilityRole="button"
           accessibilityLabel={t(
@@ -317,6 +337,44 @@ export default function ScanScreen() {
   );
 }
 
+/**
+ * De kop van de scanner, in de vorm van de vaste navigatiebalk van Glas: op
+ * papier met een haarlijn eronder, en een kruis in plaats van een terugknop, want
+ * dit is een modal. `NavBar` zelf heeft geen bovenschrift en centreert zijn
+ * titel; hier staat de naam van het evenement links, onder "Tickets scannen", en
+ * wordt een lange naam afgekapt voor de pil en de knoppen.
+ *
+ * Zonder titel (terwijl er geladen wordt) staat het bovenschrift als titel.
+ */
+function ScannerHead({ kicker, title, right }: { kicker: string; title?: string; right: React.ReactNode }) {
+  const insets = useSafeAreaInsets();
+  // Op papier staat de statusbalk donker, in het donkere thema licht, zoals onder
+  // `NavBar`. Een modal mag die niet erven van het scherm eronder, dat misschien
+  // een foto droeg.
+  useFocusEffect(
+    useCallback(() => {
+      StatusBar.setStyle(IS_DARK ? 'light' : 'dark', true);
+    }, []),
+  );
+  return (
+    <View style={[styles.head, { paddingTop: insets.top }]}>
+      <View style={styles.headRow}>
+        <View style={styles.headText}>
+          {title ? (
+            <Text style={styles.headKicker} numberOfLines={1} maxFontSizeMultiplier={1.4}>
+              {kicker}
+            </Text>
+          ) : null}
+          <Text accessibilityRole="header" style={styles.headTitle} numberOfLines={1} maxFontSizeMultiplier={1.4}>
+            {title || kicker}
+          </Text>
+        </View>
+        <View style={styles.headActions}>{right}</View>
+      </View>
+    </View>
+  );
+}
+
 function Tool({
   icon,
   label,
@@ -332,7 +390,12 @@ function Tool({
 }) {
   return (
     <Pressable
-      style={[styles.tool, active && styles.toolActive, disabled && styles.toolDisabled]}
+      style={({ pressed }) => [
+        styles.tool,
+        active && styles.toolActive,
+        pressed && styles.pressed,
+        disabled && styles.toolDisabled,
+      ]}
       onPress={onPress}
       disabled={disabled}
       accessibilityRole="button"
@@ -347,23 +410,50 @@ function Tool({
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: SCANNER.shell },
-  muted: { fontFamily: FONTS.regular, fontSize: 13, color: SCANNER.textMuted },
-  center: { alignItems: 'center', justifyContent: 'center', gap: SPACING.sm, padding: SPACING.xxl },
-  errorTitle: { fontFamily: FONTS.bold, fontSize: 18, color: SCANNER.text },
+  muted: { ...TYPE.footnote, color: SCANNER.textMuted, textAlign: 'center' },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: SPACING.sm, padding: SPACING.xxl },
+  errorTitle: { ...TYPE.title3, color: SCANNER.text, textAlign: 'center' },
+  pressed: { opacity: 0.7 },
+  rowPressed: { backgroundColor: COLORS.wash },
+
+  // De kop: dezelfde maten als de vaste `NavBar`.
+  head: {
+    backgroundColor: SCANNER.shell,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: COLORS.line2,
+    zIndex: 10,
+  },
+  headRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: BAR_ROW,
+    paddingHorizontal: SPACING.md,
+    gap: SPACING.sm,
+  },
+  headText: { flex: 1, minWidth: 0, paddingLeft: SPACING.xs },
+  headKicker: {
+    ...TYPE.caption2,
+    fontFamily: FONTS.semibold,
+    letterSpacing: 0.4,
+    textTransform: 'uppercase',
+    color: SCANNER.textMuted,
+  },
+  headTitle: { ...TYPE.headline, color: SCANNER.text },
+  headActions: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
+
   retry: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+    minHeight: HIT_TARGET,
     backgroundColor: SCANNER.accent,
     borderRadius: RADIUS.pill,
-    paddingVertical: 10,
     paddingHorizontal: SPACING.lg,
   },
-  retryText: { fontFamily: FONTS.semibold, fontSize: 14, color: SCANNER.accentInk },
-  retryOnDark: { backgroundColor: SCANNER.reticle },
-  retryTextOnDark: { color: COLORS.ink },
-  headActions: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
-  dimmed: { opacity: 0.4 },
+  retryText: { ...TYPE.subhead, fontFamily: FONTS.semibold, color: SCANNER.accentInk },
+  // Wit en navy in beide thema's: het vlak eronder is altijd donker.
+  retryOnDark: { backgroundColor: COLORS.plate },
+  retryTextOnDark: { color: COLORS.onPlate },
   pill: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -374,7 +464,7 @@ const styles = StyleSheet.create({
   },
   pillOnline: { backgroundColor: SCANNER.onlineBg },
   pillOffline: { backgroundColor: SCANNER.offlineBg },
-  pillText: { fontFamily: FONTS.semibold, fontSize: 12 },
+  pillText: { ...TYPE.caption, fontFamily: FONTS.semibold },
   gateRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -382,15 +472,15 @@ const styles = StyleSheet.create({
     minHeight: 44,
     paddingHorizontal: SPACING.lg,
     backgroundColor: SCANNER.header,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.line,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: SCANNER.line,
   },
-  gateText: { flex: 1, fontFamily: FONTS.medium, fontSize: 13, color: SCANNER.textMuted },
+  gateText: { ...TYPE.footnote, flex: 1, fontFamily: FONTS.medium, color: SCANNER.textMuted },
   videoWrap: { flex: 1, minHeight: 240, backgroundColor: SCANNER.videoWell, overflow: 'hidden' },
   cameraEmpty: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', gap: SPACING.sm, padding: SPACING.xl },
-  cameraEmptyTitle: { fontFamily: FONTS.semibold, fontSize: 15, color: SCANNER.onStatus },
+  cameraEmptyTitle: { ...TYPE.subhead, fontFamily: FONTS.semibold, color: SCANNER.onStatus, textAlign: 'center' },
   cameraDenied: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: SPACING.lg },
-  cameraDeniedText: { flex: 1, fontFamily: FONTS.regular, fontSize: 12, color: SCANNER.onStatusMuted },
+  cameraDeniedText: { ...TYPE.caption, flex: 1, color: SCANNER.onStatusMuted },
   reticle: {
     ...StyleSheet.absoluteFill,
     alignItems: 'center',
@@ -406,9 +496,10 @@ const styles = StyleSheet.create({
     gap: SPACING.sm,
     padding: SPACING.sm,
     backgroundColor: SCANNER.header,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.line,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: SCANNER.line,
   },
+  // Met een eigen achtergrond, ook uit: anders tekent Android de hoeken vierkant zodra hij aan gaat.
   tool: {
     flex: 1,
     minHeight: HIT_TARGET + 10,
@@ -420,7 +511,7 @@ const styles = StyleSheet.create({
   },
   toolActive: { backgroundColor: SCANNER.accent },
   toolDisabled: { opacity: 0.4 },
-  toolLabel: { fontFamily: FONTS.medium, fontSize: 11, color: SCANNER.text },
+  toolLabel: { ...TYPE.caption2, color: SCANNER.text },
   toolLabelActive: { color: SCANNER.accentInk, fontFamily: FONTS.semibold },
   session: { backgroundColor: SCANNER.header },
   historyButton: {
@@ -432,6 +523,6 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: SCANNER.line,
   },
-  historyButtonLabel: { flex: 1, fontFamily: FONTS.medium, fontSize: 14, color: SCANNER.text },
-  historyButtonCount: { fontFamily: FONTS.semibold, fontSize: 14, color: SCANNER.textMuted },
+  historyButtonLabel: { ...TYPE.subhead, flex: 1, fontFamily: FONTS.medium, color: SCANNER.text },
+  historyButtonCount: { ...TYPE.subhead, fontFamily: FONTS.semibold, color: SCANNER.textMuted, fontVariant: ['tabular-nums'] },
 });

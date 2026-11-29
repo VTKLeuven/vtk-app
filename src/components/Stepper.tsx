@@ -1,8 +1,9 @@
 import { Minus, Plus } from 'lucide-react-native';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
-import { COLORS, RADIUS, SPACING, TYPE } from '../theme/tokens';
+import { COLORS, SPACING, TYPE } from '../theme/tokens';
 import { t } from '../i18n';
+import { IconButton } from './IconButton';
 
 /**
  * Een aantal kiezen: min, het getal, plus.
@@ -11,6 +12,10 @@ import { t } from '../i18n';
  * betrouwbaar raakt. Ze krijgen allebei een `accessibilityLabel` met de naam van
  * het item erin: zonder dat hoort een screenreader twintig keer "plus" zonder te
  * weten waarvan.
+ *
+ * In Glas (eind november 2026) zijn het de ronde knoppen van de inhoud
+ * (`IconButton`): een navy waas met een navy icoon, en gedempt wanneer ze niet
+ * meer kunnen. Geen geel: dat is voor de ene knop die bestelt.
  */
 export function Stepper({
   value,
@@ -32,52 +37,34 @@ export function Stepper({
 
   return (
     <View style={styles.root}>
-      <Pressable
-        accessibilityRole="button"
+      <IconButton
+        icon={Minus}
         accessibilityLabel={t(`Eén minder: ${label}`, `One fewer: ${label}`)}
         disabled={!canRemove}
         onPress={() => onChange(value - 1)}
-        style={({ pressed }) => [
-          styles.button,
-          !canRemove && styles.buttonOff,
-          pressed && styles.buttonPressed,
-        ]}
-      >
-        <Minus color={canRemove ? COLORS.ink : COLORS.muted} size={18} />
-      </Pressable>
+      />
 
-      <Text style={styles.value} accessibilityLabel={`${value} maal ${label}`}>
+      <Text style={styles.value} accessibilityLabel={t(`${value} maal ${label}`, `${value} times ${label}`)}>
         {value}
       </Text>
 
-      <Pressable
-        accessibilityRole="button"
+      <IconButton
+        icon={Plus}
         accessibilityLabel={t(`Eén meer: ${label}`, `One more: ${label}`)}
         disabled={!canAdd}
         onPress={() => onChange(value + 1)}
-        style={({ pressed }) => [
-          styles.button,
-          !canAdd && styles.buttonOff,
-          pressed && styles.buttonPressed,
-        ]}
-      >
-        <Plus color={canAdd ? COLORS.ink : COLORS.muted} size={18} />
-      </Pressable>
+      />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs },
-  button: {
-    width: 44,
-    height: 44,
-    borderRadius: RADIUS.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: COLORS.paper2,
+  value: {
+    ...TYPE.headline,
+    color: COLORS.ink,
+    minWidth: 28,
+    textAlign: 'center',
+    fontVariant: ['tabular-nums'],
   },
-  buttonOff: { opacity: 0.5 },
-  buttonPressed: { opacity: 0.7 },
-  value: { ...TYPE.cardTitle, color: COLORS.ink, minWidth: 28, textAlign: 'center' },
 });

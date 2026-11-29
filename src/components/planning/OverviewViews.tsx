@@ -6,7 +6,6 @@ import { shortDay } from '../../planning/grid';
 import type { CourseRow, OverviewSession, SemesterView } from '../../planning/overview';
 import type { PlanningHandle } from '../../planning/usePlanning';
 import { COLORS, FONTS, PLANNING, RADIUS, SPACING, TYPE } from '../../theme/tokens';
-import { CARD_SHADOW } from '../HomeSection';
 import { IS_EN, t } from '../../i18n';
 
 /**
@@ -14,6 +13,10 @@ import { IS_EN, t } from '../../i18n';
  * telefoon. Dezelfde getallen (zie `planning/overview.ts`), een andere vorm: op
  * een smal scherm wordt de lijst met daarnaast een detail een lijst die openklapt,
  * en het semesterraster schuift horizontaal met de vaknamen vast links.
+ *
+ * In Glas (eind november 2026) witte cellen zonder schaduw. Een opengeklapt vak
+ * is een lichtgrijs vlak in dezelfde cel, met de lessen erin als rijen en niet
+ * als witte kaartjes: geen kaart in een kaart.
  *
  * Afvinken hier is afvinken op Burgieclan, zoals in de week.
  */
@@ -56,7 +59,10 @@ function ProgressBar({ row }: { row: CourseRow }) {
   );
 }
 
-const ratio = (row: CourseRow) => (row.past > 0 ? `${row.done}/${row.past}` : `vanaf ${dayMonth(row.sessions[0].session.date)}`);
+const ratio = (row: CourseRow) =>
+  row.past > 0
+    ? `${row.done}/${row.past}`
+    : t(`vanaf ${dayMonth(row.sessions[0].session.date)}`, `from ${dayMonth(row.sessions[0].session.date)}`);
 
 // ── Per vak ─────────────────────────────────────────────────────────────────
 
@@ -82,7 +88,9 @@ export function CourseList({
       {data.rows.map((row, index) => {
         const expanded = row.key === open;
         return (
-          <View key={row.key} style={index > 0 && styles.cardLine}>
+          <View key={row.key}>
+            {/* De haarlijn begint bij de tekst, zoals in een gegroepeerde lijst. */}
+            {index > 0 ? <View style={styles.separator} /> : null}
             <Pressable
               accessibilityRole="button"
               accessibilityState={{ expanded }}
@@ -91,20 +99,22 @@ export function CourseList({
                 `${row.label}, ${row.done} of ${row.past} checked off${row.missed > 0 ? `, ${row.missed} to catch up` : ''}`,
               )}
               onPress={() => onToggle(row.key)}
-              style={({ pressed }) => [styles.course, expanded && styles.courseOpen, pressed && styles.pressed]}
+              style={({ pressed }) => [styles.course, expanded && styles.courseOpen, pressed && styles.rowPressed]}
             >
               <View style={styles.courseHead}>
                 <Text style={styles.courseName}>{row.label}</Text>
                 <Text style={styles.courseRatio}>{ratio(row)}</Text>
                 {expanded ? (
-                  <ChevronDown size={16} color={COLORS.muted} />
+                  <ChevronDown size={18} color={COLORS.muted} />
                 ) : (
-                  <ChevronRight size={16} color={COLORS.muted} />
+                  <ChevronRight size={18} color={COLORS.muted} />
                 )}
               </View>
               <View style={styles.courseBarRow}>
                 <ProgressBar row={row} />
-                {row.missed > 0 ? <Text style={styles.catchup}>{row.missed} in te halen</Text> : null}
+                {row.missed > 0 ? (
+                  <Text style={styles.catchup}>{t(`${row.missed} in te halen`, `${row.missed} to catch up`)}</Text>
+                ) : null}
               </View>
             </Pressable>
             {expanded ? (
@@ -143,12 +153,19 @@ function CourseDetail({
     <View style={styles.detail}>
       <View style={styles.badges}>
         <Text style={[styles.badge, styles.badgeMuted]}>
-          {row.done} van {row.past} voorbije afgevinkt
+          {t(`${row.done} van ${row.past} voorbije afgevinkt`, `${row.done} of ${row.past} past checked off`)}
         </Text>
-        {row.missed > 0 ? <Text style={[styles.badge, styles.badgeCatchup]}>{row.missed} in te halen</Text> : null}
-        <Text style={[styles.badge, styles.badgeMuted]}>{row.upcoming} nog te komen</Text>
+        {row.missed > 0 ? (
+          <Text style={[styles.badge, styles.badgeCatchup]}>{t(`${row.missed} in te halen`, `${row.missed} to catch up`)}</Text>
+        ) : null}
+        <Text style={[styles.badge, styles.badgeMuted]}>{t(`${row.upcoming} nog te komen`, `${row.upcoming} still to come`)}</Text>
         {catalogue ? (
-          <Pressable accessibilityRole="link" onPress={() => onOpenCourse(catalogue[1])} hitSlop={4}>
+          <Pressable
+            accessibilityRole="link"
+            onPress={() => onOpenCourse(catalogue[1])}
+            hitSlop={10}
+            style={({ pressed }) => pressed && styles.pressed}
+          >
             <Text style={[styles.badge, styles.badgeLink]}>{t('Vak openen', 'Open course')}</Text>
           </Pressable>
         ) : null}
@@ -244,7 +261,12 @@ function SessionRow({
           ) : (
             <View style={{ flex: 1 }} />
           )}
-          {isNext ? <Text style={[styles.tag, styles.tagInfo]}>{t('Volgende', 'Next')}</Text> : e.date === today ? <Text style={[styles.tag, styles.tagInfo]}>{t('Vandaag', 'Today')}</Text> : null}
+          {/* Vandaag in navy met wit, zoals wat nu is; de volgende les op een waas. */}
+          {isNext ? (
+            <Text style={[styles.tag, styles.tagNext]}>{t('Volgende', 'Next')}</Text>
+          ) : e.date === today ? (
+            <Text style={[styles.tag, styles.tagToday]}>{t('Vandaag', 'Today')}</Text>
+          ) : null}
           {s.mandatory ? <Text style={[styles.tag, styles.tagDanger]}>{t('Verplicht', 'Mandatory')}</Text> : null}
           {s.missed ? <Text style={styles.missedText}>{t('Niet afgevinkt', 'Not checked off')}</Text> : null}
         </View>
@@ -256,7 +278,8 @@ function SessionRow({
 // ── Semester ────────────────────────────────────────────────────────────────
 
 const NAME_WIDTH = 128;
-const WEEK_WIDTH = 38;
+// Breed genoeg voor "23 nov" in 11 pt, het kleinste dat er mag staan.
+const WEEK_WIDTH = 42;
 const RATIO_WIDTH = 92;
 const ROW_HEIGHT = 58;
 
@@ -303,7 +326,7 @@ export function SemesterGrid({ data, onCourse }: { data: SemesterView; onCourse:
               accessibilityRole="button"
               accessibilityLabel={t(`${row.label}: lessen bekijken`, `${row.label}: view classes`)}
               onPress={() => onCourse(row.key)}
-              style={({ pressed }) => [styles.nameCell, styles.gridRow, pressed && styles.pressed]}
+              style={({ pressed }) => [styles.nameCell, styles.gridRow, pressed && styles.rowPressed]}
             >
               <Text style={styles.gridName} numberOfLines={3}>
                 {row.label}
@@ -324,7 +347,11 @@ export function SemesterGrid({ data, onCourse }: { data: SemesterView; onCourse:
                 return (
                   <View key={monday} style={[styles.weekHead, now && styles.weekNow]}>
                     <Text style={[styles.weekLabel, now && styles.weekLabelNow]}>W{data.firstWeek + i}</Text>
-                    <Text style={styles.weekDate}>{dayMonth(monday)}</Text>
+                    <Text style={styles.weekDate} numberOfLines={1}>
+                      {dayMonth(monday)}
+                    </Text>
+                    {/* Deze week: vet en met een navy stip, tot Glas een gele streep. */}
+                    {now ? <View style={styles.weekDot} /> : null}
                   </View>
                 );
               })}
@@ -380,41 +407,50 @@ function Legend({ style, label }: { style: object; label: string }) {
 }
 
 const styles = StyleSheet.create({
-  pressed: { opacity: 0.65 },
+  pressed: { opacity: 0.7 },
+  rowPressed: { backgroundColor: COLORS.wash },
   gap: { gap: SPACING.md },
   flexRow: { flexDirection: 'row' },
-  hint: { ...TYPE.small, color: COLORS.muted },
-  intro: { ...TYPE.small, color: COLORS.body },
+  hint: { ...TYPE.footnote, color: COLORS.muted, paddingHorizontal: SPACING.xs },
+  intro: { ...TYPE.footnote, color: COLORS.body, paddingHorizontal: SPACING.xs },
 
-
-  card: { backgroundColor: COLORS.surface, borderRadius: 20, overflow: 'hidden', ...CARD_SHADOW },
-  cardLine: { borderTopWidth: 1, borderTopColor: COLORS.line },
+  card: { backgroundColor: COLORS.surface, borderRadius: RADIUS.cell, overflow: 'hidden' },
+  separator: {
+    position: 'absolute',
+    top: 0,
+    left: SPACING.lg,
+    right: 0,
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: COLORS.line2,
+    zIndex: 1,
+  },
 
   course: { paddingHorizontal: SPACING.lg, paddingVertical: SPACING.md, gap: 8 },
   courseOpen: { backgroundColor: COLORS.paper2 },
   courseHead: { flexDirection: 'row', alignItems: 'flex-start', gap: SPACING.sm },
-  courseName: { fontFamily: FONTS.semibold, fontSize: 15, lineHeight: 20, color: COLORS.ink, flex: 1 },
-  courseRatio: { ...TYPE.small, fontFamily: FONTS.medium, color: COLORS.muted, fontVariant: ['tabular-nums'] },
+  courseName: { ...TYPE.headline, color: COLORS.ink, flex: 1 },
+  courseRatio: { ...TYPE.footnote, fontFamily: FONTS.medium, color: COLORS.muted, fontVariant: ['tabular-nums'], paddingTop: 2 },
   courseBarRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
   bar: { flex: 1, height: 6, borderRadius: 3, overflow: 'hidden', flexDirection: 'row', backgroundColor: COLORS.paper2 },
-  catchup: { fontFamily: FONTS.medium, fontSize: 12, color: PLANNING.catchupText },
+  catchup: { ...TYPE.caption, fontFamily: FONTS.medium, color: PLANNING.catchupText },
 
+  // Het opengeklapte vak: hetzelfde lichtgrijze vlak als zijn kop, de lessen als
+  // rijen erin.
   detail: { paddingHorizontal: SPACING.md, paddingBottom: SPACING.lg, gap: SPACING.md, backgroundColor: COLORS.paper2 },
   badges: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingHorizontal: SPACING.xs },
   badge: {
+    ...TYPE.caption,
     fontFamily: FONTS.medium,
-    fontSize: 12,
     paddingHorizontal: 9,
     paddingVertical: 4,
     borderRadius: RADIUS.pill,
     overflow: 'hidden',
-    borderWidth: 1,
   },
-  badgeMuted: { color: COLORS.body, borderColor: COLORS.line2, backgroundColor: COLORS.surface },
-  badgeCatchup: { color: PLANNING.catchupText, borderColor: PLANNING.catchupBorder, backgroundColor: PLANNING.catchupBg },
-  badgeLink: { color: PLANNING.lectureText, borderColor: PLANNING.lectureBorder, backgroundColor: PLANNING.lectureBg },
+  badgeMuted: { color: COLORS.body, backgroundColor: COLORS.surface },
+  badgeCatchup: { color: PLANNING.catchupText, backgroundColor: PLANNING.catchupBg },
+  badgeLink: { fontFamily: FONTS.semibold, color: COLORS.strong, backgroundColor: COLORS.wash },
 
-  section: { backgroundColor: COLORS.surface, borderRadius: 14, paddingHorizontal: SPACING.sm, paddingBottom: 4 },
+  section: { gap: 2 },
   sectionHead: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -422,20 +458,20 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 4,
     paddingHorizontal: SPACING.xs,
-    paddingTop: SPACING.md,
-    paddingBottom: SPACING.sm,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.line,
+    paddingTop: SPACING.xs,
+    paddingBottom: SPACING.xs,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: COLORS.line2,
   },
-  sectionTitle: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.ink },
+  sectionTitle: { ...TYPE.subhead, fontFamily: FONTS.semibold, color: COLORS.ink },
   sectionCount: { fontFamily: FONTS.regular, color: COLORS.muted },
-  sectionMeta: { ...TYPE.small, color: COLORS.muted },
+  sectionMeta: { ...TYPE.footnote, color: COLORS.muted },
 
   session: {
     flexDirection: 'row',
     alignItems: 'center',
     borderRadius: 10,
-    marginTop: 4,
+    marginTop: 2,
   },
   sessionMissed: { backgroundColor: PLANNING.catchupBg },
   checkHit: { width: 44, height: 48, alignItems: 'center', justifyContent: 'center' },
@@ -452,39 +488,48 @@ const styles = StyleSheet.create({
   checkUpcoming: { borderStyle: 'dashed', borderColor: COLORS.line2 },
   sessionBody: { flex: 1, paddingVertical: 8, paddingRight: SPACING.sm, gap: 2 },
   sessionTop: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
-  week: { fontFamily: FONTS.regular, fontSize: 11, color: COLORS.muted, fontVariant: ['tabular-nums'] },
-  sessionDay: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.ink },
-  sessionTime: { ...TYPE.small, color: COLORS.body, fontVariant: ['tabular-nums'] },
+  week: { ...TYPE.caption2, fontFamily: FONTS.regular, color: COLORS.muted, fontVariant: ['tabular-nums'] },
+  sessionDay: { ...TYPE.subhead, fontFamily: FONTS.semibold, color: COLORS.ink },
+  sessionTime: { ...TYPE.footnote, color: COLORS.body, fontVariant: ['tabular-nums'] },
   sessionBottom: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  sessionPlace: { ...TYPE.small, color: COLORS.muted, flex: 1 },
+  sessionPlace: { ...TYPE.footnote, color: COLORS.muted, flex: 1 },
   tag: {
+    ...TYPE.caption2,
     fontFamily: FONTS.semibold,
-    fontSize: 10.5,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 6,
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderRadius: RADIUS.pill,
     overflow: 'hidden',
   },
-  tagInfo: { color: PLANNING.lectureText, backgroundColor: PLANNING.lectureBg },
+  tagToday: { color: COLORS.onSelected, backgroundColor: COLORS.selected },
+  tagNext: { color: COLORS.strong, backgroundColor: COLORS.wash },
   tagDanger: { color: PLANNING.dangerText, backgroundColor: COLORS.dangerBg },
-  missedText: { fontFamily: FONTS.medium, fontSize: 12, color: PLANNING.catchupText },
+  missedText: { ...TYPE.caption, fontFamily: FONTS.medium, color: PLANNING.catchupText },
 
-  legend: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.md },
+  legend: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.md, paddingHorizontal: SPACING.xs },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   legendSwatch: { width: 12, height: 12, borderRadius: 3 },
-  legendLabel: { ...TYPE.small, color: COLORS.muted },
+  legendLabel: { ...TYPE.footnote, color: COLORS.muted },
 
   gridCard: { flexDirection: 'row' },
-  gridHead: { height: 44, borderBottomWidth: 1, borderBottomColor: COLORS.line, backgroundColor: COLORS.paper2 },
-  gridHeadText: { fontFamily: FONTS.medium, fontSize: 12, color: COLORS.muted },
+  gridHead: { height: 48, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: COLORS.line2, backgroundColor: COLORS.paper2 },
+  gridHeadText: { ...TYPE.caption, fontFamily: FONTS.medium, color: COLORS.muted },
   nameCell: { justifyContent: 'center', paddingHorizontal: SPACING.md },
-  gridRow: { height: ROW_HEIGHT, borderBottomWidth: 1, borderBottomColor: COLORS.line },
-  gridName: { fontFamily: FONTS.medium, fontSize: 12.5, lineHeight: 16, color: COLORS.ink },
+  gridRow: { height: ROW_HEIGHT, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: COLORS.line2 },
+  gridName: { ...TYPE.footnote, fontFamily: FONTS.medium, lineHeight: 16, color: COLORS.ink },
   weekHead: { width: WEEK_WIDTH, alignItems: 'center', justifyContent: 'center' },
   weekNow: { backgroundColor: COLORS.paper2 },
-  weekLabel: { fontFamily: FONTS.medium, fontSize: 11, color: COLORS.muted },
-  weekLabelNow: { fontFamily: FONTS.bold, color: COLORS.ink, borderBottomWidth: 2, borderBottomColor: COLORS.yellow },
-  weekDate: { fontFamily: FONTS.regular, fontSize: 9.5, color: COLORS.muted },
+  weekLabel: { ...TYPE.caption2, color: COLORS.muted },
+  weekLabelNow: { fontFamily: FONTS.bold, color: COLORS.ink },
+  weekDate: { ...TYPE.caption2, fontFamily: FONTS.regular, color: COLORS.muted },
+  weekDot: {
+    position: 'absolute',
+    bottom: 3,
+    width: 5,
+    height: 5,
+    borderRadius: 2.5,
+    backgroundColor: COLORS.strong,
+  },
   weekCell: {
     width: WEEK_WIDTH,
     flexDirection: 'row',
@@ -497,7 +542,7 @@ const styles = StyleSheet.create({
   square: { width: 11, height: 11, borderRadius: 3 },
   squareMandatory: { outlineColor: PLANNING.danger, outlineWidth: 1.5, outlineOffset: 1, outlineStyle: 'solid' },
   ratioCell: { width: RATIO_WIDTH, alignItems: 'flex-end', justifyContent: 'center', paddingHorizontal: SPACING.md },
-  ratioHead: { height: 44 },
-  ratioNumber: { fontFamily: FONTS.semibold, fontSize: 13, color: COLORS.ink, fontVariant: ['tabular-nums'] },
-  ratioNote: { fontFamily: FONTS.medium, fontSize: 10.5, color: COLORS.muted, textAlign: 'right' },
+  ratioHead: { height: 48 },
+  ratioNumber: { ...TYPE.footnote, fontFamily: FONTS.semibold, color: COLORS.ink, fontVariant: ['tabular-nums'] },
+  ratioNote: { ...TYPE.caption2, color: COLORS.muted, textAlign: 'right' },
 });

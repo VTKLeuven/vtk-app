@@ -2,22 +2,22 @@ import * as WebBrowser from 'expo-web-browser';
 import { useLocalSearchParams } from 'expo-router';
 import { Check } from 'lucide-react-native';
 import { useMemo, useRef, useState } from 'react';
-import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { ApiError, baseUrl } from '../../api/client';
 import type { AppPaymentMethod, AppTicketEventDetail, AppTicketType } from '../../api/contract';
 import { fetchOrderStatus, fetchTicketEvent, startOrderPayment, startTicketCheckout } from '../../api/endpoints';
 import { messageFor, useResource } from '../../api/useResource';
-import { CARD_SHADOW } from '../../components/HomeSection';
+import { GlassSurface } from '../../components/glass/GlassSurface';
+import { GlassScroll } from '../../components/head';
 import { WebFlow } from '../../components/WebFlow';
-import { YellowHead } from '../../components/YellowHead';
 import { QuestionField, type AnswerValue } from '../../components/QuestionField';
-import { Button, Card, CardList, ErrorState, Loading } from '../../components/ui';
+import { Button, Card, CardList, ErrorState, Loading, Section } from '../../components/ui';
 import { formatEuro } from '../../format';
 import { useApp } from '../../state/app';
 import { useTabRouter } from '../../navigation';
 import { checkoutErrorText, decodeQuantities, paymentErrorText } from '../../ticketOrder';
-import { IS_DARK } from '../../theme/mode';
+import { useLayout } from '../../theme/layout';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../../theme/tokens';
 import { t } from '../../i18n';
 
@@ -27,8 +27,9 @@ import { t } from '../../i18n';
  *
  * De ticketpagina kiest enkel de aantallen en stuurt ze hierheen
  * (`?aantallen=type:2`). Zo is er geen formulier dat onderaan een lange pagina
- * wacht zonder dat je het ziet; hier staat het vooraan, met "Betalen" vast
- * onderaan. De kop is geel, zoals een vak in Studies, met je bestelling erin.
+ * wacht zonder dat je het ziet; hier staat het vooraan, met "Betalen" in een
+ * glazen balk die boven de tabbalk zweeft. In Glas (eind november 2026) staat je
+ * bestelling onder de grote titel, als een cel met wat je koopt en wat het kost.
  *
  * **De betaalwijze kies je hier** (november 2026), uit wat de server aanzet en
  * in zijn volgorde (`paymentMethods`). Standaard Bancontact wie de app in het
@@ -55,9 +56,17 @@ export default function TicketOrderScreen() {
 
   const resource = useResource(`ticket:${slug}`, () => fetchTicketEvent(locale, slug), `${locale}:${slug}`);
 
-  if (resource.loading) return <Loading />;
-  if (!resource.data) {
-    return <ErrorState message={messageFor(resource.error)} onRetry={() => void resource.refresh()} />;
+  // Laden en fouten in het scherm zelf, zodat de terugknop er al staat.
+  if (resource.loading || !resource.data) {
+    return (
+      <GlassScroll title={t('Bestellen', 'Order')}>
+        {resource.loading ? (
+          <Loading />
+        ) : (
+          <ErrorState message={messageFor(resource.error)} onRetry={() => void resource.refresh()} />
+        )}
+      </GlassScroll>
+    );
   }
 
   return (
@@ -106,6 +115,7 @@ function Order({
   viewerEmail: string;
   onDone: () => void;
 }) {
+  const layout = useLayout();
   const methods = useMemo(
     () => (event.paymentMethods ?? []).filter((method) => method in METHOD_LABEL),
     [event.paymentMethods],
@@ -251,51 +261,80 @@ function Order({
     if (orderId) void settle(orderId);
   };
 
+  // Je bestelling onder de titel: wat je koopt en wat het kost, als een cel met
+  // haarlijnen. De kop houdt de marge van de titel aan; deze cel lijnt uit met de
+  // cellen eronder.
+  const summary =
+    lines.length > 0 ? (
+      <CardList style={{ marginHorizontal: layout.inset - layout.gutter }}>
+        {lines.map((type) => (
+          <View key={type.id} style={styles.line}>
+            <Text style={styles.lineText} numberOfLines={2}>
+              {quantities[type.id]} x {type.name}
+            </Text>
+            <Text style={styles.linePrice}>
+              {type.priceCents === 0 ? t('Gratis', 'Free') : formatEuro((quantities[type.id] ?? 0) * type.priceCents)}
+            </Text>
+          </View>
+        ))}
+        {lines.length > 1 ? (
+          <View style={styles.line}>
+            <Text style={[styles.lineText, styles.total]}>{t('Totaal', 'Total')}</Text>
+            <Text style={[styles.linePrice, styles.total]}>{free ? t('Gratis', 'Free') : formatEuro(totalCents)}</Text>
+          </View>
+        ) : null}
+      </CardList>
+    ) : undefined;
+
   return (
-    <View style={styles.root}>
-      <ScrollView
-        contentContainerStyle={styles.scroll}
-        style={styles.root}
+    <>
+      <GlassScroll
+        title={t('Bestellen', 'Order')}
+        subtitle={event.title}
+        headChildren={summary}
+        contentContainerStyle={styles.content}
         keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
         automaticallyAdjustKeyboardInsets
-      >
-        <View style={styles.overscroll} />
-        <YellowHead title={t('Bestellen', 'Order')} subtitle={event.title} back>
-          {/* Je bestelling, in het geel: wat je koopt en wat het kost. */}
-          <View style={styles.summary}>
-            {lines.map((type) => (
-              <View key={type.id} style={styles.line}>
-                <Text style={styles.lineText} numberOfLines={2}>
-                  {quantities[type.id]} x {type.name}
-                </Text>
-                <Text style={styles.linePrice}>
-                  {type.priceCents === 0 ? t('Gratis', 'Free') : formatEuro((quantities[type.id] ?? 0) * type.priceCents)}
-                </Text>
-              </View>
-            ))}
-            {lines.length > 1 ? (
-              <>
-                <View style={styles.summaryLine} />
-                <View style={styles.line}>
-                  <Text style={[styles.lineText, styles.total]}>{t('Totaal', 'Total')}</Text>
-                  <Text style={[styles.linePrice, styles.total]}>{free ? t('Gratis', 'Free') : formatEuro(totalCents)}</Text>
-                </View>
-              </>
-            ) : null}
-          </View>
-        </YellowHead>
-
-        <View style={styles.content}>
-          {pending ? (
-            <Card featured>
-              <Text style={styles.body}>
-                {t('Je bestelling staat klaar en je tickets blijven even voor je gereserveerd. Kies hoe je betaalt en tik op Betalen.', 'Your order is ready and your tickets stay reserved for you for a while. Choose how you pay and tap Pay.')}
+        // Het totaal en de knop, in een glazen balk die boven de tabbalk zweeft.
+        floating={
+          <GlassSurface style={styles.bar}>
+            <View style={styles.flex}>
+              <Text style={styles.barTotal}>
+                {seats.length} {seats.length === 1 ? 'ticket' : 'tickets'}, {free ? t('gratis', 'free') : formatEuro(totalCents)}
               </Text>
-            </Card>
-          ) : null}
+              {todo ? (
+                <Text style={styles.hint} numberOfLines={1}>
+                  {todo}
+                </Text>
+              ) : !free && method ? (
+                <Text style={styles.hint} numberOfLines={1}>
+                  {t('Je betaalt in de app, met', 'You pay in the app, with')} {METHOD_LABEL[method].title}
+                </Text>
+              ) : null}
+            </View>
+            <View style={styles.barButton}>
+              {/* De hoofdactie van het scherm, de gele knop. */}
+              <Button
+                label={free ? t('Afronden', 'Complete') : t('Betalen', 'Pay')}
+                variant="prominent"
+                busy={busy}
+                disabled={!canSubmit}
+                onPress={() => void submit()}
+              />
+            </View>
+          </GlassSurface>
+        }
+      >
+        {pending ? (
+          <Card featured>
+            <Text style={styles.body}>
+              {t('Je bestelling staat klaar en je tickets blijven even voor je gereserveerd. Kies hoe je betaalt en tik op Betalen.', 'Your order is ready and your tickets stay reserved for you for a while. Choose how you pay and tap Pay.')}
+            </Text>
+          </Card>
+        ) : null}
 
-          <Heading>{t('Wie komt er', 'Who is coming')}</Heading>
+        <Section title={t('Wie komt er', 'Who is coming')}>
           {seats.map(({ key, type, index }) => (
             <Card key={key}>
               <Text style={styles.kicker}>
@@ -325,8 +364,9 @@ function Order({
               ))}
             </Card>
           ))}
+        </Section>
 
-          <Heading>{t('Je gegevens', 'Your details')}</Heading>
+        <Section title={t('Je gegevens', 'Your details')}>
           <Card>
             <Text style={styles.label}>{t('Naam', 'Name')}</Text>
             <TextInput
@@ -351,60 +391,60 @@ function Order({
             />
             <Text style={styles.hint}>{t('De tickets komen op dit adres toe, en staan daarna ook bij Mijn tickets.', 'The tickets arrive at this address, and are then also in My tickets.')}</Text>
           </Card>
+        </Section>
 
-          {!free && methods.length > 1 ? (
-            <>
-              <Heading>{t('Betalen met', 'Pay with')}</Heading>
-              <CardList inset={0}>
-                {methods.map((option) => {
-                  const selected = option === method;
-                  return (
-                    <Pressable
-                      key={option}
-                      accessibilityRole="radio"
-                      accessibilityState={{ checked: selected }}
-                      accessibilityLabel={`${METHOD_LABEL[option].title}, ${METHOD_LABEL[option].hint}`}
-                      onPress={() => setMethod(option)}
-                      style={({ pressed }) => [styles.method, pressed && styles.pressed]}
-                    >
-                      <View style={[styles.radio, selected && styles.radioOn]}>
-                        {selected ? <View style={styles.radioDot} /> : null}
-                      </View>
-                      <View style={styles.flex}>
-                        <Text style={styles.methodTitle}>{METHOD_LABEL[option].title}</Text>
-                        <Text style={styles.hint}>{METHOD_LABEL[option].hint}</Text>
-                      </View>
-                    </Pressable>
-                  );
-                })}
-              </CardList>
-            </>
-          ) : null}
+        {!free && methods.length > 1 ? (
+          <Section title={t('Betalen met', 'Pay with')}>
+            <CardList inset={0}>
+              {methods.map((option) => {
+                const selected = option === method;
+                return (
+                  <Pressable
+                    key={option}
+                    accessibilityRole="radio"
+                    accessibilityState={{ checked: selected }}
+                    accessibilityLabel={`${METHOD_LABEL[option].title}, ${METHOD_LABEL[option].hint}`}
+                    onPress={() => setMethod(option)}
+                    style={({ pressed }) => [styles.method, pressed && styles.methodPressed]}
+                  >
+                    {/* Gekozen is navy met een witte stip (in het donker wit met zwart), niet geel. */}
+                    <View style={[styles.radio, selected && styles.radioOn]}>
+                      {selected ? <View style={styles.radioDot} /> : null}
+                    </View>
+                    <View style={styles.flex}>
+                      <Text style={styles.methodTitle}>{METHOD_LABEL[option].title}</Text>
+                      <Text style={styles.hint}>{METHOD_LABEL[option].hint}</Text>
+                    </View>
+                  </Pressable>
+                );
+              })}
+            </CardList>
+          </Section>
+        ) : null}
 
-          {pending ? null : (
-            <Card>
-              <Pressable
-                accessibilityRole="checkbox"
-                accessibilityState={{ checked: terms }}
-                onPress={() => setTerms(!terms)}
-                style={styles.terms}
-              >
-                <View style={[styles.box, terms && styles.boxOn]}>
-                  {terms ? <Check color={COLORS.onSelectedAccent} size={16} strokeWidth={3} /> : null}
-                </View>
-                <Text style={[styles.body, styles.flex]}>{t('Ik ga akkoord met de voorwaarden', 'I agree to the terms')}</Text>
-              </Pressable>
-              <Text
-                style={styles.link}
-                accessibilityRole="link"
-                onPress={() => void WebBrowser.openBrowserAsync(`${baseUrl()}${event.termsUrl}`)}
-              >
-                {t('Lees de voorwaarden', 'Read the terms')}
-              </Text>
-            </Card>
-          )}
-        </View>
-      </ScrollView>
+        {pending ? null : (
+          <Card>
+            <Pressable
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: terms }}
+              onPress={() => setTerms(!terms)}
+              style={styles.terms}
+            >
+              <View style={[styles.box, terms && styles.boxOn]}>
+                {terms ? <Check color={COLORS.onSelected} size={16} strokeWidth={3} /> : null}
+              </View>
+              <Text style={[styles.body, styles.flex]}>{t('Ik ga akkoord met de voorwaarden', 'I agree to the terms')}</Text>
+            </Pressable>
+            <Text
+              style={styles.link}
+              accessibilityRole="link"
+              onPress={() => void WebBrowser.openBrowserAsync(`${baseUrl()}${event.termsUrl}`)}
+            >
+              {t('Lees de voorwaarden', 'Read the terms')}
+            </Text>
+          </Card>
+        )}
+      </GlassScroll>
 
       {/* Betalen: Mollie of de Bancontact-pagina over het hele scherm, in de app. */}
       <Modal visible={payment !== null} animationType="slide" onRequestClose={closePayment}>
@@ -427,42 +467,7 @@ function Order({
           />
         ) : null}
       </Modal>
-
-      {/* Het totaal en de knop, vast onderaan zoals bij de broodjes. */}
-      <View style={styles.bar}>
-        <View style={styles.flex}>
-          <Text style={styles.barTotal}>
-            {seats.length} {seats.length === 1 ? 'ticket' : 'tickets'}, {free ? 'gratis' : formatEuro(totalCents)}
-          </Text>
-          {todo ? (
-            <Text style={styles.hint} numberOfLines={1}>
-              {todo}
-            </Text>
-          ) : !free && method ? (
-            <Text style={styles.hint} numberOfLines={1}>
-              {t('Je betaalt in de app, met', 'You pay in the app, with')} {METHOD_LABEL[method].title}
-            </Text>
-          ) : null}
-        </View>
-        <View style={styles.barButton}>
-          <Button
-            label={free ? t('Afronden', 'Complete') : t('Betalen', 'Pay')}
-            busy={busy}
-            disabled={!canSubmit}
-            onPress={() => void submit()}
-          />
-        </View>
-      </View>
-    </View>
-  );
-}
-
-/** De kop van een deel, een titel in navy zoals op Home. */
-function Heading({ children }: { children: string }) {
-  return (
-    <Text accessibilityRole="header" style={styles.heading}>
-      {children}
-    </Text>
+    </>
   );
 }
 
@@ -477,48 +482,22 @@ function isOrderPage(url: string, orderId: string): boolean {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: COLORS.paper },
   flex: { flex: 1 },
-  scroll: { paddingBottom: SPACING.xxl },
-  // Wat boven de kop verschijnt als je op iOS omlaag trekt: geel, zoals de kop.
-  overscroll: {
-    position: 'absolute',
-    top: -1000,
-    left: 0,
-    right: 0,
-    height: 1000,
-    backgroundColor: COLORS.head,
-  },
-  content: { paddingHorizontal: SPACING.xl - 4, paddingTop: SPACING.xl - 2, gap: SPACING.md },
-  heading: {
-    fontFamily: FONTS.bold,
-    fontSize: 22,
-    letterSpacing: -0.5,
-    color: COLORS.strong,
-    marginTop: SPACING.sm,
-    paddingHorizontal: SPACING.xs,
-  },
-  pressed: { opacity: 0.85 },
+  content: { paddingTop: SPACING.sm, gap: SPACING.xl },
 
-  summary: {
-    borderRadius: 18,
-    paddingHorizontal: 14,
-    paddingVertical: SPACING.sm,
-    backgroundColor: COLORS.wash,
-  },
-  summaryLine: { height: StyleSheet.hairlineWidth, backgroundColor: IS_DARK ? COLORS.line2 : 'rgba(14, 26, 54, 0.2)' },
-  line: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, paddingVertical: SPACING.sm },
-  lineText: { ...TYPE.body, fontSize: 15, color: COLORS.strong, flex: 1 },
-  linePrice: { fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.strong, fontVariant: ['tabular-nums'] },
+  // Je bestelling, onder de titel.
+  line: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, paddingVertical: 11 },
+  lineText: { ...TYPE.bodyText, color: COLORS.ink, flex: 1 },
+  linePrice: { ...TYPE.bodyText, fontFamily: FONTS.semibold, color: COLORS.ink, fontVariant: ['tabular-nums'] },
   total: { fontFamily: FONTS.bold },
 
-  body: { ...TYPE.body, color: COLORS.body },
-  hint: { ...TYPE.small, color: COLORS.muted },
-  kicker: { fontFamily: FONTS.semibold, fontSize: 13, color: COLORS.muted },
-  label: { ...TYPE.body, fontFamily: TYPE.cardTitle.fontFamily, color: COLORS.ink },
-  link: { ...TYPE.small, color: COLORS.ink, textDecorationLine: 'underline', alignSelf: 'flex-start' },
+  body: { ...TYPE.bodyText, color: COLORS.body },
+  hint: { ...TYPE.footnote, color: COLORS.muted },
+  kicker: { ...TYPE.footnote, fontFamily: FONTS.semibold, color: COLORS.muted },
+  label: { ...TYPE.subhead, fontFamily: FONTS.semibold, color: COLORS.ink },
+  link: { ...TYPE.subhead, color: COLORS.strong, textDecorationLine: 'underline', alignSelf: 'flex-start' },
   input: {
-    ...TYPE.body,
+    ...TYPE.bodyText,
     color: COLORS.ink,
     borderRadius: 12,
     paddingHorizontal: SPACING.md,
@@ -536,18 +515,21 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     minHeight: 64,
   },
-  methodTitle: { ...TYPE.cardTitle, color: COLORS.ink },
+  methodPressed: { backgroundColor: COLORS.wash },
+  methodTitle: { ...TYPE.bodyText, color: COLORS.ink },
+  // Met een eigen achtergrond, ook uit: anders tekent Android de hoeken vierkant zodra hij gekozen wordt.
   radio: {
     width: 24,
     height: 24,
     borderRadius: 12,
     borderWidth: 1.5,
     borderColor: COLORS.controlBorder,
+    backgroundColor: 'transparent',
     alignItems: 'center',
     justifyContent: 'center',
   },
   radioOn: { borderColor: COLORS.selected, backgroundColor: COLORS.selected },
-  radioDot: { width: 9, height: 9, borderRadius: 5, backgroundColor: COLORS.onSelectedAccent },
+  radioDot: { width: 9, height: 9, borderRadius: 5, backgroundColor: COLORS.onSelected },
 
   terms: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, minHeight: 44 },
   box: {
@@ -561,23 +543,16 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   boxOn: { backgroundColor: COLORS.selected, borderColor: COLORS.selected },
+
   bar: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACING.md,
-    marginHorizontal: SPACING.md,
-    marginBottom: SPACING.sm,
-    paddingLeft: SPACING.lg,
-    paddingRight: SPACING.md,
-    paddingVertical: SPACING.md,
-    borderRadius: 22,
-    backgroundColor: COLORS.surface,
-    ...CARD_SHADOW,
-    shadowOpacity: 0.18,
-    shadowRadius: 18,
-    shadowOffset: { width: 0, height: 10 },
-    elevation: 6,
+    paddingLeft: SPACING.lg + 2,
+    paddingRight: SPACING.sm,
+    paddingVertical: SPACING.sm,
+    borderRadius: 32,
   },
-  barTotal: { fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.ink, fontVariant: ['tabular-nums'] },
-  barButton: { minWidth: 132 },
+  barTotal: { ...TYPE.headline, color: COLORS.ink, fontVariant: ['tabular-nums'] },
+  barButton: { minWidth: 136 },
 });

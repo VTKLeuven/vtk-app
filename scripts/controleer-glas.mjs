@@ -93,7 +93,8 @@ for (const pad of [...bestanden(join(root, 'src')), ...bestanden(join(root, 'app
     for (const match of regel.matchAll(kleinPatroon)) {
       if (Number(match[1]) < 11 && !KLEIN_TOEGELATEN.has(rel)) meldingen.klein.push(`${plek}  fontSize ${match[1]}`);
     }
-    if (/\boverscroll\b/.test(regel)) meldingen.overscroll.push(plek);
+    // Het stijlblok zelf, niet het woord: de wegwijzer gebruikt het voor zijn veegfysica.
+    if (/styles\.overscroll\b|\boverscroll:\s*\{/.test(regel)) meldingen.overscroll.push(plek);
   });
 
   if (isScript) continue;

@@ -1,7 +1,7 @@
 import { Check, RotateCcw, Undo2, Users, X } from 'lucide-react-native';
 import { memo } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
-import { FONTS, RADIUS, SCANNER, SPACING, TICKET_COLORS } from '../../theme/tokens';
+import { FONTS, RADIUS, SCANNER, SPACING, TICKET_COLORS, TYPE } from '../../theme/tokens';
 import type { ScanHistoryItem } from '../../scanner/types';
 import { t } from '../../i18n';
 
@@ -99,6 +99,7 @@ export const HistoryRow = memo(function HistoryRow({
           onPress={() => onReverse(item)}
           disabled={reversing}
           hitSlop={8}
+          style={({ pressed }) => pressed && styles.pressed}
           accessibilityRole="button"
           accessibilityLabel={t(`Check-in terugdraaien: ${item.attendeeName ?? item.code}`, `Undo check-in: ${item.attendeeName ?? item.code}`)}
         >
@@ -116,9 +117,11 @@ export const HistoryRow = memo(function HistoryRow({
 const styles = StyleSheet.create({
   counters: { gap: SPACING.sm, padding: SPACING.lg },
   presentRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
-  presentLabel: { flex: 1, fontFamily: FONTS.semibold, fontSize: 13, color: SCANNER.textMuted },
-  presentValue: { fontFamily: FONTS.bold, fontSize: 20, color: SCANNER.text },
-  presentTotal: { fontFamily: FONTS.regular, fontSize: 14, color: SCANNER.textMuted },
+  presentLabel: { ...TYPE.footnote, flex: 1, fontFamily: FONTS.semibold, color: SCANNER.textMuted },
+  presentValue: { ...TYPE.title3, fontFamily: FONTS.bold, color: SCANNER.text, fontVariant: ['tabular-nums'] },
+  // Genest in het getal: enkel de maat van `subhead`, zonder eigen regelhoogte.
+  presentTotal: { fontFamily: TYPE.subhead.fontFamily, fontSize: TYPE.subhead.fontSize, color: SCANNER.textMuted },
+  // De voortgang in navy (in het donker wit), de kleur van wat je aantikt; niet geel.
   track: { height: 6, borderRadius: RADIUS.pill, backgroundColor: SCANNER.field, overflow: 'hidden' },
   fill: { height: '100%', backgroundColor: SCANNER.accent },
   countRow: { flexDirection: 'row', gap: SPACING.sm },
@@ -129,8 +132,8 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.sm,
     paddingVertical: SPACING.sm,
   },
-  counterValue: { fontFamily: FONTS.bold, fontSize: 20 },
-  counterLabel: { fontFamily: FONTS.regular, fontSize: 11, color: SCANNER.textMuted },
+  counterValue: { ...TYPE.title3, fontFamily: FONTS.bold, fontVariant: ['tabular-nums'] },
+  counterLabel: { ...TYPE.caption2, fontFamily: FONTS.regular, color: SCANNER.textMuted },
   historyRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -142,7 +145,8 @@ const styles = StyleSheet.create({
   },
   historyIcon: { width: 28, height: 28, borderRadius: RADIUS.pill, alignItems: 'center', justifyContent: 'center' },
   historyBody: { flex: 1 },
-  historyName: { fontFamily: FONTS.semibold, fontSize: 14, color: SCANNER.text },
-  historyMeta: { fontFamily: FONTS.regular, fontSize: 12, color: SCANNER.textMuted },
+  historyName: { ...TYPE.subhead, fontFamily: FONTS.semibold, color: SCANNER.text },
+  historyMeta: { ...TYPE.footnote, color: SCANNER.textMuted },
   typePin: { width: 10, height: 10, borderRadius: RADIUS.pill },
+  pressed: { opacity: 0.7 },
 });

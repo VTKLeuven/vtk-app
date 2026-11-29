@@ -1,30 +1,45 @@
 import { ChevronDown, Music } from 'lucide-react-native';
 import { useState } from 'react';
-import { Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { ApiError } from '../api/client';
 import type { AppPiano, AppPianoSlot } from '../api/contract';
 import { cancelPianoSlot, fetchPiano, reservePianoSlot } from '../api/endpoints';
 import { messageFor, useResource } from '../api/useResource';
-import { CARD_SHADOW } from '../components/HomeSection';
+import { GlassScroll } from '../components/head';
 import { Prose } from '../components/Prose';
-import { Button, Card, ErrorState, Loading, StaleNotice } from '../components/ui';
-import { YellowHead } from '../components/YellowHead';
+import {
+  Button,
+  Card,
+  CardList,
+  Empty,
+  ErrorState,
+  ListRow,
+  Loading,
+  Section,
+  StaleNotice,
+} from '../components/ui';
 import { formatDay, formatTime } from '../format';
 import { useTabRouter } from '../navigation';
 import { useApp } from '../state/app';
-import { IS_DARK } from '../theme/mode';
+import { useLayout } from '../theme/layout';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../theme/tokens';
 import { t } from '../i18n';
 
 /**
  * De piano in het kasteel reserveren.
  *
- * Sinds eind november 2026 zoals Alma: een gele kop met hoeveel uren je deze week
+ * Sinds eind november 2026 zoals Alma: onder de titel hoeveel uren je deze week
  * nog mag nemen en de dagen als vierkantjes, en daaronder de uren van de gekozen
  * dag als één lijst. Tot dan was elke dag een kaart vol knopjes met een naam
  * eronder, en zag je pas na lang scrollen welke uren van jou waren. Wat van jou is,
  * staat nu bovenaan ("Jouw uren"), los van de dag die je bekijkt.
+ *
+ * In Glas (eind november 2026) staan het quotum en de dagen onder de grote titel,
+ * waar vroeger het gele vlak was. Wat van jou is, heeft de kleur van wat gekozen
+ * is: navy bij "Jouw uren", een navy waas voor je uur in de lijst van de dag.
+ * Elk vrij uur heeft zijn eigen knop "Neem" en is met één tik geboekt; daarom is
+ * er hier geen gele knop, want dat zouden er dan evenveel zijn als vrije uren.
  *
  * De naam van wie een slot heeft, staat erbij. Dat is een keuze van de site en
  * geen lek: zo weet je met wie je kan ruilen. Daarom vraagt dit scherm ook een
@@ -47,49 +62,40 @@ export default function PianoScreen() {
     days[0] ??
     null;
 
-  const head = (
-    <YellowHead title="Piano" subtitle={t('Het pianolokaal in het kasteel', 'The piano room in the castle')} back>
-      {piano ? (
-        <>
-          <Quota piano={piano} />
-          {days.length > 0 ? (
-            <DaySquares piano={piano} selected={day?.date ?? null} onSelect={setChosenDay} />
-          ) : null}
-        </>
+  const title = 'Piano';
+  const subtitle = t('Het pianolokaal in het kasteel', 'The piano room in the castle');
+  // Wat vroeger in het gele vlak stond, staat nu onder de titel.
+  const headChildren = piano ? (
+    <>
+      <Quota piano={piano} />
+      {days.length > 0 ? (
+        <DaySquares piano={piano} selected={day?.date ?? null} onSelect={setChosenDay} />
       ) : null}
-    </YellowHead>
-  );
+    </>
+  ) : null;
 
   if (!viewer) {
     return (
-      <ScrollView contentContainerStyle={styles.scroll} style={styles.root}>
-        <View style={styles.overscroll} />
-        {head}
-        <View style={styles.content}>
-          <Card>
-            <Text style={styles.title}>{t('Log eerst in', 'Log in first')}</Text>
-            <Text style={styles.body}>{t('De agenda toont wie welk uur heeft, dus die staat achter een login.', 'The schedule shows who has which slot, so it is behind a login.')}</Text>
-            <Button label={t('Inloggen', 'Log in')} onPress={() => router.push('/inloggen')} />
-          </Card>
-        </View>
-      </ScrollView>
+      <GlassScroll title={title} subtitle={subtitle} contentContainerStyle={styles.content}>
+        <Card>
+          <Text style={styles.title}>{t('Log eerst in', 'Log in first')}</Text>
+          <Text style={styles.body}>{t('De agenda toont wie welk uur heeft, dus die staat achter een login.', 'The schedule shows who has which slot, so it is behind a login.')}</Text>
+          <Button label={t('Inloggen', 'Log in')} onPress={() => router.push('/inloggen')} />
+        </Card>
+      </GlassScroll>
     );
   }
 
-  if (resource.loading && !piano) {
-    return (
-      <View style={styles.root}>
-        {head}
-        <Loading label={t('Agenda ophalen', 'Loading schedule')} />
-      </View>
-    );
-  }
+  // Laden en fouten in het scherm zelf, zodat de terugknop er al staat.
   if (!piano) {
     return (
-      <View style={styles.root}>
-        {head}
-        <ErrorState message={messageFor(resource.error)} onRetry={() => void resource.refresh()} />
-      </View>
+      <GlassScroll title={title} subtitle={subtitle} contentContainerStyle={styles.content}>
+        {resource.loading ? (
+          <Loading label={t('Agenda ophalen', 'Loading schedule')} />
+        ) : (
+          <ErrorState message={messageFor(resource.error)} onRetry={() => void resource.refresh()} />
+        )}
+      </GlassScroll>
     );
   }
 
@@ -130,107 +136,110 @@ export default function PianoScreen() {
   const free = day ? day.slots.filter((slot) => slot.bookable).length : 0;
 
   return (
-    <ScrollView
-      style={styles.root}
-      contentContainerStyle={styles.scroll}
-      refreshControl={
-        <RefreshControl refreshing={resource.refreshing} tintColor={COLORS.strong} onRefresh={() => void resource.refresh()} />
-      }
+    <GlassScroll
+      title={title}
+      subtitle={subtitle}
+      headChildren={headChildren}
+      refreshing={resource.refreshing}
+      onRefresh={() => void resource.refresh()}
+      contentContainerStyle={styles.content}
     >
-      <View style={styles.overscroll} />
-      {head}
       {resource.stale ? <StaleNotice onRetry={() => void resource.refresh()} /> : null}
 
-      <View style={styles.content}>
-        {mine.length > 0 ? (
-          <View style={styles.section}>
-            <Text accessibilityRole="header" style={styles.sectionTitle}>
-              {t('Jouw uren', 'Your slots')}
-            </Text>
-            <View style={styles.card}>
-              {mine.map((slot, index) => (
-                <View key={slot.startsAt} style={[styles.row, index > 0 && styles.divider]}>
-                  <View style={styles.mineMark}>
-                    <Music size={16} color={COLORS.onYellow} />
-                  </View>
-                  <View style={styles.flex}>
-                    <Text style={styles.rowTitle}>{capitalize(formatDay(slot.startsAt, locale))}</Text>
-                    <Text style={styles.rowDetail}>
-                      {formatTime(slot.startsAt, locale)} tot {formatTime(slot.endsAt, locale)}
-                    </Text>
-                  </View>
-                  <SlotAction
-                    label={t('Loslaten', 'Release')}
-                    kind="quiet"
-                    disabled={busy !== null}
-                    onPress={() => confirmCancel(slot)}
-                    accessibilityLabel={t(
-                      `${formatDay(slot.startsAt, locale)} om ${formatTime(slot.startsAt, locale)} loslaten`,
-                      `Release ${formatDay(slot.startsAt, locale)} at ${formatTime(slot.startsAt, locale)}`,
-                    )}
-                  />
-                </View>
-              ))}
-            </View>
-          </View>
-        ) : null}
-
-        {day ? (
-          <View style={styles.section}>
-            <View style={styles.dayHead}>
-              <Text accessibilityRole="header" style={styles.dayTitle}>
-                {capitalize(formatDay(`${day.date}T12:00:00.000Z`, locale))}
-              </Text>
-              <Text style={styles.dayCount}>{free === 0 ? t('Niets vrij', 'Nothing free') : free === 1 ? t('1 uur vrij', '1 slot free') : t(`${free} uur vrij`, `${free} slots free`)}</Text>
-            </View>
-            <View style={styles.card}>
-              {day.slots.map((slot, index) => (
-                <SlotRow
+      {mine.length > 0 ? (
+        <Section title={t('Jouw uren', 'Your slots')}>
+          <CardList inset={0} separatorInset={MINE_INSET}>
+            {mine.map((slot) => {
+              const start = formatTime(slot.startsAt, locale);
+              const end = formatTime(slot.endsAt, locale);
+              return (
+                <ListRow
                   key={slot.startsAt}
-                  slot={slot}
-                  first={index === 0}
-                  locale={locale}
-                  full={full}
-                  busy={busy}
-                  onReserve={() => void press(slot)}
-                  onCancel={() => confirmCancel(slot)}
+                  leading={
+                    <View style={styles.mineMark}>
+                      <Music size={16} color={COLORS.onSelected} />
+                    </View>
+                  }
+                  title={capitalize(formatDay(slot.startsAt, locale))}
+                  subtitle={t(`${start} tot ${end}`, `${start} to ${end}`)}
+                  accessory={
+                    <SlotAction
+                      label={t('Loslaten', 'Release')}
+                      kind="quiet"
+                      disabled={busy !== null}
+                      onPress={() => confirmCancel(slot)}
+                      accessibilityLabel={t(
+                        `${formatDay(slot.startsAt, locale)} om ${start} loslaten`,
+                        `Release ${formatDay(slot.startsAt, locale)} at ${start}`,
+                      )}
+                    />
+                  }
                 />
-              ))}
-            </View>
-          </View>
-        ) : (
-          <View style={styles.section}>
-            <Text style={styles.title}>{t('Geen uren beschikbaar', 'No slots available')}</Text>
-            <Text style={styles.body}>
-              {t('Er staan momenteel geen tijdsloten open. Dat kan aan een sluitingsperiode liggen.', 'There are no time slots open at the moment. That may be due to a closing period.')}
-            </Text>
-          </View>
-        )}
+              );
+            })}
+          </CardList>
+        </Section>
+      ) : null}
 
-        {piano.info ? (
-          <View style={styles.card}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityState={{ expanded: infoOpen }}
-              onPress={() => setInfoOpen(!infoOpen)}
-              style={({ pressed }) => [styles.row, pressed && styles.pressed]}
-            >
-              <Text style={[styles.rowTitle, styles.flex]}>{t('Afspraken bij de piano', 'Piano rules')}</Text>
-              <ChevronDown color={COLORS.strong} size={20} style={infoOpen ? styles.chevronOpen : undefined} />
-            </Pressable>
-            {infoOpen ? (
-              <View style={styles.info}>
-                <Prose>{piano.info}</Prose>
-              </View>
-            ) : null}
-          </View>
-        ) : null}
-      </View>
-    </ScrollView>
+      {day ? (
+        <Section
+          title={formatDay(`${day.date}T12:00:00.000Z`, locale)}
+          right={
+            <Text style={styles.dayCount}>
+              {free === 0 ? t('Niets vrij', 'Nothing free') : free === 1 ? t('1 uur vrij', '1 slot free') : t(`${free} uur vrij`, `${free} slots free`)}
+            </Text>
+          }
+        >
+          <CardList inset={0}>
+            {day.slots.map((slot) => (
+              <SlotRow
+                key={slot.startsAt}
+                slot={slot}
+                locale={locale}
+                full={full}
+                busy={busy}
+                onReserve={() => void press(slot)}
+                onCancel={() => confirmCancel(slot)}
+              />
+            ))}
+          </CardList>
+        </Section>
+      ) : (
+        <Empty
+          flush
+          title={t('Geen uren beschikbaar', 'No slots available')}
+          hint={t('Er staan momenteel geen tijdsloten open. Dat kan aan een sluitingsperiode liggen.', 'There are no time slots open at the moment. That may be due to a closing period.')}
+        />
+      )}
+
+      {piano.info ? (
+        <View style={styles.cell}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ expanded: infoOpen }}
+            onPress={() => setInfoOpen(!infoOpen)}
+            style={({ pressed }) => [styles.infoRow, pressed && styles.rowPressed]}
+          >
+            <Text style={[styles.infoTitle, styles.flex]}>{t('Afspraken bij de piano', 'Piano rules')}</Text>
+            <ChevronDown
+              color={COLORS.muted}
+              size={18}
+              strokeWidth={2}
+              style={infoOpen ? styles.chevronOpen : undefined}
+            />
+          </Pressable>
+          {infoOpen ? (
+            <View style={styles.info}>
+              <Prose>{piano.info}</Prose>
+            </View>
+          ) : null}
+        </View>
+      ) : null}
+    </GlassScroll>
   );
 }
 
-/** "Deze week 1 van 3", met een bolletje per uur dat je mag nemen. */
+/** "Deze week 1 van 3", met een streepje per uur dat je mag nemen. */
 function Quota({ piano }: { piano: AppPiano }) {
   const left = Math.max(0, piano.maxPerWeek - piano.usedThisWeek);
   return (
@@ -259,7 +268,11 @@ function Quota({ piano }: { piano: AppPiano }) {
   );
 }
 
-/** De dagen als vierkantjes op het geel, zoals bij Alma; een stip waar je een uur hebt. */
+/**
+ * De dagen als vierkantjes onder de titel, zoals bij Alma: wit wat open is, een
+ * navy waas wat niets meer heeft, navy wat gekozen is, en een stip waar je een
+ * uur hebt. Ze lopen tot tegen de rand van het scherm.
+ */
 function DaySquares({
   piano,
   selected,
@@ -269,12 +282,18 @@ function DaySquares({
   selected: string | null;
   onSelect: (date: string) => void;
 }) {
+  const layout = useLayout();
   const format = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(t('nl-BE', 'en-GB'), { timeZone: 'UTC', ...options });
   const weekday = format({ weekday: 'short' });
   const dayOfMonth = format({ day: 'numeric' });
   const full = format({ weekday: 'long', day: 'numeric', month: 'long' });
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.strip} contentContainerStyle={styles.squares}>
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      style={[styles.strip, { marginHorizontal: -layout.gutter }]}
+      contentContainerStyle={[styles.squares, { paddingHorizontal: layout.gutter }]}
+    >
       {piano.days.map((day) => {
         const noon = new Date(`${day.date}T12:00:00Z`);
         const active = day.date === selected;
@@ -289,12 +308,19 @@ function DaySquares({
               .join(', ')}
             accessibilityState={{ selected: active }}
             onPress={() => onSelect(day.date)}
-            style={[styles.square, !open && !own && styles.squareOff, active && styles.squareActive]}
+            style={({ pressed }) => [
+              styles.square,
+              !open && !own && styles.squareOff,
+              active && styles.squareActive,
+              pressed && styles.pressed,
+            ]}
           >
-            <Text style={[styles.squareWeekday, active && styles.squareTextActive]}>
+            <Text style={[styles.squareWeekday, active && styles.squareTextActive]} maxFontSizeMultiplier={1.3}>
               {weekday.format(noon).replace('.', '')}
             </Text>
-            <Text style={[styles.squareDay, active && styles.squareTextActive]}>{dayOfMonth.format(noon)}</Text>
+            <Text style={[styles.squareDay, active && styles.squareTextActive]} maxFontSizeMultiplier={1.3}>
+              {dayOfMonth.format(noon)}
+            </Text>
             <View style={[styles.squareDot, own && (active ? styles.squareDotActive : styles.squareDotOwn)]} />
           </Pressable>
         );
@@ -305,7 +331,6 @@ function DaySquares({
 
 function SlotRow({
   slot,
-  first,
   locale,
   full,
   busy,
@@ -313,7 +338,6 @@ function SlotRow({
   onCancel,
 }: {
   slot: AppPianoSlot;
-  first: boolean;
   locale: 'nl' | 'en';
   full: boolean;
   busy: string | null;
@@ -327,7 +351,7 @@ function SlotRow({
   const status = mine ? t('Van jou', 'Yours') : taken ? (slot.takenByName ?? t('Bezet', 'Taken')) : slot.bookable ? t('Vrij', 'Free') : t('Nog niet te boeken', 'Not bookable yet');
 
   return (
-    <View style={[styles.row, !first && styles.divider, mine && styles.rowMine]}>
+    <View style={[styles.slot, mine && styles.slotMine]}>
       <View style={styles.time}>
         <Text style={[styles.timeStart, taken && styles.dim]}>{start}</Text>
         <Text style={styles.timeEnd}>{end}</Text>
@@ -359,6 +383,7 @@ function SlotRow({
   );
 }
 
+/** Een knopje in een rij: navy om te nemen, een navy waas om los te laten. */
 function SlotAction({
   label,
   kind,
@@ -387,7 +412,9 @@ function SlotAction({
         disabled && styles.disabled,
       ]}
     >
-      <Text style={[styles.actionLabel, kind === 'primary' && styles.actionLabelPrimary]}>{label}</Text>
+      <Text style={[styles.actionLabel, kind === 'primary' && styles.actionLabelPrimary]} maxFontSizeMultiplier={1.4}>
+        {label}
+      </Text>
     </Pressable>
   );
 }
@@ -415,28 +442,27 @@ function pianoErrorText(error: unknown): string {
   }
 }
 
-const SIDE = SPACING.xl - 4;
+/** Het navy rondje voor een uur van jou. */
+const MARK = 34;
+/** Waar de haarlijn begint in "Jouw uren": na het rondje, op de lijn van de tekst. */
+const MINE_INSET = SPACING.lg + MARK + SPACING.md;
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: COLORS.paper },
-  scroll: { paddingBottom: SPACING.xxl },
-  // Wat boven de kop verschijnt als je op iOS omlaag trekt: geel, zoals de kop.
-  overscroll: { position: 'absolute', top: -1000, left: 0, right: 0, height: 1000, backgroundColor: COLORS.head },
-  content: { paddingHorizontal: SPACING.lg, paddingTop: SPACING.xl - 2, gap: SPACING.xl },
+  content: { paddingTop: SPACING.sm, gap: SPACING.xl },
   flex: { flex: 1 },
   pressed: { opacity: 0.7 },
   disabled: { opacity: 0.4 },
-  title: { ...TYPE.cardTitle, color: COLORS.ink },
-  body: { ...TYPE.body, color: COLORS.body },
+  title: { ...TYPE.headline, color: COLORS.ink },
+  body: { ...TYPE.bodyText, color: COLORS.body },
 
   quota: { gap: SPACING.sm },
   pips: { flexDirection: 'row', gap: 6 },
-  pip: { flex: 1, maxWidth: 56, height: 8, borderRadius: 4, backgroundColor: IS_DARK ? 'rgba(255, 255, 255, 0.14)' : 'rgba(14, 26, 54, 0.12)' },
+  pip: { flex: 1, maxWidth: 56, height: 8, borderRadius: 4, backgroundColor: COLORS.line2 },
   pipUsed: { backgroundColor: COLORS.strong },
-  quotaText: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.strong },
+  quotaText: { ...TYPE.subhead, fontFamily: FONTS.semibold, color: COLORS.strong },
 
-  strip: { flexGrow: 0, flexShrink: 0, marginHorizontal: -SIDE },
-  squares: { gap: 6, paddingHorizontal: SIDE },
+  strip: { flexGrow: 0, flexShrink: 0 },
+  squares: { gap: 6 },
   // Echt vierkant; de stip zweeft onderaan en duwt de dag niet omhoog.
   square: {
     width: 52,
@@ -450,26 +476,39 @@ const styles = StyleSheet.create({
   squareOff: { backgroundColor: COLORS.wash },
   squareActive: { backgroundColor: COLORS.selected },
   squareWeekday: {
+    ...TYPE.caption2,
     fontFamily: FONTS.semibold,
-    fontSize: 10,
-    letterSpacing: 1,
+    letterSpacing: 0.6,
     textTransform: 'uppercase',
     color: COLORS.strong,
   },
-  squareDay: { fontFamily: FONTS.bold, fontSize: 18, color: COLORS.strong, fontVariant: ['tabular-nums'] },
-  squareTextActive: { color: COLORS.onSelectedAccent },
-  squareDot: { position: 'absolute', bottom: 6, width: 5, height: 5, borderRadius: 3 },
+  squareDay: { ...TYPE.headline, fontFamily: FONTS.bold, color: COLORS.strong, fontVariant: ['tabular-nums'] },
+  squareTextActive: { color: COLORS.onSelected },
+  // Doorzichtig als basis: een rond vlak dat pas later een kleur krijgt, tekent
+  // Android vierkant.
+  squareDot: {
+    position: 'absolute',
+    bottom: 6,
+    width: 5,
+    height: 5,
+    borderRadius: 3,
+    backgroundColor: 'transparent',
+  },
   squareDotOwn: { backgroundColor: COLORS.strong },
-  squareDotActive: { backgroundColor: COLORS.onSelectedAccent },
+  squareDotActive: { backgroundColor: COLORS.onSelected },
 
-  section: { gap: SPACING.md },
-  sectionTitle: { fontFamily: FONTS.bold, fontSize: 20, letterSpacing: -0.4, color: COLORS.strong, paddingHorizontal: 4 },
-  dayHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: SPACING.sm, paddingHorizontal: 4 },
-  dayTitle: { flexShrink: 1, fontFamily: FONTS.bold, fontSize: 20, letterSpacing: -0.4, color: COLORS.strong },
-  dayCount: { fontFamily: FONTS.semibold, fontSize: 13, color: COLORS.muted },
+  dayCount: { ...TYPE.footnote, color: COLORS.muted },
 
-  card: { backgroundColor: COLORS.surface, borderRadius: 20, overflow: 'hidden', ...CARD_SHADOW },
-  row: {
+  mineMark: {
+    width: MARK,
+    height: MARK,
+    borderRadius: RADIUS.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: COLORS.selected,
+  },
+
+  slot: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACING.md,
@@ -477,32 +516,38 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     paddingHorizontal: SPACING.lg,
   },
-  rowMine: { backgroundColor: COLORS.lowBg },
-  divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: COLORS.line2 },
-  rowTitle: { fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.ink },
-  rowDetail: { ...TYPE.small, color: COLORS.muted, fontVariant: ['tabular-nums'] },
-  mineMark: {
-    width: 34,
-    height: 34,
+  // Je eigen uur in de lijst van de dag: een navy waas over de hele rij.
+  slotMine: { backgroundColor: COLORS.wash },
+  time: { width: 56 },
+  timeStart: { ...TYPE.headline, color: COLORS.ink, fontVariant: ['tabular-nums'] },
+  timeEnd: { ...TYPE.footnote, color: COLORS.muted, fontVariant: ['tabular-nums'] },
+  status: { ...TYPE.bodyText, flex: 1, color: COLORS.body },
+  statusMine: { fontFamily: FONTS.semibold, color: COLORS.strong },
+  dim: { color: COLORS.muted },
+
+  action: {
+    minHeight: 34,
+    paddingHorizontal: 16,
     borderRadius: RADIUS.pill,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: COLORS.yellow,
   },
-
-  time: { width: 50 },
-  timeStart: { fontFamily: FONTS.bold, fontSize: 16, color: COLORS.ink, fontVariant: ['tabular-nums'] },
-  timeEnd: { ...TYPE.small, fontSize: 12, color: COLORS.muted, fontVariant: ['tabular-nums'] },
-  status: { flex: 1, fontFamily: FONTS.medium, fontSize: 15, color: COLORS.body },
-  statusMine: { fontFamily: FONTS.bold, color: COLORS.strong },
-  dim: { color: COLORS.muted },
-
-  action: { height: 34, paddingHorizontal: 16, borderRadius: RADIUS.pill, alignItems: 'center', justifyContent: 'center' },
   actionPrimary: { backgroundColor: COLORS.selected },
   actionQuiet: { backgroundColor: COLORS.wash },
-  actionLabel: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.strong },
-  actionLabelPrimary: { color: COLORS.onSelectedAccent, fontFamily: FONTS.bold },
+  actionLabel: { ...TYPE.subhead, fontFamily: FONTS.semibold, color: COLORS.strong },
+  actionLabelPrimary: { color: COLORS.onSelected },
 
+  cell: { backgroundColor: COLORS.surface, borderRadius: RADIUS.cell, overflow: 'hidden' },
+  infoRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.md,
+    minHeight: 48,
+    paddingVertical: 11,
+    paddingHorizontal: SPACING.lg,
+  },
+  rowPressed: { backgroundColor: COLORS.wash },
+  infoTitle: { ...TYPE.bodyText, color: COLORS.ink },
   info: { paddingHorizontal: SPACING.lg, paddingBottom: SPACING.lg },
   chevronOpen: { transform: [{ rotate: '180deg' }] },
 });

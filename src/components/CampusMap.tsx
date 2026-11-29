@@ -22,8 +22,12 @@ import { COLORS, RADIUS, SPACING, TYPE } from '../theme/tokens';
  * enige weg naar een iPhone (zie `AGENTS.md`). Een WebView met Leaflet
  * zou regel 2 omzeilen. Wat overblijft is dit, en het is niet de armste maar de
  * beste optie: we hebben echte voetafdrukken en een echt padennet, en een eigen
- * tekening kan het gezochte gebouw in geel zetten en de rest laten zwijgen. Een
+ * tekening kan het gezochte gebouw navy kleuren en de rest laten zwijgen. Een
  * wereldkaart met veertig vreemde labels kan dat niet.
+ *
+ * In Glas (eind november 2026) is wat je koos navy en niet langer geel: het
+ * gebouw, de route ernaartoe en het doel, dat een witte rand heeft zodat het
+ * ook op het navy gebouw te zien is.
  *
  * Rastertegels van OSM gebruiken we bewust niet; hun gebruiksvoorwaarden staan
  * app-gebruik op schaal niet toe. Zie `docs/lokalenzoeker.md`.
@@ -188,7 +192,7 @@ export function CampusMap({
             {route ? (
               <>
                 <Path d={route} stroke={COLORS.paper2} strokeWidth={9} fill="none" strokeLinecap="round" strokeLinejoin="round" />
-                <Path d={route} stroke={COLORS.yellowDeep} strokeWidth={5} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+                <Path d={route} stroke={COLORS.strong} strokeWidth={5} fill="none" strokeLinecap="round" strokeLinejoin="round" />
               </>
             ) : null}
 
@@ -199,8 +203,8 @@ export function CampusMap({
                 <Path
                   key={shape.id}
                   d={shape.d}
-                  fill={on ? COLORS.yellow : COLORS.surface}
-                  stroke={on ? COLORS.yellowDeep : COLORS.line2}
+                  fill={on ? COLORS.selected : COLORS.surface}
+                  stroke={on ? COLORS.selected : COLORS.line2}
                   strokeWidth={on ? 2.4 : 1.6}
                   strokeLinejoin="round"
                   opacity={dim ? 0.45 : 1}
@@ -217,7 +221,7 @@ export function CampusMap({
                   y={shape.centre.y}
                   fontSize={34 / zoom}
                   fontWeight="700"
-                  fill={shape.id === selectedId ? COLORS.ink : COLORS.muted}
+                  fill={shape.id === selectedId ? COLORS.onSelected : COLORS.muted}
                   opacity={selectedId !== null && shape.id !== selectedId ? 0.45 : 1}
                   textAnchor="middle"
                   // `alignmentBaseline` doet op Android niets; een halve
@@ -244,13 +248,14 @@ export function CampusMap({
                     strokeWidth={2}
                   />
                 )}
+                {/* Het doel: navy met een witte rand (in het donker omgekeerd). */}
                 <Circle
                   cx={projection.project(routePoints[routePoints.length - 1]).x}
                   cy={projection.project(routePoints[routePoints.length - 1]).y}
                   r={8}
-                  fill={COLORS.yellow}
-                  stroke={COLORS.onYellow}
-                  strokeWidth={1.8}
+                  fill={COLORS.selected}
+                  stroke={COLORS.onSelected}
+                  strokeWidth={2.4}
                 />
               </>
             ) : null}
@@ -285,20 +290,22 @@ export function CampusMap({
 }
 
 const styles = StyleSheet.create({
+  // Een kaart in de taal van Glas (radius 22). De haarlijn blijft: `paper2` op
+  // papier heeft anders geen rand.
   frame: {
     backgroundColor: COLORS.paper2,
-    borderRadius: RADIUS.md,
+    borderRadius: RADIUS.card,
     borderWidth: 1,
     borderColor: COLORS.line,
     overflow: 'hidden',
   },
   fill: { flex: 1 },
+  // Niet kleiner dan 11 pt, en ver genoeg van de ronde hoek om niet afgesneden te worden.
   credit: {
-    ...TYPE.small,
-    fontSize: 10,
+    ...TYPE.caption2,
     position: 'absolute',
-    right: SPACING.sm,
-    bottom: SPACING.xs,
+    right: SPACING.md,
+    bottom: SPACING.sm,
     color: COLORS.muted,
   },
 });

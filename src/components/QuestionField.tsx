@@ -2,7 +2,7 @@ import { Check } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import type { AppTicketQuestion } from '../api/contract';
-import { COLORS, RADIUS, SPACING, TYPE } from '../theme/tokens';
+import { COLORS, FONTS, SPACING, TYPE } from '../theme/tokens';
 import { t } from '../i18n';
 
 export type AnswerValue = string | boolean | string[];
@@ -96,6 +96,8 @@ export function QuestionField({
  * Een aankruisbare regel. Dezelfde vorm voor ja/nee, één-uit-veel en
  * meerdere-uit-veel: het verschil zit in wat de knop doet, niet in hoe hij eruit
  * ziet, en drie soorten vakjes leren is niet nodig om een broodje te bestellen.
+ * Aangevinkt is navy met een wit vinkje (in het donker wit met zwart), zoals
+ * alles wat gekozen is in Glas; tot eind november 2026 was het vakje geel.
  */
 function Toggle({
   checked,
@@ -115,7 +117,7 @@ function Toggle({
       style={({ pressed }) => [styles.toggle, pressed && styles.togglePressed]}
     >
       <View style={[styles.box, checked && styles.boxChecked]}>
-        {checked ? <Check color={COLORS.onYellow} size={14} /> : null}
+        {checked ? <Check color={COLORS.onSelected} size={14} strokeWidth={3} /> : null}
       </View>
       <Text style={styles.toggleLabel}>{label}</Text>
     </Pressable>
@@ -124,14 +126,16 @@ function Toggle({
 
 const styles = StyleSheet.create({
   field: { gap: SPACING.sm },
-  label: { ...TYPE.body, fontFamily: TYPE.cardTitle.fontFamily, color: COLORS.ink },
-  hint: { ...TYPE.small, color: COLORS.muted },
+  label: { ...TYPE.subhead, fontFamily: FONTS.semibold, color: COLORS.ink },
+  hint: { ...TYPE.footnote, color: COLORS.muted },
+  // Dezelfde velden als de naam en het e-mailadres op de bestelpagina: een rand
+  // met genoeg contrast (`controlBorder`, WCAG 2.2 AA).
   input: {
-    ...TYPE.body,
+    ...TYPE.bodyText,
     color: COLORS.ink,
     borderWidth: 1,
-    borderColor: COLORS.line2,
-    borderRadius: RADIUS.sm,
+    borderColor: COLORS.controlBorder,
+    borderRadius: 12,
     paddingHorizontal: SPACING.md,
     paddingVertical: SPACING.md,
     backgroundColor: COLORS.surface,
@@ -144,12 +148,12 @@ const styles = StyleSheet.create({
     width: 22,
     height: 22,
     borderRadius: 6,
-    borderWidth: 1,
-    borderColor: COLORS.line2,
+    borderWidth: 1.5,
+    borderColor: COLORS.controlBorder,
     backgroundColor: COLORS.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  boxChecked: { backgroundColor: COLORS.yellow, borderColor: COLORS.yellow },
-  toggleLabel: { ...TYPE.body, color: COLORS.body, flex: 1 },
+  boxChecked: { backgroundColor: COLORS.selected, borderColor: COLORS.selected },
+  toggleLabel: { ...TYPE.bodyText, color: COLORS.body, flex: 1 },
 });

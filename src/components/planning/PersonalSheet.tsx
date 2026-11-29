@@ -1,12 +1,12 @@
 import { MapPin } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
-import { Alert, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import type { AppPlanningPersonal } from '../../api/contract';
 import { addDays, shortDay } from '../../planning/grid';
 import type { PlanningHandle } from '../../planning/usePlanning';
-import { COLORS, FONTS, PLANNING, RADIUS, SPACING, TYPE } from '../../theme/tokens';
-import { Button } from '../ui';
+import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../../theme/tokens';
+import { Button, Toggle } from '../ui';
 import { Sheet } from './PlanningSheets';
 import { Wheel } from './Wheel';
 import { t } from '../../i18n';
@@ -38,6 +38,10 @@ const round5 = (minutes: number) => Math.min(LAST, Math.round(minutes / 5) * 5);
  *
  * Een nieuw item komt hier nadat je in de week lang drukte en een blok neerzette;
  * dag en uren staan dan al juist. Een bestaand item opent hier met een tik.
+ *
+ * In Glas (eind november 2026) zoals een nieuw evenement op iOS: witte cellen op
+ * papier, een schakelaar in navy, en het uur dat je aan het kiezen bent in navy
+ * met wit.
  */
 export function PersonalSheet({
   target,
@@ -138,13 +142,12 @@ export function PersonalSheet({
       <View style={styles.group}>
         <View style={styles.row}>
           <Text style={styles.rowLabel}>{t('Hele dag', 'All day')}</Text>
-          <Switch
+          <Toggle
             value={allDay}
             onValueChange={(value) => {
               setAllDay(value);
               setOpen(null);
             }}
-            trackColor={{ true: COLORS.ink, false: COLORS.line2 }}
             accessibilityLabel={t('Hele dag', 'All day')}
           />
         </View>
@@ -251,18 +254,18 @@ export function PersonalSheet({
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  group: { backgroundColor: COLORS.surface, borderRadius: RADIUS.md, overflow: 'hidden' },
-  line: { height: 1, backgroundColor: COLORS.line, marginLeft: SPACING.md },
-  field: { minHeight: 48, paddingHorizontal: SPACING.md, ...TYPE.body, color: COLORS.ink },
-  title: { fontFamily: FONTS.semibold, fontSize: 17 },
-  locationRow: { flexDirection: 'row', alignItems: 'center', paddingLeft: SPACING.md },
+  group: { backgroundColor: COLORS.surface, borderRadius: RADIUS.cell, overflow: 'hidden' },
+  line: { height: StyleSheet.hairlineWidth, backgroundColor: COLORS.line2, marginLeft: SPACING.lg },
+  field: { ...TYPE.bodyText, minHeight: 48, paddingHorizontal: SPACING.lg, color: COLORS.ink },
+  title: { fontFamily: FONTS.semibold },
+  locationRow: { flexDirection: 'row', alignItems: 'center', paddingLeft: SPACING.lg },
   note: { minHeight: 90, paddingTop: 12, textAlignVertical: 'top' },
-  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 50, paddingHorizontal: SPACING.md },
-  rowLabel: { ...TYPE.body, color: COLORS.ink },
+  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 50, paddingHorizontal: SPACING.lg },
+  rowLabel: { ...TYPE.bodyText, color: COLORS.ink },
   values: { flexDirection: 'row', gap: SPACING.sm },
   pill: {
+    ...TYPE.subhead,
     fontFamily: FONTS.medium,
-    fontSize: 15,
     color: COLORS.ink,
     paddingHorizontal: 10,
     paddingVertical: 5,
@@ -271,11 +274,13 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.paper2,
     fontVariant: ['tabular-nums'],
   },
-  pillOpen: { color: PLANNING.lectureText, backgroundColor: PLANNING.lectureBg },
-  pillInvalid: { color: COLORS.dangerInk, textDecorationLine: 'line-through' },
+  // Wat je aan het kiezen bent, in de kleur van wat gekozen is.
+  pillOpen: { color: COLORS.onSelected, backgroundColor: COLORS.selected },
+  // Ook een eigen vlak: rood op het navy van een open pil leest niet.
+  pillInvalid: { color: COLORS.dangerInk, backgroundColor: COLORS.dangerBg, textDecorationLine: 'line-through' },
   wheels: { flexDirection: 'row', justifyContent: 'center', gap: SPACING.sm, paddingVertical: SPACING.sm },
-  error: { ...TYPE.small, color: COLORS.dangerInk },
-  hint: { ...TYPE.small, color: COLORS.muted },
-  delete: { alignItems: 'center', paddingVertical: SPACING.md },
-  deleteText: { fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.dangerInk },
+  error: { ...TYPE.footnote, color: COLORS.dangerInk },
+  hint: { ...TYPE.footnote, color: COLORS.muted },
+  delete: { alignItems: 'center', justifyContent: 'center', minHeight: 48 },
+  deleteText: { ...TYPE.bodyText, color: COLORS.dangerInk },
 });

@@ -104,19 +104,20 @@ export const BoothNode: React.FC<BoothNodeProps> = memo(
 
     // Unassigned stands read as inert grey furniture; that alone removes a lot
     // of visual noise from a 211-stand map.
+    // Wat je koos of zocht is wit met een navy rand (Glas; tot dan geel).
     const fillColor = isActive
-      ? COLORS.accent
+      ? COLORS.selected
       : hasCompany
         ? baseFill
         : COLORS.floorplan.boothEmptyFill;
     const strokeColor = isActive
-      ? COLORS.accentDark
+      ? COLORS.selectedEdge
       : hasCompany
         ? baseStroke
         : COLORS.floorplan.boothEmptyStroke;
 
     const labelColor = isActive
-      ? COLORS.primaryDark
+      ? COLORS.onSelected
       : hasCompany
         ? COLORS.textInverse
         : COLORS.textMuted;
@@ -146,11 +147,12 @@ export const BoothNode: React.FC<BoothNodeProps> = memo(
               rx={6}
               ry={6}
               fill="none"
-              stroke={COLORS.accent}
+              stroke={COLORS.selectedEdge}
               animatedProps={ringProps}
             />
           )}
 
+          {/* Het navy waas rond de gekozen stand. */}
           {isSelected && (
             <Rect
               x={x - 3}
@@ -159,7 +161,7 @@ export const BoothNode: React.FC<BoothNodeProps> = memo(
               height={height + 6}
               rx={5}
               ry={5}
-              fill={COLORS.accent}
+              fill={COLORS.selectedEdge}
               opacity={0.28}
             />
           )}
@@ -217,7 +219,7 @@ export const BoothNode: React.FC<BoothNodeProps> = memo(
             strokeWidth={isSelected ? 1.4 : 0.5}
           />
           {isSelected && (
-            <Path d={coords.d} fill="none" stroke={COLORS.accent} strokeWidth={3} opacity={0.5} />
+            <Path d={coords.d} fill="none" stroke={COLORS.selectedEdge} strokeWidth={3} opacity={0.5} />
           )}
         </AnimatedG>
       );

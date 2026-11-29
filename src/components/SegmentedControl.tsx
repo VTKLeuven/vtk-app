@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 
@@ -13,6 +13,8 @@ export type Segment<T extends string> = {
   /** Een gedempt aantal, enkel informatie (de foto's in een deel van een album). */
   count?: number;
   accessibilityHint?: string;
+  /** Wat een screenreader voorleest, als het label alleen te kort is ("2025-26" wordt "Werkingsjaar 2025-2026"). */
+  accessibilityLabel?: string;
 };
 
 const PAD = 3;
@@ -47,10 +49,16 @@ export function SegmentedControl<T extends string>({
   const index = Math.max(0, segments.findIndex((segment) => segment.value === value));
   const segmentWidth = width > 0 ? (width - 2 * PAD) / segments.length : 0;
   const offset = useSharedValue(0);
+  // De breedte waarbij de duim het laatst geplaatst werd: de eerste keer (een
+  // tabblad dat opnieuw opent) en na draaien staat hij meteen goed, en enkel een
+  // andere keuze schuift.
+  const placedWidth = useRef(0);
 
   useEffect(() => {
     const target = index * segmentWidth;
-    offset.value = reduceMotion || segmentWidth === 0 ? target : withTiming(target, { duration: 220 });
+    const resized = placedWidth.current !== segmentWidth;
+    placedWidth.current = segmentWidth;
+    offset.value = reduceMotion || segmentWidth === 0 || resized ? target : withTiming(target, { duration: 220 });
   }, [index, segmentWidth, reduceMotion, offset]);
 
   const thumb = useAnimatedStyle(() => ({ transform: [{ translateX: offset.value }] }));
@@ -72,7 +80,7 @@ export function SegmentedControl<T extends string>({
       {segments.map((segment) => {
         const active = segment.value === value;
         const spoken = [
-          segment.label,
+          segment.accessibilityLabel ?? segment.label,
           segment.badge ? String(segment.badge) : null,
           segment.count !== undefined ? String(segment.count) : null,
         ]
@@ -157,7 +165,7 @@ export function ChipRow<T extends string>({
             key={option.value}
             accessibilityRole="tab"
             accessibilityState={{ selected: active }}
-            accessibilityLabel={option.count === undefined ? option.label : `${option.label}, ${option.count}`}
+            accessibilityLabel={[option.accessibilityLabel ?? option.label, option.count === undefined ? null : String(option.count)].filter(Boolean).join(', ')}
             onPress={() => onChange(option.value)}
             style={({ pressed }) => [styles.chip, active && styles.chipActive, pressed && styles.pressed]}
           >

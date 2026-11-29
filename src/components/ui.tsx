@@ -310,7 +310,7 @@ export function Button({
     >
       {busy ? (
         <ActivityIndicator
-          color={accent ? COLORS.onBrand : primary && onDark ? COLORS.onYellow : primary ? COLORS.onSelected : COLORS.ink}
+          color={accent ? COLORS.onBrand : primary && onDark ? COLORS.onPlate : primary ? COLORS.onSelected : COLORS.ink}
           size="small"
         />
       ) : (
@@ -642,7 +642,7 @@ const styles = StyleSheet.create({
   buttonLabel: { ...TYPE.headline },
   buttonLabelPrimary: { color: COLORS.onSelected },
   // Op de witte plaat van een donkere band: navy, in licht en donker.
-  buttonLabelOnDarkPrimary: { color: COLORS.onYellow },
+  buttonLabelOnDarkPrimary: { color: COLORS.onPlate },
   buttonLabelGhost: { color: COLORS.ink },
   buttonLabelOnDarkGhost: { color: COLORS.onDark },
 

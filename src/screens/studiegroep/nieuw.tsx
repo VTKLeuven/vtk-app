@@ -1,13 +1,11 @@
-
 import { useState } from 'react';
-import { Alert, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, StyleSheet, Text, TextInput } from 'react-native';
 
 import { createStudyGroup, joinStudyGroup } from '../../api/endpoints';
-import { PageHead } from '../../components/PageHead';
+import { GlassScroll } from '../../components/head';
 import { Button, Card } from '../../components/ui';
 import { useTabRouter } from '../../navigation';
-import { COLORS, RADIUS, SPACING, TYPE } from '../../theme/tokens';
-import { HeadScroll } from '../../components/HeadScroll';
+import { COLORS, SPACING, TYPE } from '../../theme/tokens';
 import { t } from '../../i18n';
 
 /**
@@ -16,6 +14,10 @@ import { t } from '../../i18n';
  * Twee kaarten onder elkaar en geen segmenten: dit is geen keuze die je maakt
  * maar een die je al gemaakt hebt voor je hier bent. Wie een code kreeg, tikt hem
  * in; wie er geen heeft, maakt er een.
+ *
+ * De knop bij wat je invulde, is de prominente (gele) knop van het scherm. Vul
+ * je allebei in, dan blijft het bij één gele knop: deelnemen, want een code
+ * kreeg je van iemand die op je wacht.
  */
 export default function NieuweStudiegroepScreen() {
   const router = useTabRouter();
@@ -47,60 +49,66 @@ export default function NieuweStudiegroepScreen() {
     }
   };
 
+  const codeReady = code.trim().length >= 4;
+  const nameReady = name.trim().length >= 2;
+
   return (
-    <>
-      <HeadScroll head={<PageHead title={t('Blokgroep', 'Study group')} subtitle={t('Maak er een of kom erbij met een code', 'Create one or join with a code')} />} style={styles.root} contentContainerStyle={styles.content}>
-        <Card>
-          <Text style={styles.cardTitle}>{t('Ik heb een code', 'I have a code')}</Text>
-          <Text style={styles.body}>
-            {t('Zes tekens, van iemand die de groep al heeft.', 'Six characters, from someone who already has the group.')}
-          </Text>
-          <TextInput
-            value={code}
-            onChangeText={(value) => setCode(value.toUpperCase())}
-            placeholder="ABC123"
-            placeholderTextColor={COLORS.muted}
-            autoCapitalize="characters"
-            autoCorrect={false}
-            maxLength={8}
-            style={[styles.input, styles.codeInput]}
-          />
-          <Button
-            label={t('Deelnemen', 'Join')}
-            busy={busy}
-            onPress={join}
-            variant={code.trim().length >= 4 ? 'primary' : 'ghost'}
-          />
-        </Card>
+    <GlassScroll
+      title={t('Blokgroep', 'Study group')}
+      subtitle={t('Maak er een of kom erbij met een code', 'Create one or join with a code')}
+      keyboardShouldPersistTaps="handled"
+      contentContainerStyle={styles.content}
+    >
+      <Card>
+        <Text style={styles.cardTitle}>{t('Ik heb een code', 'I have a code')}</Text>
+        <Text style={styles.body}>
+          {t('Zes tekens, van iemand die de groep al heeft.', 'Six characters, from someone who already has the group.')}
+        </Text>
+        <TextInput
+          value={code}
+          onChangeText={(value) => setCode(value.toUpperCase())}
+          placeholder="ABC123"
+          placeholderTextColor={COLORS.muted}
+          autoCapitalize="characters"
+          autoCorrect={false}
+          maxLength={8}
+          accessibilityLabel={t('Code van de groep', 'Group code')}
+          style={[styles.input, styles.codeInput]}
+        />
+        <Button
+          label={t('Deelnemen', 'Join')}
+          busy={busy}
+          onPress={join}
+          variant={codeReady ? 'prominent' : 'ghost'}
+        />
+      </Card>
 
-        <Card>
-          <Text style={styles.cardTitle}>{t('Nieuwe groep', 'New group')}</Text>
-          <Text style={styles.body}>
-            {t('Je krijgt meteen een code om door te sturen. Alleen wie in de groep zit, ziet jullie tijden.', 'You immediately get a code to share. Only group members see your times.')}
-          </Text>
-          <TextInput
-            value={name}
-            onChangeText={setName}
-            placeholder={t('Blokgroep Arenberg', 'Study group Arenberg')}
-            placeholderTextColor={COLORS.muted}
-            maxLength={40}
-            style={styles.input}
-          />
-          <Button
-            label={t('Groep maken', 'Create group')}
-            busy={busy}
-            onPress={create}
-            variant={name.trim().length >= 2 ? 'primary' : 'ghost'}
-          />
-        </Card>
+      <Card>
+        <Text style={styles.cardTitle}>{t('Nieuwe groep', 'New group')}</Text>
+        <Text style={styles.body}>
+          {t('Je krijgt meteen een code om door te sturen. Alleen wie in de groep zit, ziet jullie tijden.', 'You immediately get a code to share. Only group members see your times.')}
+        </Text>
+        <TextInput
+          value={name}
+          onChangeText={setName}
+          placeholder={t('Blokgroep Arenberg', 'Study group Arenberg')}
+          placeholderTextColor={COLORS.muted}
+          maxLength={40}
+          accessibilityLabel={t('Naam van de groep', 'Group name')}
+          style={styles.input}
+        />
+        <Button
+          label={t('Groep maken', 'Create group')}
+          busy={busy}
+          onPress={create}
+          variant={nameReady ? (codeReady ? 'primary' : 'prominent') : 'ghost'}
+        />
+      </Card>
 
-        <View style={styles.note}>
-          <Text style={styles.hint}>
-            {t('Je studietijd is enkel zichtbaar voor wie in dezelfde groep zit. Stap je eruit, dan ben je meteen uit die lijst weg. Er is geen ranglijst over heel VTK.', 'Your study time is only visible to people in the same group. If you leave, you are removed from that list right away. There is no ranking across all of VTK.')}
-          </Text>
-        </View>
-      </HeadScroll>
-    </>
+      <Text style={styles.note}>
+        {t('Je studietijd is enkel zichtbaar voor wie in dezelfde groep zit. Stap je eruit, dan ben je meteen uit die lijst weg. Er is geen ranglijst over heel VTK.', 'Your study time is only visible to people in the same group. If you leave, you are removed from that list right away. There is no ranking across all of VTK.')}
+      </Text>
+    </GlassScroll>
   );
 }
 
@@ -116,24 +124,23 @@ export function groupErrorText(error: unknown): string {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: COLORS.paper },
-  content: { padding: SPACING.lg, gap: SPACING.lg, paddingBottom: SPACING.xxl },
-  cardTitle: { ...TYPE.cardTitle, color: COLORS.ink },
-  body: { ...TYPE.body, color: COLORS.body },
-  hint: { ...TYPE.small, color: COLORS.muted },
-  note: { paddingHorizontal: SPACING.xs },
+  content: { paddingTop: SPACING.sm, gap: SPACING.xl },
+  cardTitle: { ...TYPE.headline, color: COLORS.ink },
+  body: { ...TYPE.bodyText, color: COLORS.body },
+  // Onder de kaarten, op de lijn van de tekst erin, zoals de uitleg onder een sectie.
+  note: { ...TYPE.footnote, color: COLORS.muted, paddingHorizontal: SPACING.lg },
+  // Een tekstveld op een navy waas, zoals het zoekveld van Glas.
   input: {
-    ...TYPE.body,
+    ...TYPE.bodyText,
     color: COLORS.ink,
-    backgroundColor: COLORS.paper2,
-    borderWidth: 1,
-    borderColor: COLORS.line,
-    borderRadius: RADIUS.sm,
+    backgroundColor: COLORS.wash,
+    borderRadius: 12,
     paddingHorizontal: SPACING.md,
-    paddingVertical: 11,
+    minHeight: 48,
+    marginVertical: SPACING.xs,
   },
   codeInput: {
-    ...TYPE.sectionTitle,
+    ...TYPE.title3,
     letterSpacing: 4,
     textAlign: 'center',
     fontVariant: ['tabular-nums'],

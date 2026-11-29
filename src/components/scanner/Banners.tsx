@@ -1,6 +1,6 @@
 import { AlertCircle, CloudUpload, RefreshCw, WifiOff, X } from 'lucide-react-native';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
-import { FONTS, RADIUS, SCANNER, SPACING } from '../../theme/tokens';
+import { FONTS, HIT_TARGET, RADIUS, SCANNER, SPACING, TYPE } from '../../theme/tokens';
 import type { ScanConflict, ScannerManifest } from '../../scanner/types';
 import { t } from '../../i18n';
 
@@ -45,8 +45,13 @@ export function QueueBanner({
           ? t('1 scan wacht op synchronisatie', '1 scan waiting to sync')
           : t(`${size} scans wachten op synchronisatie`, `${size} scans waiting to sync`)}
       </Text>
+      {/* Navy, de kleur van wat je aantikt (in het donker wit); niet geel. */}
       <Pressable
-        style={[styles.bannerButton, (syncing || !online) && styles.bannerButtonDisabled]}
+        style={({ pressed }) => [
+          styles.bannerButton,
+          pressed && styles.bannerButtonPressed,
+          (syncing || !online) && styles.bannerButtonDisabled,
+        ]}
         disabled={syncing || !online}
         onPress={onSync}
         accessibilityRole="button"
@@ -92,7 +97,13 @@ export function ConflictBanner({
           </Text>
         ))}
       </View>
-      <Pressable onPress={onDismiss} accessibilityLabel={t('Meldingen wissen', 'Clear messages')} hitSlop={10}>
+      <Pressable
+        onPress={onDismiss}
+        accessibilityRole="button"
+        accessibilityLabel={t('Meldingen wissen', 'Clear messages')}
+        hitSlop={10}
+        style={({ pressed }) => pressed && styles.bannerButtonPressed}
+      >
         <X size={18} color={SCANNER.textMuted} />
       </Pressable>
     </View>
@@ -107,20 +118,21 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     paddingHorizontal: SPACING.lg,
   },
-  bannerText: { flex: 1, fontFamily: FONTS.medium, fontSize: 13, color: SCANNER.text },
+  bannerText: { ...TYPE.footnote, flex: 1, fontFamily: FONTS.medium, color: SCANNER.text },
   bannerButton: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+    minHeight: HIT_TARGET - 12,
     backgroundColor: SCANNER.accent,
     borderRadius: RADIUS.pill,
-    paddingVertical: 7,
     paddingHorizontal: 12,
   },
+  bannerButtonPressed: { opacity: 0.7 },
   bannerButtonDisabled: { opacity: 0.5 },
-  bannerButtonText: { fontFamily: FONTS.semibold, fontSize: 13, color: SCANNER.accentInk },
+  bannerButtonText: { ...TYPE.footnote, fontFamily: FONTS.semibold, color: SCANNER.accentInk },
   conflict: { backgroundColor: SCANNER.conflictBanner, alignItems: 'flex-start' },
   conflictBody: { flex: 1, gap: 2 },
-  conflictTitle: { fontFamily: FONTS.semibold, fontSize: 13, color: SCANNER.conflictBannerInk },
-  conflictRow: { fontFamily: FONTS.regular, fontSize: 12, color: SCANNER.conflictBannerInk },
+  conflictTitle: { ...TYPE.footnote, fontFamily: FONTS.semibold, color: SCANNER.conflictBannerInk },
+  conflictRow: { ...TYPE.caption, color: SCANNER.conflictBannerInk },
 });

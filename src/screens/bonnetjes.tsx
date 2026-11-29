@@ -1,19 +1,17 @@
 import { Check, Ticket } from 'lucide-react-native';
-import { RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import type { AppShiftYear, AppVoucherEntry } from '../api/contract';
 import { fetchVouchers } from '../api/endpoints';
 import { messageFor, useResource } from '../api/useResource';
-import { PageHead } from '../components/PageHead';
+import { GlassScroll } from '../components/head';
 import { PassCode } from '../components/PassCode';
 import { RewardCoins } from '../components/RewardCoins';
-import { Button, Card, CardList, ErrorState, Loading, SectionHeading, StaleNotice } from '../components/ui';
+import { Button, Card, CardList, ErrorState, Loading, Section, StaleNotice } from '../components/ui';
 import { formatShortDate, formatVouchers } from '../format';
 import { useApp } from '../state/app';
 import { useTabRouter } from '../navigation';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../theme/tokens';
-import { CARD_SHADOW } from '../components/HomeSection';
-import { HeadScroll } from '../components/HeadScroll';
 import { t } from '../i18n';
 
 /**
@@ -24,6 +22,10 @@ import { t } from '../i18n';
  * ooit verdiend en al gebruikt is, en wat er recent afging. De pas om mee te
  * betalen staat tussen het saldo en de lijst, want daarvoor open je dit scherm
  * aan een toog.
+ *
+ * In Glas (eind november 2026) zijn de muntjes en de gehaalde stappen van de
+ * ladder het enige geel: dat is een illustratie van een munt, geen interface.
+ * "Jij" op de ladder heeft de kleur van wat gekozen is.
  *
  * **Eén bonnetje per begonnen uur shift**, en dat is een kringregel die op de
  * server leeft (`lib/shift/rewards.ts`), net als de titels en de telling
@@ -44,26 +46,31 @@ export default function BonnetjesScreen() {
     `${viewer?.id ?? 'anon'}:${locale}`,
   );
 
+  const title = t('Bonnetjes', 'Vouchers');
+  const subtitle = t('Eén per begonnen uur shift', 'One per started hour of shift');
+
   if (!viewer) {
     return (
-      <>
-        <HeadScroll head={<PageHead title={t('Bonnetjes', 'Vouchers')} />} contentContainerStyle={styles.content} style={styles.root}>
-          <View style={styles.pad}>
-            <Card>
-              <Text style={styles.title}>{t('Log eerst in', 'Log in first')}</Text>
-              <Text style={styles.body}>{t('Je bonnetjes hangen aan je shiften en dus aan je account.', 'Your vouchers come from your shifts and so are linked to your account.')}</Text>
-              <Button label={t('Inloggen', 'Log in')} onPress={() => router.push('/inloggen')} />
-            </Card>
-          </View>
-        </HeadScroll>
-      </>
+      <GlassScroll title={title} contentContainerStyle={styles.content}>
+        <Card>
+          <Text style={styles.title}>{t('Log eerst in', 'Log in first')}</Text>
+          <Text style={styles.body}>{t('Je bonnetjes hangen aan je shiften en dus aan je account.', 'Your vouchers come from your shifts and so are linked to your account.')}</Text>
+          <Button label={t('Inloggen', 'Log in')} onPress={() => router.push('/inloggen')} />
+        </Card>
+      </GlassScroll>
     );
   }
 
-  if (resource.loading) return <Loading label={t('Bonnetjes ophalen', 'Loading vouchers')} />;
+  // Laden en fouten in het scherm zelf, zodat de terugknop er al staat.
   if (!resource.data) {
     return (
-      <ErrorState message={messageFor(resource.error)} onRetry={() => void resource.refresh()} />
+      <GlassScroll title={title} subtitle={subtitle} contentContainerStyle={styles.content}>
+        {resource.loading ? (
+          <Loading label={t('Bonnetjes ophalen', 'Loading vouchers')} />
+        ) : (
+          <ErrorState message={messageFor(resource.error)} onRetry={() => void resource.refresh()} />
+        )}
+      </GlassScroll>
     );
   }
 
@@ -72,74 +79,65 @@ export default function BonnetjesScreen() {
   const earnedEntries = history.filter((entry) => entry.kind === 'earned').slice(0, 8);
 
   return (
-    <>
-      <HeadScroll head={<PageHead title={t('Bonnetjes', 'Vouchers')} subtitle={t('Eén per begonnen uur shift', 'One per started hour of shift')} />}
-        contentContainerStyle={styles.content}
-        style={styles.root}
-        refreshControl={
-          <RefreshControl refreshing={resource.refreshing} onRefresh={() => void resource.refresh()} />
-        }
-      >
-        {resource.stale ? <StaleNotice onRetry={() => void resource.refresh()} /> : null}
+    <GlassScroll
+      title={title}
+      subtitle={subtitle}
+      refreshing={resource.refreshing}
+      onRefresh={() => void resource.refresh()}
+      contentContainerStyle={styles.content}
+    >
+      {resource.stale ? <StaleNotice onRetry={() => void resource.refresh()} /> : null}
 
-        {shiftYear ? (
-          <View style={styles.pad}>
-            <Hero year={shiftYear} locale={locale} />
+      {shiftYear ? <Hero year={shiftYear} locale={locale} /> : null}
+
+      <Section title={t('Je bonnetjes', 'Your vouchers')}>
+        <Card style={styles.balanceRow}>
+          <View style={styles.balance}>
+            <RewardCoins
+              display={formatVouchers(balance, locale)}
+              label={`${formatVouchers(balance, locale)} ${balance === 1 ? t('bonnetje open', 'voucher available') : t('bonnetjes open', 'vouchers available')}`}
+              size="lg"
+            />
+            <Text style={styles.hint}>{balance === 1 ? t('staat open', 'available') : t('staan open', 'available')}</Text>
           </View>
-        ) : null}
-
-        <View style={[styles.pad, styles.section]}>
-          <SectionHeading>{t('Je bonnetjes', 'Your vouchers')}</SectionHeading>
-          <View style={styles.balanceRow}>
-            <View style={styles.balance}>
-              <RewardCoins
-                display={formatVouchers(balance, locale)}
-                label={`${formatVouchers(balance, locale)} ${balance === 1 ? t('bonnetje open', 'voucher available') : t('bonnetjes open', 'vouchers available')}`}
-                size="lg"
-              />
-              <Text style={styles.hint}>{balance === 1 ? t('staat open', 'available') : t('staan open', 'available')}</Text>
+          {earned !== undefined && used !== undefined ? (
+            <View style={styles.sums}>
+              <Sum label={t('Ooit verdiend', 'Earned in total')} value={formatVouchers(earned, locale)} />
+              <Sum label={t('Al gebruikt', 'Used')} value={formatVouchers(used, locale)} />
             </View>
-            {earned !== undefined && used !== undefined ? (
-              <View style={styles.sums}>
-                <Sum label={t('Ooit verdiend', 'Earned in total')} value={formatVouchers(earned, locale)} />
-                <Sum label={t('Al gebruikt', 'Used')} value={formatVouchers(used, locale)} />
-              </View>
-            ) : null}
-          </View>
-        </View>
+          ) : null}
+        </Card>
+      </Section>
 
-        <View style={styles.pad}>
-          {balance > 0 ? (
-            <View style={styles.passBlock}>
-              <PassCode caption={t('Laat dit scannen om ermee te betalen.', 'Have this scanned to pay with them.')} />
-              <Text style={styles.hint}>
-                {t('Aan de toog en aan de afhaalbalie van het Theokot. Wie aanvaardt, ziet eerst je naam en je saldo en tikt dan pas een aantal in.', 'At the bar and at the Theokot pickup desk. The person accepting first sees your name and balance and only then enters an amount.')}
-              </Text>
-            </View>
-          ) : (
-            <Card>
-              <Text style={styles.body}>
-                {t('Je hebt geen openstaande bonnetjes. Ze komen er vanzelf bij zodra een shift waarop je stond, voorbij is.', 'You have no vouchers available. They are added automatically once a shift you were on is over.')}
-              </Text>
-              <Button label={t('Shiften bekijken', 'View shifts')} variant="ghost" onPress={() => router.push('/shiften')} />
-            </Card>
-          )}
-        </View>
-
-        {spent.length > 0 ? (
-          <Register title={t('Recent gebruikt', 'Recently used')} entries={spent} locale={locale} />
-        ) : null}
-        {earnedEntries.length > 0 ? (
-          <Register title={t('Recent verdiend', 'Recently earned')} entries={earnedEntries} locale={locale} />
-        ) : null}
-
-        {history.length > 0 && earned === undefined ? (
-          <Text style={[styles.hint, styles.pad]}>
-            {t('Deze lijst telt niet op naar het getal hierboven. Bonnetjes die een beheerder in geld uitbetaalde, gaan wel van je saldo af maar staan hier niet in.', 'This list does not add up to the number above. Vouchers that an admin paid out in money are deducted from your balance but are not listed here.')}
+      {balance > 0 ? (
+        <View style={styles.passBlock}>
+          <PassCode caption={t('Laat dit scannen om ermee te betalen.', 'Have this scanned to pay with them.')} />
+          <Text style={styles.note}>
+            {t('Aan de toog en aan de afhaalbalie van het Theokot. Wie aanvaardt, ziet eerst je naam en je saldo en tikt dan pas een aantal in.', 'At the bar and at the Theokot pickup desk. The person accepting first sees your name and balance and only then enters an amount.')}
           </Text>
-        ) : null}
-      </HeadScroll>
-    </>
+        </View>
+      ) : (
+        <Card>
+          <Text style={styles.body}>
+            {t('Je hebt geen openstaande bonnetjes. Ze komen er vanzelf bij zodra een shift waarop je stond, voorbij is.', 'You have no vouchers available. They are added automatically once a shift you were on is over.')}
+          </Text>
+          <Button label={t('Shiften bekijken', 'View shifts')} variant="ghost" onPress={() => router.push('/shiften')} />
+        </Card>
+      )}
+
+      {spent.length > 0 ? (
+        <Register title={t('Recent gebruikt', 'Recently used')} entries={spent} locale={locale} />
+      ) : null}
+      {earnedEntries.length > 0 ? (
+        <Register title={t('Recent verdiend', 'Recently earned')} entries={earnedEntries} locale={locale} />
+      ) : null}
+
+      {history.length > 0 && earned === undefined ? (
+        <Text style={styles.note}>
+          {t('Deze lijst telt niet op naar het getal hierboven. Bonnetjes die een beheerder in geld uitbetaalde, gaan wel van je saldo af maar staan hier niet in.', 'This list does not add up to the number above. Vouchers that an admin paid out in money are deducted from your balance but are not listed here.')}
+        </Text>
+      ) : null}
+    </GlassScroll>
   );
 }
 
@@ -248,7 +246,7 @@ function Hero({ year, locale }: { year: AppShiftYear; locale: 'nl' | 'en' }) {
               </Text>
               {row.min === year.presaleAt ? (
                 <View style={styles.presale}>
-                  <Ticket color={COLORS.ink} size={12} />
+                  <Ticket color={COLORS.strong} size={12} />
                   <Text style={styles.presaleText}>{t('Voorverkoop', 'Presale')}</Text>
                 </View>
               ) : null}
@@ -269,7 +267,7 @@ function Sum({ label, value }: { label: string; value: string }) {
   );
 }
 
-/** Een afschrift met haarlijnen, zoals "Recent gebruikt" op de site: wanneer, wat, hoeveel. */
+/** Een afschrift als gegroepeerde lijst, zoals "Recent gebruikt" op de site: wanneer, wat, hoeveel. */
 function Register({
   title,
   entries,
@@ -280,11 +278,8 @@ function Register({
   locale: 'nl' | 'en';
 }) {
   return (
-    <View style={styles.section}>
-      <View style={styles.pad}>
-        <SectionHeading>{title}</SectionHeading>
-      </View>
-      <CardList inset={0} style={styles.cardList}>
+    <Section title={title}>
+      <CardList inset={0}>
         {entries.map((entry) => (
           <View key={entry.id} style={styles.entry}>
             <Text style={styles.entryWhen}>{formatShortDate(entry.at, locale, false)}</Text>
@@ -298,37 +293,27 @@ function Register({
           </View>
         ))}
       </CardList>
-    </View>
+    </Section>
   );
 }
 
 const styles = StyleSheet.create({
-  cardList: { marginHorizontal: SPACING.lg },
-  root: { flex: 1, backgroundColor: COLORS.paper },
-  content: { paddingTop: SPACING.xl, gap: SPACING.xl, paddingBottom: SPACING.xxl },
-  pad: { paddingHorizontal: SPACING.xl - 4 },
-  section: { gap: SPACING.md },
+  content: { paddingTop: SPACING.sm, gap: SPACING.xl },
   flex: { flex: 1 },
   right: { textAlign: 'right' },
+  // Losse tekst tussen de cellen, op de lijn van de tekst erin.
+  note: { ...TYPE.footnote, color: COLORS.muted, paddingHorizontal: SPACING.lg },
 
   hero: {
     backgroundColor: COLORS.surface,
-    borderRadius: RADIUS.lg,
+    borderRadius: RADIUS.card,
     padding: SPACING.lg + 2,
     gap: SPACING.md,
-    ...CARD_SHADOW,
   },
   heroTop: { flexDirection: 'row', alignItems: 'flex-start', gap: SPACING.md },
-  eyebrow: { ...TYPE.kicker, color: COLORS.muted },
-  tier: {
-    fontFamily: FONTS.semibold,
-    fontSize: 34,
-    lineHeight: 38,
-    letterSpacing: -1,
-    color: COLORS.ink,
-    marginTop: 4,
-  },
-  tierEmpty: { color: COLORS.muted, fontSize: 26, lineHeight: 32 },
+  eyebrow: { ...TYPE.footnote, fontFamily: FONTS.semibold, letterSpacing: 0.4, color: COLORS.muted },
+  tier: { ...TYPE.largeTitle, color: COLORS.ink, marginTop: 4 },
+  tierEmpty: { ...TYPE.title1, color: COLORS.muted },
   earned: { alignItems: 'flex-end', gap: 2, maxWidth: 130 },
 
   ladder: { marginTop: SPACING.xs, gap: 2 },
@@ -352,46 +337,47 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  // Een gehaalde stap is een muntje: geel met de rand van de munt.
   nodeDone: { backgroundColor: COLORS.yellow, borderColor: COLORS.coinRim },
-  nodeNext: { borderWidth: 3, borderColor: COLORS.ink },
-  nodeYou: { width: 12, height: 12, borderRadius: 6, marginHorizontal: 5, borderWidth: 0, backgroundColor: COLORS.ink },
+  nodeNext: { borderWidth: 3, borderColor: COLORS.strong },
+  nodeYou: { width: 12, height: 12, borderRadius: 6, marginHorizontal: 5, borderWidth: 0, backgroundColor: COLORS.selected },
   stepMin: {
+    ...TYPE.subhead,
     width: 24,
     fontFamily: FONTS.semibold,
-    fontSize: 14,
     color: COLORS.ink,
     fontVariant: ['tabular-nums'],
     textAlign: 'right',
   },
-  stepName: { ...TYPE.body, color: COLORS.muted, flexShrink: 1 },
+  stepName: { ...TYPE.bodyText, color: COLORS.muted, flexShrink: 1 },
   stepNameOn: { color: COLORS.ink, fontFamily: FONTS.semibold },
   presale: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: COLORS.paper2,
+    backgroundColor: COLORS.wash,
     borderRadius: RADIUS.pill,
     paddingHorizontal: 8,
     paddingVertical: 3,
   },
-  presaleText: { fontFamily: FONTS.semibold, fontSize: 11.5, color: COLORS.ink },
+  presaleText: { ...TYPE.caption, fontFamily: FONTS.semibold, color: COLORS.strong },
+  // "Jij": de kleur van wat gekozen is.
   youPill: {
-    backgroundColor: COLORS.ink,
+    backgroundColor: COLORS.selected,
     borderRadius: RADIUS.pill,
     paddingHorizontal: 10,
     paddingVertical: 4,
   },
-  youText: { fontFamily: FONTS.semibold, fontSize: 12.5, color: COLORS.paper },
+  youText: { ...TYPE.footnote, fontFamily: FONTS.semibold, color: COLORS.onSelected },
 
   balanceRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: SPACING.lg },
   balance: { gap: 2 },
   sums: { gap: SPACING.sm, alignItems: 'flex-end' },
   sum: { alignItems: 'flex-end' },
-  sumLabel: { ...TYPE.small, color: COLORS.muted },
-  sumValue: { fontFamily: FONTS.semibold, fontSize: 17, color: COLORS.ink, fontVariant: ['tabular-nums'] },
+  sumLabel: { ...TYPE.footnote, color: COLORS.muted },
+  sumValue: { ...TYPE.headline, color: COLORS.ink, fontVariant: ['tabular-nums'] },
 
   passBlock: { gap: SPACING.md },
-
 
   entry: {
     flexDirection: 'row',
@@ -400,12 +386,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACING.lg,
     paddingVertical: SPACING.md,
   },
-  entryWhen: { width: 56, ...TYPE.small, color: COLORS.muted, fontVariant: ['tabular-nums'] },
-  entryWhat: { flex: 1, ...TYPE.body, color: COLORS.ink },
-  plus: { fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.ink, fontVariant: ['tabular-nums'] },
-  minus: { fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.muted, fontVariant: ['tabular-nums'] },
+  entryWhen: { ...TYPE.footnote, width: 60, color: COLORS.muted, fontVariant: ['tabular-nums'] },
+  entryWhat: { ...TYPE.bodyText, flex: 1, color: COLORS.ink },
+  plus: { ...TYPE.headline, color: COLORS.ink, fontVariant: ['tabular-nums'] },
+  minus: { ...TYPE.headline, color: COLORS.muted, fontVariant: ['tabular-nums'] },
 
-  title: { ...TYPE.cardTitle, color: COLORS.ink },
-  body: { ...TYPE.body, color: COLORS.body },
-  hint: { ...TYPE.small, color: COLORS.muted },
+  title: { ...TYPE.headline, color: COLORS.ink },
+  body: { ...TYPE.bodyText, color: COLORS.body },
+  hint: { ...TYPE.footnote, color: COLORS.muted },
 });

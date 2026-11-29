@@ -1,6 +1,6 @@
 import * as WebBrowser from 'expo-web-browser';
 import { Image } from 'expo-image';
-import { useFocusEffect, useScrollToTop } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 import { CalendarClock, Check, ChevronDown, ChevronRight, Clock, ShoppingBag, X } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -8,13 +8,12 @@ import {
   Alert,
   Modal,
   Pressable,
-  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
   View,
-  type ScrollViewInstance,
 } from 'react-native';
+import type Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type {
@@ -39,14 +38,15 @@ import { useTabRouter } from '../../navigation';
 import { useApp } from '../../state/app';
 import { IS_DARK } from '../../theme/mode';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../../theme/tokens';
+import { Columns } from '../Columns';
+import { GlassButton } from '../glass/GlassButton';
+import { GlassSurface } from '../glass/GlassSurface';
+import { GlassScroll } from '../head';
 import { SearchField } from '../SearchField';
 import { Stepper } from '../Stepper';
-import { Button, Card, CardList, Empty, ErrorState, Loading, MarginRegister, StaleNotice } from '../ui';
-import { YellowHead, YellowHeadButton } from '../YellowHead';
+import { Button, Card, CardList, Empty, ErrorState, LinkList, Loading, SectionHeading, StaleNotice } from '../ui';
 import { CudiOrderCard, euro } from './CudiOrderCard';
-import type { StudiesTabs } from './tabs';
-import { CARD_SHADOW } from '../HomeSection';
-import { HeadScroll } from '../HeadScroll';
+import { STUDIES_HEAD } from './tabs';
 import { IS_EN, t } from '../../i18n';
 
 /**
@@ -54,6 +54,9 @@ import { IS_EN, t } from '../../i18n';
  * kwaad, soepeler wel (Regel 1).
  */
 const FALLBACK_MAX = 1;
+
+/** Waar de tekst van een betaalwijze begint, na het rondje: daar begint ook de haarlijn. */
+const CHOICE_TEXT_INSET = SPACING.lg + 22 + SPACING.md;
 
 type Cart = Record<string, number>;
 type Placed = Extract<AppCudiOrderResult, { ok: true }>;
@@ -66,23 +69,25 @@ type Placed = Extract<AppCudiOrderResult, { ok: true }>;
  * 1. **De openingsuren** van deze week: wanneer kan ik langs.
  * 2. **Wat klaarligt**, met tot wanneer en de knop om een tijdslot te kiezen,
  *    of anders de tijdsloten zelf.
- * 3. Wat nog op levering wacht, en de link naar al je bestellingen.
- * 4. **Zoeken** en de cursussen van jouw vakken, als register met een stapper,
- *    en de balk met het totaal onder de lijst, zoals bij Broodjes.
+ * 3. Wat nog op levering wacht; al je bestellingen staan achter de knop in de balk.
+ * 4. **Zoeken** en de cursussen van jouw vakken, als gegroepeerde lijst met een
+ *    stapper, en de zwevende balk met het totaal boven de tabbalk, zoals bij de
+ *    tickets van een evenement.
  * 5. Het algemene materiaal ("Voor iedereen"), dichtgeklapt: het is lang en
  *    zelden waarvoor je komt.
+ *
+ * Op een tablet staan 1 tot 3 links en het aanbod rechts, in twee kolommen.
  *
  * **Cudi beslist alles**: reserveren gaat door dezelfde functie als de knop in de
  * webshop (`placeOrderForUser`), ook het maximum per artikel en de wachtlijst.
  */
-export function CudiView({ tabs, linked }: { tabs: StudiesTabs; linked: boolean }) {
+export function CudiView({ segments, linked }: { segments: React.ReactNode; linked: boolean }) {
   const router = useTabRouter();
   const insets = useSafeAreaInsets();
   const { locale, viewer } = useApp();
   const enabled = Boolean(viewer) && linked;
-  const scroll = useRef<ScrollViewInstance>(null);
-  // Een tik op de tab waar je al staat, scrolt naar boven.
-  useScrollToTop(scroll);
+  // Om na het reserveren naar boven te scrollen, naar de melding dat het gelukt is.
+  const scroll = useRef<Animated.ScrollView>(null);
 
   const overview = useResource('cudi', () => fetchCudiOverview(locale), `${locale}:${viewer?.id ?? 'anon'}`, enabled);
   const catalog = useResource(
@@ -137,24 +142,14 @@ export function CudiView({ tabs, linked }: { tabs: StudiesTabs; linked: boolean 
   const hours = overview.data?.hours ?? null;
   // De uren van de week staan dicht, zoals bij Alma.
   const [hoursOpen, setHoursOpen] = useState(false);
+
   /**
-   * De gele kop: het logo van de cursusdienst met wanneer ze open is, en rechts
-   * al je bestellingen. De knop naar de tijdsloten stond hier ook, maar dan stond
-   * hij twee keer op het scherm; hij staat in de kaart eronder (`ReadyCard` of
-   * `TimeslotCard`), die er altijd is wanneer cudi met tijdsloten werkt.
+   * Onder de titel: het segment, en het logo van de cursusdienst met wanneer ze
+   * open is.
    */
   const head = (
-    <YellowHead
-      title="Studies"
-      tabs={tabs}
-      right={
-        viewer ? (
-          <YellowHeadButton label={t('Al je bestellingen', 'All your orders')} onPress={() => router.push('/cudi-bestellingen')}>
-            <ShoppingBag color={COLORS.yellow} size={19} />
-          </YellowHeadButton>
-        ) : undefined
-      }
-    >
+    <>
+      {segments}
       <View style={styles.headRow}>
         <Image
           source={require('../../../assets/openingsuren/cursusdienst.png')}
@@ -163,56 +158,64 @@ export function CudiView({ tabs, linked }: { tabs: StudiesTabs; linked: boolean 
           contentFit="contain"
           accessibilityLabel={t('Cursusdienst', 'Course shop')}
         />
-        <Text style={styles.headStatus}>
+        <Text style={styles.headLine}>
           {hours && !hours.unavailable ? hoursLine(hours.openNow, hours.detail) : t('Je cursussen reserveren en afhalen', 'Reserve and collect your course books')}
         </Text>
       </View>
-    </YellowHead>
+    </>
   );
+
+  /**
+   * Rechts in de balk: al je bestellingen. De knop naar de tijdsloten stond hier
+   * ook, maar dan stond hij twee keer op het scherm (november 2026); hij staat in
+   * de kaart eronder (`ReadyCard` of `TimeslotCard`), die er altijd is wanneer
+   * cudi met tijdsloten werkt.
+   */
+  const right = viewer ? (
+    <GlassButton
+      icon={ShoppingBag}
+      accessibilityLabel={t('Al je bestellingen', 'All your orders')}
+      onPress={() => router.push('/cudi-bestellingen')}
+    />
+  ) : undefined;
 
   if (!viewer) {
     return (
-      <>
-        <HeadScroll head={head} style={styles.root} contentContainerStyle={styles.content}>
-          <Card>
-            <Text style={styles.title}>{t('Log eerst in', 'Log in first')}</Text>
-            <Text style={styles.body}>
-              {t('Een reservatie hangt aan jouw naam. Met je VTK-account reserveer je hier, zonder apart account bij de cursusdienst.', 'A reservation is linked to your name. With your VTK account you reserve here, without a separate course shop account.')}
-            </Text>
-            <Button label={t('Inloggen', 'Log in')} onPress={() => router.push('/inloggen')} />
-          </Card>
-        </HeadScroll>
-      </>
+      <GlassScroll {...STUDIES_HEAD} headChildren={head} contentContainerStyle={styles.content}>
+        <Card>
+          <Text style={styles.title}>{t('Log eerst in', 'Log in first')}</Text>
+          <Text style={styles.body}>
+            {t('Een reservatie hangt aan jouw naam. Met je VTK-account reserveer je hier, zonder apart account bij de cursusdienst.', 'A reservation is linked to your name. With your VTK account you reserve here, without a separate course shop account.')}
+          </Text>
+          <Button label={t('Inloggen', 'Log in')} onPress={() => router.push('/inloggen')} />
+        </Card>
+      </GlassScroll>
     );
   }
 
   if (!linked || overview.data?.available === false) {
     return (
-      <>
-        {head}
+      <GlassScroll {...STUDIES_HEAD} right={right} headChildren={head} contentContainerStyle={styles.content}>
         <Empty
+          flush
           title={t('Reserveren kan hier nog niet', 'Reserving is not possible here yet')}
           hint={t('Op cudi.vtk.be wel, met hetzelfde VTK-account.', 'It is on cudi.vtk.be, with the same VTK account.')}
           action={{ label: t('Naar cudi.vtk.be', 'To cudi.vtk.be'), onPress: () => void WebBrowser.openBrowserAsync('https://cudi.vtk.be/vtk/shop') }}
         />
-      </>
+      </GlassScroll>
     );
   }
 
-  if (overview.loading && !overview.data) {
-    return (
-      <>
-        {head}
-        <Loading label={t('De cursusdienst ophalen', 'Loading the course shop')} />
-      </>
-    );
-  }
+  // Laden en fouten in het scherm zelf, zodat de titel en het segment er al staan.
   if (!overview.data) {
     return (
-      <>
-        {head}
-        <ErrorState message={messageFor(overview.error)} onRetry={() => void overview.refresh()} />
-      </>
+      <GlassScroll {...STUDIES_HEAD} right={right} headChildren={head} contentContainerStyle={styles.content}>
+        {overview.loading ? (
+          <Loading label={t('De cursusdienst ophalen', 'Loading the course shop')} />
+        ) : (
+          <ErrorState message={messageFor(overview.error)} onRetry={() => void overview.refresh()} />
+        )}
+      </GlassScroll>
     );
   }
 
@@ -298,236 +301,253 @@ export function CudiView({ tabs, linked }: { tabs: StudiesTabs; linked: boolean 
   const searching = query.trim().length >= 2;
   const shown = searching ? search.catalog : catalog.data;
 
+  const hoursCard =
+    hours && !hours.unavailable && hours.entries.length > 0 ? (
+      <HoursCard hours={hours} open={hoursOpen} onToggle={() => setHoursOpen((current) => !current)} />
+    ) : null;
+  const slotCard =
+    ready.length > 0 ? (
+      <ReadyCard
+        ready={ready}
+        locale={locale}
+        timeslots={timeslots.data}
+        onTimeslots={() => router.push('/cudi-tijdsloten')}
+      />
+    ) : timeslots.data?.enabled ? (
+      <TimeslotCard
+        timeslots={timeslots.data}
+        locale={locale}
+        onOpen={() => router.push('/cudi-tijdsloten')}
+      />
+    ) : null;
+  const hasStatus = hoursCard !== null || slotCard !== null || waiting.length > 0;
+
   return (
-    <View style={styles.root}>
-      <ScrollView
-        ref={scroll}
-        style={styles.root}
-        contentContainerStyle={styles.scroll}
-        keyboardShouldPersistTaps="handled"
-        refreshControl={
-          <RefreshControl
-            refreshing={overview.refreshing}
-            onRefresh={() => {
-              void overview.refresh();
-              void catalog.reload();
-              void timeslots.reload();
-            }}
-          />
-        }
-      >
-        <View style={styles.overscroll} />
-        {head}
-        <View style={styles.content}>
-        {overview.stale ? <StaleNotice onRetry={() => void overview.refresh()} /> : null}
+    <GlassScroll
+      {...STUDIES_HEAD}
+      ref={scroll}
+      keyboardShouldPersistTaps="handled"
+      refreshing={overview.refreshing}
+      onRefresh={() => {
+        void overview.refresh();
+        void catalog.reload();
+        void timeslots.reload();
+      }}
+      right={right}
+      headChildren={head}
+      contentContainerStyle={styles.content}
+      floating={
+        count > 0 ? (
+          <GlassSurface style={styles.bar}>
+            <View style={styles.flex}>
+              <Text style={styles.barTotal}>
+                {t(
+                  `${count} ${count === 1 ? 'artikel' : 'artikels'}, ${euro(total)}`,
+                  `${count} ${count === 1 ? 'item' : 'items'}, ${euro(total)}`,
+                )}
+              </Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t('Mandje leegmaken', 'Empty basket')}
+                onPress={clearCart}
+                hitSlop={{ top: 12, bottom: 12, left: 8, right: 8 }}
+              >
+                <Text style={styles.barLink}>{t('Mandje leegmaken', 'Empty basket')}</Text>
+              </Pressable>
+            </View>
+            <View style={styles.barButton}>
+              <Button label={t('Reserveren', 'Reserve')} variant="prominent" disabled={!ordering.open} onPress={startConfirm} />
+            </View>
+          </GlassSurface>
+        ) : null
+      }
+    >
+      {overview.stale ? <StaleNotice onRetry={() => void overview.refresh()} /> : null}
 
-        {data.gate ? (
-          <Card featured>
-            <Text style={styles.title}>
-              {data.gate.kind === 'TERMS' ? t('Eerst één keer naar de cursusdienst', 'Visit the course shop once first') : t('De webshop staat dicht', 'The webshop is closed')}
-            </Text>
-            <Text style={styles.body}>
-              {data.gate.kind === 'TERMS'
-                ? t('Log er eenmalig in met je VTK-account en aanvaard de voorwaarden. Daarna reserveer je hier.', 'Log in there once with your VTK account and accept the terms. After that you reserve here.')
-                : t('De cursusdienst heeft online bestellen voorlopig uitgezet.', 'The course shop has turned off online ordering for now.')}
-            </Text>
-            {data.gate.kind === 'TERMS' ? (
-              <Button label={t('Verder op de cursusdienst', 'Continue at the course shop')} onPress={() => openStep(data.gate!.url, t('Cursusdienst', 'Course shop'))} />
-            ) : null}
-          </Card>
+      {data.gate ? (
+        <Card featured>
+          <Text style={styles.title}>
+            {data.gate.kind === 'TERMS' ? t('Eerst één keer naar de cursusdienst', 'Visit the course shop once first') : t('De webshop staat dicht', 'The webshop is closed')}
+          </Text>
+          <Text style={styles.body}>
+            {data.gate.kind === 'TERMS'
+              ? t('Log er eenmalig in met je VTK-account en aanvaard de voorwaarden. Daarna reserveer je hier.', 'Log in there once with your VTK account and accept the terms. After that you reserve here.')
+              : t('De cursusdienst heeft online bestellen voorlopig uitgezet.', 'The course shop has turned off online ordering for now.')}
+          </Text>
+          {data.gate.kind === 'TERMS' ? (
+            <Button label={t('Verder op de cursusdienst', 'Continue at the course shop')} onPress={() => openStep(data.gate!.url, t('Cursusdienst', 'Course shop'))} />
+          ) : null}
+        </Card>
+      ) : null}
+
+      {closedMessage ? (
+        <Card featured>
+          <Text style={styles.title}>{t('Reserveren kan nu niet', 'Reserving is not possible now')}</Text>
+          <Text style={styles.body}>{closedMessage}</Text>
+        </Card>
+      ) : null}
+
+      {placed ? <PlacedNotice result={placed} /> : null}
+
+      {/* Op een telefoon onder elkaar, in de volgorde van boven; op een tablet
+          links wat er voor jou klaarligt of wacht, rechts het aanbod. */}
+      <Columns max={2}>
+        {hasStatus ? (
+          <View style={styles.column}>
+            {hoursCard}
+            {slotCard}
+            {waiting.map((order) => (
+              <CudiOrderCard
+                key={order.id}
+                order={order}
+                ordering={data.ordering}
+                locale={locale}
+                busy={busy}
+                onPay={() => void pay(order)}
+              />
+            ))}
+          </View>
         ) : null}
-
-        {closedMessage ? (
-          <Card featured>
-            <Text style={styles.title}>{t('Reserveren kan nu niet', 'Reserving is not possible now')}</Text>
-            <Text style={styles.body}>{closedMessage}</Text>
-          </Card>
-        ) : null}
-
-        {placed ? <PlacedNotice result={placed} /> : null}
-
-        {hours && !hours.unavailable && hours.entries.length > 0 ? (
-          <HoursCard hours={hours} open={hoursOpen} onToggle={() => setHoursOpen((current) => !current)} />
-        ) : null}
-
-        {ready.length > 0 ? (
-          <ReadyCard
-            ready={ready}
-            locale={locale}
-            timeslots={timeslots.data}
-            onTimeslots={() => router.push('/cudi-tijdsloten')}
-          />
-        ) : timeslots.data?.enabled ? (
-          <TimeslotCard
-            timeslots={timeslots.data}
-            locale={locale}
-            onOpen={() => router.push('/cudi-tijdsloten')}
-          />
-        ) : null}
-
-        {waiting.map((order) => (
-          <CudiOrderCard
-            key={order.id}
-            order={order}
-            ordering={data.ordering}
-            locale={locale}
-            busy={busy}
-            onPay={() => void pay(order)}
-          />
-        ))}
 
         {!data.gate ? (
-          <View style={styles.block}>
-            <Text accessibilityRole="header" style={styles.heading}>{searching ? t('Zoeken', 'Search') : t('Voor jouw vakken', 'For your courses')}</Text>
-            <SearchField
-              value={query}
-              onChange={setQuery}
-              placeholder={t('Zoek een vak of cursus', 'Search a course or course book')}
-              label={t('Zoeken in de cursusdienst', 'Search the course shop')}
-              style={styles.search}
-            />
-            {searching ? (
-              search.loading && !search.catalog ? (
-                <ActivityIndicator color={COLORS.strong} style={styles.spinner} />
-              ) : search.error ? (
-                <Text style={styles.hint}>{search.error}</Text>
-              ) : search.catalog ? (
-                <>
-                  <Text style={styles.hint}>
-                    {search.catalog.searchedAll ? t('In het hele aanbod van de cursusdienst.', 'In the whole course shop catalogue.') : t('In de vakken op je profiel.', 'In the courses on your profile.')}
-                  </Text>
-                  {/* Eerst wat voor iedereen is, dan je eigen vakken, dan de rest
-                      van het aanbod. Welke vakken van jou zijn, zegt de catalogus
-                      zonder zoekterm ("Voor jouw vakken"). */}
-                  {search.catalog.general.length > 0 ? (
-                    <>
-                      <Text style={styles.searchGroup}>{t('Algemeen', 'General')}</Text>
-                      <GeneralGroups
-                        groups={search.catalog.general}
-                        cart={cart}
-                        orderingOpen={ordering.open}
-                        onQuantity={setQuantity}
-                      />
-                    </>
-                  ) : null}
-                  {(() => {
-                    const ownIds = new Set((catalog.data?.subjects ?? []).map((subject) => subject.id));
-                    const own = search.catalog.subjects.filter((subject) => ownIds.has(subject.id));
-                    const other = search.catalog.subjects.filter((subject) => !ownIds.has(subject.id));
-                    return (
+          <View style={styles.column}>
+            <View style={styles.block}>
+              <Text accessibilityRole="header" style={styles.heading}>{searching ? t('Zoeken', 'Search') : t('Voor jouw vakken', 'For your courses')}</Text>
+              <SearchField
+                value={query}
+                onChange={setQuery}
+                placeholder={t('Zoek een vak of cursus', 'Search a course or course book')}
+                label={t('Zoeken in de cursusdienst', 'Search the course shop')}
+                style={styles.search}
+              />
+              {searching ? (
+                search.loading && !search.catalog ? (
+                  <ActivityIndicator color={COLORS.strong} style={styles.spinner} />
+                ) : search.error ? (
+                  <Text style={styles.note}>{search.error}</Text>
+                ) : search.catalog ? (
+                  <>
+                    <Text style={styles.note}>
+                      {search.catalog.searchedAll ? t('In het hele aanbod van de cursusdienst.', 'In the whole course shop catalogue.') : t('In de vakken op je profiel.', 'In the courses on your profile.')}
+                    </Text>
+                    {/* Eerst wat voor iedereen is, dan je eigen vakken, dan de rest
+                        van het aanbod. Welke vakken van jou zijn, zegt de catalogus
+                        zonder zoekterm ("Voor jouw vakken"). */}
+                    {search.catalog.general.length > 0 ? (
                       <>
-                        {own.length > 0 ? (
-                          <>
-                            <Text style={styles.searchGroup}>{t('Je vakken', 'Your courses')}</Text>
-                            <SubjectList
-                              catalog={{ ...search.catalog, subjects: own }}
-                              cart={cart}
-                              orderingOpen={ordering.open}
-                              onQuantity={setQuantity}
-                            />
-                          </>
-                        ) : null}
-                        {other.length > 0 ? (
-                          <>
-                            <Text style={styles.searchGroup}>{own.length > 0 || ownIds.size > 0 ? t('Andere vakken', 'Other courses') : t('Vakken', 'Courses')}</Text>
-                            <SubjectList
-                              catalog={{ ...search.catalog, subjects: other }}
-                              cart={cart}
-                              orderingOpen={ordering.open}
-                              onQuantity={setQuantity}
-                            />
-                          </>
-                        ) : null}
+                        <SectionHeading>{t('Algemeen', 'General')}</SectionHeading>
+                        <GeneralGroups
+                          groups={search.catalog.general}
+                          cart={cart}
+                          orderingOpen={ordering.open}
+                          onQuantity={setQuantity}
+                        />
                       </>
-                    );
-                  })()}
-                  {search.catalog.subjects.length === 0 && search.catalog.general.length === 0 ? (
-                    <Text style={styles.hint}>{t(`Niets gevonden voor “${query.trim()}”.`, `Nothing found for “${query.trim()}”.`)}</Text>
-                  ) : null}
-                </>
-              ) : null
-            ) : catalog.loading && !catalog.data ? (
-              <Loading label={t('Het aanbod ophalen', 'Loading the catalogue')} />
-            ) : !catalog.data ? (
-              <ErrorState message={messageFor(catalog.error)} onRetry={() => void catalog.refresh()} />
-            ) : !catalog.data.hasProfileSubjects ? (
-              <Card>
-                <Text style={styles.title}>{t('Duid eerst je vakken aan', 'Select your courses first')}</Text>
-                <Text style={styles.body}>
-                  Je ziet hier de cursussen van de vakken op je profiel bij de cursusdienst. Kies ze één
-                  keer; daarna staan ze hier.
+                    ) : null}
+                    {(() => {
+                      const ownIds = new Set((catalog.data?.subjects ?? []).map((subject) => subject.id));
+                      const own = search.catalog.subjects.filter((subject) => ownIds.has(subject.id));
+                      const other = search.catalog.subjects.filter((subject) => !ownIds.has(subject.id));
+                      return (
+                        <>
+                          {own.length > 0 ? (
+                            <>
+                              <SectionHeading>{t('Je vakken', 'Your courses')}</SectionHeading>
+                              <SubjectList
+                                catalog={{ ...search.catalog, subjects: own }}
+                                cart={cart}
+                                orderingOpen={ordering.open}
+                                onQuantity={setQuantity}
+                              />
+                            </>
+                          ) : null}
+                          {other.length > 0 ? (
+                            <>
+                              <SectionHeading>{own.length > 0 || ownIds.size > 0 ? t('Andere vakken', 'Other courses') : t('Vakken', 'Courses')}</SectionHeading>
+                              <SubjectList
+                                catalog={{ ...search.catalog, subjects: other }}
+                                cart={cart}
+                                orderingOpen={ordering.open}
+                                onQuantity={setQuantity}
+                              />
+                            </>
+                          ) : null}
+                        </>
+                      );
+                    })()}
+                    {search.catalog.subjects.length === 0 && search.catalog.general.length === 0 ? (
+                      <Text style={styles.note}>{t(`Niets gevonden voor “${query.trim()}”.`, `Nothing found for “${query.trim()}”.`)}</Text>
+                    ) : null}
+                  </>
+                ) : null
+              ) : catalog.loading && !catalog.data ? (
+                <Loading label={t('Het aanbod ophalen', 'Loading the catalogue')} />
+              ) : !catalog.data ? (
+                <ErrorState message={messageFor(catalog.error)} onRetry={() => void catalog.refresh()} />
+              ) : !catalog.data.hasProfileSubjects ? (
+                <Card>
+                  <Text style={styles.title}>{t('Duid eerst je vakken aan', 'Select your courses first')}</Text>
+                  <Text style={styles.body}>
+                    {t(
+                      'Je ziet hier de cursussen van de vakken op je profiel bij de cursusdienst. Kies ze één keer; daarna staan ze hier.',
+                      'Here you see the course books for the courses on your course shop profile. Choose them once; after that they show up here.',
+                    )}
+                  </Text>
+                  <Button
+                    label={t('Vakken kiezen', 'Choose courses')}
+                    variant="ghost"
+                    onPress={() => openStep(catalog.data!.subjectsUrl, t('Je vakken', 'Your courses'))}
+                  />
+                </Card>
+              ) : catalog.data.subjects.length === 0 ? (
+                <Text style={styles.note}>
+                  {t('Voor je vakken is er dit semester (nog) niets te reserveren.', 'There is nothing (yet) to reserve for your courses this semester.')}
                 </Text>
-                <Button
-                  label={t('Vakken kiezen', 'Choose courses')}
-                  variant="ghost"
-                  onPress={() => openStep(catalog.data!.subjectsUrl, t('Je vakken', 'Your courses'))}
-                />
-              </Card>
-            ) : catalog.data.subjects.length === 0 ? (
-              <Text style={styles.hint}>Voor je vakken is er dit semester (nog) niets te reserveren.</Text>
-            ) : (
-              <SubjectList catalog={catalog.data} cart={cart} orderingOpen={ordering.open} onQuantity={setQuantity} />
-            )}
-          </View>
-        ) : null}
+              ) : (
+                <SubjectList catalog={catalog.data} cart={cart} orderingOpen={ordering.open} onQuantity={setQuantity} />
+              )}
+            </View>
 
-        {!data.gate && !searching && shown && shown.general.length > 0 ? (
-          <View style={styles.block}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityState={{ expanded: generalOpen }}
-              onPress={() => setGeneralOpen((value) => !value)}
-              style={({ pressed }) => [styles.collapse, pressed && styles.pressed]}
-            >
-              <View style={styles.flex}>
-                <Text style={styles.collapseTitle}>{t('Voor iedereen', 'For everyone')}</Text>
-                <Text style={styles.hint} numberOfLines={1}>
-                  {shown.general.reduce((sum, group) => sum + group.articles.length, 0)} artikels:{' '}
-                  {shown.general.map((group) => group.type.toLocaleLowerCase('nl')).join(', ')}
-                </Text>
+            {!searching && shown && shown.general.length > 0 ? (
+              <View style={styles.block}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityState={{ expanded: generalOpen }}
+                  onPress={() => setGeneralOpen((value) => !value)}
+                  style={({ pressed }) => [styles.collapse, pressed && styles.pressed]}
+                >
+                  <View style={styles.flex}>
+                    <Text style={styles.title}>{t('Voor iedereen', 'For everyone')}</Text>
+                    <Text style={styles.hint} numberOfLines={1}>
+                      {t(
+                        `${shown.general.reduce((sum, group) => sum + group.articles.length, 0)} artikels: `,
+                        `${shown.general.reduce((sum, group) => sum + group.articles.length, 0)} items: `,
+                      )}
+                      {shown.general.map((group) => group.type.toLocaleLowerCase('nl')).join(', ')}
+                    </Text>
+                  </View>
+                  <ChevronDown size={20} color={COLORS.muted} style={generalOpen ? styles.chevronOpen : undefined} />
+                </Pressable>
+                {generalOpen ? (
+                  <GeneralGroups groups={shown.general} cart={cart} orderingOpen={ordering.open} onQuantity={setQuantity} />
+                ) : null}
               </View>
-              <ChevronDown size={20} color={COLORS.muted} style={generalOpen ? styles.chevronOpen : undefined} />
-            </Pressable>
-            {generalOpen ? (
-              <GeneralGroups groups={shown.general} cart={cart} orderingOpen={ordering.open} onQuantity={setQuantity} />
             ) : null}
           </View>
         ) : null}
+      </Columns>
 
-        <MarginRegister
-          title={t('Op cudi.vtk.be', 'On cudi.vtk.be')}
-          links={[
-            { label: t('Tweedehands', 'Second-hand'), url: `${cudiBase}/secondhand` },
-            { label: t('Printen', 'Printing'), url: `${cudiBase}/printer` },
-          ].map((link) => ({
-            label: link.label,
-            external: true,
-            onPress: () => void WebBrowser.openBrowserAsync(link.url),
-          }))}
-        />
-        </View>
-      </ScrollView>
-
-      {count > 0 ? (
-        <View style={styles.bar}>
-          <View style={styles.flex}>
-            <Text style={styles.barTotal}>
-              {count} {count === 1 ? 'artikel' : 'artikels'}, {euro(total)}
-            </Text>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t('Mandje leegmaken', 'Empty basket')}
-              onPress={clearCart}
-              hitSlop={{ top: 12, bottom: 12, left: 8, right: 8 }}
-            >
-              <Text style={styles.barLink}>{t('Mandje leegmaken', 'Empty basket')}</Text>
-            </Pressable>
-          </View>
-          <View style={styles.barButton}>
-            <Button label={t('Reserveren', 'Reserve')} disabled={!ordering.open} onPress={startConfirm} />
-          </View>
-        </View>
-      ) : null}
+      <LinkList
+        title={t('Op cudi.vtk.be', 'On cudi.vtk.be')}
+        links={[
+          { label: t('Tweedehands', 'Second-hand'), url: `${cudiBase}/secondhand` },
+          { label: t('Printen', 'Printing'), url: `${cudiBase}/printer` },
+        ].map((link) => ({
+          label: link.label,
+          external: true,
+          onPress: () => void WebBrowser.openBrowserAsync(link.url),
+        }))}
+      />
 
       <Modal visible={confirming} transparent animationType="slide" onRequestClose={() => setConfirming(false)}>
         <View style={styles.sheetRoot}>
@@ -551,7 +571,7 @@ export function CudiView({ tabs, linked }: { tabs: StudiesTabs; linked: boolean 
             </View>
 
             <ScrollView contentContainerStyle={styles.sheetBody}>
-              <CardList inset={0} style={styles.sheetList}>
+              <CardList>
                 {lines.map(({ article, quantity }) => (
                   <View key={article.id} style={styles.sheetLine}>
                     <View style={styles.flex}>
@@ -573,35 +593,37 @@ export function CudiView({ tabs, linked }: { tabs: StudiesTabs; linked: boolean 
               </CardList>
 
               {ordering.paymentMode === 'BOTH' && ordering.onlineCheckout ? (
-                <View style={styles.choices} accessibilityRole="radiogroup">
-                  {(
-                    [
-                      { value: 'ONSITE', label: t('Betalen bij het afhalen', 'Pay at pickup'), hint: t('Aan de balie van de cursusdienst', 'At the course shop desk') },
-                      { value: 'ONLINE', label: t('Nu online betalen', 'Pay online now'), hint: t('Daarna opent de betaalpagina', 'Then the payment page opens') },
-                    ] as const
-                  ).map((choice) => {
-                    const active = paymentChoice === choice.value;
-                    return (
-                      <Pressable
-                        key={choice.value}
-                        accessibilityRole="radio"
-                        accessibilityState={{ selected: active }}
-                        onPress={() => setPaymentChoice(choice.value)}
-                        style={[styles.choice, active && styles.choiceActive]}
-                      >
-                        <View style={[styles.radio, active && styles.radioActive]}>
-                          {active ? <Check size={12} color={COLORS.onSelected} /> : null}
-                        </View>
-                        <View style={styles.flex}>
-                          <Text style={styles.name}>{choice.label}</Text>
-                          <Text style={styles.meta}>{choice.hint}</Text>
-                        </View>
-                      </Pressable>
-                    );
-                  })}
+                <View accessibilityRole="radiogroup">
+                  <CardList inset={0} separatorInset={CHOICE_TEXT_INSET}>
+                    {(
+                      [
+                        { value: 'ONSITE', label: t('Betalen bij het afhalen', 'Pay at pickup'), hint: t('Aan de balie van de cursusdienst', 'At the course shop desk') },
+                        { value: 'ONLINE', label: t('Nu online betalen', 'Pay online now'), hint: t('Daarna opent de betaalpagina', 'Then the payment page opens') },
+                      ] as const
+                    ).map((choice) => {
+                      const active = paymentChoice === choice.value;
+                      return (
+                        <Pressable
+                          key={choice.value}
+                          accessibilityRole="radio"
+                          accessibilityState={{ selected: active }}
+                          onPress={() => setPaymentChoice(choice.value)}
+                          style={({ pressed }) => [styles.choice, pressed && styles.rowPressed]}
+                        >
+                          <View style={[styles.radio, active && styles.radioActive]}>
+                            {active ? <Check size={12} color={COLORS.onSelected} /> : null}
+                          </View>
+                          <View style={styles.flex}>
+                            <Text style={styles.choiceLabel}>{choice.label}</Text>
+                            <Text style={styles.meta}>{choice.hint}</Text>
+                          </View>
+                        </Pressable>
+                      );
+                    })}
+                  </CardList>
                 </View>
               ) : (
-                <Text style={styles.hint}>
+                <Text style={styles.note}>
                   {ordering.paymentMode === 'ONLINE_ONLY'
                     ? t('Je betaalt meteen online; na het reserveren opent de betaalpagina.', 'You pay online right away; the payment page opens after reserving.')
                     : t('Je betaalt bij het afhalen, aan de balie van de cursusdienst.', 'You pay at pickup, at the course shop desk.')}
@@ -610,12 +632,12 @@ export function CudiView({ tabs, linked }: { tabs: StudiesTabs; linked: boolean 
             </ScrollView>
 
             <View style={styles.sheetButtons}>
-              <Button label={t('Reserveren', 'Reserve')} busy={busy === 'submit'} onPress={() => void submit()} />
+              <Button label={t('Reserveren', 'Reserve')} variant="prominent" busy={busy === 'submit'} onPress={() => void submit()} />
             </View>
           </View>
         </View>
       </Modal>
-    </View>
+    </GlassScroll>
   );
 }
 
@@ -679,20 +701,22 @@ function ReadyCard({
         <Text style={[styles.title, styles.flex]}>{t('Klaar om af te halen', 'Ready for pickup')}</Text>
         <Text style={[styles.pill, styles.pillOk]}>{ready.length}</Text>
       </View>
-      <View style={styles.readyLines}>
+      <View>
         {ready.map(({ order, line }) => (
           <View key={line.id} style={styles.readyLine}>
-            <Text style={styles.readyTitle} numberOfLines={2}>
+            <Text style={styles.name} numberOfLines={2}>
               {line.quantity > 1 ? `${line.quantity} × ` : ''}
               {line.title}
             </Text>
             <Text style={styles.meta}>
-              {line.pickupDeadline
-                ? t(
-                    `Tot ${formatDayShort(line.pickupDeadline, locale)} ${formatTime(line.pickupDeadline, locale)}`,
-                    `Until ${formatDayShort(line.pickupDeadline, locale)} ${formatTime(line.pickupDeadline, locale)}`,
-                  )
-                : t('Ligt klaar', 'Ready')}
+              {line.pickupDeadline ? (
+                t(
+                  `Tot ${formatDayShort(line.pickupDeadline, locale)} ${formatTime(line.pickupDeadline, locale)}`,
+                  `Until ${formatDayShort(line.pickupDeadline, locale)} ${formatTime(line.pickupDeadline, locale)}`,
+                )
+              ) : (
+                <Text style={styles.readyText}>{t('Ligt klaar', 'Ready')}</Text>
+              )}
               {' · '}#{order.number}
             </Text>
           </View>
@@ -750,7 +774,7 @@ function TimeslotCard({
       style={({ pressed }) => [styles.slotCard, pressed && styles.pressed]}
     >
       <View style={styles.slotIcon}>
-        <CalendarClock size={20} color={COLORS.onYellow} />
+        <CalendarClock size={20} color={COLORS.strong} />
       </View>
       <View style={styles.flex}>
         <Text style={styles.title}>{next ? t('Je tijdslot', 'Your time slot') : t('Tijdslot reserveren', 'Book a time slot')}</Text>
@@ -843,8 +867,9 @@ function SubjectList({
  * daaronder de prijs en de pillen, met de stapper rechts.
  *
  * De pillen spreken de kleurtaal van de shiften op de site: groen is in orde
- * (op voorraad, al gekocht), geel is van jou en ligt klaar, oker is wachten
- * (gereserveerd, wachtlijst), rood is op, grijs is niet te bestellen.
+ * (op voorraad, al gekocht, ligt voor je klaar), oker is wachten (gereserveerd,
+ * wachtlijst), rood is op, grijs is niet te bestellen. Tot Glas was "ligt voor je
+ * klaar" geel.
  */
 function ArticleRow({
   article,
@@ -894,7 +919,7 @@ function ArticleRow({
           ) : null}
           {reserved ? (
             reserved.kind === 'ASSIGNED' ? (
-              <Text style={[styles.pill, styles.pillMine]}>{t('Ligt voor je klaar', 'Ready for you')}</Text>
+              <Text style={[styles.pill, styles.pillOk]}>{t('Ligt voor je klaar', 'Ready for you')}</Text>
             ) : (
               <Text style={[styles.pill, styles.pillLow]}>{t('Gereserveerd', 'Reserved')}</Text>
             )
@@ -938,208 +963,6 @@ function PlacedNotice({ result }: { result: Placed }) {
   );
 }
 
-const pillBase = {
-  ...TYPE.small,
-  fontSize: 12,
-  lineHeight: 16,
-  fontFamily: FONTS.semibold,
-  borderRadius: RADIUS.pill,
-  paddingHorizontal: 9,
-  paddingVertical: 3,
-  overflow: 'hidden' as const,
-};
-
-const styles = StyleSheet.create({
-  slotCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.md,
-    padding: SPACING.md,
-    borderRadius: 20,
-    backgroundColor: COLORS.surface,
-    ...CARD_SHADOW,
-  },
-  slotIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
-    backgroundColor: COLORS.yellow,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  // In het blad onderaan is de lijst geen kaart: het blad is zelf al wit.
-  sheetList: { backgroundColor: 'transparent', borderRadius: 0, shadowOpacity: 0, elevation: 0 },
-  root: { flex: 1, backgroundColor: COLORS.paper },
-  scroll: { paddingBottom: SPACING.xxl },
-  content: { padding: SPACING.xl - 4, gap: SPACING.xl, paddingBottom: SPACING.xxl },
-  // Trekt de gele kop door wanneer je op iOS omlaag trekt.
-  overscroll: {
-    position: 'absolute',
-    top: -1000,
-    left: 0,
-    right: 0,
-    height: 1000,
-    backgroundColor: COLORS.head,
-  },
-  heading: { fontFamily: FONTS.bold, fontSize: 22, letterSpacing: -0.5, color: COLORS.strong },
-  headRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
-  headLogo: { width: 53, height: 38 },
-  headStatus: { flex: 1, fontFamily: FONTS.bold, fontSize: 15, color: COLORS.strong },
-  flex: { flex: 1 },
-  block: { gap: SPACING.md },
-  pressed: { opacity: 0.6 },
-  spinner: { alignSelf: 'flex-start', marginVertical: SPACING.md },
-  search: { margin: 0, marginBottom: 0 },
-  // De delen van een zoekresultaat: algemeen, je vakken, andere vakken.
-  searchGroup: { ...TYPE.kicker, color: COLORS.muted, marginTop: SPACING.sm },
-  title: { ...TYPE.cardTitle, color: COLORS.ink },
-  body: { ...TYPE.body, color: COLORS.body },
-  hint: { ...TYPE.small, color: COLORS.muted },
-  meta: { ...TYPE.small, color: COLORS.body },
-  readyText: { color: COLORS.okInk, fontFamily: FONTS.semibold },
-  waitText: { color: COLORS.lowInk },
-
-  readyHead: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
-  readyLines: { borderTopWidth: 1, borderTopColor: COLORS.line2 },
-  readyLine: { paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: COLORS.line2, gap: 2 },
-  readyTitle: { fontFamily: FONTS.semibold, fontSize: 15, lineHeight: 20, color: COLORS.ink },
-  slot: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.sm,
-    backgroundColor: COLORS.okBg,
-    borderRadius: RADIUS.sm,
-    padding: SPACING.md,
-  },
-  slotText: { ...TYPE.small, fontFamily: FONTS.semibold, color: COLORS.okInk },
-
-  collapse: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.md,
-    minHeight: 56,
-    paddingVertical: SPACING.sm,
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-    borderColor: COLORS.line2,
-  },
-  collapseTitle: { ...TYPE.cardTitle, color: COLORS.ink },
-  chevronOpen: { transform: [{ rotate: '180deg' }] },
-
-  subject: { gap: SPACING.xs },
-  subjectHead: { marginTop: SPACING.sm, gap: 1 },
-  code: {
-    fontFamily: FONTS.semibold,
-    fontSize: 11.5,
-    letterSpacing: 0.7,
-    color: COLORS.muted,
-    fontVariant: ['tabular-nums'],
-  },
-  subjectName: { fontFamily: FONTS.semibold, fontSize: 15, lineHeight: 20, color: COLORS.ink },
-
-  item: {
-    gap: SPACING.sm,
-    paddingVertical: 12,
-  },
-  itemTop: { flexDirection: 'row', gap: SPACING.md },
-  itemBottom: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.md },
-  cover: { width: 40, height: 54, borderRadius: 6, backgroundColor: COLORS.paper2 },
-  name: { fontFamily: FONTS.semibold, fontSize: 15, lineHeight: 20, color: COLORS.ink },
-  tags: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
-  price: { fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.ink, fontVariant: ['tabular-nums'] },
-  strike: { ...TYPE.small, color: COLORS.muted, textDecorationLine: 'line-through' },
-
-  pill: pillBase,
-  pillOk: { backgroundColor: COLORS.okBg, color: COLORS.okInk },
-  pillLow: { backgroundColor: COLORS.lowBg, color: COLORS.lowInk },
-  pillDanger: { backgroundColor: COLORS.dangerBg, color: COLORS.dangerInk },
-  pillMine: { backgroundColor: COLORS.yellow, color: COLORS.onYellow },
-  pillFull: { backgroundColor: COLORS.paper2, color: COLORS.muted },
-
-  hoursCard: { backgroundColor: COLORS.surface, borderRadius: 20, ...CARD_SHADOW },
-  hoursHead: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, padding: SPACING.lg },
-  hoursTitle: { fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.ink },
-  hoursSummary: { ...TYPE.small, color: COLORS.muted, marginTop: 2, fontVariant: ['tabular-nums'] },
-  hoursSummaryOpen: { fontFamily: FONTS.semibold, color: COLORS.okInk },
-  hoursBody: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: COLORS.line2,
-    paddingHorizontal: SPACING.lg,
-    paddingTop: SPACING.sm,
-    paddingBottom: SPACING.lg,
-  },
-  hoursClosed: { fontFamily: FONTS.regular, color: COLORS.muted },
-  hoursToday: { color: COLORS.ink, fontFamily: FONTS.bold },
-  hoursNote: { ...TYPE.small, fontSize: 12, color: COLORS.muted, marginTop: SPACING.sm },
-  hoursRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', paddingVertical: 7 },
-  hoursDay: { ...TYPE.body, fontSize: 14, color: COLORS.body },
-  hoursValue: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.ink, fontVariant: ['tabular-nums'] },
-
-  bar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.md,
-    paddingHorizontal: SPACING.xl - 4,
-    paddingVertical: SPACING.md,
-    backgroundColor: COLORS.surface,
-    borderTopWidth: 1,
-    borderTopColor: COLORS.line2,
-  },
-  barTotal: { fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.ink, fontVariant: ['tabular-nums'] },
-  barLink: { ...TYPE.small, color: COLORS.strong, textDecorationLine: 'underline' },
-  barButton: { minWidth: 132 },
-
-  sheetRoot: { flex: 1, justifyContent: 'flex-end' },
-  scrim: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(10, 15, 31, 0.45)' },
-  sheet: {
-    maxHeight: '85%',
-    backgroundColor: COLORS.paper,
-    borderTopLeftRadius: RADIUS.lg,
-    borderTopRightRadius: RADIUS.lg,
-  },
-  sheetHead: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: SPACING.md,
-    paddingHorizontal: SPACING.xl - 4,
-    paddingTop: SPACING.lg,
-    paddingBottom: SPACING.sm,
-  },
-  sheetTitle: { ...TYPE.heading, color: COLORS.ink, flex: 1 },
-  sheetBody: { paddingHorizontal: SPACING.xl - 4, gap: SPACING.lg, paddingBottom: SPACING.md },
-  sheetLine: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: SPACING.md,
-    paddingVertical: 10,
-  },
-  sheetTotal: { flexDirection: 'row', justifyContent: 'space-between', paddingTop: SPACING.md },
-  choices: { gap: SPACING.sm },
-  choice: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.md,
-    minHeight: 56,
-    padding: SPACING.md,
-    borderRadius: 20,
-    backgroundColor: COLORS.surface,
-    ...CARD_SHADOW,
-  },
-  choiceActive: { borderColor: COLORS.strong },
-  radio: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    borderWidth: 1.5,
-    borderColor: COLORS.controlBorder,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  radioActive: { backgroundColor: COLORS.selected, borderColor: COLORS.selected },
-  sheetButtons: { paddingHorizontal: SPACING.xl - 4, paddingTop: SPACING.sm },
-});
-
-/** "Open tot 13:50", "Gesloten, opent di 12:35": de regel van de server, als zin. */
 /**
  * De openingsuren als uitklapkaart, dezelfde als bij Alma: dicht de stand van
  * nu, open de hele week met vandaag vet.
@@ -1172,14 +995,14 @@ function HoursCard({
       >
         <Clock color={COLORS.strong} size={18} />
         <View style={styles.flex}>
-          <Text style={styles.hoursTitle}>{t('Openingsuren', 'Opening hours')}</Text>
+          <Text style={styles.title}>{t('Openingsuren', 'Opening hours')}</Text>
           {!open ? (
             <Text style={[styles.hoursSummary, hours.openNow && styles.hoursSummaryOpen]} numberOfLines={1}>
               {hoursLine(hours.openNow, hours.detail)}
             </Text>
           ) : null}
         </View>
-        <ChevronDown color={COLORS.strong} size={20} style={open ? styles.chevronOpen : undefined} />
+        <ChevronDown color={COLORS.muted} size={20} style={open ? styles.chevronOpen : undefined} />
       </Pressable>
       {open ? (
         <View style={styles.hoursBody}>
@@ -1202,6 +1025,7 @@ function HoursCard({
   );
 }
 
+/** "Open tot 13:50", "Gesloten, opent di 12:35": de regel van de server, als zin. */
 function hoursLine(openNow: boolean, detail: string): string {
   const text = detail.trim();
   // Met `?locale=en` schrijft de server de uren in het Engels, zoals bij `ServiceList`.
@@ -1216,3 +1040,192 @@ function hoursLine(openNow: boolean, detail: string): string {
   if (text.startsWith('opent')) return `Gesloten, o${text.slice(1)}`;
   return `Gesloten, opent ${text}`;
 }
+
+const styles = StyleSheet.create({
+  content: { paddingTop: SPACING.sm, gap: SPACING.xl },
+  column: { gap: SPACING.xl },
+  headRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
+  headLogo: { width: 53, height: 38 },
+  headLine: { ...TYPE.subhead, flex: 1, color: COLORS.muted },
+  // Op de lijn van de grote titel, zoals een kop op Home.
+  heading: { ...TYPE.title2, color: COLORS.ink, paddingHorizontal: SPACING.xs },
+  flex: { flex: 1 },
+  block: { gap: SPACING.md },
+  pressed: { opacity: 0.7 },
+  rowPressed: { backgroundColor: COLORS.wash },
+  spinner: { alignSelf: 'flex-start', marginVertical: SPACING.md },
+  search: { margin: 0 },
+  title: { ...TYPE.headline, color: COLORS.ink },
+  body: { ...TYPE.bodyText, color: COLORS.body },
+  hint: { ...TYPE.footnote, color: COLORS.muted },
+  // Een losse regel tussen de lijsten, op de lijn van de tekst in de cellen.
+  note: { ...TYPE.footnote, color: COLORS.muted, paddingHorizontal: SPACING.lg },
+  meta: { ...TYPE.subhead, color: COLORS.body },
+  readyText: { color: COLORS.okInk, fontFamily: FONTS.semibold },
+  waitText: { color: COLORS.lowInk },
+
+  // Een tijdslot kiezen: een witte cel met het icoon op een navy waas.
+  slotCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.md,
+    padding: SPACING.lg,
+    borderRadius: RADIUS.card,
+    backgroundColor: COLORS.surface,
+  },
+  slotIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: COLORS.wash,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  readyHead: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
+  readyLine: {
+    paddingVertical: 10,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: COLORS.line2,
+    gap: 2,
+  },
+  slot: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.sm,
+    backgroundColor: COLORS.okBg,
+    borderRadius: RADIUS.sm,
+    padding: SPACING.md,
+  },
+  slotText: { ...TYPE.footnote, fontFamily: FONTS.semibold, color: COLORS.okInk },
+
+  // "Voor iedereen": één cel die openklapt.
+  collapse: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.md,
+    minHeight: 56,
+    paddingVertical: SPACING.md,
+    paddingHorizontal: SPACING.lg,
+    borderRadius: RADIUS.cell,
+    backgroundColor: COLORS.surface,
+  },
+  chevronOpen: { transform: [{ rotate: '180deg' }] },
+
+  subject: { gap: SPACING.sm },
+  // Het vak boven zijn cursussen, op de lijn van de tekst in de cel eronder.
+  subjectHead: { marginTop: SPACING.xs, gap: 1, paddingHorizontal: SPACING.lg },
+  code: {
+    ...TYPE.caption,
+    fontFamily: FONTS.semibold,
+    letterSpacing: 0.6,
+    color: COLORS.muted,
+    fontVariant: ['tabular-nums'],
+  },
+  subjectName: { ...TYPE.headline, color: COLORS.ink },
+
+  item: {
+    gap: SPACING.sm,
+    paddingVertical: 12,
+  },
+  itemTop: { flexDirection: 'row', gap: SPACING.md },
+  itemBottom: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.md },
+  cover: { width: 40, height: 54, borderRadius: 6, backgroundColor: COLORS.paper2 },
+  name: { ...TYPE.headline, color: COLORS.ink },
+  tags: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
+  price: { ...TYPE.subhead, fontFamily: FONTS.semibold, color: COLORS.ink, fontVariant: ['tabular-nums'] },
+  strike: { ...TYPE.footnote, color: COLORS.muted, textDecorationLine: 'line-through' },
+
+  pill: {
+    ...TYPE.caption,
+    fontFamily: FONTS.semibold,
+    borderRadius: RADIUS.pill,
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+    overflow: 'hidden',
+  },
+  pillOk: { backgroundColor: COLORS.okBg, color: COLORS.okInk },
+  pillLow: { backgroundColor: COLORS.lowBg, color: COLORS.lowInk },
+  pillDanger: { backgroundColor: COLORS.dangerBg, color: COLORS.dangerInk },
+  pillFull: { backgroundColor: COLORS.paper2, color: COLORS.muted },
+
+  hoursCard: { backgroundColor: COLORS.surface, borderRadius: RADIUS.card, overflow: 'hidden' },
+  hoursHead: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, padding: SPACING.lg },
+  hoursSummary: { ...TYPE.subhead, color: COLORS.muted, marginTop: 1, fontVariant: ['tabular-nums'] },
+  hoursSummaryOpen: { fontFamily: FONTS.semibold, color: COLORS.okInk },
+  hoursBody: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: COLORS.line2,
+    paddingHorizontal: SPACING.lg,
+    paddingTop: SPACING.sm,
+    paddingBottom: SPACING.lg,
+  },
+  hoursClosed: { fontFamily: FONTS.regular, color: COLORS.muted },
+  hoursToday: { color: COLORS.ink, fontFamily: FONTS.bold },
+  hoursNote: { ...TYPE.footnote, color: COLORS.muted, marginTop: SPACING.sm },
+  hoursRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', paddingVertical: 7 },
+  hoursDay: { ...TYPE.subhead, color: COLORS.body },
+  hoursValue: { ...TYPE.subhead, fontFamily: FONTS.semibold, color: COLORS.ink, fontVariant: ['tabular-nums'] },
+
+  // Het totaal en "Reserveren", in een glazen balk boven de tabbalk (zoals `TicketOrderBar`).
+  bar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.md,
+    paddingLeft: SPACING.lg + 2,
+    paddingRight: SPACING.sm,
+    paddingVertical: SPACING.sm,
+    borderRadius: 32,
+  },
+  barTotal: { ...TYPE.headline, color: COLORS.ink, fontVariant: ['tabular-nums'] },
+  barLink: { ...TYPE.footnote, color: COLORS.strong, textDecorationLine: 'underline' },
+  barButton: { minWidth: 136 },
+
+  sheetRoot: { flex: 1, justifyContent: 'flex-end' },
+  scrim: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(10, 15, 31, 0.45)' },
+  sheet: {
+    maxHeight: '85%',
+    backgroundColor: COLORS.paper,
+    borderTopLeftRadius: RADIUS.lg,
+    borderTopRightRadius: RADIUS.lg,
+  },
+  sheetHead: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: SPACING.md,
+    paddingHorizontal: SPACING.lg,
+    paddingTop: SPACING.lg,
+    paddingBottom: SPACING.sm,
+  },
+  sheetTitle: { ...TYPE.title3, color: COLORS.ink, flex: 1 },
+  sheetBody: { paddingHorizontal: SPACING.lg, gap: SPACING.lg, paddingBottom: SPACING.md },
+  sheetLine: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: SPACING.md,
+    paddingVertical: 11,
+  },
+  sheetTotal: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: SPACING.md },
+  // De betaalwijze: twee rijen in één cel, met een rondje voor wat gekozen is.
+  choice: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.md,
+    minHeight: 56,
+    paddingVertical: 11,
+    paddingHorizontal: SPACING.lg,
+  },
+  choiceLabel: { ...TYPE.bodyText, color: COLORS.ink },
+  radio: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    borderWidth: 1.5,
+    borderColor: COLORS.controlBorder,
+    backgroundColor: 'transparent',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  radioActive: { backgroundColor: COLORS.selected, borderColor: COLORS.selected },
+  sheetButtons: { paddingHorizontal: SPACING.lg, paddingTop: SPACING.sm },
+});

@@ -3,21 +3,29 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { AppLocale } from '../api/contract';
 import { weekdayLabels } from '../monthGrid';
 import { addDays } from '../planning/grid';
-import { COLORS, FONTS } from '../theme/tokens';
+import { useLayout } from '../theme/layout';
+import { COLORS, FONTS, TYPE } from '../theme/tokens';
 import { t } from '../i18n';
 
 /** Zoveel weken toont de agenda: één terug, deze, en twee verder. */
 export const AGENDA_WEEKS = 4;
 
+/** Breder wordt de agenda niet: op een tablet zou een dag anders een tegel worden. */
+const MAX_WIDTH = 720;
+
 /**
- * De agenda onder Evenementen, in de gele kop: vier weken als vierkantjes, zoals
- * de dagen op Home. Tot november 2026 was dit een maandrooster van zes weken; vier
- * weken (één terug, twee verder) is wat je bij het plannen nodig hebt en neemt een
- * derde minder plaats.
+ * De agenda onder Evenementen, onder de tabbladen van Kalender: vier weken als
+ * vierkantjes, zoals de dagen op Home. Tot november 2026 was dit een maandrooster
+ * van zes weken; vier weken (één terug, twee verder) is wat je bij het plannen
+ * nodig hebt en neemt een derde minder plaats.
  *
  * Een dag met evenementen heeft een navy waas en een bolletje per evenement (tot
- * drie). Wat voorbij is, is vager. De gekozen dag is navy; vandaag heeft een rand
- * zolang er een andere dag gekozen is.
+ * drie). Wat voorbij is, is vager. De gekozen dag is navy met wit (Glas, eind
+ * november 2026; in het donker wit met zwart); vandaag heeft een navy rand zolang
+ * er een andere dag gekozen is.
+ *
+ * Op een tablet is ze hoogstens 720 breed, en zijn de dagen lager dan breed: een
+ * vierkant van bijna 100 pt hoog duwt de evenementen van die dag uit beeld.
  */
 export function AgendaGrid({
   start,
@@ -35,12 +43,13 @@ export function AgendaGrid({
   locale: AppLocale;
   onSelect: (day: string) => void;
 }) {
+  const layout = useLayout();
   const days = Array.from({ length: AGENDA_WEEKS * 7 }, (_, i) => addDays(start, i));
   return (
     <View style={styles.wrap}>
       <View style={styles.row}>
         {weekdayLabels(locale).map((label) => (
-          <Text key={label} style={styles.weekday}>
+          <Text key={label} style={styles.weekday} maxFontSizeMultiplier={1.4}>
             {label.replace('.', '').slice(0, 2).toUpperCase()}
           </Text>
         ))}
@@ -67,6 +76,7 @@ export function AgendaGrid({
                 onPress={() => onSelect(day)}
                 style={({ pressed }) => [
                   styles.day,
+                  layout.regular ? styles.dayRegular : styles.daySquare,
                   count > 0 && styles.busy,
                   isToday && !active && styles.today,
                   active && styles.active,
@@ -74,7 +84,9 @@ export function AgendaGrid({
                   pressed && styles.pressed,
                 ]}
               >
-                <Text style={[styles.number, active && styles.numberActive]}>{Number(day.slice(8))}</Text>
+                <Text style={[styles.number, active && styles.numberActive]} maxFontSizeMultiplier={1.4}>
+                  {Number(day.slice(8))}
+                </Text>
                 <View style={styles.dots}>
                   {Array.from({ length: Math.min(count, 3) }, (_, i) => (
                     <View key={i} style={[styles.dot, active && styles.dotActive]} />
@@ -90,32 +102,36 @@ export function AgendaGrid({
 }
 
 const styles = StyleSheet.create({
-  wrap: { gap: 6 },
+  wrap: { gap: 6, width: '100%', maxWidth: MAX_WIDTH },
   row: { flexDirection: 'row', gap: 6 },
   weekday: {
+    ...TYPE.caption2,
     flex: 1,
     textAlign: 'center',
-    fontFamily: FONTS.bold,
-    fontSize: 10,
-    color: COLORS.strong,
-    opacity: 0.7,
+    fontFamily: FONTS.semibold,
+    letterSpacing: 0.3,
+    color: COLORS.muted,
   },
+  // Een basiskleur, ook doorzichtig: op Android verliest een afgerond vlak dat
+  // pas later een kleur krijgt (gekozen, ingedrukt) anders zijn ronde hoeken.
   day: {
     flex: 1,
-    aspectRatio: 1,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 2,
     borderRadius: 12,
+    backgroundColor: 'transparent',
   },
+  daySquare: { aspectRatio: 1 },
+  dayRegular: { height: 60 },
   busy: { backgroundColor: COLORS.wash },
   today: { borderWidth: 2, borderColor: COLORS.strong },
   active: { backgroundColor: COLORS.selected },
   past: { opacity: 0.55 },
   pressed: { opacity: 0.7 },
-  number: { fontFamily: FONTS.bold, fontSize: 15, color: COLORS.strong, fontVariant: ['tabular-nums'] },
+  number: { ...TYPE.subhead, fontFamily: FONTS.bold, color: COLORS.strong, fontVariant: ['tabular-nums'] },
   numberActive: { color: COLORS.onSelected },
   dots: { flexDirection: 'row', gap: 2, height: 4 },
   dot: { width: 4, height: 4, borderRadius: 2, backgroundColor: COLORS.strong },
-  dotActive: { backgroundColor: COLORS.onSelectedAccent },
+  dotActive: { backgroundColor: COLORS.onSelected },
 });

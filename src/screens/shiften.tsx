@@ -1,17 +1,18 @@
 import * as Linking from 'expo-linking';
 import { Check, Globe, Phone, Plus } from 'lucide-react-native';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   Pressable,
-  RefreshControl,
   ScrollView,
   StyleSheet,
-  Switch,
   Text,
   View,
   type ScrollViewInstance,
+  type ViewInstance,
 } from 'react-native';
+import type Animated from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ApiError } from '../api/client';
 import type { AppShift } from '../api/contract';
@@ -22,37 +23,40 @@ import {
   unregisterFromShift,
 } from '../api/endpoints';
 import { messageFor, useResource } from '../api/useResource';
+import { BAR_ROW, GlassScroll } from '../components/head';
+import { IconButton } from '../components/IconButton';
 import { RewardCoins } from '../components/RewardCoins';
 import { Prose } from '../components/Prose';
-import { Button, Card, Empty, ErrorState, Loading, StaleNotice } from '../components/ui';
-import { YellowHead } from '../components/YellowHead';
+import { Button, Card, CardList, Empty, ErrorState, Loading, Section, StaleNotice, Toggle } from '../components/ui';
 import { formatDay, formatTime } from '../format';
 import { dayKeyOf, todayKey } from '../monthGrid';
 import { addDays } from '../planning/grid';
 import { useApp } from '../state/app';
 import { useTabRouter } from '../navigation';
+import { useLayout } from '../theme/layout';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../theme/tokens';
-import { HeadScroll } from '../components/HeadScroll';
 import { t } from '../i18n';
 
-const SIDE = SPACING.xl - 4;
 /** Tot zoveel plaatsen tonen we bolletjes; daarboven "3/12". */
 const MAX_PIPS = 6;
 
 /**
  * Shiften: de agenda van /shift.
  *
- * Sinds eind november 2026 een register (voorstel B): per dag de datum in de
- * marge en de gele lijn ernaast, en daar de shiften onder elkaar met het uur, de
- * naam, de plaats, wat ze opleveren, bolletjes voor de bezette plaatsen en een
- * ronde knop om in te schrijven. Geen witte kaart per dag meer: dat was druk en
- * herhaalde zichzelf. Alles staat op één pagina; de dagen staan als vierkantjes
- * in de gele kop (zoals bij Alma en Piano), en een tik erop schuift naar die dag.
- * Bij het scrollen volgt het vierkantje de dag die bovenaan staat.
+ * Per dag de shiften onder elkaar, met het uur, de naam, de plaats, wat ze
+ * opleveren, bolletjes voor de bezette plaatsen en een ronde knop om in te
+ * schrijven. Alles staat op één pagina; de dagen staan als vierkantjes onder de
+ * titel (zoals bij Alma en Piano), en een tik erop schuift naar die dag. Bij het
+ * scrollen volgt het vierkantje de dag die bovenaan staat.
  *
- * Je eigen shiften staan ertussen, met "Jij" in het geel. Tik een rij aan voor
- * de uitleg, wie er nog op staat, de keuze om je plaats af te staan en
- * uitschrijven.
+ * In Glas (eind november 2026) is elke dag een gegroepeerde lijst: een kop in
+ * kapitalen met de datum en de shiften als rijen in één witte cel. Tot dan stond
+ * de datum in de marge met een gele lijn ernaast (voorstel B); op een smalle
+ * telefoon liet die marge te weinig plaats voor de naam van een shift.
+ *
+ * Je eigen shiften staan ertussen, met "Jij" in de kleur van wat gekozen is. Tik
+ * een rij aan voor de uitleg, wie er nog op staat, de keuze om je plaats af te
+ * staan en uitschrijven.
  *
  * Bij een bijrijdshift (zoals C&G) waarop je staat, tonen de details wie er
  * rijdt, met een knop om te bellen; de server stuurt dat enkel voor je eigen
@@ -66,6 +70,7 @@ const MAX_PIPS = 6;
 export default function ShiftenScreen() {
   const router = useTabRouter();
   const { locale, viewer } = useApp();
+  const insets = useSafeAreaInsets();
   const resource = useResource('shiften', () => fetchShifts(locale), locale, viewer !== null);
   const days = useMemo(() => {
     const all = [...(resource.data?.mine ?? []), ...(resource.data?.available ?? [])].sort((a, b) =>
@@ -74,136 +79,145 @@ export default function ShiftenScreen() {
     return groupByDay(all);
   }, [resource.data]);
 
-  const scroller = useRef<ScrollViewInstance>(null);
+  const scroller = useRef<Animated.ScrollView>(null);
+  // Waar elke dag begint in de hele scrollinhoud (zie `measure`).
   const offsets = useRef<Record<string, number>>({});
-  // De kop staat in de scroll; de dagen meten zich onder de kop.
-  const headHeight = useRef(0);
+  const dayViews = useRef<Record<string, ViewInstance | null>>({});
   const [current, setCurrent] = useState<string | null>(null);
   // Een tik op een dag scrolt; tot dat scrollen gedaan is, telt de stand van de
   // scroll niet als keuze, anders springt het vierkantje over de tussenliggende dagen.
   const jumping = useRef(false);
   const selected = current && days.some((day) => day.key === current) ? current : (days[0]?.key ?? null);
 
+  // De balk zweeft over de inhoud: een dag staat pas bovenaan als hij eronder
+  // uitkomt, niet als hij de rand van het scherm raakt.
+  const barHeight = insets.top + BAR_ROW;
+
+  /**
+   * Meet waar een dag begint tegenover de scrollinhoud zelf, en niet tegenover
+   * zijn ouder: de grote titel en de dagen onder de titel staan erboven en tellen
+   * mee. `onLayout` alleen geeft enkel de plaats in de inhoud onder de kop.
+   */
+  const measure = useCallback((key: string) => {
+    const node = dayViews.current[key];
+    const content = scroller.current?.getInnerViewRef();
+    if (!node || !content) return;
+    node.measureLayout(content, (_left, top) => {
+      offsets.current[key] = top;
+    });
+  }, []);
+
   const jumpTo = (key: string) => {
     const y = offsets.current[key];
     if (y === undefined) return;
     jumping.current = true;
     setCurrent(key);
-    scroller.current?.scrollTo({ y: Math.max(0, headHeight.current + y - SPACING.md), animated: true });
+    scroller.current?.scrollTo({ y: Math.max(0, y - barHeight - SPACING.md), animated: true });
   };
 
-  const onScroll = (y: number) => {
-    if (jumping.current) return;
-    let found = days[0]?.key ?? null;
-    for (const day of days) {
-      const top = offsets.current[day.key];
-      if (top !== undefined && headHeight.current + top - SPACING.xl <= y) found = day.key;
-    }
-    if (found && found !== selected) setCurrent(found);
-  };
-
-  const head = (
-    <YellowHead title={t('Shiften', 'Shifts')} subtitle={t('Help mee en verdien bonnetjes', 'Help out and earn vouchers')} back>
-      {days.length > 0 ? <DaySquares days={days} selected={selected} locale={locale} onSelect={jumpTo} /> : null}
-    </YellowHead>
+  // Een vaste functie, want `GlassScroll` bouwt zijn scrollhandler opnieuw zodra
+  // ze verandert; enkel nieuwe gegevens of een andere balk maken een nieuwe.
+  const onScrollY = useCallback(
+    (y: number) => {
+      if (jumping.current) return;
+      let found = days[0]?.key ?? null;
+      for (const day of days) {
+        const top = offsets.current[day.key];
+        if (top !== undefined && top - barHeight - SPACING.xl <= y) found = day.key;
+      }
+      if (found) setCurrent(found);
+    },
+    [days, barHeight],
   );
+
+  const title = t('Shiften', 'Shifts');
+  const subtitle = t('Help mee en verdien bonnetjes', 'Help out and earn vouchers');
 
   if (!viewer) {
     return (
-      <View style={styles.root}>
-        {head}
-        <View style={styles.padded}>
-          <Card>
-            <Text style={styles.title}>{t('Log eerst in', 'Log in first')}</Text>
-            <Text style={styles.body}>{t('Inschrijven op een shift hangt aan je account.', 'Signing up for a shift is linked to your account.')}</Text>
-            <Button label={t('Inloggen', 'Log in')} onPress={() => router.push('/inloggen')} />
-          </Card>
-        </View>
-      </View>
+      <GlassScroll title={title} subtitle={subtitle} contentContainerStyle={styles.content}>
+        <Card>
+          <Text style={styles.title}>{t('Log eerst in', 'Log in first')}</Text>
+          <Text style={styles.body}>{t('Inschrijven op een shift hangt aan je account.', 'Signing up for a shift is linked to your account.')}</Text>
+          <Button label={t('Inloggen', 'Log in')} onPress={() => router.push('/inloggen')} />
+        </Card>
+      </GlassScroll>
     );
   }
 
-  if (resource.loading && !resource.data) {
-    return (
-      <View style={styles.root}>
-        {head}
-        <Loading label={t('Shiften ophalen', 'Loading shifts')} />
-      </View>
-    );
-  }
+  // Laden en fouten in het scherm zelf, zodat de terugknop er al staat.
   if (!resource.data) {
     return (
-      <View style={styles.root}>
-        {head}
-        <ErrorState message={messageFor(resource.error)} onRetry={() => void resource.refresh()} />
-      </View>
+      <GlassScroll title={title} subtitle={subtitle} contentContainerStyle={styles.content}>
+        {resource.loading ? (
+          <Loading label={t('Shiften ophalen', 'Loading shifts')} />
+        ) : (
+          <ErrorState message={messageFor(resource.error)} onRetry={() => void resource.refresh()} />
+        )}
+      </GlassScroll>
     );
   }
 
   return (
-    <View style={styles.root}>
-      <HeadScroll
-        head={
-          <View
-            onLayout={(event) => {
-              headHeight.current = event.nativeEvent.layout.height;
-            }}
-          >
-            {head}
-          </View>
-        }
-        ref={scroller}
-        style={styles.root}
-        contentContainerStyle={styles.content}
-        scrollEventThrottle={64}
-        onScroll={(event) => onScroll(event.nativeEvent.contentOffset.y)}
-        onMomentumScrollEnd={() => {
-          jumping.current = false;
-        }}
-        onScrollEndDrag={() => {
-          jumping.current = false;
-        }}
-        onScrollBeginDrag={() => {
-          jumping.current = false;
-        }}
-        refreshControl={
-          <RefreshControl refreshing={resource.refreshing} tintColor={COLORS.strong} onRefresh={() => void resource.refresh()} />
-        }
-      >
-        {resource.stale ? <StaleNotice onRetry={() => void resource.refresh()} /> : null}
+    <GlassScroll
+      ref={scroller}
+      title={title}
+      subtitle={subtitle}
+      headChildren={
+        days.length > 0 ? <DaySquares days={days} selected={selected} locale={locale} onSelect={jumpTo} /> : null
+      }
+      refreshing={resource.refreshing}
+      onRefresh={() => void resource.refresh()}
+      onScrollY={onScrollY}
+      // Alles wat de inhoud hoger of lager maakt (een melding, een rij die
+      // openklapt, een titel die anders afbreekt), schuift de dagen op.
+      onContentSizeChange={() => {
+        for (const day of days) measure(day.key);
+      }}
+      onMomentumScrollEnd={() => {
+        jumping.current = false;
+      }}
+      onScrollEndDrag={() => {
+        jumping.current = false;
+      }}
+      onScrollBeginDrag={() => {
+        jumping.current = false;
+      }}
+      contentContainerStyle={styles.content}
+    >
+      {resource.stale ? <StaleNotice onRetry={() => void resource.refresh()} /> : null}
 
-        {days.length === 0 ? (
-          <Empty
-            flush
-            title={t('Geen shiften', 'No shifts')}
-            hint={t('Er staat nu niets open. Nieuwe shiften verschijnen hier zodra ze ingepland zijn.', 'Nothing is open right now. New shifts show up here as soon as they are scheduled.')}
-          />
-        ) : null}
+      {days.length === 0 ? (
+        <Empty
+          flush
+          title={t('Geen shiften', 'No shifts')}
+          hint={t('Er staat nu niets open. Nieuwe shiften verschijnen hier zodra ze ingepland zijn.', 'Nothing is open right now. New shifts show up here as soon as they are scheduled.')}
+        />
+      ) : null}
 
-        {days.map((day) => (
-          <View
-            key={day.key}
-            style={styles.day}
-            onLayout={(event) => {
-              offsets.current[day.key] = event.nativeEvent.layout.y;
-            }}
-          >
-            <DayMargin dayKey={day.key} iso={day.shifts[0].start} locale={locale} />
-            <View style={styles.dayRows}>
-              {day.shifts.map((shift, index) => (
+      {days.map((day) => (
+        <View
+          key={day.key}
+          ref={(node) => {
+            dayViews.current[day.key] = node;
+          }}
+          onLayout={() => measure(day.key)}
+        >
+          <Section title={dayLabel(day.key, day.shifts[0].start, locale)}>
+            <CardList inset={0}>
+              {day.shifts.map((shift) => (
                 <ShiftRow
                   key={shift.id}
                   shift={shift}
-                  first={index === 0}
                   locale={locale}
                   onChanged={() => void resource.reload()}
                 />
               ))}
-            </View>
-          </View>
-        ))}
-      </HeadScroll>
-    </View>
+            </CardList>
+          </Section>
+        </View>
+      ))}
+    </GlassScroll>
   );
 }
 
@@ -219,29 +233,18 @@ function groupByDay(shifts: AppShift[]): { key: string; shifts: AppShift[] }[] {
 const brussels = (locale: 'nl' | 'en', options: Intl.DateTimeFormatOptions) =>
   new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'nl-BE', { timeZone: 'Europe/Brussels', ...options });
 
-/** De datum in de marge: "MA", "30", "nov"; vandaag en morgen met een woord. */
-function DayMargin({ dayKey, iso, locale }: { dayKey: string; iso: string; locale: 'nl' | 'en' }) {
-  const date = new Date(iso);
+/** De kop van een dag: "maandag 30 november", met vandaag en morgen ervoor. */
+function dayLabel(dayKey: string, iso: string, locale: 'nl' | 'en'): string {
   const today = todayKey();
-  const tomorrow = addDays(today, 1);
-  const word =
-    dayKey === today
-      ? locale === 'en' ? 'today' : 'vandaag'
-      : dayKey === tomorrow
-        ? locale === 'en' ? 'tomorrow' : 'morgen'
-        : brussels(locale, { month: 'short' }).format(date).replace('.', '');
-  return (
-    <View style={styles.margin} accessible accessibilityRole="header" accessibilityLabel={formatDay(iso, locale)}>
-      <Text style={styles.marginWeekday}>{brussels(locale, { weekday: 'short' }).format(date).replace('.', '').toUpperCase()}</Text>
-      <Text style={styles.marginDay}>{brussels(locale, { day: 'numeric' }).format(date)}</Text>
-      <Text style={styles.marginMonth}>{word}</Text>
-    </View>
-  );
+  const word = dayKey === today ? t('Vandaag', 'Today') : dayKey === addDays(today, 1) ? t('Morgen', 'Tomorrow') : null;
+  const date = formatDay(iso, locale);
+  return word ? `${word}, ${date}` : date;
 }
 
 /**
- * De dagen met shiften als vierkantjes in het geel, met een stip waar je zelf op
- * staat. Een dag waar alles volzet is, staat gedempt.
+ * De dagen met shiften als vierkantjes onder de titel, met een stip waar je zelf
+ * op staat. Een dag waar alles volzet is, staat op een navy waas; de gekozen dag
+ * is navy.
  */
 function DaySquares({
   days,
@@ -254,6 +257,7 @@ function DaySquares({
   locale: 'nl' | 'en';
   onSelect: (key: string) => void;
 }) {
+  const layout = useLayout();
   const strip = useRef<ScrollViewInstance>(null);
   const offsets = useRef<Record<string, number>>({});
   useEffect(() => {
@@ -266,8 +270,8 @@ function DaySquares({
       ref={strip}
       horizontal
       showsHorizontalScrollIndicator={false}
-      style={styles.strip}
-      contentContainerStyle={styles.squares}
+      style={[styles.strip, { marginHorizontal: -layout.gutter }]}
+      contentContainerStyle={[styles.squares, { paddingHorizontal: layout.gutter }]}
     >
       {days.map((day) => {
         const date = new Date(day.shifts[0].start);
@@ -290,12 +294,17 @@ function DaySquares({
               .filter(Boolean)
               .join(', ')}
             onPress={() => onSelect(day.key)}
-            style={[styles.square, open === 0 && !mine && styles.squareOff, active && styles.squareActive]}
+            style={({ pressed }) => [
+              styles.square,
+              open === 0 && !mine && styles.squareOff,
+              active && styles.squareActive,
+              pressed && styles.pressed,
+            ]}
           >
-            <Text style={[styles.squareWeekday, active && styles.squareTextActive]}>
+            <Text style={[styles.squareWeekday, active && styles.squareTextActive]} maxFontSizeMultiplier={1.3}>
               {brussels(locale, { weekday: 'short' }).format(date).replace('.', '')}
             </Text>
-            <Text style={[styles.squareDay, active && styles.squareTextActive]}>
+            <Text style={[styles.squareDay, active && styles.squareTextActive]} maxFontSizeMultiplier={1.3}>
               {brussels(locale, { day: 'numeric' }).format(date)}
             </Text>
             <View style={[styles.squareDot, mine && styles.squareDotMine, mine && active && styles.squareDotActive]} />
@@ -330,12 +339,10 @@ function Spots({ shift }: { shift: AppShift }) {
 
 function ShiftRow({
   shift,
-  first,
   locale,
   onChanged,
 }: {
   shift: AppShift;
-  first: boolean;
   locale: 'nl' | 'en';
   onChanged: () => void;
 }) {
@@ -398,7 +405,7 @@ function ShiftRow({
   const driver = shift.ride?.driver ?? null;
 
   return (
-    <View style={[styles.shift, !first && styles.shiftDivider]}>
+    <View>
       <Pressable
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
@@ -407,7 +414,7 @@ function ShiftRow({
           `${shift.name}, ${formatTime(shift.start, locale)} to ${formatTime(shift.end, locale)}, ${shift.location}`,
         )}
         onPress={() => setOpen(!open)}
-        style={({ pressed }) => [styles.shiftRow, pressed && styles.pressed]}
+        style={({ pressed }) => [styles.shiftRow, pressed && styles.rowPressed]}
       >
         <View style={styles.flex}>
           <Text style={styles.time}>
@@ -431,23 +438,20 @@ function ShiftRow({
         </View>
         {shift.registered ? (
           <View style={styles.mineTag}>
-            <Check size={14} color={COLORS.onYellow} strokeWidth={2.8} />
+            <Check size={14} color={COLORS.onSelected} strokeWidth={2.8} />
             <Text style={styles.mineTagText}>{t('Jij', 'You')}</Text>
           </View>
         ) : (
           <>
             <Spots shift={shift} />
             {shift.canRegister ? (
-              <Pressable
-                accessibilityRole="button"
+              <IconButton
+                icon={Plus}
+                size={36}
                 accessibilityLabel={t(`Inschrijven voor ${shift.name}`, `Sign up for ${shift.name}`)}
                 disabled={busy}
                 onPress={() => void act('register')}
-                hitSlop={6}
-                style={({ pressed }) => [styles.go, (busy || pressed) && styles.pressed]}
-              >
-                <Plus size={18} color={COLORS.onSelectedAccent} strokeWidth={2.6} />
-              </Pressable>
+              />
             ) : (
               <Text style={styles.closed}>{full ? t('Volzet', 'Full') : t('Gesloten', 'Closed')}</Text>
             )}
@@ -549,13 +553,11 @@ function ShiftRow({
                   {t('Schrijft er zich een student in terwijl de shift vol is, dan neemt die je plaats in. Je krijgt dan een mail en hoeft niet meer te komen.', 'If a student signs up while the shift is full, they take your spot. You get an email and no longer need to come.')}
                 </Text>
               </View>
-              <Switch
+              <Toggle
                 value={replaceable}
                 onValueChange={(next) =>
                   shift.registered ? void toggleReplaceable(next) : setReplaceable(next)
                 }
-                trackColor={{ true: COLORS.yellow, false: COLORS.line2 }}
-                thumbColor={COLORS.plate}
                 accessibilityLabel={t('Een student mag mijn plaats innemen', 'A student may take my spot')}
               />
             </View>
@@ -603,18 +605,16 @@ function shiftErrorText(error: unknown): string {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: COLORS.paper },
-  padded: { padding: SPACING.lg },
-  content: { paddingHorizontal: SIDE, paddingTop: SPACING.xl - 2, gap: SPACING.xl, paddingBottom: SPACING.xxl * 2 },
+  content: { paddingTop: SPACING.sm, gap: SPACING.xl },
   flex: { flex: 1 },
-  title: { ...TYPE.cardTitle, color: COLORS.ink },
-  body: { ...TYPE.body, color: COLORS.body },
-  hint: { ...TYPE.small, color: COLORS.muted },
+  title: { ...TYPE.headline, color: COLORS.ink },
+  body: { ...TYPE.bodyText, color: COLORS.body },
+  hint: { ...TYPE.footnote, color: COLORS.muted },
   pressed: { opacity: 0.7 },
+  rowPressed: { backgroundColor: COLORS.wash },
 
-  // De dagen in het geel, zoals bij Alma en Piano.
-  strip: { flexGrow: 0, flexShrink: 0, marginHorizontal: -SIDE },
-  squares: { gap: 6, paddingHorizontal: SIDE },
+  strip: { flexGrow: 0, flexShrink: 0 },
+  squares: { gap: 6 },
   // Echt vierkant; de stip zweeft onderaan en duwt de dag niet omhoog.
   square: {
     width: 52,
@@ -628,49 +628,53 @@ const styles = StyleSheet.create({
   squareOff: { backgroundColor: COLORS.wash },
   squareActive: { backgroundColor: COLORS.selected },
   squareWeekday: {
+    ...TYPE.caption2,
     fontFamily: FONTS.semibold,
-    fontSize: 10,
-    letterSpacing: 1,
+    letterSpacing: 0.6,
     textTransform: 'uppercase',
     color: COLORS.strong,
   },
-  squareDay: { fontFamily: FONTS.bold, fontSize: 18, color: COLORS.strong, fontVariant: ['tabular-nums'] },
-  squareTextActive: { color: COLORS.onSelectedAccent },
+  squareDay: { ...TYPE.headline, fontFamily: FONTS.bold, color: COLORS.strong, fontVariant: ['tabular-nums'] },
+  squareTextActive: { color: COLORS.onSelected },
   // Een stip waar je zelf op een shift staat; anders blijft de plek leeg, zodat
-  // alle vierkantjes even hoog zijn.
-  squareDot: { position: 'absolute', bottom: 6, width: 6, height: 6, borderRadius: 3 },
+  // alle vierkantjes even hoog zijn. Doorzichtig als basis: een rond vlak dat pas
+  // later een kleur krijgt, tekent Android vierkant.
+  squareDot: {
+    position: 'absolute',
+    bottom: 6,
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: 'transparent',
+  },
   squareDotMine: { backgroundColor: COLORS.strong },
-  squareDotActive: { backgroundColor: COLORS.onSelectedAccent },
+  squareDotActive: { backgroundColor: COLORS.onSelected },
 
-  // Een dag: de datum in de marge, de shiften achter de gele lijn.
-  day: { flexDirection: 'row', gap: 14 },
-  margin: { width: 46, paddingTop: 2 },
-  marginWeekday: { fontFamily: FONTS.bold, fontSize: 11, letterSpacing: 1.2, color: COLORS.muted },
-  marginDay: { fontFamily: FONTS.bold, fontSize: 26, lineHeight: 30, color: COLORS.strong, fontVariant: ['tabular-nums'] },
-  marginMonth: { fontFamily: FONTS.semibold, fontSize: 11, color: COLORS.muted },
-  dayRows: { flex: 1, borderLeftWidth: 3, borderLeftColor: COLORS.yellow, paddingLeft: 14 },
-
-  shift: {},
-  shiftDivider: { borderTopWidth: 1, borderTopColor: COLORS.line },
-  shiftRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12 },
-  time: { fontFamily: FONTS.semibold, fontSize: 12.5, color: COLORS.body, fontVariant: ['tabular-nums'] },
-  shiftName: { fontFamily: FONTS.semibold, fontSize: 16, lineHeight: 21, color: COLORS.ink, marginTop: 1 },
+  shiftRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: SPACING.md,
+    paddingHorizontal: SPACING.lg,
+  },
+  time: { ...TYPE.footnote, fontFamily: FONTS.semibold, color: COLORS.body, fontVariant: ['tabular-nums'] },
+  shiftName: { ...TYPE.headline, color: COLORS.ink, marginTop: 1 },
   shiftNameMine: { fontFamily: FONTS.bold, color: COLORS.strong },
   meta: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, marginTop: 2 },
   metaText: { flexShrink: 1 },
   pips: { flexDirection: 'row', gap: 3 },
-  pip: { width: 8, height: 8, borderRadius: 4, borderWidth: 1.5, borderColor: COLORS.strong },
-  pipTaken: { backgroundColor: COLORS.strong },
-  spotsText: { fontFamily: FONTS.semibold, fontSize: 13, color: COLORS.body, fontVariant: ['tabular-nums'] },
-  go: {
-    width: 36,
-    height: 36,
-    borderRadius: RADIUS.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: COLORS.selected,
+  pip: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    borderWidth: 1.5,
+    borderColor: COLORS.strong,
+    backgroundColor: 'transparent',
   },
-  closed: { ...TYPE.small, fontFamily: FONTS.semibold, color: COLORS.muted },
+  pipTaken: { backgroundColor: COLORS.strong },
+  spotsText: { ...TYPE.footnote, fontFamily: FONTS.semibold, color: COLORS.body, fontVariant: ['tabular-nums'] },
+  closed: { ...TYPE.footnote, fontFamily: FONTS.semibold, color: COLORS.muted },
+  // "Jij": de kleur van wat gekozen is, navy met wit.
   mineTag: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -678,23 +682,32 @@ const styles = StyleSheet.create({
     height: 30,
     paddingHorizontal: 10,
     borderRadius: RADIUS.pill,
-    backgroundColor: COLORS.yellow,
+    backgroundColor: COLORS.selected,
   },
-  mineTagText: { fontFamily: FONTS.bold, fontSize: 12.5, color: COLORS.onYellow },
-  details: { paddingBottom: SPACING.md, gap: SPACING.sm },
+  mineTagText: { ...TYPE.footnote, fontFamily: FONTS.semibold, color: COLORS.onSelected },
+  details: { paddingHorizontal: SPACING.lg, paddingBottom: SPACING.lg, gap: SPACING.sm },
   factRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
-  factLabel: { ...TYPE.kicker, color: COLORS.muted, textTransform: 'uppercase' },
-  driver: { gap: 4 },
-  driverName: { ...TYPE.small, color: COLORS.ink },
-  call: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, alignSelf: 'flex-start', paddingVertical: 4 },
-  callText: {
+  factLabel: {
+    ...TYPE.footnote,
     fontFamily: FONTS.semibold,
-    fontSize: 14,
-    color: COLORS.strong,
-    textDecorationLine: 'underline',
-    textDecorationColor: COLORS.yellow,
-    fontVariant: ['tabular-nums'],
+    letterSpacing: 0.4,
+    textTransform: 'uppercase',
+    color: COLORS.muted,
   },
+  driver: { gap: 4 },
+  driverName: { ...TYPE.subhead, color: COLORS.ink },
+  // Bellen: een knop in een navy waas, zoals elke tweede keuze.
+  call: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.sm,
+    alignSelf: 'flex-start',
+    minHeight: 36,
+    paddingHorizontal: 14,
+    borderRadius: RADIUS.pill,
+    backgroundColor: COLORS.wash,
+  },
+  callText: { ...TYPE.subhead, fontFamily: FONTS.semibold, color: COLORS.strong, fontVariant: ['tabular-nums'] },
   roster: { gap: SPACING.sm, marginTop: SPACING.xs },
   people: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },
   person: {
@@ -703,24 +716,24 @@ const styles = StyleSheet.create({
     gap: 6,
     maxWidth: '100%',
     borderWidth: 1,
-    borderColor: COLORS.line,
+    borderColor: COLORS.line2,
     borderRadius: RADIUS.pill,
     paddingLeft: 3,
     paddingRight: 10,
     paddingVertical: 3,
   },
-  // Jezelf: de gele rand.
-  personSelf: { borderColor: COLORS.yellow },
+  // Jezelf: een navy rand.
+  personSelf: { borderColor: COLORS.strong },
   initial: {
     width: 22,
     height: 22,
     borderRadius: 11,
-    backgroundColor: COLORS.paper2,
+    backgroundColor: COLORS.wash,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  initialText: { fontFamily: FONTS.semibold, fontSize: 11, color: COLORS.ink },
-  personName: { ...TYPE.small, color: COLORS.ink, flexShrink: 1 },
+  initialText: { ...TYPE.caption2, fontFamily: FONTS.semibold, color: COLORS.strong },
+  personName: { ...TYPE.footnote, color: COLORS.ink, flexShrink: 1 },
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
-  switchLabel: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.ink },
+  switchLabel: { ...TYPE.subhead, fontFamily: FONTS.semibold, color: COLORS.ink },
 });

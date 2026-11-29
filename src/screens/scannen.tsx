@@ -6,7 +6,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { ApiError } from '../api/client';
 import type { AppFakCheckin, AppPassHolder } from '../api/contract';
 import { fakCheckin, lookupPass, redeemScannerInvite, redeemVouchers } from '../api/endpoints';
-import { PageHead } from '../components/PageHead';
+import { GlassScroll } from '../components/head';
 import { QrScanner } from '../components/QrScanner';
 import { Stepper } from '../components/Stepper';
 import { Button, Card, Loading } from '../components/ui';
@@ -14,8 +14,8 @@ import { formatEuro, formatVouchers } from '../format';
 import { scanKindOf, UNKNOWN_SCAN_MESSAGE } from '../scanKind';
 import { useApp } from '../state/app';
 import { useTabRouter } from '../navigation';
-import { COLORS, RADIUS, SPACING, TYPE } from '../theme/tokens';
-import { HeadScroll } from '../components/HeadScroll';
+import { useLayout } from '../theme/layout';
+import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../theme/tokens';
 import { t } from '../i18n';
 
 type ScanResult =
@@ -50,6 +50,7 @@ type ScanResult =
  */
 export default function ScannenScreen() {
   const router = useTabRouter();
+  const layout = useLayout();
   const { viewer, bootstrap, refresh } = useApp();
   const [result, setResult] = useState<ScanResult | null>(null);
 
@@ -116,55 +117,61 @@ export default function ScannenScreen() {
     [mayAcceptVouchers, refresh],
   );
 
+  const title = t('Scannen', 'Scan');
+
   if (!viewer) {
     return (
-      <>
-        <HeadScroll head={<PageHead title={t('Scannen', 'Scan')} />} contentContainerStyle={styles.content} style={styles.root}>
-          <Card>
-            <Text style={styles.title}>{t('Log eerst in', 'Log in first')}</Text>
-            <Text style={styles.body}>
-              {t('Wat je scant hangt aan jouw account: je scanrechten, je check-in aan de bar, en wie er afboekt.', 'What you scan is linked to your account: your scan rights, your check-in at the bar, and who deducts.')}
-            </Text>
-            <Button label={t('Inloggen', 'Log in')} onPress={() => router.push('/inloggen')} />
-          </Card>
-        </HeadScroll>
-      </>
+      <GlassScroll title={title} contentContainerStyle={styles.content}>
+        <Card>
+          <Text style={styles.title}>{t('Log eerst in', 'Log in first')}</Text>
+          <Text style={styles.body}>
+            {t('Wat je scant hangt aan jouw account: je scanrechten, je check-in aan de bar, en wie er afboekt.', 'What you scan is linked to your account: your scan rights, your check-in at the bar, and who deducts.')}
+          </Text>
+          <Button label={t('Inloggen', 'Log in')} onPress={() => router.push('/inloggen')} />
+        </Card>
+      </GlassScroll>
     );
   }
 
   return (
-    <>
-      <HeadScroll head={<PageHead title={t('Scannen', 'Scan')} subtitle={t('Uitnodiging, fakbar of een pas', 'Invitation, student bar or a pass')} />} contentContainerStyle={styles.content} style={styles.root}>
+    <GlassScroll
+      title={title}
+      subtitle={t('Uitnodiging, fakbar of een pas', 'Invitation, student bar or a pass')}
+      contentContainerStyle={styles.content}
+    >
+      {/* Op een tablet niet over de hele leeskolom: een camerabeeld van zeventig
+          centimeter breed helpt niemand mikken. */}
+      <View style={layout.regular ? styles.cameraWide : undefined}>
         <QrScanner
           onScan={handle}
           paused={result !== null}
           hint={t('Houd de code in het vierkant', 'Hold the code inside the square')}
         />
+      </View>
 
-        {result ? (
-          <Result
-            result={result}
-            onClose={() => setResult(null)}
-            onOpenEvent={(id) => {
-              setResult(null);
-              router.push(`/scan/${id}`);
-            }}
-            onOpenDoor={() => {
-              setResult(null);
-              router.push('/deur');
-            }}
-            mayScanTickets={mayScanTickets}
-            onRedeemed={() => setResult(null)}
-          />
-        ) : null}
+      {result ? (
+        <Result
+          result={result}
+          onClose={() => setResult(null)}
+          onOpenEvent={(id) => {
+            setResult(null);
+            router.push(`/scan/${id}`);
+          }}
+          onOpenDoor={() => {
+            setResult(null);
+            router.push('/deur');
+          }}
+          mayScanTickets={mayScanTickets}
+          onRedeemed={() => setResult(null)}
+        />
+      ) : null}
 
-        {/* Enkel voor wie iets te scannen heeft. Een gewone student krijgt
-            deze knop pas na een uitnodiging, en dan ook meteen het event. */}
-        {mayScanTickets && !result ? (
-          <Button label={t('Tickets scannen', 'Scan tickets')} variant="ghost" onPress={() => router.push('/deur')} />
-        ) : null}
-      </HeadScroll>
-    </>
+      {/* Enkel voor wie iets te scannen heeft. Een gewone student krijgt
+          deze knop pas na een uitnodiging, en dan ook meteen het event. */}
+      {mayScanTickets && !result ? (
+        <Button label={t('Tickets scannen', 'Scan tickets')} variant="ghost" onPress={() => router.push('/deur')} />
+      ) : null}
+    </GlassScroll>
   );
 }
 
@@ -229,7 +236,8 @@ function Result({
           </Text>
         </View>
         <Text style={styles.body}>{result.title}</Text>
-        <Button label={t('Beginnen met scannen', 'Start scanning')} onPress={() => onOpenEvent(result.eventId)} />
+        {/* De hoofdactie na een uitnodiging, en dan de enige gele knop op het scherm. */}
+        <Button label={t('Beginnen met scannen', 'Start scanning')} variant="prominent" onPress={() => onOpenEvent(result.eventId)} />
         <Button label={t('Sluiten', 'Close')} variant="ghost" onPress={onClose} />
       </Card>
     );
@@ -350,12 +358,12 @@ function PassResult({
             <Stepper
               value={amount}
               max={payable}
-              label="bonnetjes"
+              label={t('bonnetjes', 'vouchers')}
               onChange={setAmount}
             />
           </View>
           <Button
-            label={`${amount} afboeken`}
+            label={t(`${amount} afboeken`, `Deduct ${amount}`)}
             busy={busy}
             disabled={amount < 1}
             onPress={() => void redeem()}
@@ -420,12 +428,12 @@ function scanError(error: unknown): string {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: COLORS.paper },
-  content: { padding: SPACING.lg, gap: SPACING.lg, paddingBottom: SPACING.xxl },
-  title: { ...TYPE.cardTitle, color: COLORS.ink },
-  body: { ...TYPE.body, color: COLORS.body },
-  hint: { ...TYPE.small, color: COLORS.muted },
-  kicker: { ...TYPE.kicker, color: COLORS.muted },
+  content: { paddingTop: SPACING.sm, gap: SPACING.lg },
+  cameraWide: { width: '100%', maxWidth: 480, alignSelf: 'center' },
+  title: { ...TYPE.headline, color: COLORS.ink, flexShrink: 1 },
+  body: { ...TYPE.bodyText, color: COLORS.body },
+  hint: { ...TYPE.footnote, color: COLORS.muted },
+  kicker: { ...TYPE.footnote, fontFamily: FONTS.semibold, letterSpacing: 0.4, color: COLORS.muted },
 
   resultCard: { gap: SPACING.md },
   resultHead: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
@@ -439,7 +447,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACING.lg,
     paddingVertical: SPACING.md,
   },
-  balanceValue: { ...TYPE.sectionTitle, color: COLORS.ink },
+  balanceValue: { ...TYPE.title2, color: COLORS.ink, fontVariant: ['tabular-nums'] },
   orderBox: {
     backgroundColor: COLORS.paper2,
     borderRadius: RADIUS.sm,
