@@ -10,10 +10,16 @@
     "userInterfaceStyle": "light",
     "ios": {
       "icon": "./assets/vtk.icon",
-      "supportsTablet": false,
+      "supportsTablet": true,
       "bundleIdentifier": "be.vtk.app",
       "infoPlist": {
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "UISupportedInterfaceOrientations~ipad": [
+          "UIInterfaceOrientationPortrait",
+          "UIInterfaceOrientationPortraitUpsideDown",
+          "UIInterfaceOrientationLandscapeLeft",
+          "UIInterfaceOrientationLandscapeRight"
+        ]
       }
     },
     "android": {
