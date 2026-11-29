@@ -5,7 +5,6 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import {
   Animated,
   Linking,
-  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -20,6 +19,7 @@ import Svg, { Circle, Defs, Line, Pattern, Rect } from 'react-native-svg';
 import type { AppLocale, AppTransportTrip, AppTransportVehicle, AppTransportWeek } from '../api/contract';
 import { fetchTransportWeek } from '../api/endpoints';
 import { messageFor, useResource } from '../api/useResource';
+import { SlideSheet } from '../components/SlideSheet';
 import { PageHead } from '../components/PageHead';
 import { ErrorState, Loading, StaleNotice } from '../components/ui';
 import { formatTime } from '../format';
@@ -573,7 +573,7 @@ function TripBlock({
 
 /** De leeskaart van een rit, zoals `TripCard` op logistiek, zonder nummers of nota's. */
 function TripSheet({
-  trip,
+  trip: openTrip,
   vehicle,
   locale,
   onClose,
@@ -584,6 +584,11 @@ function TripSheet({
   onClose: () => void;
 }) {
   const insets = useSafeAreaInsets();
+  // De laatste rit blijft getekend terwijl het blad wegschuift; anders werd het leeg
+  // voor het weg was.
+  const [lastTrip, setLastTrip] = useState(openTrip);
+  if (openTrip && openTrip !== lastTrip) setLastTrip(openTrip);
+  const trip = openTrip ?? lastTrip;
   const awaitsDriver = trip ? !trip.driver && (vehicle?.needsDriver ?? true) : false;
   const rows = trip
     ? ([
@@ -602,11 +607,9 @@ function TripSheet({
     : [];
 
   return (
-    <Modal visible={trip !== null} transparent animationType="slide" onRequestClose={onClose}>
-      <View style={styles.sheetRoot}>
-        <Pressable style={styles.scrim} onPress={onClose} accessibilityLabel={t('Sluiten', 'Close')} />
+    <SlideSheet visible={openTrip !== null} onClose={onClose} style={[styles.sheet, { paddingBottom: insets.bottom + SPACING.lg }]}>
         {trip ? (
-          <View style={[styles.sheet, { paddingBottom: insets.bottom + SPACING.lg }]}>
+          <>
             <View style={styles.sheetHead}>
               <View style={[styles.sheetSwatch, { backgroundColor: trip.fill ?? COLORS.paper2 }]} />
               <View style={styles.flex}>
@@ -635,10 +638,9 @@ function TripSheet({
                 </View>
               ))}
             </ScrollView>
-          </View>
+          </>
         ) : null}
-      </View>
-    </Modal>
+    </SlideSheet>
   );
 }
 
@@ -952,8 +954,6 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.paper,
   },
 
-  sheetRoot: { flex: 1, justifyContent: 'flex-end' },
-  scrim: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(10, 15, 31, 0.45)' },
   sheet: {
     maxHeight: '80%',
     backgroundColor: COLORS.paper,

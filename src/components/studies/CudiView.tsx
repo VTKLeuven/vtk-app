@@ -6,7 +6,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
-  Modal,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -42,6 +41,7 @@ import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../../theme/tokens';
 import { SearchField } from '../SearchField';
 import { Stepper } from '../Stepper';
 import { Button, Card, CardList, Empty, ErrorState, Loading, MarginRegister, StaleNotice } from '../ui';
+import { SlideSheet } from '../SlideSheet';
 import { YellowHead, YellowHeadButton } from '../YellowHead';
 import { CudiOrderCard, euro } from './CudiOrderCard';
 import type { StudiesTabs } from './tabs';
@@ -524,92 +524,87 @@ export function CudiView({ tabs, linked }: { tabs: StudiesTabs; linked: boolean 
         </View>
       ) : null}
 
-      <Modal visible={confirming} transparent animationType="slide" onRequestClose={() => setConfirming(false)}>
-        <View style={styles.sheetRoot}>
+      <SlideSheet
+        visible={confirming}
+        onClose={() => busy === null && setConfirming(false)}
+        style={[styles.sheet, { paddingBottom: insets.bottom + SPACING.lg }]}
+      >
+        <View style={styles.sheetHead}>
+          <Text style={styles.sheetTitle}>{t('Je reservatie', 'Your reservation')}</Text>
           <Pressable
-            style={styles.scrim}
-            onPress={() => busy === null && setConfirming(false)}
+            onPress={() => setConfirming(false)}
+            disabled={busy !== null}
+            hitSlop={12}
             accessibilityLabel={t('Sluiten', 'Close')}
-          />
-          <View style={[styles.sheet, { paddingBottom: insets.bottom + SPACING.lg }]}>
-            <View style={styles.sheetHead}>
-              <Text style={styles.sheetTitle}>{t('Je reservatie', 'Your reservation')}</Text>
-              <Pressable
-                onPress={() => setConfirming(false)}
-                disabled={busy !== null}
-                hitSlop={12}
-                accessibilityLabel={t('Sluiten', 'Close')}
-                accessibilityRole="button"
-              >
-                <X size={20} color={COLORS.muted} />
-              </Pressable>
-            </View>
-
-            <ScrollView contentContainerStyle={styles.sheetBody}>
-              <CardList inset={0} style={styles.sheetList}>
-                {lines.map(({ article, quantity }) => (
-                  <View key={article.id} style={styles.sheetLine}>
-                    <View style={styles.flex}>
-                      <Text style={styles.name} numberOfLines={2}>
-                        {quantity > 1 ? `${quantity} × ` : ''}
-                        {article.title}
-                      </Text>
-                      <Text style={[styles.meta, article.availableNow ? styles.readyText : styles.waitText]}>
-                        {article.availableNow ? t('Ligt meteen klaar', 'Ready right away') : t('Op de wachtlijst tot er een binnen is', 'On the waiting list until one comes in')}
-                      </Text>
-                    </View>
-                    <Text style={styles.price}>{euro(article.price * quantity)}</Text>
-                  </View>
-                ))}
-                <View style={styles.sheetTotal}>
-                  <Text style={styles.title}>{t('Totaal', 'Total')}</Text>
-                  <Text style={styles.price}>{euro(total)}</Text>
-                </View>
-              </CardList>
-
-              {ordering.paymentMode === 'BOTH' && ordering.onlineCheckout ? (
-                <View style={styles.choices} accessibilityRole="radiogroup">
-                  {(
-                    [
-                      { value: 'ONSITE', label: t('Betalen bij het afhalen', 'Pay at pickup'), hint: t('Aan de balie van de cursusdienst', 'At the course shop desk') },
-                      { value: 'ONLINE', label: t('Nu online betalen', 'Pay online now'), hint: t('Daarna opent de betaalpagina', 'Then the payment page opens') },
-                    ] as const
-                  ).map((choice) => {
-                    const active = paymentChoice === choice.value;
-                    return (
-                      <Pressable
-                        key={choice.value}
-                        accessibilityRole="radio"
-                        accessibilityState={{ selected: active }}
-                        onPress={() => setPaymentChoice(choice.value)}
-                        style={[styles.choice, active && styles.choiceActive]}
-                      >
-                        <View style={[styles.radio, active && styles.radioActive]}>
-                          {active ? <Check size={12} color={COLORS.onSelected} /> : null}
-                        </View>
-                        <View style={styles.flex}>
-                          <Text style={styles.name}>{choice.label}</Text>
-                          <Text style={styles.meta}>{choice.hint}</Text>
-                        </View>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-              ) : (
-                <Text style={styles.hint}>
-                  {ordering.paymentMode === 'ONLINE_ONLY'
-                    ? t('Je betaalt meteen online; na het reserveren opent de betaalpagina.', 'You pay online right away; the payment page opens after reserving.')
-                    : t('Je betaalt bij het afhalen, aan de balie van de cursusdienst.', 'You pay at pickup, at the course shop desk.')}
-                </Text>
-              )}
-            </ScrollView>
-
-            <View style={styles.sheetButtons}>
-              <Button label={t('Reserveren', 'Reserve')} busy={busy === 'submit'} onPress={() => void submit()} />
-            </View>
-          </View>
+            accessibilityRole="button"
+          >
+            <X size={20} color={COLORS.muted} />
+          </Pressable>
         </View>
-      </Modal>
+
+        <ScrollView contentContainerStyle={styles.sheetBody}>
+          <CardList inset={0} style={styles.sheetList}>
+            {lines.map(({ article, quantity }) => (
+              <View key={article.id} style={styles.sheetLine}>
+                <View style={styles.flex}>
+                  <Text style={styles.name} numberOfLines={2}>
+                    {quantity > 1 ? `${quantity} × ` : ''}
+                    {article.title}
+                  </Text>
+                  <Text style={[styles.meta, article.availableNow ? styles.readyText : styles.waitText]}>
+                    {article.availableNow ? t('Ligt meteen klaar', 'Ready right away') : t('Op de wachtlijst tot er een binnen is', 'On the waiting list until one comes in')}
+                  </Text>
+                </View>
+                <Text style={styles.price}>{euro(article.price * quantity)}</Text>
+              </View>
+            ))}
+            <View style={styles.sheetTotal}>
+              <Text style={styles.title}>{t('Totaal', 'Total')}</Text>
+              <Text style={styles.price}>{euro(total)}</Text>
+            </View>
+          </CardList>
+
+          {ordering.paymentMode === 'BOTH' && ordering.onlineCheckout ? (
+            <View style={styles.choices} accessibilityRole="radiogroup">
+              {(
+                [
+                  { value: 'ONSITE', label: t('Betalen bij het afhalen', 'Pay at pickup'), hint: t('Aan de balie van de cursusdienst', 'At the course shop desk') },
+                  { value: 'ONLINE', label: t('Nu online betalen', 'Pay online now'), hint: t('Daarna opent de betaalpagina', 'Then the payment page opens') },
+                ] as const
+              ).map((choice) => {
+                const active = paymentChoice === choice.value;
+                return (
+                  <Pressable
+                    key={choice.value}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected: active }}
+                    onPress={() => setPaymentChoice(choice.value)}
+                    style={[styles.choice, active && styles.choiceActive]}
+                  >
+                    <View style={[styles.radio, active && styles.radioActive]}>
+                      {active ? <Check size={12} color={COLORS.onSelected} /> : null}
+                    </View>
+                    <View style={styles.flex}>
+                      <Text style={styles.name}>{choice.label}</Text>
+                      <Text style={styles.meta}>{choice.hint}</Text>
+                    </View>
+                  </Pressable>
+                );
+              })}
+            </View>
+          ) : (
+            <Text style={styles.hint}>
+              {ordering.paymentMode === 'ONLINE_ONLY'
+                ? t('Je betaalt meteen online; na het reserveren opent de betaalpagina.', 'You pay online right away; the payment page opens after reserving.')
+                : t('Je betaalt bij het afhalen, aan de balie van de cursusdienst.', 'You pay at pickup, at the course shop desk.')}
+            </Text>
+          )}
+        </ScrollView>
+
+        <View style={styles.sheetButtons}>
+          <Button label={t('Reserveren', 'Reserve')} busy={busy === 'submit'} onPress={() => void submit()} />
+        </View>
+      </SlideSheet>
     </View>
   );
 }
@@ -1083,8 +1078,6 @@ const styles = StyleSheet.create({
   barLink: { ...TYPE.small, color: COLORS.strong, textDecorationLine: 'underline' },
   barButton: { minWidth: 132 },
 
-  sheetRoot: { flex: 1, justifyContent: 'flex-end' },
-  scrim: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(10, 15, 31, 0.45)' },
   sheet: {
     maxHeight: '85%',
     backgroundColor: COLORS.paper,

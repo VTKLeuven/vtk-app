@@ -24,7 +24,6 @@ import { useState } from 'react';
 import {
   Alert,
   Linking,
-  Modal,
   Pressable,
   ScrollView,
   Share,
@@ -41,6 +40,7 @@ import type { PlanningHandle } from '../../planning/usePlanning';
 import { COLORS, FONTS, PLANNING, RADIUS, SPACING, TYPE } from '../../theme/tokens';
 import { Button } from '../ui';
 import { CARD_SHADOW } from '../HomeSection';
+import { SlideSheet } from '../SlideSheet';
 import { t } from '../../i18n';
 
 /** Een blad dat van onder inschuift, op papier, zoals de rest van de app. */
@@ -57,24 +57,19 @@ export function Sheet({
 }) {
   const insets = useSafeAreaInsets();
   return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <View style={styles.root}>
-        <Pressable style={styles.scrim} onPress={onClose} accessibilityLabel={t('Sluiten', 'Close')} />
-        <View style={[styles.sheet, { paddingBottom: insets.bottom + SPACING.lg }]}>
-          <View style={styles.header}>
-            <Text style={styles.title} numberOfLines={3}>
-              {title}
-            </Text>
-            <Pressable onPress={onClose} hitSlop={12} accessibilityLabel={t('Sluiten', 'Close')} accessibilityRole="button">
-              <X size={20} color={COLORS.muted} />
-            </Pressable>
-          </View>
-          <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
-            {children}
-          </ScrollView>
-        </View>
+    <SlideSheet visible={visible} onClose={onClose} style={[styles.sheet, { paddingBottom: insets.bottom + SPACING.lg }]}>
+      <View style={styles.header}>
+        <Text style={styles.title} numberOfLines={3}>
+          {title}
+        </Text>
+        <Pressable onPress={onClose} hitSlop={12} accessibilityLabel={t('Sluiten', 'Close')} accessibilityRole="button">
+          <X size={20} color={COLORS.muted} />
+        </Pressable>
       </View>
-    </Modal>
+      <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+        {children}
+      </ScrollView>
+    </SlideSheet>
   );
 }
 
@@ -648,8 +643,6 @@ export function SetupForm({
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, justifyContent: 'flex-end' },
-  scrim: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(10, 15, 31, 0.45)' },
   sheet: {
     maxHeight: '85%',
     backgroundColor: COLORS.paper,

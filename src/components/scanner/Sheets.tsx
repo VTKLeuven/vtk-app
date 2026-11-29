@@ -5,7 +5,6 @@ import {
   ActivityIndicator,
   FlatList,
   Keyboard,
-  Modal,
   Platform,
   Pressable,
   StyleSheet,
@@ -32,6 +31,7 @@ import type {
   ScannerManifestEntry,
 } from '../../scanner/types';
 import { HistoryRow } from './SessionPanel';
+import { SlideSheet } from '../SlideSheet';
 import { t } from '../../i18n';
 
 /**
@@ -88,20 +88,20 @@ function Sheet({
   const keyboard = useKeyboardInset();
 
   return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <View style={styles.sheetRoot}>
-        <Pressable style={styles.scrim} onPress={onClose} accessibilityLabel={t('Sluiten', 'Close')} />
-        <View style={[styles.sheet, { paddingBottom: SPACING.xxl + keyboard }]}>
-          <View style={styles.sheetHeader}>
-            <Text style={styles.sheetTitle}>{title}</Text>
-            <Pressable onPress={onClose} hitSlop={12} accessibilityLabel={t('Sluiten', 'Close')} accessibilityRole="button">
-              <X size={20} color={SCANNER.textMuted} />
-            </Pressable>
-          </View>
-          {children}
-        </View>
+    <SlideSheet
+      visible={visible}
+      onClose={onClose}
+      scrimColor={SCANNER.scrim}
+      style={[styles.sheet, { paddingBottom: SPACING.xxl + keyboard }]}
+    >
+      <View style={styles.sheetHeader}>
+        <Text style={styles.sheetTitle}>{title}</Text>
+        <Pressable onPress={onClose} hitSlop={12} accessibilityLabel={t('Sluiten', 'Close')} accessibilityRole="button">
+          <X size={20} color={SCANNER.textMuted} />
+        </Pressable>
       </View>
-    </Modal>
+      {children}
+    </SlideSheet>
   );
 }
 
@@ -650,8 +650,6 @@ export function GateSheet({
 const styles = StyleSheet.create({
   // Het paneel staat onderaan een kolom in plaats van absoluut vastgeplakt: enkel
   // zo kan het meeschuiven wanneer het klavier opkomt.
-  sheetRoot: { flex: 1, justifyContent: 'flex-end' },
-  scrim: { flex: 1, backgroundColor: SCANNER.scrim },
   sheet: {
     maxHeight: '85%',
     backgroundColor: SCANNER.header,
