@@ -1,3 +1,4 @@
+import { Image } from 'expo-image';
 import { useFocusEffect } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { BookOpen, ChevronRight, ExternalLink } from 'lucide-react-native';
@@ -98,8 +99,20 @@ export function LibraryCard() {
         style={({ pressed }) => [styles.main, pressed && styles.pressed]}
       >
         <View style={styles.top}>
+          {/* Een foto van de bib, van bib.kuleuven.be; zonder foto (EBIB, een oudere server) het boek. */}
           <View style={styles.icon}>
-            <BookOpen color={COLORS.ink} size={20} />
+            {library.imageUrl ? (
+              <Image
+                source={{ uri: library.imageUrl }}
+                style={styles.photo}
+                contentFit="cover"
+                transition={150}
+                cachePolicy="disk"
+                accessible={false}
+              />
+            ) : (
+              <BookOpen color={COLORS.ink} size={20} />
+            )}
           </View>
           <View style={styles.text}>
             <Text style={styles.title} numberOfLines={1}>
@@ -138,7 +151,9 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.paper2,
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
   },
+  photo: { width: '100%', height: '100%' },
   text: { flex: 1, gap: 3 },
   title: { fontFamily: FONTS.bold, fontSize: 16, lineHeight: 21, letterSpacing: -0.3, color: COLORS.ink },
   detail: { ...TYPE.small, color: COLORS.muted },

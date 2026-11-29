@@ -37,7 +37,8 @@ import {
   ScannersSheet,
 } from '../../components/scanner/Sheets';
 import { useScanner } from '../../scanner/useScanner';
-import { COLORS, FONTS, HIT_TARGET, RADIUS, SCANNER, SPACING } from '../../theme/tokens';
+import { CARD_SHADOW } from '../../components/HomeSection';
+import { COLORS, FONTS, HEAD, HIT_TARGET, RADIUS, SCANNER, SPACING } from '../../theme/tokens';
 import { t } from '../../i18n';
 
 type Sheet = 'none' | 'gate' | 'manual' | 'card' | 'names' | 'history' | 'scanners';
@@ -116,7 +117,7 @@ export default function ScanScreen() {
         kicker={t('Tickets scannen', 'Scan tickets')}
         title={bootstrap.event.title}
         back={false}
-        compact
+        inline
         right={
           <View style={styles.headActions}>
             <View
@@ -146,19 +147,23 @@ export default function ScanScreen() {
             </HeadButton>
           </View>
         }
-      />
-
-      <Pressable
-        style={styles.gateRow}
-        onPress={() => setSheet('gate')}
-        disabled={bootstrap.gates.length === 0}
-        accessibilityRole="button"
-        accessibilityLabel={t('Ingang kiezen', 'Choose entrance')}
       >
-        <MapPin size={15} color={SCANNER.textMuted} />
-        <Text style={styles.gateText}>{gateName ?? t('Geen actieve ingang', 'No active entrance')}</Text>
-        {bootstrap.gates.length > 0 ? <ChevronDown size={15} color={SCANNER.textMuted} /> : null}
-      </Pressable>
+        <Pressable
+          style={({ pressed }) => [styles.gateRow, pressed && styles.dimmed]}
+          onPress={() => setSheet('gate')}
+          disabled={bootstrap.gates.length === 0}
+          accessibilityRole="button"
+          accessibilityLabel={t('Ingang kiezen', 'Choose entrance')}
+        >
+          <MapPin size={15} color={HEAD.ink} />
+          <Text style={styles.gateText}>{gateName ?? t('Geen actieve ingang', 'No active entrance')}</Text>
+          {bootstrap.gates.length > 0 ? <ChevronDown size={15} color={HEAD.ink} /> : null}
+        </Pressable>
+      </PageHead>
+
+      {/* Onder de kop alles op papier, zoals de rest van de app: de camera in een
+          afgeronde lijst, de knoppen als witte tegels, de tellers in één kaart. */}
+      <View style={styles.body}>
 
       {!scanner.online ? <OfflineBanner manifest={scanner.manifest} /> : null}
       {scanner.queueSize > 0 ? (
@@ -276,6 +281,8 @@ export default function ScanScreen() {
         </Pressable>
       </View>
 
+      </View>
+
       <GateSheet
         visible={sheet === 'gate'}
         gates={bootstrap.gates}
@@ -375,18 +382,20 @@ const styles = StyleSheet.create({
   pillOnline: { backgroundColor: SCANNER.onlineBg },
   pillOffline: { backgroundColor: SCANNER.offlineBg },
   pillText: { fontFamily: FONTS.semibold, fontSize: 12 },
+  // De ingang als pil op de kop, zoals de tabbladen elders: een waas met de naam.
   gateRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    alignSelf: 'flex-start',
     gap: 6,
-    minHeight: 44,
-    paddingHorizontal: SPACING.lg,
-    backgroundColor: SCANNER.header,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.line,
+    minHeight: 36,
+    paddingHorizontal: 14,
+    borderRadius: RADIUS.pill,
+    backgroundColor: HEAD.wash,
   },
-  gateText: { flex: 1, fontFamily: FONTS.medium, fontSize: 13, color: SCANNER.textMuted },
-  videoWrap: { flex: 1, minHeight: 240, backgroundColor: SCANNER.videoWell, overflow: 'hidden' },
+  gateText: { flexShrink: 1, fontFamily: FONTS.semibold, fontSize: 13, color: HEAD.ink },
+  body: { flex: 1, gap: SPACING.md, paddingHorizontal: SPACING.lg, paddingTop: SPACING.md, paddingBottom: SPACING.sm },
+  videoWrap: { flex: 1, minHeight: 240, backgroundColor: SCANNER.videoWell, borderRadius: 24, overflow: 'hidden' },
   cameraEmpty: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', gap: SPACING.sm, padding: SPACING.xl },
   cameraEmptyTitle: { fontFamily: FONTS.semibold, fontSize: 15, color: SCANNER.onStatus },
   cameraDenied: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: SPACING.lg },
@@ -401,28 +410,23 @@ const styles = StyleSheet.create({
   cornerTR: { top: '22%', right: '14%', borderTopWidth: 3, borderRightWidth: 3, borderTopRightRadius: 6 },
   cornerBL: { bottom: '22%', left: '14%', borderBottomWidth: 3, borderLeftWidth: 3, borderBottomLeftRadius: 6 },
   cornerBR: { bottom: '22%', right: '14%', borderBottomWidth: 3, borderRightWidth: 3, borderBottomRightRadius: 6 },
-  tools: {
-    flexDirection: 'row',
-    gap: SPACING.sm,
-    padding: SPACING.sm,
-    backgroundColor: SCANNER.header,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.line,
-  },
+  tools: { flexDirection: 'row', gap: SPACING.sm },
+  // Witte tegels met de zachte schaduw, zoals de openingsuren op Home.
   tool: {
     flex: 1,
-    minHeight: HIT_TARGET + 10,
+    minHeight: HIT_TARGET + 14,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 3,
-    backgroundColor: SCANNER.field,
-    borderRadius: RADIUS.sm,
+    gap: 4,
+    backgroundColor: SCANNER.header,
+    borderRadius: 18,
+    ...CARD_SHADOW,
   },
   toolActive: { backgroundColor: SCANNER.accent },
   toolDisabled: { opacity: 0.4 },
   toolLabel: { fontFamily: FONTS.medium, fontSize: 11, color: SCANNER.text },
   toolLabelActive: { color: SCANNER.accentInk, fontFamily: FONTS.semibold },
-  session: { backgroundColor: SCANNER.header },
+  session: { backgroundColor: SCANNER.header, borderRadius: 20, ...CARD_SHADOW },
   historyButton: {
     flexDirection: 'row',
     alignItems: 'center',

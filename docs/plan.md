@@ -1007,3 +1007,20 @@ Na een canvas met vier opties voor elk scherm:
   Bibliotheken, dezelfde als de balk op bib.kuleuven.be/agora en wat Quivr toont.
   De site leest ze (`/api/app/v1/bib`); zonder antwoord blijft de oude kaart.
 - De kaart naar KURT in Blok (Kalender) opent nu ook bij je favoriete bib.
+
+## Eind november 2026: kleine punten na de navy-ronde
+
+- **Bibliotheken**: elke bib klapt open met haar uren voor twee weken (`days` in
+  het contract) en een knop naar KURT; op Home staat een foto van de bib in
+  plaats van het boek (`imageUrl`, van bib.kuleuven.be; EBIB heeft er geen).
+- **Meldingen**: een schakelaar voor "De ticketverkoop start", voor een
+  evenement waar je een ster bij zette (`calendar.ticketSales` op de site).
+- **Praesidium en POC's**: het mailadres staat naast de naam van de post of de
+  POC, en schuift eronder als het niet past (`MailLink.tsx`). "De ploeg" is weg.
+- **Werkgroepen**: elke werkgroep is een uitklapper die dicht begint, met het
+  aantal leden eronder.
+- **Bonnetjes**: de ondertitel "Eén per begonnen uur shift" is weg.
+- **Tickets scannen** volgt de app: de ingang is een pil op de kop, de camera
+  staat in een afgeronde lijst op papier, de knoppen zijn witte tegels met de
+  zachte schaduw en de tellers staan in één witte kaart. De kop blijft vast, want
+  de camera heeft geen scroll.

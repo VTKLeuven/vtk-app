@@ -902,6 +902,8 @@ export type AppPraesidiumGroup = {
   slug: string;
   name: string;
   description: string | null;
+  /** Het adres van de post (`cultuur@vtk.be`), zoals op /praesidium. Optioneel voor een oudere server. */
+  email?: string;
   people: AppPerson[];
 };
 
@@ -1265,6 +1267,7 @@ export const APP_NOTIFICATION_TOPICS = [
   { topic: "shift.reminder", defaultOn: true },
   { topic: "calendar.follow", defaultOn: true },
   { topic: "calendar.interest", defaultOn: true },
+  { topic: "calendar.ticketSales", defaultOn: true },
   { topic: "study.groupStart", defaultOn: true },
 ] as const;
 
@@ -2344,7 +2347,7 @@ export type AppAlmaMenuSection = {
 export type AppAlmaRestaurant = {
   slug: "alma-3" | "alma-quadrivium" | "de-moete" | "esat2" | "alma-1" | "alma-2" | "alma-gasthuisberg";
   name: string;
-  /** Korter, voor een pil of een smalle regel: "Quadrivium". */
+  /** Korter, voor een pil of een smalle regel: "QDV". */
   shortName: string;
   address: string | null;
   location: { lat: number; lng: number } | null;
@@ -2393,6 +2396,8 @@ export type AppLibrary = {
   kurtUrl: string;
   /** De pagina op bib.kuleuven.be. */
   url: string;
+  /** Een foto van de bib, van bib.kuleuven.be; `null` als er geen is. Optioneel voor een oudere server. */
+  imageUrl?: string | null;
   /** Hoeveel mensen er nu binnen zijn; `null` wanneer dat niet bekend is. */
   occupancy: number | null;
   /** Het aantal zitplaatsen; `null` wanneer dat niet bekend is. */
@@ -2402,6 +2407,12 @@ export type AppLibrary = {
   detail: string;
   /** De vensters van vandaag, in minuten sinds middernacht. */
   today: AppHoursWindow[];
+  /**
+   * De uren van vandaag en de dagen erna, tot twee weken ver, in minuten sinds
+   * middernacht. Een dag zonder vensters is gesloten; een dag waarvan de bib de
+   * uren nog niet kent, ontbreekt. Optioneel voor een oudere server.
+   */
+  days?: { date: string; windows: AppHoursWindow[] }[];
   /** De bron kon niet gelezen worden; toon dan geen "gesloten" en geen 0. */
   unavailable: boolean;
 };

@@ -1,7 +1,5 @@
 import { Image } from 'expo-image';
-import * as Linking from 'expo-linking';
-import { Mail } from 'lucide-react-native';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { fetchPocs } from '../api/endpoints';
 import { messageFor, useResource } from '../api/useResource';
@@ -10,6 +8,7 @@ import { Card, Empty, ErrorState, Loading } from '../components/ui';
 import { useApp } from '../state/app';
 import { COLORS, RADIUS, SPACING, TYPE } from '../theme/tokens';
 import { HeadScroll } from '../components/HeadScroll';
+import { TitleWithMail } from '../components/MailLink';
 import { t } from '../i18n';
 
 /**
@@ -42,18 +41,7 @@ export default function PocsScreen() {
 
         {resource.data.map((poc) => (
           <Card key={poc.id}>
-            <Text style={styles.name}>{poc.name}</Text>
-            {poc.email ? (
-              <Pressable
-                accessibilityRole="link"
-                accessibilityLabel={`Mail ${poc.name}`}
-                onPress={() => void Linking.openURL(`mailto:${poc.email}`)}
-                style={styles.mail}
-              >
-                <Mail color={COLORS.strong} size={15} />
-                <Text style={styles.mailText}>{poc.email}</Text>
-              </Pressable>
-            ) : null}
+            <TitleWithMail title={poc.name} email={poc.email} />
             <View style={styles.people}>
               {poc.people.map((person, index) => (
                 <View key={`${person.name}-${index}`} style={styles.person}>
@@ -79,9 +67,6 @@ export default function PocsScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: COLORS.paper },
   content: { padding: SPACING.lg, gap: SPACING.md, paddingBottom: SPACING.xxl },
-  name: { ...TYPE.sectionTitle, color: COLORS.ink },
-  mail: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
-  mailText: { ...TYPE.small, color: COLORS.strong, textDecorationLine: 'underline' },
   people: { gap: SPACING.md, marginTop: SPACING.sm },
   person: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
   personText: { flex: 1 },

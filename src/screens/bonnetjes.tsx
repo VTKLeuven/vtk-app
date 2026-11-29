@@ -73,7 +73,7 @@ export default function BonnetjesScreen() {
 
   return (
     <>
-      <HeadScroll head={<PageHead title={t('Bonnetjes', 'Vouchers')} subtitle={t('Eén per begonnen uur shift', 'One per started hour of shift')} />}
+      <HeadScroll head={<PageHead title={t('Bonnetjes', 'Vouchers')} />}
         contentContainerStyle={styles.content}
         style={styles.root}
         refreshControl={

@@ -125,9 +125,8 @@ const styles = StyleSheet.create({
   counter: {
     flex: 1,
     alignItems: 'center',
-    backgroundColor: SCANNER.field,
-    borderRadius: RADIUS.sm,
-    paddingVertical: SPACING.sm,
+    // Geen vlak per teller: ze staan al in een witte kaart.
+    paddingVertical: SPACING.xs,
   },
   counterValue: { fontFamily: FONTS.bold, fontSize: 20 },
   counterLabel: { fontFamily: FONTS.regular, fontSize: 11, color: SCANNER.textMuted },

@@ -1,7 +1,9 @@
 import { Image } from 'expo-image';
 import { useState } from 'react';
+import { ChevronDown, ChevronUp } from 'lucide-react-native';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import type { AppGroups } from '../api/contract';
 import { fetchWerkgroepen } from '../api/endpoints';
 import { messageFor, useResource } from '../api/useResource';
 import { PageHead } from '../components/PageHead';
@@ -22,6 +24,9 @@ import { t } from '../i18n';
  * Een werkgroep zonder leden dit jaar blijft in de lijst staan met een lege
  * ploeg; hij bestaat wel degelijk, en hem verzwijgen laat lijken alsof hij
  * opgeheven is.
+ *
+ * Elke werkgroep is een uitklapper die dicht begint (eind november 2026): zo
+ * zie je ze allemaal in één blik, en klap je open wat je zoekt.
  */
 export default function WerkgroepenScreen() {
   const { locale } = useApp();
@@ -71,35 +76,67 @@ export default function WerkgroepenScreen() {
         ) : null}
 
         {data.groups.map((group) => (
-          <Card key={group.slug}>
-            {group.imageUrl ? (
-              <Image cachePolicy="memory-disk" source={{ uri: group.imageUrl }} style={styles.photo} contentFit="cover" />
-            ) : null}
-            <Text style={styles.groupName}>{group.name}</Text>
-            {group.description ? <Prose>{group.description}</Prose> : null}
-            {group.people.length === 0 ? (
-              <Text style={styles.hint}>{t('Dit jaar nog niemand ingevuld.', 'Nobody filled in yet this year.')}</Text>
-            ) : (
-              <View style={styles.people}>
-                {group.people.map((person, index) => (
-                  <View key={`${person.name}-${index}`} style={styles.person}>
-                    {person.avatarUrl ? (
-                      <Image cachePolicy="memory-disk" source={{ uri: person.avatarUrl }} style={styles.avatar} contentFit="cover" />
-                    ) : (
-                      <View style={[styles.avatar, styles.avatarEmpty]} />
-                    )}
-                    <View style={styles.personText}>
-                      <Text style={styles.personName}>{person.name}</Text>
-                      {person.role ? <Text style={styles.hint}>{person.role}</Text> : null}
-                    </View>
-                  </View>
-                ))}
-              </View>
-            )}
-          </Card>
+          <GroupCard key={group.slug} group={group} />
         ))}
       </HeadScroll>
     </>
+  );
+}
+
+type Group = AppGroups['groups'][number];
+
+function GroupCard({ group }: { group: Group }) {
+  const [open, setOpen] = useState(false);
+  const Chevron = open ? ChevronUp : ChevronDown;
+  const count = group.people.length;
+  const members =
+    count === 0
+      ? t('Nog niemand ingevuld', 'Nobody filled in yet')
+      : count === 1
+        ? t('1 lid', '1 member')
+        : t(`${count} leden`, `${count} members`);
+
+  return (
+    <Card>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        accessibilityLabel={`${group.name}, ${members}`}
+        onPress={() => setOpen((value) => !value)}
+        style={({ pressed }) => [styles.toggle, pressed && styles.pressed]}
+      >
+        <View style={styles.toggleText}>
+          <Text style={styles.groupName}>{group.name}</Text>
+          <Text style={styles.hint}>{members}</Text>
+        </View>
+        <Chevron color={COLORS.muted} size={20} />
+      </Pressable>
+      {open ? (
+        <>
+          {group.imageUrl ? (
+            <Image cachePolicy="memory-disk" source={{ uri: group.imageUrl }} style={styles.photo} contentFit="cover" />
+          ) : null}
+          {group.description ? <Prose>{group.description}</Prose> : null}
+          {count === 0 ? null : (
+            <View style={styles.people}>
+              {group.people.map((person, index) => (
+                <View key={`${person.name}-${index}`} style={styles.person}>
+                  {person.avatarUrl ? (
+                    <Image cachePolicy="memory-disk" source={{ uri: person.avatarUrl }} style={styles.avatar} contentFit="cover" />
+                  ) : (
+                    <View style={[styles.avatar, styles.avatarEmpty]} />
+                  )}
+                  <View style={styles.personText}>
+                    <Text style={styles.personName}>{person.name}</Text>
+                    {person.role ? <Text style={styles.hint}>{person.role}</Text> : null}
+                  </View>
+                </View>
+              ))}
+            </View>
+          )}
+        </>
+      ) : null}
+    </Card>
   );
 }
 
@@ -118,6 +155,9 @@ const styles = StyleSheet.create({
   yearLabel: { ...TYPE.small, color: COLORS.body },
   yearLabelActive: { color: COLORS.onYellow, fontFamily: TYPE.cardTitle.fontFamily },
   photo: { width: '100%', height: 140, borderRadius: RADIUS.sm, backgroundColor: COLORS.paper2 },
+  toggle: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
+  toggleText: { flex: 1, gap: 2 },
+  pressed: { opacity: 0.6 },
   groupName: { ...TYPE.sectionTitle, color: COLORS.ink },
   hint: { ...TYPE.small, color: COLORS.muted },
   people: { gap: SPACING.md, marginTop: SPACING.sm },

@@ -59,6 +59,10 @@ const TOPICS: Record<AppNotificationTopic, { label: string; hint: string }> = {
     label: t('Herinnering aan wat je aanduidde', 'Reminder of what you marked'),
     hint: t('Een dag voor een evenement waar je een ster bij zette.', 'A day before an event you starred.'),
   },
+  'calendar.ticketSales': {
+    label: t('De ticketverkoop start', 'Ticket sales start'),
+    hint: t('Wanneer de verkoop opengaat voor een evenement waar je een ster bij zette.', 'When sales open for an event you starred.'),
+  },
   'study.groupStart': {
     label: t('De eerste van je blokgroep zit', 'The first of your study group starts'),
     hint: t('Eén bericht per groep per dag, wanneer de eerste begint. Niet bij elke volgende.', 'One message per group per day, when the first one starts. Not for every next one.'),

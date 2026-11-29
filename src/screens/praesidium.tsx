@@ -10,6 +10,7 @@ import { useApp } from '../state/app';
 import { COLORS, RADIUS, SPACING, TYPE } from '../theme/tokens';
 import { CARD_SHADOW } from '../components/HomeSection';
 import { HeadScroll } from '../components/HeadScroll';
+import { TitleWithMail } from '../components/MailLink';
 import { t } from '../i18n';
 
 /** Hoeveel jaren los in de balk staan; de rest zit erachter. */
@@ -48,7 +49,6 @@ export default function PraesidiumScreen() {
       <HeadScroll head={<PageHead
         title="Praesidium"
         subtitle={t(`Werkingsjaar ${data.year}-${data.year + 1}`, `Academic year ${data.year}-${data.year + 1}`)}
-        kicker={t('De ploeg', 'The team')}
       />} style={styles.root} contentContainerStyle={styles.content}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.years}>
           {visibleYears.map((option) => (
@@ -86,7 +86,7 @@ export default function PraesidiumScreen() {
 
         {data.groups.map((group) => (
           <Card key={group.slug}>
-            <Text style={styles.groupName}>{group.name}</Text>
+            <TitleWithMail title={group.name} email={group.email} />
             {group.description ? <Text style={styles.hint}>{group.description}</Text> : null}
             <View style={styles.people}>
               {group.people.map((person, index) => (
@@ -124,7 +124,6 @@ const styles = StyleSheet.create({
   yearActive: { backgroundColor: COLORS.yellow, borderColor: COLORS.yellow },
   yearLabel: { ...TYPE.small, color: COLORS.body },
   yearLabelActive: { color: COLORS.onYellow, fontFamily: TYPE.cardTitle.fontFamily },
-  groupName: { ...TYPE.sectionTitle, color: COLORS.ink },
   people: { gap: SPACING.md, marginTop: SPACING.sm },
   person: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
   personText: { flex: 1 },

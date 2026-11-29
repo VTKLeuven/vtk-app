@@ -38,7 +38,7 @@ export function QueueBanner({
   onSync: () => void;
 }) {
   return (
-    <View style={[styles.banner, { backgroundColor: SCANNER.field }]}>
+    <View style={[styles.banner, { backgroundColor: SCANNER.header }]}>
       <CloudUpload size={18} color={SCANNER.accent} />
       <Text style={styles.bannerText}>
         {size === 1
@@ -106,6 +106,8 @@ const styles = StyleSheet.create({
     gap: SPACING.sm,
     paddingVertical: 10,
     paddingHorizontal: SPACING.lg,
+    // Een afgeronde strook op papier, tussen de kop en de camera.
+    borderRadius: 16,
   },
   bannerText: { flex: 1, fontFamily: FONTS.medium, fontSize: 13, color: SCANNER.text },
   bannerButton: {
