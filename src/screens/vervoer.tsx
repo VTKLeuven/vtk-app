@@ -29,6 +29,7 @@ import { useApp } from '../state/app';
 import { IS_DARK } from '../theme/mode';
 import { COLORS, FONTS, RADIUS, SPACING, TRANSPORT, TYPE } from '../theme/tokens';
 import { t } from '../i18n';
+import { MODAL_ORIENTATIONS } from '../theme/layout';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const HOURS = 24;
@@ -612,7 +613,7 @@ function TripSheet({
     : [];
 
   return (
-    <Modal visible={trip !== null} transparent animationType="slide" onRequestClose={onClose}>
+    <Modal supportedOrientations={MODAL_ORIENTATIONS} visible={trip !== null} transparent animationType="slide" onRequestClose={onClose}>
       <View style={styles.sheetRoot}>
         <Pressable style={styles.scrim} onPress={onClose} accessibilityLabel={t('Sluiten', 'Close')} />
         {trip ? (

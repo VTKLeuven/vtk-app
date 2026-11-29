@@ -38,7 +38,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { AppPlanning, AppPlanningSession } from '../../api/contract';
 import { mondayOf, shortDay, TYPE_LABELS, type Ref } from '../../planning/grid';
 import type { PlanningHandle } from '../../planning/usePlanning';
-import { useLayout } from '../../theme/layout';
+import { useLayout, MODAL_ORIENTATIONS } from '../../theme/layout';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../../theme/tokens';
 import { IconButton } from '../IconButton';
 import { Button, CardList } from '../ui';
@@ -70,7 +70,7 @@ export function Sheet({
   const insets = useSafeAreaInsets();
   const layout = useLayout();
   return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
+    <Modal supportedOrientations={MODAL_ORIENTATIONS} visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <View style={styles.root}>
         <Pressable
           style={styles.scrim}

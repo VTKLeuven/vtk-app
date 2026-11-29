@@ -35,6 +35,7 @@ import type {
 import { IconButton } from '../IconButton';
 import { HistoryRow } from './SessionPanel';
 import { t } from '../../i18n';
+import { MODAL_ORIENTATIONS } from '../../theme/layout';
 
 /**
  * Hoeveel het klavier onderaan het scherm inneemt, nul wanneer het weg is.
@@ -95,7 +96,7 @@ function Sheet({
   const insets = useSafeAreaInsets();
 
   return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
+    <Modal supportedOrientations={MODAL_ORIENTATIONS} visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <View style={styles.sheetRoot}>
         <Pressable style={styles.scrim} onPress={onClose} accessibilityLabel={t('Sluiten', 'Close')} />
         <View style={[styles.sheet, { paddingBottom: (keyboard > 0 ? keyboard : insets.bottom) + SPACING.lg }]}>

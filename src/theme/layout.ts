@@ -1,4 +1,4 @@
-import { useWindowDimensions } from 'react-native';
+import { useWindowDimensions, type ModalProps } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 /**
@@ -90,6 +90,18 @@ export function layoutFor(
     tabBarMaxWidth: regular ? 560 : width - 28,
   };
 }
+
+/**
+ * Voor elke `Modal`: een modal van React Native staat op iOS standaard enkel
+ * staand, en draait een liggende iPad dan om zodra hij opent. Op een iPhone
+ * houdt de Info.plist hem toch staand.
+ */
+export const MODAL_ORIENTATIONS: ModalProps['supportedOrientations'] = [
+  'portrait',
+  'portrait-upside-down',
+  'landscape-left',
+  'landscape-right',
+];
 
 /** De breedteklasse van het venster, live: draaien of Split View past ze aan. */
 export function useLayout(): Layout {

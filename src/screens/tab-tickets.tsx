@@ -45,7 +45,7 @@ import { dayKeyOf, todayKey } from '../monthGrid';
 import { useApp } from '../state/app';
 import { addToAppleWallet, addToGoogleWallet } from '../wallet';
 import { useTabRouter } from '../navigation';
-import { useLayout } from '../theme/layout';
+import { useLayout, MODAL_ORIENTATIONS } from '../theme/layout';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../theme/tokens';
 import { useTabParam } from '../useTabParam';
 import { useTrackView } from '../usage';
@@ -641,7 +641,7 @@ function TicketZoom({
   onClose: () => void;
 }) {
   return (
-    <Modal visible={enlarged !== null} animationType="fade" onRequestClose={onClose} statusBarTranslucent>
+    <Modal supportedOrientations={MODAL_ORIENTATIONS} visible={enlarged !== null} animationType="fade" onRequestClose={onClose} statusBarTranslucent>
       {enlarged ? <TicketZoomBody {...enlarged} locale={locale} onClose={onClose} /> : null}
     </Modal>
   );

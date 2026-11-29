@@ -48,6 +48,7 @@ import { Button, Card, CardList, Empty, ErrorState, LinkList, Loading, SectionHe
 import { CudiOrderCard, euro } from './CudiOrderCard';
 import { STUDIES_HEAD } from './tabs';
 import { IS_EN, t } from '../../i18n';
+import { MODAL_ORIENTATIONS } from '../../theme/layout';
 
 /**
  * Wanneer een oudere cudi geen maximum meestuurt: één. Strenger dan cudi kan nooit
@@ -549,7 +550,7 @@ export function CudiView({ segments, linked }: { segments: React.ReactNode; link
         }))}
       />
 
-      <Modal visible={confirming} transparent animationType="slide" onRequestClose={() => setConfirming(false)}>
+      <Modal supportedOrientations={MODAL_ORIENTATIONS} visible={confirming} transparent animationType="slide" onRequestClose={() => setConfirming(false)}>
         <View style={styles.sheetRoot}>
           <Pressable
             style={styles.scrim}

@@ -17,7 +17,7 @@ import { formatEuro } from '../../format';
 import { useApp } from '../../state/app';
 import { useTabRouter } from '../../navigation';
 import { checkoutErrorText, decodeQuantities, paymentErrorText } from '../../ticketOrder';
-import { useLayout } from '../../theme/layout';
+import { useLayout, MODAL_ORIENTATIONS } from '../../theme/layout';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../../theme/tokens';
 import { t } from '../../i18n';
 
@@ -447,7 +447,7 @@ function Order({
       </GlassScroll>
 
       {/* Betalen: Mollie of de Bancontact-pagina over het hele scherm, in de app. */}
-      <Modal visible={payment !== null} animationType="slide" onRequestClose={closePayment}>
+      <Modal supportedOrientations={MODAL_ORIENTATIONS} visible={payment !== null} animationType="slide" onRequestClose={closePayment}>
         {payment ? (
           <WebFlow
             url={payment.url}

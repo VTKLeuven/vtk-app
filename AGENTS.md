@@ -423,9 +423,10 @@ diezelfde vorm te hebben, met een terugval die werkt zonder.
 
 ## Tablet en iPad
 
-Sinds Glas (eind november 2026) is de app ook een echte tablet-app: op een iPad
-(`ios.supportsTablet`, alle vier de richtingen, ook in Split View en Slide Over)
-en op een Android-tablet. Telefoons blijven staand.
+Sinds Glas (eind november 2026) werkt de app op elke breedte: op een
+Android-tablet, op een iPad in Expo Go, en als echte iPad-app zodra
+`ios.supportsTablet` aanstaat (alle vier de richtingen, ook in Split View en
+Slide Over; zie `docs/release.md`). Telefoons blijven staand.
 
 - **Breedteklassen, geen toesteltypes** (`src/theme/layout.ts`, `useLayout()`):
   compact onder 600 pt, regular vanaf 600, wide vanaf 840. Een iPad in Split
@@ -441,8 +442,11 @@ en op een Android-tablet. Telefoons blijven staand.
 - De tabbalk wordt niet breder dan 560 en zet de labels naast de iconen.
 - Een Android-tablet draait sinds Android 16 hoe dan ook mee; oudere blijven
   staand, want vrij draaien vraagt `expo-screen-orientation`, en dat is native.
-- iPad-ondersteuning kan na een release in de App Store niet meer weg
-  (`docs/release.md`).
+- Elke `Modal` krijgt `supportedOrientations={MODAL_ORIENTATIONS}`
+  (`src/theme/layout.ts`): zonder draait een liggende iPad om zodra hij opent.
+- iPad-ondersteuning kan na een release in de App Store niet meer weg, en de
+  instelling verandert de runtimeversie van de productiebuilds op iOS én Android
+  (`@expo/fingerprint` hasht de hele app-config). Zie `docs/release.md`.
 
 ## Wat bewust op de site blijft
 
