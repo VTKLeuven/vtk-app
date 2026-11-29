@@ -1,13 +1,14 @@
 import { useRouter } from 'expo-router';
 import { X } from 'lucide-react-native';
 import { useState } from 'react';
-import { ActivityIndicator, Linking, StyleSheet, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ActivityIndicator, Linking, StyleSheet, View } from 'react-native';
 import { WebView, type WebViewNavigation } from 'react-native-webview';
 
-import { COLORS, FONTS, SPACING } from '../theme/tokens';
-import { HeadButton, useStatusBar } from './PageHead';
+import { COLORS } from '../theme/tokens';
+import { GlassButton } from './glass/GlassButton';
+import { NavBar } from './head';
 import { t } from '../i18n';
+import { WEBVIEW_DECELERATION } from '../webView';
 
 const IN_WEBVIEW_SCHEMES = new Set(['http:', 'https:', 'about:', 'data:', 'blob:']);
 
@@ -150,8 +151,6 @@ export function WebFlow({
   markAsApp?: boolean;
 }) {
   const router = useRouter();
-  useStatusBar('dark');
-  const insets = useSafeAreaInsets();
   const [loading, setLoading] = useState(true);
 
   const handleNavigation = (event: WebViewNavigation) => {
@@ -161,17 +160,17 @@ export function WebFlow({
 
   return (
     <View style={styles.root}>
-      <View style={[styles.bar, { paddingTop: insets.top + SPACING.sm }]}>
-        <Text style={styles.title}>{title}</Text>
-        <HeadButton accessibilityLabel={t('Sluiten', 'Close')} onPress={onClose ?? (() => router.back())}>
-          <X color={COLORS.ink} size={21} />
-        </HeadButton>
-      </View>
+      {/* Een vaste balk zoals bij elke modal: de titel en het kruisje. De pagina
+          scrolt zelf, dus de balk schuift niet mee. */}
+      <NavBar
+        title={title}
+        back={false}
+        right={<GlassButton icon={X} accessibilityLabel={t('Sluiten', 'Close')} onPress={onClose ?? (() => router.back())} />}
+      />
 
       <WebView
-        // Zonder dit krijgt de WebView op iOS een vertraging van 0 mee en stopt
-        // scrollen meteen, alsof het vastklikt.
-        decelerationRate="normal"
+        // Vloeiend afremmen; een getal, want 'normal' laat Android omvallen.
+        decelerationRate={WEBVIEW_DECELERATION}
         source={{ uri: url }}
         originWhitelist={['*']}
         // Houdt `target="_blank"` en `window.open()` in deze WebView zodat
@@ -204,16 +203,6 @@ const MARK_AS_APP = `document.documentElement.setAttribute('data-vtk-app', '');t
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: COLORS.paper },
-  bar: {
-    backgroundColor: COLORS.paper,
-    paddingHorizontal: SPACING.lg,
-    paddingBottom: SPACING.md,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: SPACING.md,
-  },
-  title: { fontFamily: FONTS.bold, fontSize: 20, letterSpacing: -0.5, color: COLORS.ink, flexShrink: 1 },
   web: { flex: 1, backgroundColor: COLORS.paper },
   loading: {
     ...StyleSheet.absoluteFill,

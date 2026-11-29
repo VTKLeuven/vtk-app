@@ -1,6 +1,6 @@
 import { Check, RotateCcw, X } from 'lucide-react-native';
 import { StyleSheet, Text, View } from 'react-native';
-import { FONTS, RADIUS, SCANNER, SPACING, TICKET_COLORS } from '../../theme/tokens';
+import { FONTS, RADIUS, SCANNER, SPACING, TICKET_COLORS, TYPE } from '../../theme/tokens';
 import type { ScanHistoryItem } from '../../scanner/types';
 import { t } from '../../i18n';
 
@@ -18,6 +18,10 @@ import { t } from '../../i18n';
  * De kleur is nooit het enige signaal. Zowel de naam van het type als het
  * oordeel staan er als tekst bij, want een op de twaalf mannen ziet rood en
  * groen niet uit elkaar, en die staat even goed aan de deur als in de rij.
+ *
+ * Dit vlak is in Glas (eind november 2026) bewust de uitzondering: het houdt zijn
+ * kleuren (`SCANNER`, `TICKET_COLORS`), en het oordeel en het type staan groter
+ * dan elke tekststijl van de app, want je leest ze van drie meter.
  */
 export function ScannerFeedback({ item }: { item: ScanHistoryItem }) {
   const accepted = item.kind === 'accepted';
@@ -78,7 +82,8 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,.16)',
     marginBottom: SPACING.sm,
   },
-  headline: { fontFamily: FONTS.bold, fontSize: 24, color: SCANNER.onStatus, textAlign: 'center' },
+  // Groter dan `title1`: het oordeel lees je van drie meter.
+  headline: { fontFamily: FONTS.bold, fontSize: 24, lineHeight: 30, color: SCANNER.onStatus, textAlign: 'center' },
   type: {
     fontFamily: FONTS.bold,
     fontSize: 40,
@@ -88,7 +93,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     textTransform: 'uppercase',
   },
-  name: { fontFamily: FONTS.medium, fontSize: 16, color: 'rgba(255,255,255,.86)', textAlign: 'center' },
+  name: { ...TYPE.callout, fontFamily: FONTS.medium, color: 'rgba(255,255,255,.86)', textAlign: 'center' },
   verdict: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -99,6 +104,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     marginTop: SPACING.xs,
   },
-  verdictText: { fontFamily: FONTS.semibold, fontSize: 13, color: SCANNER.accepted },
-  pending: { fontFamily: FONTS.regular, fontSize: 12, color: 'rgba(255,255,255,.7)' },
+  verdictText: { ...TYPE.footnote, fontFamily: FONTS.semibold, color: SCANNER.accepted },
+  pending: { ...TYPE.caption, color: 'rgba(255,255,255,.7)' },
 });

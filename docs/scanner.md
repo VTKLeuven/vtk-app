@@ -22,7 +22,7 @@ Waar hij staat:
 
 | Ingang | Voor wie | Opent |
 |---|---|---|
-| het scanicoon in de kop van **Tickets** | `scanTickets` | `deur.tsx` |
+| de glazen scanknop in de balk van **Tickets** | `scanTickets` | `deur.tsx` |
 | **Meer → Tickets scannen** | `scanTickets` | `deur.tsx` |
 | een taak op **Home**, "Aan de deur: ..." | wie een `SCANNER`-toekenning heeft op een event dat binnen 24 uur begint | de scanner zelf |
 | **Meer → Code scannen** | iedereen die ingelogd is | de camera voor de uitnodiging, de fakbar en de pas |
@@ -54,11 +54,13 @@ deur.tsx  ──▶  /scan/<eventId>  (app/scan/[eventId].tsx, fullScreenModal)
   (`gestureEnabled: false`). Dicht gaat met het kruis.
 - **Het ziet eruit als de rest van de app.** Tot november 2026 was het het enige
   donkere scherm, met het palet van de webscanner; dat werd als een andere app
-  ervaren. Nu opent het met de navy `PageHead`, met papier en witte panelen
-  eronder (`SCANNER` in de tokens, gebouwd op `COLORS`). Twee vlakken blijven in
-  kleur: het camerabeeld, en de feedback na een scan, die het hele beeld vult in
-  de kleur van het oordeel of van het tickettype (`TICKET_COLORS`, uit
-  `vtk-ticket-colors.css` op de site), zodat je ze van drie meter ziet.
+  ervaren. Sinds Glas (eind november 2026) heeft het een vaste balk op papier
+  (het event, of het online is, beheren en het kruis), met witte panelen eronder
+  (`SCANNER` in de tokens, gebouwd op `COLORS`); wat je aantikt is navy. Twee
+  vlakken blijven in kleur: het camerabeeld met het gele richtkader, en de
+  feedback na een scan, die het hele beeld vult in de kleur van het oordeel of
+  van het tickettype (`TICKET_COLORS`, uit `vtk-ticket-colors.css` op de site),
+  zodat je ze van drie meter ziet.
 - **De scanner praat met de routes van de webscanner** (`/api/tickets/...`) en niet
   met `/app/v1`, net zoals afrekenen dat doet: daar zit de hele beoordeling en het
   scanlogboek. Enkel de lijst van events komt uit de app-API, want die draagt de

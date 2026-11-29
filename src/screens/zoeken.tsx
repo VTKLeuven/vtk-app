@@ -1,20 +1,19 @@
-
 import * as WebBrowser from 'expo-web-browser';
-import { ExternalLink } from 'lucide-react-native';
+import { ArrowUpRight, ChevronRight } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { baseUrl } from '../api/client';
 import { search } from '../api/endpoints';
 import { nativeRouteFor } from '../nativeRoute';
 import type { AppSearchResult } from '../api/contract';
-import { PageHead } from '../components/PageHead';
+import { GlassList } from '../components/head';
 import { SearchField } from '../components/SearchField';
-import { Empty, Loading } from '../components/ui';
+import { Empty, GroupedItem, Loading } from '../components/ui';
 import { useApp } from '../state/app';
 import { useTabRouter } from '../navigation';
+import { useLayout } from '../theme/layout';
 import { COLORS, SPACING, TYPE } from '../theme/tokens';
-import { CARD_SHADOW } from '../components/HomeSection';
 import { t } from '../i18n';
 
 /** Wachttijd voor een getikte letter een zoekopdracht wordt. */
@@ -23,14 +22,18 @@ const DEBOUNCE_MS = 350;
 /**
  * Zoeken op de site.
  *
+ * Het zoekveld staat onder de grote titel en de resultaten als een gegroepeerde
+ * lijst, zoals Zoeken in Instellingen op iOS (Glas, eind november 2026).
+ *
  * Bewust geen `useResource`: dit zoekt bij elke aanslag opnieuw en heeft dus
  * geen leescache nodig; wat er gisteren gevonden werd, wil niemand terugzien.
  * De vertraging van 350 ms bestaat om niet per letter een zoekopdracht te doen,
- * en de teller `sequence` zorgt dat een traag antwoord op "gala" nooit een
- * sneller antwoord op "galabal" overschrijft.
+ * en de vlag `current` in het effect zorgt dat een traag antwoord op "gala"
+ * nooit een sneller antwoord op "galabal" overschrijft.
  */
 export default function ZoekenScreen() {
   const router = useTabRouter();
+  const layout = useLayout();
   const { locale } = useApp();
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<AppSearchResult[]>([]);
@@ -96,59 +99,73 @@ export default function ZoekenScreen() {
   };
 
   return (
-    <>
-      <FlatList
-        data={results}
-        keyExtractor={(result) => `${result.kind}:${result.id}`}
-        style={styles.root}
-        contentContainerStyle={styles.list}
-        keyboardDismissMode="on-drag"
-        keyboardShouldPersistTaps="handled"
-        // De kop en het zoekveld staan in de lijst en schuiven mee weg.
-        ListHeaderComponent={
-          <View style={styles.headWrap}>
-            <View style={styles.overscroll} />
-            <PageHead title={t('Zoeken', 'Search')} subtitle={t("Pagina's, activiteiten en albums", 'Pages, activities and albums')} />
-
-            <SearchField
-              value={query}
-              onChange={setQuery}
-              placeholder={t('Waar zoek je naar?', 'What are you looking for?')}
-              label={t('Zoekterm', 'Search term')}
-              autoFocus
-            />
-
-            {busy && results.length === 0 ? <Loading label={t('Zoeken', 'Search')} /> : null}
-          </View>
-        }
-        renderItem={({ item }) => (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={item.title}
-            onPress={() => open(item)}
-            style={({ pressed }) => [styles.row, pressed && styles.pressed]}
-          >
-            <View style={styles.text}>
-              <Text style={styles.title}>{item.title}</Text>
-              {item.meta ? <Text style={styles.meta}>{item.meta}</Text> : null}
-              {item.snippet ? (
-                <Text style={styles.snippet} numberOfLines={2}>
-                  {item.snippet}
-                </Text>
-              ) : null}
-            </View>
-            {leavesApp(item) ? <ExternalLink color={COLORS.muted} size={16} /> : null}
-          </Pressable>
-        )}
-        ListEmptyComponent={
-          busy ? undefined : searched ? (
-            <Empty title={t('Niets gevonden', 'Nothing found')} hint={t(`Geen resultaten voor "${query.trim()}".`, `No results for "${query.trim()}".`)} />
+    <GlassList
+      title={t('Zoeken', 'Search')}
+      subtitle={t("Pagina's, activiteiten en albums", 'Pages, activities and albums')}
+      headChildren={
+        <SearchField
+          value={query}
+          onChange={setQuery}
+          placeholder={t('Waar zoek je naar?', 'What are you looking for?')}
+          label={t('Zoekterm', 'Search term')}
+          autoFocus
+          style={styles.searchField}
+        />
+      }
+      data={results}
+      keyExtractor={(result) => `${result.kind}:${result.id}`}
+      keyboardDismissMode="on-drag"
+      keyboardShouldPersistTaps="handled"
+      renderItem={({ item, index }) => (
+        <GroupedItem index={index} count={results.length}>
+          <ResultRow result={item} onPress={() => open(item)} />
+        </GroupedItem>
+      )}
+      ListEmptyComponent={
+        // Even breed als de lijst, en op een tablet in het midden.
+        <View style={[styles.empty, { width: layout.contentWidth }]}>
+          {busy ? (
+            <Loading label={t('Zoeken', 'Search')} />
+          ) : searched ? (
+            <Empty flush title={t('Niets gevonden', 'Nothing found')} hint={t(`Geen resultaten voor "${query.trim()}".`, `No results for "${query.trim()}".`)} />
           ) : (
-            <Empty title={t('Typ om te zoeken', 'Type to search')} hint={t('Vanaf twee letters gaat de zoektocht van start.', 'The search starts from two letters.')} />
-          )
-        }
-      />
-    </>
+            <Empty flush title={t('Typ om te zoeken', 'Type to search')} hint={t('Vanaf twee letters gaat de zoektocht van start.', 'The search starts from two letters.')} />
+          )}
+        </View>
+      }
+    />
+  );
+}
+
+/**
+ * Eén resultaat als rij van de gegroepeerde lijst: de titel, de context (de
+ * categorie of de datum) en de tekst rond de treffer. Rechts een chevron, of een
+ * pijl naar buiten voor wat de app verlaat, zoals `ListRow`.
+ */
+function ResultRow({ result, onPress }: { result: AppSearchResult; onPress: () => void }) {
+  const external = leavesApp(result);
+  return (
+    <Pressable
+      accessibilityRole={external ? 'link' : 'button'}
+      accessibilityLabel={external ? t(`${result.title}, opent een browser`, `${result.title}, opens a browser`) : result.title}
+      onPress={onPress}
+      style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+    >
+      <View style={styles.text}>
+        <Text style={styles.title}>{result.title}</Text>
+        {result.meta ? <Text style={styles.meta}>{result.meta}</Text> : null}
+        {result.snippet ? (
+          <Text style={styles.snippet} numberOfLines={2}>
+            {result.snippet}
+          </Text>
+        ) : null}
+      </View>
+      {external ? (
+        <ArrowUpRight color={COLORS.muted} size={18} strokeWidth={2} />
+      ) : (
+        <ChevronRight color={COLORS.muted} size={18} strokeWidth={2} />
+      )}
+    </Pressable>
   );
 }
 
@@ -200,23 +217,20 @@ function absolute(href: string): string {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: COLORS.paper },
-  list: { padding: SPACING.lg, gap: SPACING.md, paddingBottom: SPACING.xxl },
-  headWrap: { marginHorizontal: -SPACING.lg, marginTop: -SPACING.lg },
-  overscroll: { position: 'absolute', top: -1000, left: 0, right: 0, height: 1000, backgroundColor: COLORS.head },
+  searchField: { margin: 0 },
+  empty: { alignSelf: 'center' },
 
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACING.md,
-    backgroundColor: COLORS.surface,
-    borderRadius: 20,
-    padding: SPACING.lg,
-    ...CARD_SHADOW,
+    minHeight: 48,
+    paddingVertical: 11,
+    paddingHorizontal: SPACING.lg,
   },
-  pressed: { backgroundColor: COLORS.paper2 },
+  rowPressed: { backgroundColor: COLORS.wash },
   text: { flex: 1, gap: 2 },
-  title: { ...TYPE.cardTitle, color: COLORS.ink },
-  meta: { ...TYPE.small, color: COLORS.muted },
-  snippet: { ...TYPE.small, color: COLORS.body },
+  title: { ...TYPE.headline, color: COLORS.ink },
+  meta: { ...TYPE.footnote, color: COLORS.muted },
+  snippet: { ...TYPE.subhead, color: COLORS.body },
 });

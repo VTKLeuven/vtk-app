@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { Bell, CircleAlert } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { ApiError } from '../api/client';
 import type { AppLocale, AppTheokot, AppTheokotItem, AppTheokotSession } from '../api/contract';
@@ -16,17 +16,31 @@ import {
   updateTheokotOrder,
 } from '../api/endpoints';
 import { messageFor, useResource } from '../api/useResource';
+import { Columns } from '../components/Columns';
 import { DatePin } from '../components/DatePin';
-import { CARD_SHADOW } from '../components/HomeSection';
-import { YellowHead } from '../components/YellowHead';
+import { GlassSurface } from '../components/glass/GlassSurface';
+import { GlassScroll } from '../components/head';
 import { Stepper } from '../components/Stepper';
-import { Button, Card, CardList, Empty, ErrorState, Loading, SectionHeading, StaleNotice } from '../components/ui';
+import {
+  Button,
+  Card,
+  CardList,
+  Empty,
+  ErrorState,
+  ListRow,
+  Loading,
+  ROW_ICON_INSET,
+  RowIcon,
+  Section,
+  StaleNotice,
+  Toggle,
+} from '../components/ui';
 import { formatDate, formatDay, formatEuro, formatTime, formatTimeRange } from '../format';
 import { enablePush, pushIsOn } from '../push';
 import { useApp } from '../state/app';
 import { useTabRouter } from '../navigation';
+import { useLayout } from '../theme/layout';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../theme/tokens';
-import { HeadScroll } from '../components/HeadScroll';
 import { t } from '../i18n';
 
 /** Onder dit aantal zegt de voorraad iets; daarboven staat ze er niet, zoals op /theokot. */
@@ -35,9 +49,11 @@ const LOW_STOCK = 5;
 /**
  * Broodjes: bestellen, in de vorm van de bestelpagina van /theokot.
  *
- * Eén verkoopdag tegelijk, gekozen met de datumpinnen bovenaan; het broodje van
- * de week uitgelicht met zijn foto; het aanbod als lijst met een stapper; en het
- * totaal met de knop vast onderaan het scherm, zoals de site dat op een gsm doet.
+ * Eén verkoopdag tegelijk, gekozen met de datumpinnen onder de titel; het broodje
+ * van de week uitgelicht met zijn foto; het aanbod als lijst met een stapper; en
+ * het totaal met de knop in een glazen balk boven de tabbalk, zoals de site dat
+ * op een gsm onderaan doet. Op een tablet staan het broodje van de week en het
+ * aanbod naast elkaar, en zo ook je bestelling en wat er vrijkwam.
  *
  * Alle regels staan op de server (`lib/theokot-orders.ts` in vtk-website-new): de
  * ban, het bestelvenster, hoeveel er per bestelling mag en wat er nog is. Dit
@@ -55,73 +71,69 @@ export default function BroodjesScreen() {
   const { locale, viewer, gate, refresh: refreshApp } = useApp();
   const resource = useResource('theokot', () => fetchTheokot(locale), locale);
 
-  // De gele kop van de andere schermen; `extra` komt onderaan in het geel (de
-  // verkoopdagen, en je bestelling als je er al een hebt).
-  const head = (extra?: React.ReactNode) => (
-    <YellowHead title={t('Broodjes', 'Sandwiches')} subtitle={t('Bestellen en afhalen in het Theokot', 'Order and pick up at the Theokot')} back>
-      {extra}
-    </YellowHead>
-  );
+  const title = t('Broodjes', 'Sandwiches');
+  const subtitle = t('Bestellen en afhalen in het Theokot', 'Order and pick up at the Theokot');
 
   if (!viewer) {
     return (
-      <>
-        <HeadScroll head={head()} contentContainerStyle={styles.content} style={styles.root}>
-          <Card>
-            <Text style={styles.title}>{t('Log eerst in', 'Log in first')}</Text>
-            <Text style={styles.body}>
-              {t('Een bestelling hangt aan jouw naam, dus die kan enkel met een account. Hetzelfde account als op vtk.be.', 'An order is linked to your name, so it needs an account. The same account as on vtk.be.')}
-            </Text>
-            <Button label={t('Inloggen', 'Log in')} onPress={() => router.push('/inloggen')} />
-          </Card>
-        </HeadScroll>
-      </>
+      <GlassScroll title={title} subtitle={subtitle} contentContainerStyle={styles.content}>
+        <Card>
+          <Text style={styles.title}>{t('Log eerst in', 'Log in first')}</Text>
+          <Text style={styles.body}>
+            {t('Een bestelling hangt aan jouw naam, dus die kan enkel met een account. Hetzelfde account als op vtk.be.', 'An order is linked to your name, so it needs an account. The same account as on vtk.be.')}
+          </Text>
+          <Button label={t('Inloggen', 'Log in')} onPress={() => router.push('/inloggen')} />
+        </Card>
+      </GlassScroll>
     );
   }
 
   if (gate) {
     return (
-      <>
-        <HeadScroll head={head()} contentContainerStyle={styles.content} style={styles.root}>
-          <Card featured>
-            <Text style={styles.title}>
-              {gate === 'onboarding' ? t('Werk eerst je profiel af', 'Complete your profile first') : t('Bevestig eerst je studie', 'Confirm your studies first')}
-            </Text>
-            <Text style={styles.body}>
-              {t('Zolang dit openstaat kan je niet bestellen. Het duurt een minuut.', 'As long as this is open you cannot order. It takes a minute.')}
-            </Text>
-            <Button
-              label={t('Nu doen', 'Do it now')}
-              onPress={() => router.push({ pathname: '/poort', params: { gate } })}
-            />
-          </Card>
-        </HeadScroll>
-      </>
+      <GlassScroll title={title} subtitle={subtitle} contentContainerStyle={styles.content}>
+        <Card featured>
+          <Text style={styles.title}>
+            {gate === 'onboarding' ? t('Werk eerst je profiel af', 'Complete your profile first') : t('Bevestig eerst je studie', 'Confirm your studies first')}
+          </Text>
+          <Text style={styles.body}>
+            {t('Zolang dit openstaat kan je niet bestellen. Het duurt een minuut.', 'As long as this is open you cannot order. It takes a minute.')}
+          </Text>
+          <Button
+            label={t('Nu doen', 'Do it now')}
+            onPress={() => router.push({ pathname: '/poort', params: { gate } })}
+          />
+        </Card>
+      </GlassScroll>
     );
   }
 
-  if (resource.loading) return <Loading label={t('Aanbod ophalen', 'Loading the menu')} />;
+  // Laden en fouten in het scherm zelf, zodat de terugknop er al staat.
   if (!resource.data) {
     return (
-      <ErrorState message={messageFor(resource.error)} onRetry={() => void resource.refresh()} />
+      <GlassScroll title={title} subtitle={subtitle} contentContainerStyle={styles.content}>
+        {resource.loading ? (
+          <Loading label={t('Aanbod ophalen', 'Loading the menu')} />
+        ) : (
+          <ErrorState message={messageFor(resource.error)} onRetry={() => void resource.refresh()} />
+        )}
+      </GlassScroll>
     );
   }
 
   return (
-    <View style={styles.root}>
-      <Ordering
-        head={head}
-        data={resource.data}
-        stale={resource.stale}
-        refreshing={resource.refreshing}
-        onRefresh={() => void resource.refresh()}
-        locale={locale}
-        onChanged={() => {
-          void resource.reload();
-          void refreshApp();
-        }}
-      />
-    </View>
+    <Ordering
+      title={title}
+      subtitle={subtitle}
+      data={resource.data}
+      stale={resource.stale}
+      refreshing={resource.refreshing}
+      onRefresh={() => void resource.refresh()}
+      locale={locale}
+      onChanged={() => {
+        void resource.reload();
+        void refreshApp();
+      }}
+    />
   );
 }
 
@@ -130,7 +142,8 @@ export default function BroodjesScreen() {
  * Standaard de eerste dag waarop je nog kan bestellen of al iets hebt staan.
  */
 function Ordering({
-  head,
+  title,
+  subtitle,
   data,
   stale,
   refreshing,
@@ -138,8 +151,8 @@ function Ordering({
   locale,
   onChanged,
 }: {
-  /** De gele kop; scrolt mee met de rest. */
-  head: (extra?: React.ReactNode) => React.ReactNode;
+  title: string;
+  subtitle: string;
   data: AppTheokot;
   stale: boolean;
   refreshing: boolean;
@@ -147,21 +160,22 @@ function Ordering({
   locale: AppLocale;
   onChanged: () => void;
 }) {
+  const layout = useLayout();
   const { sessions, ban, message, maxItemsPerOrder, maxWeeklySpecialPerOrder } = data;
   const [picked, setPicked] = useState<string | null>(null);
   const fallback =
     sessions.find((session) => session.canOrder || session.order || session.canTakeOver) ?? sessions[0];
   const session = sessions.find((item) => item.id === picked) ?? fallback;
 
-  // Wat bovenaan op het papier staat, onder de kop: oude gegevens, een schorsing,
-  // een bericht van de Theokot-ploeg.
+  // Wat bovenaan de inhoud staat: oude gegevens, een schorsing, een bericht van
+  // de Theokot-ploeg.
   const notices = (
     <>
       {stale ? <StaleNotice onRetry={onRefresh} /> : null}
 
       {ban ? (
         <Card featured>
-          <View style={styles.rowIcon}>
+          <View style={styles.titleRow}>
             <CircleAlert color={COLORS.ink} size={18} />
             <Text style={styles.title}>{t('Tijdelijk geschorst', 'Temporarily suspended')}</Text>
           </View>
@@ -183,14 +197,15 @@ function Ordering({
     </>
   );
 
-  // De verkoopdagen als datumpinnen in het geel (voorstel 1, november 2026).
+  // De verkoopdagen als datumpinnen onder de titel (voorstel 1, november 2026),
+  // tot tegen de rand van het scherm. Wit wat je kan kiezen, navy wat gekozen is.
   const pins =
     sessions.length > 1 ? (
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
-        style={styles.daysScroll}
-        contentContainerStyle={styles.days}
+        style={[styles.daysScroll, { marginHorizontal: -layout.gutter }]}
+        contentContainerStyle={[styles.days, { paddingHorizontal: layout.gutter }]}
       >
         {sessions.map((item) => {
           const active = item.id === session?.id;
@@ -201,9 +216,12 @@ function Ordering({
               accessibilityState={{ selected: active }}
               accessibilityLabel={item.order ? t(`${formatDay(item.date, locale)}, besteld`, `${formatDay(item.date, locale)}, ordered`) : formatDay(item.date, locale)}
               onPress={() => setPicked(item.id)}
+              style={({ pressed }) => pressed && styles.pressed}
             >
               <DatePin iso={item.date} locale={locale} tone={active ? 'ink' : 'plain'} month={false} />
-              {item.order ? <View style={styles.dayDot} /> : null}
+              {/* Een stipje onder de dag waarop je al iets besteld hebt; even
+                  hoog gehouden op de andere dagen, zodat de rij niet verspringt. */}
+              <View collapsable={false} style={[styles.dayDot, item.order && styles.dayDotOn]} />
             </Pressable>
           );
         })}
@@ -212,35 +230,30 @@ function Ordering({
 
   if (!session) {
     return (
-      <ScrollView
-        contentContainerStyle={styles.scroll}
-        style={styles.root}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+      <GlassScroll
+        title={title}
+        subtitle={subtitle}
+        headChildren={pins}
+        refreshing={refreshing}
+        onRefresh={onRefresh}
+        contentContainerStyle={styles.content}
       >
-        <View style={styles.overscroll} />
-        {head(pins)}
-        <View style={styles.content}>
-          {notices}
-          <Empty
-            title={t('Geen verkoopdagen open', 'No sales days open')}
-            hint={t('Er staat nu niets klaar om te bestellen. Het Theokot zet de dagen meestal een paar dagen op voorhand open.', 'There is nothing to order right now. The Theokot usually opens the days a few days in advance.')}
-          />
-        </View>
-      </ScrollView>
+        {notices}
+        <Empty
+          flush
+          title={t('Geen verkoopdagen open', 'No sales days open')}
+          hint={t('Er staat nu niets klaar om te bestellen. Het Theokot zet de dagen meestal een paar dagen op voorhand open.', 'There is nothing to order right now. The Theokot usually opens the days a few days in advance.')}
+        />
+      </GlassScroll>
     );
   }
 
   return (
     <SessionView
       session={session}
-      head={(extra) =>
-        head(
-          <>
-            {pins}
-            {extra}
-          </>,
-        )
-      }
+      title={title}
+      subtitle={subtitle}
+      pins={pins}
       notices={notices}
       refreshing={refreshing}
       onRefresh={onRefresh}
@@ -271,7 +284,7 @@ function OrderLines({
       ))}
       <View style={styles.orderTotal}>
         <Text style={styles.title}>{label}</Text>
-        <Text style={styles.title}>{formatEuro(order.totalCents)}</Text>
+        <Text style={[styles.title, styles.tabular]}>{formatEuro(order.totalCents)}</Text>
       </View>
     </View>
   );
@@ -279,12 +292,14 @@ function OrderLines({
 
 /**
  * Eén verkoopdag: je reservatie, het aanbod en de balk onderaan. Een eigen
- * component met een `key` per dag, zodat wat je op de ene dag aantikte niet
- * meeschuift naar de volgende.
+ * component per dag, zodat wat je op de ene dag aantikte niet meeschuift naar de
+ * volgende.
  */
 function SessionView({
   session,
-  head,
+  title,
+  subtitle,
+  pins,
   notices,
   refreshing,
   onRefresh,
@@ -295,8 +310,10 @@ function SessionView({
   onChanged,
 }: {
   session: AppTheokotSession;
-  /** De gele kop met de verkoopdagen; `extra` is je bestelling, onder de dagen. */
-  head: (extra?: React.ReactNode) => React.ReactNode;
+  title: string;
+  subtitle: string;
+  /** De verkoopdagen, onder de titel. */
+  pins: React.ReactNode;
   notices: React.ReactNode;
   refreshing: boolean;
   onRefresh: () => void;
@@ -472,13 +489,18 @@ function SessionView({
   };
 
   const stock = (available: number) =>
-    available === 0 ? 'uitverkocht' : available <= LOW_STOCK ? `nog ${available}` : null;
+    available === 0
+      ? t('uitverkocht', 'sold out')
+      : available <= LOW_STOCK
+        ? t(`nog ${available}`, `${available} left`)
+        : null;
 
-  // Wie al besteld heeft, ziet zijn bestelling meteen in het geel onder de dagen
-  // (voorstel 3, november 2026), met aanpassen, annuleren of vrijgeven erbij.
+  // Wie al besteld heeft, ziet zijn bestelling bovenaan de inhoud (voorstel 3,
+  // november 2026; tot Glas in het geel onder de dagen), met aanpassen,
+  // annuleren of vrijgeven erbij.
   const yours =
     order && !editing ? (
-      <View style={styles.yours}>
+      <Card>
         <Text style={styles.kicker}>
           {t(`Jouw bestelling voor ${weekdayOf(session.date, locale)}`, `Your order for ${weekdayOf(session.date, locale)}`)}
         </Text>
@@ -529,70 +551,114 @@ function SessionView({
             )}
           </Text>
         )}
-      </View>
+      </Card>
     ) : null;
 
-  return (
-    <View style={styles.root}>
-      <ScrollView
-        style={styles.root}
-        contentContainerStyle={styles.scroll}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
-      >
-        <View style={styles.overscroll} />
-        {head(yours)}
-        <View style={styles.content}>
-          {notices}
-
-          {/* Nog niets te bestellen: aftellen tot het opent (voorstel E, eind
-              november 2026), in plaats van één regel op een leeg scherm. */}
-          {session.window === 'UPCOMING' && !order && offered.length === 0 ? (
-            <Countdown session={session} locale={locale} onOpened={onRefresh} />
+  // Het totaal en de knop, in een glazen balk die boven de tabbalk zweeft, zoals
+  // de site ze op een gsm vast onderaan zet. Bestellen is de ene gele knop.
+  const bar = ordering ? (
+    <GlassSurface style={styles.bar}>
+      <View style={styles.flex}>
+        <Text style={styles.barTotal}>
+          {totals.items === 0
+            ? t('Kies je broodjes', 'Choose your sandwiches')
+            : `${totals.items} ${totals.items === 1 ? t('broodje', 'sandwich') : t('broodjes', 'sandwiches')}, ${formatEuro(totals.cents)}`}
+        </Text>
+        <Text style={styles.hint}>
+          {editing ? (
+            <Text
+              style={styles.link}
+              onPress={() => {
+                setEditing(false);
+                setQuantities({});
+              }}
+            >
+              {t('Niet aanpassen', 'Do not edit')}
+            </Text>
           ) : (
-          <Text style={styles.when}>
-            {session.window === 'UPCOMING' ? (
-              <>{t('Bestellen opent', 'Ordering opens')} <Text style={styles.strong}>{formatDay(session.orderOpenAt, locale)}</Text>, </>
-            ) : session.window === 'OPEN' ? (
-              <>{t('Bestellen tot', 'Order until')} <Text style={styles.strong}>{formatDay(session.orderCloseAt, locale)} {formatTime(session.orderCloseAt, locale)}</Text>, </>
-            ) : (
-              <>{t('Bestellen is gesloten, ', 'Ordering is closed, ')}</>
-            )}
-            {t('afhalen', 'pickup')} <Text style={styles.strong}>{formatTimeRange(session.pickupStart, session.pickupEnd, locale)}</Text>.
-          </Text>
+            t(`Tot ${maxItems} per dag`, `Up to ${maxItems} per day`)
           )}
+        </Text>
+      </View>
+      <View style={styles.barButton}>
+        <Button
+          label={editing ? t('Bewaren', 'Save') : t('Bestellen', 'Order')}
+          variant="prominent"
+          busy={busy}
+          disabled={banned || totals.items === 0}
+          onPress={() => void submit()}
+        />
+      </View>
+    </GlassSurface>
+  ) : null;
+
+  return (
+    <GlassScroll
+      title={title}
+      subtitle={subtitle}
+      headChildren={pins}
+      refreshing={refreshing}
+      onRefresh={onRefresh}
+      contentContainerStyle={styles.content}
+      floating={bar}
+    >
+      {notices}
+
+      {/* Nog niets te bestellen: aftellen tot het opent (voorstel E, eind
+          november 2026), in plaats van één regel op een leeg scherm. */}
+      {session.window === 'UPCOMING' && !order && offered.length === 0 ? (
+        <Countdown session={session} locale={locale} onOpened={onRefresh} />
+      ) : (
+        <Text style={styles.when}>
+          {session.window === 'UPCOMING' ? (
+            <>{t('Bestellen opent', 'Ordering opens')} <Text style={styles.strong}>{formatDay(session.orderOpenAt, locale)}</Text>, </>
+          ) : session.window === 'OPEN' ? (
+            <>{t('Bestellen tot', 'Order until')} <Text style={styles.strong}>{formatDay(session.orderCloseAt, locale)} {formatTime(session.orderCloseAt, locale)}</Text>, </>
+          ) : (
+            <>{t('Bestellen is gesloten, ', 'Ordering is closed, ')}</>
+          )}
+          {t('afhalen', 'pickup')} <Text style={styles.strong}>{formatTimeRange(session.pickupStart, session.pickupEnd, locale)}</Text>.
+        </Text>
+      )}
+
+      {/* Op een tablet naast elkaar: het broodje van de week en het aanbod, of je
+          bestelling en wat er vrijkwam. Op een telefoon onder elkaar, in die
+          volgorde. */}
+      {yours || ordering || (offered.length > 0 && !banned) ? (
+        <Columns max={2}>
+          {yours}
+
+          {ordering && special ? (
+            <View style={styles.special}>
+              {special.imageUrl ? (
+                <Image cachePolicy="memory-disk" source={{ uri: special.imageUrl }} style={styles.specialPhoto} contentFit="cover" />
+              ) : null}
+              <View style={styles.specialBody}>
+                <Text style={styles.tag}>{t('BROODJE VAN DE WEEK', 'SANDWICH OF THE WEEK')}</Text>
+                <Text style={styles.specialName}>{special.name}</Text>
+                {special.ingredients ? <Text style={styles.hint}>{special.ingredients}</Text> : null}
+                <View style={styles.specialLine}>
+                  <Text style={styles.price}>
+                    {formatEuro(special.priceCents)}
+                    {stock(limitFor(special).available) ? (
+                      <Text style={styles.low}>   {stock(limitFor(special).available)}</Text>
+                    ) : null}
+                  </Text>
+                  <Stepper
+                    value={limitFor(special).quantity}
+                    max={limitFor(special).max}
+                    label={special.name}
+                    disabled={banned || limitFor(special).available === 0}
+                    onChange={(next) => setQuantity(special.id, next)}
+                  />
+                </View>
+              </View>
+            </View>
+          ) : null}
 
           {ordering ? (
-            <>
-              {special ? (
-                <View style={styles.special}>
-                  {special.imageUrl ? (
-                    <Image cachePolicy="memory-disk" source={{ uri: special.imageUrl }} style={styles.specialPhoto} contentFit="cover" />
-                  ) : null}
-                  <View style={styles.specialBody}>
-                    <Text style={styles.tag}>{t('BROODJE VAN DE WEEK', 'SANDWICH OF THE WEEK')}</Text>
-                    <Text style={styles.specialName}>{special.name}</Text>
-                    {special.ingredients ? <Text style={styles.hint}>{special.ingredients}</Text> : null}
-                    <View style={styles.specialLine}>
-                      <Text style={styles.price}>
-                        {formatEuro(special.priceCents)}
-                        {stock(limitFor(special).available) ? (
-                          <Text style={styles.low}>   {stock(limitFor(special).available)}</Text>
-                        ) : null}
-                      </Text>
-                      <Stepper
-                        value={limitFor(special).quantity}
-                        max={limitFor(special).max}
-                        label={special.name}
-                        disabled={banned || limitFor(special).available === 0}
-                        onChange={(next) => setQuantity(special.id, next)}
-                      />
-                    </View>
-                  </View>
-                </View>
-              ) : null}
-
-              <SectionHeading>{t('Het aanbod', 'The menu')}</SectionHeading>
-              <CardList style={styles.flat}>
+            <Section title={t('Het aanbod', 'The menu')}>
+              <CardList>
                 {regular.map((item) => {
                   const { quantity, available, max } = limitFor(item);
                   return (
@@ -625,19 +691,18 @@ function SessionView({
                   );
                 })}
               </CardList>
-            </>
+            </Section>
           ) : null}
 
           {offered.length > 0 && !banned ? (
-            <View style={styles.takeover}>
-              <SectionHeading>{t('Vrijgekomen broodjes', 'Released sandwiches')}</SectionHeading>
-              <Text style={styles.hint}>
+            <Section title={t('Vrijgekomen broodjes', 'Released sandwiches')}>
+              <Text style={[styles.hint, styles.loose]}>
                 {t(
                   `Na de deadline geannuleerd en al gemaakt. Neem je een broodje over, dan haal je het af en betaal je aan de balie, tot ${pickupEnd}.`,
                   `Cancelled after the deadline and already made. If you take over a sandwich, you pick it up and pay at the desk, until ${pickupEnd}.`,
                 )}
               </Text>
-              <CardList style={styles.flat}>
+              <CardList>
                 {offered.map((item) => {
                   const full =
                     ownCount + 1 > maxItems || (item.isWeeklySpecial && ownWeekly + 1 > maxWeeklySpecial);
@@ -646,13 +711,16 @@ function SessionView({
                       <View style={styles.flex}>
                         <Text style={styles.itemName}>{item.name}</Text>
                         <Text style={styles.itemMeta}>
-                          {formatEuro(item.priceCents)}   {item.released} vrij
+                          {formatEuro(item.priceCents)}   {t(`${item.released} vrij`, `${item.released} available`)}
                         </Text>
                       </View>
                       <Pressable
                         accessibilityRole="button"
+                        accessibilityLabel={t(`${item.name} overnemen`, `Take over ${item.name}`)}
+                        accessibilityState={{ disabled: busy || full }}
                         disabled={busy || full}
                         onPress={() => takeOver(item)}
+                        hitSlop={4}
                         style={({ pressed }) => [styles.smallButton, (busy || full) && styles.disabled, pressed && styles.pressed]}
                       >
                         <Text style={styles.smallButtonLabel}>{t('Overnemen', 'Take over')}</Text>
@@ -661,44 +729,15 @@ function SessionView({
                   );
                 })}
               </CardList>
-            </View>
+            </Section>
           ) : null}
-
-          {!ordering && !order && offered.length === 0 && session.window !== 'UPCOMING' ? (
-            <Text style={styles.hint}>{t('Bestellen is gesloten voor deze dag.', 'Ordering is closed for this day.')}</Text>
-          ) : null}
-        </View>
-      </ScrollView>
-
-      {ordering ? (
-        <View style={styles.bar}>
-          <View style={styles.flex}>
-            <Text style={styles.barTotal}>
-              {totals.items === 0
-                ? t('Kies je broodjes', 'Choose your sandwiches')
-                : `${totals.items} ${totals.items === 1 ? t('broodje', 'sandwich') : t('broodjes', 'sandwiches')}, ${formatEuro(totals.cents)}`}
-            </Text>
-            <Text style={styles.hint}>
-              {editing ? (
-                <Text style={styles.link} onPress={() => { setEditing(false); setQuantities({}); }}>
-                  {t('Niet aanpassen', 'Do not edit')}
-                </Text>
-              ) : (
-                t(`Tot ${maxItems} per dag`, `Up to ${maxItems} per day`)
-              )}
-            </Text>
-          </View>
-          <View style={styles.barButton}>
-            <Button
-              label={editing ? t('Bewaren', 'Save') : t('Bestellen', 'Order')}
-              busy={busy}
-              disabled={banned || totals.items === 0}
-              onPress={() => void submit()}
-            />
-          </View>
-        </View>
+        </Columns>
       ) : null}
-    </View>
+
+      {!ordering && !order && offered.length === 0 && session.window !== 'UPCOMING' ? (
+        <Text style={[styles.hint, styles.loose]}>{t('Bestellen is gesloten voor deze dag.', 'Ordering is closed for this day.')}</Text>
+      ) : null}
+    </GlassScroll>
   );
 }
 
@@ -848,24 +887,23 @@ function OpenAlert() {
     }
   };
 
+  // Een rij zoals onder Meldingen: het icoon op een navy waas, de schakelaar rechts.
   return (
-    <View style={styles.alertRow}>
-      <View style={styles.alertIcon}>
-        <Bell size={18} color={COLORS.onYellow} />
-      </View>
-      <View style={styles.flex}>
-        <Text style={styles.stepTitle}>{t('Meld het als het opent', 'Notify me when it opens')}</Text>
-        <Text style={styles.hint}>{t('Eén bericht wanneer je kan bestellen', 'One notification when you can order')}</Text>
-      </View>
-      <Switch
-        value={on}
-        disabled={busy}
-        onValueChange={(next) => void toggle(next)}
-        trackColor={{ true: COLORS.yellow, false: COLORS.line2 }}
-        thumbColor={COLORS.plate}
-        accessibilityLabel={t('Melding wanneer het bestellen opent', 'Notification when ordering opens')}
+    <CardList inset={0} separatorInset={ROW_ICON_INSET}>
+      <ListRow
+        leading={<RowIcon icon={Bell} />}
+        title={t('Meld het als het opent', 'Notify me when it opens')}
+        subtitle={t('Eén bericht wanneer je kan bestellen', 'One notification when you can order')}
+        accessory={
+          <Toggle
+            value={on}
+            disabled={busy}
+            onValueChange={(next) => void toggle(next)}
+            accessibilityLabel={t('Melding wanneer het bestellen opent', 'Notification when ordering opens')}
+          />
+        }
       />
-    </View>
+    </CardList>
   );
 }
 
@@ -916,68 +954,55 @@ function orderErrorText(error: unknown): string {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: COLORS.paper },
-  scroll: { paddingBottom: SPACING.xxl },
-  // Wat boven de kop verschijnt als je op iOS omlaag trekt: geel, zoals de kop.
-  overscroll: {
-    position: 'absolute',
-    top: -1000,
-    left: 0,
-    right: 0,
-    height: 1000,
-    backgroundColor: COLORS.head,
-  },
-  content: { paddingHorizontal: SPACING.xl - 4, paddingTop: SPACING.lg, gap: SPACING.md, paddingBottom: SPACING.xxl },
+  content: { paddingTop: SPACING.sm, gap: SPACING.xl },
   flex: { flex: 1 },
-  title: { ...TYPE.cardTitle, color: COLORS.ink },
-  body: { ...TYPE.body, color: COLORS.body },
-  hint: { ...TYPE.small, color: COLORS.muted },
+  title: { ...TYPE.headline, color: COLORS.ink },
+  body: { ...TYPE.bodyText, color: COLORS.body },
+  hint: { ...TYPE.footnote, color: COLORS.muted },
+  // Losse tekst tussen de cellen, op de lijn van de tekst erin.
+  loose: { paddingHorizontal: SPACING.lg },
   strong: { fontFamily: FONTS.semibold, color: COLORS.ink },
+  tabular: { fontVariant: ['tabular-nums'] },
   kicker: {
+    ...TYPE.footnote,
     fontFamily: FONTS.semibold,
-    fontSize: 11.5,
-    letterSpacing: 0.7,
+    letterSpacing: 0.4,
     textTransform: 'uppercase',
     color: COLORS.muted,
   },
-  rowIcon: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
   link: { color: COLORS.strong, textDecorationLine: 'underline' },
+  pressed: { opacity: 0.7 },
+  disabled: { opacity: 0.45 },
 
-  // De dagen lopen tot tegen de rand van het scherm, met lucht boven en onder:
-  // anders knipte de rand van de scrollstrook de schaduw van de vakjes af, en dat
-  // las als een grijze band met een harde lijn erachter.
-  daysScroll: { flexGrow: 0, marginHorizontal: -(SPACING.xl - 4), marginVertical: -SPACING.md },
-  days: { gap: SPACING.sm, paddingHorizontal: SPACING.xl - 4, paddingVertical: SPACING.md },
-  // Een stipje onder de dag waarop je al iets besteld hebt.
+  // De dagen lopen tot tegen de rand van het scherm.
+  daysScroll: { flexGrow: 0 },
+  days: { gap: SPACING.sm },
+  // Een stipje onder de dag waarop je al iets besteld hebt. Doorzichtig als basis:
+  // een rond vlak dat pas later een kleur krijgt, tekent Android vierkant.
   dayDot: {
     alignSelf: 'center',
     width: 5,
     height: 5,
     borderRadius: 3,
-    backgroundColor: COLORS.strong,
     marginTop: 4,
+    backgroundColor: 'transparent',
   },
-  when: { ...TYPE.small, fontSize: 14, lineHeight: 20, color: COLORS.body },
+  dayDotOn: { backgroundColor: COLORS.strong },
+  when: { ...TYPE.subhead, color: COLORS.body, paddingHorizontal: SPACING.lg },
+
   countdown: {
     gap: SPACING.lg,
     padding: SPACING.lg + 4,
-    borderRadius: 20,
+    borderRadius: RADIUS.card,
     backgroundColor: COLORS.surface,
-    ...CARD_SHADOW,
   },
   countdownTop: { gap: 4 },
-  countdownLabel: { ...TYPE.small, fontFamily: FONTS.semibold, color: COLORS.muted },
+  countdownLabel: { ...TYPE.footnote, fontFamily: FONTS.semibold, color: COLORS.muted },
   countdownRow: { flexDirection: 'row', alignItems: 'baseline', gap: SPACING.md, flexWrap: 'wrap' },
   countdownPart: { flexDirection: 'row', alignItems: 'baseline', gap: 6 },
-  countdownValue: {
-    fontFamily: FONTS.bold,
-    fontSize: 44,
-    lineHeight: 50,
-    letterSpacing: -1.6,
-    color: COLORS.strong,
-    fontVariant: ['tabular-nums'],
-  },
-  countdownUnit: { fontFamily: FONTS.semibold, fontSize: 16, color: COLORS.body },
+  countdownValue: { ...TYPE.largeTitle, color: COLORS.strong, fontVariant: ['tabular-nums'] },
+  countdownUnit: { ...TYPE.callout, fontFamily: FONTS.semibold, color: COLORS.body },
   step: { flexDirection: 'row', gap: SPACING.md },
   stepRail: { width: 14, alignItems: 'center' },
   stepDot: {
@@ -988,88 +1013,56 @@ const styles = StyleSheet.create({
     borderColor: COLORS.line2,
     backgroundColor: COLORS.surface,
   },
-  // Het eerstvolgende moment: geel met een navy rand.
-  stepDotFirst: { borderWidth: 3, borderColor: COLORS.strong, backgroundColor: COLORS.yellow },
+  // Het eerstvolgende moment: een volle navy stip.
+  stepDotFirst: { borderColor: COLORS.strong, backgroundColor: COLORS.strong },
   stepLine: { flex: 1, width: 2, backgroundColor: COLORS.line2 },
   stepText: { flex: 1, gap: 1, marginTop: -2 },
   stepTextGap: { paddingBottom: SPACING.md },
-  stepTitle: { fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.ink },
-  alertRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.md,
-    paddingVertical: 14,
-    paddingHorizontal: SPACING.lg,
-    borderRadius: 20,
-    backgroundColor: COLORS.surface,
-    ...CARD_SHADOW,
-  },
-  alertIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: RADIUS.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: COLORS.yellow,
-  },
+  stepTitle: { ...TYPE.subhead, fontFamily: FONTS.semibold, color: COLORS.ink },
 
-  // Op Broodjes is alles één vlak: kaarten met een dun randje en zonder schaduw,
-  // want de schaduwen kleurden de grond rond de dagen en de kaarten grijzer.
-  flat: { shadowOpacity: 0, elevation: 0, borderWidth: 1, borderColor: COLORS.line2 },
-  // Je bestelling, als witte kaart in het geel.
-  yours: {
-    backgroundColor: COLORS.surface,
-    borderRadius: 20,
-    padding: SPACING.lg,
-    gap: SPACING.sm,
-    ...CARD_SHADOW,
-  },
   buttons: { flexDirection: 'row', gap: SPACING.sm },
   lines: { gap: SPACING.xs },
   orderLine: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
-  orderQty: { ...TYPE.body, color: COLORS.muted, minWidth: 24, fontVariant: ['tabular-nums'] },
-  orderName: { ...TYPE.body, color: COLORS.ink, flex: 1 },
-  orderPrice: { ...TYPE.body, color: COLORS.body, fontVariant: ['tabular-nums'] },
+  orderQty: { ...TYPE.bodyText, color: COLORS.muted, minWidth: 28, fontVariant: ['tabular-nums'] },
+  orderName: { ...TYPE.bodyText, color: COLORS.ink, flex: 1 },
+  orderPrice: { ...TYPE.bodyText, color: COLORS.body, fontVariant: ['tabular-nums'] },
   orderTotal: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    borderTopWidth: 1,
-    borderTopColor: COLORS.line,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: COLORS.line2,
     paddingTop: SPACING.sm,
     marginTop: SPACING.xs,
   },
 
-  // Het broodje van de week: een witte kaart met een geel label.
+  // Het broodje van de week: een witte kaart met zijn foto en een label op een navy waas.
   special: {
     backgroundColor: COLORS.surface,
-    borderRadius: 22,
-    borderWidth: 1,
-    borderColor: COLORS.line2,
+    borderRadius: RADIUS.card,
+    overflow: 'hidden',
   },
   specialPhoto: {
     width: '100%',
     aspectRatio: 2.6,
     backgroundColor: COLORS.paper2,
-    borderTopLeftRadius: 22,
-    borderTopRightRadius: 22,
   },
   specialBody: { padding: SPACING.lg, gap: 6 },
   tag: {
+    ...TYPE.caption2,
     alignSelf: 'flex-start',
     fontFamily: FONTS.bold,
-    fontSize: 11,
-    letterSpacing: 1.2,
-    color: COLORS.onYellow,
-    backgroundColor: COLORS.yellow,
+    letterSpacing: 0.8,
+    color: COLORS.strong,
+    backgroundColor: COLORS.wash,
     borderRadius: RADIUS.pill,
     overflow: 'hidden',
     paddingHorizontal: 9,
     paddingVertical: 4,
   },
-  specialName: { fontFamily: FONTS.bold, fontSize: 21, lineHeight: 26, letterSpacing: -0.5, color: COLORS.ink },
-  specialLine: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 4 },
-  price: { fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.ink, fontVariant: ['tabular-nums'] },
-  low: { fontFamily: FONTS.regular, fontSize: 13, color: COLORS.muted },
+  specialName: { ...TYPE.title2, color: COLORS.ink },
+  specialLine: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.md, marginTop: 4 },
+  price: { ...TYPE.subhead, flexShrink: 1, fontFamily: FONTS.semibold, color: COLORS.ink, fontVariant: ['tabular-nums'] },
+  low: { ...TYPE.footnote, color: COLORS.muted },
 
   item: {
     flexDirection: 'row',
@@ -1078,41 +1071,29 @@ const styles = StyleSheet.create({
     paddingVertical: SPACING.md,
   },
   thumb: { width: 44, height: 44, borderRadius: RADIUS.sm, backgroundColor: COLORS.paper2 },
-  itemName: { fontFamily: FONTS.semibold, fontSize: 15, lineHeight: 20, color: COLORS.ink },
-  itemMeta: { ...TYPE.small, color: COLORS.body, fontVariant: ['tabular-nums'] },
+  itemName: { ...TYPE.headline, color: COLORS.ink },
+  itemMeta: { ...TYPE.subhead, color: COLORS.body, fontVariant: ['tabular-nums'] },
 
-  takeover: { gap: SPACING.sm, marginTop: SPACING.sm },
+  // Overnemen: een navy knopje in de rij.
   smallButton: {
-    backgroundColor: COLORS.ink,
+    backgroundColor: COLORS.selected,
     borderRadius: RADIUS.pill,
     paddingHorizontal: 16,
-    minHeight: 40,
+    minHeight: 36,
     justifyContent: 'center',
   },
-  smallButtonLabel: { fontFamily: FONTS.semibold, fontSize: 13, color: COLORS.paper },
-  disabled: { opacity: 0.45 },
-  pressed: { opacity: 0.8 },
+  smallButtonLabel: { ...TYPE.subhead, fontFamily: FONTS.semibold, color: COLORS.onSelected },
 
-
-  // Het totaal en de knop, vast onderaan zoals op /theokot op een gsm.
-  // Zwevend boven de tabbalk, als een kaart.
+  // Het totaal en de knop, in een glazen balk boven de tabbalk.
   bar: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACING.md,
-    marginHorizontal: SPACING.md,
-    marginBottom: SPACING.sm,
-    paddingLeft: SPACING.lg,
-    paddingRight: SPACING.md,
-    paddingVertical: SPACING.md,
-    borderRadius: 22,
-    backgroundColor: COLORS.surface,
-    shadowColor: COLORS.navy,
-    shadowOpacity: 0.18,
-    shadowRadius: 18,
-    shadowOffset: { width: 0, height: 10 },
-    elevation: 6,
+    paddingLeft: SPACING.lg + 2,
+    paddingRight: SPACING.sm,
+    paddingVertical: SPACING.sm,
+    borderRadius: 32,
   },
-  barTotal: { fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.ink, fontVariant: ['tabular-nums'] },
+  barTotal: { ...TYPE.headline, color: COLORS.ink, fontVariant: ['tabular-nums'] },
   barButton: { minWidth: 132 },
 });

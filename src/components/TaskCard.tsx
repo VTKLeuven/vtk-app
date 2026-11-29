@@ -5,7 +5,6 @@ import {
   ExternalLink,
   MessageSquareText,
   Music,
-  Sandwich,
   ScanLine,
   TicketCheck,
   TriangleAlert,
@@ -17,7 +16,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { AppTodayTask } from '../api/contract';
 import { useTabRouter } from '../navigation';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../theme/tokens';
-import { CARD_SHADOW } from './HomeSection';
+import { Broodje } from './icons/Broodje';
 import { t } from '../i18n';
 
 /**
@@ -28,17 +27,17 @@ import { t } from '../i18n';
  * opzet: zou de app zelf beslissen wat dringend is, dan zou die regel op twee
  * plaatsen staan en vroeg of laat uit elkaar lopen.
  *
- * Sinds voorstel F1 (november 2026) is elke taak een witte kaart op Home. De
- * broodjes dragen de foto van het Theokot-team, de rest een icoon in een vlakje;
- * een dringende taak krijgt dat vlakje in het geel, en de actie staat als gele
- * pil rechts.
+ * Elke taak is een witte kaart op Home. De broodjes dragen de foto van het
+ * Theokot-team, de rest een icoon in een vlakje op een navy waas. Sinds Glas
+ * (eind november 2026) krijgt een dringende taak dat vlakje in navy met een wit
+ * icoon, en staat de actie als navy pil rechts; tot dan waren die geel.
  */
 const THEOKOT_PHOTO = require('../../assets/snel/theokot.jpg');
 
 const ICONS: Record<AppTodayTask['kind'], React.ComponentType<{ color: string; size: number }>> = {
   gate: TriangleAlert,
-  'theokot-pickup': Sandwich,
-  'theokot-order': Sandwich,
+  'theokot-pickup': Broodje,
+  'theokot-order': Broodje,
   ticket: TicketCheck,
   shift: Wrench,
   piano: Music,
@@ -76,7 +75,7 @@ export function TaskCard({ task }: { task: AppTodayTask }) {
         <Image cachePolicy="memory-disk" source={THEOKOT_PHOTO} style={styles.photo} contentFit="cover" contentPosition={{ top: '60%', left: '50%' }} />
       ) : (
         <View style={[styles.icon, task.highlight && styles.iconHighlight]}>
-          <Icon color={task.highlight ? COLORS.onYellow : COLORS.ink} size={20} />
+          <Icon color={task.highlight ? COLORS.onSelected : COLORS.strong} size={20} />
         </View>
       )}
       <View style={[styles.text, photo && styles.textPhoto]}>
@@ -139,7 +138,7 @@ export function LinkCard({
         <Image cachePolicy="memory-disk" source={photo} style={styles.photo} contentFit="cover" contentPosition="top" />
       ) : (
         <View style={styles.icon}>
-          <Icon color={COLORS.ink} size={20} />
+          <Icon color={COLORS.strong} size={20} />
         </View>
       )}
       <View style={[styles.text, photo ? styles.textPhoto : null]}>
@@ -151,7 +150,7 @@ export function LinkCard({
         </Text>
       </View>
       {external ? (
-        <ExternalLink color={COLORS.muted} size={17} />
+        <ExternalLink color={COLORS.muted} size={18} />
       ) : (
         <View style={photo ? styles.chevronPhoto : null}>
           <ChevronRight color={COLORS.muted} size={18} />
@@ -170,9 +169,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: SPACING.md + 2,
     padding: SPACING.md,
-    borderRadius: 20,
+    borderRadius: RADIUS.card,
     backgroundColor: COLORS.surface,
-    ...CARD_SHADOW,
   },
   cardPhoto: { padding: 0, overflow: 'hidden', minHeight: 104, alignItems: 'stretch' },
   pressed: { opacity: 0.85 },
@@ -181,24 +179,24 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: 14,
-    backgroundColor: COLORS.paper2,
+    backgroundColor: COLORS.wash,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  iconHighlight: { backgroundColor: COLORS.yellow },
+  iconHighlight: { backgroundColor: COLORS.selected },
   text: { flex: 1, gap: 3 },
   textPhoto: { justifyContent: 'center', paddingVertical: SPACING.md, paddingRight: SPACING.md },
   chevronPhoto: { alignSelf: 'center', paddingRight: SPACING.md },
-  title: { fontFamily: FONTS.bold, fontSize: 16, lineHeight: 21, letterSpacing: -0.3, color: COLORS.ink },
-  detail: { ...TYPE.small, color: COLORS.muted },
+  title: { ...TYPE.headline, color: COLORS.ink },
+  detail: { ...TYPE.subhead, color: COLORS.muted },
   action: {
     alignSelf: 'flex-start',
     marginTop: 6,
     paddingHorizontal: SPACING.md,
     paddingVertical: 6,
     borderRadius: RADIUS.pill,
-    backgroundColor: COLORS.yellow,
+    backgroundColor: COLORS.selected,
   },
   actionSide: { alignSelf: 'center', marginTop: 0 },
-  actionText: { fontFamily: FONTS.bold, fontSize: 13, color: COLORS.onYellow },
+  actionText: { ...TYPE.footnote, fontFamily: FONTS.semibold, color: COLORS.onSelected },
 });

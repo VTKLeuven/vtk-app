@@ -1,5 +1,5 @@
 import * as WebBrowser from 'expo-web-browser';
-import { Bike, Minus, Plus, Truck, X } from 'lucide-react-native';
+import { ArrowUpRight, Bike, Minus, Plus, Truck, X } from 'lucide-react-native';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import {
@@ -20,15 +20,16 @@ import Svg, { Circle, Defs, Line, Pattern, Rect } from 'react-native-svg';
 import type { AppLocale, AppTransportTrip, AppTransportVehicle, AppTransportWeek } from '../api/contract';
 import { fetchTransportWeek } from '../api/endpoints';
 import { messageFor, useResource } from '../api/useResource';
-import { PageHead } from '../components/PageHead';
+import { GlassButton } from '../components/glass/GlassButton';
+import { NavBar, useBottomInset } from '../components/head';
 import { ErrorState, Loading, StaleNotice } from '../components/ui';
 import { formatTime } from '../format';
 import { dayKeyOf, todayKey } from '../monthGrid';
 import { useApp } from '../state/app';
 import { IS_DARK } from '../theme/mode';
 import { COLORS, FONTS, RADIUS, SPACING, TRANSPORT, TYPE } from '../theme/tokens';
-import { CARD_SHADOW } from '../components/HomeSection';
 import { t } from '../i18n';
+import { MODAL_ORIENTATIONS } from '../theme/layout';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const HOURS = 24;
@@ -52,8 +53,9 @@ type Placed = { trip: AppTransportTrip; from: number; to: number; lane: number; 
 /**
  * Transport: de planning van Logistiek.
  *
- * De pagina spreekt de taal van de rest van de app (lichte kop, witte kaart), maar
- * **de agenda zelf is die van logistiek.vtk.be** (`TimeGrid` in apps/logistiek),
+ * De pagina spreekt de taal van de rest van de app (Glas: een vaste balk met de
+ * week, een glazen knop naar logistiek en een witte kaart), maar **de agenda zelf
+ * is die van logistiek.vtk.be** (`TimeGrid` in apps/logistiek),
  * zoals die op een telefoon opent: de week als kolommen naast elkaar, waarvan er
  * drie in beeld staan, en de hele dag van 00:00 tot 24:00 in één scherm (zoom 1
  * daar: de uurhoogte volgt uit de hoogte van het raster). Vegen schuift door de
@@ -69,6 +71,11 @@ type Placed = { trip: AppTransportTrip; from: number; to: number; lane: number; 
  * - De rode lijn van nu, met het uur als pil in de urenkolom (`.tg-now-pill`).
  * - Aantikken opent de rit; onderaan staat welke arcering bij welk voertuig hoort.
  *
+ * Daarom is de agenda de uitzondering op de regels van Glas: haar kleuren, haar
+ * letters van 8 tot 10,5 pt en het geel van vandaag blijven die van logistiek.
+ * Wat errond staat, volgt de app: de balk bovenaan, en de legende en de
+ * zoomknoppen boven de zwevende tabbalk.
+ *
  * Wie hier komt, mag het zien: de server geeft deze week enkel aan een
  * praesidiumpost, een werkgroep, een jaarwerking of het team. Telefoonnummers,
  * het ophaaladres en de nota's staan er niet in. Aanvragen gebeurt op
@@ -76,7 +83,7 @@ type Placed = { trip: AppTransportTrip; from: number; to: number; lane: number; 
  */
 export default function VervoerScreen() {
   const { locale } = useApp();
-  const insets = useSafeAreaInsets();
+  const bottom = useBottomInset(0);
   const { width } = useWindowDimensions();
   const [open, setOpen] = useState<AppTransportTrip | null>(null);
   const [paneHeight, setPaneHeight] = useState(0);
@@ -219,39 +226,41 @@ export default function VervoerScreen() {
   const shownWeekStart = anchor ? weekKeys.filter((start) => start <= anchor).pop() : undefined;
   const shownWeek = (shownWeekStart && all[shownWeekStart]) || current;
 
+  // Een vaste balk (Glas): de agenda scrolt zelf, in twee richtingen, dus een
+  // grote titel die wegschuift kan er niet boven. De week is de titel, de dagen
+  // staan eronder; aanvragen gebeurt op logistiek.vtk.be, achter het pijltje.
   const head = (
-    <PageHead
+    <NavBar
       title={shownWeek?.weekNumber ? `Week ${shownWeek.weekNumber}` : 'Transport'}
-      subtitle={shownWeek ? weekLabel(shownWeek.weekStart, locale) : t('De ritten van Logistiek', 'The rides of Logistics')}
       right={
         current ? (
-          <Pressable
-            accessibilityRole="link"
-            accessibilityLabel={t('Een rit aanvragen, opent logistiek.vtk.be', 'Request a ride, opens logistiek.vtk.be')}
+          <GlassButton
+            icon={ArrowUpRight}
+            link
+            accessibilityLabel={t('Een rit aanvragen', 'Request a ride')}
+            accessibilityHint={t('Opent logistiek.vtk.be', 'Opens logistiek.vtk.be')}
             onPress={() => void WebBrowser.openBrowserAsync(current.logistiekUrl)}
-            style={({ pressed }) => [styles.request, pressed && styles.pressed]}
-          >
-            <Text style={styles.requestLabel}>{t('Rit aanvragen ↗', 'Request a ride ↗')}</Text>
-          </Pressable>
+          />
         ) : undefined
       }
+      subtitle={shownWeek ? weekLabel(shownWeek.weekStart, locale) : t('De ritten van Logistiek', 'The rides of Logistics')}
     />
   );
 
   if (resource.loading && !current) {
     return (
-      <>
+      <View style={styles.root}>
         {head}
         <Loading />
-      </>
+      </View>
     );
   }
   if (!current) {
     return (
-      <>
+      <View style={styles.root}>
         {head}
         <ErrorState message={messageFor(resource.error)} onRetry={() => void resource.refresh()} />
-      </>
+      </View>
     );
   }
 
@@ -383,36 +392,38 @@ export default function VervoerScreen() {
                 </View>
               </ScrollView>
 
-              {/* Zoomen ook zonder twee vingers, zoals bij een kaart. */}
+              {/* Zoomen ook zonder twee vingers, zoals bij een kaart. Glazen knoppen:
+                  ze zweven boven de agenda, en daar hoort glas. */}
               <View style={styles.zoom}>
-                <Pressable
-                  accessibilityRole="button"
+                <GlassButton
+                  icon={Plus}
                   accessibilityLabel={t('Inzoomen, minder uren in beeld', 'Zoom in, fewer hours in view')}
-                  accessibilityState={{ disabled: zoom >= MAX_ZOOM }}
                   disabled={zoom >= MAX_ZOOM}
                   onPress={() => zoomTo(zoom * 1.5)}
-                  style={({ pressed }) => [styles.zoomButton, (pressed || zoom >= MAX_ZOOM) && styles.pressed]}
-                >
-                  <Plus size={18} color={COLORS.ink} />
-                </Pressable>
-                <Pressable
-                  accessibilityRole="button"
+                />
+                <GlassButton
+                  icon={Minus}
                   accessibilityLabel={t('Uitzoomen, meer uren in beeld', 'Zoom out, more hours in view')}
-                  accessibilityState={{ disabled: zoom <= 1 }}
                   disabled={zoom <= 1}
                   onPress={() => zoomTo(zoom / 1.5)}
-                  style={({ pressed }) => [styles.zoomButton, (pressed || zoom <= 1) && styles.pressed]}
-                >
-                  <Minus size={18} color={COLORS.ink} />
-                </Pressable>
+                />
               </View>
             </>
           ) : null}
         </View>
       </GestureDetector>
 
-      {current.vehicles.length > 0 ? (
-        <View style={[styles.footer, { paddingBottom: SPACING.sm + insets.bottom }]}>
+      {/* De witte kaart loopt onder de zwevende tabbalk door tot de rand, zoals
+          inhoud onder glas; de legende staat erboven. Zonder voertuigen blijft
+          enkel die strook, zodat de zoomknoppen niet onder de balk verdwijnen. */}
+      <View
+        style={[
+          styles.footer,
+          current.vehicles.length > 0 && styles.footerLegend,
+          { paddingBottom: bottom + SPACING.sm },
+        ]}
+      >
+        {current.vehicles.length > 0 ? (
           <View style={styles.legend}>
             {current.vehicles.map((vehicle) => (
               <View key={vehicle.id} style={styles.legendItem}>
@@ -426,8 +437,8 @@ export default function VervoerScreen() {
               </View>
             ))}
           </View>
-        </View>
-      ) : null}
+        ) : null}
+      </View>
 
       <TripSheet
         trip={open}
@@ -602,7 +613,7 @@ function TripSheet({
     : [];
 
   return (
-    <Modal visible={trip !== null} transparent animationType="slide" onRequestClose={onClose}>
+    <Modal supportedOrientations={MODAL_ORIENTATIONS} visible={trip !== null} transparent animationType="slide" onRequestClose={onClose}>
       <View style={styles.sheetRoot}>
         <Pressable style={styles.scrim} onPress={onClose} accessibilityLabel={t('Sluiten', 'Close')} />
         {trip ? (
@@ -805,40 +816,19 @@ function weekLabel(weekStart: string, locale: AppLocale): string {
   const full = new Intl.DateTimeFormat(tag, { timeZone: 'UTC', day: 'numeric', month: 'long' });
   const dayOnly = new Intl.DateTimeFormat(tag, { timeZone: 'UTC', day: 'numeric' });
   const from = monday.getUTCMonth() === sunday.getUTCMonth() ? dayOnly.format(monday) : full.format(monday);
-  return `${from} tot ${full.format(sunday)}`;
+  return `${from} ${t('tot', 'to')} ${full.format(sunday)}`;
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: COLORS.paper },
   flex: { flex: 1 },
   pressed: { opacity: 0.6 },
-  hint: { ...TYPE.small, fontSize: 11.5, color: COLORS.muted },
+  hint: { ...TYPE.footnote, color: COLORS.muted },
   stale: { paddingHorizontal: SPACING.md, paddingTop: SPACING.sm },
 
-  // "Rit aanvragen" rechts van de week, als pil zoals de knoppen in de kop.
-  request: {
-    height: 44,
-    justifyContent: 'center',
-    paddingHorizontal: SPACING.lg,
-    borderRadius: RADIUS.pill,
-    backgroundColor: COLORS.surface,
-    ...CARD_SHADOW,
-  },
-  requestLabel: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.ink },
   headRow: { flexDirection: 'row', backgroundColor: COLORS.surface, zIndex: 2 },
   headClip: { flex: 1, overflow: 'hidden' },
   zoom: { position: 'absolute', right: SPACING.sm, bottom: SPACING.sm, gap: SPACING.sm, zIndex: 4 },
-  zoomButton: {
-    width: 40,
-    height: 40,
-    borderRadius: RADIUS.pill,
-    backgroundColor: COLORS.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: COLORS.line2,
-    ...CARD_SHADOW,
-  },
   link: { color: COLORS.strong, textDecorationLine: 'underline' },
 
   // Het raster als witte kaart; onderaan loopt hij tot tegen de legende.
@@ -930,18 +920,15 @@ const styles = StyleSheet.create({
   chipOpenText: { fontSize: 11, lineHeight: 13, fontFamily: FONTS.semibold, color: COLORS.muted },
 
   footer: {
-    gap: 6,
     marginHorizontal: GRID_MARGIN,
     paddingHorizontal: 12,
-    paddingTop: 10,
-    borderTopWidth: 1,
-    borderTopColor: COLORS.line,
     backgroundColor: COLORS.surface,
     alignItems: 'center',
   },
+  footerLegend: { paddingTop: 10, borderTopWidth: 1, borderTopColor: COLORS.line },
   legend: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: SPACING.lg, rowGap: 4 },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  legendLabel: { fontSize: 12, fontFamily: FONTS.regular, color: COLORS.muted },
+  legendLabel: { ...TYPE.caption, color: COLORS.muted },
   swatch: {
     width: 14,
     height: 14,
@@ -969,7 +956,7 @@ const styles = StyleSheet.create({
     paddingBottom: SPACING.md,
   },
   sheetSwatch: { width: 14, height: 14, borderRadius: 4, marginTop: 6, borderWidth: 1, borderColor: TRANSPORT.border },
-  sheetTitle: { ...TYPE.heading, color: COLORS.ink },
+  sheetTitle: { ...TYPE.title3, color: COLORS.ink },
   sheetBody: { paddingHorizontal: SPACING.xl - 4, gap: SPACING.md, paddingBottom: SPACING.md },
   detail: { gap: 2 },
   detailLabel: {
@@ -979,6 +966,6 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
     color: COLORS.muted,
   },
-  detailValue: { ...TYPE.body, color: COLORS.ink },
+  detailValue: { ...TYPE.bodyText, color: COLORS.ink },
   noDriver: { color: COLORS.dangerInk },
 });

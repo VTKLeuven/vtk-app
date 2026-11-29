@@ -2,26 +2,33 @@ import { Image } from 'expo-image';
 import { useLocalSearchParams } from 'expo-router';
 
 import * as WebBrowser from 'expo-web-browser';
-import { ChevronRight, ExternalLink } from 'lucide-react-native';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ChevronRight } from 'lucide-react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { baseUrl } from '../../api/client';
+import type { AppCategoryPage } from '../../api/contract';
 import { fetchCategory } from '../../api/endpoints';
 import { messageFor, useResource } from '../../api/useResource';
-import { PageHead } from '../../components/PageHead';
-import { Empty, ErrorState, Loading } from '../../components/ui';
+import { GlassScroll } from '../../components/head';
+import { CardList, Empty, ErrorState, ListRow, Loading } from '../../components/ui';
 import { useApp } from '../../state/app';
 import { useTabRouter } from '../../navigation';
 import { COLORS, RADIUS, SPACING, TYPE } from '../../theme/tokens';
-import { CARD_SHADOW } from '../../components/HomeSection';
 import { t } from '../../i18n';
+
+/** De foto links in een rij. */
+const PHOTO = 64;
+
+/** Waar de haarlijn tussen twee pagina's begint: bij de tekst, naast de foto. */
+const PAGE_TEXT_INSET = SPACING.lg + PHOTO + SPACING.md;
 
 /**
  * De pagina's onder één categorie.
  *
  * Brede rijen met een vierkante foto links, zoals de categoriepagina's op de
- * site. Geen kaartenraster: de meeste pagina's hebben geen samenvatting, en een
- * raster van titels zegt bijna niets.
+ * site, in een gegroepeerde lijst (Glas, eind november 2026). Geen kaartenraster:
+ * de meeste pagina's hebben geen samenvatting, en een raster van titels zegt
+ * bijna niets.
  */
 export default function CategorieScreen() {
   const router = useTabRouter();
@@ -33,103 +40,97 @@ export default function CategorieScreen() {
     `${locale}:${slug}`,
   );
 
-  if (resource.loading) return <Loading />;
-  if (!resource.data) {
+  // Laden en fouten in het scherm zelf, zodat de terugknop er al staat.
+  if (resource.loading || !resource.data) {
     return (
-      <ErrorState message={messageFor(resource.error)} onRetry={() => void resource.refresh()} />
+      <GlassScroll title="">
+        {resource.loading ? (
+          <Loading />
+        ) : (
+          <ErrorState message={messageFor(resource.error)} onRetry={() => void resource.refresh()} />
+        )}
+      </GlassScroll>
     );
   }
 
   const category = resource.data;
-  // De menu-items staan onder de pagina's, net als op de site: het zijn
-  // bestemmingen elders en geen inhoud van deze categorie.
-  const rows = [
-    ...category.pages.map((page) => ({ kind: 'page' as const, page })),
-    ...category.links.map((link) => ({ kind: 'link' as const, link })),
-  ];
+
+  const openLink = (href: string) => {
+    const url = /^https?:\/\//i.test(href) ? href : `${baseUrl()}${href}`;
+    void WebBrowser.openBrowserAsync(url);
+  };
 
   return (
-    <>
-      <FlatList
-        // De kop schuift mee weg, zoals op een pagina; de lijst heeft haar eigen marge.
-        ListHeaderComponent={
-          <View style={styles.headWrap}>
-            <View style={styles.overscroll} />
-            <PageHead title={category.label} subtitle={category.intro} />
-          </View>
-        }
-        data={rows}
-        keyExtractor={(row) => (row.kind === 'page' ? `p:${row.page.slug}` : `l:${row.link.id}`)}
-        style={styles.root}
-        contentContainerStyle={styles.list}
-        renderItem={({ item }) =>
-          item.kind === 'page' ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={item.page.title}
-              onPress={() => router.push(`/pagina/${item.page.slug}`)}
-              style={({ pressed }) => [styles.row, pressed && styles.pressed]}
-            >
-              {item.page.imageUrl ? (
-                <Image cachePolicy="memory-disk" source={{ uri: item.page.imageUrl }} style={styles.photo} contentFit="cover" />
-              ) : (
-                <View style={[styles.photo, styles.photoEmpty]} />
-              )}
-              <View style={styles.text}>
-                <Text style={styles.title}>{item.page.title}</Text>
-                {item.page.excerpt ? (
-                  <Text style={styles.excerpt} numberOfLines={3}>
-                    {item.page.excerpt}
-                  </Text>
-                ) : null}
-              </View>
-              <ChevronRight color={COLORS.muted} size={18} />
-            </Pressable>
-          ) : (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={item.link.label}
-              onPress={() => {
-                const url = /^https?:\/\//i.test(item.link.href)
-                  ? item.link.href
-                  : `${baseUrl()}${item.link.href}`;
-                void WebBrowser.openBrowserAsync(url);
-              }}
-              style={({ pressed }) => [styles.row, pressed && styles.pressed]}
-            >
-              <View style={styles.text}>
-                <Text style={styles.title}>{item.link.label}</Text>
-              </View>
-              <ExternalLink color={COLORS.muted} size={18} />
-            </Pressable>
-          )
-        }
-        ListEmptyComponent={
-          <Empty title={t('Nog niets hier', 'Nothing here yet')} hint={t("Er staan nog geen pagina's onder deze categorie.", 'There are no pages in this category yet.')} />
-        }
-      />
-    </>
+    <GlassScroll title={category.label} subtitle={category.intro} contentContainerStyle={styles.content}>
+      {category.pages.length > 0 ? (
+        <CardList inset={0} separatorInset={PAGE_TEXT_INSET}>
+          {category.pages.map((page) => (
+            <PageRow key={page.slug} page={page} onPress={() => router.push(`/pagina/${page.slug}`)} />
+          ))}
+        </CardList>
+      ) : null}
+
+      {/* De menu-items staan onder de pagina's, net als op de site, in een eigen
+          groep: het zijn bestemmingen elders en geen inhoud van deze categorie. */}
+      {category.links.length > 0 ? (
+        <CardList inset={0}>
+          {category.links.map((link) => (
+            <ListRow key={link.id} title={link.label} accessory="external" onPress={() => openLink(link.href)} />
+          ))}
+        </CardList>
+      ) : null}
+
+      {category.pages.length === 0 && category.links.length === 0 ? (
+        <Empty
+          flush
+          title={t('Nog niets hier', 'Nothing here yet')}
+          hint={t("Er staan nog geen pagina's onder deze categorie.", 'There are no pages in this category yet.')}
+        />
+      ) : null}
+    </GlassScroll>
+  );
+}
+
+/** Een pagina: de foto links (of het lichtblauwe vlak), de titel en de samenvatting. */
+function PageRow({ page, onPress }: { page: AppCategoryPage; onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={page.title}
+      onPress={onPress}
+      style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+    >
+      {page.imageUrl ? (
+        <Image cachePolicy="memory-disk" source={{ uri: page.imageUrl }} style={styles.photo} contentFit="cover" />
+      ) : (
+        <View style={[styles.photo, styles.photoEmpty]} />
+      )}
+      <View style={styles.text}>
+        <Text style={styles.title}>{page.title}</Text>
+        {page.excerpt ? (
+          <Text style={styles.excerpt} numberOfLines={3}>
+            {page.excerpt}
+          </Text>
+        ) : null}
+      </View>
+      <ChevronRight color={COLORS.muted} size={18} strokeWidth={2} />
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: COLORS.paper },
-  list: { padding: SPACING.lg, gap: SPACING.md, paddingBottom: SPACING.xxl },
-  headWrap: { marginHorizontal: -SPACING.lg, marginTop: -SPACING.lg, marginBottom: SPACING.xs },
-  overscroll: { position: 'absolute', top: -1000, left: 0, right: 0, height: 1000, backgroundColor: COLORS.head },
+  content: { paddingTop: SPACING.sm, gap: SPACING.xl },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACING.md,
-    backgroundColor: COLORS.surface,
-    borderRadius: 20,
-    padding: SPACING.md,
-    ...CARD_SHADOW,
+    paddingVertical: SPACING.md,
+    paddingHorizontal: SPACING.lg,
   },
-  pressed: { backgroundColor: COLORS.paper2 },
-  photo: { width: 64, height: 64, borderRadius: RADIUS.sm, backgroundColor: COLORS.paper2 },
-  photoEmpty: { borderWidth: 1, borderColor: COLORS.line },
-  text: { flex: 1, gap: 3 },
-  title: { ...TYPE.cardTitle, color: COLORS.ink },
-  excerpt: { ...TYPE.small, color: COLORS.muted },
+  rowPressed: { backgroundColor: COLORS.wash },
+  photo: { width: PHOTO, height: PHOTO, borderRadius: RADIUS.sm, backgroundColor: COLORS.paper2 },
+  photoEmpty: { borderWidth: StyleSheet.hairlineWidth, borderColor: COLORS.line },
+  text: { flex: 1, gap: 2 },
+  title: { ...TYPE.headline, color: COLORS.ink },
+  excerpt: { ...TYPE.subhead, color: COLORS.muted },
 });

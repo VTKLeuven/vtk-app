@@ -1,8 +1,9 @@
-import { Tabs } from 'expo-router';
+import { Tabs } from 'expo-router/js-tabs';
 import { BookOpen, CalendarDays, House, LayoutGrid, Ticket, type LucideIcon } from 'lucide-react-native';
-import { StyleSheet, Text, View, type ColorValue } from 'react-native';
+import type { ColorValue } from 'react-native';
 
-import { COLORS, FONTS, RADIUS } from '../../src/theme/tokens';
+import { GlassTabBar } from '../../src/components/glass/TabBar';
+import { COLORS } from '../../src/theme/tokens';
 import { t } from '../../src/i18n';
 
 /**
@@ -38,10 +39,10 @@ import { t } from '../../src/i18n';
  * eerste scherm kunnen bereiken zonder eerst ergens in te duiken. Broodjes staat
  * als snelkoppeling op Home.
  *
- * De balk volgt de site: papieren grond, een dunne `--line` bovenrand, navy voor
- * wat actief is. Sinds de gele koppen (november 2026) staat de actieve tab op een
- * gele pil, zoals in de ontwerpen van Home: het enige geel in de balk, en het
- * zegt waar je bent.
+ * **De balk zelf is `GlassTabBar`** (Glas, eind november 2026): een zwevende
+ * glazen capsule waar de inhoud onder doorloopt, met de actieve tab als gevuld
+ * navy icoon op een navy waas. Tot dan stond de balk op papier en lag de actieve
+ * tab op een gele pil.
  */
 export default function TabsLayout() {
   return (
@@ -52,87 +53,37 @@ export default function TabsLayout() {
        * voelt als weggeslingerd worden.
        */
       backBehavior="history"
+      tabBar={(props) => <GlassTabBar {...props} />}
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: COLORS.strong,
-        tabBarInactiveTintColor: COLORS.muted,
-        tabBarStyle: {
-          backgroundColor: COLORS.paper,
-          borderTopColor: COLORS.line,
-          borderTopWidth: 1,
-        },
-        tabBarLabelStyle: { fontFamily: FONTS.medium, fontSize: 11 },
-        // Breed genoeg voor de pil achter het icoon; standaard is het vakje zo groot als het icoon.
-        tabBarIconStyle: { width: PILL_WIDTH, height: PILL_HEIGHT },
-        tabBarLabel: ({ focused, color, children }) => (
-          <Text style={[styles.label, { color }, focused && styles.labelActive]}>{children}</Text>
-        ),
         sceneStyle: { backgroundColor: COLORS.paper },
+        // Geen overgang tussen tabs: een vervaging zou de doorzichtigheid van
+        // het glas in de schermen mee laten vervagen.
+        animation: 'none',
       }}
     >
-      <Tabs.Screen
-        name="(home)"
-        options={{ title: 'Home', tabBarIcon: tabIcon(House) }}
-      />
-      <Tabs.Screen
-        name="kalender"
-        options={{
-          title: t('Kalender', 'Calendar'),
-          tabBarIcon: tabIcon(CalendarDays),
-        }}
-      />
-      <Tabs.Screen
-        name="studies"
-        options={{
-          title: 'Studies',
-          tabBarIcon: tabIcon(BookOpen),
-        }}
-      />
-      <Tabs.Screen
-        name="tickets"
-        options={{
-          title: 'Tickets',
-          tabBarIcon: tabIcon(Ticket),
-        }}
-      />
-      <Tabs.Screen
-        name="meer"
-        options={{
-          title: t('Meer', 'More'),
-          tabBarIcon: tabIcon(LayoutGrid),
-        }}
-      />
+      <Tabs.Screen name="(home)" options={{ title: 'Home', tabBarIcon: tabIcon(House) }} />
+      <Tabs.Screen name="kalender" options={{ title: t('Kalender', 'Calendar'), tabBarIcon: tabIcon(CalendarDays) }} />
+      <Tabs.Screen name="studies" options={{ title: 'Studies', tabBarIcon: tabIcon(BookOpen) }} />
+      <Tabs.Screen name="tickets" options={{ title: 'Tickets', tabBarIcon: tabIcon(Ticket) }} />
+      <Tabs.Screen name="meer" options={{ title: t('Meer', 'More'), tabBarIcon: tabIcon(LayoutGrid) }} />
     </Tabs>
   );
 }
 
-const PILL_WIDTH = 60;
-const PILL_HEIGHT = 32;
-
 /**
- * Het icoon van een tab, op een gele pil wanneer de tab open staat. De balk tekent
- * elk icoon twee keer (actief en niet) en laat ze in elkaar overvloeien, dus de
- * pil verschijnt en verdwijnt vanzelf zacht.
+ * Het icoon van een tab: gevuld met een navy waas wanneer de tab open staat,
+ * zoals iOS gevulde symbolen toont voor de gekozen tab.
  */
 function tabIcon(Icon: LucideIcon) {
   return function TabIcon({ focused, color, size }: { focused: boolean; color: ColorValue; size: number }) {
     return (
-      <View style={[styles.pill, focused && styles.pillActive]}>
-        <Icon color={focused ? COLORS.onYellow : typeof color === 'string' ? color : COLORS.muted} size={size} strokeWidth={focused ? 2.2 : 2} />
-      </View>
+      <Icon
+        color={typeof color === 'string' ? color : COLORS.muted}
+        size={size}
+        strokeWidth={focused ? 2.2 : 2}
+        fill={focused ? COLORS.wash : 'none'}
+      />
     );
   };
 }
-
-const styles = StyleSheet.create({
-  pill: {
-    width: PILL_WIDTH,
-    height: PILL_HEIGHT,
-    borderRadius: RADIUS.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  pillActive: { backgroundColor: COLORS.yellow },
-  label: { fontFamily: FONTS.medium, fontSize: 11, marginTop: 2 },
-  labelActive: { fontFamily: FONTS.bold },
-});

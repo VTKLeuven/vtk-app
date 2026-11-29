@@ -1,8 +1,8 @@
-import { useFocusEffect, useScrollToTop } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 
 import { Check, ChevronDown, ChevronRight, Pause, Pencil, Play, Plus, Settings2, Square, Trash2, Users } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View, type ScrollViewInstance } from 'react-native';
+import { AppState, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Image } from 'expo-image';
 
 import type { AppStudyGroup, AppStudyMemberState, AppStudyOverview } from '../../api/contract';
@@ -14,20 +14,22 @@ import {
   updateStudySession,
 } from '../../api/endpoints';
 import { messageFor, useResource } from '../../api/useResource';
-import { YellowHead, YellowHeadButton } from '../../components/YellowHead';
-import { Sheet } from '../../components/planning/PlanningSheets';
+import { Columns } from '../Columns';
+import { GlassButton } from '../glass/GlassButton';
+import { GlassScroll } from '../head';
+import { Sheet } from '../planning/PlanningSheets';
 import {
   Skyline,
   buildingFor,
   relativeBuildings,
   type Building,
-} from '../../components/Skyline';
-import { Button, Card, ErrorState, Loading, StaleNotice } from '../../components/ui';
+} from '../Skyline';
+import { Button, Card, ErrorState, InlineError, Loading, Section, StaleNotice } from '../ui';
 import { formatClock, formatSpan } from '../../format';
 import { useApp } from '../../state/app';
 import { useTabRouter } from '../../navigation';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../../theme/tokens';
-import type { StudiesTabs } from './tabs';
+import { STUDIES_HEAD } from './tabs';
 import { IS_EN, t } from '../../i18n';
 
 /**
@@ -59,18 +61,19 @@ const SKYLINE_HEIGHT = 126;
 
 /**
  * Samen blokken, het eerste tabblad van Studies (`src/screens/tab-studies.tsx`).
- * `tabs` zijn de pillen van de gele kop (`YellowHead`); elk tabblad tekent zijn
- * eigen kop zodat de regel eronder bij de inhoud past.
+ * `segments` is het segment met de drie tabbladen; het staat onder de grote
+ * titel, met eronder een regel over wie er nu zit.
  *
  * **De groep kies je bij de zaal, niet in de kop.** Tot november 2026 stonden je
  * groepen als pillen onder de tabbladen, en dan lezen ze als nog een rij
  * tabbladen. Nu is de naam van de groep de kop boven "wie zit er nu", met een
  * pijltje dat een blad met je groepen opent (`GroupSheet`).
+ *
+ * Op een tablet staan de delen in twee kolommen: links je sessie, je groepsdoel
+ * en je week, rechts de zaal en de ranglijst. Op een telefoon blijft de volgorde
+ * die van boven: de groep vooraan, je eigen week onderaan.
  */
-export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
-  // Een tik op de tab waar je al staat, scrolt naar boven.
-  const topRef = useRef<ScrollViewInstance>(null);
-  useScrollToTop(topRef);
+export function BlokkenView({ segments }: { segments: React.ReactNode }) {
   const router = useTabRouter();
   const { viewer } = useApp();
 
@@ -179,95 +182,91 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
     }, [viewer?.id]),
   );
 
+  /** Onder de titel: het segment, en een regel over wat er in dit tabblad gebeurt. */
+  const head = (line: string) => (
+    <>
+      {segments}
+      <Text style={styles.headLine}>{line}</Text>
+    </>
+  );
+
   if (!viewer) {
     return (
-      <ScrollView style={styles.root} contentContainerStyle={styles.scroll}>
-        <View style={styles.overscroll} />
-        <YellowHead title="Studies" tabs={tabs}>
-          <Text style={styles.headLine}>{t('Blok samen met je vrienden', 'Study together with your friends')}</Text>
-        </YellowHead>
-        <View style={styles.content}>
-          <Card>
-            <Text style={styles.cardTitle}>{t('Log eerst in', 'Log in first')}</Text>
-            <Text style={styles.body}>
-              {t('Je studietijd en je groepen hangen aan je account.', 'Your study time and your groups are linked to your account.')}
-            </Text>
-            <Button label={t('Inloggen', 'Log in')} onPress={() => router.push('/inloggen')} />
-          </Card>
-        </View>
-      </ScrollView>
+      <GlassScroll
+        {...STUDIES_HEAD}
+        headChildren={head(t('Blok samen met je vrienden', 'Study together with your friends'))}
+        contentContainerStyle={styles.content}
+      >
+        <Card>
+          <Text style={styles.cardTitle}>{t('Log eerst in', 'Log in first')}</Text>
+          <Text style={styles.body}>
+            {t('Je studietijd en je groepen hangen aan je account.', 'Your study time and your groups are linked to your account.')}
+          </Text>
+          <Button label={t('Inloggen', 'Log in')} onPress={() => router.push('/inloggen')} />
+        </Card>
+      </GlassScroll>
     );
   }
 
-  if (resource.loading && !overview) {
-    return (
-      <View style={styles.root}>
-        <YellowHead title="Studies" tabs={tabs}>
-          <Text style={styles.headLine}>{t('Blok samen met je vrienden', 'Study together with your friends')}</Text>
-        </YellowHead>
-        <Loading label={t('Studeren ophalen', 'Loading studying')} />
-      </View>
-    );
-  }
+  // Laden en fouten in het scherm zelf, zodat de titel en het segment er al staan.
+  // Is het overzicht binnen maar nog niet toegepast (dat doet het effect hierboven),
+  // dan is dat nog laden en geen fout.
   if (!overview) {
     return (
-      <View style={styles.root}>
-        <YellowHead title="Studies" tabs={tabs}>
-          <Text style={styles.headLine}>{t('Blok samen met je vrienden', 'Study together with your friends')}</Text>
-        </YellowHead>
-        <ErrorState message={messageFor(resource.error)} onRetry={() => void resource.refresh()} />
-      </View>
+      <GlassScroll
+        {...STUDIES_HEAD}
+        headChildren={head(t('Blok samen met je vrienden', 'Study together with your friends'))}
+        contentContainerStyle={styles.content}
+      >
+        {resource.loading || resource.data ? (
+          <Loading label={t('Studeren ophalen', 'Loading studying')} />
+        ) : (
+          <ErrorState message={messageFor(resource.error)} onRetry={() => void resource.refresh()} />
+        )}
+      </GlassScroll>
     );
   }
 
   const yours = group?.members.find((member) => member.isYou) ?? null;
 
   return (
-    <ScrollView ref={topRef}
-      style={styles.root}
-      contentContainerStyle={styles.scroll}
-      refreshControl={
-        <RefreshControl refreshing={resource.refreshing} tintColor={COLORS.strong} onRefresh={() => void resource.refresh()} />
+    <GlassScroll
+      {...STUDIES_HEAD}
+      refreshing={resource.refreshing}
+      onRefresh={() => void resource.refresh()}
+      right={
+        group ? (
+          <GlassButton
+            icon={Settings2}
+            accessibilityLabel={t(`Instellingen van ${group.name}`, `Settings of ${group.name}`)}
+            onPress={() => router.push(`/studiegroep/${group.id}`)}
+          />
+        ) : undefined
       }
+      headChildren={head(roomLine(group, overview))}
+      contentContainerStyle={styles.content}
     >
-      <View style={styles.overscroll} />
-      <YellowHead
-        title="Studies"
-        tabs={tabs}
-        right={
-          group ? (
-            <YellowHeadButton
-              label={t(`Instellingen van ${group.name}`, `Settings of ${group.name}`)}
-              onPress={() => router.push(`/studiegroep/${group.id}`)}
-            >
-              <Settings2 color={COLORS.yellow} size={19} />
-            </YellowHeadButton>
-          ) : undefined
-        }
-      >
-        <Text style={styles.headLine}>{roomLine(group, overview)}</Text>
-      </YellowHead>
+      {resource.stale ? <StaleNotice onRetry={() => void resource.refresh()} /> : null}
 
-      <View style={styles.content}>
-        {resource.stale ? <StaleNotice onRetry={() => void resource.refresh()} /> : null}
-
-        <SessionPanel
-          overview={overview}
-          group={group}
-          seconds={liveSeconds}
-          busy={busy}
-          onStart={(subject) => call(() => startStudySession({ subject }))}
-          onPause={() =>
-            call(() => updateStudySession({ action: session?.paused ? 'resume' : 'pause' }))
-          }
-          onStop={() => call(async () => (await stopStudySession()).overview)}
-          onSaveSubjects={(subjects) => call(() => setStudySubjects(subjects))}
-        />
-
-        {problem ? <Text style={styles.problem}>{problem}</Text> : null}
+      <Columns max={2}>
+        <View style={styles.stack}>
+          <SessionPanel
+            overview={overview}
+            group={group}
+            seconds={liveSeconds}
+            busy={busy}
+            onStart={(subject) => call(() => startStudySession({ subject }))}
+            onPause={() =>
+              call(() => updateStudySession({ action: session?.paused ? 'resume' : 'pause' }))
+            }
+            onStop={() => call(async () => (await stopStudySession()).overview)}
+            onSaveSubjects={(subjects) => call(() => setStudySubjects(subjects))}
+          />
+          {problem ? <InlineError>{problem}</InlineError> : null}
+        </View>
 
         {group ? (
-          <View style={styles.section}>
+          <View style={styles.stack}>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={t(
@@ -276,14 +275,12 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
               )}
               onPress={() => setPickingGroup(true)}
               hitSlop={6}
-              style={({ pressed }) => [styles.groupTitle, pressed && styles.rowPressed]}
+              style={({ pressed }) => [styles.groupTitle, pressed && styles.pressed]}
             >
-              <Text style={styles.sectionTitle} numberOfLines={1}>
+              <Text style={styles.groupName} numberOfLines={1}>
                 {group.name}
               </Text>
-              <View style={styles.groupTitleChevron}>
-                <ChevronDown color={COLORS.strong} size={16} strokeWidth={2.4} />
-              </View>
+              <ChevronDown color={COLORS.muted} size={20} strokeWidth={2.4} />
             </Pressable>
             <Room group={group} onOpen={() => router.push(`/studiegroep/${group.id}`)} />
           </View>
@@ -295,7 +292,7 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
         {group ? <Leaderboard group={group} /> : null}
 
         <YourWeek overview={overview} yours={yours} />
-      </View>
+      </Columns>
 
       <GroupSheet
         visible={pickingGroup}
@@ -311,7 +308,7 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
         }}
         onClose={() => setPickingGroup(false)}
       />
-    </ScrollView>
+    </GlassScroll>
   );
 }
 
@@ -328,6 +325,11 @@ function roomLine(group: AppStudyGroup | null, overview: AppStudyOverview): stri
 
 // ── De sessie ───────────────────────────────────────────────────────────────
 
+/**
+ * De navy kaart met de skyline en de klok. Ze houdt haar donkere vlak in Glas:
+ * de nachtlucht van de skyline loopt erin door. Beginnen en Stoppen zijn de
+ * prominente knop van dit tabblad; er staat er altijd maar één.
+ */
 function SessionPanel({
   overview,
   group,
@@ -369,7 +371,7 @@ function SessionPanel({
 
           <Button
             label={busy ? t('Bezig', 'Busy') : t('Beginnen', 'Start')}
-            variant="accent"
+            variant="prominent"
             onPress={() => onStart(subject.trim() || undefined)}
           />
         </View>
@@ -395,12 +397,12 @@ function SessionPanel({
         </Text>
 
         <View style={styles.controls}>
-          <Pressable
+          <Pressable collapsable={false}
             accessibilityRole="button"
             accessibilityLabel={session.paused ? t('Hervatten', 'Resume') : t('Pauzeren', 'Pause')}
             disabled={busy}
             onPress={onPause}
-            style={({ pressed }) => [styles.control, pressed && styles.controlPressed]}
+            style={({ pressed }) => [styles.control, pressed && styles.pressed]}
           >
             {session.paused ? (
               <Play color={COLORS.onDark} size={17} />
@@ -410,7 +412,8 @@ function SessionPanel({
             <Text style={styles.controlLabel}>{session.paused ? t('Hervatten', 'Resume') : t('Pauze', 'Pause')}</Text>
           </Pressable>
 
-          <Pressable
+          {/* Stoppen is de prominente knop zolang de sessie loopt, in het geel van `Button variant="prominent"`. */}
+          <Pressable collapsable={false}
             accessibilityRole="button"
             accessibilityLabel={t('Sessie stoppen', 'Stop session')}
             disabled={busy}
@@ -418,10 +421,10 @@ function SessionPanel({
             style={({ pressed }) => [
               styles.control,
               styles.controlStop,
-              pressed && styles.controlPressed,
+              pressed && styles.pressed,
             ]}
           >
-            <Square color={COLORS.onYellow} size={15} />
+            <Square color={COLORS.onBrand} size={15} />
             <Text style={[styles.controlLabel, styles.controlStopLabel]}>{t('Stoppen', 'Stop')}</Text>
           </Pressable>
         </View>
@@ -456,6 +459,10 @@ function idleSkyline(overview: AppStudyOverview, group: AppStudyGroup | null): B
   );
 }
 
+/**
+ * Waaraan je werkt, met je vakken als chips eronder. Op de navy kaart is een
+ * gekozen vak wit met navy tekst: navy op navy zou wegvallen.
+ */
 function SubjectRow({
   value,
   onChange,
@@ -481,22 +488,26 @@ function SubjectRow({
         returnKeyType="done"
       />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipRow}>
-        {suggestions.map((item) => (
-          <Pressable
-            key={item}
-            accessibilityRole="button"
-            accessibilityLabel={item}
-            onPress={() => onChange(item)}
-            style={[styles.chip, value === item && styles.chipOn]}
-          >
-            <Text style={[styles.chipText, value === item && styles.chipTextOn]}>{item}</Text>
-          </Pressable>
-        ))}
-        <Pressable
+        {suggestions.map((item) => {
+          const on = value === item;
+          return (
+            <Pressable collapsable={false}
+              key={item}
+              accessibilityRole="button"
+              accessibilityLabel={item}
+              accessibilityState={{ selected: on }}
+              onPress={() => onChange(item)}
+              style={({ pressed }) => [styles.chip, on && styles.chipOn, pressed && styles.pressed]}
+            >
+              <Text style={[styles.chipText, on && styles.chipTextOn]}>{item}</Text>
+            </Pressable>
+          );
+        })}
+        <Pressable collapsable={false}
           accessibilityRole="button"
           accessibilityLabel={t('Vakken beheren', 'Manage courses')}
           onPress={() => setManaging(true)}
-          style={[styles.chip, styles.chipManage]}
+          style={({ pressed }) => [styles.chip, styles.chipManage, pressed && styles.pressed]}
         >
           {suggestions.length > 0 ? <Pencil color={COLORS.onDarkMuted} size={13} /> : <Plus color={COLORS.onDarkMuted} size={14} />}
           <Text style={styles.chipText}>{suggestions.length > 0 ? t('Beheren', 'Manage') : t('Vakken toevoegen', 'Add courses')}</Text>
@@ -565,14 +576,14 @@ function SubjectsSheet({
             onChangeText={(text) => setDraft(draft.map((other, at) => (at === index ? text : other)))}
             style={styles.sheetInput}
             maxLength={60}
-            accessibilityLabel={`Vak ${index + 1}`}
+            accessibilityLabel={t(`Vak ${index + 1}`, `Course ${index + 1}`)}
           />
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t(`${item || 'Vak'} verwijderen`, `Remove ${item || 'course'}`)}
             hitSlop={8}
             onPress={() => setDraft(draft.filter((_, at) => at !== index))}
-            style={styles.sheetDelete}
+            style={({ pressed }) => [styles.sheetAction, pressed && styles.pressed]}
           >
             <Trash2 color={COLORS.dangerInk} size={18} />
           </Pressable>
@@ -595,9 +606,9 @@ function SubjectsSheet({
           hitSlop={8}
           disabled={!added.trim()}
           onPress={add}
-          style={[styles.sheetDelete, !added.trim() && styles.disabled]}
+          style={({ pressed }) => [styles.sheetAction, !added.trim() && styles.disabled, pressed && styles.pressed]}
         >
-          <Plus color={COLORS.ink} size={20} />
+          <Plus color={COLORS.strong} size={20} />
         </Pressable>
       </View>
       <Button label={t('Bewaren', 'Save')} onPress={() => void save()} busy={saving} />
@@ -629,10 +640,13 @@ function Room({ group, onOpen }: { group: AppStudyGroup; onOpen: () => void }) {
         accessibilityRole="button"
         accessibilityLabel={t(`De groep ${group.name} openen`, `Open the group ${group.name}`)}
         onPress={onOpen}
-        style={({ pressed }) => [styles.groupLink, pressed && styles.rowPressed]}
+        style={({ pressed }) => [styles.groupLink, pressed && styles.pressed]}
       >
         <Text style={styles.groupLinkText}>
-          {group.memberCount} {group.memberCount === 1 ? 'lid' : 'leden'} &middot; code {group.code}
+          {t(
+            `${group.memberCount} ${group.memberCount === 1 ? 'lid' : 'leden'} · code ${group.code}`,
+            `${group.memberCount} ${group.memberCount === 1 ? 'member' : 'members'} · code ${group.code}`,
+          )}
         </Text>
         <ChevronRight color={COLORS.muted} size={17} />
       </Pressable>
@@ -659,6 +673,7 @@ function Seat({ member }: { member: AppStudyMemberState }) {
   );
 }
 
+/** Je foto of je initialen; een groene ring wie nu bezig is. */
 function Avatar({ member, live }: { member: AppStudyMemberState; live: boolean }) {
   if (member.avatarUrl) {
     return (
@@ -686,63 +701,68 @@ function initialsOf(name: string): string {
 
 // ── Het groepsdoel ──────────────────────────────────────────────────────────
 
+/** De balk is navy, en groen zodra het doel gehaald is. */
 function GroupGoal({ group }: { group: AppStudyGroup }) {
   const goal = (group.weeklyGoalMinutes ?? 0) * 60;
   const share = goal > 0 ? Math.min(1, group.weekSeconds / goal) : 0;
 
   return (
-    <Card>
-      <Text style={styles.label}>{t('Samen deze week', 'Together this week')}</Text>
-      <Text style={styles.goalLine}>
-        {formatSpan(group.weekSeconds)} van de {formatSpan(goal)}
-      </Text>
-      <View style={styles.track}>
-        <View style={[styles.trackFill, { width: `${Math.round(share * 100)}%` }]} />
-      </View>
-      <Text style={styles.hint}>
-        {share >= 1
-          ? t('Gehaald. Iedereen heeft eraan meegedaan.', 'Reached. Everyone contributed.')
-          : t(`Nog ${formatSpan(goal - group.weekSeconds)} te gaan.`, `${formatSpan(goal - group.weekSeconds)} to go.`)}
-      </Text>
-    </Card>
+    <Section title={t('Samen deze week', 'Together this week')}>
+      <Card>
+        <Text style={styles.goalLine}>
+          {t(`${formatSpan(group.weekSeconds)} van de ${formatSpan(goal)}`, `${formatSpan(group.weekSeconds)} of ${formatSpan(goal)}`)}
+        </Text>
+        <View style={styles.track}>
+          <View style={[styles.trackFill, share >= 1 && styles.fillMet, { width: `${Math.round(share * 100)}%` }]} />
+        </View>
+        <Text style={styles.hint}>
+          {share >= 1
+            ? t('Gehaald. Iedereen heeft eraan meegedaan.', 'Reached. Everyone contributed.')
+            : t(`Nog ${formatSpan(goal - group.weekSeconds)} te gaan.`, `${formatSpan(goal - group.weekSeconds)} to go.`)}
+        </Text>
+      </Card>
+    </Section>
   );
 }
 
 // ── De ranglijst ────────────────────────────────────────────────────────────
 
+/** Jouw balk in de kleur van wat van jou is (navy), die van de anderen gedempt. */
 function Leaderboard({ group }: { group: AppStudyGroup }) {
   const best = Math.max(1, ...group.members.map((member) => member.weekSeconds));
 
   return (
-    <Card>
-      <Text style={styles.label}>{t('Deze week', 'This week')}</Text>
-      {group.members.map((member, index) => (
-        <View key={member.userId} style={styles.rank}>
-          <Text style={styles.pos}>{index + 1}</Text>
-          <Avatar member={member} live={member.studying} />
-          <View style={styles.rankText}>
-            <Text style={styles.rankName} numberOfLines={1}>
-              {member.isYou ? t('Jij', 'You') : member.name}
-            </Text>
-            <View style={styles.bar}>
-              <View
-                style={[
-                  styles.barFill,
-                  member.isYou && styles.barFillMine,
-                  { width: `${Math.round((member.weekSeconds / best) * 100)}%` },
-                ]}
-              />
+    <Section title={t('Deze week', 'This week')}>
+      <Card>
+        {group.members.map((member, index) => (
+          <View key={member.userId} style={styles.rank}>
+            <Text style={styles.pos}>{index + 1}</Text>
+            <Avatar member={member} live={member.studying} />
+            <View style={styles.rankText}>
+              <Text style={styles.rankName} numberOfLines={1}>
+                {member.isYou ? t('Jij', 'You') : member.name}
+              </Text>
+              <View style={styles.bar}>
+                <View
+                  style={[
+                    styles.barFill,
+                    member.isYou && styles.barFillMine,
+                    { width: `${Math.round((member.weekSeconds / best) * 100)}%` },
+                  ]}
+                />
+              </View>
             </View>
+            <Text style={styles.rankTime}>{formatSpan(member.weekSeconds)}</Text>
           </View>
-          <Text style={styles.rankTime}>{formatSpan(member.weekSeconds)}</Text>
-        </View>
-      ))}
-    </Card>
+        ))}
+      </Card>
+    </Section>
   );
 }
 
 // ── Jouw week ───────────────────────────────────────────────────────────────
 
+/** Elke dag een navy balk, groen op een dag dat je je dagdoel haalde. */
 function YourWeek({
   overview,
   yours,
@@ -754,47 +774,47 @@ function YourWeek({
   const days = IS_EN ? ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] : ['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo'];
 
   return (
-    <Card>
-      <Text style={styles.label}>{t('Jouw week', 'Your week')}</Text>
+    <Section title={t('Jouw week', 'Your week')}>
+      <Card>
+        <View style={styles.stats}>
+          <Stat label={t('Vandaag', 'Today')} value={formatSpan(overview.todaySeconds)} />
+          <Stat label={t('Deze week', 'This week')} value={formatSpan(overview.weekSeconds)} />
+          <Stat
+            label={t('Reeks', 'Streak')}
+            value={overview.streak === 0 ? '0 d' : `${overview.streak} d`}
+          />
+        </View>
 
-      <View style={styles.stats}>
-        <Stat label={t('Vandaag', 'Today')} value={formatSpan(overview.todaySeconds)} />
-        <Stat label={t('Deze week', 'This week')} value={formatSpan(overview.weekSeconds)} />
-        <Stat
-          label={t('Reeks', 'Streak')}
-          value={overview.streak === 0 ? '0 d' : `${overview.streak} d`}
-        />
-      </View>
-
-      <View style={styles.week}>
-        {overview.week.map((day, index) => (
-          <View key={day.date} style={styles.weekDay}>
-            <View style={styles.weekTrack}>
-              <View
-                style={[
-                  styles.weekFill,
-                  day.goalMet && styles.weekFillMet,
-                  { height: `${Math.round((day.seconds / best) * 100)}%` },
-                ]}
-              />
+        <View style={styles.week}>
+          {overview.week.map((day, index) => (
+            <View key={day.date} style={styles.weekDay}>
+              <View style={styles.weekTrack}>
+                <View
+                  style={[
+                    styles.weekFill,
+                    day.goalMet && styles.fillMet,
+                    { height: `${Math.round((day.seconds / best) * 100)}%` },
+                  ]}
+                />
+              </View>
+              <Text style={styles.weekLabel}>
+                {days[(new Date(day.date).getUTCDay() + 6) % 7] ?? days[index]}
+              </Text>
             </View>
-            <Text style={styles.weekLabel}>
-              {days[(new Date(day.date).getUTCDay() + 6) % 7] ?? days[index]}
-            </Text>
-          </View>
-        ))}
-      </View>
+          ))}
+        </View>
 
-      <Text style={styles.hint}>
-        {t(
-          `Je dagdoel staat op ${formatSpan(overview.dailyGoalMinutes * 60)}.`,
-          `Your daily goal is ${formatSpan(overview.dailyGoalMinutes * 60)}.`,
-        )}
-        {yours && yours.todaySeconds >= overview.dailyGoalMinutes * 60
-          ? t(' Vandaag gehaald.', ' Reached today.')
-          : ''}
-      </Text>
-    </Card>
+        <Text style={styles.hint}>
+          {t(
+            `Je dagdoel staat op ${formatSpan(overview.dailyGoalMinutes * 60)}.`,
+            `Your daily goal is ${formatSpan(overview.dailyGoalMinutes * 60)}.`,
+          )}
+          {yours && yours.todaySeconds >= overview.dailyGoalMinutes * 60
+            ? t(' Vandaag gehaald.', ' Reached today.')
+            : ''}
+        </Text>
+      </Card>
+    </Section>
   );
 }
 
@@ -841,8 +861,9 @@ function GroupSheet({
               accessibilityState={{ selected: active }}
               accessibilityLabel={t(`${item.name}, ${item.liveCount} nu bezig`, `${item.name}, ${item.liveCount} studying now`)}
               onPress={() => onPick(item.id)}
-              style={({ pressed }) => [styles.groupRow, index > 0 && styles.sheetLine, pressed && styles.rowPressed]}
+              style={({ pressed }) => [styles.groupRow, pressed && styles.rowPressed]}
             >
+              {index > 0 ? <View style={styles.sheetLine} /> : null}
               <View style={styles.sheetText}>
                 <Text style={styles.sheetName}>{item.name}</Text>
                 <Text style={styles.sheetSub}>
@@ -866,9 +887,9 @@ function NoGroups({ onNew }: { onNew: () => void }) {
     <Card>
       <View style={styles.cardHead}>
         <View style={styles.cardIcon}>
-          <Users color={COLORS.onYellow} size={21} />
+          <Users color={COLORS.strong} size={21} />
         </View>
-        <Text style={styles.cardHeadTitle}>{t('Blok samen', 'Study together')}</Text>
+        <Text style={styles.cardTitle}>{t('Blok samen', 'Study together')}</Text>
       </View>
       <Text style={styles.body}>
         {t('Maak een groep, deel de code met je vrienden, en jullie zien van elkaar wie er zit. Je tijd is enkel zichtbaar voor wie in dezelfde groep zit.', 'Create a group, share the code with your friends, and you see who is studying. Your time is only visible to people in the same group.')}
@@ -879,59 +900,45 @@ function NoGroups({ onNew }: { onNew: () => void }) {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: COLORS.paper },
-  scroll: { paddingBottom: SPACING.xxl },
-  content: { padding: SPACING.lg, paddingTop: SPACING.xl - 2, gap: SPACING.lg },
-  // Trekt de gele kop door wanneer je op iOS omlaag trekt.
-  overscroll: {
-    position: 'absolute',
-    top: -1000,
-    left: 0,
-    right: 0,
-    height: 1000,
-    backgroundColor: COLORS.head,
-  },
-  headLine: { fontFamily: FONTS.bold, fontSize: 17, color: COLORS.strong },
-  section: { gap: SPACING.md },
-  sectionTitle: { flexShrink: 1, fontFamily: FONTS.bold, fontSize: 22, letterSpacing: -0.5, color: COLORS.strong },
-  groupTitle: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, alignSelf: 'flex-start', paddingHorizontal: SPACING.xs },
-  groupTitleChevron: {
-    width: 26,
-    height: 26,
-    borderRadius: RADIUS.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: COLORS.paper2,
-  },
-  sheetList: { backgroundColor: COLORS.surface, borderRadius: RADIUS.md, overflow: 'hidden' },
-  groupRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, padding: SPACING.md },
-  sheetLine: { borderTopWidth: 1, borderTopColor: COLORS.line },
-  sheetText: { flex: 1, gap: 2 },
-  sheetName: { fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.ink },
-  sheetSub: { ...TYPE.small, color: COLORS.muted },
+  content: { paddingTop: SPACING.sm, gap: SPACING.xl },
+  stack: { gap: SPACING.md },
+  headLine: { ...TYPE.subhead, color: COLORS.muted },
+  pressed: { opacity: 0.7 },
+  rowPressed: { backgroundColor: COLORS.wash },
 
+  // De naam van de groep boven de zaal, met een pijltje: tik om te wisselen. Op
+  // de lijn van de grote titel, zoals een kop op Home.
+  groupTitle: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs, alignSelf: 'flex-start', paddingHorizontal: SPACING.xs },
+  groupName: { ...TYPE.title2, flexShrink: 1, color: COLORS.ink },
+
+  sheetList: { backgroundColor: COLORS.surface, borderRadius: RADIUS.cell, overflow: 'hidden' },
+  groupRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, minHeight: 48, paddingVertical: 11, paddingHorizontal: SPACING.lg },
+  sheetLine: {
+    position: 'absolute',
+    top: 0,
+    left: SPACING.lg,
+    right: 0,
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: COLORS.line2,
+  },
+  sheetText: { flex: 1, gap: 1 },
+  sheetName: { ...TYPE.bodyText, color: COLORS.ink },
+  sheetSub: { ...TYPE.subhead, color: COLORS.muted },
+
+  // De navy kaart met de skyline: blijft donker, zoals de nacht in de skyline.
   panel: {
     backgroundColor: COLORS.band,
-    borderRadius: 26,
+    borderRadius: RADIUS.card,
     overflow: 'hidden',
   },
   panelBody: { padding: SPACING.lg + 2, gap: SPACING.md },
-  panelTitle: { fontFamily: FONTS.bold, fontSize: 22, letterSpacing: -0.6, color: COLORS.onDark },
-  cardHead: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
-  cardIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
-    backgroundColor: COLORS.yellow,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  cardHeadTitle: { fontFamily: FONTS.bold, fontSize: 18, letterSpacing: -0.4, color: COLORS.ink },
-  panelHint: { ...TYPE.small, color: COLORS.onDarkMuted },
+  panelTitle: { ...TYPE.title2, color: COLORS.onDark },
+  panelHint: { ...TYPE.footnote, color: COLORS.onDarkMuted },
   clock: {
-    ...TYPE.pageTitle,
+    ...TYPE.largeTitle,
     fontSize: 40,
     lineHeight: 46,
+    letterSpacing: -0.9,
     color: COLORS.onDark,
     fontVariant: ['tabular-nums'],
   },
@@ -943,19 +950,19 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: SPACING.sm,
-    paddingVertical: 13,
+    minHeight: 48,
     borderRadius: RADIUS.pill,
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.22)',
+    backgroundColor: 'transparent',
   },
-  controlPressed: { opacity: 0.75 },
-  controlLabel: { ...TYPE.body, fontFamily: TYPE.cardTitle.fontFamily, color: COLORS.onDark },
-  controlStop: { backgroundColor: COLORS.yellow, borderColor: COLORS.yellow },
-  controlStopLabel: { color: COLORS.onYellow },
+  controlLabel: { ...TYPE.headline, color: COLORS.onDark },
+  controlStop: { backgroundColor: COLORS.brand, borderColor: COLORS.brand },
+  controlStopLabel: { color: COLORS.onBrand, fontFamily: FONTS.bold },
 
   subject: { gap: SPACING.sm },
   subjectInput: {
-    ...TYPE.body,
+    ...TYPE.bodyText,
     color: COLORS.onDark,
     backgroundColor: 'rgba(255,255,255,0.06)',
     borderWidth: 1,
@@ -967,99 +974,108 @@ const styles = StyleSheet.create({
 
   chipRow: { flexGrow: 0 },
   chip: {
+    minHeight: 34,
+    justifyContent: 'center',
     paddingHorizontal: SPACING.md,
-    paddingVertical: 7,
     borderRadius: RADIUS.pill,
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.18)',
+    backgroundColor: 'transparent',
     marginRight: SPACING.sm,
   },
-  chipOn: { backgroundColor: COLORS.yellow, borderColor: COLORS.yellow },
+  // Gekozen: de witte plaat met navy tekst, want navy (`selected`) valt weg op de navy kaart.
+  chipOn: { backgroundColor: COLORS.plate, borderColor: COLORS.plate },
   chipManage: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  sheetHint: { ...TYPE.small, color: COLORS.muted },
+  chipText: { ...TYPE.footnote, color: COLORS.onDarkMuted },
+  chipTextOn: { color: COLORS.onPlate, fontFamily: FONTS.semibold },
+
+  sheetHint: { ...TYPE.footnote, color: COLORS.muted },
   sheetRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
   sheetInput: {
-    ...TYPE.body,
+    ...TYPE.bodyText,
     flex: 1,
     color: COLORS.ink,
-    backgroundColor: COLORS.surface,
-    borderRadius: RADIUS.md,
-    borderWidth: 1,
-    borderColor: COLORS.controlBorder,
+    backgroundColor: COLORS.wash,
+    borderRadius: 12,
     paddingHorizontal: SPACING.md,
-    paddingVertical: 10,
+    minHeight: 44,
   },
-  sheetDelete: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
+  sheetAction: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
   disabled: { opacity: 0.4 },
-  chipText: { ...TYPE.small, color: COLORS.onDarkMuted },
-  chipTextOn: { color: COLORS.onYellow, fontFamily: TYPE.cardTitle.fontFamily },
-
 
   label: {
-    ...TYPE.kicker,
+    ...TYPE.footnote,
+    fontFamily: FONTS.semibold,
+    letterSpacing: 0.4,
+    textTransform: 'uppercase',
     color: COLORS.muted,
-    marginBottom: SPACING.sm,
   },
-  cardTitle: { ...TYPE.cardTitle, color: COLORS.ink },
-  body: { ...TYPE.body, color: COLORS.body },
-  hint: { ...TYPE.small, color: COLORS.muted, marginTop: SPACING.sm },
-  problem: { ...TYPE.small, color: COLORS.ink, textAlign: 'center' },
+  cardHead: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
+  // Het tegeltje bij "Blok samen": navy op een navy waas, zoals een `RowIcon`.
+  cardIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: COLORS.wash,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cardTitle: { ...TYPE.headline, flexShrink: 1, color: COLORS.ink },
+  body: { ...TYPE.bodyText, color: COLORS.body },
+  hint: { ...TYPE.footnote, color: COLORS.muted },
 
-  seat: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, paddingVertical: 9 },
+  seat: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, paddingVertical: 8 },
   seatText: { flex: 1, minWidth: 0 },
-  seatName: { ...TYPE.body, fontFamily: TYPE.cardTitle.fontFamily, color: COLORS.ink },
-  seatSub: { ...TYPE.small, color: COLORS.muted },
-  seatTime: {
-    ...TYPE.body,
-    fontFamily: TYPE.cardTitle.fontFamily,
-    color: COLORS.ink,
-    fontVariant: ['tabular-nums'],
-  },
+  seatName: { ...TYPE.headline, color: COLORS.ink },
+  seatSub: { ...TYPE.subhead, color: COLORS.muted },
+  seatTime: { ...TYPE.headline, color: COLORS.ink, fontVariant: ['tabular-nums'] },
   seatTimeDim: { color: COLORS.muted },
 
   avatar: { width: 34, height: 34, borderRadius: 17, backgroundColor: COLORS.paper2 },
   avatarEmpty: { alignItems: 'center', justifyContent: 'center' },
-  avatarLive: { borderWidth: 2, borderColor: COLORS.yellow },
-  initials: { ...TYPE.small, fontFamily: TYPE.cardTitle.fontFamily, color: COLORS.strong },
+  // Wie nu bezig is: een groene ring, de kleur van wat loopt.
+  avatarLive: { borderWidth: 2, borderColor: COLORS.okInk },
+  initials: { ...TYPE.footnote, fontFamily: FONTS.semibold, color: COLORS.strong },
 
   groupLink: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACING.sm,
-    borderTopWidth: 1,
-    borderTopColor: COLORS.line,
-    marginTop: SPACING.sm,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: COLORS.line2,
+    marginTop: SPACING.xs,
     paddingTop: SPACING.md,
   },
-  groupLinkText: { ...TYPE.small, color: COLORS.muted, flex: 1 },
-  rowPressed: { opacity: 0.6 },
+  groupLinkText: { ...TYPE.footnote, color: COLORS.muted, flex: 1 },
 
-  goalLine: { ...TYPE.sectionTitle, color: COLORS.ink },
+  goalLine: { ...TYPE.title3, color: COLORS.ink },
   track: {
     height: 8,
     borderRadius: RADIUS.pill,
     backgroundColor: COLORS.paper2,
     overflow: 'hidden',
-    marginTop: SPACING.sm,
+    marginTop: SPACING.xs,
   },
-  trackFill: { height: '100%', backgroundColor: COLORS.yellowDeep, borderRadius: RADIUS.pill },
+  trackFill: { height: '100%', backgroundColor: COLORS.strong, borderRadius: RADIUS.pill },
+  // Een doel dat gehaald is, groen: de balk van de groep en de dag van je week.
+  fillMet: { backgroundColor: COLORS.okInk },
 
-  rank: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, paddingVertical: 8 },
+  rank: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, paddingVertical: 6 },
   pos: {
-    ...TYPE.small,
-    fontFamily: TYPE.cardTitle.fontFamily,
+    ...TYPE.footnote,
+    fontFamily: FONTS.semibold,
     color: COLORS.muted,
-    width: 14,
+    minWidth: 14,
     fontVariant: ['tabular-nums'],
   },
   rankText: { flex: 1, minWidth: 0, gap: 5 },
-  rankName: { ...TYPE.small, fontFamily: TYPE.cardTitle.fontFamily, color: COLORS.ink },
+  rankName: { ...TYPE.subhead, fontFamily: FONTS.semibold, color: COLORS.ink },
   bar: { height: 4, borderRadius: RADIUS.pill, backgroundColor: COLORS.paper2, overflow: 'hidden' },
-  barFill: { height: '100%', backgroundColor: COLORS.strong, borderRadius: RADIUS.pill },
-  barFillMine: { backgroundColor: COLORS.yellowDeep },
+  barFill: { height: '100%', backgroundColor: COLORS.muted, borderRadius: RADIUS.pill },
+  barFillMine: { backgroundColor: COLORS.selected },
   rankTime: {
-    ...TYPE.small,
-    fontFamily: TYPE.cardTitle.fontFamily,
+    ...TYPE.subhead,
+    fontFamily: FONTS.semibold,
     color: COLORS.body,
     fontVariant: ['tabular-nums'],
   },
@@ -1067,21 +1083,20 @@ const styles = StyleSheet.create({
   stats: { flexDirection: 'row', gap: SPACING.sm },
   stat: {
     flex: 1,
-    backgroundColor: COLORS.paper2,
-    borderRadius: RADIUS.sm,
+    backgroundColor: COLORS.wash,
+    borderRadius: 12,
     paddingVertical: SPACING.md,
     alignItems: 'center',
   },
-  statLabel: { ...TYPE.kicker, fontSize: 9.5, color: COLORS.muted },
+  statLabel: { ...TYPE.caption2, letterSpacing: 0.4, color: COLORS.muted },
   statValue: {
-    ...TYPE.sectionTitle,
-    fontSize: 17,
+    ...TYPE.headline,
     color: COLORS.ink,
     marginTop: 2,
     fontVariant: ['tabular-nums'],
   },
 
-  week: { flexDirection: 'row', gap: 6, marginTop: SPACING.lg, height: 74 },
+  week: { flexDirection: 'row', gap: 6, marginTop: SPACING.sm, height: 80 },
   weekDay: { flex: 1, gap: 5 },
   weekTrack: {
     flex: 1,
@@ -1091,6 +1106,5 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   weekFill: { backgroundColor: COLORS.strong, borderRadius: 5 },
-  weekFillMet: { backgroundColor: COLORS.yellowDeep },
-  weekLabel: { ...TYPE.small, fontSize: 10, color: COLORS.muted, textAlign: 'center' },
+  weekLabel: { ...TYPE.caption2, color: COLORS.muted, textAlign: 'center' },
 });

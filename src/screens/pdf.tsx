@@ -6,10 +6,12 @@ import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 
-import { HeadButton, PageHead } from '../components/PageHead';
+import { GlassButton } from '../components/glass/GlassButton';
+import { NavBar, useBottomInset } from '../components/head';
 import { Empty } from '../components/ui';
 import { COLORS } from '../theme/tokens';
 import { t } from '../i18n';
+import { WEBVIEW_DECELERATION } from '../webView';
 
 /**
  * Een pdf in de app zelf, voor de documenten van Burgieclan (november 2026). Tot
@@ -26,8 +28,10 @@ import { t } from '../i18n';
  * als base64 in de pagina gezet. Een eigen native pdf-module zou niet in Expo Go
  * zitten (zie AGENTS.md), en dan kon niemand de app nog op een iPhone bekijken.
  *
- * De kop blijft hier staan: de WebView scrolt zelf, en een kop die meeschuift
- * kan daar niet in.
+ * Glas (eind november 2026): een vaste balk met terugknop, titel en delen. De
+ * WebView scrolt zelf, en een balk die meeschuift kan daar niet in. Het document
+ * eindigt boven de zwevende tabbalk, zodat ook de onderkant van de laatste
+ * pagina leesbaar blijft.
  */
 export default function PdfScreen() {
   const { url, title } = useLocalSearchParams<{ url?: string; title?: string }>();
@@ -35,6 +39,7 @@ export default function PdfScreen() {
   const [error, setError] = useState(false);
   const [rendered, setRendered] = useState(false);
   const web = useRef<React.ComponentRef<typeof WebView>>(null);
+  const bottom = useBottomInset(0);
 
   const invalid = typeof url !== 'string' || !/^https:\/\//i.test(url);
 
@@ -69,15 +74,16 @@ export default function PdfScreen() {
     }
   };
 
-  const head = (
-    <PageHead
+  const bar = (
+    <NavBar
       title={title ?? 'Document'}
-      inline
       right={
         file ? (
-          <HeadButton accessibilityLabel={t('Delen of bewaren', 'Share or save')} onPress={() => void Sharing.shareAsync(file.uri)}>
-            <Share size={19} color={COLORS.ink} />
-          </HeadButton>
+          <GlassButton
+            icon={Share}
+            accessibilityLabel={t('Delen of bewaren', 'Share or save')}
+            onPress={() => void Sharing.shareAsync(file.uri)}
+          />
         ) : undefined
       }
     />
@@ -86,7 +92,7 @@ export default function PdfScreen() {
   if (error || invalid) {
     return (
       <View style={styles.root}>
-        {head}
+        {bar}
         <Empty
           title={t('Document niet geopend', 'Document not opened')}
           hint={t('Het bestand kon niet opgehaald worden. Ga terug en probeer het opnieuw.', 'The file could not be loaded. Go back and try again.')}
@@ -96,36 +102,41 @@ export default function PdfScreen() {
   }
 
   return (
-    <View style={styles.root}>
-      {head}
-      {file ? (
-        <WebView
-          ref={web}
-          source={{ html: PDF_JS_PAGE, baseUrl: 'https://cdn.jsdelivr.net' }}
-          originWhitelist={['*']}
-          style={styles.web}
-          // Gewoon vloeiend scrollen, zonder af te remmen naar een pagina.
-          decelerationRate="normal"
-          onLoadEnd={() => void sendToPdfJs()}
-          onMessage={(event) => {
-            if (event.nativeEvent.data === 'ok') setRendered(true);
-            else if (event.nativeEvent.data === 'error') setError(true);
-          }}
-          onError={() => setError(true)}
-        />
-      ) : null}
-      {!rendered ? (
-        <View style={styles.loading} pointerEvents="none">
-          <ActivityIndicator color={COLORS.strong} size="large" />
-        </View>
-      ) : null}
+    <View style={[styles.root, { paddingBottom: bottom }]}>
+      {bar}
+      <View style={styles.page}>
+        {file ? (
+          <WebView
+            ref={web}
+            source={{ html: PDF_JS_PAGE, baseUrl: 'https://cdn.jsdelivr.net' }}
+            originWhitelist={['*']}
+            style={styles.web}
+            // Gewoon vloeiend scrollen, zonder af te remmen naar een pagina.
+            decelerationRate={WEBVIEW_DECELERATION}
+            onLoadEnd={() => void sendToPdfJs()}
+            onMessage={(event) => {
+              if (event.nativeEvent.data === 'ok') setRendered(true);
+              else if (event.nativeEvent.data === 'error') setError(true);
+            }}
+            onError={() => setError(true)}
+          />
+        ) : null}
+        {!rendered ? (
+          <View style={styles.loading} pointerEvents="none">
+            <ActivityIndicator color={COLORS.strong} size="large" />
+          </View>
+        ) : null}
+      </View>
     </View>
   );
 }
 
 /**
  * pdf.js 3 (de laatste met een gewoon script en geen modules), elke pagina op de
- * breedte van het scherm, onder elkaar. Knijpen zoomt de hele pagina.
+ * breedte van het scherm, onder elkaar. Knijpen zoomt de hele pagina. De grond
+ * is die van de WebView zelf (`paper2`), ook in het donkere thema: anders licht
+ * het vlak rond de pagina's op zodra pdf.js laadt. Witte pagina's zonder schaduw,
+ * zoals de cellen van Glas op papier.
  */
 const PDF_JS = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build';
 const PDF_JS_PAGE = `<!doctype html>
@@ -133,9 +144,9 @@ const PDF_JS_PAGE = `<!doctype html>
 <head>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5, user-scalable=yes">
 <style>
-  html, body { margin: 0; background: #E6ECF5; -webkit-overflow-scrolling: touch; }
+  html, body { margin: 0; background: ${COLORS.paper2}; -webkit-overflow-scrolling: touch; }
   #pages { display: flex; flex-direction: column; gap: 10px; padding: 10px 0 40px; align-items: center; }
-  canvas { background: #fff; box-shadow: 0 2px 10px rgba(14,26,54,0.12); max-width: 100%; }
+  canvas { background: #fff; max-width: 100%; }
 </style>
 <script src="${PDF_JS}/pdf.min.js"></script>
 </head>
@@ -178,10 +189,11 @@ const PDF_JS_PAGE = `<!doctype html>
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: COLORS.paper },
+  page: { flex: 1 },
   web: { flex: 1, backgroundColor: COLORS.paper2 },
+  // In het midden van de pagina, onder de balk.
   loading: {
     ...StyleSheet.absoluteFill,
-    top: 120,
     alignItems: 'center',
     justifyContent: 'center',
   },

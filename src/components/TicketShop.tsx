@@ -5,7 +5,8 @@ import type { AppTicketEventDetail } from '../api/contract';
 import { formatEuro } from '../format';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../theme/tokens';
 import { Stepper } from './Stepper';
-import { Button, Card, CardList, Empty } from './ui';
+import { GlassSurface } from './glass/GlassSurface';
+import { Button, Card, CardList, Empty, SectionHeading } from './ui';
 import { t } from '../i18n';
 
 /**
@@ -55,13 +56,9 @@ export function useTicketSelection(event: AppTicketEventDetail | null): TicketSe
   return { quantities, setQuantity, totals, belowMinimum };
 }
 
-/** De kop van een deel, een titel in navy zoals op Home. */
+/** De kop van een deel, zoals elke kop boven een gegroepeerde lijst (Glas). */
 export function ShopHeading({ children }: { children: string }) {
-  return (
-    <Text accessibilityRole="header" style={styles.heading}>
-      {children}
-    </Text>
-  );
+  return <SectionHeading>{children}</SectionHeading>;
 }
 
 /** Hoeveel er nog zijn: uitverkocht in grijs, tien of minder in het geel van "bijna op". */
@@ -163,14 +160,17 @@ export function TicketTypes({
 }
 
 /**
- * Zodra er een ticket gekozen is: het totaal en "Bestellen", vast onderaan. De
+ * Zodra er een ticket gekozen is: het totaal en "Bestellen" in een glazen balk
+ * die boven de tabbalk zweeft (geef hem aan `floating` van `GlassScroll`). De
  * namen, je gegevens en betalen staan op het volgende scherm.
+ *
+ * "Bestellen" is de prominente knop van het scherm, de gele.
  */
 export function TicketOrderBar({ selection, onOrder }: { selection: TicketSelection; onOrder: () => void }) {
   const { totals, belowMinimum } = selection;
   if (totals.count === 0) return null;
   return (
-    <View style={styles.bar}>
+    <GlassSurface style={styles.bar}>
       <View style={styles.flex}>
         <Text style={styles.barTotal}>
           {totals.count} {totals.count === 1 ? 'ticket' : 'tickets'}, {totals.cents === 0 ? t('gratis', 'free') : formatEuro(totals.cents)}
@@ -182,54 +182,38 @@ export function TicketOrderBar({ selection, onOrder }: { selection: TicketSelect
         ) : null}
       </View>
       <View style={styles.barButton}>
-        <Button label={t('Bestellen', 'Order')} disabled={Boolean(belowMinimum)} onPress={onOrder} />
+        <Button label={t('Bestellen', 'Order')} variant="prominent" disabled={Boolean(belowMinimum)} onPress={onOrder} />
       </View>
-    </View>
+    </GlassSurface>
   );
 }
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  heading: {
-    fontFamily: FONTS.bold,
-    fontSize: 22,
-    letterSpacing: -0.5,
-    color: COLORS.strong,
-    marginTop: SPACING.sm,
-    paddingHorizontal: SPACING.xs,
-  },
-  title: { ...TYPE.cardTitle, color: COLORS.ink },
-  body: { ...TYPE.body, color: COLORS.body },
-  hint: { ...TYPE.small, color: COLORS.muted },
-  typeBlock: { paddingVertical: SPACING.lg, gap: SPACING.sm },
+  title: { ...TYPE.headline, color: COLORS.ink },
+  body: { ...TYPE.bodyText, color: COLORS.body },
+  hint: { ...TYPE.footnote, color: COLORS.muted },
+  typeBlock: { paddingVertical: SPACING.md, gap: SPACING.sm },
   typeRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
   typeText: { flex: 1, gap: 2 },
   priceRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, marginTop: 2 },
-  price: { ...TYPE.small, fontSize: 14, color: COLORS.body, fontVariant: ['tabular-nums'] },
-  chip: { height: 22, justifyContent: 'center', paddingHorizontal: SPACING.sm, borderRadius: RADIUS.pill },
+  price: { ...TYPE.subhead, color: COLORS.body, fontVariant: ['tabular-nums'] },
+  chip: { minHeight: 22, justifyContent: 'center', paddingHorizontal: SPACING.sm, borderRadius: RADIUS.pill },
   chipLow: { backgroundColor: COLORS.lowBg },
   chipFull: { backgroundColor: COLORS.paper2 },
-  chipLabel: { fontFamily: FONTS.semibold, fontSize: 12 },
+  chipLabel: { ...TYPE.caption, fontFamily: FONTS.semibold },
   chipLabelLow: { color: COLORS.lowInk },
   chipLabelFull: { color: COLORS.body },
-  // Het totaal en de knop, zwevend boven de tabbalk zoals bij de broodjes.
+  // Het totaal en de knop, in een glazen balk boven de tabbalk.
   bar: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACING.md,
-    marginHorizontal: SPACING.md,
-    marginBottom: SPACING.sm,
-    paddingLeft: SPACING.lg,
-    paddingRight: SPACING.md,
-    paddingVertical: SPACING.md,
-    borderRadius: 22,
-    backgroundColor: COLORS.surface,
-    shadowColor: COLORS.navy,
-    shadowOpacity: 0.18,
-    shadowRadius: 18,
-    shadowOffset: { width: 0, height: 10 },
-    elevation: 6,
+    paddingLeft: SPACING.lg + 2,
+    paddingRight: SPACING.sm,
+    paddingVertical: SPACING.sm,
+    borderRadius: 32,
   },
-  barTotal: { fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.ink, fontVariant: ['tabular-nums'] },
-  barButton: { minWidth: 132 },
+  barTotal: { ...TYPE.headline, color: COLORS.ink, fontVariant: ['tabular-nums'] },
+  barButton: { minWidth: 136 },
 });

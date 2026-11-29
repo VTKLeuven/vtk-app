@@ -1,8 +1,6 @@
-import { Image } from 'expo-image';
 import { Ticket } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import type { AppCalendarEvent, AppEventMoment, AppLocale } from '../api/contract';
 import { formatDay, formatTime } from '../format';
@@ -10,59 +8,60 @@ import { dayKeyOf } from '../monthGrid';
 import { eventDayKeys } from '../moments';
 import { addDays } from '../planning/grid';
 import { IS_DARK } from '../theme/mode';
-import { COLORS, FONTS, RADIUS, SPACING } from '../theme/tokens';
+import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../theme/tokens';
 import { CroppedPhoto } from './CroppedPhoto';
-import { useStatusBar } from './PageHead';
 import { t } from '../i18n';
 
 /** Zoveel dagen toont de strook, vandaag inbegrepen. */
 export const WEEK_DAYS = 7;
-const SIDE = SPACING.xl - 4;
 const GAP = 10;
 /** Zoveel van de volgende kaart blijft zichtbaar, zodat je ziet dat er te vegen valt. */
 const PEEK = 38;
-const PHOTO_HEIGHT = 206;
+const PHOTO_HEIGHT = 196;
 
 /**
- * De kop van Home, voorstel G.1 van november 2026: een geel vlak met het logo en
- * je naam, "Deze week bij VTK", een strook met de komende zeven dagen en de
- * evenementen van de gekozen dag als kaarten die je opzij veegt.
+ * De merkkaart van Home (Glas, eind november 2026): het enige gele vlak van de
+ * app, met "Deze week bij VTK" en een strook met de komende zeven dagen. De
+ * evenementen van de gekozen dag staan eronder op papier, als witte kaarten die
+ * je opzij veegt.
  *
- * Tot dan opende Home met de evenementen als foto over de volle breedte die om de
- * zeven seconden doorschoof (voorstel F1). Die kop zei enkel wat er
- * aankwam, niet wanneer; de strook zegt in één oogopslag welke dagen iets hebben.
+ * Tot dan was dit de gele kop van Home over de volle breedte, met het logo, je
+ * naam en je bonnetjes erin (voorstel G.1). Je naam is nu de grote titel van het
+ * scherm, de bonnetjes en de snelknop staan als glazen knoppen in de balk, en het
+ * logo viel weg: de kaart zegt al "bij VTK". In het donker valt het gele vlak weg
+ * en draagt de gele titel de kaart, met de gekozen dag in het geel.
  *
  * De eerste dag met een evenement staat open: is er vandaag niets (meer), dan
  * staat het eerstvolgende er meteen. Zonder evenementen in de komende zeven dagen
  * staat er onder de strook niets. Een dag zonder evenementen is vaag maar blijft
- * aantikbaar, en zegt dan dat er niets gepland is. De kaarten staan niet vanzelf te draaien:
- * wat je niet zelf beweegt, beweegt niet.
+ * aantikbaar, en zegt dan dat er niets gepland is. De kaarten staan niet vanzelf
+ * te draaien: wat je niet zelf beweegt, beweegt niet.
  */
 export function WeekHero({
   events,
   today,
   locale,
-  greeting,
-  actions,
   onOpen,
+  bleed = 0,
 }: {
   /** De evenementen van deze week; per dag wordt hier gekozen. */
   events: AppCalendarEvent[];
   /** Vandaag als `YYYY-MM-DD` in Brussel, op de klok van de server. */
   today: string;
   locale: AppLocale;
-  greeting: string;
-  actions?: React.ReactNode;
   onOpen: (id: string) => void;
+  /**
+   * Hoe ver de kaarten links en rechts buiten dit blok mogen lopen: op een
+   * telefoon tot tegen de rand van het scherm (de marge van de inhoud), in een
+   * kolom op een tablet niet.
+   */
+  bleed?: number;
 }) {
-  const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
+  // De breedte van het blok zelf en niet van het venster: op een tablet staat het in een kolom.
+  const [width, setWidth] = useState(0);
   // `null` zolang je zelf niets aantikte.
   const [selected, setSelected] = useState<string | null>(null);
   const days = useMemo(() => Array.from({ length: WEEK_DAYS }, (_, i) => addDays(today, i)), [today]);
-
-  // Op geel hoort een donkere statusbalk.
-  useStatusBar('dark');
 
   const byDay = useMemo(() => {
     const map = new Map<string, DayItem[]>();
@@ -89,62 +88,54 @@ export function WeekHero({
   const day = selected && days.includes(selected) ? selected : firstBusy;
   const items = day ? (byDay.get(day) ?? []) : [];
   const single = items.length === 1;
-  const cardWidth = single ? width - SIDE * 2 : width - SIDE * 2 - PEEK;
+  const cardWidth = Math.max(0, single ? width : width - PEEK);
 
   return (
-    <View style={[styles.hero, { paddingTop: insets.top + SPACING.sm }]}>
-      <View style={styles.top}>
-        <View style={styles.brand}>
-          <Image
-            source={require('../../assets/vtk-logo.png')}
-            style={styles.logo}
-            contentFit="contain"
-            tintColor={COLORS.headTitle}
-            accessibilityLabel="VTK"
-          />
-          <Text style={styles.greeting} numberOfLines={1}>
-            {greeting}
-          </Text>
+    <View style={styles.wrap} onLayout={(event) => setWidth(Math.round(event.nativeEvent.layout.width))}>
+      <View style={styles.card}>
+        <Text accessibilityRole="header" style={styles.title} maxFontSizeMultiplier={1.6}>
+          {t('Deze week bij VTK', 'This week at VTK')}
+        </Text>
+
+        <View style={styles.strip}>
+          {days.map((key) => {
+            const count = byDay.get(key)?.length ?? 0;
+            const active = key === day;
+            return (
+              <Pressable collapsable={false}
+                key={key}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+                accessibilityLabel={`${dayTitle(key, today, locale)}, ${countLabel(count)}`}
+                onPress={() => setSelected(key)}
+                style={({ pressed }) => [
+                  styles.day,
+                  count > 0 && styles.dayBusy,
+                  active && styles.dayActive,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Text
+                  maxFontSizeMultiplier={1.3}
+                  style={[styles.dayName, count === 0 && styles.dayQuiet, active && styles.dayNameActive]}
+                >
+                  {weekdayShort(key, locale)}
+                </Text>
+                <Text
+                  maxFontSizeMultiplier={1.3}
+                  style={[styles.dayNumber, count === 0 && styles.dayQuiet, active && styles.dayNumberActive]}
+                >
+                  {Number(key.slice(8))}
+                </Text>
+                <View style={styles.dots}>
+                  {Array.from({ length: Math.min(count, 3) }, (_, i) => (
+                    <View key={i} style={[styles.dot, active && styles.dotActive]} />
+                  ))}
+                </View>
+              </Pressable>
+            );
+          })}
         </View>
-        {actions}
-      </View>
-
-      <Text accessibilityRole="header" style={styles.title}>
-        {t('Deze week bij VTK', 'This week at VTK')}
-      </Text>
-
-      <View style={styles.strip}>
-        {days.map((key) => {
-          const count = byDay.get(key)?.length ?? 0;
-          const active = key === day;
-          return (
-            <Pressable
-              key={key}
-              accessibilityRole="button"
-              accessibilityState={{ selected: active }}
-              accessibilityLabel={`${dayTitle(key, today, locale)}, ${countLabel(count)}`}
-              onPress={() => setSelected(key)}
-              style={({ pressed }) => [
-                styles.day,
-                count > 0 && styles.dayBusy,
-                active && styles.dayActive,
-                pressed && styles.pressed,
-              ]}
-            >
-              <Text style={[styles.dayName, count === 0 && styles.dayQuiet, active && styles.dayNameActive]}>
-                {weekdayShort(key, locale)}
-              </Text>
-              <Text style={[styles.dayNumber, count === 0 && styles.dayQuiet, active && styles.dayNumberActive]}>
-                {Number(key.slice(8))}
-              </Text>
-              <View style={styles.dots}>
-                {Array.from({ length: Math.min(count, 3) }, (_, i) => (
-                  <View key={i} style={[styles.dot, active && styles.dotActive]} />
-                ))}
-              </View>
-            </Pressable>
-          );
-        })}
       </View>
 
       {/* Geen enkel evenement in de komende zeven dagen: dan staat hier niets,
@@ -160,7 +151,7 @@ export function WeekHero({
         <View style={styles.empty}>
           <Text style={styles.emptyText}>{t('Niets gepland op deze dag.', 'Nothing planned on this day.')}</Text>
         </View>
-      ) : (
+      ) : width > 0 ? (
         <ScrollView
           // Een nieuwe dag begint weer bij de eerste kaart.
           key={day}
@@ -169,8 +160,8 @@ export function WeekHero({
           snapToInterval={cardWidth + GAP}
           decelerationRate="fast"
           scrollEnabled={!single}
-          style={styles.pager}
-          contentContainerStyle={styles.pagerContent}
+          style={{ marginHorizontal: -bleed }}
+          contentContainerStyle={[styles.pagerContent, { paddingHorizontal: bleed }]}
         >
           {items.map((item) => (
             <EventCard
@@ -182,7 +173,7 @@ export function WeekHero({
             />
           ))}
         </ScrollView>
-      )}
+      ) : null}
     </View>
   );
 }
@@ -219,7 +210,7 @@ function EventCard({
         .filter(Boolean)
         .join(', ')}
       onPress={onPress}
-      style={({ pressed }) => [styles.card, { width }, pressed && styles.cardPressed]}
+      style={({ pressed }) => [styles.eventCard, { width }, pressed && styles.cardPressed]}
     >
       <View style={styles.photo}>
         {event.imageUrl ? (
@@ -240,7 +231,7 @@ function EventCard({
         </View>
         {event.ticketSlug ? (
           <View style={styles.ticket}>
-            <Ticket color={COLORS.onYellow} size={20} />
+            <Ticket color={COLORS.strong} size={20} />
           </View>
         ) : null}
       </View>
@@ -271,19 +262,14 @@ function weekdayShort(key: string, locale: AppLocale): string {
 }
 
 const styles = StyleSheet.create({
-  hero: {
-    paddingHorizontal: SIDE,
-    paddingBottom: SIDE + 2,
+  wrap: { gap: SPACING.md },
+  card: {
+    padding: SPACING.lg + 2,
     gap: SPACING.lg,
-    backgroundColor: COLORS.head,
-    borderBottomLeftRadius: 32,
-    borderBottomRightRadius: 32,
+    backgroundColor: COLORS.brandCard,
+    borderRadius: RADIUS.card,
   },
-  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.sm },
-  brand: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
-  logo: { width: 52, height: 30 },
-  greeting: { flexShrink: 1, fontFamily: FONTS.bold, fontSize: 19, letterSpacing: -0.3, color: COLORS.strong },
-  title: { fontFamily: FONTS.bold, fontSize: 34, lineHeight: 38, letterSpacing: -1.3, color: COLORS.headTitle },
+  title: { ...TYPE.title1, color: COLORS.brandCardTitle },
 
   strip: { flexDirection: 'row', gap: 6 },
   day: {
@@ -293,65 +279,73 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 1,
     borderRadius: 12,
-    // In het donker staat er geen geel vlak achter: een rand houdt de dagen vierkant.
+    // Met `collapsable={false}` op de dag: krijgt een vlak pas later een achtergrond,
+    // dan tekent Android zijn hoeken anders vierkant. In het donker houdt een rand
+    // de dagen vierkant.
     borderWidth: IS_DARK ? 1 : 0,
     borderColor: COLORS.line2,
   },
   dayBusy: { backgroundColor: COLORS.wash },
-  dayActive: { backgroundColor: COLORS.selected, borderColor: COLORS.selected },
+  dayActive: { backgroundColor: COLORS.brandDayOn, borderColor: COLORS.brandDayOn },
   pressed: { opacity: 0.7 },
-  dayName: { fontFamily: FONTS.bold, fontSize: 9, letterSpacing: 0.4, color: COLORS.strong },
-  dayNameActive: { color: COLORS.onSelectedAccent },
+  // 11 pt: het minimum van iOS. Tot eind november 2026 stond hier 9.
+  dayName: { fontFamily: FONTS.bold, fontSize: 11, lineHeight: 13, letterSpacing: 0.4, color: COLORS.onBrandCard },
+  dayNameActive: { color: COLORS.onBrandDayOn },
   dayNumber: {
     fontFamily: FONTS.bold,
-    fontSize: 16,
-    lineHeight: 19,
-    color: COLORS.strong,
+    fontSize: 17,
+    lineHeight: 20,
+    color: COLORS.onBrandCard,
     fontVariant: ['tabular-nums'],
   },
-  dayNumberActive: { color: COLORS.onSelected },
-  dayQuiet: { opacity: 0.55 },
+  dayNumberActive: { color: COLORS.onBrandDayOn },
+  // Een kleur en geen doorzichtigheid: navy op 70% haalt 5,53:1 op het geel.
+  dayQuiet: { color: COLORS.brandQuiet },
   dots: { flexDirection: 'row', gap: 2, height: 4 },
-  dot: { width: 4, height: 4, borderRadius: 2, backgroundColor: COLORS.strong },
-  dotActive: { backgroundColor: COLORS.onSelectedAccent },
+  dot: { width: 4, height: 4, borderRadius: 2, backgroundColor: COLORS.onBrandCard },
+  dotActive: { backgroundColor: COLORS.onBrandDayOn },
 
-  dayHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: -6 },
-  dayTitle: { fontFamily: FONTS.bold, fontSize: 15, color: COLORS.strong },
-  dayCount: { fontFamily: FONTS.semibold, fontSize: 13, color: COLORS.strong },
+  dayHead: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    paddingHorizontal: SPACING.xs,
+    marginTop: SPACING.xs,
+  },
+  dayTitle: { ...TYPE.headline, color: COLORS.ink },
+  dayCount: { ...TYPE.footnote, color: COLORS.muted },
 
   empty: {
     paddingVertical: SPACING.xl,
     paddingHorizontal: SPACING.lg,
-    borderRadius: 20,
+    borderRadius: RADIUS.card,
     borderWidth: 1.5,
     borderStyle: 'dashed',
     borderColor: COLORS.line2,
     alignItems: 'center',
   },
-  emptyText: { fontFamily: FONTS.medium, fontSize: 14, color: COLORS.strong },
+  emptyText: { ...TYPE.subhead, color: COLORS.muted },
 
-  // Tot tegen de rand van het scherm, zodat de volgende kaart eronder uit piept.
-  pager: { marginHorizontal: -SIDE },
-  pagerContent: { paddingHorizontal: SIDE, gap: GAP },
-  card: { borderRadius: 20, overflow: 'hidden', backgroundColor: COLORS.surface },
+  pagerContent: { gap: GAP },
+  eventCard: { borderRadius: RADIUS.card, overflow: 'hidden', backgroundColor: COLORS.surface },
   cardPressed: { opacity: 0.92 },
   photo: { height: PHOTO_HEIGHT, backgroundColor: COLORS.paper2, overflow: 'hidden' },
   cardBody: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACING.md,
-    paddingHorizontal: 14,
+    paddingHorizontal: SPACING.lg,
     paddingVertical: SPACING.md,
   },
   cardText: { flex: 1, gap: 2 },
-  cardWhen: { fontFamily: FONTS.bold, fontSize: 12, color: COLORS.strong, fontVariant: ['tabular-nums'] },
-  cardTitle: { fontFamily: FONTS.semibold, fontSize: 16, color: COLORS.ink },
-  cardMeta: { fontFamily: FONTS.regular, fontSize: 13, color: COLORS.muted },
+  cardWhen: { ...TYPE.footnote, fontFamily: FONTS.semibold, color: COLORS.strong, fontVariant: ['tabular-nums'] },
+  cardTitle: { ...TYPE.headline, color: COLORS.ink },
+  cardMeta: { ...TYPE.footnote, color: COLORS.muted },
   ticket: {
     width: 44,
     height: 44,
     borderRadius: RADIUS.pill,
-    backgroundColor: COLORS.yellow,
+    backgroundColor: COLORS.wash,
     alignItems: 'center',
     justifyContent: 'center',
   },

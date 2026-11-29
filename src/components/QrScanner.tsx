@@ -132,7 +132,7 @@ const styles = StyleSheet.create({
     gap: SPACING.lg,
     padding: SPACING.xl,
   },
-  message: { ...TYPE.body, color: COLORS.onDark, textAlign: 'center' },
+  message: { ...TYPE.bodyText, color: COLORS.onDark, textAlign: 'center' },
   reticle: {
     width: '62%',
     aspectRatio: 1,
@@ -151,5 +151,5 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACING.md,
     paddingVertical: SPACING.sm,
   },
-  hint: { ...TYPE.small, color: COLORS.onDark, textAlign: 'center' },
+  hint: { ...TYPE.footnote, color: COLORS.onDark, textAlign: 'center' },
 });

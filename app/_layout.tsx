@@ -5,7 +5,6 @@ import {
   Inter_700Bold,
   useFonts,
 } from '@expo-google-fonts/inter';
-import { InstrumentSerif_400Regular_Italic } from '@expo-google-fonts/instrument-serif';
 import * as Notifications from 'expo-notifications';
 import { Stack, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -46,7 +45,6 @@ export default function RootLayout() {
     Inter_500Medium,
     Inter_600SemiBold,
     Inter_700Bold,
-    InstrumentSerif_400Regular_Italic,
   });
 
   useEffect(() => {

@@ -14,6 +14,7 @@ import {
   View,
   type TextInputInstance,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ApiError } from '../../api/client';
 import {
   addEventScanner,
@@ -22,7 +23,7 @@ import {
   removeEventScanner,
   searchScannerCandidates,
 } from '../../api/scanner';
-import { FONTS, HIT_TARGET, QR, RADIUS, SCANNER, SPACING, TICKET_COLORS } from '../../theme/tokens';
+import { COLORS, FONTS, HIT_TARGET, QR, RADIUS, SCANNER, SPACING, TICKET_COLORS, TYPE } from '../../theme/tokens';
 import type {
   EventScanner,
   ScanHistoryItem,
@@ -31,8 +32,10 @@ import type {
   ScannerManifest,
   ScannerManifestEntry,
 } from '../../scanner/types';
+import { IconButton } from '../IconButton';
 import { HistoryRow } from './SessionPanel';
 import { t } from '../../i18n';
+import { MODAL_ORIENTATIONS } from '../../theme/layout';
 
 /**
  * Hoeveel het klavier onderaan het scherm inneemt, nul wanneer het weg is.
@@ -73,6 +76,10 @@ function useKeyboardInset() {
  * er nog achter, en dat hoort zo. Komt het klavier op, dan groeit het paneel er
  * net genoeg mee naar boven zodat de inhoud erboven blijft; er beweegt verder
  * niets op het scherm.
+ *
+ * Onderaan houdt het de rand van het toestel vrij (`insets.bottom`) en niet de
+ * tabbalk: een RN-`Modal` ligt over alles, en de scanner heeft geen tabbalk.
+ * Staat het klavier open, dan telt enkel dat, want het bedekt die rand al.
  */
 function Sheet({
   visible,
@@ -86,17 +93,18 @@ function Sheet({
   children: React.ReactNode;
 }) {
   const keyboard = useKeyboardInset();
+  const insets = useSafeAreaInsets();
 
   return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
+    <Modal supportedOrientations={MODAL_ORIENTATIONS} visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <View style={styles.sheetRoot}>
         <Pressable style={styles.scrim} onPress={onClose} accessibilityLabel={t('Sluiten', 'Close')} />
-        <View style={[styles.sheet, { paddingBottom: SPACING.xxl + keyboard }]}>
+        <View style={[styles.sheet, { paddingBottom: (keyboard > 0 ? keyboard : insets.bottom) + SPACING.lg }]}>
           <View style={styles.sheetHeader}>
-            <Text style={styles.sheetTitle}>{title}</Text>
-            <Pressable onPress={onClose} hitSlop={12} accessibilityLabel={t('Sluiten', 'Close')} accessibilityRole="button">
-              <X size={20} color={SCANNER.textMuted} />
-            </Pressable>
+            <Text accessibilityRole="header" style={styles.sheetTitle}>
+              {title}
+            </Text>
+            <IconButton icon={X} size={32} accessibilityLabel={t('Sluiten', 'Close')} onPress={onClose} />
           </View>
           {children}
         </View>
@@ -186,7 +194,7 @@ export function NameListSheet({
                 </Text>
               </View>
               <Pressable
-                style={[styles.checkInButton, inside && styles.checkInDisabled]}
+                style={({ pressed }) => [styles.checkInButton, inside && styles.checkInDisabled, pressed && styles.pressed]}
                 disabled={inside}
                 onPress={() => onCheckIn(item.code)}
                 accessibilityRole="button"
@@ -273,7 +281,7 @@ export function ManualSheet({
         }}
       />
       <Pressable
-        style={[styles.primaryButton, !code.trim() && styles.primaryDisabled]}
+        style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed, !code.trim() && styles.primaryDisabled]}
         disabled={!code.trim()}
         onPress={() => {
           onSubmit(code.trim());
@@ -493,8 +501,9 @@ export function ScannersSheet({
         {searching ? <ActivityIndicator size="small" color={SCANNER.textMuted} /> : null}
       </View>
 
-      <Pressable
-        style={[styles.qrToggle, qrOpen && styles.qrToggleOn]}
+      {/* Open is navy (in het donker wit), zoals alles wat aan staat; niet geel. */}
+      <Pressable collapsable={false}
+        style={({ pressed }) => [styles.qrToggle, qrOpen && styles.qrToggleOn, pressed && styles.pressed]}
         onPress={() => setQrOpen((current) => !current)}
         accessibilityRole="button"
         accessibilityState={{ selected: qrOpen }}
@@ -515,9 +524,10 @@ export function ScannersSheet({
             <ActivityIndicator color={SCANNER.accent} />
           )}
           <Text style={styles.hint}>
-            Laat deze code scannen in de VTK-app (Meer, Code scannen) of met de gewone camera.
-            De code vernieuwt om de paar tellen, dus een screenshot of een doorgestuurde foto
-            werkt niet.
+            {t(
+              'Laat deze code scannen met de gewone camera, of in de VTK-app onder Tickets scannen › Uitnodiging scannen. De code vernieuwt om de paar tellen, dus een screenshot of een doorgestuurde foto werkt niet.',
+              'Have this code scanned with the regular camera, or in the VTK app under Scan tickets › Scan invitation. The code refreshes every few seconds, so a screenshot or a forwarded photo will not work.',
+            )}
           </Text>
         </View>
       ) : null}
@@ -562,6 +572,7 @@ export function ScannersSheet({
                     }
                     disabled={busyId === scanner.grantId}
                     hitSlop={8}
+                    style={({ pressed }) => pressed && styles.pressed}
                     accessibilityRole="button"
                     accessibilityLabel={t(`Toegang intrekken: ${scanner.name}`, `Revoke access: ${scanner.name}`)}
                   >
@@ -589,7 +600,7 @@ export function ScannersSheet({
                 </Text>
               </View>
               <Pressable
-                style={[styles.checkInButton, already && styles.checkInDisabled]}
+                style={({ pressed }) => [styles.checkInButton, already && styles.checkInDisabled, pressed && styles.pressed]}
                 disabled={already || busyId === item.id}
                 onPress={() => void mutate(() => addEventScanner(eventId, item.id), item.id)}
                 accessibilityRole="button"
@@ -632,7 +643,8 @@ export function GateSheet({
       {gates.map((gate) => (
         <Pressable
           key={gate.id}
-          style={styles.gateRow}
+          style={({ pressed }) => [styles.gateRow, pressed && styles.rowPressed]}
+          accessibilityState={{ selected: gate.id === gateId }}
           onPress={() => {
             onPick(gate.id);
             onClose();
@@ -662,22 +674,26 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    padding: SPACING.lg,
+    gap: SPACING.md,
+    paddingHorizontal: SPACING.lg,
+    paddingVertical: SPACING.md,
   },
-  sheetTitle: { fontFamily: FONTS.bold, fontSize: 17, color: SCANNER.text },
+  sheetTitle: { ...TYPE.headline, flex: 1, color: SCANNER.text },
+  pressed: { opacity: 0.7 },
+  rowPressed: { backgroundColor: COLORS.wash },
   searchRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACING.sm,
     backgroundColor: SCANNER.field,
-    borderRadius: RADIUS.sm,
+    borderRadius: 12,
     marginHorizontal: SPACING.lg,
     paddingHorizontal: SPACING.lg,
   },
-  searchInput: { flex: 1, height: HIT_TARGET, fontFamily: FONTS.regular, fontSize: 15, color: SCANNER.text },
+  // Enkel de maat van `bodyText`: een regelhoogte zet de tekst in een veld op iOS te laag.
+  searchInput: { flex: 1, height: HIT_TARGET, fontFamily: FONTS.regular, fontSize: TYPE.bodyText.fontSize, color: SCANNER.text },
   hint: {
-    fontFamily: FONTS.regular,
-    fontSize: 12,
+    ...TYPE.footnote,
     color: SCANNER.textMuted,
     paddingHorizontal: SPACING.lg,
     paddingVertical: SPACING.sm,
@@ -693,16 +709,16 @@ const styles = StyleSheet.create({
   },
   typePin: { width: 10, height: 10, borderRadius: RADIUS.pill },
   personBody: { flex: 1 },
-  personName: { fontFamily: FONTS.semibold, fontSize: 15, color: SCANNER.text },
-  personMeta: { fontFamily: FONTS.regular, fontSize: 12, color: SCANNER.textMuted },
+  personName: { ...TYPE.headline, color: SCANNER.text },
+  personMeta: { ...TYPE.footnote, color: SCANNER.textMuted },
   sheetError: {
+    ...TYPE.footnote,
     marginHorizontal: SPACING.lg,
     marginBottom: SPACING.sm,
     padding: SPACING.sm,
     borderRadius: RADIUS.sm,
     backgroundColor: SCANNER.offlineBg,
     fontFamily: FONTS.medium,
-    fontSize: 13,
     color: SCANNER.offlineInk,
   },
   listSpinner: { paddingVertical: SPACING.lg },
@@ -717,55 +733,60 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: SCANNER.line,
     borderRadius: RADIUS.pill,
+    // Ook uit een achtergrond: anders tekent Android de hoeken vierkant zodra hij aan gaat.
+    backgroundColor: 'transparent',
   },
   qrToggleOn: { backgroundColor: SCANNER.accent, borderColor: SCANNER.accent },
-  qrToggleText: { fontFamily: FONTS.semibold, fontSize: 14, color: SCANNER.text },
+  qrToggleText: { ...TYPE.subhead, fontFamily: FONTS.semibold, color: SCANNER.text },
   qrToggleTextOn: { color: SCANNER.accentInk },
   qrBox: { alignItems: 'center', gap: SPACING.sm, paddingVertical: SPACING.lg },
+  // De QR op wit, ook in het donkere thema.
   qrCode: { padding: SPACING.sm, borderRadius: RADIUS.sm, backgroundColor: QR.background },
   checkInButton: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+    minHeight: 36,
     backgroundColor: SCANNER.accent,
     borderRadius: RADIUS.pill,
-    paddingVertical: 8,
     paddingHorizontal: 14,
   },
   checkInDisabled: { backgroundColor: SCANNER.field },
-  checkInText: { fontFamily: FONTS.semibold, fontSize: 13, color: SCANNER.accentInk },
+  checkInText: { ...TYPE.subhead, fontFamily: FONTS.semibold, color: SCANNER.accentInk },
   checkInTextDisabled: { color: SCANNER.textMuted },
   codeInput: {
     backgroundColor: SCANNER.field,
-    borderRadius: RADIUS.sm,
+    borderRadius: 12,
     marginHorizontal: SPACING.lg,
     paddingHorizontal: SPACING.lg,
     height: HIT_TARGET + 4,
     fontFamily: FONTS.medium,
-    fontSize: 16,
+    fontSize: TYPE.bodyText.fontSize,
     color: SCANNER.text,
   },
+  // Navy met wit (in het donker wit met zwart), zoals een primaire knop in de app.
   primaryButton: {
     backgroundColor: SCANNER.accent,
-    borderRadius: RADIUS.sm,
+    borderRadius: RADIUS.pill,
     margin: SPACING.lg,
     height: HIT_TARGET,
     alignItems: 'center',
     justifyContent: 'center',
   },
   primaryDisabled: { opacity: 0.45 },
-  primaryText: { fontFamily: FONTS.semibold, fontSize: 15, color: SCANNER.accentInk },
+  primaryText: { ...TYPE.headline, color: SCANNER.accentInk },
   cardWaiting: { alignItems: 'center', gap: SPACING.xs, paddingVertical: SPACING.xl },
-  cardTitle: { fontFamily: FONTS.semibold, fontSize: 16, color: SCANNER.text },
+  cardTitle: { ...TYPE.headline, color: SCANNER.text },
   gateRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACING.sm,
-    paddingVertical: 14,
+    minHeight: HIT_TARGET,
+    paddingVertical: SPACING.md,
     paddingHorizontal: SPACING.lg,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: SCANNER.line,
   },
-  gateName: { fontFamily: FONTS.medium, fontSize: 15, color: SCANNER.text },
+  gateName: { ...TYPE.bodyText, fontFamily: FONTS.medium, color: SCANNER.text },
   gateActive: { fontFamily: FONTS.semibold, color: SCANNER.accent },
 });

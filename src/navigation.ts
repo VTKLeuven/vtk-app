@@ -76,7 +76,10 @@ export const TAB_ROUTES = {
     'pdf',
   ],
   tickets: ['ticket/[slug]',
-    'ticket-bestellen/[slug]', 'mijn-tickets', 'scannen', 'deur'],
+    'ticket-bestellen/[slug]', 'mijn-tickets', 'scannen', 'deur',
+    // Je bonnetjes staan onder Mijn tickets, naast wat je aan een balie toont (regel 10),
+    // en daar verdien je ze met een shift.
+    'bonnetjes', 'shiften'],
   meer: [
     'zoeken',
     'lokalen',

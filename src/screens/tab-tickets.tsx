@@ -1,15 +1,14 @@
-import { useLocalSearchParams, useScrollToTop } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 
 import * as WebBrowser from 'expo-web-browser';
 import { Image } from 'expo-image';
 import { useKeepAwake } from 'expo-keep-awake';
-import { CircleCheck, Clock, FileText, MapPin, Maximize2, ScanLine, Wallet, X } from 'lucide-react-native';
+import { CircleCheck, Clock, Coins, FileText, MapPin, Maximize2, ScanLine, Wallet, X } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import {
   Modal,
   Platform,
   Pressable,
-  RefreshControl,
   ScrollView,
   type ScrollViewInstance,
   StyleSheet,
@@ -19,18 +18,34 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import type { AppMyOrder, AppMyTicket, AppTicketEvent } from '../api/contract';
-import { fetchMyTickets, fetchTicketEvents } from '../api/endpoints';
+import type { AppLocale, AppMyOrder, AppMyTicket, AppTicketEvent } from '../api/contract';
+import { fetchMyTickets, fetchTicketEvents, fetchVouchers } from '../api/endpoints';
 import { messageFor, useResource } from '../api/useResource';
-import { CARD_SHADOW } from '../components/HomeSection';
+import { Columns } from '../components/Columns';
 import { DatePin } from '../components/DatePin';
+import { GlassButton } from '../components/glass/GlassButton';
+import { GlassScroll } from '../components/head';
+import { IconButton } from '../components/IconButton';
+import { SegmentedControl } from '../components/SegmentedControl';
 import { VtkQr } from '../components/VtkQr';
-import { YellowHead, YellowHeadButton } from '../components/YellowHead';
-import { Button, Card, Empty, ErrorState, Loading, StaleNotice } from '../components/ui';
-import { formatDay, formatEuro, formatTime } from '../format';
+import {
+  Button,
+  Card,
+  CardList,
+  Empty,
+  ErrorState,
+  ListRow,
+  Loading,
+  RowIcon,
+  Section,
+  StaleNotice,
+} from '../components/ui';
+import { formatDay, formatEuro, formatTime, formatVouchers } from '../format';
+import { dayKeyOf, todayKey } from '../monthGrid';
 import { useApp } from '../state/app';
 import { addToAppleWallet, addToGoogleWallet } from '../wallet';
 import { useTabRouter } from '../navigation';
+import { useLayout, MODAL_ORIENTATIONS } from '../theme/layout';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../theme/tokens';
 import { useTabParam } from '../useTabParam';
 import { useTrackView } from '../usage';
@@ -38,9 +53,13 @@ import { t } from '../i18n';
 
 type Tab = 'kopen' | 'mijne';
 
+/** Wat bij de kop hoort: de keuze tussen de twee tabbladen, en rechts in de balk de scanknop. */
+type Head = { picker: React.ReactNode; right?: React.ReactNode };
+
 /**
- * Tickets: kopen en tonen, in één tab met twee tabbladen als pillen in een gele
- * kop (`YellowHead`), zoals Kalender en Studies.
+ * Tickets: kopen en tonen, in één tab met twee tabbladen. In Glas (eind november
+ * 2026) is dat de grote titel met een segmented control eronder, zoals Kalender
+ * en Studies, en de scanknop rechts in de balk.
  *
  * Dat is een van de twee redenen waarom tickets een eigen plaats in de onderbalk
  * kregen. De andere is dat tonen tijdgevoelig is: aan de deur van een cantus wil
@@ -57,6 +76,11 @@ type Tab = 'kopen' | 'mijne';
  * je aan elke deur. Wie niet ingelogd is, ziet wel de verkoop, want zijn eigen
  * tickets zijn dan enkel een aanmeldscherm.
  *
+ * **Wat vandaag is, staat bovenaan, met de ene gele knop van het scherm: "Toon aan
+ * de deur".** Eén tik en de code staat over het hele scherm, en je veegt naar het
+ * volgende ticket van de bestelling. Wat later komt staat eronder, en dan je
+ * bonnetjes: ook die toon je aan een balie (regel 10 in AGENTS.md).
+ *
  * De scanknop staat er ook, maar enkel voor wie iets te scannen heeft
  * (`abilities.scanTickets`): een gewone student ziet hem niet. Wie komt shiften,
  * scant onder Meer de uitnodigings-QR die de organisator toont, en heeft vanaf
@@ -64,6 +88,7 @@ type Tab = 'kopen' | 'mijne';
  */
 export default function TicketsScreen() {
   const router = useTabRouter();
+  const layout = useLayout();
   const params = useLocalSearchParams<{ tab?: string; n?: string }>();
   const { locale, viewer, bootstrap } = useApp();
   const [tab, setTab] = useState<Tab>(() => {
@@ -85,26 +110,24 @@ export default function TicketsScreen() {
     .filter((order) => !isPast(order))
     .reduce((total, order) => total + order.tickets.length, 0);
 
-  const head = (
-    <YellowHead
-      title="Tickets"
-      tabs={{
-        value: tab,
-        onChange: setTab,
-        options: [
+  const head: Head = {
+    picker: (
+      <SegmentedControl<Tab>
+        accessibilityLabel="Tickets"
+        value={tab}
+        onChange={setTab}
+        segments={[
           { value: 'mijne', label: t('Mijn tickets', 'My tickets'), badge: ticketCount },
           { value: 'kopen', label: t('Kopen', 'Buy') },
-        ],
-      }}
-      right={
-        bootstrap?.abilities?.scanTickets ? (
-          <YellowHeadButton label={t('Tickets scannen', 'Scan tickets')} onPress={() => router.push('/deur')}>
-            <ScanLine color={COLORS.yellow} size={21} />
-          </YellowHeadButton>
-        ) : undefined
-      }
-    />
-  );
+        ]}
+        // Op een tablet niet over de hele breedte: twee knoppen van een halve meter lezen niet als keuze.
+        style={layout.regular ? styles.pickerWide : undefined}
+      />
+    ),
+    right: bootstrap?.abilities?.scanTickets ? (
+      <GlassButton icon={ScanLine} accessibilityLabel={t('Tickets scannen', 'Scan tickets')} onPress={() => router.push('/deur')} />
+    ) : undefined,
+  };
 
   return tab === 'kopen' ? (
     <SalesList head={head} resource={sales} locale={locale} onOpen={(slug) => router.push(`/ticket/${slug}`)} />
@@ -113,16 +136,18 @@ export default function TicketsScreen() {
       head={head}
       resource={mine}
       locale={locale}
-      loggedIn={Boolean(viewer)}
+      viewerId={viewer?.id ?? null}
       onLogin={() => router.push('/inloggen')}
       onShop={() => setTab('kopen')}
+      onVouchers={() => router.push('/bonnetjes')}
     />
   );
 }
 
 /**
- * De gele kop met daaronder het papier, in één ScrollView. Boven de kop staat
- * geel, zodat omlaag trekken op iOS geen witte strook toont.
+ * De kop van Glas met daaronder het papier: de grote titel, de segmented control
+ * eronder en de scanknop in de balk. Omlaag trekken ververst het tabblad dat
+ * openstaat; een tik op de tab scrolt naar boven (dat doet `GlassScroll`).
  */
 function Frame({
   head,
@@ -131,32 +156,28 @@ function Frame({
   stale,
   children,
 }: {
-  head: React.ReactNode;
+  head: Head;
   refreshing?: boolean;
   onRefresh?: () => void;
   stale?: boolean;
   children: React.ReactNode;
 }) {
-  // Een tik op de tab waar je al staat, scrolt naar boven.
-  const topRef = useRef<ScrollViewInstance>(null);
-  useScrollToTop(topRef);
   return (
-    <View style={styles.root}>
-      <ScrollView ref={topRef}
-        style={styles.root}
-        contentContainerStyle={styles.scroll}
-        refreshControl={
-          onRefresh ? (
-            <RefreshControl refreshing={Boolean(refreshing)} tintColor={COLORS.strong} onRefresh={onRefresh} />
-          ) : undefined
-        }
-      >
-        <View style={styles.overscroll} />
-        {head}
-        {stale && onRefresh ? <StaleNotice onRetry={onRefresh} /> : null}
-        <View style={styles.content}>{children}</View>
-      </ScrollView>
-    </View>
+    <GlassScroll
+      title="Tickets"
+      size="large"
+      back={false}
+      // Een overzicht met kolommen op een tablet, geen leeskolom.
+      width="dashboard"
+      right={head.right}
+      headChildren={head.picker}
+      refreshing={Boolean(refreshing)}
+      onRefresh={onRefresh}
+      contentContainerStyle={styles.content}
+    >
+      {stale && onRefresh ? <StaleNotice onRetry={onRefresh} /> : null}
+      {children}
+    </GlassScroll>
   );
 }
 
@@ -168,9 +189,9 @@ function SalesList({
   locale,
   onOpen,
 }: {
-  head: React.ReactNode;
+  head: Head;
   resource: ReturnType<typeof useResource<AppTicketEvent[]>>;
-  locale: 'nl' | 'en';
+  locale: AppLocale;
   onOpen: (slug: string) => void;
 }) {
   if (resource.loading || !resource.data) {
@@ -185,6 +206,11 @@ function SalesList({
     );
   }
 
+  const intro = t(
+    'Nieuwe events verschijnen hier zodra de verkoop opengaat. Duid in de kalender aan wat je interesseert, dan krijg je een bericht.',
+    'New events show up here as soon as sales open. Mark what interests you in the calendar and you will get a notification.',
+  );
+
   return (
     <Frame
       head={head}
@@ -193,32 +219,26 @@ function SalesList({
       stale={resource.stale}
     >
       {resource.data.length === 0 ? (
-        <Empty
-          flush
-          title={t('Momenteel geen ticketverkoop', 'No ticket sales at the moment')}
-          hint={t('Nieuwe events verschijnen hier zodra de verkoop opengaat. Duid in de kalender aan wat je interesseert, dan krijg je een bericht.', 'New events show up here as soon as sales open. Mark what interests you in the calendar and you will get a notification.')}
-        />
+        <Empty flush title={t('Momenteel geen ticketverkoop', 'No ticket sales at the moment')} hint={intro} />
       ) : (
-        <Text accessibilityRole="header" style={styles.heading}>
-          {t('In verkoop', 'On sale')}
-        </Text>
+        <Section title={t('In verkoop', 'On sale')} footer={intro}>
+          {/* Op een tablet twee kolommen, op een breed scherm drie. */}
+          <Columns gap={SPACING.lg}>
+            {resource.data.map((event) => (
+              <SaleCard key={event.id} event={event} locale={locale} onOpen={() => onOpen(event.slug)} />
+            ))}
+          </Columns>
+        </Section>
       )}
-
-      {resource.data.map((event) => (
-        <SaleCard key={event.id} event={event} locale={locale} onOpen={() => onOpen(event.slug)} />
-      ))}
-
-      {resource.data.length > 0 ? (
-        <Text style={styles.footnote}>
-          {t('Nieuwe events verschijnen hier zodra de verkoop opengaat. Duid in de kalender aan wat je interesseert, dan krijg je een bericht.', 'New events show up here as soon as sales open. Mark what interests you in the calendar and you will get a notification.')}
-        </Text>
-      ) : null}
     </Frame>
   );
 }
 
-/** Eén event in de verkoop: de banner met de gele datumpin, wie en waar, de prijs. */
-function SaleCard({ event, locale, onOpen }: { event: AppTicketEvent; locale: 'nl' | 'en'; onOpen: () => void }) {
+/**
+ * Eén event in de verkoop: de banner met de witte datumpin, wie en waar, de prijs
+ * en "Tickets" in navy. Die knop is geen eigen knop: de hele kaart opent de verkoop.
+ */
+function SaleCard({ event, locale, onOpen }: { event: AppTicketEvent; locale: AppLocale; onOpen: () => void }) {
   const soldOut = !event.requiresLogin && event.fromPriceCents === null;
   return (
     <Pressable
@@ -232,7 +252,8 @@ function SaleCard({ event, locale, onOpen }: { event: AppTicketEvent; locale: 'n
           <Image cachePolicy="memory-disk" source={{ uri: event.imageUrl }} style={styles.photo} contentFit="cover" transition={120} />
         ) : null}
         <View style={styles.pin}>
-          <DatePin iso={event.startsAt} locale={locale} shadow />
+          {/* Een schaduw enkel boven een foto; op het lege vlak heeft hij er niets aan. */}
+          <DatePin iso={event.startsAt} locale={locale} shadow={Boolean(event.imageUrl)} />
         </View>
       </View>
       <View style={styles.saleBody}>
@@ -277,25 +298,29 @@ function MyTickets({
   head,
   resource,
   locale,
-  loggedIn,
+  viewerId,
   onLogin,
   onShop,
+  onVouchers,
 }: {
-  head: React.ReactNode;
+  head: Head;
   resource: ReturnType<typeof useResource<AppMyOrder[]>>;
-  locale: 'nl' | 'en';
-  loggedIn: boolean;
+  locale: AppLocale;
+  /** `null` voor wie niet ingelogd is. */
+  viewerId: string | null;
   onLogin: () => void;
   onShop: () => void;
+  onVouchers: () => void;
 }) {
+  const layout = useLayout();
   const [showPast, setShowPast] = useState(false);
   const [enlarged, setEnlarged] = useState<Enlarged>(null);
 
-  if (!loggedIn) {
+  if (!viewerId) {
     return (
       <Frame head={head}>
         <Card>
-          <Text style={styles.cardTitle}>{t('Log eerst in', 'Log in first')}</Text>
+          <Text style={styles.title}>{t('Log eerst in', 'Log in first')}</Text>
           <Text style={styles.body}>{t('Je tickets hangen aan je account.', 'Your tickets are linked to your account.')}</Text>
           <Button label={t('Inloggen', 'Log in')} onPress={onLogin} />
         </Card>
@@ -315,11 +340,36 @@ function MyTickets({
     );
   }
 
-  const upcoming = resource.data.filter((order) => !isPast(order));
+  const upcoming = resource.data.filter((order) => !isPast(order)).sort(byStart);
+  const today = upcoming.filter(isToday);
+  const later = upcoming.filter((order) => !isToday(order));
   // Het recentste eerst: wie terugbladert, zoekt meestal vorige week en niet vorig jaar.
   const past = resource.data
     .filter(isPast)
     .sort((a, b) => b.event.startsAt.localeCompare(a.event.startsAt));
+  // "Toon aan de deur" opent het eerste evenement van vandaag; een tweede van
+  // dezelfde dag vergroot je met zijn eigen code.
+  const door = today[0] ?? null;
+  // De uitleg staat onder het laatste deel met tickets die nog komen.
+  const tapHint = t(
+    'Tik op een code om ze over het hele scherm te tonen. Je tickets blijven zichtbaar zonder netwerk.',
+    'Tap a code to show it full screen. Your tickets stay visible without a network.',
+  );
+
+  const orders = (list: AppMyOrder[], pastList = false) => (
+    // Op een tablet staan de bestellingen in twee kolommen.
+    <Columns max={2} gap={SPACING.md}>
+      {list.map((order) => (
+        <Order
+          key={order.id}
+          order={order}
+          locale={locale}
+          onEnlarge={(index) => setEnlarged({ order, index })}
+          past={pastList}
+        />
+      ))}
+    </Columns>
+  );
 
   return (
     <>
@@ -336,21 +386,31 @@ function MyTickets({
             hint={t('Wat je koopt, komt hier te staan en blijft ook zonder netwerk zichtbaar.', 'What you buy shows up here and stays visible without a network.')}
             action={{ label: t('Naar de verkoop', 'To the sales'), onPress: onShop }}
           />
-        ) : (
-          <Text accessibilityRole="header" style={styles.heading}>
-            {t('Komend', 'Upcoming')}
-          </Text>
-        )}
-
-        {upcoming.map((order) => (
-          <Order key={order.id} order={order} locale={locale} onEnlarge={(index) => setEnlarged({ order, index })} />
-        ))}
-
-        {upcoming.length > 0 ? (
-          <Text style={styles.footnote}>
-            {t('Tik op een code om ze over het hele scherm te tonen. Je tickets blijven zichtbaar zonder netwerk.', 'Tap a code to show it full screen. Your tickets stay visible without a network.')}
-          </Text>
         ) : null}
+
+        {today.length > 0 ? (
+          <Section title={t('Vandaag', 'Today')} footer={later.length === 0 ? tapHint : null}>
+            {orders(today)}
+            {/* De hoofdactie van het scherm, en de enige gele knop: aan de deur staat er een rij achter je. */}
+            {door ? (
+              <View style={[styles.door, layout.regular && styles.doorWide]}>
+                <Button
+                  label={t('Toon aan de deur', 'Show at the door')}
+                  variant="prominent"
+                  onPress={() => setEnlarged({ order: door, index: 0 })}
+                />
+              </View>
+            ) : null}
+          </Section>
+        ) : null}
+
+        {later.length > 0 ? (
+          <Section title={today.length > 0 ? t('Later', 'Later') : t('Komend', 'Upcoming')} footer={tapHint}>
+            {orders(later)}
+          </Section>
+        ) : null}
+
+        <VouchersRow viewerId={viewerId} locale={locale} onOpen={onVouchers} />
 
         {past.length > 0 ? (
           <Button
@@ -364,17 +424,7 @@ function MyTickets({
           />
         ) : null}
 
-        {showPast
-          ? past.map((order) => (
-              <Order
-                key={order.id}
-                order={order}
-                locale={locale}
-                onEnlarge={(index) => setEnlarged({ order, index })}
-                past
-              />
-            ))
-          : null}
+        {showPast && past.length > 0 ? orders(past, true) : null}
       </Frame>
 
       <TicketZoom enlarged={enlarged} locale={locale} onClose={() => setEnlarged(null)} />
@@ -393,17 +443,30 @@ function isPast(order: AppMyOrder): boolean {
   return Date.parse(order.event.startsAt) < Date.now() - PAST_AFTER_MS;
 }
 
+/**
+ * Bij "Vandaag": een evenement dat vandaag begint (in Brussel), of dat al bezig
+ * is. Die tweede helft is voor wie na middernacht nog aan de deur van de cantus
+ * van gisteravond staat; voor hem is het nog altijd vanavond.
+ */
+function isToday(order: AppMyOrder): boolean {
+  return Date.parse(order.event.startsAt) <= Date.now() || dayKeyOf(order.event.startsAt) === todayKey();
+}
+
+function byStart(a: AppMyOrder, b: AppMyOrder): number {
+  return a.event.startsAt.localeCompare(b.event.startsAt);
+}
+
 /** "Woensdag 2 december, 20:00". */
-function whenLabel(iso: string, locale: 'nl' | 'en'): string {
+function whenLabel(iso: string, locale: AppLocale): string {
   const when = `${formatDay(iso, locale)}, ${formatTime(iso, locale)}`;
   return when.charAt(0).toUpperCase() + when.slice(1);
 }
 
 /**
- * Eén bestelling als ticket: de banner van het event met de gele datumpin, de
- * titel, wanneer en waar, en na een scheurlijn elk ticket als compacte strook:
- * de QR links, het type, de naam en de code ernaast (voorstel B, november 2026).
- * Zo past een bestelling voor twee op één scherm; een tik op de QR zet ze groot.
+ * Eén bestelling als witte cel: de titel, wanneer en waar, en na een haarlijn
+ * elk ticket als compacte strook met de QR links op een witte plaat (voorstel B,
+ * november 2026; in Glas zonder banner en zonder schaduw). Zo past een bestelling
+ * voor twee op één scherm; een tik op de QR zet ze groot.
  */
 function Order({
   order,
@@ -412,30 +475,24 @@ function Order({
   past = false,
 }: {
   order: AppMyOrder;
-  locale: 'nl' | 'en';
+  locale: AppLocale;
   onEnlarge: (index: number) => void;
   past?: boolean;
 }) {
+  // Vandaag volstaat het uur; een ander moment krijgt de dag erbij.
+  const when =
+    dayKeyOf(order.event.startsAt) === todayKey()
+      ? formatTime(order.event.startsAt, locale)
+      : whenLabel(order.event.startsAt, locale);
   return (
-    <View style={[styles.card, past && styles.orderPast]}>
-      {order.event.imageUrl ? (
-        <View style={styles.shot}>
-          <Image cachePolicy="memory-disk" source={{ uri: order.event.imageUrl }} style={styles.photo} contentFit="cover" transition={120} />
-          <View style={styles.pin}>
-            <DatePin iso={order.event.startsAt} locale={locale} month={false} shadow />
-          </View>
-        </View>
-      ) : null}
-      <View style={styles.orderBody}>
-        <Text
-          accessibilityRole="header"
-          style={[styles.orderTitle, order.event.imageUrl ? styles.besidePin : null]}
-        >
+    <CardList inset={0} style={past ? styles.orderPast : undefined}>
+      <View style={styles.orderHead}>
+        <Text accessibilityRole="header" style={styles.orderTitle}>
           {order.event.title}
         </Text>
         <View style={styles.infoRow}>
           <Clock color={COLORS.muted} size={15} />
-          <Text style={styles.infoText}>{whenLabel(order.event.startsAt, locale)}</Text>
+          <Text style={styles.infoText}>{when}</Text>
         </View>
         {order.event.location ? (
           <View style={styles.infoRow}>
@@ -444,62 +501,46 @@ function Order({
           </View>
         ) : null}
       </View>
-
-      <Perforation />
       {order.tickets.map((ticket, index) => (
-        <View key={ticket.id}>
-          {index > 0 ? <View style={styles.hairline} /> : null}
-          <TicketStub ticket={ticket} onEnlarge={() => onEnlarge(index)} />
-        </View>
+        <TicketStub key={ticket.id} ticket={ticket} onEnlarge={() => onEnlarge(index)} />
       ))}
-    </View>
+    </CardList>
   );
 }
 
-/** De scheurlijn van een ticket: twee halve cirkels in de kleur van de grond, een stippellijn ertussen. */
-function Perforation() {
-  return (
-    <View style={styles.perforation} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      <View style={[styles.notch, styles.notchLeft]} />
-      <View style={styles.dashes} />
-      <View style={[styles.notch, styles.notchRight]} />
-    </View>
-  );
-}
-
-const STUB_QR = 112;
+const STUB_QR = 104;
+/** De witte rand rond een QR: in het donkere thema staat de code zo nog altijd donker op wit. */
+const PLATE_PAD = 6;
+/** Over het hele scherm wordt een QR op een tablet niet breder dan dit; groter scant niet sneller. */
+const ZOOM_QR_MAX = 420;
 
 function TicketStub({ ticket, onEnlarge }: { ticket: AppMyTicket; onEnlarge: () => void }) {
   const used = Boolean(ticket.checkedInAt);
   // Enkel de wallet van dit toestel: Apple Wallet bestaat niet op Android en
   // Google Wallet hoort niet op een iPhone.
   const walletUrl = Platform.OS === 'ios' ? ticket.walletAppleUrl : ticket.walletGoogleUrl;
+  const enlargeLabel = t(`${ticket.typeName}: vergroten om te laten scannen`, `${ticket.typeName}: enlarge to have it scanned`);
 
   return (
     <View style={styles.stub}>
       {/* Een tik vergroot de code tot over het hele scherm: aan een deur scant een
-          camera een grote QR op wit veel sneller dan een klein vierkant in een kaart. */}
+          camera een grote QR op wit veel sneller dan een klein vierkant in een cel. */}
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={t(`${ticket.typeName}: vergroten om te laten scannen`, `${ticket.typeName}: enlarge to have it scanned`)}
+        accessibilityLabel={enlargeLabel}
         onPress={onEnlarge}
-        style={({ pressed }) => [styles.qrButton, pressed && styles.pressed, used && styles.usedQr]}
+        style={({ pressed }) => [styles.plate, pressed && styles.pressed, used && styles.usedQr]}
       >
         <VtkQr value={ticket.credential} size={STUB_QR} />
-        {/* Zegt dat de code groter kan: zonder dit wist niet iedereen dat je erop kon tikken. */}
-        <View style={styles.enlarge}>
-          <Maximize2 color={COLORS.yellow} size={12} strokeWidth={2.6} />
-          <Text style={styles.enlargeLabel}>{t('Vergroot', 'Enlarge')}</Text>
-        </View>
       </Pressable>
       <View style={styles.stubText}>
-        <Text style={styles.cardTitle}>{ticket.typeName}</Text>
+        <Text style={styles.title}>{ticket.typeName}</Text>
         {ticket.attendeeName ? <Text style={styles.attendee}>{ticket.attendeeName}</Text> : null}
         <Text style={styles.code}>{ticket.publicId}</Text>
         {used ? (
           <View style={styles.usedRow}>
             <CircleCheck color={COLORS.muted} size={14} />
-            <Text style={styles.hint}>{t('Al gescand', 'Already scanned')}</Text>
+            <Text style={styles.usedText}>{t('Al gescand', 'Already scanned')}</Text>
           </View>
         ) : null}
         <View style={styles.stubActions}>
@@ -519,6 +560,8 @@ function TicketStub({ ticket, onEnlarge }: { ticket: AppMyTicket; onEnlarge: () 
             icon={<FileText color={COLORS.strong} size={15} />}
             onPress={() => void WebBrowser.openBrowserAsync(ticket.pdfUrl)}
           />
+          {/* Zegt dat de code groter kan: zonder dit wist niet iedereen dat je op de QR kon tikken. */}
+          <IconButton icon={Maximize2} size={36} accessibilityLabel={enlargeLabel} onPress={onEnlarge} />
         </View>
       </View>
     </View>
@@ -542,7 +585,7 @@ function SmallButton({
       accessibilityLabel={accessibilityLabel}
       onPress={onPress}
       hitSlop={4}
-      style={({ pressed }) => [styles.smallButton, pressed && styles.pressed]}
+      style={({ pressed }) => [styles.smallButton, pressed && styles.smallButtonPressed]}
     >
       {icon}
       <Text style={styles.smallButtonLabel}>{label}</Text>
@@ -551,15 +594,42 @@ function SmallButton({
 }
 
 /**
+ * Je bonnetjes, als één rij onder je tickets: hoeveel er openstaan, en een tik
+ * opent het scherm met je pas. Dezelfde cache als dat scherm, dus wat je hier
+ * ziet, staat daar al klaar.
+ */
+function VouchersRow({ viewerId, locale, onOpen }: { viewerId: string; locale: AppLocale; onOpen: () => void }) {
+  const vouchers = useResource('bonnetjes', () => fetchVouchers(locale), `${viewerId}:${locale}`);
+  const balance = vouchers.data?.balance;
+  return (
+    <Section title={t('Bonnetjes', 'Vouchers')}>
+      <CardList inset={0}>
+        <ListRow
+          leading={<RowIcon icon={Coins} />}
+          title={
+            balance === undefined
+              ? t('Bonnetjes', 'Vouchers')
+              : `${formatVouchers(balance, locale)} ${balance === 1 ? t('bonnetje open', 'voucher available') : t('bonnetjes open', 'vouchers available')}`
+          }
+          subtitle={t('Toon je pas aan de toog', 'Show your pass at the bar')}
+          onPress={onOpen}
+        />
+      </CardList>
+    </Section>
+  );
+}
+
+/**
  * Een bestelling over het hele scherm, om te laten scannen.
  *
- * Wit en zo groot als het scherm toelaat, met het event, het type en de naam
- * erbij zodat wie aan de deur staat ook kan lezen wat hij scant. Zitten er meer
- * tickets in de bestelling, dan veeg je opzij naar het volgende: wie voor een
- * groep kocht, toont ze zo na elkaar zonder terug naar de lijst te moeten. Het
- * scherm blijft aan zolang dit openstaat (`expo-keep-awake` zit in `expo` zelf,
- * dus in elke build). De helderheid zetten we niet hoger: daar is een native
- * module voor nodig die niet in elke APK zit.
+ * De code op een witte plaat en zo groot als het scherm toelaat (op een tablet
+ * hoogstens 420 breed), met het event, het type en de naam erbij zodat wie aan
+ * de deur staat ook kan lezen wat hij scant. Zitten er meer tickets in de
+ * bestelling, dan veeg je opzij naar het volgende: wie voor een groep kocht,
+ * toont ze zo na elkaar zonder terug naar de lijst te moeten. Het scherm blijft
+ * aan zolang dit openstaat (`expo-keep-awake` zit in `expo` zelf, dus in elke
+ * build). De helderheid zetten we niet hoger: daar is een native module voor
+ * nodig die niet in elke APK zit.
  */
 function TicketZoom({
   enlarged,
@@ -567,11 +637,11 @@ function TicketZoom({
   onClose,
 }: {
   enlarged: Enlarged;
-  locale: 'nl' | 'en';
+  locale: AppLocale;
   onClose: () => void;
 }) {
   return (
-    <Modal visible={enlarged !== null} animationType="fade" onRequestClose={onClose} statusBarTranslucent>
+    <Modal supportedOrientations={MODAL_ORIENTATIONS} visible={enlarged !== null} animationType="fade" onRequestClose={onClose} statusBarTranslucent>
       {enlarged ? <TicketZoomBody {...enlarged} locale={locale} onClose={onClose} /> : null}
     </Modal>
   );
@@ -585,7 +655,7 @@ function TicketZoomBody({
 }: {
   order: AppMyOrder;
   index: number;
-  locale: 'nl' | 'en';
+  locale: AppLocale;
   onClose: () => void;
 }) {
   useKeepAwake();
@@ -593,7 +663,7 @@ function TicketZoomBody({
   const insets = useSafeAreaInsets();
   const [current, setCurrent] = useState(index);
   const pager = useRef<ScrollViewInstance>(null);
-  const size = Math.min(width - SPACING.xl * 2, height * 0.45);
+  const size = Math.min(width - SPACING.xl * 2 - SPACING.md * 2, height * 0.45, ZOOM_QR_MAX);
   const count = order.tickets.length;
   const next = order.tickets[current + 1];
 
@@ -601,18 +671,10 @@ function TicketZoomBody({
     <Pressable
       accessibilityLabel={t('Sluiten', 'Close')}
       onPress={onClose}
-      style={[styles.zoom, { paddingTop: insets.top + SPACING.md, paddingBottom: insets.bottom + SPACING.xl }]}
+      style={[styles.zoom, { paddingTop: insets.top + SPACING.sm, paddingBottom: insets.bottom + SPACING.xl }]}
     >
       <View style={styles.zoomTop}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t('Sluiten', 'Close')}
-          onPress={onClose}
-          hitSlop={8}
-          style={({ pressed }) => [styles.zoomClose, pressed && styles.pressed]}
-        >
-          <X color={COLORS.ink} size={22} />
-        </Pressable>
+        <IconButton icon={X} accessibilityLabel={t('Sluiten', 'Close')} onPress={onClose} />
       </View>
 
       <View style={styles.zoomBody}>
@@ -646,7 +708,7 @@ function TicketZoomBody({
                 {ticket.typeName}
                 {ticket.attendeeName ? `, ${ticket.attendeeName}` : ''}
               </Text>
-              <View style={styles.zoomQr}>
+              <View style={styles.zoomPlate}>
                 <VtkQr value={ticket.credential} size={size} />
               </View>
               <Text style={styles.zoomCode}>{ticket.publicId}</Text>
@@ -681,50 +743,26 @@ function TicketZoomBody({
   );
 }
 
-const SIDE = SPACING.xl - 4;
-
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: COLORS.paper },
   flex: { flex: 1 },
-  scroll: { paddingBottom: SPACING.xxl },
-  // Wat boven de kop verschijnt als je op iOS omlaag trekt: geel, zoals de kop.
-  overscroll: {
-    position: 'absolute',
-    top: -1000,
-    left: 0,
-    right: 0,
-    height: 1000,
-    backgroundColor: COLORS.head,
-  },
-  content: { paddingHorizontal: SIDE, paddingTop: SPACING.xl - 2, gap: SPACING.lg },
-  heading: {
-    fontFamily: FONTS.bold,
-    fontSize: 22,
-    letterSpacing: -0.5,
-    color: COLORS.strong,
-    paddingHorizontal: SPACING.xs,
-  },
-  footnote: { ...TYPE.small, color: COLORS.muted, textAlign: 'center', paddingHorizontal: SPACING.md },
+  content: { paddingTop: SPACING.sm, gap: SPACING.xl },
+  pickerWide: { maxWidth: 440 },
 
-  card: {
-    backgroundColor: COLORS.surface,
-    borderRadius: 22,
-    ...CARD_SHADOW,
-  },
+  // Kopen: witte kaarten op papier, zonder schaduw.
+  card: { backgroundColor: COLORS.surface, borderRadius: RADIUS.card },
   pressed: { opacity: 0.85 },
   // Lager dan 16:9, zodat er meer onder elkaar past.
   shot: {
     aspectRatio: 2.4,
     backgroundColor: COLORS.paper2,
-    borderTopLeftRadius: 22,
-    borderTopRightRadius: 22,
+    borderTopLeftRadius: RADIUS.card,
+    borderTopRightRadius: RADIUS.card,
   },
-  photo: { ...StyleSheet.absoluteFill, borderTopLeftRadius: 22, borderTopRightRadius: 22 },
+  photo: { ...StyleSheet.absoluteFill, borderTopLeftRadius: RADIUS.card, borderTopRightRadius: RADIUS.card },
   pin: { position: 'absolute', right: SPACING.lg, bottom: -24 },
-
   saleBody: { paddingHorizontal: SPACING.lg, paddingTop: 10, paddingBottom: SPACING.lg, gap: 4 },
-  org: { fontFamily: FONTS.medium, fontSize: 12.5, color: COLORS.muted, paddingRight: 70 },
-  saleTitle: { fontFamily: FONTS.bold, fontSize: 18, lineHeight: 23, letterSpacing: -0.4, color: COLORS.ink },
+  org: { ...TYPE.footnote, fontFamily: FONTS.medium, color: COLORS.muted, paddingRight: 70 },
+  saleTitle: { ...TYPE.headline, color: COLORS.ink },
   buy: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -732,70 +770,53 @@ const styles = StyleSheet.create({
     gap: SPACING.md,
     marginTop: SPACING.sm,
   },
-  priceHint: { ...TYPE.small, fontSize: 12, color: COLORS.muted },
-  price: { fontFamily: FONTS.semibold, fontSize: 16, color: COLORS.ink, fontVariant: ['tabular-nums'] },
+  priceHint: { ...TYPE.footnote, color: COLORS.muted },
+  price: { ...TYPE.headline, color: COLORS.ink, fontVariant: ['tabular-nums'] },
   soldOut: {
     alignSelf: 'flex-start',
-    height: 28,
+    minHeight: 28,
     justifyContent: 'center',
     paddingHorizontal: SPACING.md,
     borderRadius: RADIUS.pill,
-    backgroundColor: COLORS.paper2,
+    backgroundColor: COLORS.wash,
   },
-  soldOutLabel: { fontFamily: FONTS.semibold, fontSize: 13, color: COLORS.body },
+  soldOutLabel: { ...TYPE.footnote, fontFamily: FONTS.semibold, color: COLORS.body },
+  // "Tickets" in navy, de kleur van wat primair is; uitverkocht op een waas.
   cta: {
-    backgroundColor: COLORS.selected,
-    borderRadius: RADIUS.pill,
-    paddingHorizontal: 18,
     minHeight: 40,
     justifyContent: 'center',
+    paddingHorizontal: 18,
+    borderRadius: RADIUS.pill,
+    backgroundColor: COLORS.selected,
   },
-  ctaQuiet: { backgroundColor: COLORS.paper },
-  ctaLabel: { fontFamily: FONTS.bold, fontSize: 14, color: COLORS.onSelectedAccent },
-  ctaLabelQuiet: { fontFamily: FONTS.semibold, color: COLORS.strong },
+  ctaQuiet: { backgroundColor: COLORS.wash },
+  ctaLabel: { ...TYPE.subhead, fontFamily: FONTS.semibold, color: COLORS.onSelected },
+  ctaLabelQuiet: { color: COLORS.strong },
 
-  orderBody: { paddingHorizontal: SPACING.lg, paddingTop: SPACING.md, paddingBottom: SPACING.xs, gap: 6 },
-  besidePin: { marginRight: 70 },
-  orderTitle: { fontFamily: FONTS.bold, fontSize: 21, lineHeight: 26, letterSpacing: -0.6, color: COLORS.ink },
+  // Mijn tickets
+  door: { width: '100%', marginTop: SPACING.xs },
+  doorWide: { maxWidth: 420 },
+  orderHead: { paddingHorizontal: SPACING.lg, paddingVertical: SPACING.md, gap: 4 },
+  orderTitle: { ...TYPE.headline, color: COLORS.ink },
   infoRow: { flexDirection: 'row', alignItems: 'center', gap: 7 },
-  infoText: { ...TYPE.small, fontSize: 14, color: COLORS.body, flexShrink: 1 },
+  infoText: { ...TYPE.subhead, color: COLORS.body, flexShrink: 1 },
   orderPast: { opacity: 0.7 },
-  perforation: { height: 24, flexDirection: 'row', alignItems: 'center', marginTop: SPACING.sm },
-  notch: { width: 24, height: 24, borderRadius: 12, backgroundColor: COLORS.paper },
-  notchLeft: { marginLeft: -12 },
-  notchRight: { marginRight: -12 },
-  dashes: {
-    flex: 1,
-    marginHorizontal: SPACING.sm,
-    borderTopWidth: 2,
-    borderStyle: 'dashed',
-    borderColor: COLORS.line2,
-  },
-  hairline: { height: StyleSheet.hairlineWidth, backgroundColor: COLORS.line2, marginHorizontal: SPACING.lg },
 
   stub: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 14,
     paddingHorizontal: SPACING.lg,
-    paddingVertical: SPACING.lg,
+    paddingVertical: SPACING.md,
   },
+  plate: { padding: PLATE_PAD, borderRadius: 14, backgroundColor: COLORS.plate },
   usedQr: { opacity: 0.45 },
-  qrButton: { alignItems: 'center', gap: 6 },
-  enlarge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: RADIUS.pill,
-    backgroundColor: COLORS.band,
-  },
-  enlargeLabel: { fontFamily: FONTS.bold, fontSize: 11, color: COLORS.yellow },
-  stubText: { flex: 1, minWidth: 0, gap: 3 },
-  attendee: { ...TYPE.small, fontSize: 13, color: COLORS.body },
-  code: { ...TYPE.small, fontSize: 12, color: COLORS.muted, letterSpacing: 1 },
-  stubActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: SPACING.sm },
+  stubText: { flex: 1, minWidth: 0, gap: 2 },
+  attendee: { ...TYPE.subhead, color: COLORS.body },
+  code: { ...TYPE.footnote, color: COLORS.muted, letterSpacing: 1, fontVariant: ['tabular-nums'] },
+  usedRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs },
+  usedText: { ...TYPE.footnote, color: COLORS.muted },
+  stubActions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: SPACING.sm, marginTop: SPACING.sm },
   smallButton: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -803,45 +824,31 @@ const styles = StyleSheet.create({
     height: 36,
     paddingHorizontal: SPACING.md,
     borderRadius: RADIUS.pill,
-    backgroundColor: COLORS.paper,
+    backgroundColor: COLORS.wash,
   },
-  smallButtonLabel: { fontFamily: FONTS.semibold, fontSize: 13, color: COLORS.strong },
+  smallButtonPressed: { opacity: 0.7 },
+  smallButtonLabel: { ...TYPE.subhead, fontFamily: FONTS.semibold, color: COLORS.strong },
 
-  cardTitle: { ...TYPE.cardTitle, color: COLORS.ink },
-  body: { ...TYPE.body, color: COLORS.body },
-  hint: { ...TYPE.small, color: COLORS.muted, textAlign: 'center' },
-  usedRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs },
+  title: { ...TYPE.headline, color: COLORS.ink },
+  body: { ...TYPE.bodyText, color: COLORS.body },
+  hint: { ...TYPE.footnote, color: COLORS.muted, textAlign: 'center' },
 
   zoom: {
     flex: 1,
     backgroundColor: COLORS.surface,
     alignItems: 'center',
   },
-  zoomTop: { alignSelf: 'stretch', alignItems: 'flex-end', paddingHorizontal: SPACING.xl },
-  zoomClose: {
-    width: 44,
-    height: 44,
-    borderRadius: RADIUS.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: COLORS.paper,
-  },
+  zoomTop: { alignSelf: 'stretch', alignItems: 'flex-end', paddingHorizontal: SPACING.lg },
   zoomBody: { flex: 1, alignSelf: 'stretch', justifyContent: 'center', gap: SPACING.lg },
   zoomHead: { paddingHorizontal: SPACING.xl, gap: 6 },
-  zoomTitle: {
-    fontFamily: FONTS.bold,
-    fontSize: 24,
-    lineHeight: 29,
-    letterSpacing: -0.6,
-    color: COLORS.ink,
-    textAlign: 'center',
-  },
-  zoomWhen: { ...TYPE.small, fontSize: 14, color: COLORS.muted, textAlign: 'center' },
+  zoomTitle: { ...TYPE.title2, color: COLORS.ink, textAlign: 'center' },
+  zoomWhen: { ...TYPE.subhead, color: COLORS.muted, textAlign: 'center' },
   zoomPager: { flexGrow: 0 },
   zoomPage: { alignItems: 'center', gap: SPACING.sm },
-  zoomType: { ...TYPE.body, color: COLORS.body, textAlign: 'center', paddingHorizontal: SPACING.xl },
-  zoomQr: { marginVertical: SPACING.md },
-  zoomCode: { fontFamily: FONTS.semibold, fontSize: 16, color: COLORS.ink, letterSpacing: 2 },
+  zoomType: { ...TYPE.bodyText, color: COLORS.body, textAlign: 'center', paddingHorizontal: SPACING.xl },
+  // Wit, ook in het donkere thema: een scanner aan een deur leest een code op wit het best.
+  zoomPlate: { marginVertical: SPACING.sm, padding: SPACING.md, borderRadius: RADIUS.card, backgroundColor: COLORS.plate },
+  zoomCode: { ...TYPE.headline, color: COLORS.ink, letterSpacing: 2, fontVariant: ['tabular-nums'] },
   zoomPaging: { alignItems: 'center', gap: SPACING.sm },
   dots: { flexDirection: 'row', gap: 6 },
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: COLORS.line2 },

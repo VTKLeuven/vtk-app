@@ -8,7 +8,7 @@ import {
   View,
 } from 'react-native';
 
-import { COLORS, FONTS } from '../../theme/tokens';
+import { COLORS, FONTS, TYPE } from '../../theme/tokens';
 
 /** De hoogte van één rij, en hoeveel rijen er zichtbaar zijn (oneven: de middelste is de keuze). */
 export const ROW = 36;
@@ -22,6 +22,9 @@ const PAD = ((VISIBLE - 1) / 2) * ROW;
  * update die ze nodig heeft, zou een oudere app doen omvallen.
  *
  * Wat hier gekozen wordt, meldt het wiel pas wanneer het stilstaat.
+ *
+ * De keuze staat op een lichtgrijze band in het midden, zoals op iOS; geen kleur,
+ * want het wiel staat in een witte cel die zelf al zegt wat je aan het kiezen bent.
  */
 export const Wheel = memo(function Wheel<T extends string | number>({
   values,
@@ -129,6 +132,6 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.paper2,
   },
   row: { height: ROW, alignItems: 'center', justifyContent: 'center' },
-  text: { fontFamily: FONTS.regular, fontSize: 18, color: COLORS.muted, fontVariant: ['tabular-nums'] },
+  text: { ...TYPE.bodyText, color: COLORS.muted, fontVariant: ['tabular-nums'] },
   textActive: { fontFamily: FONTS.semibold, color: COLORS.ink },
 });

@@ -8,11 +8,9 @@ import {
   Linking,
   PanResponder,
   Pressable,
-  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
-  useWindowDimensions,
   View,
   type ScrollViewInstance,
 } from 'react-native';
@@ -21,11 +19,12 @@ import type { AppAlma, AppAlmaDish, AppAlmaRestaurant } from '../api/contract';
 import { fetchAlma } from '../api/endpoints';
 import { messageFor, useResource, type Resource } from '../api/useResource';
 import { almaClock, almaPrice, almaStatusLine } from '../alma';
-import { CARD_SHADOW } from '../components/HomeSection';
-import { YellowHead } from '../components/YellowHead';
+import { GlassScroll } from '../components/head';
 import { PhotoViewer, type ViewerPhoto } from '../components/PhotoViewer';
-import { CardList, Empty, ErrorState, Loading, MarginRegister, SectionHeading, StaleNotice } from '../components/ui';
+import { ChipRow } from '../components/SegmentedControl';
+import { CardList, Empty, ErrorState, LinkList, Loading, SectionHeading, StaleNotice } from '../components/ui';
 import { useApp } from '../state/app';
+import { useLayout } from '../theme/layout';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../theme/tokens';
 import { t } from '../i18n';
 
@@ -53,9 +52,9 @@ const DIET: Record<NonNullable<AppAlmaDish['diet']>, string | null> = {
  * op de pagina van dat restaurant op alma.be. Een tik op een gerecht toont de
  * foto in het groot. Home toont enkel de vier van Arenberg (`AlmaToday`).
  *
- * Sinds eind november 2026 met de gele kop (voorstel 4): het restaurant kies je
- * met de pillen in het geel, de dag met de vierkantjes eronder, en elke dag opent
- * met de openingsuren van de hele week. De prijs is die voor studenten en
+ * In Glas (eind november 2026): de grote titel met de toestand eronder, het
+ * restaurant kies je met de chips onder de titel, de dag met de vierkantjes
+ * eronder, en elke dag opent met de openingsuren van de hele week. De prijs is die voor studenten en
  * personeel van KU Leuven; de twee andere staan op alma.be. De gegevens komen van vtk.be, dat alma.be leest (`lib/alma/` op de
  * site); de app praat zelf niet met Alma.
  */
@@ -63,7 +62,9 @@ export default function AlmaScreen() {
   const { locale } = useApp();
   const router = useRouter();
   const navigation = useNavigation();
-  const { width } = useWindowDimensions();
+  const layout = useLayout();
+  // De breedte van een dag: die van de inhoud, ook op een tablet waar die smaller is dan het scherm.
+  const [width, setWidth] = useState(0);
   const params = useLocalSearchParams<{ restaurant?: string }>();
   const [slug, setSlug] = useState<Slug>(
     SLUGS.includes(params.restaurant as Slug) ? (params.restaurant as Slug) : 'alma-3',
@@ -100,7 +101,7 @@ export default function AlmaScreen() {
 
   // Opzij vegen over de dagen bladert, dus de iOS-veeg terug staat hier uit: die
   // nam een veeg naar rechts over en bracht je terug naar Home. Terug kan met de
-  // knop, of door naar rechts te vegen over de kop (titel en pillen).
+  // knop, of door naar rechts te vegen over de chips en de dagen onder de titel.
   useLayoutEffect(() => {
     navigation.setOptions({ gestureEnabled: false });
   }, [navigation]);
@@ -113,104 +114,95 @@ export default function AlmaScreen() {
     }),
   );
 
-  const head = (
-    <View {...backSwipe.panHandlers}>
-      <YellowHead
-        title="Alma"
-        subtitle={restaurant ? almaStatusLine(restaurant) : null}
-        back
-        tabs={{
-          value: slug,
-          onChange: setSlug,
-          scroll: true,
-          options: (data?.restaurants ?? []).map((candidate) => ({
-            value: candidate.slug,
-            label: candidate.shortName,
-          })),
-        }}
-      >
-        {data ? (
-          <DaySquares
-            from={data.date}
-            pages={pages}
-            selected={pages[index] ?? data.date}
-            onSelect={(date) => goTo(pages.indexOf(date))}
-          />
-        ) : null}
-      </YellowHead>
+  const picks = (
+    <View {...backSwipe.panHandlers} style={styles.picks}>
+      <ChipRow<Slug>
+        accessibilityLabel={t('Restaurant', 'Restaurant')}
+        value={slug}
+        onChange={setSlug}
+        options={(data?.restaurants ?? []).map((candidate) => ({
+          value: candidate.slug,
+          label: candidate.shortName,
+        }))}
+      />
+      {data ? (
+        <DaySquares
+          from={data.date}
+          pages={pages}
+          selected={pages[index] ?? data.date}
+          onSelect={(date) => goTo(pages.indexOf(date))}
+        />
+      ) : null}
     </View>
   );
+  const subtitle = restaurant ? almaStatusLine(restaurant) : null;
 
-  if (base.loading && !data) {
+  if ((base.loading && !data) || !data || !restaurant) {
     return (
-      <View style={styles.root}>
-        {head}
-        <Loading />
-      </View>
-    );
-  }
-  if (!data || !restaurant) {
-    return (
-      <View style={styles.root}>
-        {head}
-        <ErrorState message={messageFor(base.error)} onRetry={() => void base.refresh()} />
-      </View>
+      <GlassScroll title="Alma" subtitle={subtitle} headChildren={picks}>
+        {base.loading && !data ? (
+          <Loading />
+        ) : (
+          <ErrorState message={messageFor(base.error)} onRetry={() => void base.refresh()} />
+        )}
+      </GlassScroll>
     );
   }
 
   return (
-    // Eén verticale scroll met de kop erin (eind november 2026): de kop schuift mee
-    // weg in plaats van te blijven staan. De dagen blijven opzij te vegen; de rij
-    // met dagen is zo hoog als de dag die openstaat.
-    <ScrollView
-      style={styles.root}
-      contentContainerStyle={styles.outer}
-      refreshControl={
-        <RefreshControl
-          refreshing={base.refreshing}
-          tintColor={COLORS.strong}
-          onRefresh={() => {
-            void base.refresh();
-            setRefreshNonce((n) => n + 1);
-          }}
-        />
-      }
+    // Eén verticale scroll met de kop erin: de kop schuift mee weg in plaats van
+    // te blijven staan. De dagen blijven opzij te vegen; de rij met dagen is zo
+    // hoog als de dag die openstaat.
+    <GlassScroll
+      title="Alma"
+      subtitle={subtitle}
+      headChildren={picks}
+      inset={false}
+      refreshing={base.refreshing}
+      onRefresh={() => {
+        void base.refresh();
+        setRefreshNonce((n) => n + 1);
+      }}
     >
-      <View style={styles.overscroll} />
-      {head}
-      {base.stale ? <StaleNotice onRetry={() => void base.refresh()} /> : null}
+      {base.stale ? <StaleNotice style={{ marginHorizontal: layout.inset }} onRetry={() => void base.refresh()} /> : null}
 
       {/* Eén pagina per dag. De pagina volgt je vinger, dus halverwege zie je de
           helft van beide dagen; loslaten schuift door naar de dag waar je het
           meest naartoe trok. */}
-      <FlatList
-        ref={pager}
-        style={heights[pages[index]] ? { height: heights[pages[index]] } : undefined}
-        data={pages}
-        keyExtractor={(date) => date}
-        horizontal
-        pagingEnabled
-        showsHorizontalScrollIndicator={false}
-        getItemLayout={(_, at) => ({ length: width, offset: width * at, index: at })}
-        initialNumToRender={2}
-        windowSize={3}
-        onMomentumScrollEnd={(event) => setIndex(Math.round(event.nativeEvent.contentOffset.x / width))}
-        renderItem={({ item }) => (
-          <DayPage
-            date={item}
-            width={width}
-            slug={slug}
-            today={item === data.date ? base : null}
-            hoursOpen={hoursOpen}
-            onToggleHours={() => setHoursOpen((current) => !current)}
-            refreshNonce={refreshNonce}
-            onHeight={(height) =>
-              setHeights((current) => (current[item] === height ? current : { ...current, [item]: height }))
-            }
+      <View onLayout={(event) => setWidth(Math.round(event.nativeEvent.layout.width))}>
+        {width > 0 ? (
+          <FlatList
+            ref={pager}
+            key={width}
+            style={heights[pages[index]] ? { height: heights[pages[index]] } : undefined}
+            data={pages}
+            keyExtractor={(date) => date}
+            horizontal
+            pagingEnabled
+            showsHorizontalScrollIndicator={false}
+            initialScrollIndex={index < pages.length ? index : 0}
+            getItemLayout={(_, at) => ({ length: width, offset: width * at, index: at })}
+            initialNumToRender={2}
+            windowSize={3}
+            onMomentumScrollEnd={(event) => setIndex(Math.round(event.nativeEvent.contentOffset.x / width))}
+            renderItem={({ item }) => (
+              <DayPage
+                date={item}
+                width={width}
+                slug={slug}
+                today={item === data.date ? base : null}
+                hoursOpen={hoursOpen}
+                onToggleHours={() => setHoursOpen((current) => !current)}
+                refreshNonce={refreshNonce}
+                onHeight={(height) =>
+                  setHeights((current) => (current[item] === height ? current : { ...current, [item]: height }))
+                }
+              />
+            )}
           />
-        )}
-      />
-    </ScrollView>
+        ) : null}
+      </View>
+    </GlassScroll>
   );
 }
 
@@ -240,6 +232,7 @@ function DayPage({
   today: Resource<AppAlma> | null;
 }) {
   const { locale } = useApp();
+  const layout = useLayout();
   const own = useResource('alma', () => fetchAlma(locale, date, true), `${locale}:alle:${date}`, today === null);
   const resource = today ?? own;
   const restaurant = resource.data?.restaurants.find((candidate) => candidate.slug === slug) ?? null;
@@ -255,7 +248,7 @@ function DayPage({
 
   return (
     <View
-      style={[{ width }, styles.content]}
+      style={[{ width, paddingHorizontal: layout.inset }, styles.content]}
       onLayout={(event) => onHeight(Math.ceil(event.nativeEvent.layout.height))}
     >
       {resource.loading && !resource.data ? (
@@ -269,7 +262,7 @@ function DayPage({
             {dayHeading(date)}
           </Text>
           <Menu restaurant={restaurant} date={date} key={`${restaurant.slug}:${date}`} />
-          <MarginRegister
+          <LinkList
             title={t('Meer', 'More')}
             style={styles.register}
             links={[
@@ -326,8 +319,8 @@ function dayHeading(date: string): string {
 }
 
 /**
- * De dagen als vierkantjes in het geel, zoals de week op Home (voorstel 4,
- * november 2026): elke dag van vandaag tot de laatste dag met een menu, en een
+ * De dagen als vierkantjes, zoals de week op Home: elke dag van vandaag tot de
+ * laatste dag met een menu, de gekozen dag in navy (in het donker wit), en een
  * dag zonder menu (het weekend) gedempt en niet aan te tikken.
  */
 function DaySquares({
@@ -341,6 +334,7 @@ function DaySquares({
   selected: string;
   onSelect: (date: string) => void;
 }) {
+  const layout = useLayout();
   const strip = useRef<ScrollViewInstance>(null);
   const offsets = useRef<Record<string, number>>({});
   // Na een veeg over het menu: de gekozen dag in beeld houden.
@@ -364,8 +358,8 @@ function DaySquares({
       ref={strip}
       horizontal
       showsHorizontalScrollIndicator={false}
-      style={styles.squaresStrip}
-      contentContainerStyle={styles.squares}
+      style={[styles.squaresStrip, { marginHorizontal: -layout.gutter }]}
+      contentContainerStyle={[styles.squares, { paddingHorizontal: layout.gutter }]}
     >
       {days.map((date) => {
         const noon = new Date(`${date}T12:00:00Z`);
@@ -389,10 +383,12 @@ function DaySquares({
               pressed && styles.pressed,
             ]}
           >
-            <Text style={[styles.squareWeekday, active && styles.squareTextActive]}>
+            <Text maxFontSizeMultiplier={1.3} style={[styles.squareWeekday, active && styles.squareTextActive]}>
               {weekday.format(noon).replace('.', '')}
             </Text>
-            <Text style={[styles.squareDay, active && styles.squareTextActive]}>{dayOfMonth.format(noon)}</Text>
+            <Text maxFontSizeMultiplier={1.3} style={[styles.squareDay, active && styles.squareTextActive]}>
+              {dayOfMonth.format(noon)}
+            </Text>
           </Pressable>
         );
       })}
@@ -420,13 +416,14 @@ function Menu({ restaurant, date }: { restaurant: AppAlmaRestaurant; date: strin
   if (restaurant.unavailable) {
     return (
       <Empty
+        flush
         title={t('Niet beschikbaar', 'Not available')}
         hint={t('Het menu kon niet van alma.be gehaald worden. Probeer het straks opnieuw.', 'The menu could not be loaded from alma.be. Try again later.')}
       />
     );
   }
   if (restaurant.menuDate !== date || restaurant.menu.length === 0) {
-    return <Empty title={t('Geen menu', 'No menu')} hint={t(`${restaurant.name} heeft voor deze dag geen menu online gezet.`, `${restaurant.name} has not put a menu online for this day.`)} />;
+    return <Empty flush title={t('Geen menu', 'No menu')} hint={t(`${restaurant.name} heeft voor deze dag geen menu online gezet.`, `${restaurant.name} has not put a menu online for this day.`)} />;
   }
 
   return (
@@ -610,11 +607,11 @@ function WeekHours({
             <Text style={styles.hoursTitle}>{t('Openingsuren', 'Opening hours')}</Text>
             {!open ? (
               <Text style={styles.hoursSummary} numberOfLines={1}>
-                {dayHeading(selected)}: {selectedText ?? 'gesloten'}
+                {dayHeading(selected)}: {selectedText ?? t('gesloten', 'closed')}
               </Text>
             ) : null}
           </View>
-          <ChevronDown color={COLORS.strong} size={20} style={open ? styles.chevronOpen : undefined} />
+          <ChevronDown color={COLORS.muted} size={20} style={open ? styles.chevronOpen : undefined} />
         </Pressable>
 
         {open ? (
@@ -660,14 +657,14 @@ function WeekHours({
 
 const styles = StyleSheet.create({
   pressed: { opacity: 0.7 },
-  // Enkel zo hoog als de pillen: buiten een verticale lijst rekte de rij anders uit
-  // tot de hele vrije hoogte.
-  // De dagen lopen tot tegen de randen van het scherm, zoals de pillen erboven.
-  squaresStrip: { flexGrow: 0, flexShrink: 0, marginHorizontal: -(SPACING.xl - 4) },
-  squares: { gap: 6, paddingHorizontal: SPACING.xl - 4 },
+  picks: { gap: SPACING.md },
+  // Enkel zo hoog als de vierkantjes: buiten een verticale lijst rekte de rij anders
+  // uit tot de hele vrije hoogte. Ze lopen tot tegen de randen, zoals de chips.
+  squaresStrip: { flexGrow: 0, flexShrink: 0 },
+  squares: { gap: 6 },
   square: {
     width: 48,
-    height: 56,
+    height: 58,
     borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
@@ -676,40 +673,29 @@ const styles = StyleSheet.create({
   },
   squareOff: { backgroundColor: COLORS.wash },
   squareActive: { backgroundColor: COLORS.selected },
-  squareWeekday: {
-    fontFamily: FONTS.semibold,
-    fontSize: 10,
-    letterSpacing: 1,
-    textTransform: 'uppercase',
-    color: COLORS.strong,
-  },
-  squareDay: { fontFamily: FONTS.bold, fontSize: 18, color: COLORS.strong, fontVariant: ['tabular-nums'] },
-  squareTextActive: { color: COLORS.onSelectedAccent },
+  squareWeekday: { ...TYPE.caption2, fontFamily: FONTS.semibold, letterSpacing: 0.6, textTransform: 'uppercase', color: COLORS.strong },
+  squareDay: { fontFamily: FONTS.bold, fontSize: 18, lineHeight: 22, color: COLORS.strong, fontVariant: ['tabular-nums'] },
+  squareTextActive: { color: COLORS.onSelected },
   dayHeading: {
-    fontFamily: FONTS.bold,
-    fontSize: 22,
-    letterSpacing: -0.5,
-    color: COLORS.strong,
-    paddingHorizontal: SPACING.lg + SPACING.xs,
+    ...TYPE.title2,
+    color: COLORS.ink,
+    paddingHorizontal: SPACING.xs,
     // De eerste categorie van het menu brengt haar eigen lucht mee.
     marginBottom: -SPACING.xl,
   },
-  root: { flex: 1, backgroundColor: COLORS.paper },
-  outer: { paddingBottom: SPACING.xxl },
-  // Wat boven de kop verschijnt als je op iOS omlaag trekt: geel, zoals de kop.
-  overscroll: { position: 'absolute', top: -1000, left: 0, right: 0, height: 1000, backgroundColor: COLORS.head },
-  content: { paddingTop: SPACING.sm, paddingBottom: SPACING.xxl * 2, gap: SPACING.xl },
-  // Open in het groen, dicht in het grijs; geen geel bolletje meer.
+  content: { paddingTop: SPACING.sm, paddingBottom: SPACING.lg, gap: SPACING.xl },
   menu: {},
   section: {
-    paddingHorizontal: SPACING.lg,
     paddingTop: SPACING.xl,
     gap: SPACING.sm,
   },
   group: { marginTop: SPACING.xs },
   groupTitle: {
-    ...TYPE.kicker,
+    ...TYPE.footnote,
+    fontFamily: FONTS.semibold,
+    letterSpacing: 0.4,
     color: COLORS.muted,
+    paddingHorizontal: SPACING.lg,
     paddingTop: SPACING.sm,
     paddingBottom: SPACING.xs,
   },
@@ -729,12 +715,7 @@ const styles = StyleSheet.create({
   },
   thumbFilled: { backgroundColor: COLORS.paper },
   dishText: { flex: 1, gap: 3 },
-  dishName: {
-    fontFamily: FONTS.medium,
-    fontSize: 15,
-    lineHeight: 20,
-    color: COLORS.ink,
-  },
+  dishName: { ...TYPE.bodyText, color: COLORS.ink },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   diet: {
     paddingHorizontal: 6,
@@ -742,20 +723,15 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.pill,
     backgroundColor: COLORS.okBg,
   },
-  dietText: { fontFamily: FONTS.semibold, fontSize: 11, color: COLORS.okInk },
-  meta: { ...TYPE.small, fontSize: 12, color: COLORS.muted, flexShrink: 1 },
-  price: {
-    fontFamily: FONTS.semibold,
-    fontSize: 14,
-    color: COLORS.ink,
-    fontVariant: ['tabular-nums'],
-  },
-  more: { paddingVertical: SPACING.sm },
-  moreText: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.strong },
-  hoursCard: { backgroundColor: COLORS.surface, borderRadius: 20, ...CARD_SHADOW },
+  dietText: { ...TYPE.caption2, fontFamily: FONTS.semibold, color: COLORS.okInk },
+  meta: { ...TYPE.footnote, color: COLORS.muted, flexShrink: 1 },
+  price: { ...TYPE.subhead, fontFamily: FONTS.semibold, color: COLORS.ink, fontVariant: ['tabular-nums'] },
+  more: { paddingVertical: SPACING.sm, paddingHorizontal: SPACING.lg },
+  moreText: { ...TYPE.subhead, fontFamily: FONTS.semibold, color: COLORS.strong },
+  hoursCard: { backgroundColor: COLORS.surface, borderRadius: RADIUS.card, overflow: 'hidden' },
   hoursHead: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, padding: SPACING.lg },
-  hoursTitle: { fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.ink },
-  hoursSummary: { ...TYPE.small, color: COLORS.muted, marginTop: 2, fontVariant: ['tabular-nums'] },
+  hoursTitle: { ...TYPE.headline, color: COLORS.ink },
+  hoursSummary: { ...TYPE.subhead, color: COLORS.muted, marginTop: 2, fontVariant: ['tabular-nums'] },
   chevronOpen: { transform: [{ rotate: '180deg' }] },
   hoursBody: {
     borderTopWidth: StyleSheet.hairlineWidth,
@@ -766,17 +742,12 @@ const styles = StyleSheet.create({
   },
   hoursRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', paddingVertical: 7 },
   hoursRight: { alignItems: 'flex-end', gap: 2 },
-  hoursExtra: { ...TYPE.small, fontSize: 12, color: COLORS.muted, fontVariant: ['tabular-nums'] },
-  hoursNote: { ...TYPE.small, fontSize: 12, color: COLORS.muted, marginTop: SPACING.sm },
+  hoursExtra: { ...TYPE.footnote, color: COLORS.muted, fontVariant: ['tabular-nums'] },
+  hoursNote: { ...TYPE.footnote, color: COLORS.muted, marginTop: SPACING.sm },
   flex: { flex: 1 },
-  hoursDay: { ...TYPE.body, fontSize: 14, color: COLORS.body },
-  hoursValue: {
-    fontFamily: FONTS.semibold,
-    fontSize: 14,
-    color: COLORS.ink,
-    fontVariant: ['tabular-nums'],
-  },
+  hoursDay: { ...TYPE.subhead, color: COLORS.body },
+  hoursValue: { ...TYPE.subhead, fontFamily: FONTS.semibold, color: COLORS.ink, fontVariant: ['tabular-nums'] },
   hoursClosed: { fontFamily: FONTS.regular, color: COLORS.muted },
   hoursToday: { color: COLORS.ink, fontFamily: FONTS.bold },
-  register: { marginHorizontal: SPACING.lg, marginTop: SPACING.xl },
+  register: { marginTop: SPACING.xl },
 });

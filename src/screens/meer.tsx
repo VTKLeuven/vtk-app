@@ -1,18 +1,27 @@
-import { useScrollToTop } from 'expo-router';
 import { Image } from 'expo-image';
-
 import * as WebBrowser from 'expo-web-browser';
-import { ChevronDown, ChevronRight, ExternalLink, MessageSquare, Moon, Search, Sun } from 'lucide-react-native';
-import { useRef, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
+import { ArrowUpRight, ChevronDown, ChevronRight } from 'lucide-react-native';
+import { useState } from 'react';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { baseUrl, mediaUrl } from '../api/client';
 import { fetchMedia } from '../api/endpoints';
 import { useResource } from '../api/useResource';
 import type { AppLocale, AppNavTab } from '../api/contract';
-import { CARD_SHADOW } from '../components/HomeSection';
-import { YellowHead } from '../components/YellowHead';
-import { ErrorState, Loading, MarginRegister, SectionHeading, StaleNotice, type RegisterLink } from '../components/ui';
+import { Columns } from '../components/Columns';
+import { GlassScroll } from '../components/head';
+import { SearchButton } from '../components/SearchField';
+import { SegmentedControl } from '../components/SegmentedControl';
+import {
+  CardList,
+  ErrorState,
+  LinkList,
+  ListRow,
+  Loading,
+  Section,
+  StaleNotice,
+  type RegisterLink,
+} from '../components/ui';
 import { nativeRouteFor, pageSlugFor } from '../nativeRoute';
 import { useApp } from '../state/app';
 import { useTabRouter } from '../navigation';
@@ -27,12 +36,10 @@ import { t } from '../i18n';
  * bestellen). Dit is het zelfstandig naamwoord: de mensen, de foto's, de piano,
  * de shiften, de hele CMS-boom uit het beheer, en je eigen profiel.
  *
- * In de vorm van de site (november 2026), met sinds eind november de gele kop van
- * Home en de andere tabs (`YellowHead`): je profiel als witte kaart in de kop,
- * de snelkoppelingen als het register in de marge (een kleine kop in kapitalen,
- * een haarlijn links, gedempte links met lucht ertussen; geen witte groepen met
- * icoontjes), en de onderdelen van VTK als de tegels van een categoriepagina:
- * de foto links, de naam rechts.
+ * In Glas (eind november 2026) zoals Instellingen op iOS: de grote titel met een
+ * zoekveld eronder, je profiel als eerste cel, de snelkoppelingen als
+ * gegroepeerde lijsten, en de onderdelen van VTK als tegels met hun foto. Op een
+ * tablet staan de lijsten in kolommen.
  *
  * De structuur van de onderste helft komt uit `bootstrap` en dus uit `HeaderTab`
  * in het beheer. Er staat hier geen vaste lijst in de app: wie in de admin een
@@ -47,9 +54,6 @@ import { t } from '../i18n';
 type Link = RegisterLink;
 
 export default function MeerScreen() {
-  // Een tik op de tab waar je al staat, scrolt naar boven.
-  const topRef = useRef<ScrollViewInstance>(null);
-  useScrollToTop(topRef);
   const router = useTabRouter();
   const { bootstrap, viewer, locale, loading, stale, error, refresh } = useApp();
   // De kaft van het nieuwste Bakske, als foto bij Media (dezelfde cache als Home).
@@ -58,13 +62,23 @@ export default function MeerScreen() {
   const mediaCover = bakske?.coverUrl ? (mediaUrl(bakske.coverUrl) ?? null) : null;
   const [open, setOpen] = useState<string | null>(null);
 
-  if (loading) return <Loading />;
-  if (!bootstrap) {
+  const title = t('Meer', 'More');
+  const search = (
+    <SearchButton label={t('Zoeken op vtk.be', 'Search vtk.be')} onPress={() => router.push('/zoeken')} />
+  );
+
+  if (loading || !bootstrap) {
     return (
-      <ErrorState
-        message={error?.message ?? t('De navigatie kon niet geladen worden.', 'The navigation could not be loaded.')}
-        onRetry={() => void refresh()}
-      />
+      <GlassScroll title={title} size="large" back={false} headChildren={search}>
+        {loading ? (
+          <Loading />
+        ) : (
+          <ErrorState
+            message={error?.message ?? t('De navigatie kon niet geladen worden.', 'The navigation could not be loaded.')}
+            onRetry={() => void refresh()}
+          />
+        )}
+      </GlassScroll>
     );
   }
 
@@ -83,7 +97,7 @@ export default function MeerScreen() {
     // Wegwijzer (`/wegwijzer`) staat er tijdelijk niet bij: zolang Career het
     // grondplan niet publiek zet, is er niets te zien.
     // Enkel voor wie iets te scannen heeft; de rest heeft hier niets aan.
-    ...(bootstrap?.abilities?.scanTickets
+    ...(bootstrap.abilities?.scanTickets
       ? [{ label: t('Tickets scannen', 'Scan tickets'), onPress: () => router.push('/deur') }]
       : []),
   ];
@@ -97,128 +111,113 @@ export default function MeerScreen() {
   // De cursusdienst en Burgieclan staan sinds november 2026 onder Studies, als
   // eigen schermen; hier stonden ze als link naar hun site.
   const kring: Link[] = [
-    ...(bootstrap?.abilities?.admin
+    ...(bootstrap.abilities?.admin
       ? [{ label: t('Beheer', 'Admin'), hint: t('De admin van vtk.be', 'The admin of vtk.be'), onPress: () => router.push('/beheer') }]
       : []),
-    ...(bootstrap?.abilities?.transport
+    ...(bootstrap.abilities?.transport
       ? [{ label: 'Transport', hint: t('De ritten van Logistiek', 'The rides of Logistics'), onPress: () => router.push('/vervoer') }]
       : []),
   ];
 
   return (
-    <View style={styles.root}>
-      <ScrollView ref={topRef} contentContainerStyle={styles.scroll} style={styles.root}>
-        <View style={styles.overscroll} />
-        <YellowHead title={t('Meer', 'More')}>
-          {/* Jij, als witte kaart in de kop. Een eigen tab was dat niet waard: je
-              opent je profiel een paar keer per jaar, niet een paar keer per dag. */}
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={viewer ? t(`Profiel van ${viewer.name}`, `Profile of ${viewer.name}`) : t('Inloggen', 'Log in')}
-            onPress={() => router.push(viewer ? '/profiel' : '/inloggen')}
-            style={({ pressed }) => [styles.me, pressed && styles.pressedDark]}
-          >
-            {viewer?.avatarUrl ? (
-              <Image cachePolicy="memory-disk" source={{ uri: viewer.avatarUrl }} style={styles.avatar} contentFit="cover" />
-            ) : (
-              <View style={[styles.avatar, styles.avatarEmpty]}>
-                <Text style={styles.initials}>{viewer ? initialsOf(viewer.name) : '?'}</Text>
-              </View>
-            )}
-            <View style={styles.flex}>
-              <Text style={styles.meName} numberOfLines={1}>
-                {viewer?.name ?? t('Niet ingelogd', 'Not logged in')}
-              </Text>
-              <Text style={styles.meHint} numberOfLines={1}>
-                {viewer ? t('Je profiel en meldingen', 'Your profile and notifications') : t('Log in om te bestellen en tickets te kopen', 'Log in to order and buy tickets')}
-              </Text>
-            </View>
-            <ChevronRight color={COLORS.muted} size={18} />
-          </Pressable>
+    <GlassScroll
+      title={title}
+      size="large"
+      back={false}
+      width="dashboard"
+      headChildren={search}
+      contentContainerStyle={styles.content}
+    >
+      {stale ? <StaleNotice onRetry={() => void refresh()} /> : null}
 
-          {/* Twee kolommen: links feedback, rechts het thema. Feedback op de app gaat
-              naar Dopl, het formulier zonder zijn eigen kop, in je taal en met je naam
-              en e-mail al ingevuld als je ingelogd bent. */}
-          <View style={styles.pair}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t('Feedback over de app geven', 'Give feedback on the app')}
-              onPress={() =>
-                router.push({ pathname: '/web', params: { url: feedbackUrl(locale, viewer), title: 'Feedback App' } })
-              }
-              style={({ pressed }) => [styles.search, styles.flex, styles.pairItem, pressed && styles.pressedDark]}
-            >
-              <View style={styles.searchIcon}>
-                <MessageSquare color={COLORS.yellow} size={15} />
-              </View>
-              <Text style={[styles.feedbackText, styles.flex]} numberOfLines={1}>
-                Feedback App
-              </Text>
-            </Pressable>
-            <ThemePicker />
-          </View>
+      {/* Jij, als eerste cel. Een eigen tab was dat niet waard: je opent je
+          profiel een paar keer per jaar, niet een paar keer per dag. */}
+      <CardList inset={0}>
+        <ListRow
+          leading={<Avatar name={viewer?.name ?? null} url={viewer?.avatarUrl ?? null} />}
+          title={viewer?.name ?? t('Niet ingelogd', 'Not logged in')}
+          titleLines={1}
+          subtitle={
+            viewer
+              ? t('Je profiel en meldingen', 'Your profile and notifications')
+              : t('Log in om te bestellen en tickets te kopen', 'Log in to order and buy tickets')
+          }
+          accessibilityLabel={viewer ? t(`Profiel van ${viewer.name}`, `Profile of ${viewer.name}`) : t('Inloggen', 'Log in')}
+          onPress={() => router.push(viewer ? '/profiel' : '/inloggen')}
+        />
+      </CardList>
 
-          <Pressable
-            accessibilityRole="search"
-            accessibilityLabel={t('Zoeken', 'Search')}
-            onPress={() => router.push('/zoeken')}
-            style={({ pressed }) => [styles.search, pressed && styles.pressedDark]}
-          >
-            <View style={styles.searchIcon}>
-              <Search color={COLORS.yellow} size={15} />
-            </View>
-            <Text style={styles.searchText}>{t('Zoeken op vtk.be', 'Search vtk.be')}</Text>
-          </Pressable>
-        </YellowHead>
-        {stale ? <StaleNotice onRetry={() => void refresh()} /> : null}
-        <View style={styles.content}>
-          <View style={styles.columns}>
-            <MarginRegister title={t('Doen', 'Do')} links={doen} style={styles.flex} />
-            <MarginRegister title={t('Mensen', 'People')} links={mensen} style={styles.flex} />
-          </View>
-          {viewer ? (
-            <MarginRegister
-              title={t('Meldingen', 'Notifications')}
-              links={[{ label: t('Wat je wil weten', 'What you want to know'), hint: t('Broodjes, shiften, categorieën', 'Sandwiches, shifts, categories'), onPress: () => router.push('/meldingen') }]}
+      <Columns>
+        <LinkList title={t('Doen', 'Do')} links={doen} />
+        <LinkList title={t('Mensen', 'People')} links={mensen} />
+        {viewer ? (
+          <LinkList
+            title={t('Meldingen', 'Notifications')}
+            links={[
+              {
+                label: t('Wat je wil weten', 'What you want to know'),
+                hint: t('Broodjes, shiften, categorieën', 'Sandwiches, shifts, categories'),
+                onPress: () => router.push('/meldingen'),
+              },
+            ]}
+          />
+        ) : null}
+        {kring.length > 0 ? <LinkList title={t('Voor de kring', 'For the association')} links={kring} /> : null}
+      </Columns>
+
+      <Section title={t('Alles van VTK', 'Everything from VTK')}>
+        <Columns gap={SPACING.sm}>
+          {bootstrap.tabs.map((tab) => (
+            <TabTile
+              key={tab.id}
+              tab={tab}
+              photo={photoFor(tab, mediaCover)}
+              expanded={open === tab.id}
+              onToggle={() => setOpen(open === tab.id ? null : tab.id)}
+              onNative={(route) => {
+                // `/studies?tab=cudi`: de query als parameter, anders komt het vraagteken in het pad.
+                const [pathname, query] = route.split('?');
+                router.push(query ? { pathname, params: Object.fromEntries(new URLSearchParams(query)) } : pathname);
+              }}
+              onCategory={() => router.push(`/categorie/${tab.slug}`)}
+              onPage={(slug) => router.push(`/pagina/${slug}`)}
+              onWeb={openOnWeb}
             />
-          ) : null}
-          {kring.length > 0 ? <MarginRegister title={t('Voor de kring', 'For the association')} links={kring} style={styles.flex} /> : null}
+          ))}
+        </Columns>
+        {bootstrap.tabs.length === 0 ? (
+          <Text style={styles.empty}>{t('Er staan nog geen onderdelen klaar.', 'There are no sections yet.')}</Text>
+        ) : null}
+      </Section>
 
-          <View style={styles.tiles}>
-            <SectionHeading>{t('Alles van VTK', 'Everything from VTK')}</SectionHeading>
-            {bootstrap.tabs.map((tab) => (
-              <TabTile
-                key={tab.id}
-                tab={tab}
-                photo={photoFor(tab, mediaCover)}
-                expanded={open === tab.id}
-                onToggle={() => setOpen(open === tab.id ? null : tab.id)}
-                onNative={(route) => {
-                  // `/studies?tab=cudi`: de query als parameter, anders komt het vraagteken in het pad.
-                  const [pathname, query] = route.split('?');
-                  router.push(query ? { pathname, params: Object.fromEntries(new URLSearchParams(query)) } : pathname);
-                }}
-                onCategory={() => router.push(`/categorie/${tab.slug}`)}
-                onPage={(slug) => router.push(`/pagina/${slug}`)}
-                onWeb={openOnWeb}
-              />
-            ))}
-            {bootstrap.tabs.length === 0 ? (
-              <Text style={styles.hint}>{t('Er staan nog geen onderdelen klaar.', 'There are no sections yet.')}</Text>
-            ) : null}
-          </View>
-        </View>
-      </ScrollView>
+      {/* Feedback op de app gaat naar Dopl, het formulier zonder zijn eigen kop,
+          in je taal en met je naam en e-mail al ingevuld als je ingelogd bent. */}
+      <Section title="App">
+        <CardList inset={0}>
+          <ListRow title={t('Thema', 'Theme')} accessory={<ThemePicker />} />
+          <ListRow
+            title="Feedback App"
+            accessibilityLabel={t('Feedback over de app geven', 'Give feedback on the app')}
+            onPress={() => router.push({ pathname: '/web', params: { url: feedbackUrl(locale, viewer), title: 'Feedback App' } })}
+          />
+        </CardList>
+      </Section>
+    </GlassScroll>
+  );
+}
+
+/** Je foto, of je initialen op een navy waas; een vraagteken wie niet ingelogd is. */
+function Avatar({ name, url }: { name: string | null; url: string | null }) {
+  if (url) return <Image cachePolicy="memory-disk" source={{ uri: url }} style={styles.avatar} contentFit="cover" />;
+  return (
+    <View style={[styles.avatar, styles.avatarEmpty]}>
+      <Text style={styles.initials} maxFontSizeMultiplier={1.4}>
+        {name ? initialsOf(name) : '?'}
+      </Text>
     </View>
   );
 }
 
-/**
- * Een onderdeel van de site als de tegel van een categoriepagina: de foto links
- * (uit /admin/home), de naam rechts. Zonder foto het gestreepte vlak van de site.
- * Een onderdeel met items klapt uit en toont ze als register; een onderdeel met
- * een eigen scherm (Broodjes, Media) opent dat scherm.
- */
 /**
  * Een foto voor een onderdeel zonder foto in het CMS (/admin/home): Career en
  * Over VTK met een foto van de site zelf, Media met de kaft van het nieuwste
@@ -235,6 +234,12 @@ function photoFor(tab: AppNavTab, mediaCover: string | null): { uri: string } | 
   return FALLBACK_PHOTOS[tab.slug] ?? null;
 }
 
+/**
+ * Een onderdeel van de site als de tegel van een categoriepagina: de foto links
+ * (uit /admin/home), de naam rechts. Zonder foto het gestreepte vlak van de site.
+ * Een onderdeel met items klapt uit en toont ze als rijen in dezelfde cel; een
+ * onderdeel met een eigen scherm (Broodjes, Media) opent dat scherm.
+ */
 function TabTile({
   tab,
   photo,
@@ -259,6 +264,7 @@ function TabTile({
   const tabNative = nativeRouteFor(tab.externalUrl ?? `/${tab.slug}`) ?? nativeRouteFor(`/${tab.slug}`);
   const external = Boolean(tab.externalUrl) && !tabNative;
   const expandable = !external && !tabNative && tab.children.length > 0;
+  const count = tab.children.length;
 
   const openTab = () => {
     if (external) onWeb(tab.externalUrl as string);
@@ -270,8 +276,8 @@ function TabTile({
   return (
     <View style={styles.tile}>
       <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={tab.label}
+        accessibilityRole={external ? 'link' : 'button'}
+        accessibilityLabel={external ? t(`${tab.label}, opent een browser`, `${tab.label}, opens a browser`) : tab.label}
         accessibilityState={{ expanded: expandable ? expanded : undefined }}
         onPress={openTab}
         style={({ pressed }) => [styles.tileHead, pressed && styles.pressed]}
@@ -287,58 +293,46 @@ function TabTile({
         )}
         <View style={styles.tileText}>
           <Text style={styles.tileLabel}>{tab.label}</Text>
-          <Text style={styles.hint}>
+          <Text style={styles.tileHint}>
             {external
               ? t('Opent een andere site', 'Opens another site')
               : expandable
-                ? `${tab.children.length} ${tab.children.length === 1 ? 'onderdeel' : 'onderdelen'}`
+                ? t(`${count} ${count === 1 ? 'onderdeel' : 'onderdelen'}`, `${count} ${count === 1 ? 'section' : 'sections'}`)
                 : t('Lees meer', 'Read more')}
           </Text>
         </View>
-        {/* Een geel rondje met de pijl: het accent van de tegel. */}
-        <View style={[styles.go, expanded && styles.goOpen]}>
-          {external ? (
-            <ExternalLink color={COLORS.onYellow} size={15} />
-          ) : expandable ? (
-            <ChevronDown color={expanded ? COLORS.yellow : COLORS.onYellow} size={17} style={expanded ? styles.chevronOpen : undefined} />
-          ) : (
-            <ChevronRight color={COLORS.onYellow} size={17} />
-          )}
-        </View>
+        {external ? (
+          <ArrowUpRight color={COLORS.muted} size={18} strokeWidth={2} />
+        ) : expandable ? (
+          <ChevronDown color={COLORS.muted} size={18} strokeWidth={2} style={expanded ? styles.chevronOpen : undefined} />
+        ) : (
+          <ChevronRight color={COLORS.muted} size={18} strokeWidth={2} />
+        )}
       </Pressable>
 
-      {expandable && expanded ? (
-        <View style={styles.children}>
-          {tab.children.map((child) => {
+      {expandable && expanded
+        ? tab.children.map((child, index) => {
             // Ook een externe link kan een scherm in de app hebben (de winkel op cudi).
             const native = nativeRouteFor(child.href);
             const page = child.external ? null : pageSlugFor(child.href, tab.slug);
-
             return (
-              <Pressable
-                key={child.id}
-                accessibilityRole="button"
-                accessibilityLabel={child.label}
-                onPress={() => {
-                  if (native) onNative(native);
-                  else if (page) onPage(page);
-                  else onWeb(child.href);
-                }}
-                style={({ pressed }) => [styles.child, pressed && styles.pressed]}
-              >
-                <Text style={styles.childLabel}>{child.label}</Text>
+              <View key={child.id}>
+                <View style={[styles.separator, { left: index === 0 ? 0 : SPACING.lg }]} />
                 {/* Enkel wat de app echt verlaat, krijgt het pijltje naar buiten.
                     Een CMS-pagina en een native scherm blijven allebei binnen. */}
-                {native || page ? (
-                  <ChevronRight color={COLORS.muted} size={15} />
-                ) : (
-                  <ExternalLink color={COLORS.muted} size={15} />
-                )}
-              </Pressable>
+                <ListRow
+                  title={child.label}
+                  accessory={native || page ? 'chevron' : 'external'}
+                  onPress={() => {
+                    if (native) onNative(native);
+                    else if (page) onPage(page);
+                    else onWeb(child.href);
+                  }}
+                />
+              </View>
             );
-          })}
-        </View>
-      ) : null}
+          })
+        : null}
     </View>
   );
 }
@@ -346,7 +340,7 @@ function TabTile({
 /**
  * Licht of donker. Standaard licht, en bewust niet de instelling van het toestel:
  * de app volgt de site. Wisselen herstart de app (zie `src/theme/mode.ts`), dus
- * dat zeggen we eerst.
+ * dat zeggen we eerst; de keuze springt pas om na die herstart.
  */
 function ThemePicker() {
   const choose = (next: ThemeMode) => {
@@ -360,29 +354,18 @@ function ThemePicker() {
       ],
     );
   };
-  const options: { value: ThemeMode; label: string; Icon: typeof Sun }[] = [
-    { value: 'light', label: t('Licht', 'Light'), Icon: Sun },
-    { value: 'dark', label: t('Donker', 'Dark'), Icon: Moon },
-  ];
   return (
-    <View style={[styles.search, styles.flex, styles.theme]} accessibilityRole="radiogroup" accessibilityLabel={t('Thema', 'Theme')}>
-      {options.map(({ value, label, Icon }) => {
-        const active = value === THEME;
-        return (
-          <Pressable
-            key={value}
-            accessibilityRole="radio"
-            accessibilityState={{ selected: active }}
-            accessibilityLabel={`${label} thema`}
-            onPress={() => choose(value)}
-            style={({ pressed }) => [styles.themeOption, active && styles.themeOptionActive, pressed && styles.pressed]}
-          >
-            <Icon color={active ? COLORS.onSelectedAccent : COLORS.muted} size={15} />
-            <Text style={[styles.themeLabel, active && styles.themeLabelActive]}>{label}</Text>
-          </Pressable>
-        );
-      })}
-    </View>
+    <SegmentedControl<ThemeMode>
+      size="small"
+      accessibilityLabel={t('Thema', 'Theme')}
+      value={THEME}
+      onChange={choose}
+      segments={[
+        { value: 'light', label: t('Licht', 'Light') },
+        { value: 'dark', label: t('Donker', 'Dark') },
+      ]}
+      style={styles.theme}
+    />
   );
 }
 
@@ -405,94 +388,22 @@ function initialsOf(name: string): string {
     .join('');
 }
 
+const PHOTO = 72;
+
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: COLORS.paper },
-  scroll: { paddingBottom: SPACING.xxl },
-  // Wat boven de kop verschijnt als je op iOS omlaag trekt: geel, zoals de kop.
-  overscroll: {
-    position: 'absolute',
-    top: -1000,
-    left: 0,
-    right: 0,
-    height: 1000,
-    backgroundColor: COLORS.head,
-  },
-  content: { paddingHorizontal: SPACING.xl - 4, paddingTop: SPACING.xl, gap: SPACING.xl },
-  flex: { flex: 1 },
-  pressed: { opacity: 0.6 },
-  pressedDark: { opacity: 0.7 },
-  hint: { ...TYPE.small, color: COLORS.muted },
+  content: { paddingTop: SPACING.sm, gap: SPACING.xl },
+  pressed: { backgroundColor: COLORS.wash },
+  empty: { ...TYPE.footnote, color: COLORS.muted, paddingHorizontal: SPACING.lg },
 
-  me: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.md,
-    padding: SPACING.md,
-    borderRadius: 20,
-    backgroundColor: COLORS.surface,
-    ...CARD_SHADOW,
-  },
-  avatar: { width: 44, height: 44, borderRadius: RADIUS.pill, backgroundColor: COLORS.yellow },
-  // Navy en niet geel: een geel rondje verdwijnt tegen de gele kop.
-  avatarEmpty: { alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.band },
-  initials: { fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.yellow },
-  meName: { fontFamily: FONTS.bold, fontSize: 16, color: COLORS.ink },
-  meHint: { ...TYPE.small, fontSize: 13, color: COLORS.muted },
-  search: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.sm,
-    marginTop: -SPACING.xs,
-    paddingHorizontal: SPACING.lg,
-    minHeight: 48,
-    borderRadius: RADIUS.pill,
-    backgroundColor: COLORS.surface,
-    ...CARD_SHADOW,
-  },
-  searchText: { ...TYPE.small, fontSize: 14, color: COLORS.muted },
-  pair: { flexDirection: 'row', gap: SPACING.sm, marginTop: -SPACING.xs },
-  // De kiezer: twee helften in dezelfde witte pil als de knop ernaast.
-  pairItem: { marginTop: 0 },
-  theme: { marginTop: 0, paddingHorizontal: 4, gap: 4 },
-  themeOption: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 5,
-    height: 40,
-    borderRadius: RADIUS.pill,
-  },
-  themeOptionActive: { backgroundColor: COLORS.selected },
-  themeLabel: { fontFamily: FONTS.semibold, fontSize: 13, color: COLORS.muted },
-  themeLabelActive: { color: COLORS.onSelectedAccent },
-  feedbackText: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.ink },
-  searchIcon: {
-    width: 30,
-    height: 30,
-    marginLeft: -SPACING.sm,
-    borderRadius: RADIUS.pill,
-    backgroundColor: COLORS.band,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  avatar: { width: 44, height: 44, borderRadius: RADIUS.pill, backgroundColor: COLORS.paper2 },
+  avatarEmpty: { alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.wash },
+  initials: { fontFamily: FONTS.semibold, fontSize: 16, color: COLORS.strong },
 
-  columns: { flexDirection: 'row', gap: SPACING.xl },
+  theme: { width: 176 },
 
-  tiles: { gap: SPACING.md },
-  tile: {
-    backgroundColor: COLORS.surface,
-    borderRadius: 20,
-    ...CARD_SHADOW,
-  },
-  tileHead: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, paddingRight: SPACING.lg },
-  tilePhoto: {
-    width: 76,
-    height: 76,
-    backgroundColor: COLORS.paper2,
-    borderTopLeftRadius: 20,
-    borderBottomLeftRadius: 20,
-  },
+  tile: { backgroundColor: COLORS.surface, borderRadius: RADIUS.cell, overflow: 'hidden' },
+  tileHead: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, paddingRight: SPACING.lg, minHeight: PHOTO },
+  tilePhoto: { width: PHOTO, height: PHOTO, backgroundColor: COLORS.paper2 },
   // Het gestreepte vlak van de site voor een tegel zonder foto.
   striped: { overflow: 'hidden' },
   stripe: {
@@ -503,28 +414,16 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.paper,
     transform: [{ rotate: '35deg' }],
   },
-  tileText: { flex: 1, gap: 2, paddingVertical: SPACING.sm },
-  tileLabel: { fontFamily: FONTS.semibold, fontSize: 16, lineHeight: 21, color: COLORS.ink },
+  tileText: { flex: 1, gap: 1, paddingVertical: SPACING.sm },
+  tileLabel: { ...TYPE.headline, color: COLORS.ink },
+  tileHint: { ...TYPE.subhead, color: COLORS.muted },
   chevronOpen: { transform: [{ rotate: '180deg' }] },
-  go: {
-    width: 32,
-    height: 32,
-    borderRadius: RADIUS.pill,
-    backgroundColor: COLORS.yellow,
-    alignItems: 'center',
-    justifyContent: 'center',
+  separator: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: COLORS.line2,
+    zIndex: 1,
   },
-  goOpen: { backgroundColor: COLORS.band },
-  children: { borderTopWidth: 1, borderTopColor: COLORS.line },
-  child: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: SPACING.md,
-    paddingHorizontal: SPACING.lg,
-    paddingVertical: 11,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.line,
-  },
-  childLabel: { ...TYPE.body, color: COLORS.body, flex: 1 },
 });

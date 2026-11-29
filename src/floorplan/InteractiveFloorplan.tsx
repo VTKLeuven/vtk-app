@@ -15,7 +15,8 @@ import { useFloorplanGestures } from './useFloorplanGestures';
 import { BoothNode, BoothLod } from './BoothNode';
 import { parseSvgViewBox } from './svgParser';
 
-import { COLORS, SPACING, RADIUS, SHADOWS, TEXT, HIT_TARGET, getCategoryColor } from './theme';
+import { COLORS, SPACING, RADIUS, TEXT, HIT_TARGET, getCategoryColor } from './theme';
+import { GlassSurface } from '../components/glass/GlassSurface';
 import { t } from '../i18n';
 
 /** Zoom thresholds at which more label detail is revealed. */
@@ -28,6 +29,11 @@ export interface InteractiveFloorplanProps {
   selectedCategoryId?: number | null;
   searchedBoothId?: number | null;
   onSelectBooth: (booth: ExportedBooth) => void;
+  /**
+   * Zoveel blijft er onderaan vrij voor de zwevende tabbalk (Glas): het plan
+   * loopt eronder door tot de rand, de legende en de knoppen staan erboven.
+   */
+  bottomInset?: number;
 }
 
 export const InteractiveFloorplan: React.FC<InteractiveFloorplanProps> = ({
@@ -36,6 +42,7 @@ export const InteractiveFloorplan: React.FC<InteractiveFloorplanProps> = ({
   selectedCategoryId = null,
   searchedBoothId = null,
   onSelectBooth,
+  bottomInset = 0,
 }) => {
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [lod, setLod] = useState<BoothLod>(0);
@@ -164,7 +171,7 @@ export const InteractiveFloorplan: React.FC<InteractiveFloorplanProps> = ({
         </Animated.View>
       </GestureDetector>
 
-      {/* Zoom hint — shown only while the map is at rest, so it never nags. */}
+      {/* Zoom hint, shown only while the map is at rest, so it never nags. */}
       {!isZoomed && (
         <Animated.View
           entering={FadeIn.delay(600).duration(400)}
@@ -176,15 +183,20 @@ export const InteractiveFloorplan: React.FC<InteractiveFloorplanProps> = ({
         </Animated.View>
       )}
 
-      {/* Map key. Three colours, three meanings — no guessing. */}
-      <View style={styles.legend} pointerEvents="none">
-        <LegendDot color={COLORS.floorplan.boothDefaultFill} label={t('Bedrijf', 'Company')} />
-        <LegendDot color={COLORS.floorplan.boothEmptyFill} label={t('Vrij', 'Free')} />
-        <LegendDot color={COLORS.accent} label={t('Gekozen', 'Selected')} />
-      </View>
+      {/* Map key. Three colours, three meanings, no guessing. Op glas: de legende
+          en de knoppen zweven boven het plan, boven de tabbalk. */}
+      <GlassSurface
+        fallback="raised"
+        style={[styles.legend, { bottom: SPACING.md + bottomInset }]}
+        pointerEvents="none"
+      >
+        <LegendDot color={COLORS.floorplan.boothDefaultFill} edge={COLORS.floorplan.boothDefaultStroke} label={t('Bedrijf', 'Company')} />
+        <LegendDot color={COLORS.floorplan.boothEmptyFill} edge={COLORS.floorplan.boothEmptyStroke} label={t('Vrij', 'Free')} />
+        <LegendDot color={COLORS.selected} edge={COLORS.selectedEdge} thick label={t('Gekozen', 'Selected')} />
+      </GlassSurface>
 
       {/* Controls sit in the thumb zone, bottom-right, above the sheet. */}
-      <View style={styles.controlsBar}>
+      <GlassSurface fallback="raised" style={[styles.controlsBar, { bottom: SPACING.md + bottomInset }]}>
         <Pressable
           style={({ pressed }) => [styles.controlButton, pressed && styles.controlPressed]}
           onPress={() => handleZoom(1.6)}
@@ -210,28 +222,34 @@ export const InteractiveFloorplan: React.FC<InteractiveFloorplanProps> = ({
             <View style={styles.controlDivider} />
             <Animated.View entering={FadeIn.duration(150)} exiting={FadeOut.duration(120)}>
               <Pressable
-                style={({ pressed }) => [
-                  styles.controlButton,
-                  styles.controlButtonAccent,
-                  pressed && styles.controlPressed,
-                ]}
+                style={({ pressed }) => [styles.controlButton, pressed && styles.controlPressed]}
                 onPress={handleReset}
                 accessibilityLabel={t('Heel het plan tonen', 'Show the whole plan')}
                 accessibilityRole="button"
               >
-                <Maximize2 size={18} color={COLORS.primaryDark} strokeWidth={2.5} />
+                <Maximize2 size={18} color={COLORS.primary} strokeWidth={2.5} />
               </Pressable>
             </Animated.View>
           </>
         )}
-      </View>
+      </GlassSurface>
     </View>
   );
 };
 
-const LegendDot: React.FC<{ color: string; label: string }> = ({ color, label }) => (
+/**
+ * Een vakje in de legende, met de vulling en de rand van de stand zoals op het
+ * plan: zo blijft ook een donkere stand zichtbaar op het donkere glas. `thick`
+ * is de dikkere navy rand van de gekozen stand.
+ */
+const LegendDot: React.FC<{ color: string; edge: string; thick?: boolean; label: string }> = ({
+  color,
+  edge,
+  thick = false,
+  label,
+}) => (
   <View style={styles.legendItem}>
-    <View style={[styles.legendSwatch, { backgroundColor: color }]} />
+    <View style={[styles.legendSwatch, { backgroundColor: color, borderColor: edge, borderWidth: thick ? 1.5 : 1 }]} />
     <Text style={styles.legendLabel}>{label}</Text>
   </View>
 );
@@ -259,18 +277,17 @@ const styles = StyleSheet.create({
     ...TEXT.label,
     color: COLORS.textInverse,
   },
+  // Glas en geen schaduw: het vlak is glas waar dat kan, anders dekkend wit
+  // (`raised`), ook in het donker leesbaar.
   legend: {
     position: 'absolute',
     left: SPACING.md,
-    bottom: SPACING.md,
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACING.md,
-    backgroundColor: 'rgba(255, 255, 255, 0.92)',
-    paddingHorizontal: SPACING.sm,
+    paddingHorizontal: SPACING.md,
     paddingVertical: SPACING.xs + 2,
     borderRadius: RADIUS.full,
-    ...SHADOWS.xs,
   },
   legendItem: {
     flexDirection: 'row',
@@ -287,14 +304,11 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: COLORS.textMuted,
   },
+  // Een staande capsule van glas, zoals de kaartknoppen op iOS.
   controlsBar: {
     position: 'absolute',
-    bottom: SPACING.md,
     right: SPACING.md,
-    backgroundColor: COLORS.surface,
-    borderRadius: RADIUS.md,
-    overflow: 'hidden',
-    ...SHADOWS.md,
+    borderRadius: HIT_TARGET / 2,
   },
   controlButton: {
     width: HIT_TARGET,
@@ -302,14 +316,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  controlButtonAccent: {
-    backgroundColor: COLORS.accentSoft,
-  },
+  // Het icoon dimt en niet het glas: een opacity op het glas laat het wegvallen.
   controlPressed: {
-    backgroundColor: COLORS.primarySoft,
+    opacity: 0.7,
   },
   controlDivider: {
-    height: 1,
+    height: StyleSheet.hairlineWidth,
+    marginHorizontal: SPACING.sm,
     backgroundColor: COLORS.border,
   },
 });

@@ -47,7 +47,8 @@ Handleiding: `docs/ontwikkelen.md`.
 npm start          # expo start (dev build, niet Expo Go: react-native-webview)
 npm run check      # alles hieronder samen; draai dit voor je pusht
 npm run type-check # tsc --noEmit, moet 0 fouten geven
-npm run lint
+npm run lint       # eslint, ook de regels van Glas (glas/regels: geel, kleine tekst, oude koppen)
+node scripts/controleer-glas.mjs --lijst # dezelfde regels als rapport over de hele app
 npm run routes     # schrijft app/(tabs)/** en app/(oud)/** uit src/navigation.ts
 npm run routes:check # loopt dat gelijk, en bestaat elk adres waar de app naartoe duwt
 npm run contract:sync  # haalt src/api/contract.ts uit vtk-website-new
@@ -129,7 +130,12 @@ diezelfde vorm te hebben, met een terugval die werkt zonder.
    rol `SCANNER` geven, aan de deur, aan wie komt bijspringen.
 4. **iOS en Android doen hetzelfde.** Geen platformspecifieke schermen.
 5. **Geen dependency die de Expo SDK al dekt.**
-6. **Geen emoji in de UI**; iconen komen uit `lucide-react-native`.
+6. **Geen emoji in de UI**; iconen komen uit `lucide-react-native`. Eén eigen
+   icoon in dezelfde stijl (raster van 24, lijn 2, ronde uiteinden): `Broodje`
+   in `src/components/icons/Broodje.ts` (Glas, eind november 2026), want het
+   brood van lucide had een spits dak en leek naast het huisje van Home op een
+   tweede huis. Een nieuw eigen icoon maak je net zo, met `createLucideIcon`, en
+   enkel wanneer lucide er echt geen heeft.
 7. **Tweetalig: Nederlands en Engels** (eind november 2026). Nederlands is de
    standaard; bij de eerste start kies je (`LanguageChoice`), later onder Meer ›
    je naam. **Elke tekst die de app zelf toont, staat er in beide talen**, naast
@@ -140,74 +146,112 @@ diezelfde vorm te hebben, met een terugval die werkt zonder.
    waarmee vergeleken wordt (`place: 'Toog'`, `detail === 'gesloten'`). In het
    Nederlands Engelse vakterminologie waar dat natuurlijker is. **Geen
    em-dashes**, ook niet in code, comments of commits.
-8. **Het ontwerp is dat van de nieuwe Home (voorstel F1, november 2026).** De
-   tokens in `src/theme/tokens.ts` blijven de enige plek met kleuren (navy, geel,
-   papier van de site); verzin er geen. Geel enkel als accent, geen gradienten en
-   geen kaart in een kaart. Tot november 2026 opende elk scherm met de navy kop
-   van de site (patroon, gele lijn van 5 px); dat is voorbij. Nu:
-   - **Elke kop is geel** (sinds eind november 2026): `PageHead` en `YellowHead`
-     zijn allebei een geel vlak met een afgeronde onderkant, de titel in navy,
-     een navy terugknop met een geel pijltje, en tabbladen als pillen (navy met
-     geel voor wat open staat, een navy waas voor de rest). **Op een scherm met
-     een terugknop staat de titel naast die knop**, niet eronder (eind november
-     2026, zoals Beheer); enkel een tabscherm heeft de grote titel op een eigen regel. Een actie rechts is
-     een `HeadButton` (wit, rond) of een `YellowHeadButton` (navy, rond). Wat in
-     `right` of `children` staat, staat op het geel: navy en wit, geen grijs.
-   - **De kop schuift mee weg** (eind november 2026): ze staat in de scroll
-     (`HeadScroll` in `src/components/HeadScroll.tsx`, of als
-     `ListHeaderComponent`) en blijft nooit vast bovenaan staan, ook niet om een
-     dagkiezer bereikbaar te houden. Een vaste kop is een uitzondering die
-     uitdrukkelijk gevraagd moet zijn. Enkel waar de inhoud zelf een eigen
-     scroll heeft die er niet onder kan (de week van de planning, de agenda van
-     Transport, een WebView zoals `web.tsx` en `pdf.tsx`, de scanner) staat ze vast.
-   - **Witte kaarten met een zachte schaduw** (`CARD_SHADOW` uit
-     `src/components/HomeSection.tsx`, radius 20) in plaats van kaarten met een
-     haarlijnrand. Een lijst is één kaart met haarlijnen tussen de rijen
-     (`CardList` in `ui.tsx`), geen register met haarlijnen op papier.
-   - **Koppen van een deel** (`SectionHeading`) zijn een klein woord in
-     kapitalen, gedempt, zonder gele lijn. Op Home is `HomeSection` een korte
-     titel in navy ("Voor jou", "Ook binnenkort").
-   - De statusbalk staat donker, ook op Home.
+8. **Het ontwerp is Glas (eind november 2026).** De klacht was te veel geel:
+   Home stond voor een derde in het geel, de andere tabs voor een vijfde tot een
+   kwart. Glas houdt het merk en maakt de rest rustig, zoals een app op iOS 26.
+   De tokens in `src/theme/tokens.ts` blijven de enige plek met kleuren (navy,
+   geel, papier van de site); verzin er geen. Geen gradienten en geen kaart in
+   een kaart. Tot dan had elk scherm een gele kop (`PageHead`, `YellowHead`);
+   daarvoor de navy kop van de site. Nu:
+   - **Geel staat op twee plaatsen en nergens anders**: de merkkaart op Home
+     (`WeekHero`, "Deze week bij VTK" met de zeven dagen) en de ene prominente
+     knop van een scherm (`Button variant="prominent"`: Betalen, Bestellen,
+     Beginnen, Toon aan de deur). Nooit in een kop, de tabbalk, een selectie, een
+     badge, een lijn, een ster, een datumpin of een icoontegel. Wat al een
+     illustratie was, houdt zijn geel: de muntjes (`RewardCoins`, bonnetjes), de
+     skyline, het camerabeeld van de scanner, de agenda van Transport, het
+     app-icoon en de splash.
+   - **Elke kop is papier, met de grote titel in de inhoud**
+     (`src/components/head/`). Bovenaan staat altijd een navigatiebalk (`NavBar`)
+     met de terugknop, een kleine titel en ronde glazen knoppen (`GlassButton`);
+     in rust doorzichtig, glas zodra er inhoud onder schuift. De grote titel
+     (`LargeTitle`) staat in de inhoud en schuift weg bij het scrollen, waarna de
+     kleine titel in de balk het overneemt: 34 pt op een tabscherm, 28 pt op een
+     doorklikscherm. **De titel staat onder de terugknop, niet ernaast**, zoals op
+     iOS. Wat bij de kop hoort (een segmented control, chips, een zoekveld, de
+     dagen van de piano of de Alma's) staat onder de titel. Een gewoon scherm is
+     `GlassScroll`, een lijst `GlassList`, en iets anders gebruikt
+     `useCollapsingHead` met `NavBar` en `LargeTitle`. Laden en fouten tonen
+     binnen het scherm, zodat de terugknop er al staat.
+   - **Een vaste balk zonder grote titel** enkel waar de inhoud een eigen scroll
+     heeft die er niet onder kan: de week van de planning, de agenda van
+     Transport, een WebView (`web.tsx`, `pdf.tsx`, `WebFlow`), de wegwijzer en de
+     scanner. Een scherm met een eigen beeld (een evenement, een ticket) opent met
+     de foto over de volle breedte en de titel op papier eronder (`GlassScroll`
+     met `photo`); een balk die boven de tabbalk zweeft (het totaal en
+     "Bestellen") geef je aan `floating`.
+   - **De tabbalk zweeft** (`src/components/glass/TabBar.tsx`): een glazen capsule
+     onderaan, met `Tabs` uit `expo-router/js-tabs` en een eigen `tabBar` die
+     `tabPress` uitstuurt, zodat "naar boven" (`useScrollToTop`) en "terug naar de
+     wortel" werken zoals voordien. De inhoud loopt eronder door; wat onderaan
+     vastzit, zet zich erboven met `useBottomInset`. De actieve tab is een gevuld
+     navy icoon op een navy waas met een vet label. Gaat het toetsenbord open,
+     dan schuift ze weg.
+   - **Glas is echt glas waar het kan** (`expo-glass-effect`; geen nieuwe native
+     module, het zat al in elke build en in Expo Go): Liquid Glass op iOS 26, en
+     elders en met "Verminder transparantie" een dekkend vlak met een haarlijn
+     (`GlassSurface`; half doorzichtig zonder vervaging liet tekst er scherp
+     doorschijnen). Glas staat enkel op wat boven de inhoud zweeft (de balken,
+     hun knoppen, de bestelbalk), nooit op een kaart, en nooit met een opacity
+     onder 1 op het glas of zijn ouders: dan valt het effect weg.
+   - **Kiezers**: vaste weergaven (de tabbladen van Kalender, Studies en Tickets,
+     Lijst of Agenda, Week tot Blok) zijn een `SegmentedControl`; een open of
+     lange reeks (de Alma's, de jaren, de liederboeken, de verkoopdagen) een
+     `ChipRow`.
+   - **Lijsten en kaarten**: witte cellen op papier, zonder schaduw. Een lijst is
+     één gegroepeerde cel (`CardList` met `ListRow`, in een `Section` met een kop
+     in kapitalen en eventueel een uitleg eronder), met haarlijnen die bij de
+     tekst beginnen. Kaarten hebben radius 22, cellen 18. `Card featured` is een
+     navy rand van 1,5 pt.
+   - **Selectie en "van jou"** zijn navy met wit (in het donker wit met zwart:
+     `selected`, `onSelected`); wat niet gekozen is, staat op een navy waas
+     (`wash`). Status blijft groen, oker en rood. Sterren en voortgangsbalken zijn
+     navy.
+   - **Tekst** volgt de tekststijlen van iOS in Inter (`TYPE.largeTitle` tot
+     `TYPE.caption2`), body is 17, en niets is kleiner dan 11 pt (enkel de agenda
+     van Transport). De balk en de segmenten groeien mee met de tekstgrootte tot
+     1,4 keer, de tablabels tot 1,2.
    - **Er is een donker thema** (eind november 2026, richting D "OLED zwart"),
-     te kiezen onder Meer naast Feedback App. **Standaard licht, en het volgt
-     het toestel niet.** `src/theme/mode.ts` leest de keuze bij de start en
-     `tokens.ts` geeft dan `DARK` in plaats van `LIGHT`; wisselen herstart de
-     app, omdat elke `StyleSheet.create` zijn kleuren al bij het laden koos. In
-     het donker valt het gele vlak van de kop weg (zwart, met de titel in het
-     geel), is wat gekozen is geel met zwart erop, en blijft een QR-code donker
-     op wit. **Gebruik daarom de rollen in `COLORS` en niet `navy` voor tekst**:
-     `strong` (navy als tekst, rand of indicator), `onYellow` (alles op een geel
-     vlak), `selected`/`onSelected`/`onSelectedAccent` (wat gekozen of primair
-     is), `band` (een vlak dat donker blijft, met geel of `onDark` erop), `wash`,
-     `head`/`headTitle`, `raised` en `plate`. In het licht zijn ze precies de
-     kleuren van de site. Tekst op een geel vlak met `ink` of `strong` is in het
-     donker licht op geel: dat is de fout die je het makkelijkst maakt.
-   **Home is de uitzondering op "geel enkel als accent"** (voorstel G.1, november
-   2026): het opent met een geel vlak (`WeekHero`) met het logo en je naam, je
-   bonnetjes als muntjes, "Deze week bij VTK", een strook met de komende zeven
-   dagen (vierkante dagjes) en de evenementen van de gekozen dag als kaarten die
-   je opzij veegt. De volgorde daaronder ligt vast: openingsuren (drie witte
-   tegels met het logo van de plek, `ServiceList`; de naam staat er enkel in het
-   Engels onder, want een international weet niet dat cudi de course shop is),
-   je lessen, "Voor jou", Alma, "Ook binnenkort" (de evenementen vanaf morgen als
+     te kiezen onder Meer › App. **Standaard licht, en het volgt het toestel
+     niet.** `src/theme/mode.ts` leest de keuze bij de start en `tokens.ts` geeft
+     dan `DARK` in plaats van `LIGHT`; wisselen herstart de app, omdat elke
+     `StyleSheet.create` zijn kleuren al bij het laden koos. In het donker is de
+     grond zwart en een cel `#1C1C1F`, wordt de merkkaart donker met een gele
+     titel en een gele gekozen dag, en is de prominente knop geel met zwart; een
+     QR-code blijft donker op wit. **Gebruik daarom de rollen in `COLORS` en niet
+     `navy` voor tekst**: `strong` (navy als tekst, rand of indicator),
+     `selected`/`onSelected` (wat gekozen of primair is), `brand`/`onBrand` (de
+     prominente knop), `brandCard` en de rollen ernaast (de merkkaart), `wash`,
+     `raised`, `plate`/`onPlate` (wit dat wit blijft, met navy erop),
+     `glassSolid` en `glassEdge`. In het licht zijn ze precies de kleuren van de
+     site.
+   - **Op Android tekent een afgerond vlak dat pas later een achtergrond krijgt
+     zijn hoeken vierkant.** Zonder achtergrond plooit Fabric zo'n vlak weg, en
+     wanneer het er een krijgt (een pil die gekozen wordt, een rondje dat
+     aangevinkt wordt), komt het terug zonder afgeronde hoeken. Zet er
+     `collapsable={false}` op; een doorzichtige achtergrond helpt niet.
+   - **De ESLint-regel `glas/regels`** (`scripts/glas-regels.cjs`, in
+     `npm run lint` en dus in `npm run check`, de CI en je editor) faalt op geel
+     buiten de toegelaten plekken, tekst onder 11 pt, de oude koppen en
+     em-dashes; `node scripts/controleer-glas.mjs --lijst` telt ze over de hele
+     app. Bewust geen eigen script in `package.json`: `@expo/fingerprint` hasht
+     die scripts mee, en een nieuw script verandert de runtimeversie van de
+     productiebuilds.
+   **Home** opent met de datum en "Dag <naam>" als grote titel, en de snelknop en
+   je bonnetjes (de muntjes) als glazen knoppen in de balk. De volgorde daaronder
+   ligt vast: de merkkaart met de evenementen van de gekozen dag als witte kaarten
+   op papier die je opzij veegt, de openingsuren (een gegroepeerde lijst met het
+   logo van de plek, `ServiceList`; de naam staat er enkel in het Engels bij,
+   want een international weet niet dat cudi de course shop is), je lessen,
+   "Voor jou", Alma, "Ook binnenkort" (de evenementen vanaf morgen als
    schuiflijst) en "Snel naar". **Broodjes en shiften staan nooit tussen je
-   lessen.** **Kalender volgt Home** (november 2026): een geel vlak
-   (`YellowHead`) met de titel, de bel en de tabbladen als pillen, en daarin
-   wat bij het tabblad hoort (de dagen die je ziet in de week, de voortgang per
-   vak als één balk, Lijst of Agenda). Een VTK-evenement in de planning is
-   lichtgeel met een gele rand en het logo, een eigen item papier met een
-   stippelrand; geen gekleurde rail aan één kant. Een scherm met een eigen beeld (een evenement, een ticket)
-   opent met `PhotoHead`: de foto over de volle breedte en de titel
-   op papier eronder. Ook Tickets, Meer, Alma en Broodjes hebben de gele kop:
-   Alma met de restaurants als pillen, de dagen als vierkantjes en bovenaan elke
-   dag de openingsuren van de week; Broodjes met de verkoopdagen in het geel, en
-   je bestelling eronder als je er al een hebt. De actieve tab in de tabbalk
-   staat op een gele pil. **De transportplanning (`vervoer.tsx`) volgt de app, maar
-   haar agenda is exact die van logistiek.vtk.be** (drie dagen naast elkaar, de
-   hele dag in beeld, dezelfde kleuren, arceringen en randen); verander daar
-   niets aan zonder de site. Praesidium hield zijn eigen vorm. De scanner aan de deur
-   volgt het lichte ontwerp; enkel het camerabeeld en de feedback na een scan zijn
-   een gekleurd vlak.
+   lessen.** Het logo staat niet meer op Home: de merkkaart zegt al "bij VTK".
+   **De transportplanning (`vervoer.tsx`) volgt de app, maar haar agenda is exact
+   die van logistiek.vtk.be** (drie dagen naast elkaar, de hele dag in beeld,
+   dezelfde kleuren, arceringen en randen); verander daar niets aan zonder de
+   site. Praesidium hield zijn eigen vorm. De scanner aan de deur volgt het
+   lichte ontwerp; enkel het camerabeeld en de feedback na een scan zijn een
+   gekleurd vlak.
 9. **Home is vandaag, Meer is waar alles staat.** Home beantwoordt twee vragen:
    wat is er open, en wat wacht er op mij. De CMS-boom, de mensen, de piano en je
    profiel staan onder Meer. Zet een snelkoppeling niet op allebei; anders komt de
@@ -256,44 +300,48 @@ diezelfde vorm te hebben, met een terugval die werkt zonder.
     in zichzelf blijft. Wat het niet ziet, is een adres dat als data binnenkomt;
     de paden bij de taken op Home staan in
     `apps/web/app/api/app/v1/vandaag/route.ts` en horen in dezelfde lijst.
-  - **Elk doorklikscherm krijgt een terugknop, en die zit in `PageHead`.** De
+  - **Elk doorklikscherm krijgt een terugknop, en die zit in `NavBar`.** De
     stacks draaien met `headerShown: false`, dus er is geen systeemkop die er een
     tekent. Zonder die knop geraakte je op iOS nergens meer weg zodra je één keer
-    doorklikte (op Android redde de hardwareknop dat). `PageHead` toont hem enkel
-    wanneer er iets is om naar terug te keren, dus een tabscherm zet
-    `back={false}`.
+    doorklikte (op Android redde de hardwareknop dat). `NavBar` toont hem enkel
+    wanneer er iets is om naar terug te keren (`useCanGoBack`), dus een tabscherm
+    zet `back={false}`.
 - `app/(oud)/` - de adressen van vóór die opsplitsing (`/piano`, `/shiften`,
   `/media`, ...), die enkel doorverwijzen. Een geïnstalleerde app kan maanden
   achterlopen en een pushbericht van vorige week draagt nog het oude pad; dat mag
   niet op een leeg scherm eindigen. Ook deze worden gemaakt.
 - `app/(tabs)/_layout.tsx` is wél met de hand geschreven: **Home, Kalender,
-  Studies, Tickets, Meer**, met hun iconen. **Studies** (tot november 2026
-  Studeren; `/studeren` verwijst door, ook in een pushbericht) heeft drie
-  tabbladen als pillen in de kop: Blokken (samen blokken), Cursusdienst en
-  Burgieclan. Elk tabblad is een weergave in `src/components/studies/` die zijn
-  eigen gele kop (`YellowHead`, zoals Kalender) tekent met dezelfde pillen; je
-  studiegroep kies je boven de zaal en niet als pillen in de kop, en de knop
-  naar de tijdsloten van cudi staat altijd in de kop; `routes:check` kijkt ook in die
-  map. Cudi en Burgieclan zijn gewone schermen op gegevens die vtk.be ondertekend
+  Studies, Tickets, Meer**, met hun iconen, als `Tabs` uit `expo-router/js-tabs`
+  met de zwevende glazen tabbalk van Glas (`GlassTabBar`, zie regel 8).
+  **Studies** (tot november 2026 Studeren; `/studeren` verwijst door, ook in een
+  pushbericht) heeft drie tabbladen als segmented control onder de grote titel:
+  Blokken (samen blokken), Cursusdienst en Burgieclan. Elk tabblad is een
+  weergave in `src/components/studies/` die zijn eigen kop tekent, met dezelfde
+  drie segmenten; je studiegroep kies je boven de zaal, en de tijdsloten van
+  cudi open je met de kaart van je tijdslot in het tabblad (één keer, niet ook
+  nog in de balk); `routes:check` kijkt ook in die map. Cudi en Burgieclan zijn gewone schermen op gegevens die vtk.be ondertekend
   bij hen ophaalt (`lib/cudi/` en `lib/burgieclan/` op de site): reserveren en
   annuleren bij cudi gaat door dezelfde functie als de webshop daar, een document
   van Burgieclan opent als pdf in het systeemvenster. Tickets heeft twee tabbladen
-  (Mijn tickets, met het aantal als bolletje, en Kopen) als pillen in een gele
-  kop (`YellowHead`); een ticket is een compacte strook met de QR links, en in
-  het grote scherm veeg je naar het volgende ticket van de bestelling. Bestellen
-  heeft dezelfde gele kop met je bestelling erin, en daar kies je de betaalwijze
-  (Bancontact standaard in het Nederlands, Mollie in het Engels, uit
-  `paymentMethods` van de server). Kalender heeft er
-  drie (Planning, Evenementen, Mijn lijst) in een gele kop (`YellowHead`) en
-  opent op **Planning**, ook wie niet ingelogd is (die krijgt
-  daar de vraag om in te loggen en daarna zijn lessenrooster te importeren) en voor wie die
-  heeft (de Burgieclan-koppeling via `src/components/planning/PlanningView.tsx`;
-  zie `docs/burgieclan-planning.md` in `vtk-website-new`); de weergaven van de
-  planning (Week, Per vak, Semester, Blok) staan als witte balk eronder
-  (`ModeBar`). Lijst en Agenda (vier weken: één terug, twee verder;
-  `AgendaGrid`) zijn weergaven onder Evenementen, geen tabbladen, en er is geen
-  filter op categorie meer. In de lijst is elk evenement even groot (`EventRow`). Broodjes staat als snelkoppeling op
-  Home en heeft enkel Bestellen.
+  (Mijn tickets, met het aantal als bolletje, en Kopen) als segmented control;
+  onder Mijn tickets staan je tickets (Vandaag en Later, de QR op een witte
+  plaat, met "Toon aan de deur" als de gele knop voor een ticket van vandaag) en
+  je bonnetjes, en in het grote scherm veeg je naar het volgende ticket van de
+  bestelling. Bestellen heeft je bestelling onder de titel, en daar kies je de
+  betaalwijze (Bancontact standaard in het Nederlands, Mollie in het Engels, uit
+  `paymentMethods` van de server). Kalender heeft er drie (Planning,
+  Evenementen, Mijn lijst) als segmented control en opent op **Planning**, ook
+  wie niet ingelogd is (die krijgt daar de vraag om in te loggen en daarna zijn
+  lessenrooster te importeren) en voor wie die heeft (de Burgieclan-koppeling via
+  `src/components/planning/PlanningView.tsx`; zie `docs/burgieclan-planning.md`
+  in `vtk-website-new`). De weergaven van de planning (Week, Per vak, Semester,
+  Blok) zijn een kleine segmented control (`ModePicker`); de week heeft een vaste
+  balk met de tabbladen en de weergaven eronder, omdat haar raster zelf scrolt,
+  en toont drie dagen op een telefoon, vijf of zeven op een tablet. Lijst en
+  Agenda (vier weken: één terug, twee verder; `AgendaGrid`) zijn weergaven onder
+  Evenementen, geen tabbladen, en er is geen filter op categorie meer. In de
+  lijst is elk evenement even groot (`EventRow`). Broodjes staat als
+  snelkoppeling op Home en heeft enkel Bestellen.
 - `app/_layout.tsx` draagt enkel nog de tabs plus drie modals (inloggen, de
   onboardingpoort, de serverinstelling) en de scanner aan de deur
   (`app/scan/[eventId].tsx`, als `fullScreenModal`). Die liggen bewust wél over de
@@ -357,7 +405,7 @@ diezelfde vorm te hebben, met een terugval die werkt zonder.
   meetelt en naar Tickets scannen verwijst. De prefix zegt welke. Sinds eind
   november 2026 staat het niet meer onder Meer en niet meer op Home (het werd
   niet gebruikt); enkel "Uitnodiging scannen" bij Tickets scannen opent het nog.
-- `src/components/HomeShortcut.tsx` - de ronde knop in de gele kop van Home:
+- `src/components/HomeShortcut.tsx` - de ronde glazen knop rechtsboven op Home:
   iedereen kiest zelf wat hij opent (lang drukken), bewaard op het toestel.
 - `src/scanner/`, `src/components/scanner/`, `src/api/scanner.ts` - de scanner aan
   de deur (`deur.tsx` kiest het event, `scan/[eventId].tsx` scant). Zie
@@ -374,6 +422,33 @@ diezelfde vorm te hebben, met een terugval die werkt zonder.
   bestellen vraagt netwerk. De enige wachtrij is die van de scanner, in een eigen
   databank (`src/scanner/storage.ts`), zodat de leescache leegmaken nooit een scan
   meeneemt.
+
+## Tablet en iPad
+
+Sinds Glas (eind november 2026) werkt de app op elke breedte: op een
+Android-tablet, op een iPad in Expo Go, en als echte iPad-app zodra
+`ios.supportsTablet` aanstaat (alle vier de richtingen, ook in Split View en
+Slide Over; zie `docs/release.md`). Telefoons blijven staand.
+
+- **Breedteklassen, geen toesteltypes** (`src/theme/layout.ts`, `useLayout()`):
+  compact onder 600 pt, regular vanaf 600, wide vanaf 840. Een iPad in Split
+  View is gewoon een smallere breedte, en krijgt dan de layout van een telefoon.
+- **De inhoud staat gecentreerd met een maximale breedte** (`ContentWidth`, via
+  `width` van `GlassScroll` en `GlassList`: 680 om te lezen, 1120 voor een
+  overzicht zoals Home en Meer) en de delen van een overzicht staan in kolommen
+  (`Columns`: 1, 2 of 3).
+- **Rasters en carrousels rekenen met de breedte van hun eigen vak**
+  (`layout.contentWidth`, of `onLayout`), nooit met die van het scherm: op een
+  tablet staat zo'n raster in een kolom. Een FlatList met een aantal kolommen
+  uit de layout krijgt een `key` per aantal.
+- De tabbalk wordt niet breder dan 560 en zet de labels naast de iconen.
+- Een Android-tablet draait sinds Android 16 hoe dan ook mee; oudere blijven
+  staand, want vrij draaien vraagt `expo-screen-orientation`, en dat is native.
+- Elke `Modal` krijgt `supportedOrientations={MODAL_ORIENTATIONS}`
+  (`src/theme/layout.ts`): zonder draait een liggende iPad om zodra hij opent.
+- iPad-ondersteuning kan na een release in de App Store niet meer weg, en de
+  instelling verandert de runtimeversie van de productiebuilds op iOS én Android
+  (`@expo/fingerprint` hasht de hele app-config). Zie `docs/release.md`.
 
 ## Wat bewust op de site blijft
 

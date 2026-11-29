@@ -1,5 +1,5 @@
 import { Image } from 'expo-image';
-import { CalendarClock, ChevronRight, Sandwich } from 'lucide-react-native';
+import { CalendarClock, ChevronDown, ChevronRight } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -13,7 +13,8 @@ import { addDays } from '../planning/grid';
 import { useApp } from '../state/app';
 import { IS_DARK } from '../theme/mode';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../theme/tokens';
-import { CARD_SHADOW } from './HomeSection';
+import { Broodje } from './icons/Broodje';
+import { CardList, RowIcon } from './ui';
 import { t } from '../i18n';
 
 /**
@@ -29,98 +30,102 @@ const LOGOS: Record<AppServiceStatus['key'], { source: number; ratio: number }> 
   elixir: { source: require('../../assets/openingsuren/elixir.png'), ratio: 208 / 120 },
 };
 
-const LOGO_HEIGHT = 34;
+const LOGO_HEIGHT = 28;
+/** De logo's staan in een vak van gelijke breedte, zodat de toestanden onder elkaar beginnen. */
+const LOGO_BOX = 64;
 
 /**
  * Theokot, cursusdienst en 't ElixIr: open of niet, en tot hoe laat.
  *
- * Drie witte tegels onder de gele kop van Home (voorstel G.1 van november 2026),
- * met in elke tegel het logo van de plek en daaronder de toestand, alles in het
- * midden. De naam staat al in het logo en staat er in het Nederlands dus niet nog
- * eens onder. **In het Engels wel**: een international weet niet dat "cudi" de
- * course shop is, en de naam van de server zegt het ("Course Shop").
+ * Een gegroepeerde lijst onder de merkkaart van Home (Glas, eind november 2026;
+ * daarvoor drie witte tegels): per plek het logo en de toestand ernaast. De naam
+ * staat al in het logo en staat er in het Nederlands dus niet nog eens bij. **In
+ * het Engels wel**: een international weet niet dat "cudi" de course shop is, en
+ * de naam van de server zegt het ("Course Shop").
  *
- * Open staat in het groen ("Open tot 18:00"), dicht in het grijs. Tik een tegel
- * aan en de week klapt eronder open. Bij het Theokot staat daar ook je broodje
- * (wanneer je het kan halen) of anders een knop naar Broodjes, bij de cursusdienst
- * je tijdslot of anders een knop om er een te kiezen (november 2026).
+ * Open staat in het groen ("Open tot 18:00"), dicht in het grijs. Tik een rij aan
+ * en de week klapt eronder open, in dezelfde cel. Bij het Theokot staat daar ook
+ * je broodje (wanneer je het kan halen) of anders een knop naar Broodjes, bij de
+ * cursusdienst je tijdslot of anders een knop om er een te kiezen (november 2026).
  *
  * **Het rekenwerk gebeurt op de server** (`lib/app-api/serviceStatus.ts`), op de
  * klok van Brussel; hier wordt enkel de regel getoond die de server stuurt.
  */
 export function ServiceList({ services, locale }: { services: AppServiceStatus[]; locale: AppLocale }) {
   const [open, setOpen] = useState<string | null>(null);
-  const expanded = services.find((service) => service.key === open) ?? null;
 
   if (services.length === 0) return null;
 
   return (
-    <View style={styles.wrap}>
-      <View style={styles.row}>
-        {services.map((service) => {
-          const hasSchedule = service.entries.length > 0;
-          const isOpen = open === service.key;
-          const logo = LOGOS[service.key];
-          const status = statusLine(service, locale);
-          return (
+    <CardList inset={0} separatorInset={SPACING.lg + LOGO_BOX + SPACING.md}>
+      {services.map((service) => {
+        const hasSchedule = service.entries.length > 0;
+        const isOpen = open === service.key;
+        const logo = LOGOS[service.key];
+        const status = statusLine(service, locale);
+        return (
+          <View key={service.key}>
             <Pressable
-              key={service.key}
               accessibilityRole={hasSchedule ? 'button' : 'text'}
               accessibilityState={hasSchedule ? { expanded: isOpen } : undefined}
               accessibilityLabel={`${service.name}, ${status}`}
               disabled={!hasSchedule}
               onPress={() => setOpen(isOpen ? null : service.key)}
-              style={({ pressed }) => [styles.tile, isOpen && styles.tileOpen, pressed && styles.pressed]}
+              style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
             >
-              {logo ? (
-                <Image
-                  source={logo.source}
-                  style={{ height: LOGO_HEIGHT, width: LOGO_HEIGHT * logo.ratio }}
-                  // In het donker eentonig: het navy van de logo's verdwijnt op zwart.
-                  tintColor={IS_DARK ? COLORS.ink : undefined}
-                  contentFit="contain"
-                  accessible={false}
-                />
-              ) : null}
-              {!logo || locale === 'en' ? (
-                <Text style={styles.name} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
-                  {service.name}
+              <View style={styles.logoBox}>
+                {logo ? (
+                  <Image
+                    source={logo.source}
+                    style={{ height: LOGO_HEIGHT, width: Math.min(LOGO_BOX, LOGO_HEIGHT * logo.ratio) }}
+                    // In het donker eentonig: het navy van de logo's verdwijnt op zwart.
+                    tintColor={IS_DARK ? COLORS.ink : undefined}
+                    contentFit="contain"
+                    accessible={false}
+                  />
+                ) : null}
+              </View>
+              <View style={styles.text}>
+                <Text style={[styles.status, service.openNow && styles.statusOpen]} numberOfLines={1}>
+                  {status}
                 </Text>
+                {!logo || locale === 'en' ? (
+                  <Text style={styles.name} numberOfLines={1}>
+                    {service.name}
+                  </Text>
+                ) : null}
+              </View>
+              {hasSchedule ? (
+                <ChevronDown color={COLORS.muted} size={18} strokeWidth={2} style={isOpen ? styles.chevronOpen : undefined} />
               ) : null}
-              <Text style={[styles.status, service.openNow && styles.statusOpen]} numberOfLines={1}>
-                {status}
-              </Text>
             </Pressable>
-          );
-        })}
-      </View>
 
-      {expanded ? (
-        <View style={styles.schedule}>
-          <Text style={styles.scheduleTitle}>{expanded.name}</Text>
-          {expanded.entries.map((entry) => (
-            <View key={entry.day} style={styles.scheduleRow}>
-              <Text style={styles.scheduleDay} numberOfLines={1}>
-                {entry.day}
-              </Text>
-              <Text style={styles.scheduleHours} numberOfLines={1}>
-                {entry.hours}
-              </Text>
-            </View>
-          ))}
-          {expanded.note ? <Text style={styles.note}>{expanded.note}</Text> : null}
-          {expanded.key === 'theokot' ? <TheokotNext locale={locale} /> : null}
-          {expanded.key === 'cursusdienst' ? <CudiSlot locale={locale} /> : null}
-          {expanded.live ? (
-            <Text style={styles.note}>
-              {locale === 'en'
-                ? 'Measured live; this can differ from the schedule.'
-                : 'Live gemeten; dat kan van het rooster afwijken.'}
-            </Text>
-          ) : null}
-        </View>
-      ) : null}
-    </View>
+            {isOpen ? (
+              <View style={styles.schedule}>
+                {service.entries.map((entry) => (
+                  <View key={entry.day} style={styles.scheduleRow}>
+                    <Text style={styles.scheduleDay} numberOfLines={1}>
+                      {entry.day}
+                    </Text>
+                    <Text style={styles.scheduleHours} numberOfLines={1}>
+                      {entry.hours}
+                    </Text>
+                  </View>
+                ))}
+                {service.note ? <Text style={styles.note}>{service.note}</Text> : null}
+                {service.live ? (
+                  <Text style={styles.note}>
+                    {t('Live gemeten; dat kan van het rooster afwijken.', 'Measured live; this can differ from the schedule.')}
+                  </Text>
+                ) : null}
+                {service.key === 'theokot' ? <TheokotNext locale={locale} /> : null}
+                {service.key === 'cursusdienst' ? <CudiSlot locale={locale} /> : null}
+              </View>
+            ) : null}
+          </View>
+        );
+      })}
+    </CardList>
   );
 }
 
@@ -128,8 +133,8 @@ export function ServiceList({ services, locale }: { services: AppServiceStatus[]
 function dayWord(iso: string, locale: AppLocale): string {
   const key = dayKeyOf(iso);
   const today = todayKey();
-  if (key === today) return locale === 'en' ? 'today' : 'vandaag';
-  if (key === addDays(today, 1)) return locale === 'en' ? 'tomorrow' : 'morgen';
+  if (key === today) return t('vandaag', 'today');
+  if (key === addDays(today, 1)) return t('morgen', 'tomorrow');
   return formatDayShort(iso, locale).replace(/\./g, '');
 }
 
@@ -152,7 +157,7 @@ function TheokotNext({ locale }: { locale: AppLocale }) {
     const what = count === 1 ? t('Je broodje', 'Your sandwich') : t(`Je ${count} broodjes`, `Your ${count} sandwiches`);
     return (
       <ExtraLink
-        icon={<Sandwich size={18} color={COLORS.onYellow} />}
+        icon={Broodje}
         title={t(
           `${what}: ${dayWord(next.pickupStart, locale)} van ${formatTime(next.pickupStart, locale)} tot ${formatTime(next.pickupEnd, locale)}`,
           `${what}: ${dayWord(next.pickupStart, locale)} from ${formatTime(next.pickupStart, locale)} to ${formatTime(next.pickupEnd, locale)}`,
@@ -164,7 +169,7 @@ function TheokotNext({ locale }: { locale: AppLocale }) {
   }
   return (
     <ExtraLink
-      icon={<Sandwich size={18} color={COLORS.onYellow} />}
+      icon={Broodje}
       title={t('Broodjes bestellen', 'Order sandwiches')}
       detail={viewer ? t('Bestel en haal af met je studentenkaart', 'Order and pick up with your student card') : t('Log in om te bestellen', 'Log in to order')}
       onPress={() => router.push('/broodjes')}
@@ -191,7 +196,7 @@ function CudiSlot({ locale }: { locale: AppLocale }) {
   const mine = data?.mine.find((slot) => new Date(slot.end).getTime() > Date.now()) ?? null;
   return (
     <ExtraLink
-      icon={<CalendarClock size={18} color={COLORS.onYellow} />}
+      icon={CalendarClock}
       title={
         mine
           ? t(
@@ -215,7 +220,7 @@ function ExtraLink({
   action,
   onPress,
 }: {
-  icon: React.ReactNode;
+  icon: React.ComponentProps<typeof RowIcon>['icon'];
   title: string;
   detail: string;
   /** Een navy knop rechts in plaats van het pijltje. */
@@ -229,7 +234,7 @@ function ExtraLink({
       onPress={onPress}
       style={({ pressed }) => [styles.extra, pressed && styles.pressed]}
     >
-      <View style={styles.extraIcon}>{icon}</View>
+      <RowIcon icon={icon} />
       <View style={styles.extraText}>
         <Text style={styles.extraTitle}>{title}</Text>
         <Text style={styles.extraDetail}>{detail}</Text>
@@ -267,67 +272,52 @@ function statusLine(service: AppServiceStatus, locale: AppLocale): string {
 }
 
 const styles = StyleSheet.create({
-  wrap: { gap: SPACING.sm },
-  row: { flexDirection: 'row', gap: SPACING.sm },
-  tile: {
-    flex: 1,
+  row: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: SPACING.sm,
-    paddingVertical: 14,
-    paddingHorizontal: SPACING.sm,
-    borderRadius: 14,
-    borderWidth: 1.5,
-    borderColor: COLORS.surface,
-    backgroundColor: COLORS.surface,
-    ...CARD_SHADOW,
+    gap: SPACING.md,
+    minHeight: 56,
+    paddingVertical: SPACING.sm + 2,
+    paddingHorizontal: SPACING.lg,
   },
-  // De tegel waarvan de week openstaat, krijgt een navy rand.
-  tileOpen: { borderColor: COLORS.strong },
-  pressed: { opacity: 0.7 },
-  name: { fontFamily: FONTS.semibold, fontSize: 13, color: COLORS.ink, textAlign: 'center', marginBottom: -4 },
-  status: { fontFamily: FONTS.medium, fontSize: 12, color: COLORS.muted, textAlign: 'center' },
+  rowPressed: { backgroundColor: COLORS.wash },
+  logoBox: { width: LOGO_BOX, alignItems: 'flex-start', justifyContent: 'center' },
+  text: { flex: 1, gap: 1 },
+  status: { ...TYPE.bodyText, color: COLORS.muted },
   statusOpen: { fontFamily: FONTS.semibold, color: COLORS.okInk },
+  name: { ...TYPE.footnote, color: COLORS.muted },
+  chevronOpen: { transform: [{ rotate: '180deg' }] },
   schedule: {
     gap: 6,
-    padding: SPACING.lg,
-    paddingTop: SPACING.md,
-    borderRadius: RADIUS.md + 2,
-    backgroundColor: COLORS.surface,
-    ...CARD_SHADOW,
+    paddingLeft: SPACING.lg + LOGO_BOX + SPACING.md,
+    paddingRight: SPACING.lg,
+    paddingBottom: SPACING.lg,
   },
-  scheduleTitle: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.ink, marginBottom: 2 },
   scheduleRow: { flexDirection: 'row', justifyContent: 'space-between', gap: SPACING.md },
-  scheduleDay: { ...TYPE.small, color: COLORS.body },
-  scheduleHours: { ...TYPE.small, color: COLORS.ink, fontVariant: ['tabular-nums'] },
-  note: { ...TYPE.small, fontSize: 12, color: COLORS.muted, marginTop: 4 },
+  scheduleDay: { ...TYPE.subhead, color: COLORS.body },
+  scheduleHours: { ...TYPE.subhead, color: COLORS.ink, fontVariant: ['tabular-nums'] },
+  note: { ...TYPE.footnote, color: COLORS.muted, marginTop: 4 },
   extra: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACING.md,
     marginTop: SPACING.sm,
     paddingTop: SPACING.md,
-    borderTopWidth: 1,
-    borderTopColor: COLORS.line,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: COLORS.line2,
   },
-  extraIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: RADIUS.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: COLORS.yellow,
-  },
+  pressed: { opacity: 0.7 },
   extraText: { flex: 1, gap: 2 },
-  extraTitle: { fontFamily: FONTS.semibold, fontSize: 14, lineHeight: 19, color: COLORS.ink },
-  extraDetail: { ...TYPE.small, fontSize: 12, color: COLORS.muted },
+  extraTitle: { ...TYPE.subhead, fontFamily: FONTS.semibold, color: COLORS.ink },
+  extraDetail: { ...TYPE.footnote, color: COLORS.muted },
+  // Een knop in de kleur van wat primair is (Glas: niet langer geel op navy).
   extraButton: {
-    height: 34,
+    minHeight: 34,
     paddingHorizontal: 14,
     borderRadius: RADIUS.pill,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: COLORS.band,
+    backgroundColor: COLORS.selected,
   },
-  extraButtonLabel: { fontFamily: FONTS.bold, fontSize: 13, color: COLORS.yellow },
+  extraButtonLabel: { ...TYPE.footnote, fontFamily: FONTS.semibold, color: COLORS.onSelected },
 });

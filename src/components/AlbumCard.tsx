@@ -13,9 +13,9 @@ import type { AppAlbum, AppLocale } from '../api/contract';
 import { formatShortDate } from '../format';
 import { useApp } from '../state/app';
 import { useTabRouter } from '../navigation';
+import { useLayout } from '../theme/layout';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../theme/tokens';
 import { DatePin } from './DatePin';
-import { CARD_SHADOW } from './HomeSection';
 
 /** "1 foto", "386 foto's". */
 export function photoCount(count: number, locale: AppLocale): string {
@@ -76,18 +76,23 @@ export function AlbumTile({
 }
 
 /**
- * Het album dat een lijst opent, in de taal van de evenementtegel: een brede
- * foto met de gele datumpin over de onderrand, de titel met de gele lijn eronder.
+ * Het album dat een lijst opent, in de taal van de evenementtegel: een witte cel
+ * met een brede foto, de witte datumpin over de onderrand en de titel eronder
+ * (Glas, eind november 2026: geen schaduw meer en geen gele lijn onder de titel).
  * Dezelfde tegel als in de kalender, zodat een album en het evenement waar het
  * bij hoort er als familie uitzien.
  *
  * Hij gebruikt de cover in schermmaat (`coverPreviewUrl`): de thumbnail is 250 px
  * en wordt over de hele breedte van een telefoon wazig. Een oudere server stuurt
  * die niet mee, en dan is wazig beter dan niets.
+ *
+ * Op een tablet is de foto breder dan hoog (2:1 in plaats van 16:10): over de
+ * leesbreedte van een tablet nam een tegel in 16:10 bijna het hele scherm in.
  */
 export function AlbumFeature({ album }: { album: AppAlbum }) {
   const router = useTabRouter();
   const { locale } = useApp();
+  const layout = useLayout();
 
   return (
     <Pressable
@@ -100,20 +105,19 @@ export function AlbumFeature({ album }: { album: AppAlbum }) {
         <Cover
           uri={album.coverPreviewUrl ?? album.coverUrl}
           recyclingKey={album.slug}
-          style={styles.featureCover}
+          style={[styles.featureCover, { aspectRatio: layout.regular ? 2 : 16 / 10 }]}
         />
         {album.date ? (
           <View style={styles.pin}>
+            {/* De schaduw mag: de pin hangt over de foto. */}
             <DatePin iso={album.date} locale={locale} shadow />
           </View>
         ) : null}
       </View>
-      <View style={styles.featureBody}>
-        <View style={styles.rule}>
-          <Text style={styles.featureTitle} numberOfLines={2}>
-            {album.title}
-          </Text>
-        </View>
+      <View style={[styles.featureBody, album.date ? styles.featureBodyPinned : null]}>
+        <Text style={styles.featureTitle} numberOfLines={2}>
+          {album.title}
+        </Text>
         <Text style={styles.meta}>{photoCount(album.photoCount, locale)}</Text>
       </View>
     </Pressable>
@@ -144,32 +148,32 @@ function Cover({
   );
 }
 
+/** De maat van een `DatePin` (`md`), om de titel ernaast vrij te houden. */
+const PIN = 60;
+
 const styles = StyleSheet.create({
   pressed: { opacity: 0.85 },
   coverBase: { backgroundColor: COLORS.paper2 },
   coverEmpty: { backgroundColor: COLORS.paper2, borderWidth: 1, borderColor: COLORS.line },
 
   tile: { gap: 2 },
-  tileCover: { width: '100%', aspectRatio: 4 / 5, borderRadius: 14 },
+  tileCover: { width: '100%', aspectRatio: 4 / 5, borderRadius: RADIUS.md },
   tileTitle: {
+    ...TYPE.subhead,
     fontFamily: FONTS.semibold,
-    fontSize: 14,
-    lineHeight: 18,
     color: COLORS.ink,
     marginTop: SPACING.sm,
   },
-  meta: { fontFamily: FONTS.regular, fontSize: 12, lineHeight: 16, color: COLORS.muted },
+  meta: { ...TYPE.footnote, color: COLORS.muted },
 
   feature: {
     backgroundColor: COLORS.surface,
-    borderRadius: 20,
-    ...CARD_SHADOW,
+    borderRadius: RADIUS.card,
   },
   featureCover: {
     width: '100%',
-    aspectRatio: 16 / 10,
-    borderTopLeftRadius: RADIUS.md - 1,
-    borderTopRightRadius: RADIUS.md - 1,
+    borderTopLeftRadius: RADIUS.card,
+    borderTopRightRadius: RADIUS.card,
   },
   // Hangt over de onderrand van de foto, zoals `.ev-card-pin` op de site.
   pin: { position: 'absolute', right: SPACING.md, bottom: -22 },
@@ -177,15 +181,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACING.lg,
     paddingTop: SPACING.lg,
     paddingBottom: SPACING.md + 2,
-    // Ruimte rechts voor de pin, zodat een lange titel er niet onder loopt.
-    paddingRight: 54 + SPACING.lg,
-    gap: 6,
+    gap: 4,
   },
-  rule: {
-    alignSelf: 'flex-start',
-    paddingBottom: 6,
-    borderBottomWidth: 3,
-    borderBottomColor: COLORS.yellow,
-  },
-  featureTitle: { ...TYPE.cardTitle, fontSize: 18, lineHeight: 22, color: COLORS.ink },
+  // Ruimte rechts voor de pin, zodat een lange titel er niet onder loopt.
+  featureBodyPinned: { paddingRight: PIN + SPACING.md + SPACING.sm },
+  featureTitle: { ...TYPE.headline, color: COLORS.ink },
 });

@@ -30,12 +30,21 @@ function formattersFor(locale: AppLocale): PinFormatters {
 }
 
 /**
- * De gele datumpin van de site (`.ev-card-pin`): weekdag boven, het getal groot,
- * de maand eronder, zoals een kalenderblad. Geel en niet navy: navy verdween in
- * elke donkere affiche, en geel is de enige kleur die niet uit de foto kan komen.
+ * De datumpin (`.ev-card-pin` op de site): weekdag boven, het getal groot, de
+ * maand eronder, zoals een kalenderblad.
  *
- * `quiet` is de lichtblauwe variant voor een dag zonder iets, en `active` de
- * gele in een rij keuzes (de verkoopdagen van het Theokot), waar de rest wit is.
+ * Sinds Glas (eind november 2026) wit met navy, niet meer geel: geel staat nu
+ * enkel nog op de merkkaart van Home en op de ene prominente knop van een
+ * scherm. Over een affiche hangt hij met een schaduw (`shadow`), zodat hij ook
+ * op een lichte foto loskomt.
+ *
+ * - `tone="yellow"` (de oude naam, standaard): de witte pin.
+ * - `quiet`: lichtblauw, voor een dag zonder iets.
+ * - `plain`: wit met een randje, een dag om te kiezen (de verkoopdagen van het
+ *   Theokot).
+ * - `ink`: de gekozen dag, navy met wit (in het donker wit met zwart).
+ *
+ * Niets kleiner dan 11 pt; daarom is hij sinds Glas iets groter.
  */
 export const DatePin = memo(function DatePin({
   iso,
@@ -89,41 +98,42 @@ const styles = StyleSheet.create({
   pin: {
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: COLORS.yellow,
+    backgroundColor: COLORS.plate,
   },
-  md: { width: 54, height: 54, borderRadius: 14 },
-  sm: { width: 44, height: 44, borderRadius: 12 },
+  md: { width: 60, height: 60, borderRadius: 16 },
+  sm: { width: 48, height: 48, borderRadius: 13 },
   quiet: { backgroundColor: COLORS.paper2 },
   // Een dag om te kiezen, zoals bij de broodjes: wit met een dun randje, zonder
   // schaduw. Vier schaduwen naast elkaar liepen in elkaar over tot een grijze band.
-  plain: { backgroundColor: COLORS.surface, borderWidth: 1, borderColor: COLORS.line2 },
-  // De gekozen dag: inkt, met de weekdag in het geel.
-  ink: { backgroundColor: COLORS.band },
-  smallInk: { color: COLORS.yellow },
-  dayInk: { color: COLORS.onDark },
+  plain: { backgroundColor: COLORS.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: COLORS.controlBorder },
+  // De gekozen dag: de kleur van wat gekozen is.
+  ink: { backgroundColor: COLORS.selected },
+  smallInk: { color: COLORS.onSelected, opacity: 0.8 },
+  dayInk: { color: COLORS.onSelected },
   shadow: {
     shadowColor: '#080D1C',
-    shadowOpacity: 0.45,
+    shadowOpacity: 0.35,
     shadowRadius: 10,
-    shadowOffset: { width: 0, height: 8 },
+    shadowOffset: { width: 0, height: 6 },
     elevation: 6,
   },
   small: {
-    fontFamily: FONTS.medium,
-    fontSize: 9,
-    lineHeight: 11,
-    letterSpacing: 1.1,
+    fontFamily: FONTS.semibold,
+    fontSize: 11,
+    lineHeight: 13,
+    letterSpacing: 0.6,
     textTransform: 'uppercase',
     color: 'rgba(10,15,31,0.62)',
   },
   smallOnPaper: { color: IS_DARK ? COLORS.muted : 'rgba(10,15,31,0.62)' },
   day: {
-    fontFamily: FONTS.semibold,
-    fontSize: 19,
-    lineHeight: 22,
-    color: COLORS.onYellow,
+    fontFamily: FONTS.bold,
+    fontSize: 20,
+    lineHeight: 24,
+    // Op de witte plaat, die ook in het donker wit blijft.
+    color: COLORS.onPlate,
     fontVariant: ['tabular-nums'],
   },
   dayOnPaper: { color: COLORS.ink },
-  daySm: { fontSize: 16, lineHeight: 19 },
+  daySm: { fontSize: 17, lineHeight: 20 },
 });

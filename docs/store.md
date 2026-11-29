@@ -131,3 +131,10 @@ alfakanaal, in `store/play/screenshots/`:
 
 Nieuwe screenshots: vervang die in `store/apple/screenshots/` en draai het script
 opnieuw.
+
+**Na Glas (eind november 2026)** zijn de screenshots van voor het nieuwe ontwerp
+verouderd: maak ze opnieuw. De app draait nu ook echt op een tablet, dus de
+beelden voor `tablet-7/` en `tablet-10/` horen voortaan echte tabletbeelden te
+zijn (een Android-tablet, liggend en staand) in plaats van een telefoonbeeld op
+een navy vlak, en Apple vraagt met iPad-ondersteuning iPad-screenshots in 13 inch
+(2064 x 2752). Zie `docs/release.md`.

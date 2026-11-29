@@ -5,7 +5,6 @@ import { useState } from 'react';
 import {
   Alert,
   Pressable,
-  RefreshControl,
   Share,
   StyleSheet,
   Text,
@@ -19,14 +18,14 @@ import {
   updateStudyGroup,
 } from '../../api/endpoints';
 import { messageFor, useResource } from '../../api/useResource';
-import { HeadButton, PageHead } from '../../components/PageHead';
+import { GlassButton } from '../../components/glass/GlassButton';
+import { GlassScroll } from '../../components/head';
 import { Skyline, relativeBuildings } from '../../components/Skyline';
-import { Button, Card, ErrorState, Loading } from '../../components/ui';
+import { Button, Card, CardList, ErrorState, Loading, Section } from '../../components/ui';
 import { formatSpan } from '../../format';
 import { useTabRouter } from '../../navigation';
-import { COLORS, RADIUS, SPACING, TYPE } from '../../theme/tokens';
+import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../../theme/tokens';
 import { groupErrorText } from './nieuw';
-import { HeadScroll } from '../../components/HeadScroll';
 import { t } from '../../i18n';
 
 /**
@@ -36,6 +35,9 @@ import { t } from '../../i18n';
  * week zat, met licht achter de ramen bij wie nu bezig is. Dat zegt in één beeld
  * wat de lijst eronder in cijfers herhaalt, en het is meteen de reden dat de
  * cijfers niet bovenaan hoeven te staan.
+ *
+ * In Glas (eind november 2026) staat delen als ronde knop in de balk, en is het
+ * gekozen doel navy zoals alles wat gekozen is; tot dan was het geel.
  */
 
 /** De hoogte van het skylinepaneel; bepaalt hoeveel verdiepingen er passen. */
@@ -133,53 +135,52 @@ export default function StudiegroepScreen() {
     );
   };
 
-  if (resource.loading && !resource.data) return <Loading label={t('Groep ophalen', 'Loading group')} />;
+  // Laden en fouten in het scherm zelf, zodat de terugknop er al staat.
+  if (resource.loading && !resource.data) {
+    return (
+      <GlassScroll title="">
+        <Loading label={t('Groep ophalen', 'Loading group')} />
+      </GlassScroll>
+    );
+  }
   if (!group) {
     return (
-      <>
-        <PageHead title={t('Blokgroep', 'Study group')} />
+      <GlassScroll title={t('Blokgroep', 'Study group')}>
         <ErrorState
           message={resource.data ? t('Deze groep bestaat niet meer.', 'This group no longer exists.') : messageFor(resource.error)}
           onRetry={() => void resource.refresh()}
         />
-      </>
+      </GlassScroll>
     );
   }
 
   return (
-    <>
-      <HeadScroll head={<PageHead
-        title={group.name}
-        kicker={t('Blokgroep', 'Study group')}
-        subtitle={`${group.memberCount} ${group.memberCount === 1 ? 'lid' : 'leden'}`}
-        right={
-          <HeadButton accessibilityLabel={t('Code delen', 'Share code')} onPress={() => void share()}>
-            <Share2 color={COLORS.ink} size={21} />
-          </HeadButton>
-        }
-      />}
-        style={styles.root}
-        contentContainerStyle={styles.content}
-        refreshControl={
-          <RefreshControl
-            refreshing={resource.refreshing}
-            onRefresh={() => void resource.refresh()}
-          />
-        }
-      >
-        <Skyline buildings={skylineOf(group)} height={SKYLINE_HEIGHT} moon />
+    <GlassScroll
+      title={group.name}
+      kicker={t('Blokgroep', 'Study group')}
+      subtitle={t(
+        `${group.memberCount} ${group.memberCount === 1 ? 'lid' : 'leden'}`,
+        `${group.memberCount} ${group.memberCount === 1 ? 'member' : 'members'}`,
+      )}
+      right={<GlassButton icon={Share2} accessibilityLabel={t('Code delen', 'Share code')} onPress={() => void share()} />}
+      refreshing={resource.refreshing}
+      onRefresh={() => void resource.refresh()}
+      contentContainerStyle={styles.content}
+    >
+      <Skyline buildings={skylineOf(group)} height={SKYLINE_HEIGHT} moon />
 
+      <Section title={t('Code om te delen', 'Code to share')}>
         <Card>
-          <Text style={styles.label}>{t('Code om te delen', 'Code to share')}</Text>
           <Text style={styles.code}>{group.code}</Text>
           <Text style={styles.hint}>
             {t('Wie deze code heeft, kan erbij. Deel ze dus alleen met wie je erbij wil.', 'Anyone with this code can join. So only share it with people you want in the group.')}
           </Text>
           <Button label={t('Code doorsturen', 'Send code')} variant="ghost" onPress={() => void share()} />
         </Card>
+      </Section>
 
+      <Section title={t('Samen deze week', 'Together this week')}>
         <Card>
-          <Text style={styles.label}>{t('Samen deze week', 'Together this week')}</Text>
           <Text style={styles.big}>
             {formatSpan(group.weekSeconds)}
             {group.weeklyGoalMinutes ? t(` van de ${formatSpan(group.weeklyGoalMinutes * 60)}`, ` of ${formatSpan(group.weeklyGoalMinutes * 60)}`) : ''}
@@ -187,8 +188,10 @@ export default function StudiegroepScreen() {
           {group.isOwner ? (
             <>
               <Text style={styles.hint}>
-                Een groepsdoel maakt het samenwerken in plaats van enkel wedijveren;
-                ook wie onderaan staat, telt mee.
+                {t(
+                  'Een groepsdoel maakt het samenwerken in plaats van enkel wedijveren; ook wie onderaan staat, telt mee.',
+                  'A group goal turns it into working together instead of only competing; whoever is at the bottom counts too.',
+                )}
               </Text>
               <View style={styles.goals}>
                 {GOALS.map((goal) => {
@@ -197,11 +200,11 @@ export default function StudiegroepScreen() {
                     <Pressable
                       key={goal.label}
                       accessibilityRole="button"
-                      accessibilityState={{ selected: active }}
+                      accessibilityState={{ selected: active, disabled: busy }}
                       accessibilityLabel={goal.label}
                       disabled={busy}
                       onPress={() => void setGoal(goal.minutes)}
-                      style={[styles.goal, active && styles.goalOn]}
+                      style={({ pressed }) => [styles.goal, active && styles.goalOn, pressed && styles.pressed]}
                     >
                       <Text style={[styles.goalText, active && styles.goalTextOn]}>
                         {goal.label}
@@ -217,14 +220,15 @@ export default function StudiegroepScreen() {
             </Text>
           )}
         </Card>
+      </Section>
 
-        <Card>
-          <Text style={styles.label}>{t('Leden', 'Members')}</Text>
+      <Section title={t('Leden', 'Members')}>
+        <CardList>
           {group.members.map((member) => (
             <View key={member.userId} style={styles.member}>
               <View style={styles.memberText}>
                 <Text style={styles.memberName} numberOfLines={1}>
-                  {member.isYou ? `${member.name} (jij)` : member.name}
+                  {member.isYou ? t(`${member.name} (jij)`, `${member.name} (you)`) : member.name}
                 </Text>
                 <Text style={styles.memberSub}>
                   {member.studying
@@ -240,20 +244,20 @@ export default function StudiegroepScreen() {
                   hitSlop={8}
                   style={({ pressed }) => [styles.remove, pressed && styles.pressed]}
                 >
-                  <UserMinus color={COLORS.muted} size={17} />
+                  <UserMinus color={COLORS.muted} size={18} />
                 </Pressable>
               ) : null}
             </View>
           ))}
-        </Card>
+        </CardList>
+      </Section>
 
-        <Button
-          label={group.memberCount === 1 ? t('Groep verwijderen', 'Delete group') : t('Uit deze groep stappen', 'Leave this group')}
-          variant="ghost"
-          onPress={leave}
-        />
-      </HeadScroll>
-    </>
+      <Button
+        label={group.memberCount === 1 ? t('Groep verwijderen', 'Delete group') : t('Uit deze groep stappen', 'Leave this group')}
+        variant="ghost"
+        onPress={leave}
+      />
+    </GlassScroll>
   );
 }
 
@@ -270,41 +274,39 @@ function skylineOf(group: AppStudyGroup) {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: COLORS.paper },
-  content: { padding: SPACING.lg, gap: SPACING.lg, paddingBottom: SPACING.xxl },
-  label: { ...TYPE.kicker, color: COLORS.muted, marginBottom: SPACING.sm },
-  hint: { ...TYPE.small, color: COLORS.muted },
-  big: { ...TYPE.sectionTitle, color: COLORS.ink },
+  content: { paddingTop: SPACING.sm, gap: SPACING.xl },
+  hint: { ...TYPE.footnote, color: COLORS.muted },
+  big: { ...TYPE.title3, color: COLORS.ink },
   code: {
-    ...TYPE.pageTitle,
+    ...TYPE.largeTitle,
     color: COLORS.ink,
     letterSpacing: 6,
-    marginBottom: SPACING.sm,
+    fontVariant: ['tabular-nums'],
   },
 
-  goals: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm, marginTop: SPACING.md },
+  goals: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm, marginTop: SPACING.xs },
+  // Een doel als chip: een navy waas, en navy met wit wanneer het gekozen is.
   goal: {
-    paddingHorizontal: SPACING.md,
-    paddingVertical: 8,
+    minHeight: 36,
+    justifyContent: 'center',
+    paddingHorizontal: 14,
     borderRadius: RADIUS.pill,
-    borderWidth: 1,
-    borderColor: COLORS.line2,
+    backgroundColor: COLORS.wash,
   },
-  goalOn: { backgroundColor: COLORS.yellow, borderColor: COLORS.yellow },
-  goalText: { ...TYPE.small, color: COLORS.body },
-  goalTextOn: { color: COLORS.onYellow, fontFamily: TYPE.cardTitle.fontFamily },
+  goalOn: { backgroundColor: COLORS.selected },
+  goalText: { ...TYPE.subhead, color: COLORS.strong },
+  goalTextOn: { color: COLORS.onSelected, fontFamily: FONTS.semibold },
 
   member: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACING.md,
-    paddingVertical: 9,
-    borderTopWidth: 1,
-    borderTopColor: COLORS.line,
+    minHeight: 48,
+    paddingVertical: 10,
   },
-  memberText: { flex: 1, minWidth: 0 },
-  memberName: { ...TYPE.body, fontFamily: TYPE.cardTitle.fontFamily, color: COLORS.ink },
-  memberSub: { ...TYPE.small, color: COLORS.muted },
-  remove: { padding: 6 },
-  pressed: { opacity: 0.6 },
+  memberText: { flex: 1, minWidth: 0, gap: 1 },
+  memberName: { ...TYPE.bodyText, color: COLORS.ink },
+  memberSub: { ...TYPE.subhead, color: COLORS.muted },
+  remove: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
+  pressed: { opacity: 0.7 },
 });

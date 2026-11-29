@@ -993,3 +993,46 @@ Na een canvas met vier opties voor elk scherm:
 - Wat de server stuurt (evenementen, pagina's, menu's, openingsuren), kwam al in
   de gekozen taal via `?locale=`. De openingsuren van Alma en de cursusdienst
   lezen de Engelse woorden van de server nu ook, zoals `ServiceList` al deed.
+
+## Eind november 2026: Glas
+
+- **Te veel geel.** Op de store-screenshots stond Home voor 32,9% in het
+  interfacegeel, Studies voor 30,4%, Evenementen voor 25,3%, Tickets voor 21,3%
+  en de planning voor 19,4%. Uit vijf voorstellen (Glas, Toog, Markeerstift, Van
+  jou, Tekenblad) werd het **Glas**: het ontwerp van een app op iOS 26, met het
+  merk op één plek. Met dezelfde meting op de emulator: Home 11,9%, Studies 4,0%
+  (enkel "Beginnen"), Evenementen, Tickets en de rest 0%.
+- **De kop** (`src/components/head/`): een zwevende navigatiebalk met de
+  terugknop en ronde glazen knoppen, en de grote titel op papier in de inhoud (34
+  pt op een tabscherm, 28 op een doorklikscherm), die bij het scrollen plaats
+  maakt voor een kleine titel in de balk. `GlassScroll`, `GlassList`, en een
+  vaste balk waar de inhoud zelf scrolt. Vervangt `PageHead`, `YellowHead`,
+  `PhotoHead` en `HeadScroll`; de titel staat nu onder de terugknop.
+- **De tabbalk zweeft** als glazen capsule: Liquid Glass op iOS 26
+  (`expo-glass-effect`, dat al in elke build en in Expo Go zat), elders een
+  dekkend vlak met een haarlijn. `Tabs` uit `expo-router/js-tabs` met een eigen
+  tabbalk die `tabPress` uitstuurt.
+- **Bouwstenen** in `ui.tsx` en ernaast: `Section`, `ListRow`, `CardList` met
+  haarlijnen vanaf de tekst, `GroupedItem`, `SegmentedControl`, `ChipRow`,
+  `GlassButton`, `IconButton`, `Columns`, en een eigen icoon `Broodje` (het brood
+  van lucide had een spits dak en leek op het huisje van Home).
+- **Geel op twee plaatsen**: de merkkaart op Home en de ene prominente knop per
+  scherm. De datumpin is wit, wat gekozen is navy met wit, sterren en balken
+  navy; de muntjes, de skyline, het camerabeeld van de scanner en de agenda van
+  Transport houden hun geel.
+- **Tablet**: breedteklassen (`src/theme/layout.ts`), de inhoud gecentreerd,
+  kolommen op Home, Meer en de overzichten, en modals die meedraaien. De
+  iPad-instelling zelf (`supportsTablet`) staat op een eigen branch,
+  `glas-ipad`: ze verandert de runtimeversie van de productiebuilds op iOS én op
+  Android, en vraagt dus een nieuwe build voor beide stores.
+- **De regels van Glas zijn een ESLint-regel** (`glas/regels`). Een eigen script
+  in `package.json` veranderde de runtimeversie van de productiebuilds:
+  `@expo/fingerprint` hasht die scripts mee.
+- **Onderweg gevonden**:
+  - `decelerationRate="normal"` liet op Android elke WebView omvallen
+    (inloggen, de poorten, Mollie, Beheer, de pdf's). Nu een getal; die fix
+    ging ook apart naar `main`.
+  - Een afgerond vlak dat pas later een achtergrond kreeg (de actieve tab, een
+    gekozen dag), tekende op Android vierkante hoeken: Fabric plooit zo'n vlak
+    weg. `collapsable={false}` houdt het rond.
+  - Een handvol teksten stond enkel in het Nederlands.

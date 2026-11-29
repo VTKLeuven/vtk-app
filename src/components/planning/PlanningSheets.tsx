@@ -38,12 +38,24 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { AppPlanning, AppPlanningSession } from '../../api/contract';
 import { mondayOf, shortDay, TYPE_LABELS, type Ref } from '../../planning/grid';
 import type { PlanningHandle } from '../../planning/usePlanning';
-import { COLORS, FONTS, PLANNING, RADIUS, SPACING, TYPE } from '../../theme/tokens';
-import { Button } from '../ui';
-import { CARD_SHADOW } from '../HomeSection';
+import { useLayout, MODAL_ORIENTATIONS } from '../../theme/layout';
+import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../../theme/tokens';
+import { IconButton } from '../IconButton';
+import { Button, CardList } from '../ui';
 import { t } from '../../i18n';
 
-/** Een blad dat van onder inschuift, op papier, zoals de rest van de app. */
+/** Zo breed wordt een blad op een tablet: een formulier over de hele breedte leest niet. */
+const SHEET_MAX_WIDTH = 680;
+
+/**
+ * Een blad dat van onder inschuift, op papier, zoals de rest van de app. In Glas
+ * (eind november 2026) met de titel links en een rond sluitknopje rechts, en wat
+ * je kan doen als gegroepeerde lijst in een witte cel. Op een tablet niet breder
+ * dan een leeskolom, in het midden.
+ *
+ * Een RN-`Modal` en geen scherm: het blad ligt niet boven de tabbalk, dus de
+ * onderkant houdt `insets.bottom` en niet de hoogte van de tabbalk.
+ */
 export function Sheet({
   visible,
   title,
@@ -56,18 +68,22 @@ export function Sheet({
   children: React.ReactNode;
 }) {
   const insets = useSafeAreaInsets();
+  const layout = useLayout();
   return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
+    <Modal supportedOrientations={MODAL_ORIENTATIONS} visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <View style={styles.root}>
-        <Pressable style={styles.scrim} onPress={onClose} accessibilityLabel={t('Sluiten', 'Close')} />
-        <View style={[styles.sheet, { paddingBottom: insets.bottom + SPACING.lg }]}>
+        <Pressable
+          style={styles.scrim}
+          onPress={onClose}
+          accessibilityRole="button"
+          accessibilityLabel={t('Sluiten', 'Close')}
+        />
+        <View style={[styles.sheet, layout.regular && styles.sheetRegular, { paddingBottom: insets.bottom + SPACING.lg }]}>
           <View style={styles.header}>
-            <Text style={styles.title} numberOfLines={3}>
+            <Text accessibilityRole="header" style={styles.title} numberOfLines={3}>
               {title}
             </Text>
-            <Pressable onPress={onClose} hitSlop={12} accessibilityLabel={t('Sluiten', 'Close')} accessibilityRole="button">
-              <X size={20} color={COLORS.muted} />
-            </Pressable>
+            <IconButton icon={X} size={32} accessibilityLabel={t('Sluiten', 'Close')} onPress={onClose} />
           </View>
           <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
             {children}
@@ -78,7 +94,15 @@ export function Sheet({
   );
 }
 
-/** Een regel met een actie: icoon, tekst, en eventueel een korte uitleg eronder. */
+/** Waar de haarlijn begint tussen twee `ActionRow`s: bij de tekst, na het icoon. */
+const ACTION_INSET = SPACING.lg + 18 + SPACING.md;
+
+/**
+ * Een regel met een actie in een gegroepeerde lijst (`CardList inset={0}`):
+ * icoon, tekst, en eventueel een korte uitleg eronder. `nested` springt in, voor
+ * wat onder een uitgeklapte regel hoort; `expanded` maakt er een regel van die
+ * open- en dichtklapt, met een pijltje rechts.
+ */
 function ActionRow({
   icon: Icon,
   label,
@@ -86,6 +110,8 @@ function ActionRow({
   onPress,
   disabled,
   destructive,
+  nested,
+  expanded,
 }: {
   icon: typeof Check;
   label: string;
@@ -93,22 +119,37 @@ function ActionRow({
   onPress: () => void;
   disabled?: boolean;
   destructive?: boolean;
+  nested?: boolean;
+  expanded?: boolean;
 }) {
-  const colour = destructive ? PLANNING.dangerText : COLORS.ink;
+  const disclosure = expanded !== undefined;
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityHint={hint}
+      accessibilityState={{ disabled: Boolean(disabled), expanded: disclosure ? expanded : undefined }}
       disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [styles.row, pressed && styles.pressed, disabled && styles.disabled]}
+      style={({ pressed }) => [
+        styles.row,
+        nested && styles.rowNested,
+        pressed && styles.rowPressed,
+        disabled && styles.disabled,
+      ]}
     >
-      <Icon size={18} color={colour} />
+      <View style={styles.rowIcon}>
+        <Icon size={18} color={destructive ? COLORS.dangerInk : COLORS.strong} />
+      </View>
       <View style={styles.rowText}>
-        <Text style={[styles.rowLabel, { color: colour }]}>{label}</Text>
+        <Text style={[styles.rowLabel, destructive && styles.rowDanger]}>{label}</Text>
         {hint ? <Text style={styles.rowHint}>{hint}</Text> : null}
       </View>
+      {disclosure ? (
+        <View style={styles.rowIcon}>
+          {expanded ? <ChevronUp size={18} color={COLORS.muted} /> : <ChevronDown size={18} color={COLORS.muted} />}
+        </View>
+      ) : null}
     </Pressable>
   );
 }
@@ -182,7 +223,7 @@ export function DetailSheet({
         <Fact label={t('Wanneer', 'When')} value={`${shortDay(occurrence.date)}${occurrence.allDay ? '' : `, ${range(occurrence.start, occurrence.end)}`}${occurrence.endDate !== occurrence.date ? t(` tot ${shortDay(occurrence.endDate)}`, ` to ${shortDay(occurrence.endDate)}`) : ''}`} />
         <Fact label="Moment" value={occurrence.label} />
         <Fact label={t('Waar', 'Where')} value={occurrence.location ?? event.location} />
-        <View style={styles.actions}>
+        <CardList inset={0} separatorInset={ACTION_INSET} style={styles.actions}>
           <ActionRow
             icon={CalendarCheck}
             label={t('Bekijk het evenement', 'View the event')}
@@ -201,7 +242,7 @@ export function DetailSheet({
               void handle.run({ op: 'removeVtkEvent', vtkEventId: event.id }).then((ok) => ok && onClose());
             }}
           />
-        </View>
+        </CardList>
       </Sheet>
     );
   }
@@ -217,7 +258,7 @@ export function DetailSheet({
           value={`${shortDay(item.date)}${item.time ? `, ${range(item.time, item.end)}` : item.kind === 'deadline' ? t(', einde van de dag', ', end of the day') : ''}`}
         />
         <Fact label={t('Notitie', 'Note')} value={item.note} />
-        <View style={styles.actions}>
+        <CardList inset={0} separatorInset={ACTION_INSET} style={styles.actions}>
           <ActionRow
             icon={Check}
             label={item.done ? t('Niet meer afgevinkt', 'Uncheck') : t('Afvinken', 'Check off')}
@@ -247,7 +288,7 @@ export function DetailSheet({
               )
             }
           />
-        </View>
+        </CardList>
       </Sheet>
     );
   }
@@ -315,14 +356,14 @@ function SessionSheet({
       </View>
 
       <View style={styles.toggles}>
-        <Toggle
+        <StateButton
           icon={Check}
           label={session.done ? t('Afgevinkt', 'Checked off') : t('Afvinken', 'Check off')}
           active={session.done}
           disabled={busy}
           onPress={() => void run({ op: 'done', uid: session.uid, value: !session.done })}
         />
-        <Toggle
+        <StateButton
           icon={Flag}
           label={t('Verplicht', 'Mandatory')}
           note={session.mandatory === 'rule' ? t('elke week', 'every week') : undefined}
@@ -330,7 +371,7 @@ function SessionSheet({
           disabled={busy}
           onPress={toggleMandatory}
         />
-        <Toggle
+        <StateButton
           icon={EyeOff}
           label={session.hidden ? t('Verborgen', 'Hidden') : t('Verbergen', 'Hide')}
           note={session.hidden === 'rule' ? t('elke week', 'every week') : undefined}
@@ -340,9 +381,10 @@ function SessionSheet({
         />
       </View>
 
-      <View style={styles.actions}>
+      <CardList inset={0} separatorInset={ACTION_INSET} style={styles.actions}>
         {parallel && session.hidden === null ? (
           <ActionRow
+            key="groep"
             icon={Users}
             label={t('Ik ga naar deze groep', 'I go to this group')}
             hint={t('Verbergt de andere groepen van dit vak deze week.', 'Hides the other groups of this course this week.')}
@@ -351,64 +393,70 @@ function SessionSheet({
           />
         ) : null}
 
-        <Pressable
-          accessibilityRole="button"
-          accessibilityState={{ expanded: weekly }}
+        {/* De uitleg staat pas onder de regel wanneer ze openklapt: dicht is het
+            één regel, zoals de andere. */}
+        <ActionRow
+          key="week"
+          icon={Repeat}
+          label={t('Elke week op dit uur', 'Every week at this time')}
+          hint={weekly ? t('Voor elke les van dit vak op deze dag, dit uur en in dit lokaal.', 'For every class of this course on this day, at this time and in this room.') : undefined}
+          expanded={weekly}
           onPress={() => setWeekly(!weekly)}
-          style={({ pressed }) => [styles.row, styles.disclosure, pressed && styles.pressed]}
-        >
-          <Repeat size={18} color={COLORS.ink} />
-          <View style={styles.rowText}>
-            <Text style={styles.rowLabel}>{t('Elke week op dit uur', 'Every week at this time')}</Text>
-          </View>
-          {weekly ? <ChevronUp size={18} color={COLORS.muted} /> : <ChevronDown size={18} color={COLORS.muted} />}
-        </Pressable>
+        />
 
         {weekly ? (
-          <View style={styles.nested}>
-            <Text style={styles.hint}>{t('Voor elke les van dit vak op deze dag, dit uur en in dit lokaal.', 'For every class of this course on this day, at this time and in this room.')}</Text>
-            {session.mandatory === 'rule' && session.mandatoryRule ? (
-              <ActionRow
-                icon={Flag}
-                label={t('Niet meer elke week verplicht', 'No longer mandatory every week')}
-                disabled={busy}
-                onPress={() => void run({ op: 'removeRule', id: session.mandatoryRule as string })}
-              />
-            ) : (
-              <ActionRow
-                icon={Flag}
-                label={t('Elke week verplicht', 'Mandatory every week')}
-                disabled={busy}
-                onPress={() => void run({ op: 'addRule', uid: session.uid, action: 'mandatory' })}
-              />
-            )}
-            {session.hidden === 'rule' && session.hiddenRule ? (
-              <ActionRow
-                icon={Eye}
-                label={t('Niet meer elke week verbergen', 'Stop hiding every week')}
-                disabled={busy}
-                onPress={() => void run({ op: 'removeRule', id: session.hiddenRule as string })}
-              />
-            ) : (
-              <ActionRow
-                icon={EyeOff}
-                label={t('Elke week verbergen', 'Hide every week')}
-                disabled={busy}
-                onPress={() => void run({ op: 'addRule', uid: session.uid, action: 'hide' })}
-              />
-            )}
-          </View>
+          session.mandatory === 'rule' && session.mandatoryRule ? (
+            <ActionRow
+              key="verplicht"
+              nested
+              icon={Flag}
+              label={t('Niet meer elke week verplicht', 'No longer mandatory every week')}
+              disabled={busy}
+              onPress={() => void run({ op: 'removeRule', id: session.mandatoryRule as string })}
+            />
+          ) : (
+            <ActionRow
+              key="verplicht"
+              nested
+              icon={Flag}
+              label={t('Elke week verplicht', 'Mandatory every week')}
+              disabled={busy}
+              onPress={() => void run({ op: 'addRule', uid: session.uid, action: 'mandatory' })}
+            />
+          )
+        ) : null}
+        {weekly ? (
+          session.hidden === 'rule' && session.hiddenRule ? (
+            <ActionRow
+              key="verbergen"
+              nested
+              icon={Eye}
+              label={t('Niet meer elke week verbergen', 'Stop hiding every week')}
+              disabled={busy}
+              onPress={() => void run({ op: 'removeRule', id: session.hiddenRule as string })}
+            />
+          ) : (
+            <ActionRow
+              key="verbergen"
+              nested
+              icon={EyeOff}
+              label={t('Elke week verbergen', 'Hide every week')}
+              disabled={busy}
+              onPress={() => void run({ op: 'addRule', uid: session.uid, action: 'hide' })}
+            />
+          )
         ) : null}
 
         {session.courseUrl ? (
           <ActionRow
+            key="vak"
             icon={BookOpen}
             label={t('Vak op Burgieclan', 'Course on Burgieclan')}
             hint={t('Cursussen, examens en samenvattingen.', 'Course notes, exams and summaries.')}
             onPress={() => void WebBrowser.openBrowserAsync(session.courseUrl as string)}
           />
         ) : null}
-      </View>
+      </CardList>
     </Sheet>
   );
 }
@@ -418,7 +466,10 @@ function MetaLine({ icon: Icon, text, muted }: { icon: typeof Check; text: strin
   if (!text) return null;
   return (
     <View style={styles.metaLine}>
-      <Icon size={15} color={COLORS.muted} />
+      {/* Even hoog als de eerste regel tekst, zodat het icoon ernaast staat en niet erboven. */}
+      <View style={[styles.metaIcon, muted && styles.metaIconMuted]}>
+        <Icon size={15} color={COLORS.muted} />
+      </View>
       <Text style={[styles.metaText, muted && styles.metaMuted]} numberOfLines={muted ? 2 : undefined}>
         {text}
       </Text>
@@ -426,8 +477,12 @@ function MetaLine({ icon: Icon, text, muted }: { icon: typeof Check; text: strin
   );
 }
 
-/** Een knop die een stand draagt: aan is geel, zoals de ster bij een evenement. */
-function Toggle({
+/**
+ * Een knop die een stand draagt: aan is navy met wit (in het donker wit met
+ * zwart), uit een navy waas, zoals "Ik ga misschien" bij een evenement. Tot Glas
+ * (eind november 2026) was aan geel.
+ */
+function StateButton({
   icon: Icon,
   label,
   note,
@@ -452,10 +507,11 @@ function Toggle({
       style={({ pressed }) => [
         styles.toggle,
         active && styles.toggleActive,
-        (pressed || disabled) && styles.pressed,
+        pressed && styles.pressed,
+        disabled && styles.disabled,
       ]}
     >
-      <Icon size={18} color={active ? COLORS.onYellow : COLORS.ink} />
+      <Icon size={18} color={active ? COLORS.onSelected : COLORS.strong} />
       <Text style={[styles.toggleLabel, active && styles.toggleTextActive]} numberOfLines={1}>
         {label}
       </Text>
@@ -484,9 +540,11 @@ export function ExportSheet({
         {t('Een link waarop Apple Agenda, Google Agenda of Outlook zich kan abonneren. Je lessen zonder de verborgen, verplichte lessen als MANDATORY, je deadlines, en de VTK-evenementen die je in je planning zette. Het is dezelfde link als op Burgieclan.', 'A link that Apple Calendar, Google Calendar or Outlook can subscribe to. Your classes without the hidden ones, mandatory classes as MANDATORY, your deadlines, and the VTK events you added to your planning. It is the same link as on Burgieclan.')}
       </Text>
       {feed ? (
-        <Text selectable style={styles.link}>
-          {feed}
-        </Text>
+        <View style={styles.linkBox}>
+          <Text selectable style={styles.link}>
+            {feed}
+          </Text>
+        </View>
       ) : null}
       <View style={styles.buttons}>
         {webcal ? (
@@ -506,7 +564,7 @@ export function ExportSheet({
       <Text style={styles.hint}>
         {t('Zeg je abonnement op het KU Leuven-rooster op, anders staat elke les er twee keer. Google Agenda ververst een geabonneerde agenda maar om de paar uur.', 'Cancel your subscription to the KU Leuven timetable, or every class will show up twice. Google Calendar only refreshes a subscribed calendar every few hours.')}
       </Text>
-      <View style={styles.actions}>
+      <CardList inset={0} separatorInset={ACTION_INSET} style={styles.actions}>
         <ActionRow
           icon={Link2}
           label={t('Maak een nieuwe link', 'Create a new link')}
@@ -523,7 +581,7 @@ export function ExportSheet({
             )
           }
         />
-      </View>
+      </CardList>
     </Sheet>
   );
 }
@@ -547,7 +605,7 @@ export function SettingsSheet({
   const planning = handle.data;
   return (
     <Sheet visible={visible} title="Planning" onClose={onClose}>
-      <View style={styles.actions}>
+      <CardList inset={0} separatorInset={ACTION_INSET}>
         <ActionRow
           icon={RefreshCw}
           label={t('Nu synchroniseren', 'Sync now')}
@@ -595,7 +653,7 @@ export function SettingsSheet({
             )
           }
         />
-      </View>
+      </CardList>
     </Sheet>
   );
 }
@@ -653,9 +711,10 @@ const styles = StyleSheet.create({
   sheet: {
     maxHeight: '85%',
     backgroundColor: COLORS.paper,
-    borderTopLeftRadius: RADIUS.lg,
-    borderTopRightRadius: RADIUS.lg,
+    borderTopLeftRadius: RADIUS.card,
+    borderTopRightRadius: RADIUS.card,
   },
+  sheetRegular: { alignSelf: 'center', width: '100%', maxWidth: SHEET_MAX_WIDTH },
   header: {
     flexDirection: 'row',
     alignItems: 'flex-start',
@@ -664,26 +723,30 @@ const styles = StyleSheet.create({
     paddingTop: SPACING.lg,
     paddingBottom: SPACING.sm,
   },
-  title: { ...TYPE.heading, color: COLORS.ink, flex: 1 },
+  title: { ...TYPE.title3, color: COLORS.ink, flex: 1, paddingTop: 4 },
   body: { paddingHorizontal: SPACING.xl - 4, gap: SPACING.md, paddingBottom: SPACING.md },
-  kicker: { ...TYPE.kicker, color: COLORS.muted, textTransform: 'uppercase' },
+  kicker: { ...TYPE.footnote, fontFamily: FONTS.medium, letterSpacing: 0.4, textTransform: 'uppercase', color: COLORS.muted },
   fact: { flexDirection: 'row', gap: SPACING.md },
   factLabel: {
-    width: 78,
+    ...TYPE.footnote,
+    width: 92,
     paddingTop: 2,
     fontFamily: FONTS.semibold,
-    fontSize: 11.5,
-    letterSpacing: 0.7,
+    letterSpacing: 0.4,
     textTransform: 'uppercase',
     color: COLORS.muted,
   },
-  factValue: { ...TYPE.body, color: COLORS.ink, flex: 1 },
-  actions: { borderTopWidth: 1, borderTopColor: COLORS.line2, marginTop: SPACING.xs },
+  factValue: { ...TYPE.bodyText, color: COLORS.ink, flex: 1 },
+  actions: { marginTop: SPACING.xs },
   meta: { gap: 6 },
   metaLine: { flexDirection: 'row', alignItems: 'flex-start', gap: SPACING.sm },
-  metaText: { ...TYPE.body, color: COLORS.ink, flex: 1, marginTop: -3 },
-  metaMuted: { ...TYPE.small, color: COLORS.muted, marginTop: -1 },
+  metaIcon: { height: TYPE.bodyText.lineHeight, justifyContent: 'center' },
+  metaIconMuted: { height: TYPE.subhead.lineHeight },
+  metaText: { ...TYPE.bodyText, color: COLORS.ink, flex: 1 },
+  metaMuted: { ...TYPE.subhead, color: COLORS.muted },
   toggles: { flexDirection: 'row', gap: SPACING.sm, marginTop: SPACING.xs },
+  // De waas staat al in de basis: op Android verliest een afgerond vlak dat pas
+  // later een kleur krijgt anders zijn ronde hoeken.
   toggle: {
     flex: 1,
     alignItems: 'center',
@@ -692,45 +755,40 @@ const styles = StyleSheet.create({
     minHeight: 64,
     paddingVertical: SPACING.sm,
     paddingHorizontal: 4,
-    borderRadius: 20,
-    backgroundColor: COLORS.surface,
-    ...CARD_SHADOW,
+    borderRadius: RADIUS.cell,
+    backgroundColor: COLORS.wash,
   },
-  toggleActive: { backgroundColor: COLORS.yellow, borderColor: COLORS.yellow },
-  toggleLabel: { fontFamily: FONTS.semibold, fontSize: 13, color: COLORS.ink },
-  toggleNote: { fontFamily: FONTS.medium, fontSize: 11, color: COLORS.ink, opacity: 0.7 },
-  toggleTextActive: { color: COLORS.onYellow },
-  disclosure: { alignItems: 'center' },
-  nested: { paddingLeft: SPACING.xl, paddingTop: SPACING.sm },
+  toggleActive: { backgroundColor: COLORS.selected },
+  toggleLabel: { ...TYPE.footnote, fontFamily: FONTS.semibold, color: COLORS.strong },
+  toggleNote: { ...TYPE.caption2, color: COLORS.strong, opacity: 0.75 },
+  toggleTextActive: { color: COLORS.onSelected },
   row: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: SPACING.md,
+    minHeight: 48,
     paddingVertical: 13,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.line,
+    paddingHorizontal: SPACING.lg,
   },
+  rowNested: { paddingLeft: SPACING.lg + 18 + SPACING.md },
+  rowPressed: { backgroundColor: COLORS.wash },
+  rowIcon: { height: TYPE.bodyText.lineHeight, justifyContent: 'center' },
   rowText: { flex: 1, gap: 2 },
-  rowLabel: { fontFamily: FONTS.semibold, fontSize: 15, lineHeight: 20 },
-  rowHint: { ...TYPE.small, color: COLORS.muted },
-  pressed: { opacity: 0.6 },
+  rowLabel: { ...TYPE.bodyText, color: COLORS.ink },
+  rowDanger: { color: COLORS.dangerInk },
+  rowHint: { ...TYPE.footnote, color: COLORS.muted },
+  pressed: { opacity: 0.7 },
   disabled: { opacity: 0.45 },
-  text: { ...TYPE.body, color: COLORS.body },
-  hint: { ...TYPE.small, color: COLORS.muted },
-  link: {
-    ...TYPE.small,
-    color: COLORS.ink,
-    backgroundColor: COLORS.surface,
-    borderRadius: 20,
-    padding: SPACING.md,
-    ...CARD_SHADOW,
-  },
+  text: { ...TYPE.bodyText, color: COLORS.body },
+  hint: { ...TYPE.footnote, color: COLORS.muted },
+  linkBox: { backgroundColor: COLORS.surface, borderRadius: RADIUS.cell, padding: SPACING.md },
+  link: { ...TYPE.footnote, color: COLORS.ink },
   buttons: { gap: SPACING.sm },
   setup: { gap: SPACING.md },
   steps: { gap: SPACING.xs },
-  step: { ...TYPE.body, color: COLORS.body },
+  step: { ...TYPE.bodyText, color: COLORS.body },
   input: {
-    ...TYPE.body,
+    ...TYPE.bodyText,
     color: COLORS.ink,
     backgroundColor: COLORS.surface,
     borderRadius: 12,

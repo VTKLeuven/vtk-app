@@ -1,11 +1,13 @@
 import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { X } from 'lucide-react-native';
+import { StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { baseUrl, defaultBaseUrl, setBaseUrl } from '../src/api/client';
 import { clearCache } from '../src/storage';
-import { PageHead } from '../src/components/PageHead';
+import { GlassButton } from '../src/components/glass/GlassButton';
+import { GlassScroll } from '../src/components/head';
 import { Button, Card } from '../src/components/ui';
 import { useApp } from '../src/state/app';
 import { COLORS, RADIUS, SPACING, TYPE } from '../src/theme/tokens';
@@ -52,9 +54,14 @@ export default function SettingsScreen() {
   };
 
   return (
-    <View style={styles.root}>
-      <PageHead title="Server" subtitle={t('Waar de app zijn gegevens haalt', 'Where the app gets its data')} />
-      <ScrollView contentContainerStyle={styles.content}>
+    <GlassScroll
+      title="Server"
+      subtitle={t('Waar de app zijn gegevens haalt', 'Where the app gets its data')}
+      back={false}
+      right={<GlassButton icon={X} accessibilityLabel={t('Sluiten', 'Close')} onPress={() => router.back()} />}
+      keyboardShouldPersistTaps="handled"
+      contentContainerStyle={styles.content}
+    >
         <Card>
           <Text style={styles.label}>{t('Adres', 'Address')}</Text>
           <TextInput
@@ -109,25 +116,21 @@ export default function SettingsScreen() {
         </Card>
 
         <Button label={t('Sluiten', 'Close')} variant="ghost" onPress={() => router.back()} />
-      </ScrollView>
-    </View>
+    </GlassScroll>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: COLORS.paper },
-  content: { padding: SPACING.lg, gap: SPACING.md },
-  label: { ...TYPE.cardTitle, color: COLORS.ink },
+  content: { paddingTop: SPACING.sm, gap: SPACING.md },
+  label: { ...TYPE.headline, color: COLORS.ink },
   buttonStack: { gap: SPACING.sm },
   input: {
-    ...TYPE.body,
+    ...TYPE.bodyText,
     color: COLORS.ink,
-    borderWidth: 1,
-    borderColor: COLORS.line2,
-    borderRadius: RADIUS.sm,
+    borderRadius: RADIUS.cell,
     paddingHorizontal: SPACING.md,
     paddingVertical: SPACING.md,
-    backgroundColor: COLORS.surface,
+    backgroundColor: COLORS.wash,
   },
-  hint: { ...TYPE.small, color: COLORS.muted },
+  hint: { ...TYPE.footnote, color: COLORS.muted },
 });

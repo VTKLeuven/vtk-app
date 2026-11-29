@@ -7,7 +7,7 @@ import { useResource, type Resource } from '../../api/useResource';
 import { addDays, shortDay, toneOf, TYPE_LABELS } from '../../planning/grid';
 import { nowInLeuven } from '../../planning/now';
 import { COLORS, FONTS, PLANNING, RADIUS, SPACING, TYPE } from '../../theme/tokens';
-import { CARD_SHADOW, HomeSection } from '../HomeSection';
+import { HomeSection } from '../HomeSection';
 import { t } from '../../i18n';
 
 /** Hoeveel lessen Home vooruit kijkt. */
@@ -61,9 +61,9 @@ export function useUpcomingLessons(locale: AppLocale, enabled: boolean): Upcomin
 
 
 /**
- * De lessen uit `useUpcomingLessons` op Home: één witte kaart met per les het uur,
+ * De lessen uit `useUpcomingLessons` op Home: één witte cel met per les het uur,
  * een streepje in de kleur van de soort (dezelfde als in de planning en bij
- * Burgieclan), het vak, en "Nu" voor wat bezig is. Een tik opent de planning onder
+ * Burgieclan), het vak, en "Nu" in navy voor wat bezig is (tot Glas in het geel). Een tik opent de planning onder
  * Kalender, waar je afvinkt of verbergt; hier wordt enkel gelezen.
  */
 export function UpcomingLessonsList({
@@ -136,19 +136,16 @@ function Lesson({
         session.course,
         type,
         session.location,
-        session.mandatory ? 'verplicht' : null,
-        session.done ? 'afgevinkt' : null,
+        session.mandatory ? t('verplicht', 'mandatory') : null,
+        session.done ? t('afgevinkt', 'checked off') : null,
       ]
         .filter(Boolean)
         .join(', ')}
       onPress={onPress}
-      style={({ pressed }) => [
-        styles.row,
-        !last && styles.divider,
-        session.done && styles.over,
-        pressed && styles.pressed,
-      ]}
+      style={({ pressed }) => [styles.row, session.done && styles.over, pressed && styles.pressed]}
     >
+      {/* De haarlijn begint bij het uur, zoals in elke gegroepeerde lijst. */}
+      {!last ? <View style={styles.divider} /> : null}
       <View style={styles.time}>
         <Text style={styles.start}>{session.start}</Text>
         {session.end ? <Text style={styles.end}>{session.end}</Text> : null}
@@ -175,26 +172,33 @@ function Lesson({
 }
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: COLORS.surface, borderRadius: 20, ...CARD_SHADOW },
+  card: { backgroundColor: COLORS.surface, borderRadius: RADIUS.cell, overflow: 'hidden' },
   row: {
     flexDirection: 'row',
     alignItems: 'stretch',
     gap: SPACING.md,
-    paddingVertical: 14,
+    paddingVertical: SPACING.md,
     paddingHorizontal: SPACING.lg,
   },
-  divider: { borderBottomWidth: 1, borderBottomColor: COLORS.line },
+  divider: {
+    position: 'absolute',
+    bottom: 0,
+    right: 0,
+    left: SPACING.lg,
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: COLORS.line2,
+  },
   over: { opacity: 0.5 },
-  pressed: { backgroundColor: COLORS.paper2 },
-  time: { width: 44, paddingTop: 1 },
-  start: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.ink, fontVariant: ['tabular-nums'] },
-  end: { ...TYPE.small, fontSize: 13, color: COLORS.muted, fontVariant: ['tabular-nums'] },
+  pressed: { backgroundColor: COLORS.wash },
+  time: { width: 48, paddingTop: 1 },
+  start: { ...TYPE.subhead, fontFamily: FONTS.semibold, color: COLORS.ink, fontVariant: ['tabular-nums'] },
+  end: { ...TYPE.footnote, color: COLORS.muted, fontVariant: ['tabular-nums'] },
   rail: { width: 4, borderRadius: 2 },
   text: { flex: 1, gap: 4 },
-  title: { ...TYPE.cardTitle, fontSize: 15, lineHeight: 20, color: COLORS.ink },
+  title: { ...TYPE.headline, color: COLORS.ink },
   struck: { textDecorationLine: 'line-through' },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
-  now: { paddingHorizontal: 7, paddingVertical: 2, borderRadius: RADIUS.pill, backgroundColor: COLORS.band },
-  nowText: { fontFamily: FONTS.bold, fontSize: 11, color: COLORS.yellow },
-  detail: { ...TYPE.small, flexShrink: 1, color: COLORS.muted },
+  now: { paddingHorizontal: 7, paddingVertical: 2, borderRadius: RADIUS.pill, backgroundColor: COLORS.selected },
+  nowText: { ...TYPE.caption2, fontFamily: FONTS.bold, color: COLORS.onSelected },
+  detail: { ...TYPE.footnote, flexShrink: 1, color: COLORS.muted },
 });

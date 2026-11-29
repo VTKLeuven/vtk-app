@@ -1,23 +1,24 @@
 import { useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
-import { useWindowDimensions, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 
-import { HeadScroll } from '../../components/HeadScroll';
-import { PageHead } from '../../components/PageHead';
-import { Empty } from '../../components/ui';
+import { GlassScroll } from '../../components/head';
+import { Empty, SectionHeading } from '../../components/ui';
 import { songById, type SongBlock, type SongLine } from '../../liederboek';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../../theme/tokens';
 import { t } from '../../i18n';
+import { WEBVIEW_DECELERATION } from '../../webView';
 
 /**
  * Eén lied uit het liederboek: de paginanummers, wie het schreef, de tekst per
  * strofe en, als er een is, de video onderaan.
  *
- * Een refrein staat
- * ingesprongen achter de gele lijn, een herhaling in het geel gemarkeerd met
- * het aantal keer erachter ("(bis)", "(ter)"), een vervangregel of tussenzin
- * schuin.
+ * Een refrein staat ingesprongen achter een grijze lijn, een herhaling op een
+ * navy waas met het aantal keer erachter ("(bis)", "(ter)"), een vervangregel of
+ * tussenzin schuin. Tot Glas (eind november 2026) waren de lijn en de herhaling
+ * geel. De tekst staat op een tablet in de leesbreedte: een strofe over de hele
+ * breedte van een iPad zing je niet mee.
  */
 export default function LiedScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -25,10 +26,13 @@ export default function LiedScreen() {
 
   if (!song) {
     return (
-      <View style={styles.root}>
-        <PageHead title={t('Liederboek', 'Songbook')} />
-        <Empty title={t('Lied niet gevonden', 'Song not found')} hint={t('Dit lied staat niet (meer) in het liederboek.', 'This song is not (or no longer) in the songbook.')} />
-      </View>
+      <GlassScroll title={t('Liederboek', 'Songbook')}>
+        <Empty
+          flush
+          title={t('Lied niet gevonden', 'Song not found')}
+          hint={t('Dit lied staat niet (meer) in het liederboek.', 'This song is not (or no longer) in the songbook.')}
+        />
+      </GlassScroll>
     );
   }
 
@@ -39,7 +43,7 @@ export default function LiedScreen() {
   const credits = Object.entries(song.cr ?? {});
 
   return (
-    <HeadScroll head={<PageHead title={song.t} />} style={styles.root} contentContainerStyle={styles.content}>
+    <GlassScroll title={song.t} contentContainerStyle={styles.content}>
       {pages.length > 0 || credits.length > 0 ? (
         <View style={styles.meta}>
           {pages.length > 0 ? (
@@ -81,8 +85,7 @@ export default function LiedScreen() {
       {song.src ? <Text style={styles.source}>{song.src}</Text> : null}
 
       {song.yt ? <Video id={song.yt} title={song.t} /> : null}
-
-    </HeadScroll>
+    </GlassScroll>
   );
 }
 
@@ -127,15 +130,16 @@ function Line({ line, chorus }: { line: SongLine; chorus: boolean }) {
  * De video bij het lied, ingebed. YouTube weigert een inbedding zonder
  * herkomst, dus de pagina krijgt vtk.be als basis; lukt het toch niet, dan opent
  * de link eronder YouTube zelf.
+ *
+ * Het kader volgt de breedte van de tekst in 16:9, en niet die van het scherm:
+ * op een tablet staat de tekst in een smallere leeskolom.
  */
 function Video({ id, title }: { id: string; title: string }) {
-  const { width } = useWindowDimensions();
-  const height = Math.round(((width - SPACING.lg * 2) * 9) / 16);
-  const page = `<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><style>html,body{margin:0;background:#0E1A36;height:100%}iframe{border:0;width:100%;height:100%}</style></head><body><iframe src="https://www.youtube-nocookie.com/embed/${id}?playsinline=1&rel=0" title="${title.replace(/"/g, '&quot;')}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></body></html>`;
+  const page = `<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><style>html,body{margin:0;background:${COLORS.band};height:100%}iframe{border:0;width:100%;height:100%}</style></head><body><iframe src="https://www.youtube-nocookie.com/embed/${id}?playsinline=1&rel=0" title="${title.replace(/"/g, '&quot;')}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></body></html>`;
   return (
     <View style={styles.video}>
-      <Text style={styles.videoTitle}>Video</Text>
-      <View style={[styles.player, { height }]}>
+      <SectionHeading flush>Video</SectionHeading>
+      <View style={styles.player}>
         <WebView
           source={{ html: page, baseUrl: 'https://vtk.be' }}
           originWhitelist={['*']}
@@ -143,7 +147,7 @@ function Video({ id, title }: { id: string; title: string }) {
           allowsFullscreenVideo
           mediaPlaybackRequiresUserAction
           scrollEnabled={false}
-          decelerationRate="normal"
+          decelerationRate={WEBVIEW_DECELERATION}
           style={styles.web}
         />
       </View>
@@ -159,13 +163,13 @@ function Video({ id, title }: { id: string; title: string }) {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: COLORS.paper },
-  content: { padding: SPACING.lg, paddingBottom: SPACING.xxl * 2, gap: SPACING.xl },
+  content: { paddingTop: SPACING.sm, gap: SPACING.xl },
   flex: { flex: 1 },
-  hint: { ...TYPE.body, color: COLORS.muted },
+  hint: { ...TYPE.bodyText, color: COLORS.muted },
 
   meta: { gap: SPACING.sm },
   pages: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm, marginBottom: SPACING.xs },
+  // Een paginanummer op een navy waas, zoals in de lijst van het liederboek.
   page: {
     flexDirection: 'row',
     alignItems: 'baseline',
@@ -173,31 +177,52 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: RADIUS.pill,
-    backgroundColor: COLORS.surface,
+    backgroundColor: COLORS.wash,
   },
-  pageNumber: { fontFamily: FONTS.bold, fontSize: 17, color: COLORS.strong, fontVariant: ['tabular-nums'] },
-  pageBook: { ...TYPE.small, fontFamily: FONTS.semibold, color: COLORS.muted },
-  credit: { ...TYPE.small, color: COLORS.body },
+  pageNumber: { ...TYPE.headline, fontFamily: FONTS.bold, color: COLORS.strong, fontVariant: ['tabular-nums'] },
+  pageBook: { ...TYPE.footnote, fontFamily: FONTS.semibold, color: COLORS.muted },
+  credit: { ...TYPE.footnote, color: COLORS.body },
   creditLabel: { fontFamily: FONTS.semibold, color: COLORS.muted },
 
   text: { gap: SPACING.lg },
   stanza: { flexDirection: 'row', gap: SPACING.sm },
-  number: { width: 24, fontFamily: FONTS.bold, fontSize: 15, lineHeight: 25, color: COLORS.muted, fontVariant: ['tabular-nums'] },
+  number: {
+    ...TYPE.subhead,
+    width: 24,
+    fontFamily: FONTS.bold,
+    lineHeight: 25,
+    color: COLORS.muted,
+    fontVariant: ['tabular-nums'],
+  },
   numberEmpty: { width: 0 },
   block: { gap: 0 },
-  // Het refrein: ingesprongen achter de gele lijn, zoals de gele lijnen elders in de app.
-  chorus: { marginTop: SPACING.sm, paddingLeft: SPACING.md, borderLeftWidth: 3, borderLeftColor: COLORS.yellow },
-  line: { fontFamily: FONTS.regular, fontSize: 17, lineHeight: 25, color: COLORS.ink },
+  // Het refrein: ingesprongen achter een grijze lijn (tot Glas een gele).
+  chorus: { marginTop: SPACING.sm, paddingLeft: SPACING.md, borderLeftWidth: 3, borderLeftColor: COLORS.line2 },
+  // Een regel meer lucht dan lopende tekst: je zingt mee met de telefoon in de hand.
+  line: { ...TYPE.bodyText, lineHeight: 25, color: COLORS.ink },
   lineChorus: { fontFamily: FONTS.medium },
-  repeat: { backgroundColor: COLORS.lowBg },
-  repeatNumber: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.muted },
+  repeat: { backgroundColor: COLORS.wash },
+  // Binnen een regel enkel letter en grootte, geen eigen regelhoogte: die hoort bij de regel.
+  repeatNumber: { fontFamily: FONTS.semibold, fontSize: TYPE.subhead.fontSize, color: COLORS.muted },
   substitute: { fontStyle: 'italic', color: COLORS.body },
   inline: { fontStyle: 'italic', color: COLORS.muted },
 
-  source: { ...TYPE.small, fontSize: 12, color: COLORS.muted },
+  source: { ...TYPE.caption, color: COLORS.muted },
   video: { gap: SPACING.sm },
-  videoTitle: { fontFamily: FONTS.bold, fontSize: 20, letterSpacing: -0.4, color: COLORS.strong },
-  player: { borderRadius: 16, overflow: 'hidden', backgroundColor: COLORS.band },
+  player: {
+    width: '100%',
+    aspectRatio: 16 / 9,
+    borderRadius: RADIUS.md,
+    overflow: 'hidden',
+    backgroundColor: COLORS.band,
+  },
   web: { flex: 1, backgroundColor: COLORS.band },
-  videoLink: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.strong, textDecorationLine: 'underline' },
+  videoLink: {
+    ...TYPE.subhead,
+    alignSelf: 'flex-start',
+    fontFamily: FONTS.semibold,
+    color: COLORS.strong,
+    textDecorationLine: 'underline',
+    paddingVertical: SPACING.xs,
+  },
 });
