@@ -211,10 +211,10 @@ function Details({ library }: { library: AppLibrary }) {
   if (weeks.length === 0) {
     return (
       <View style={styles.details}>
-        <ZonePicker library={library} />
         <Text style={styles.status}>
           {t('De uren van de komende dagen zijn niet bekend.', 'The hours of the coming days are not known.')}
         </Text>
+        <ZonePicker library={library} />
       </View>
     );
   }
@@ -234,7 +234,6 @@ function Details({ library }: { library: AppLibrary }) {
 
   return (
     <View style={styles.details}>
-      <ZonePicker library={library} />
       <View style={styles.weekBar}>
         <Pressable
           accessibilityRole="button"
@@ -305,6 +304,7 @@ function Details({ library }: { library: AppLibrary }) {
           ))}
         </View>
       ) : null}
+      <ZonePicker library={library} />
     </View>
   );
 }
@@ -376,7 +376,7 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: COLORS.line,
   },
-  zones: { gap: SPACING.sm, paddingBottom: SPACING.xs },
+  zones: { gap: SPACING.sm, paddingTop: SPACING.sm },
   zonesLabel: { ...TYPE.kicker, color: COLORS.muted, textTransform: 'uppercase' },
   zoneChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   zoneChip: {

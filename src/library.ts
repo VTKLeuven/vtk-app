@@ -167,6 +167,13 @@ export function kurtLinkFor(library: string, kurtUrl?: string): string {
   return location ? `${KURT_URL}locations/${location}` : KURT_URL;
 }
 
+/** KURT voor een bib en eventueel een zaal, zonder naar je favorieten te kijken. */
+export function kurtPlaceUrl(library: string, zone: number | null): string {
+  if (zone !== null) return `${KURT_URL}zone/${zone}`;
+  const location = KURT_LOCATIONS[library];
+  return location ? `${KURT_URL}locations/${location}` : KURT_URL;
+}
+
 /** Luistert naar een andere favoriete bib of zaal, buiten React (de meldingen). */
 export function onLibraryPrefsChange(listener: () => void): () => void {
   listeners.add(listener);

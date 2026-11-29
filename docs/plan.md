@@ -1069,3 +1069,9 @@ Na een canvas met vier opties voor elk scherm:
   las het als een mededeling, terwijl het naar de broodjes leidt. De site zegt
   nu "Je broodje voor morgen" met wat en hoe laat, in plaats van "Je broodje is
   besteld".
+- **Bibmeldingen, laatste ronde**: de melding van 18:00 heeft een eigen
+  voorkeurslocatie (een bib en een zaal uit alle bibs, in een blad onder
+  Meldingen), los van de bib op Home. De schakelaars heten "Melding om
+  bibplaats te reserveren" en "Melding om in te checken", Bibliotheek staat boven
+  Categorieën volgen, en je zaal staat op het bibscherm onder de openingsuren.
+- **1.3.1** naar de stores (de "What's New" staat in `docs/store.md`).

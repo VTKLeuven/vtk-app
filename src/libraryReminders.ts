@@ -4,7 +4,7 @@ import { useSyncExternalStore } from 'react';
 
 import type { AppLibrary } from './api/contract';
 import { IS_EN, t } from './i18n';
-import { favoriteLibrary, favoriteZone, kurtLinkFor, KURT_URL, onLibraryPrefsChange } from './library';
+import { favoriteLibrary, favoriteZone, KURT_URL, kurtPlaceUrl, LIBRARY_ZONES, onLibraryPrefsChange } from './library';
 import { getPref, setPref } from './storage';
 
 /**
@@ -12,7 +12,8 @@ import { getPref, setPref } from './storage';
  *
  * - **Reserveren**: elke dag om 18:00. Dan zet KURT de plaatsen open voor over
  *   acht dagen (zondag 18:00 voor maandag van de week erna). Een tik opent KURT
- *   bij je favoriete bib, in je favoriete zaal als je er een koos.
+ *   op je voorkeurslocatie: een bib en een zaal die je hier apart kiest, of
+ *   anders je favoriete bib met haar zaal.
  * - **Inchecken**: 25 minuten na het uur waarop je reservatie meestal begint.
  *   Na 30 minuten zonder inchecken vervalt een reservatie in KURT.
  *
@@ -29,6 +30,7 @@ import { getPref, setPref } from './storage';
 const RESERVE_KEY = 'bib-melding-reserveren';
 const CHECKIN_KEY = 'bib-melding-inchecken';
 const HOUR_KEY = 'bib-inchecken-uur';
+const PLACE_KEY = 'bib-melding-plek';
 const ID_PREFIX = 'bib-';
 
 /** Om 18:00 komen de nieuwe plaatsen online. */
@@ -46,19 +48,39 @@ export const CHECKIN_MAX = 22 * 60;
 
 export type LibraryReminderKind = 'bib-reserveren' | 'bib-inchecken';
 
+/** Waar de melding van 18:00 KURT opent: een bib, en een zaal als die er een heeft. */
+export type ReminderPlace = { library: string; zone: number | null };
+
 export type LibraryReminderSettings = {
   reserve: boolean;
   checkIn: boolean;
   /** Minuten na middernacht. */
   checkInAt: number;
+  /**
+   * Je voorkeurslocatie voor de melding, los van de bib op Home. Zolang je er
+   * geen koos, is het je favoriete bib met haar zaal.
+   */
+  place: ReminderPlace;
 };
 
 const listeners = new Set<() => void>();
 let snapshot: LibraryReminderSettings = readSettings();
 
+function readPlace(): ReminderPlace {
+  const [library, zoneText] = (getPref(PLACE_KEY) ?? '').split(':');
+  if (library && library in LIBRARY_ZONES) {
+    const zone = Number(zoneText);
+    const known = LIBRARY_ZONES[library].some((item) => item.id === zone);
+    return { library, zone: known ? zone : null };
+  }
+  const favorite = favoriteLibrary();
+  return { library: favorite, zone: favoriteZone(favorite)?.id ?? null };
+}
+
 function readSettings(): LibraryReminderSettings {
   const hour = Number(getPref(HOUR_KEY));
   return {
+    place: readPlace(),
     reserve: getPref(RESERVE_KEY) === '1',
     checkIn: getPref(CHECKIN_KEY) === '1',
     checkInAt: Number.isFinite(hour) && hour >= CHECKIN_MIN && hour <= CHECKIN_MAX ? hour : DEFAULT_CHECKIN_HOUR,
@@ -80,6 +102,7 @@ export function updateLibraryReminders(next: Partial<LibraryReminderSettings>): 
   if (next.reserve !== undefined) setPref(RESERVE_KEY, next.reserve ? '1' : '0');
   if (next.checkIn !== undefined) setPref(CHECKIN_KEY, next.checkIn ? '1' : '0');
   if (next.checkInAt !== undefined) setPref(HOUR_KEY, String(next.checkInAt));
+  if (next.place) setPref(PLACE_KEY, next.place.zone === null ? next.place.library : `${next.place.library}:${next.place.zone}`);
   snapshot = readSettings();
   listeners.forEach((listener) => listener());
   void syncLibraryReminders();
@@ -119,7 +142,9 @@ let lastLibraries: AppLibrary[] | null = null;
  */
 export async function syncLibraryReminders(libraries?: AppLibrary[]): Promise<void> {
   if (libraries) lastLibraries = libraries;
-  const favoriteId = favoriteLibrary();
+  // Een andere favoriete bib kan de standaardplek wijzigen.
+  snapshot = readSettings();
+  const { place } = snapshot;
   try {
     const scheduled = await Notifications.getAllScheduledNotificationsAsync();
     await Promise.all(
@@ -132,9 +157,9 @@ export async function syncLibraryReminders(libraries?: AppLibrary[]): Promise<vo
     if (!settings.reserve && !settings.checkIn) return;
     if (!(await Notifications.getPermissionsAsync()).granted) return;
 
-    const library = lastLibraries?.find((item) => item.id === favoriteId) ?? null;
-    const name = library?.shortName ?? favoriteId.toUpperCase();
-    const zone = favoriteZone(favoriteId);
+    const library = lastLibraries?.find((item) => item.id === place.library) ?? null;
+    const name = library?.shortName ?? place.library.toUpperCase();
+    const zone = LIBRARY_ZONES[place.library]?.find((item) => item.id === place.zone) ?? null;
     const where = zone ? `${zone.name} (${name})` : name;
     const now = Date.now();
     const today = brusselsKey(new Date());
@@ -178,8 +203,12 @@ export async function syncLibraryReminders(libraries?: AppLibrary[]): Promise<vo
   }
 }
 
-// Een andere favoriete bib of zaal: de tekst van de melding wijzigt mee.
-onLibraryPrefsChange(() => void syncLibraryReminders());
+// Een andere favoriete bib of zaal: de standaardplek en de tekst wijzigen mee.
+onLibraryPrefsChange(() => {
+  snapshot = readSettings();
+  listeners.forEach((listener) => listener());
+  void syncLibraryReminders();
+});
 
 async function schedule(
   identifier: string,
@@ -200,7 +229,10 @@ async function schedule(
 
 /** Waar een tik op een bibmelding naartoe gaat, of `null` als het er geen is. */
 export function libraryReminderTarget(kind: unknown): string | null {
-  if (kind === 'bib-reserveren') return kurtLinkFor(favoriteLibrary());
+  if (kind === 'bib-reserveren') {
+    const { library, zone } = readPlace();
+    return kurtPlaceUrl(library, zone);
+  }
   // Inchecken gebeurt bij je reservaties in KURT, niet in een zaal.
   if (kind === 'bib-inchecken') return KURT_URL;
   return null;

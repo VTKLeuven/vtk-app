@@ -201,6 +201,9 @@ export default function MeldingenScreen() {
           })}
         </View>
 
+        <Text style={styles.sectionTitle}>{t('Bibliotheek', 'Library')}</Text>
+        <LibraryReminders />
+
         <Text style={styles.sectionTitle}>{t('Categorieën volgen', 'Follow categories')}</Text>
         <Text style={styles.hint}>
           {t('Krijg een bericht wanneer er een evenement bijkomt in een categorie die je volgt. Tik om aan of uit te zetten.', 'Get a notification when an event is added to a category you follow. Tap to turn it on or off.')}
@@ -230,8 +233,6 @@ export default function MeldingenScreen() {
           <Text style={styles.hint}>{t('Er staan nog geen categorieën klaar.', 'There are no categories yet.')}</Text>
         ) : null}
 
-        <Text style={styles.sectionTitle}>{t('Bibliotheek', 'Library')}</Text>
-        <LibraryReminders />
       </HeadScroll>
     </>
   );

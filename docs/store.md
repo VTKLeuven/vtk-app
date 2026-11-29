@@ -16,6 +16,23 @@ niet opnieuw moet beginnen. Pas het hier aan wanneer je het daar aanpast.
 
 **What's New in This Version** (per versie, verplicht vanaf de tweede):
 
+- **1.3.1** (29 november 2026):
+
+  ```
+  Hoe vol zit de bib? Onder "Voor jou" staat je favoriete bibliotheek met haar bezetting, en een tik opent ze in KURT. Bij Alle bibliotheken zie je de tien bibs van Leuven met hun openingsuren voor de komende twee weken, en kies je je zaal.
+
+  Twee nieuwe meldingen, allebei standaard uit: om 18:00 wanneer KURT de plaatsen van volgende week openzet, en een herinnering om in te checken voor je reservatie vervalt.
+
+  Nieuw thema: navy, naast geel en donker. Je kiest het bij de eerste start of onder Meer.
+
+  En verder: een melding wanneer de ticketverkoop start voor een evenement met een ster, mailadressen bij het praesidium en de POC's, werkgroepen om open te klappen, en Tickets scannen in de stijl van de app.
+  ```
+
+  Voor Google (421):
+
+  ```
+  Hoe vol zit de bib? Onder "Voor jou" staat je favoriete bibliotheek met haar bezetting, en een tik opent ze in KURT. Nieuwe meldingen (standaard uit): om 18:00 wanneer KURT de plaatsen van volgende week openzet, en om in te checken voor je reservatie vervalt. Nieuw thema: navy, naast geel en donker. Verder een melding bij de start van de ticketverkoop, mailadressen bij het praesidium en werkgroepen om open te klappen.
+  ```
 - **1.3.0** (de wijzigingen van 27 november 2026):
 
   ```
