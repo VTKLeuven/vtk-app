@@ -107,7 +107,9 @@ function Row({
   onPhoto: (photo: ViewerPhoto) => void;
 }) {
   const status = almaStatusLine(restaurant);
-  const highlights = almaHighlights(restaurant);
+  // Vandaag dicht: het gerecht van de eerstvolgende dag, zoals de foto. De
+  // statusregel ernaast zegt al wanneer ze opent ("Opent morgen 10:00").
+  const highlights = almaHighlights(restaurant) ?? (later ? almaHighlights(later) : null);
   const dishes = highlights?.dishes.map((dish) => dish.name).join(' · ') ?? null;
   const line = highlights?.kind === 'soep' ? `Soep: ${dishes}` : dishes;
   const photoDish = photoOf(restaurant) ?? (later ? photoOf(later) : null);
