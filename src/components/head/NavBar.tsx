@@ -31,6 +31,8 @@ type BarProps = {
   right?: React.ReactNode;
   /** Een rij onder de knoppen in een vaste balk, zoals een zoekveld. */
   accessory?: React.ReactNode;
+  /** Een grijze regel onder de titel van een vaste balk, zoals de dagen van de week. */
+  subtitle?: string | null;
 };
 
 /**
@@ -120,7 +122,7 @@ function FloatingBar({
   );
 }
 
-function StaticBar({ title, back = true, left, right, accessory }: BarProps) {
+function StaticBar({ title, subtitle, back = true, left, right, accessory }: BarProps) {
   const insets = useSafeAreaInsets();
   useBarStatusStyle('dark');
   return (
@@ -131,9 +133,16 @@ function StaticBar({ title, back = true, left, right, accessory }: BarProps) {
         right={right}
         title={
           title ? (
-            <Text accessibilityRole="header" numberOfLines={1} maxFontSizeMultiplier={1.4} style={styles.title}>
-              {title}
-            </Text>
+            <View style={styles.titleBlock}>
+              <Text accessibilityRole="header" numberOfLines={1} maxFontSizeMultiplier={1.4} style={styles.title}>
+                {title}
+              </Text>
+              {subtitle ? (
+                <Text numberOfLines={1} maxFontSizeMultiplier={1.4} style={styles.subtitle}>
+                  {subtitle}
+                </Text>
+              ) : null}
+            </View>
           ) : null
         }
       />
@@ -199,5 +208,7 @@ const styles = StyleSheet.create({
   sideRight: { justifyContent: 'flex-end' },
   center: { flex: 1, alignItems: 'center' },
   title: { ...TYPE.headline, color: COLORS.ink, textAlign: 'center' },
+  titleBlock: { alignItems: 'center', maxWidth: '100%' },
+  subtitle: { ...TYPE.footnote, color: COLORS.muted, textAlign: 'center' },
   accessory: { paddingHorizontal: SPACING.lg, paddingBottom: SPACING.md },
 });

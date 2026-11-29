@@ -1,5 +1,7 @@
 const expo = require('eslint-config-expo/flat');
 
+const glas = require('./scripts/eslint-glas.cjs');
+
 /**
  * De React Compiler-regels, en waarom ze hier niet allemaal aan staan.
  *
@@ -26,5 +28,12 @@ module.exports = [
       'react-hooks/refs': 'warn',
       'react-hooks/purity': 'warn',
     },
+  },
+  // De regels van Glas: geel, kleine tekst, de oude koppen, em-dashes (regel 8 in
+  // AGENTS.md; zie scripts/glas-regels.cjs).
+  {
+    files: ['src/**/*.{ts,tsx}', 'app/**/*.{ts,tsx}', 'scripts/**/*.{js,mjs,cjs}'],
+    plugins: { glas },
+    rules: { 'glas/regels': 'error' },
   },
 ];

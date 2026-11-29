@@ -16,8 +16,8 @@ import { t } from '../i18n';
  * is dat geen versiering: zonder die knop moet je een zoekterm letter per letter
  * terugwissen voor je de volledige lijst terugziet.
  *
- * In de kop (onder de grote titel) geef je `style={{ margin: 0 }}` mee: daar
- * zet de kop de marge al.
+ * Het veld zet zelf geen marge: onder de grote titel of in de inhoud zet de kop
+ * of het scherm die al.
  */
 export function SearchField({
   value,
@@ -37,7 +37,7 @@ export function SearchField({
   style?: StyleProp<ViewStyle>;
 }) {
   return (
-    <View style={[styles.bar, styles.margin, style]}>
+    <View style={[styles.bar, style]}>
       <Search color={COLORS.muted} size={18} />
       <TextInput
         value={value}
@@ -103,7 +103,6 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.wash,
     borderRadius: RADIUS.pill,
   },
-  margin: { margin: SPACING.lg, marginBottom: 0 },
   pressed: { opacity: 0.7 },
   input: { ...TYPE.bodyText, color: COLORS.ink, flex: 1, paddingVertical: SPACING.sm },
   placeholder: { ...TYPE.bodyText, color: COLORS.muted, flex: 1 },

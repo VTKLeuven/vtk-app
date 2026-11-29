@@ -2,6 +2,7 @@ import type { LucideIcon } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { COLORS, FONTS, RADIUS } from '../../theme/tokens';
+import { t } from '../../i18n';
 import { GlassSurface } from './GlassSurface';
 
 /**
@@ -25,6 +26,7 @@ export function GlassButton({
   label,
   children,
   capsule = false,
+  link = false,
   badge,
   selected,
   disabled = false,
@@ -41,6 +43,8 @@ export function GlassButton({
   children?: React.ReactNode;
   /** Een capsule ook zonder `label`, voor eigen inhoud die breder is (de muntjes van de bonnetjes). */
   capsule?: boolean;
+  /** Verlaat de app (een andere site): een screenreader noemt het een link en zegt waar het heen gaat. */
+  link?: boolean;
   /** Een aantal (of enkel een stip) rechtsboven, buiten het glas. */
   badge?: number | true;
   /** Voor een knop die aan of uit staat, zoals een ster: het icoon wordt gevuld. */
@@ -49,9 +53,9 @@ export function GlassButton({
 }) {
   return (
     <Pressable
-      accessibilityRole="button"
+      accessibilityRole={link ? 'link' : 'button'}
       accessibilityLabel={accessibilityLabel}
-      accessibilityHint={accessibilityHint}
+      accessibilityHint={accessibilityHint ?? (link ? t('Opent een browser', 'Opens a browser') : undefined)}
       accessibilityState={{ disabled, selected }}
       disabled={disabled}
       onPress={onPress}

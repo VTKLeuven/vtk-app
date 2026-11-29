@@ -4,16 +4,6 @@ import { useLayout } from '../theme/layout';
 import { COLORS, FONTS, SPACING, TYPE } from '../theme/tokens';
 
 /**
- * Was de zachte schaduw onder elke witte kaart. **In Glas (eind november 2026)
- * heeft de inhoud geen schaduw meer**: een witte cel op papier is genoeg, en
- * diepte komt enkel van het glas dat erboven zweeft. Dit blijft even leeg staan
- * tot elk scherm het niet meer gebruikt.
- *
- * @deprecated Gebruik geen schaduw in de inhoud.
- */
-export const CARD_SHADOW = {} as const;
-
-/**
  * Een deel van Home met zijn kop: een korte titel ("Voor jou", "Ook binnenkort")
  * en eventueel een link rechts. Zoals de delen van de App Store: een titel in
  * het vet, geen kapitalen, want Home is een overzicht en geen instellingenlijst.

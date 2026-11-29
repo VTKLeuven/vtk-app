@@ -98,11 +98,9 @@ export default function WegwijzerScreen() {
     <View style={styles.root}>
       <NavBar
         title={t('Wegwijzer', 'Floor plan')}
+        subtitle={t('Het grondplan van de VTK Jobfair', 'The floor plan of the VTK Jobfair')}
         accessory={
           <View style={styles.accessory}>
-            <Text style={styles.subtitle} numberOfLines={1} maxFontSizeMultiplier={1.4}>
-              {t('Het grondplan van de VTK Jobfair', 'The floor plan of the VTK Jobfair')}
-            </Text>
             {data ? (
               <SearchField
                 value={query}
@@ -325,7 +323,6 @@ const styles = StyleSheet.create({
   // De balk: de ondertitel tegen de titel aan (de rij van de balk laat onder de
   // titel lucht, die hier terug wegvalt), dan het zoekveld en de richtingen.
   accessory: { gap: SPACING.md },
-  subtitle: { ...TYPE.footnote, color: COLORS.muted, textAlign: 'center', marginTop: -SPACING.sm },
   searchField: { margin: 0 },
   // De chips lopen tot tegen de rand van het scherm, voorbij de marge van de balk.
   filters: { flexGrow: 0, marginHorizontal: -SPACING.lg },

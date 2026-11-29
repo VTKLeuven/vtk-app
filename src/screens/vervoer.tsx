@@ -235,16 +235,14 @@ export default function VervoerScreen() {
         current ? (
           <GlassButton
             icon={ArrowUpRight}
-            accessibilityLabel={t('Een rit aanvragen, opent logistiek.vtk.be', 'Request a ride, opens logistiek.vtk.be')}
+            link
+            accessibilityLabel={t('Een rit aanvragen', 'Request a ride')}
+            accessibilityHint={t('Opent logistiek.vtk.be', 'Opens logistiek.vtk.be')}
             onPress={() => void WebBrowser.openBrowserAsync(current.logistiekUrl)}
           />
         ) : undefined
       }
-      accessory={
-        <Text style={styles.week} numberOfLines={1} maxFontSizeMultiplier={1.4}>
-          {shownWeek ? weekLabel(shownWeek.weekStart, locale) : t('De ritten van Logistiek', 'The rides of Logistics')}
-        </Text>
-      }
+      subtitle={shownWeek ? weekLabel(shownWeek.weekStart, locale) : t('De ritten van Logistiek', 'The rides of Logistics')}
     />
   );
 
@@ -824,12 +822,9 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: COLORS.paper },
   flex: { flex: 1 },
   pressed: { opacity: 0.6 },
-  hint: { ...TYPE.small, fontSize: 11.5, color: COLORS.muted },
+  hint: { ...TYPE.footnote, color: COLORS.muted },
   stale: { paddingHorizontal: SPACING.md, paddingTop: SPACING.sm },
 
-  // De dagen van de week, als ondertitel tegen de titel van de balk aan: de rij
-  // van de balk laat onder de titel lucht, die hier terug wegvalt.
-  week: { ...TYPE.footnote, color: COLORS.muted, textAlign: 'center', marginTop: -SPACING.sm },
   headRow: { flexDirection: 'row', backgroundColor: COLORS.surface, zIndex: 2 },
   headClip: { flex: 1, overflow: 'hidden' },
   zoom: { position: 'absolute', right: SPACING.sm, bottom: SPACING.sm, gap: SPACING.sm, zIndex: 4 },
@@ -960,7 +955,7 @@ const styles = StyleSheet.create({
     paddingBottom: SPACING.md,
   },
   sheetSwatch: { width: 14, height: 14, borderRadius: 4, marginTop: 6, borderWidth: 1, borderColor: TRANSPORT.border },
-  sheetTitle: { ...TYPE.heading, color: COLORS.ink },
+  sheetTitle: { ...TYPE.title3, color: COLORS.ink },
   sheetBody: { paddingHorizontal: SPACING.xl - 4, gap: SPACING.md, paddingBottom: SPACING.md },
   detail: { gap: 2 },
   detailLabel: {
@@ -970,6 +965,6 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
     color: COLORS.muted,
   },
-  detailValue: { ...TYPE.body, color: COLORS.ink },
+  detailValue: { ...TYPE.bodyText, color: COLORS.ink },
   noDriver: { color: COLORS.dangerInk },
 });

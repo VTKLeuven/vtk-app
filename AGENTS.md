@@ -47,7 +47,8 @@ Handleiding: `docs/ontwikkelen.md`.
 npm start          # expo start (dev build, niet Expo Go: react-native-webview)
 npm run check      # alles hieronder samen; draai dit voor je pusht
 npm run type-check # tsc --noEmit, moet 0 fouten geven
-npm run lint
+npm run lint       # eslint, ook de regels van Glas (glas/regels: geel, kleine tekst, oude koppen)
+node scripts/controleer-glas.mjs --lijst # dezelfde regels als rapport over de hele app
 npm run routes     # schrijft app/(tabs)/** en app/(oud)/** uit src/navigation.ts
 npm run routes:check # loopt dat gelijk, en bestaat elk adres waar de app naartoe duwt
 npm run contract:sync  # haalt src/api/contract.ts uit vtk-website-new
@@ -227,9 +228,13 @@ diezelfde vorm te hebben, met een terugval die werkt zonder.
    - **Op Android tekent een afgerond vlak dat pas later een achtergrond krijgt
      zijn hoeken vierkant.** Geef zo'n vlak (een pil die gekozen kan worden)
      altijd een achtergrond, desnoods `'transparent'`.
-   - `npm run glas:check` (`scripts/controleer-glas.mjs`, deel van `npm run
-     check`) faalt op geel buiten de toegelaten plekken, tekst onder 11 pt, de
-     oude koppen en em-dashes.
+   - **De ESLint-regel `glas/regels`** (`scripts/glas-regels.cjs`, in
+     `npm run lint` en dus in `npm run check`, de CI en je editor) faalt op geel
+     buiten de toegelaten plekken, tekst onder 11 pt, de oude koppen en
+     em-dashes; `node scripts/controleer-glas.mjs --lijst` telt ze over de hele
+     app. Bewust geen eigen script in `package.json`: `@expo/fingerprint` hasht
+     die scripts mee, en een nieuw script verandert de runtimeversie van de
+     productiebuilds.
    **Home** opent met de datum en "Dag <naam>" als grote titel, en de snelknop en
    je bonnetjes (de muntjes) als glazen knoppen in de balk. De volgorde daaronder
    ligt vast: de merkkaart met de evenementen van de gekozen dag als witte kaarten

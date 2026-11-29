@@ -276,16 +276,16 @@ export function Button({
   /**
    * - `primary`: navy met wit (in het donker wit met zwart).
    * - `prominent`: geel, **hoogstens één per scherm**: de hoofdactie (Betalen,
-   *   Bestellen, Beginnen, Toon aan de deur). `accent` is de oude naam.
+   *   Bestellen, Beginnen, Toon aan de deur).
    * - `ghost`: wit met een rand, voor een tweede keuze.
    */
-  variant?: 'primary' | 'prominent' | 'ghost' | 'accent';
+  variant?: 'primary' | 'prominent' | 'ghost';
   disabled?: boolean;
   busy?: boolean;
   onDark?: boolean;
 }) {
   const inactive = disabled || busy;
-  const accent = variant === 'accent' || variant === 'prominent';
+  const accent = variant === 'prominent';
   const primary = variant === 'primary' || accent;
 
   return (
@@ -525,8 +525,6 @@ export function LinkList({
   );
 }
 
-/** @deprecated De oude naam van `LinkList`. */
-export const MarginRegister = LinkList;
 
 /**
  * Een fout die blijft staan tot ze opgelost is, op de plek waar ze over gaat:

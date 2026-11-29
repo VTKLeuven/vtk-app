@@ -18,15 +18,14 @@ import { IS_DARK } from './mode';
  * kleur van de site (zodat er daar niets verandert), in het donker iets anders:
  * - `strong`: navy als tekst, rand of indicator op papier; in het donker bijna-wit.
  * - `onYellow`: tekst en iconen op een geel vlak; altijd navy, want geel blijft geel.
- * - `selected`, `onSelected`, `onSelectedAccent`: wat gekozen of primair is. In
- *   het licht navy met papier of geel erop, in het donker geel met zwart erop.
- * - `band`: een donker vlak dat donker blijft (een navy band, een ronde navy knop
- *   met een geel icoon); in het donker een tint boven zwart.
- * - `wash`: het navy waas achter een pil of een leeg vakje.
- * - `head`, `headTitle`: het gele vlak bovenaan elk scherm en de titel erop. In
- *   het donker valt het vlak weg en draagt de gele titel de kop.
- * - `raised`: wat boven een kaart of een waas uitsteekt (een witte ronde knop in
- *   de kop, het gekozen segment); in het licht wit, in het donker een tint lichter.
+ * - `selected`, `onSelected`: wat gekozen of primair is. In het licht navy met
+ *   papier erop, in het donker wit met zwart erop.
+ * - `band`: een donker vlak dat donker blijft (de navy kaart van de timer bij
+ *   samen blokken); in het donker een tint boven zwart.
+ * - `wash`: het navy waas achter een pil, een icoon of een leeg vakje.
+ * - `raised`: wat boven een kaart of een waas uitsteekt (een ronde glazen knop
+ *   zonder Liquid Glass, het gekozen segment); in het licht wit, in het donker
+ *   een tint lichter.
  * - `plate`: wit dat wit blijft, achter een QR-code en de logo's van de diensten;
  *   `onPlate` is de navy tekst erop (de datumpin), ook in het donker.
  *
@@ -88,13 +87,8 @@ const LIGHT = {
   onYellow: '#0E1A36',
   selected: '#0E1A36',
   onSelected: '#EFF2F8',
-  // Glas: wit op navy, niet langer geel op navy.
-  onSelectedAccent: '#EFF2F8',
   band: '#0E1A36',
   wash: 'rgba(14, 26, 54, 0.08)',
-  // Glas: elke kop staat op papier. Het geel zit enkel nog in de merkkaart.
-  head: '#EFF2F8',
-  headTitle: '#0E1A36',
   raised: '#FFFFFF',
   plate: '#FFFFFF',
   onPlate: '#0E1A36',
@@ -145,11 +139,8 @@ const DARK: typeof LIGHT = {
   // Glas: gekozen is wit met zwart, niet langer geel (enkel de dag op de merkkaart).
   selected: '#F5F5F7',
   onSelected: '#000000',
-  onSelectedAccent: '#000000',
   band: '#1C1C1F',
   wash: 'rgba(255, 255, 255, 0.10)',
-  head: '#000000',
-  headTitle: '#F5F5F7',
   raised: '#2C2C31',
   plate: '#FFFFFF',
   onPlate: '#0E1A36',
@@ -317,31 +308,21 @@ export const RADIUS = {
 
 /**
  * De lettertypes zoals ze bij `useFonts` geladen worden. Inter draagt alles;
- * Instrument Serif bestaat enkel als cursief accent in de kop van het
- * beginscherm. Gebruik het niet voor gewone interfacetekst.
  */
 export const FONTS = {
   regular: 'Inter_400Regular',
   medium: 'Inter_500Medium',
   semibold: 'Inter_600SemiBold',
   bold: 'Inter_700Bold',
-  serifItalic: 'InstrumentSerif_400Regular_Italic',
 } as const;
 
+/**
+ * De tekststijlen van Glas (eind november 2026): die van iOS (Large, de
+ * standaardgrootte), in Inter. Body is 17, en niets is kleiner dan 11 pt; enkel
+ * de agenda van Transport volgt logistiek.vtk.be met kleinere tekst. Een ander
+ * gewicht neem je met `{ ...TYPE.subhead, fontFamily: FONTS.semibold }`.
+ */
 export const TYPE = {
-  /** De titel in een donkere paginakop. */
-  pageTitle: { fontFamily: FONTS.semibold, fontSize: 32, lineHeight: 34, letterSpacing: -0.9 },
-  /** Een kop met de gele lijn eronder (`SectionHeading`), zoals een h2 op de site. */
-  heading: { fontFamily: FONTS.semibold, fontSize: 20, lineHeight: 24, letterSpacing: -0.4 },
-  sectionTitle: { fontFamily: FONTS.semibold, fontSize: 20, lineHeight: 26 },
-  cardTitle: { fontFamily: FONTS.semibold, fontSize: 16, lineHeight: 22 },
-  body: { fontFamily: FONTS.regular, fontSize: 15, lineHeight: 22 },
-  small: { fontFamily: FONTS.regular, fontSize: 13, lineHeight: 18 },
-  /** Bovenschriftje in kapitalen, zoals `.vtk-page-kicker`. */
-  kicker: { fontFamily: FONTS.semibold, fontSize: 11, letterSpacing: 1.2 },
-
-  // De tekststijlen van Glas: die van iOS (Large, de standaardgrootte), in Inter.
-  // Elk scherm gaat naar deze sleutels; de bovenstaande verdwijnen daarna.
   /** De titel van een tabscherm. */
   largeTitle: { fontFamily: FONTS.bold, fontSize: 34, lineHeight: 41, letterSpacing: -0.7 },
   /** De titel van een doorklikscherm. */
@@ -363,9 +344,8 @@ export const TYPE = {
 
 /**
  * De scanner aan de deur. Tot november 2026 had die een eigen donker palet (dat
- * van de webscanner); nu spreekt hij de taal van de rest van de app: de navy kop
- * met het patroon, papier eronder, witte panelen met haarlijnen, en navy voor wat
- * je aantikt. Enkel twee dingen zijn bewust anders: het camerabeeld (`videoWell`)
+ * van de webscanner); nu spreekt hij de taal van de rest van de app: een vaste
+ * balk op papier, witte panelen met haarlijnen, en navy voor wat je aantikt. Enkel twee dingen zijn bewust anders: het camerabeeld (`videoWell`)
  * is donker, en de volle feedback na een scan (`accepted`, ...) blijft een vlak
  * in de kleur van het oordeel met witte tekst (`onStatus`), want dat moet je van
  * drie meter zien.
@@ -461,8 +441,8 @@ export const CUDI_STATUS = IS_DARK ? CUDI_STATUS_DARK : CUDI_STATUS_LIGHT;
 
 /**
  * Het grondplan van de jobfair (Meer › Wegwijzer), overgenomen uit
- * vtk-floorplan-app maar in de kleuren van de app: navy standen, geel wat je
- * koos, grijs wat vrij is. `categories` kleurt de standen per masterrichting
+ * vtk-floorplan-app maar in de kleuren van de app: navy standen, wit met een
+ * navy rand wat je koos (sinds Glas niet meer geel), grijs wat vrij is. `categories` kleurt de standen per masterrichting
  * wanneer je erop filtert, zoals de floorplan-app dat deed.
  */
 export const FLOORPLAN = {
