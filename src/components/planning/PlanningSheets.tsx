@@ -162,7 +162,12 @@ export function DetailSheet({
   onOpenEvent: (id: string) => void;
 }) {
   const planning = handle.data;
-  const ref = planning ? resolve(planning, selection) : null;
+  // Het laatste wat open stond, blijft staan terwijl het blad wegschuift: zonder
+  // inhoud kromp het blad halverwege het sluiten en verschoot het.
+  const [shown, setShown] = useState<Selection>(selection);
+  if (selection && selection !== shown) setShown(selection);
+  const visible = selection !== null;
+  const ref = planning ? resolve(planning, selection ?? shown) : null;
   const busy = handle.busy;
 
   if (!planning || !ref) {
@@ -172,7 +177,7 @@ export function DetailSheet({
   if (ref.kind === 'vtk') {
     const { event, occurrence } = ref;
     return (
-      <Sheet visible title={event.title} onClose={onClose}>
+      <Sheet visible={visible} title={event.title} onClose={onClose}>
         <Text style={styles.kicker}>{t('VTK-evenement', 'VTK event')}</Text>
         <Fact label={t('Wanneer', 'When')} value={`${shortDay(occurrence.date)}${occurrence.allDay ? '' : `, ${range(occurrence.start, occurrence.end)}`}${occurrence.endDate !== occurrence.date ? t(` tot ${shortDay(occurrence.endDate)}`, ` to ${shortDay(occurrence.endDate)}`) : ''}`} />
         <Fact label="Moment" value={occurrence.label} />
@@ -204,7 +209,7 @@ export function DetailSheet({
   if (ref.kind === 'item') {
     const { item } = ref;
     return (
-      <Sheet visible title={item.title} onClose={onClose}>
+      <Sheet visible={visible} title={item.title} onClose={onClose}>
         <Text style={styles.kicker}>{item.kind === 'deadline' ? 'Deadline' : t('Verplichte sessie', 'Mandatory session')}</Text>
         <Fact label={t('Vak', 'Course')} value={item.subjectLabel} />
         <Fact
@@ -250,7 +255,14 @@ export function DetailSheet({
   if (ref.kind === 'personal') return <Sheet visible={false} title="" onClose={onClose}>{null}</Sheet>;
 
   return (
-    <SessionSheet key={ref.session.uid} handle={handle} session={ref.session} planning={planning} onClose={onClose} />
+    <SessionSheet
+      key={ref.session.uid}
+      visible={visible}
+      handle={handle}
+      session={ref.session}
+      planning={planning}
+      onClose={onClose}
+    />
   );
 }
 
@@ -263,11 +275,13 @@ export function DetailSheet({
  * hetzelfde als op Burgieclan.
  */
 function SessionSheet({
+  visible,
   handle,
   session,
   planning,
   onClose,
 }: {
+  visible: boolean;
   handle: PlanningHandle;
   session: AppPlanningSession;
   planning: AppPlanning;
@@ -298,7 +312,7 @@ function SessionSheet({
   };
 
   return (
-    <Sheet visible title={session.course} onClose={onClose}>
+    <Sheet visible={visible} title={session.course} onClose={onClose}>
       <Text style={styles.kicker}>
         {TYPE_LABELS[session.type] ?? TYPE_LABELS.other}
         {session.code ? `, ${session.code}` : ''}
