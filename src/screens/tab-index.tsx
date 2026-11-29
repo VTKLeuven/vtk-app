@@ -29,6 +29,7 @@ import { addDays } from '../planning/grid';
 import { askPushOnce } from '../push';
 import { useApp } from '../state/app';
 import { useTabRouter } from '../navigation';
+import { IS_DARK } from '../theme/mode';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../theme/tokens';
 import { t } from '../i18n';
 
@@ -139,7 +140,7 @@ export default function HomeScreen() {
         <RewardCoins
           display={formatVouchers(today.vouchers ?? 0, locale)}
           label={`${formatVouchers(today.vouchers ?? 0, locale)} bonnetjes`}
-          onDark
+          onDark={IS_DARK}
         />
       </Pressable>
     </View>
@@ -153,7 +154,7 @@ export default function HomeScreen() {
         refreshControl={
           <RefreshControl
             refreshing={resource.refreshing}
-            tintColor={COLORS.strong}
+            tintColor={COLORS.onHead}
             onRefresh={() => {
               void resource.refresh();
               void week.reload();
@@ -458,7 +459,7 @@ const styles = StyleSheet.create({
     paddingLeft: 16,
     paddingRight: 12,
     borderRadius: RADIUS.pill,
-    backgroundColor: COLORS.band,
+    backgroundColor: COLORS.headButton,
   },
   pressedHead: { opacity: 0.7 },
 

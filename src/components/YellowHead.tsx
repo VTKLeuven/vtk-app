@@ -5,13 +5,15 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { COLORS, FONTS, RADIUS, SPACING } from '../theme/tokens';
 import { t } from '../i18n';
+import { useStatusBar } from './PageHead';
 
 const SIDE = SPACING.xl - 4;
 
 /**
- * De kop van een tab in de stijl van Home (voorstel G.1, november 2026): een geel
- * vlak met de titel, rechts een ronde navy knop, en de tabbladen als pillen. Navy
- * met gele letters voor wat open staat, een navy waas voor de rest. Kalender en
+ * De kop van een tab in de stijl van Home (voorstel G.1, november 2026). Op main
+ * een geel vlak met navy knoppen; op deze branch (alt-navy) een navy vlak met de
+ * titel in papier, rechts een ronde gele knop, en de tabbladen als pillen: geel
+ * met navy letters voor wat open staat, een licht waas voor de rest. Kalender en
  * Studies openen ermee.
  *
  * **Een tabscherm heeft geen zichtbare titel** (voorstel A, eind november 2026):
@@ -55,6 +57,8 @@ export function YellowHead<T extends string>({
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const showBack = back && router.canGoBack();
+  // Op de navy kop hoort een lichte statusbalk.
+  useStatusBar('light');
   const pills = tabs?.options.map((option) => {
     const active = option.value === tabs?.value;
     return (
@@ -90,7 +94,7 @@ export function YellowHead<T extends string>({
           <View style={styles.inlineRow}>
             {showBack ? (
               <YellowHeadButton label={t('Terug', 'Back')} onPress={() => router.back()}>
-                <ChevronLeft color={COLORS.yellow} size={21} strokeWidth={2.4} />
+                <ChevronLeft color={COLORS.onHeadButton} size={21} strokeWidth={2.4} />
               </YellowHeadButton>
             ) : null}
             <View style={styles.inlineText}>
@@ -158,7 +162,7 @@ export function YellowHead<T extends string>({
   );
 }
 
-/** De ronde navy knop rechts in de gele kop, met het icoon in het geel. */
+/** De ronde knop rechts in de kop: geel, met het icoon in navy (`onHeadButton`). */
 export function YellowHeadButton({
   label,
   onPress,
@@ -268,14 +272,14 @@ const styles = StyleSheet.create({
   inlineText: { flex: 1, gap: 2 },
   titleInline: { fontSize: 26, lineHeight: 30, letterSpacing: -0.8 },
   titleInlineLong: { fontSize: 21, lineHeight: 25, letterSpacing: -0.5 },
-  subtitle: { fontFamily: FONTS.semibold, fontSize: 13, color: COLORS.strong },
+  subtitle: { fontFamily: FONTS.semibold, fontSize: 13, color: COLORS.onHeadMuted },
   bell: {
     width: 44,
     height: 44,
     borderRadius: RADIUS.pill,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: COLORS.band,
+    backgroundColor: COLORS.headButton,
   },
   pressed: { opacity: 0.7 },
   disabled: { opacity: 0.35 },
@@ -288,7 +292,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: SPACING.lg,
     borderRadius: RADIUS.pill,
-    backgroundColor: COLORS.wash,
+    backgroundColor: COLORS.headWash,
   },
   pillWithBadge: {
     flexDirection: 'row',
@@ -296,8 +300,8 @@ const styles = StyleSheet.create({
     gap: SPACING.sm,
     paddingRight: SPACING.sm,
   },
-  pillActive: { backgroundColor: COLORS.selected },
-  // Het bolletje draait de kleuren van de pil om: navy op het waas, geel op navy.
+  pillActive: { backgroundColor: COLORS.headSelected },
+  // Het bolletje draait de kleuren van de pil om: geel op het waas, navy op geel.
   badge: {
     minWidth: 22,
     height: 22,
@@ -305,18 +309,18 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.pill,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: COLORS.selected,
+    backgroundColor: COLORS.headSelected,
   },
-  badgeActive: { backgroundColor: COLORS.onSelectedAccent },
+  badgeActive: { backgroundColor: COLORS.onHeadSelected },
   badgeLabel: {
     fontFamily: FONTS.bold,
     fontSize: 12,
-    color: COLORS.onSelectedAccent,
+    color: COLORS.onHeadSelected,
     fontVariant: ['tabular-nums'],
   },
-  badgeLabelActive: { color: COLORS.selected },
-  pillLabel: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.strong },
-  pillLabelActive: { fontFamily: FONTS.bold, color: COLORS.onSelectedAccent },
+  badgeLabelActive: { color: COLORS.headSelected },
+  pillLabel: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.onHead },
+  pillLabelActive: { fontFamily: FONTS.bold, color: COLORS.onHeadSelected },
 
   segmented: {
     flexDirection: 'row',

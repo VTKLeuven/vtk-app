@@ -168,7 +168,7 @@ export default function AlmaScreen() {
       refreshControl={
         <RefreshControl
           refreshing={base.refreshing}
-          tintColor={COLORS.strong}
+          tintColor={COLORS.onHead}
           onRefresh={() => {
             void base.refresh();
             setRefreshNonce((n) => n + 1);
@@ -389,10 +389,10 @@ function DaySquares({
               pressed && styles.pressed,
             ]}
           >
-            <Text style={[styles.squareWeekday, active && styles.squareTextActive]}>
+            <Text style={[styles.squareWeekday, !open && styles.squareTextOff, active && styles.squareTextActive]}>
               {weekday.format(noon).replace('.', '')}
             </Text>
-            <Text style={[styles.squareDay, active && styles.squareTextActive]}>{dayOfMonth.format(noon)}</Text>
+            <Text style={[styles.squareDay, !open && styles.squareTextOff, active && styles.squareTextActive]}>{dayOfMonth.format(noon)}</Text>
           </Pressable>
         );
       })}
@@ -674,8 +674,8 @@ const styles = StyleSheet.create({
     gap: 1,
     backgroundColor: COLORS.surface,
   },
-  squareOff: { backgroundColor: COLORS.wash },
-  squareActive: { backgroundColor: COLORS.selected },
+  squareOff: { backgroundColor: COLORS.headWash },
+  squareActive: { backgroundColor: COLORS.headSelected },
   squareWeekday: {
     fontFamily: FONTS.semibold,
     fontSize: 10,
@@ -684,7 +684,9 @@ const styles = StyleSheet.create({
     color: COLORS.strong,
   },
   squareDay: { fontFamily: FONTS.bold, fontSize: 18, color: COLORS.strong, fontVariant: ['tabular-nums'] },
-  squareTextActive: { color: COLORS.onSelectedAccent },
+  // Een dag zonder menu staat als waas op de kop, met de tekst in de kleur van de kop.
+  squareTextOff: { color: COLORS.onHead },
+  squareTextActive: { color: COLORS.onHeadSelected },
   dayHeading: {
     fontFamily: FONTS.bold,
     fontSize: 22,

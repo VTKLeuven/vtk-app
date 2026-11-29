@@ -152,7 +152,7 @@ export function CudiView({ tabs, linked }: { tabs: StudiesTabs; linked: boolean 
       right={
         viewer ? (
           <YellowHeadButton label={t('Al je bestellingen', 'All your orders')} onPress={() => router.push('/cudi-bestellingen')}>
-            <ShoppingBag color={COLORS.yellow} size={19} />
+            <ShoppingBag color={COLORS.onHeadButton} size={19} />
           </YellowHeadButton>
         ) : undefined
       }
@@ -295,7 +295,7 @@ export function CudiView({ tabs, linked }: { tabs: StudiesTabs; linked: boolean 
         contentContainerStyle={styles.scroll}
         keyboardShouldPersistTaps="handled"
         refreshControl={
-          <RefreshControl
+          <RefreshControl tintColor={COLORS.onHead}
             refreshing={overview.refreshing}
             onRefresh={() => {
               void overview.refresh();

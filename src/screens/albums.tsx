@@ -123,7 +123,7 @@ export default function AlbumsScreen() {
         removeClippedSubviews
         keyboardDismissMode="on-drag"
         refreshControl={
-          <RefreshControl
+          <RefreshControl tintColor={COLORS.onHead}
             refreshing={resource.refreshing}
             onRefresh={() => void resource.refresh()}
           />

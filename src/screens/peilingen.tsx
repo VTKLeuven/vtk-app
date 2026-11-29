@@ -71,7 +71,7 @@ export default function PeilingenScreen() {
         keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
         refreshControl={
-          <RefreshControl
+          <RefreshControl tintColor={COLORS.onHead}
             refreshing={resource.refreshing}
             onRefresh={() => void resource.refresh()}
           />

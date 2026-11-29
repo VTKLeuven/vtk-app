@@ -109,7 +109,7 @@ export default function VakScreen() {
                 if (!starBusy) void toggleStar();
               }}
             >
-              <Star size={20} color={COLORS.yellow} fill={starred ? COLORS.yellow : 'transparent'} />
+              <Star size={20} color={COLORS.onHeadButton} fill={starred ? COLORS.onHeadButton : 'transparent'} />
             </YellowHeadButton>
           }
           tabs={
@@ -138,7 +138,7 @@ export default function VakScreen() {
         style={styles.root}
         contentContainerStyle={styles.content}
         refreshControl={
-          <RefreshControl refreshing={resource.refreshing} onRefresh={() => void resource.refresh()} />
+          <RefreshControl tintColor={COLORS.onHead} refreshing={resource.refreshing} onRefresh={() => void resource.refresh()} />
         }
       >
         {resource.stale ? <StaleNotice onRetry={() => void resource.refresh()} /> : null}

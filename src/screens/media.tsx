@@ -69,7 +69,7 @@ export default function MediaScreen() {
       <HeadScroll head={<PageHead title="Media" subtitle={t("'t Bakske en Ir.Reëel", "'t Bakske and Ir.Reëel")} />}
         style={styles.root}
         refreshControl={
-          <RefreshControl
+          <RefreshControl tintColor={COLORS.onHead}
             refreshing={resource.refreshing}
             onRefresh={() => void resource.refresh()}
           />

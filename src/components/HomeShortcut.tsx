@@ -110,7 +110,7 @@ export function HomeShortcut() {
         hitSlop={6}
         style={({ pressed }) => [styles.round, pressed && styles.pressed]}
       >
-        <Icon color={COLORS.yellow} size={19} />
+        <Icon color={COLORS.onHeadButton} size={19} />
         {seen ? null : (
           <View style={styles.badge} pointerEvents="none">
             <Pencil color={COLORS.strong} size={9} strokeWidth={3} />
@@ -153,7 +153,7 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.pill,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: COLORS.band,
+    backgroundColor: COLORS.headButton,
   },
   // Op de rand van de knop, met een rand in de kleur van de kop zodat het los staat.
   badge: {

@@ -222,7 +222,7 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
       style={styles.root}
       contentContainerStyle={styles.scroll}
       refreshControl={
-        <RefreshControl refreshing={resource.refreshing} tintColor={COLORS.strong} onRefresh={() => void resource.refresh()} />
+        <RefreshControl refreshing={resource.refreshing} tintColor={COLORS.onHead} onRefresh={() => void resource.refresh()} />
       }
     >
       <View style={styles.overscroll} />
@@ -235,7 +235,7 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
               label={t(`Instellingen van ${group.name}`, `Settings of ${group.name}`)}
               onPress={() => router.push(`/studiegroep/${group.id}`)}
             >
-              <Settings2 color={COLORS.yellow} size={19} />
+              <Settings2 color={COLORS.onHeadButton} size={19} />
             </YellowHeadButton>
           ) : undefined
         }

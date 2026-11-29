@@ -13,7 +13,6 @@ import { YellowHead } from '../components/YellowHead';
 import { formatDay, formatTime } from '../format';
 import { useTabRouter } from '../navigation';
 import { useApp } from '../state/app';
-import { IS_DARK } from '../theme/mode';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../theme/tokens';
 import { t } from '../i18n';
 
@@ -134,7 +133,7 @@ export default function PianoScreen() {
       style={styles.root}
       contentContainerStyle={styles.scroll}
       refreshControl={
-        <RefreshControl refreshing={resource.refreshing} tintColor={COLORS.strong} onRefresh={() => void resource.refresh()} />
+        <RefreshControl refreshing={resource.refreshing} tintColor={COLORS.onHead} onRefresh={() => void resource.refresh()} />
       }
     >
       <View style={styles.overscroll} />
@@ -259,7 +258,7 @@ function Quota({ piano }: { piano: AppPiano }) {
   );
 }
 
-/** De dagen als vierkantjes op het geel, zoals bij Alma; een stip waar je een uur hebt. */
+/** De dagen als vierkantjes op de kop, zoals bij Alma; een stip waar je een uur hebt. */
 function DaySquares({
   piano,
   selected,
@@ -291,10 +290,10 @@ function DaySquares({
             onPress={() => onSelect(day.date)}
             style={[styles.square, !open && !own && styles.squareOff, active && styles.squareActive]}
           >
-            <Text style={[styles.squareWeekday, active && styles.squareTextActive]}>
+            <Text style={[styles.squareWeekday, !open && !own && styles.squareTextOff, active && styles.squareTextActive]}>
               {weekday.format(noon).replace('.', '')}
             </Text>
-            <Text style={[styles.squareDay, active && styles.squareTextActive]}>{dayOfMonth.format(noon)}</Text>
+            <Text style={[styles.squareDay, !open && !own && styles.squareTextOff, active && styles.squareTextActive]}>{dayOfMonth.format(noon)}</Text>
             <View style={[styles.squareDot, own && (active ? styles.squareDotActive : styles.squareDotOwn)]} />
           </Pressable>
         );
@@ -431,9 +430,9 @@ const styles = StyleSheet.create({
 
   quota: { gap: SPACING.sm },
   pips: { flexDirection: 'row', gap: 6 },
-  pip: { flex: 1, maxWidth: 56, height: 8, borderRadius: 4, backgroundColor: IS_DARK ? 'rgba(255, 255, 255, 0.14)' : 'rgba(14, 26, 54, 0.12)' },
-  pipUsed: { backgroundColor: COLORS.strong },
-  quotaText: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.strong },
+  pip: { flex: 1, maxWidth: 56, height: 8, borderRadius: 4, backgroundColor: COLORS.headTrack },
+  pipUsed: { backgroundColor: COLORS.onHead },
+  quotaText: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.onHead },
 
   strip: { flexGrow: 0, flexShrink: 0, marginHorizontal: -SIDE },
   squares: { gap: 6, paddingHorizontal: SIDE },
@@ -447,8 +446,8 @@ const styles = StyleSheet.create({
     gap: 1,
     backgroundColor: COLORS.surface,
   },
-  squareOff: { backgroundColor: COLORS.wash },
-  squareActive: { backgroundColor: COLORS.selected },
+  squareOff: { backgroundColor: COLORS.headWash },
+  squareActive: { backgroundColor: COLORS.headSelected },
   squareWeekday: {
     fontFamily: FONTS.semibold,
     fontSize: 10,
@@ -457,10 +456,11 @@ const styles = StyleSheet.create({
     color: COLORS.strong,
   },
   squareDay: { fontFamily: FONTS.bold, fontSize: 18, color: COLORS.strong, fontVariant: ['tabular-nums'] },
-  squareTextActive: { color: COLORS.onSelectedAccent },
+  squareTextOff: { color: COLORS.onHead },
+  squareTextActive: { color: COLORS.onHeadSelected },
   squareDot: { position: 'absolute', bottom: 6, width: 5, height: 5, borderRadius: 3 },
   squareDotOwn: { backgroundColor: COLORS.strong },
-  squareDotActive: { backgroundColor: COLORS.onSelectedAccent },
+  squareDotActive: { backgroundColor: COLORS.onHeadSelected },
 
   section: { gap: SPACING.md },
   sectionTitle: { fontFamily: FONTS.bold, fontSize: 20, letterSpacing: -0.4, color: COLORS.strong, paddingHorizontal: 4 },

@@ -76,7 +76,7 @@ export default function DeurScreen() {
         style={styles.root}
         contentContainerStyle={styles.content}
         refreshControl={
-          <RefreshControl refreshing={events.refreshing} onRefresh={() => void events.refresh()} />
+          <RefreshControl tintColor={COLORS.onHead} refreshing={events.refreshing} onRefresh={() => void events.refresh()} />
         }
       >
         {events.loading ? (

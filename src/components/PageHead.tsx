@@ -37,6 +37,11 @@ export type HeadTab<T extends string> = {
  * rest). Een knop rechts (`HeadButton`) blijft een wit rondje. Zo kreeg elk
  * scherm de gele kop zonder dat elk scherm herschreven moest worden.
  *
+ * **Op deze branch (alt-navy) is dat vlak navy**, om naast de gele kop te
+ * testen: de titel in papier, een gele terugknop met een navy pijltje, en de
+ * pillen geel met navy voor wat open staat, een licht waas voor de rest. Wat wit
+ * was, bleef wit. De kleuren komen uit de rollen `head*` en `onHead*`.
+ *
  * **De terugknop hoort hier en nergens anders.** De schermen draaien met
  * `headerShown: false`, dus er is geen systeemkop die er een tekent. Zonder deze
  * knop kwam je op iOS nergens meer weg zodra je één keer doorklikte. Hij staat
@@ -91,7 +96,8 @@ export function PageHead<T extends string = string>({
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const showBack = back && router.canGoBack();
-  useStatusBar('dark');
+  // Op de navy kop hoort een lichte statusbalk.
+  useStatusBar('light');
 
   // De titel naast de terugknop (eind november 2026, zoals Beheer): wie terug kan,
   // krijgt geen aparte regel voor de knop meer. Een tabscherm zonder terugknop
@@ -109,7 +115,7 @@ export function PageHead<T extends string = string>({
               hitSlop={8}
               style={({ pressed }) => [styles.back, styles.backInline, pressed && styles.pressed]}
             >
-              <ChevronLeft color={COLORS.yellow} size={21} strokeWidth={2.4} />
+              <ChevronLeft color={COLORS.onHeadButton} size={21} strokeWidth={2.4} />
             </Pressable>
           ) : null}
           <View style={styles.inlineText}>
@@ -181,7 +187,7 @@ export function PageHead<T extends string = string>({
             pressed && styles.pressed,
           ]}
         >
-          <ChevronLeft color={COLORS.yellow} size={21} strokeWidth={2.4} />
+          <ChevronLeft color={COLORS.onHeadButton} size={21} strokeWidth={2.4} />
           {backLabel !== t('Terug', 'Back') ? <Text style={styles.backLabel}>{backLabel}</Text> : null}
         </Pressable>
       ) : compact ? null : (
@@ -306,20 +312,20 @@ export function PhotoHead({
             hitSlop={8}
             style={({ pressed }) => [photo.back, { top: insets.top + SPACING.sm }, pressed && styles.pressed]}
           >
-            <ChevronLeft color={COLORS.yellow} size={21} strokeWidth={2.4} />
+            <ChevronLeft color={COLORS.onHeadButton} size={21} strokeWidth={2.4} />
           </Pressable>
         ) : null}
       </View>
       <View style={photo.sheet}>
         {pin ? <View style={photo.pin}>{pin}</View> : null}
-        {kicker ? <Text style={[styles.kicker, pin ? photo.besidePin : null]}>{kicker}</Text> : null}
+        {kicker ? <Text style={[styles.kicker, photo.text, pin ? photo.besidePin : null]}>{kicker}</Text> : null}
         <Text
           accessibilityRole="header"
-          style={[styles.title, title.length > LONG_TITLE && styles.titleLong, !kicker && pin ? photo.besidePin : null]}
+          style={[styles.title, photo.title, title.length > LONG_TITLE && styles.titleLong, !kicker && pin ? photo.besidePin : null]}
         >
           {title}
         </Text>
-        {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
+        {subtitle ? <Text style={[styles.subtitle, photo.text]}>{subtitle}</Text> : null}
         {children}
       </View>
     </View>
@@ -417,10 +423,10 @@ const styles = StyleSheet.create({
     height: 44,
     marginBottom: SPACING.md,
     borderRadius: RADIUS.pill,
-    backgroundColor: COLORS.band,
+    backgroundColor: COLORS.headButton,
   },
   backWithLabel: { width: undefined, paddingLeft: 10, paddingRight: 16 },
-  backLabel: { fontFamily: FONTS.bold, fontSize: 14, color: COLORS.yellow },
+  backLabel: { fontFamily: FONTS.bold, fontSize: 14, color: COLORS.onHeadButton },
   noBack: { height: SPACING.lg },
   pressed: { opacity: 0.6 },
   disabled: { opacity: 0.4 },
@@ -429,11 +435,11 @@ const styles = StyleSheet.create({
   rowCompact: { alignItems: 'center' },
   right: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, paddingBottom: 2 },
   rightCompact: { paddingBottom: 0 },
-  kicker: { fontFamily: FONTS.semibold, fontSize: 13, color: COLORS.strong },
+  kicker: { fontFamily: FONTS.semibold, fontSize: 13, color: COLORS.onHeadMuted },
   title: { fontFamily: FONTS.bold, fontSize: 32, lineHeight: 36, letterSpacing: -1.1, color: COLORS.headTitle },
   titleCompact: { fontSize: 24, lineHeight: 28, letterSpacing: -0.7 },
   titleLong: { fontSize: 24, lineHeight: 28, letterSpacing: -0.6 },
-  subtitle: { fontFamily: FONTS.semibold, fontSize: 14, lineHeight: 20, color: COLORS.strong },
+  subtitle: { fontFamily: FONTS.semibold, fontSize: 14, lineHeight: 20, color: COLORS.onHeadMuted },
   tabs: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm, marginTop: SPACING.lg },
   tabsCompact: { marginTop: SPACING.md },
   // Tot tegen de rand van het scherm, zodat de laatste pil zichtbaar doorloopt.
@@ -448,25 +454,25 @@ const styles = StyleSheet.create({
     minHeight: 38,
     paddingHorizontal: 16,
     borderRadius: RADIUS.pill,
-    backgroundColor: COLORS.wash,
+    backgroundColor: COLORS.headWash,
   },
-  tabActive: { backgroundColor: COLORS.selected },
-  tabLabel: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.strong },
-  tabLabelActive: { color: COLORS.onSelectedAccent, fontFamily: FONTS.bold },
-  tabCount: { fontFamily: FONTS.medium, fontSize: 13, color: COLORS.strong, opacity: 0.6 },
-  tabCountActive: { color: COLORS.onSelectedAccent, opacity: 0.8 },
+  tabActive: { backgroundColor: COLORS.headSelected },
+  tabLabel: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.onHead },
+  tabLabelActive: { color: COLORS.onHeadSelected, fontFamily: FONTS.bold },
+  tabCount: { fontFamily: FONTS.medium, fontSize: 13, color: COLORS.onHead, opacity: 0.6 },
+  tabCountActive: { color: COLORS.onHeadSelected, opacity: 0.8 },
   badge: {
     minWidth: 22,
     height: 22,
     paddingHorizontal: 6,
     borderRadius: RADIUS.pill,
-    backgroundColor: COLORS.selected,
+    backgroundColor: COLORS.headSelected,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  badgeActive: { backgroundColor: COLORS.onSelectedAccent },
-  badgeText: { fontFamily: FONTS.bold, fontSize: 12, color: COLORS.onSelectedAccent },
-  badgeTextActive: { color: COLORS.selected },
+  badgeActive: { backgroundColor: COLORS.onHeadSelected },
+  badgeText: { fontFamily: FONTS.bold, fontSize: 12, color: COLORS.onHeadSelected },
+  badgeTextActive: { color: COLORS.headSelected },
   headButton: {
     width: 44,
     height: 44,
@@ -486,7 +492,7 @@ const photo = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: RADIUS.pill,
-    backgroundColor: 'rgba(255,255,255,0.92)',
+    backgroundColor: COLORS.headButton,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -501,6 +507,8 @@ const photo = StyleSheet.create({
     borderTopRightRadius: 28,
   },
   pin: { position: 'absolute', right: SPACING.xl - 4, top: -30 },
+  title: { color: IS_DARK ? COLORS.headTitle : COLORS.strong },
+  text: { color: COLORS.strong },
   // Naast de pin blijft er plaats vrij, zodat de tekst er niet onder loopt.
   besidePin: { paddingRight: 72 },
 });

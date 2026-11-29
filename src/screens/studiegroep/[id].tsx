@@ -161,7 +161,7 @@ export default function StudiegroepScreen() {
         style={styles.root}
         contentContainerStyle={styles.content}
         refreshControl={
-          <RefreshControl
+          <RefreshControl tintColor={COLORS.onHead}
             refreshing={resource.refreshing}
             onRefresh={() => void resource.refresh()}
           />

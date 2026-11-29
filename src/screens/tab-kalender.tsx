@@ -177,7 +177,7 @@ export default function KalenderScreen() {
   };
   const bell = viewer ? (
     <YellowHeadButton label={t('Meldingen instellen', 'Notification settings')} onPress={() => router.push('/meldingen')}>
-      <Bell color={COLORS.yellow} size={19} />
+      <Bell color={COLORS.onHeadButton} size={19} />
     </YellowHeadButton>
   ) : undefined;
 
@@ -352,7 +352,7 @@ export default function KalenderScreen() {
         refreshControl={
           <RefreshControl
             refreshing={resource.refreshing}
-            tintColor={COLORS.strong}
+            tintColor={COLORS.onHead}
             onRefresh={() => void resource.refresh()}
           />
         }

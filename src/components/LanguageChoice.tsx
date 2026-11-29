@@ -99,7 +99,7 @@ const styles = StyleSheet.create({
   },
   logo: { width: 64, height: 36, marginBottom: SPACING.lg },
   title: { fontFamily: FONTS.bold, fontSize: 34, lineHeight: 38, letterSpacing: -1.3, color: COLORS.headTitle },
-  subtitle: { fontFamily: FONTS.semibold, fontSize: 17, color: COLORS.strong },
+  subtitle: { fontFamily: FONTS.semibold, fontSize: 17, color: COLORS.onHeadMuted },
   body: { flex: 1, padding: SPACING.xl, gap: SPACING.lg },
   options: { gap: SPACING.md },
   option: {

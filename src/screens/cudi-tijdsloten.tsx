@@ -153,7 +153,7 @@ export default function CudiTijdslotenScreen() {
         refreshControl={
           <RefreshControl
             refreshing={resource.refreshing}
-            tintColor={COLORS.strong}
+            tintColor={COLORS.onHead}
             onRefresh={() => void resource.refresh().then(() => setState(null))}
           />
         }

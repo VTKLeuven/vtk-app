@@ -168,7 +168,7 @@ export default function ShiftenScreen() {
           jumping.current = false;
         }}
         refreshControl={
-          <RefreshControl refreshing={resource.refreshing} tintColor={COLORS.strong} onRefresh={() => void resource.refresh()} />
+          <RefreshControl refreshing={resource.refreshing} tintColor={COLORS.onHead} onRefresh={() => void resource.refresh()} />
         }
       >
         {resource.stale ? <StaleNotice onRetry={() => void resource.refresh()} /> : null}
@@ -293,10 +293,10 @@ function DaySquares({
             onPress={() => onSelect(day.key)}
             style={[styles.square, open === 0 && !mine && styles.squareOff, active && styles.squareActive]}
           >
-            <Text style={[styles.squareWeekday, active && styles.squareTextActive]}>
+            <Text style={[styles.squareWeekday, open === 0 && !mine && styles.squareTextOff, active && styles.squareTextActive]}>
               {brussels(locale, { weekday: 'short' }).format(date).replace('.', '')}
             </Text>
-            <Text style={[styles.squareDay, active && styles.squareTextActive]}>
+            <Text style={[styles.squareDay, open === 0 && !mine && styles.squareTextOff, active && styles.squareTextActive]}>
               {brussels(locale, { day: 'numeric' }).format(date)}
             </Text>
             <View style={[styles.squareDot, mine && styles.squareDotMine, mine && active && styles.squareDotActive]} />
@@ -628,8 +628,8 @@ const styles = StyleSheet.create({
     gap: 1,
     backgroundColor: COLORS.surface,
   },
-  squareOff: { backgroundColor: COLORS.wash },
-  squareActive: { backgroundColor: COLORS.selected },
+  squareOff: { backgroundColor: COLORS.headWash },
+  squareActive: { backgroundColor: COLORS.headSelected },
   squareWeekday: {
     fontFamily: FONTS.semibold,
     fontSize: 10,
@@ -638,12 +638,13 @@ const styles = StyleSheet.create({
     color: COLORS.strong,
   },
   squareDay: { fontFamily: FONTS.bold, fontSize: 18, color: COLORS.strong, fontVariant: ['tabular-nums'] },
-  squareTextActive: { color: COLORS.onSelectedAccent },
+  squareTextOff: { color: COLORS.onHead },
+  squareTextActive: { color: COLORS.onHeadSelected },
   // Een stip waar je zelf op een shift staat; anders blijft de plek leeg, zodat
   // alle vierkantjes even hoog zijn.
   squareDot: { position: 'absolute', bottom: 6, width: 6, height: 6, borderRadius: 3 },
   squareDotMine: { backgroundColor: COLORS.strong },
-  squareDotActive: { backgroundColor: COLORS.onSelectedAccent },
+  squareDotActive: { backgroundColor: COLORS.onHeadSelected },
 
   // Een dag: de datum in de marge, de shiften achter de gele lijn.
   day: { flexDirection: 'row', gap: 14 },

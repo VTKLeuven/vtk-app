@@ -23,8 +23,17 @@ import { IS_DARK } from './mode';
  * - `band`: een donker vlak dat donker blijft (een navy band, een ronde navy knop
  *   met een geel icoon); in het donker een tint boven zwart.
  * - `wash`: het navy waas achter een pil of een leeg vakje.
- * - `head`, `headTitle`: het gele vlak bovenaan elk scherm en de titel erop. In
- *   het donker valt het vlak weg en draagt de gele titel de kop.
+ * - `head`, `headTitle`: het vlak bovenaan elk scherm en de titel erop. Op deze
+ *   branch (alt-navy, een variant om naast de gele kop te testen) is dat vlak
+ *   navy met een titel in papier. In het donker valt het vlak weg en draagt de
+ *   gele titel de kop, zoals op main.
+ * - De rollen die met `head` of `onHead` beginnen, zijn wat op dat vlak staat:
+ *   `onHead` en `onHeadMuted` (tekst), `headWash` (een pil of een dag die niet
+ *   gekozen is), `headLine` (een lijn of een stippelrand), `headTrack` (het spoor
+ *   van een balkje), `headButton` met `onHeadButton` (een ronde knop: geel met
+ *   een navy icoon) en `headSelected` met `onHeadSelected` (wat gekozen is: geel
+ *   met navy). Op de gele kop van main was dat navy, wit en geel; hier draait
+ *   het om. In het donker zijn ze precies wat main daar toont.
  * - `raised`: wat boven een kaart of een waas uitsteekt (een witte ronde knop in
  *   de kop, het gekozen segment); in het licht wit, in het donker een tint lichter.
  * - `plate`: wit dat wit blijft, achter een QR-code en de logo's van de diensten.
@@ -79,8 +88,17 @@ const LIGHT = {
   onSelectedAccent: '#FFD23F',
   band: '#0E1A36',
   wash: 'rgba(14, 26, 54, 0.08)',
-  head: '#FFD23F',
-  headTitle: '#0E1A36',
+  head: '#0E1A36',
+  headTitle: '#EFF2F8',
+  onHead: '#EFF2F8',
+  onHeadMuted: '#B7C0DC',
+  headWash: 'rgba(239, 242, 248, 0.12)',
+  headLine: 'rgba(239, 242, 248, 0.24)',
+  headTrack: 'rgba(239, 242, 248, 0.2)',
+  headButton: '#FFD23F',
+  onHeadButton: '#0E1A36',
+  headSelected: '#FFD23F',
+  onHeadSelected: '#0E1A36',
   raised: '#FFFFFF',
   plate: '#FFFFFF',
 };
@@ -121,6 +139,17 @@ const DARK: typeof LIGHT = {
   wash: 'rgba(255, 255, 255, 0.10)',
   head: '#000000',
   headTitle: '#FFD23F',
+  // Wat main in het donker op de kop toont: `strong`, `wash`, `line2`, `band`
+  // met een geel icoon, en `selected` met `onSelectedAccent`.
+  onHead: '#F5F5F7',
+  onHeadMuted: '#F5F5F7',
+  headWash: 'rgba(255, 255, 255, 0.10)',
+  headLine: 'rgba(255, 255, 255, 0.16)',
+  headTrack: 'rgba(255, 255, 255, 0.14)',
+  headButton: '#1C1C1F',
+  onHeadButton: '#FFD23F',
+  headSelected: '#FFD23F',
+  onHeadSelected: '#000000',
   raised: '#2C2C31',
   plate: '#FFFFFF',
 };

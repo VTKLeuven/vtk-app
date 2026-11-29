@@ -119,7 +119,7 @@ export function BurgieclanView({ tabs, linked }: { tabs: StudiesTabs; linked: bo
       contentContainerStyle={styles.scroll}
       keyboardShouldPersistTaps="handled"
       refreshControl={
-        <RefreshControl refreshing={resource.refreshing} tintColor={COLORS.strong} onRefresh={() => void resource.refresh()} />
+        <RefreshControl refreshing={resource.refreshing} tintColor={COLORS.onHead} onRefresh={() => void resource.refresh()} />
       }
     >
       <View style={styles.overscroll} />

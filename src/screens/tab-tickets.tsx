@@ -99,7 +99,7 @@ export default function TicketsScreen() {
       right={
         bootstrap?.abilities?.scanTickets ? (
           <YellowHeadButton label={t('Tickets scannen', 'Scan tickets')} onPress={() => router.push('/deur')}>
-            <ScanLine color={COLORS.yellow} size={21} />
+            <ScanLine color={COLORS.onHeadButton} size={21} />
           </YellowHeadButton>
         ) : undefined
       }
@@ -147,7 +147,7 @@ function Frame({
         contentContainerStyle={styles.scroll}
         refreshControl={
           onRefresh ? (
-            <RefreshControl refreshing={Boolean(refreshing)} tintColor={COLORS.strong} onRefresh={onRefresh} />
+            <RefreshControl refreshing={Boolean(refreshing)} tintColor={COLORS.onHead} onRefresh={onRefresh} />
           ) : undefined
         }
       >

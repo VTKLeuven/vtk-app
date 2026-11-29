@@ -25,6 +25,7 @@ import { formatDate, formatDay, formatEuro, formatTime, formatTimeRange } from '
 import { enablePush, pushIsOn } from '../push';
 import { useApp } from '../state/app';
 import { useTabRouter } from '../navigation';
+import { IS_DARK } from '../theme/mode';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../theme/tokens';
 import { HeadScroll } from '../components/HeadScroll';
 import { t } from '../i18n';
@@ -202,7 +203,7 @@ function Ordering({
               accessibilityLabel={item.order ? t(`${formatDay(item.date, locale)}, besteld`, `${formatDay(item.date, locale)}, ordered`) : formatDay(item.date, locale)}
               onPress={() => setPicked(item.id)}
             >
-              <DatePin iso={item.date} locale={locale} tone={active ? 'ink' : 'plain'} month={false} />
+              <DatePin iso={item.date} locale={locale} tone={active ? (IS_DARK ? 'ink' : 'yellow') : 'plain'} month={false} />
               {item.order ? <View style={styles.dayDot} /> : null}
             </Pressable>
           );
@@ -215,7 +216,7 @@ function Ordering({
       <ScrollView
         contentContainerStyle={styles.scroll}
         style={styles.root}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+        refreshControl={<RefreshControl tintColor={COLORS.onHead} refreshing={refreshing} onRefresh={onRefresh} />}
       >
         <View style={styles.overscroll} />
         {head(pins)}
@@ -537,7 +538,7 @@ function SessionView({
       <ScrollView
         style={styles.root}
         contentContainerStyle={styles.scroll}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+        refreshControl={<RefreshControl tintColor={COLORS.onHead} refreshing={refreshing} onRefresh={onRefresh} />}
       >
         <View style={styles.overscroll} />
         {head(yours)}
@@ -954,7 +955,7 @@ const styles = StyleSheet.create({
     width: 5,
     height: 5,
     borderRadius: 3,
-    backgroundColor: COLORS.strong,
+    backgroundColor: COLORS.onHead,
     marginTop: 4,
   },
   when: { ...TYPE.small, fontSize: 14, lineHeight: 20, color: COLORS.body },

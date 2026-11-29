@@ -77,7 +77,7 @@ export default function BonnetjesScreen() {
         contentContainerStyle={styles.content}
         style={styles.root}
         refreshControl={
-          <RefreshControl refreshing={resource.refreshing} onRefresh={() => void resource.refresh()} />
+          <RefreshControl tintColor={COLORS.onHead} refreshing={resource.refreshing} onRefresh={() => void resource.refresh()} />
         }
       >
         {resource.stale ? <StaleNotice onRetry={() => void resource.refresh()} /> : null}

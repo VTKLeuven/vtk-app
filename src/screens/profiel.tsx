@@ -76,7 +76,7 @@ export default function ProfielScreen() {
         contentContainerStyle={styles.content}
         style={styles.root}
         refreshControl={
-          <RefreshControl refreshing={profile.refreshing} onRefresh={() => void profile.refresh()} />
+          <RefreshControl tintColor={COLORS.onHead} refreshing={profile.refreshing} onRefresh={() => void profile.refresh()} />
         }
       >
         <Card>

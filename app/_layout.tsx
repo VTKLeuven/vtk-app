@@ -18,7 +18,6 @@ import { LanguageChoice } from '../src/components/LanguageChoice';
 import { languageChosen } from '../src/i18n';
 import { AppProvider, useApp } from '../src/state/app';
 import { trackEvent, UsageTracker } from '../src/usage';
-import { IS_DARK } from '../src/theme/mode';
 import { COLORS, SCANNER } from '../src/theme/tokens';
 
 void SplashScreen.preventAutoHideAsync();
@@ -81,9 +80,12 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
         <AppProvider>
-          {/* De schermkop is licht, dus de statusbalk staat donker. Ook op het
-              gele vlak bovenaan Home (`WeekHero`). In het donkere thema omgekeerd. */}
-          <StatusBar style={IS_DARK ? 'light' : 'dark'} />
+          {/* Op deze branch (alt-navy) is de kop navy, dus de statusbalk licht,
+              ook in het donker. Een scherm met papier bovenaan (WebFlow) zet hem
+              zelf donker. Dit moet wel licht zijn: React Native past de stapel
+              van `StatusBar` bij een koude start pas toe na het eerste scherm, en
+              overschreef zo het licht van Home. */}
+          <StatusBar style="light" />
           <Usage />
           <Stack
             screenOptions={{

@@ -275,7 +275,7 @@ export const PlanningView = memo(function PlanningView({
     );
   }
 
-  const refresh = <RefreshControl refreshing={resource.refreshing} onRefresh={() => void resource.refresh()} />;
+  const refresh = <RefreshControl tintColor={COLORS.onHead} refreshing={resource.refreshing} onRefresh={() => void resource.refresh()} />;
 
   if (mode === 'blok') {
     return (

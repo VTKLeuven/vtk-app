@@ -142,7 +142,7 @@ export default function CudiBestellingenScreen() {
       <HeadScroll head={head}
         style={styles.root}
         contentContainerStyle={styles.content}
-        refreshControl={<RefreshControl refreshing={resource.refreshing} onRefresh={() => void resource.refresh()} />}
+        refreshControl={<RefreshControl tintColor={COLORS.onHead} refreshing={resource.refreshing} onRefresh={() => void resource.refresh()} />}
       >
         {resource.stale ? <StaleNotice onRetry={() => void resource.refresh()} /> : null}
         {open.length > 0 ? (
