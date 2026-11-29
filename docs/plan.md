@@ -1065,3 +1065,7 @@ Na een canvas met vier opties voor elk scherm:
 - **Thema wisselen** vraagt niet meer eerst om te herstarten: het herlaadt
   meteen, zoals de taal. Zonder herladen zou betekenen dat de ongeveer honderd
   stijlbladen hun kleuren via een hook nemen; dat blijft een eigen taak.
+- **Het broodje onder "Voor jou"** heeft een pijltje, zoals 't Bakske: zonder
+  las het als een mededeling, terwijl het naar de broodjes leidt. De site zegt
+  nu "Je broodje voor morgen" met wat en hoe laat, in plaats van "Je broodje is
+  besteld".

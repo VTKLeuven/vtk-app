@@ -98,9 +98,11 @@ export function TaskCard({ task }: { task: AppTodayTask }) {
         <View style={[styles.action, styles.actionSide]}>
           <Text style={styles.actionText}>{task.actionLabel}</Text>
         </View>
-      ) : !photo ? (
-        <ChevronRight color={COLORS.muted} size={18} />
-      ) : null}
+      ) : task.actionLabel ? null : (
+        // Ook bij een foto: zonder pijltje las de kaart van het broodje als een
+        // mededeling, terwijl ze naar de broodjes leidt.
+        <ChevronRight color={COLORS.muted} size={18} style={photo ? styles.chevronPhoto : undefined} />
+      )}
     </Pressable>
   );
 }
@@ -188,7 +190,7 @@ const styles = StyleSheet.create({
   iconHighlight: { backgroundColor: COLORS.yellow },
   text: { flex: 1, gap: 3 },
   textPhoto: { justifyContent: 'center', paddingVertical: SPACING.md, paddingRight: SPACING.md },
-  chevronPhoto: { alignSelf: 'center', paddingRight: SPACING.md },
+  chevronPhoto: { alignSelf: 'center', marginRight: SPACING.md },
   title: { fontFamily: FONTS.bold, fontSize: 16, lineHeight: 21, letterSpacing: -0.3, color: COLORS.ink },
   detail: { ...TYPE.small, color: COLORS.muted },
   action: {
