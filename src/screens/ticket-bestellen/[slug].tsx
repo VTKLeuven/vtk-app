@@ -408,7 +408,7 @@ function Order({
                     style={({ pressed }) => [styles.method, pressed && styles.methodPressed]}
                   >
                     {/* Gekozen is navy met een witte stip (in het donker wit met zwart), niet geel. */}
-                    <View style={[styles.radio, selected && styles.radioOn]}>
+                    <View collapsable={false} style={[styles.radio, selected && styles.radioOn]}>
                       {selected ? <View style={styles.radioDot} /> : null}
                     </View>
                     <View style={styles.flex}>

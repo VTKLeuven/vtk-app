@@ -274,7 +274,7 @@ function MonthCalendar({
               .filter(Boolean)
               .join(', ');
             return (
-              <Pressable
+              <Pressable collapsable={false}
                 key={date}
                 accessibilityRole="button"
                 accessibilityState={{ selected: isSelected }}

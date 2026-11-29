@@ -226,8 +226,10 @@ diezelfde vorm te hebben, met een terugval die werkt zonder.
      `glassSolid` en `glassEdge`. In het licht zijn ze precies de kleuren van de
      site.
    - **Op Android tekent een afgerond vlak dat pas later een achtergrond krijgt
-     zijn hoeken vierkant.** Geef zo'n vlak (een pil die gekozen kan worden)
-     altijd een achtergrond, desnoods `'transparent'`.
+     zijn hoeken vierkant.** Zonder achtergrond plooit Fabric zo'n vlak weg, en
+     wanneer het er een krijgt (een pil die gekozen wordt, een rondje dat
+     aangevinkt wordt), komt het terug zonder afgeronde hoeken. Zet er
+     `collapsable={false}` op; een doorzichtige achtergrond helpt niet.
    - **De ESLint-regel `glas/regels`** (`scripts/glas-regels.cjs`, in
      `npm run lint` en dus in `npm run check`, de CI en je editor) faalt op geel
      buiten de toegelaten plekken, tekst onder 11 pt, de oude koppen en

@@ -107,7 +107,7 @@ function StarButton({
   onToggle: (next: boolean) => void;
 }) {
   return (
-    <Pressable
+    <Pressable collapsable={false}
       accessibilityRole="button"
       accessibilityState={{ selected: event.interested }}
       accessibilityLabel={event.interested ? t(`${title} niet meer volgen`, `Stop following ${title}`) : t(`${title} in mijn lijst zetten`, `Add ${title} to my list`)}

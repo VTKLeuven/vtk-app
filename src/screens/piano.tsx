@@ -321,7 +321,7 @@ function DaySquares({
             <Text style={[styles.squareDay, active && styles.squareTextActive]} maxFontSizeMultiplier={1.3}>
               {dayOfMonth.format(noon)}
             </Text>
-            <View style={[styles.squareDot, own && (active ? styles.squareDotActive : styles.squareDotOwn)]} />
+            <View collapsable={false} style={[styles.squareDot, own && (active ? styles.squareDotActive : styles.squareDotOwn)]} />
           </Pressable>
         );
       })}

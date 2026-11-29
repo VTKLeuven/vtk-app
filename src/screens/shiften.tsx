@@ -307,7 +307,7 @@ function DaySquares({
             <Text style={[styles.squareDay, active && styles.squareTextActive]} maxFontSizeMultiplier={1.3}>
               {brussels(locale, { day: 'numeric' }).format(date)}
             </Text>
-            <View style={[styles.squareDot, mine && styles.squareDotMine, mine && active && styles.squareDotActive]} />
+            <View collapsable={false} style={[styles.squareDot, mine && styles.squareDotMine, mine && active && styles.squareDotActive]} />
           </Pressable>
         );
       })}
@@ -331,7 +331,7 @@ function Spots({ shift }: { shift: AppShift }) {
   return (
     <View style={styles.pips} accessible accessibilityLabel={label}>
       {Array.from({ length: shift.maxParticipants }, (_, index) => (
-        <View key={index} style={[styles.pip, index < shift.takenSpots && styles.pipTaken]} />
+        <View collapsable={false} key={index} style={[styles.pip, index < shift.takenSpots && styles.pipTaken]} />
       ))}
     </View>
   );

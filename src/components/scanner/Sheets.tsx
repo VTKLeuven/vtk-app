@@ -502,7 +502,7 @@ export function ScannersSheet({
       </View>
 
       {/* Open is navy (in het donker wit), zoals alles wat aan staat; niet geel. */}
-      <Pressable
+      <Pressable collapsable={false}
         style={({ pressed }) => [styles.qrToggle, qrOpen && styles.qrToggleOn, pressed && styles.pressed]}
         onPress={() => setQrOpen((current) => !current)}
         accessibilityRole="button"

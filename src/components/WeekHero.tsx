@@ -102,7 +102,7 @@ export function WeekHero({
             const count = byDay.get(key)?.length ?? 0;
             const active = key === day;
             return (
-              <Pressable
+              <Pressable collapsable={false}
                 key={key}
                 accessibilityRole="button"
                 accessibilityState={{ selected: active }}
@@ -279,9 +279,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 1,
     borderRadius: 12,
-    // Altijd een achtergrond: krijgt een vlak er pas later een, dan tekent
-    // Android zijn hoeken vierkant. In het donker houdt een rand de dagen vierkant.
-    backgroundColor: 'transparent',
+    // Met `collapsable={false}` op de dag: krijgt een vlak pas later een achtergrond,
+    // dan tekent Android zijn hoeken anders vierkant. In het donker houdt een rand
+    // de dagen vierkant.
     borderWidth: IS_DARK ? 1 : 0,
     borderColor: COLORS.line2,
   },

@@ -62,7 +62,7 @@ export function AgendaGrid({
             const isToday = day === today;
             const past = day < today;
             return (
-              <Pressable
+              <Pressable collapsable={false}
                 key={day}
                 accessibilityRole="button"
                 accessibilityState={{ selected: active }}

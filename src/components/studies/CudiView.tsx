@@ -611,7 +611,7 @@ export function CudiView({ segments, linked }: { segments: React.ReactNode; link
                           onPress={() => setPaymentChoice(choice.value)}
                           style={({ pressed }) => [styles.choice, pressed && styles.rowPressed]}
                         >
-                          <View style={[styles.radio, active && styles.radioActive]}>
+                          <View collapsable={false} style={[styles.radio, active && styles.radioActive]}>
                             {active ? <Check size={12} color={COLORS.onSelected} /> : null}
                           </View>
                           <View style={styles.flex}>

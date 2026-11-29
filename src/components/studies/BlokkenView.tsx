@@ -397,7 +397,7 @@ function SessionPanel({
         </Text>
 
         <View style={styles.controls}>
-          <Pressable
+          <Pressable collapsable={false}
             accessibilityRole="button"
             accessibilityLabel={session.paused ? t('Hervatten', 'Resume') : t('Pauzeren', 'Pause')}
             disabled={busy}
@@ -413,7 +413,7 @@ function SessionPanel({
           </Pressable>
 
           {/* Stoppen is de prominente knop zolang de sessie loopt, in het geel van `Button variant="prominent"`. */}
-          <Pressable
+          <Pressable collapsable={false}
             accessibilityRole="button"
             accessibilityLabel={t('Sessie stoppen', 'Stop session')}
             disabled={busy}
@@ -491,7 +491,7 @@ function SubjectRow({
         {suggestions.map((item) => {
           const on = value === item;
           return (
-            <Pressable
+            <Pressable collapsable={false}
               key={item}
               accessibilityRole="button"
               accessibilityLabel={item}
@@ -503,7 +503,7 @@ function SubjectRow({
             </Pressable>
           );
         })}
-        <Pressable
+        <Pressable collapsable={false}
           accessibilityRole="button"
           accessibilityLabel={t('Vakken beheren', 'Manage courses')}
           onPress={() => setManaging(true)}

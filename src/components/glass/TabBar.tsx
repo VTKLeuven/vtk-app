@@ -89,7 +89,9 @@ export function GlassTabBar({ state, descriptors, emitter, navigateToTab, insets
                 onLongPress={onLongPress}
                 style={[styles.item, beside && styles.itemBeside]}
               >
-                <View style={[styles.pill, beside && styles.pillBeside, focused && styles.pillOn]}>
+                {/* `collapsable={false}`: zonder achtergrond plooit Android de pil weg, en
+                    krijgt ze er later een, dan komt ze terug zonder afgeronde hoeken. */}
+                <View collapsable={false} style={[styles.pill, beside && styles.pillBeside, focused && styles.pillOn]}>
                   {options.tabBarIcon?.({ focused, color, size: 22 })}
                   {beside ? (
                     <Text maxFontSizeMultiplier={1.2} numberOfLines={1} style={[styles.label, styles.labelBeside, { color }, focused && styles.labelOn]}>
@@ -137,9 +139,6 @@ const styles = StyleSheet.create({
     borderRadius: 15,
     alignItems: 'center',
     justifyContent: 'center',
-    // Altijd een achtergrond, ook doorzichtig: krijgt een vlak er op Android pas
-    // later een, dan tekent het zijn afgeronde hoeken niet en wordt de pil vierkant.
-    backgroundColor: 'transparent',
   },
   pillBeside: { flexDirection: 'row', gap: 6, height: 40, paddingHorizontal: 14, borderRadius: 20 },
   pillOn: { backgroundColor: COLORS.wash },

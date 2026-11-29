@@ -221,7 +221,7 @@ function Ordering({
               <DatePin iso={item.date} locale={locale} tone={active ? 'ink' : 'plain'} month={false} />
               {/* Een stipje onder de dag waarop je al iets besteld hebt; even
                   hoog gehouden op de andere dagen, zodat de rij niet verspringt. */}
-              <View style={[styles.dayDot, item.order && styles.dayDotOn]} />
+              <View collapsable={false} style={[styles.dayDot, item.order && styles.dayDotOn]} />
             </Pressable>
           );
         })}

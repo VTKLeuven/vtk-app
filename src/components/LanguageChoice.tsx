@@ -67,7 +67,7 @@ export function LanguageChoice({ onDone }: { onDone: () => void }) {
                   <Text style={styles.optionLabel}>{option.label}</Text>
                   <Text style={styles.optionHint}>{option.hint}</Text>
                 </View>
-                <View style={[styles.radio, active && styles.radioActive]}>
+                <View collapsable={false} style={[styles.radio, active && styles.radioActive]}>
                   {active ? <Check color={COLORS.onSelected} size={16} strokeWidth={3} /> : null}
                 </View>
               </Pressable>
@@ -126,8 +126,8 @@ const styles = StyleSheet.create({
   optionText: { flex: 1, gap: 2 },
   optionLabel: { ...TYPE.headline, color: COLORS.ink },
   optionHint: { ...TYPE.subhead, color: COLORS.muted },
-  // Altijd een achtergrond: krijgt een rondje er pas later een, dan tekent
-  // Android het vierkant.
+  // Het rondje staat met `collapsable={false}` in de boom: krijgt het pas later
+  // een achtergrond, dan tekent Android het anders vierkant.
   radio: {
     width: 26,
     height: 26,

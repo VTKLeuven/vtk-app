@@ -974,7 +974,7 @@ const DayHead = memo(function DayHead({
       <View style={styles.dayLabel}>
         <Text style={[styles.dayName, weekend && styles.muted]}>{weekdayShort(date)}</Text>
         {/* Vandaag in een navy rondje (in het donker wit), tot Glas een geel. */}
-        <View style={[styles.dayNumber, today && styles.dayNumberToday]}>
+        <View collapsable={false} style={[styles.dayNumber, today && styles.dayNumberToday]}>
           <Text style={[styles.dayNumberText, today && styles.dayNumberTextToday]}>{dayNumber(date)}</Text>
         </View>
       </View>
