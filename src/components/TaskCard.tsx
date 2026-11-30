@@ -117,9 +117,10 @@ export function TaskCard({ task }: { task: AppTodayTask }) {
  * pijl. `photo` zet een beeld links in plaats van het icoon (de foto van het
  * Theokot, de kaft van het Bakske).
  *
- * `page` is voor een kaft: de volledige pagina, van boven tot onder, in een vak
- * met de verhouding van het blad (4:5) en zonder marge. De kaart is dan even
- * hoog als de kaft, zodat er niets van wegvalt.
+ * `page` is voor een kaft: even breed als de andere foto's (`PHOTO_WIDTH`), zodat
+ * de tekst van alle kaarten onder "Voor jou" op dezelfde lijn begint. Een kaft
+ * is 4:5, dus ze zoomt daarvoor een beetje in: de kop van het blad blijft staan,
+ * van de onderrand valt een strook weg.
  */
 export function LinkCard({
   title,
@@ -187,7 +188,7 @@ export const THEOKOT_CARD_POSITION = THEOKOT_POSITION;
 
 /** Het fotovak links, even breed voor het broodje, de taken en de bib. */
 export const PHOTO_WIDTH = 136;
-/** De hoogte van een kaart met een kaft; het vak ernaast is 4:5. */
+/** De hoogte van een kaart met een kaft. */
 const PAGE_HEIGHT = 130;
 
 const styles = StyleSheet.create({
@@ -205,7 +206,7 @@ const styles = StyleSheet.create({
   photo: { width: PHOTO_WIDTH, backgroundColor: COLORS.paper2 },
   cardPage: { minHeight: PAGE_HEIGHT, height: PAGE_HEIGHT },
   page: {
-    width: (PAGE_HEIGHT * 4) / 5,
+    width: PHOTO_WIDTH,
     height: PAGE_HEIGHT,
     backgroundColor: COLORS.plate,
     // Een kaft is wit, net als de kaart: zonder lijn loopt ze erin over.

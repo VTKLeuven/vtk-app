@@ -534,28 +534,31 @@ function DayRow({
 
   return (
     <View style={[styles.day, !first && styles.dayDivider]}>
-      <View style={styles.dayDate} accessible accessibilityLabel={formatDay(session.date, locale)}>
-        <Text style={styles.dayWeekday}>{weekday}</Text>
-        <Text style={styles.dayNumber}>{dayNumber}</Text>
+      <View style={styles.dayTop}>
+        <View style={styles.dayDate} accessible accessibilityLabel={formatDay(session.date, locale)}>
+          <Text style={styles.dayWeekday}>{weekday}</Text>
+          <Text style={styles.dayNumber}>{dayNumber}</Text>
+        </View>
+        <View style={[styles.dayBody, order && styles.dayBodyOrdered]}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ expanded: isOpen }}
+            accessibilityLabel={`${formatDay(session.date, locale)}, ${action?.label ?? ''}`}
+            onPress={onToggle}
+            style={({ pressed }) => [styles.dayHead, pressed && styles.pressed]}
+          >
+            <View style={styles.flex}>{state}</View>
+            {action ? (
+              <View style={[styles.dayButton, action.primary && styles.dayButtonPrimary]}>
+                <Text style={[styles.dayButtonLabel, action.primary && styles.dayButtonLabelPrimary]}>{action.label}</Text>
+              </View>
+            ) : null}
+          </Pressable>
+        </View>
       </View>
-      <View style={[styles.dayBody, order && styles.dayBodyOrdered]}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityState={{ expanded: isOpen }}
-          accessibilityLabel={`${formatDay(session.date, locale)}, ${action?.label ?? ''}`}
-          onPress={onToggle}
-          style={({ pressed }) => [styles.dayHead, pressed && styles.pressed]}
-        >
-          <View style={styles.flex}>{state}</View>
-          {action ? (
-            <View style={[styles.dayButton, action.primary && styles.dayButtonPrimary]}>
-              <Text style={[styles.dayButtonLabel, action.primary && styles.dayButtonLabelPrimary]}>{action.label}</Text>
-            </View>
-          ) : null}
-        </Pressable>
 
-        {day ? <DayDetail session={session} day={day} offered={offered} locale={locale} onRefresh={onRefresh} /> : null}
-      </View>
+      {/* Opengeklapt over de volle breedte, onder de datum en niet ernaast. */}
+      {day ? <DayDetail session={session} day={day} offered={offered} locale={locale} onRefresh={onRefresh} /> : null}
     </View>
   );
 }
@@ -1024,12 +1027,13 @@ const styles = StyleSheet.create({
 
   // De week: de datum in de marge, de dag achter een lijn, zoals de shiften. Geel
   // waar je al besteld hebt.
-  day: { flexDirection: 'row', gap: 14, paddingVertical: 14 },
+  day: { gap: SPACING.md, paddingVertical: 14 },
+  dayTop: { flexDirection: 'row', gap: 14 },
   dayDivider: { borderTopWidth: 1, borderTopColor: COLORS.line },
   dayDate: { width: 46, paddingTop: 1 },
   dayWeekday: { fontFamily: FONTS.bold, fontSize: 11, letterSpacing: 1.2, color: COLORS.muted },
   dayNumber: { fontFamily: FONTS.bold, fontSize: 26, lineHeight: 30, color: COLORS.strong, fontVariant: ['tabular-nums'] },
-  dayBody: { flex: 1, minWidth: 0, borderLeftWidth: 3, borderLeftColor: COLORS.line2, paddingLeft: 14, gap: SPACING.md },
+  dayBody: { flex: 1, minWidth: 0, borderLeftWidth: 3, borderLeftColor: COLORS.line2, paddingLeft: 14 },
   dayBodyOrdered: { borderLeftColor: COLORS.yellow },
   dayHead: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
   ordered: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
