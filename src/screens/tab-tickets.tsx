@@ -25,7 +25,7 @@ import { messageFor, useResource } from '../api/useResource';
 import { CARD_SHADOW } from '../components/HomeSection';
 import { DatePin } from '../components/DatePin';
 import { VtkQr } from '../components/VtkQr';
-import { SwipeTabs } from '../components/SwipeTabs';
+import { TabPager } from '../components/TabPager';
 import { YellowHead, YellowHeadButton } from '../components/YellowHead';
 import { Button, Card, Empty, ErrorState, Loading, StaleNotice } from '../components/ui';
 import { formatDay, formatEuro, formatTime } from '../format';
@@ -77,7 +77,8 @@ export default function TicketsScreen() {
   useTabParam<Tab>(params.tab, ['kopen', 'mijne'], setTab, params.n);
   useTrackView(`tickets:${tab}`);
 
-  const sales = useResource('tickets', () => fetchTicketEvents(locale), locale, tab === 'kopen');
+  // Ook op Mijn tickets: Kopen ligt ernaast en moet er staan wanneer je opzij veegt.
+  const sales = useResource('tickets', () => fetchTicketEvents(locale), locale);
   const mine = useResource(
     'mijn-tickets',
     () => (viewer ? fetchMyTickets(locale) : Promise.resolve([])),
@@ -89,11 +90,12 @@ export default function TicketsScreen() {
     .filter((order) => !isPast(order))
     .reduce((total, order) => total + order.tickets.length, 0);
 
-  const head = (
+  // Elk tabblad toont zijn eigen pil als gekozen, ook terwijl je ernaartoe veegt.
+  const head = (page: Tab) => (
     <YellowHead
       title="Tickets"
       tabs={{
-        value: tab,
+        value: page,
         onChange: setTab,
         options: [
           { value: 'mijne', label: t('Mijn tickets', 'My tickets'), badge: ticketCount },
@@ -110,22 +112,27 @@ export default function TicketsScreen() {
     />
   );
 
-  // Opzij vegen wisselt ook van tabblad; zie `SwipeTabs`.
+  // De tabbladen liggen naast elkaar; opzij vegen wisselt ook. Zie `TabPager`.
   return (
-    <SwipeTabs value={tab} options={TICKET_TABS} onChange={setTab}>
-      {tab === 'kopen' ? (
-        <SalesList head={head} resource={sales} locale={locale} onOpen={(slug) => router.push(`/ticket/${slug}`)} />
-      ) : (
-        <MyTickets
-          head={head}
-          resource={mine}
-          locale={locale}
-          loggedIn={Boolean(viewer)}
-          onLogin={() => router.push('/inloggen')}
-          onShop={() => setTab('kopen')}
-        />
-      )}
-    </SwipeTabs>
+    <TabPager
+      value={tab}
+      options={TICKET_TABS}
+      onChange={setTab}
+      renderPage={(page) =>
+        page === 'kopen' ? (
+          <SalesList head={head(page)} resource={sales} locale={locale} onOpen={(slug) => router.push(`/ticket/${slug}`)} />
+        ) : (
+          <MyTickets
+            head={head(page)}
+            resource={mine}
+            locale={locale}
+            loggedIn={Boolean(viewer)}
+            onLogin={() => router.push('/inloggen')}
+            onShop={() => setTab('kopen')}
+          />
+        )
+      }
+    />
   );
 }
 

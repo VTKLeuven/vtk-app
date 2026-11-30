@@ -123,7 +123,7 @@ export function YellowHead<T extends string>({
                 <ScrollView
                   horizontal
                   // Niet stuiteren wanneer de pillen passen: anders neemt de rij
-                  // elke veeg over de kop over, en die wisselt van tabblad (`SwipeTabs`).
+                  // elke veeg over de kop over, en die wisselt van tabblad (`TabPager`).
                   alwaysBounceHorizontal={false}
                   showsHorizontalScrollIndicator={false}
                   style={styles.compactPills}

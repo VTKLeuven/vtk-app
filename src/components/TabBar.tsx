@@ -1,35 +1,24 @@
 import { requireOptionalNativeModule } from 'expo';
 import type { GlassView as GlassViewComponent } from 'expo-glass-effect';
 import { BottomTabBarHeightCallbackContext, BottomTabBarHeightContext, type BottomTabBarProps } from 'expo-router/tabs';
-import { useContext, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  Keyboard,
-  PanResponder,
-  Platform,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-  useWindowDimensions,
-  type GestureResponderEvent,
-  type LayoutChangeEvent,
-  type ViewInstance,
-} from 'react-native';
+import { useContext, useEffect, useRef, useState } from 'react';
+import { Keyboard, Platform, Pressable, StyleSheet, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { IS_DARK } from '../theme/mode';
-import { COLORS, FONTS, SPACING, TAB_GLASS } from '../theme/tokens';
+import { COLORS, SPACING, TAB_GLASS } from '../theme/tokens';
 
 /**
  * De tabbalk: een zwevende capsule van glas (optie A uit de ontwerpronde van
  * eind november 2026). De inhoud loopt eronder door; de gele pil achter de
- * actieve tab veert mee naar de tab die je kiest.
+ * actieve tab schuift naar de tab die je kiest, met een kleine veer en geen
+ * gewiebel. Enkel iconen, zonder tekst eronder: de balk is zo compacter, en
+ * de schermlezer leest de naam van elke tab (`accessibilityLabel`). Nog eens
+ * tikken op de open tab brengt je naar boven (`useScrollToTop`).
  *
- * **Schuiven over de balk** werkt zoals een tik: leg je vinger op de balk en
- * beweeg opzij, dan volgt de pil je vinger en licht de tab eronder op. Bij het
- * loslaten ga je naar die tab. Een gewone tik blijft een gewone tik, ook voor
- * `useScrollToTop` (nog eens tikken op de open tab brengt je naar boven).
+ * Er was eerst ook schuiven over de balk om van tab te wisselen; dat is er weer
+ * uit (eind november 2026).
  *
  * **Het glas.** Op iOS 26 is het echt Liquid Glass (`GlassView` uit
  * `expo-glass-effect`). Die module laden we optioneel, zoals `src/wallet.ts`:
@@ -52,14 +41,12 @@ const NativeGlass: typeof GlassViewComponent | null = glassModule?.isLiquidGlass
     (require('expo-glass-effect') as typeof import('expo-glass-effect')).GlassView
   : null;
 
-const BAR_HEIGHT = 68;
-const PAD = 6;
-const MAX_WIDTH = 480;
+const BAR_HEIGHT = 58;
+const PAD = 5;
+const MAX_WIDTH = 380;
 const ICON_SIZE = 23;
-/** Een lichte overschot, zodat de pil aankomt zoals een druppel. */
-const LENS_SPRING = { damping: 15, stiffness: 190, mass: 0.9 } as const;
-/** Hoe ver je opzij moet bewegen voor een tik een veeg wordt. */
-const DRAG_SLOP = 8;
+/** Bijna kritisch gedempt: de pil komt aan met een zweem van veer, zonder na te wiebelen. */
+const LENS_SPRING = { damping: 26, stiffness: 260, mass: 1 } as const;
 
 /** Hoeveel plaats een scherm onderaan moet laten voor de balk (0 buiten de tabs). */
 export function useTabBarSpace(): number {
@@ -94,81 +81,24 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTab
   }, [setHeight, space, keyboard]);
 
   const count = state.routes.length;
-  const barWidth = Math.min(screenWidth - SPACING.lg * 2, MAX_WIDTH);
-  const [rowWidth, setRowWidth] = useState(barWidth - PAD * 2 - 2);
+  const barWidth = Math.min(screenWidth - SPACING.xl * 2, MAX_WIDTH);
+  const [rowWidth, setRowWidth] = useState(barWidth - PAD * 2);
   const tabWidth = rowWidth / count;
 
-  // Welke tab onder je vinger ligt terwijl je over de balk schuift.
-  const [hover, setHover] = useState<number | null>(null);
-  const shown = hover ?? state.index;
-
   const x = useSharedValue(state.index * tabWidth);
-  const scale = useSharedValue(1);
   const placed = useRef(false);
   useEffect(() => {
-    if (hover !== null) return;
     if (!placed.current) {
       placed.current = true;
       x.value = state.index * tabWidth;
       return;
     }
     x.value = withSpring(state.index * tabWidth, LENS_SPRING);
-  }, [hover, state.index, tabWidth, x]);
+  }, [state.index, tabWidth, x]);
 
-  const lensStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: x.value }, { scale: scale.value }],
-  }));
+  const lensStyle = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
 
-  const pressTab = (index: number) => {
-    const route = state.routes[index];
-    const event = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
-    if (index !== state.index && !event.defaultPrevented) navigateToTab(route.key);
-  };
-
-  const row = useRef<ViewInstance>(null);
-  const rowLeft = useRef(0);
-  const hovered = useRef<number | null>(null);
-  const onRowLayout = (event: LayoutChangeEvent) => {
-    setRowWidth(event.nativeEvent.layout.width);
-    row.current?.measureInWindow((left) => {
-      rowLeft.current = left;
-    });
-  };
-
-  const panResponder = useMemo(() => {
-    const follow = (event: GestureResponderEvent) => {
-      const finger = event.nativeEvent.pageX - rowLeft.current;
-      const left = clamp(finger - tabWidth / 2, 0, (count - 1) * tabWidth);
-      x.value = left;
-      const index = clamp(Math.round(left / tabWidth), 0, count - 1);
-      if (index !== hovered.current) {
-        hovered.current = index;
-        setHover(index);
-      }
-    };
-    const end = (target: number | null) => {
-      scale.value = withSpring(1, LENS_SPRING);
-      hovered.current = null;
-      setHover(null);
-      if (target !== null && target !== state.index) {
-        pressTab(target);
-      }
-    };
-    return PanResponder.create({
-      onMoveShouldSetPanResponderCapture: (_, gesture) =>
-        Math.abs(gesture.dx) > DRAG_SLOP && Math.abs(gesture.dx) > Math.abs(gesture.dy),
-      onPanResponderGrant: (event) => {
-        scale.value = withSpring(1.08, LENS_SPRING);
-        follow(event);
-      },
-      onPanResponderMove: (event) => follow(event),
-      onPanResponderRelease: () => end(hovered.current),
-      onPanResponderTerminate: () => end(null),
-      onPanResponderTerminationRequest: () => false,
-    });
-    // pressTab hangt enkel af van wat hieronder staat.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [count, tabWidth, state.index, state.routes, x, scale]);
+  const onRowLayout = (event: LayoutChangeEvent) => setRowWidth(event.nativeEvent.layout.width);
 
   if (keyboard) return null;
 
@@ -182,28 +112,28 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTab
             colorScheme={IS_DARK ? 'dark' : 'light'}
           />
         ) : null}
-        <View ref={row} role="tablist" style={styles.row} onLayout={onRowLayout} {...panResponder.panHandlers}>
+        <View role="tablist" style={styles.row} onLayout={onRowLayout}>
           <Animated.View pointerEvents="none" style={[styles.lens, { width: tabWidth }, lensStyle]} />
           {state.routes.map((route, index) => {
             const { options } = descriptors[route.key];
-            const focused = index === shown;
+            const focused = index === state.index;
             const color = focused ? COLORS.onTabActive : TAB_GLASS.inactive;
             const label = typeof options.title === 'string' ? options.title : route.name;
             return (
               <Pressable
                 key={route.key}
                 accessibilityRole="tab"
-                accessibilityState={{ selected: index === state.index }}
+                accessibilityState={{ selected: focused }}
                 accessibilityLabel={options.tabBarAccessibilityLabel ?? label}
                 testID={options.tabBarButtonTestID}
-                onPress={() => pressTab(index)}
+                onPress={() => {
+                  const event = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
+                  if (!focused && !event.defaultPrevented) navigateToTab(route.key);
+                }}
                 onLongPress={() => emitter.emit({ type: 'tabLongPress', target: route.key })}
                 style={styles.tab}
               >
                 {options.tabBarIcon?.({ focused, color, size: ICON_SIZE })}
-                <Text numberOfLines={1} style={[styles.label, { color }, focused && styles.labelActive]}>
-                  {label}
-                </Text>
               </Pressable>
             );
           })}
@@ -211,10 +141,6 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTab
       </View>
     </View>
   );
-}
-
-function clamp(value: number, min: number, max: number): number {
-  return Math.min(Math.max(value, min), max);
 }
 
 /**
@@ -267,8 +193,5 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 3,
   },
-  label: { fontFamily: FONTS.medium, fontSize: 11 },
-  labelActive: { fontFamily: FONTS.bold },
 });

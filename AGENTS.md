@@ -174,7 +174,7 @@ diezelfde vorm te hebben, met een terugval die werkt zonder.
      titel in navy ("Voor jou", "Ook binnenkort").
    - De statusbalk staat donker, ook op Home.
    - **Er is een donker thema** (eind november 2026, richting D "OLED zwart"),
-     te kiezen onder Meer naast Feedback App. **Standaard geel, en het volgt
+     te kiezen bij de eerste start en onder Meer naast Feedback App. **Standaard geel, en het volgt
      het toestel niet.** `src/theme/mode.ts` leest de keuze bij de start en
      `tokens.ts` geeft dan `DARK` in plaats van `LIGHT`; wisselen herstart de
      app, omdat elke `StyleSheet.create` zijn kleuren al bij het laden koos. In
@@ -191,8 +191,8 @@ diezelfde vorm te hebben, met een terugval die werkt zonder.
      2026). Navy is het lichte thema met een navy kop: de titel in papierwit, geel
      voor wat gekozen is (de pil die open staat, de dag in de strook, de ronde
      knop), en de actieve tab op een navy pil met een geel icoon. Op papier is
-     navy gelijk aan geel. Je kiest geel of navy bij de eerste start, naast de
-     taal (`LanguageChoice`), en alle drie onder Meer (een witte pil naast
+     navy gelijk aan geel. Je kiest het thema (alle drie) bij de eerste start,
+     naast de taal (`LanguageChoice`), en later onder Meer (een witte pil naast
      Feedback App die een blad opent). **Wat op de kop staat, kleurt met `HEAD`
      en niet met `COLORS`** (`src/theme/tokens.ts`): `HEAD.ink` voor tekst en
      iconen, `HEAD.wash`, `HEAD.selected`/`onSelected`/`onSelectedAccent`,
@@ -226,9 +226,9 @@ diezelfde vorm te hebben, met een terugval die werkt zonder.
    dag besteld, tot wanneer of wanneer het opent, en een tik klapt de dag open
    om te bestellen of je bestelling te zien. De actieve tab in de tabbalk
    staat op een gele pil. **De tabbalk zweeft** (eind november 2026, optie A):
-   een capsule van glas over de inhoud (`src/components/TabBar.tsx`), echt
-   Liquid Glass op iOS 26 en elders een bijna dekkend vlak, en je kan er met je
-   vinger overheen schuiven om van tab te wisselen. **Elk scherm laat onderaan
+   een capsule van glas over de inhoud (`src/components/TabBar.tsx`), enkel
+   iconen zonder tekst eronder, echt Liquid Glass op iOS 26 en elders een bijna
+   dekkend vlak. **Elk scherm laat onderaan
    zelf plaats**: `HeadScroll` doet dat vanzelf, een andere scroll of lijst
    krijgt een `TabBarSpacer` (als `ListFooterComponent` bij een `FlatList`), en
    een vaste balk onderaan (bestellen) staat er met `barMargin` boven. Vergeet je
@@ -325,8 +325,12 @@ diezelfde vorm te hebben, met een terugval die werkt zonder.
   filter op categorie meer. In de lijst is elk evenement even groot (`EventRow`). Broodjes staat als snelkoppeling op
   Home en heeft enkel Bestellen.
   **Tussen de tabbladen van Kalender, Studies en Tickets veeg je ook opzij**
-  (`SwipeTabs` in `src/components/SwipeTabs.tsx`, eind november 2026): naar
-  links het volgende, naar rechts het vorige, in de volgorde van de pillen. Een
+  (`TabPager` in `src/components/TabPager.tsx`, eind november 2026): de
+  tabbladen liggen naast elkaar als pagina's en volgen je vinger, in de volgorde
+  van de pillen. Een tabblad blijft staan zodra het getekend is, en zijn buren
+  komen kort na het openen, dus een tabblad mag niet aannemen dat het het open
+  tabblad is (`renderPage` geeft `active` mee, en elk tabblad toont zijn eigen
+  pil als gekozen). Een
   horizontale lijst in het scherm (de dagen van de planning, de tickets van een
   bestelling) gaat voor; komt er een tabblad bij, zet het dan ook in die volgorde.
 - `app/_layout.tsx` draagt enkel nog de tabs plus drie modals (inloggen, de

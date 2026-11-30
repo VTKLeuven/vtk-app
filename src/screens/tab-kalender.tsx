@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useScrollToTop } from 'expo-router';
 import { Bell, ChevronLeft, ChevronRight } from 'lucide-react-native';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
 
 import type { AppCalendarEvent } from '../api/contract';
@@ -11,7 +11,8 @@ import { EventRow, MyEventCard } from '../components/EventRow';
 import { CARD_SHADOW } from '../components/HomeSection';
 import { YellowHead, YellowHeadButton, YellowRoundButton, YellowSegmented } from '../components/YellowHead';
 import { PlanningView } from '../components/planning/PlanningView';
-import { SwipeTabs } from '../components/SwipeTabs';
+import { TabPager } from '../components/TabPager';
+import type { HeadTab } from '../components/PageHead';
 import { Button, Card, Empty, ErrorState, Loading, StaleNotice } from '../components/ui';
 import { formatDay } from '../format';
 import { dayKeyOf, todayKey } from '../monthGrid';
@@ -89,6 +90,104 @@ export default function KalenderScreen() {
     option !== null && !(option === 'planning' && !planningTab) && !(option === 'mijn' && !viewer);
   const tab: Tab = chosen !== null && allowed(chosen) ? chosen : fallback;
 
+  const tabs: KalenderTabs = {
+    value: tab,
+    onChange: setChosen,
+    options: [
+      ...(planningTab ? [{ value: 'planning' as const, label: 'Planning' }] : []),
+      { value: 'agenda' as const, label: t('Evenementen', 'Events') },
+      ...(viewer ? [{ value: 'mijn' as const, label: t('Mijn lijst', 'My list') }] : []),
+    ],
+  };
+  // De tabbladen liggen naast elkaar, in de volgorde van de pillen; zie `TabPager`.
+  const tabOrder = tabs.options.map((option) => option.value);
+  const bell = viewer ? (
+    <YellowHeadButton label={t('Meldingen instellen', 'Notification settings')} onPress={() => router.push('/meldingen')}>
+      <Bell color={HEAD.onButton} size={19} />
+    </YellowHeadButton>
+  ) : undefined;
+
+  // De planning heeft haar eigen verticale scroll (de uren van de dag) en tekent
+  // de kop zelf.
+  const planningPage = (pageTabs: KalenderTabs) =>
+    viewer ? (
+      <PlanningView
+        locale={locale}
+        focus={focus}
+        renderHead={(extra) => (
+          <YellowHead title={t('Kalender', 'Calendar')} tabs={pageTabs} right={bell}>
+            {extra}
+          </YellowHead>
+        )}
+        onOpenEvent={(id) => router.push(`/evenement/${id}`)}
+        onOpenCourse={(id) => router.push(`/vak/${id}`)}
+        onOpenStudies={() => router.push({ pathname: '/studies', params: { tab: 'blokken' } })}
+      />
+    ) : (
+      <ScrollView contentContainerStyle={styles.scrollContent}>
+        <View style={styles.overscroll} />
+        <YellowHead title={t('Kalender', 'Calendar')} tabs={pageTabs} />
+        <View style={styles.content}>
+          <Card>
+            <Text style={styles.loginTitle}>{t('Log eerst in', 'Log in first')}</Text>
+            <Text style={styles.loginBody}>
+              {t('Daarna kan je je lessenrooster van KU Leuven importeren, en zie je hier je lessen naast de evenementen van VTK.', 'Then you can import your KU Leuven timetable and see your classes here next to the VTK events.')}
+            </Text>
+            <Button label={t('Inloggen', 'Log in')} onPress={() => router.push('/inloggen')} />
+          </Card>
+        </View>
+        <TabBarSpacer />
+      </ScrollView>
+    );
+
+  return (
+    <TabPager
+      style={styles.root}
+      value={tab}
+      options={tabOrder}
+      onChange={setChosen}
+      renderPage={(page, active) => {
+        // Elk tabblad toont zijn eigen pil als gekozen, ook terwijl je ernaartoe veegt.
+        const pageTabs = { ...tabs, value: page };
+        return page === 'planning' ? (
+          planningPage(pageTabs)
+        ) : (
+          <EventsPage
+            mine={page === 'mijn'}
+            active={active}
+            tabs={pageTabs}
+            bell={bell}
+            scrollRef={page === 'agenda' ? topRef : undefined}
+          />
+        );
+      }}
+    />
+  );
+}
+
+type KalenderTabs = { value: Tab; onChange: (next: Tab) => void; options: HeadTab<Tab>[] };
+
+/**
+ * Evenementen of Mijn lijst: elk een eigen tabblad met een eigen lijst, zodat ze
+ * in de `TabPager` naast elkaar kunnen liggen. Wordt een tabblad opnieuw het open
+ * tabblad, dan ververst het stil: een ster die je op het andere zette, staat dan
+ * ook hier goed.
+ */
+function EventsPage({
+  mine,
+  active,
+  tabs,
+  bell,
+  scrollRef,
+}: {
+  mine: boolean;
+  active: boolean;
+  tabs: KalenderTabs;
+  bell: React.ReactNode;
+  scrollRef?: React.RefObject<ScrollViewInstance | null>;
+}) {
+  const router = useTabRouter();
+  const { locale, viewer } = useApp();
   const [view, setViewState] = useState<Weergave>(() => {
     const stored = getPref(VIEW_KEY);
     return stored === 'agenda' || stored === 'maand' ? 'agenda' : 'lijst';
@@ -107,10 +206,8 @@ export default function KalenderScreen() {
   const inAgenda = (day: string) => day >= agendaStart && day <= agendaEnd;
   const day = selectedDay && inAgenda(selectedDay) ? selectedDay : inAgenda(today) ? today : agendaStart;
 
-  const planning = tab === 'planning';
-  const mine = tab === 'mijn';
-  const agenda = tab === 'agenda' && view === 'agenda';
-  useTrackView(planning ? null : mine ? 'kalender:mijn' : agenda ? 'kalender:evenementen:agenda' : 'kalender:evenementen');
+  const agenda = !mine && view === 'agenda';
+  useTrackView(active ? (mine ? 'kalender:mijn' : agenda ? 'kalender:evenementen:agenda' : 'kalender:evenementen') : null);
 
   const range = agenda
     ? { from: `${addDays(agendaStart, -1)}T00:00:00.000Z`, to: `${addDays(agendaEnd, 2)}T00:00:00.000Z` }
@@ -119,8 +216,15 @@ export default function KalenderScreen() {
     'kalender',
     () => fetchCalendar(locale, { interesse: mine, van: range?.from, tot: range?.to }),
     `${locale}:${mine ? 'mijn' : ''}:${range ? `${range.from}-${range.to}` : 'nu'}`,
-    !planning,
   );
+
+  // Stil verversen wanneer dit tabblad opnieuw open komt; niet bij het eerste tekenen.
+  const wasActive = useRef(active);
+  const { reload } = resource;
+  useEffect(() => {
+    if (active && !wasActive.current) void reload();
+    wasActive.current = active;
+  }, [active, reload]);
 
   /**
    * De ster meteen omzetten en pas daarna verversen. Wachten op het rondje zou
@@ -167,61 +271,6 @@ export default function KalenderScreen() {
       // Bij een reeks het moment van die dag, niet het eerstvolgende.
       at: event.moments?.find((moment) => dayKeyOf(moment.start) === day)?.start,
     }));
-
-  const tabs = {
-    value: tab,
-    onChange: setChosen,
-    options: [
-      ...(planningTab ? [{ value: 'planning' as const, label: 'Planning' }] : []),
-      { value: 'agenda' as const, label: t('Evenementen', 'Events') },
-      ...(viewer ? [{ value: 'mijn' as const, label: t('Mijn lijst', 'My list') }] : []),
-    ],
-  };
-  // Opzij vegen wisselt ook van tabblad, in de volgorde van de pillen; zie `SwipeTabs`.
-  const tabOrder = tabs.options.map((option) => option.value);
-  const bell = viewer ? (
-    <YellowHeadButton label={t('Meldingen instellen', 'Notification settings')} onPress={() => router.push('/meldingen')}>
-      <Bell color={HEAD.onButton} size={19} />
-    </YellowHeadButton>
-  ) : undefined;
-
-  // De planning heeft haar eigen verticale scroll (de uren van de dag) en tekent
-  // de kop zelf.
-  if (planning) {
-    return (
-      <SwipeTabs style={styles.root} value={tab} options={tabOrder} onChange={setChosen}>
-        {viewer ? (
-          <PlanningView
-            locale={locale}
-            focus={focus}
-            renderHead={(extra) => (
-              <YellowHead title={t('Kalender', 'Calendar')} tabs={tabs} right={bell}>
-                {extra}
-              </YellowHead>
-            )}
-            onOpenEvent={(id) => router.push(`/evenement/${id}`)}
-            onOpenCourse={(id) => router.push(`/vak/${id}`)}
-            onOpenStudies={() => router.push({ pathname: '/studies', params: { tab: 'blokken' } })}
-          />
-        ) : (
-          <ScrollView contentContainerStyle={styles.scrollContent}>
-            <View style={styles.overscroll} />
-            <YellowHead title={t('Kalender', 'Calendar')} tabs={tabs} />
-            <View style={styles.content}>
-              <Card>
-                <Text style={styles.loginTitle}>{t('Log eerst in', 'Log in first')}</Text>
-                <Text style={styles.loginBody}>
-                  {t('Daarna kan je je lessenrooster van KU Leuven importeren, en zie je hier je lessen naast de evenementen van VTK.', 'Then you can import your KU Leuven timetable and see your classes here next to the VTK events.')}
-                </Text>
-                <Button label={t('Inloggen', 'Log in')} onPress={() => router.push('/inloggen')} />
-              </Card>
-            </View>
-            <TabBarSpacer />
-          </ScrollView>
-        )}
-      </SwipeTabs>
-    );
-  }
 
   const switcher = (
     <YellowSegmented
@@ -350,28 +399,26 @@ export default function KalenderScreen() {
   }
 
   return (
-    <SwipeTabs style={styles.root} value={tab} options={tabOrder} onChange={setChosen}>
-      <ScrollView ref={topRef}
-        style={styles.root}
-        contentContainerStyle={styles.scrollContent}
-        refreshControl={
-          <RefreshControl
-            refreshing={resource.refreshing}
-            tintColor={COLORS.strong}
-            onRefresh={() => void resource.refresh()}
-          />
-        }
-      >
-        <View style={styles.overscroll} />
-        <YellowHead title={t('Kalender', 'Calendar')} tabs={tabs} right={bell} />
-        {resource.stale ? <StaleNotice onRetry={() => void resource.refresh()} /> : null}
-        <View style={styles.content}>
-          {toolbar}
-          {body}
-        </View>
-        <TabBarSpacer />
-      </ScrollView>
-    </SwipeTabs>
+    <ScrollView ref={scrollRef}
+      style={styles.root}
+      contentContainerStyle={styles.scrollContent}
+      refreshControl={
+        <RefreshControl
+          refreshing={resource.refreshing}
+          tintColor={COLORS.strong}
+          onRefresh={() => void resource.refresh()}
+        />
+      }
+    >
+      <View style={styles.overscroll} />
+      <YellowHead title={t('Kalender', 'Calendar')} tabs={tabs} right={bell} />
+      {resource.stale ? <StaleNotice onRetry={() => void resource.refresh()} /> : null}
+      <View style={styles.content}>
+        {toolbar}
+        {body}
+      </View>
+      <TabBarSpacer />
+    </ScrollView>
   );
 }
 

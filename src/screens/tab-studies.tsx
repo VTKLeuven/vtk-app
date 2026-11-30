@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { BlokkenView } from '../components/studies/BlokkenView';
 import { BurgieclanView } from '../components/studies/BurgieclanView';
 import { CudiView } from '../components/studies/CudiView';
-import { SwipeTabs } from '../components/SwipeTabs';
+import { TabPager } from '../components/TabPager';
 import { STUDIES_TABS, type StudiesTab, type StudiesTabs } from '../components/studies/tabs';
 import { useApp } from '../state/app';
 import { useTabParam } from '../useTabParam';
@@ -51,16 +51,23 @@ export default function StudiesScreen() {
     ],
   };
 
-  // Opzij vegen wisselt ook van tabblad; zie `SwipeTabs`.
+  // De tabbladen liggen naast elkaar; opzij vegen wisselt ook. Zie `TabPager`.
   return (
-    <SwipeTabs value={tab} options={STUDIES_TABS} onChange={setTab}>
-      {tab === 'cudi' ? (
-        <CudiView tabs={tabs} linked={abilities?.cudi !== false} />
-      ) : tab === 'burgieclan' ? (
-        <BurgieclanView tabs={tabs} linked={abilities?.burgieclan !== false} />
-      ) : (
-        <BlokkenView tabs={tabs} />
-      )}
-    </SwipeTabs>
+    <TabPager
+      value={tab}
+      options={STUDIES_TABS}
+      onChange={setTab}
+      renderPage={(page) => {
+        // Elk tabblad toont zijn eigen pil als gekozen, ook terwijl je ernaartoe veegt.
+        const pageTabs = { ...tabs, value: page };
+        return page === 'cudi' ? (
+          <CudiView tabs={pageTabs} linked={abilities?.cudi !== false} />
+        ) : page === 'burgieclan' ? (
+          <BurgieclanView tabs={pageTabs} linked={abilities?.burgieclan !== false} />
+        ) : (
+          <BlokkenView tabs={pageTabs} />
+        );
+      }}
+    />
   );
 }

@@ -12,11 +12,10 @@ import { ThemeOption } from './ThemeChoice';
 
 /**
  * De eerste vraag van de app: Nederlands of Engels, en sinds eind november 2026
- * ook de kleur van de kop, geel of navy. Nederlands en geel staan al gekozen; wie
- * gewoon verdergaat, krijgt de app zoals altijd. Een andere taal of kleur
- * herstart de app, want beide liggen bij de start vast (`src/i18n.ts`,
- * `src/theme/mode.ts`). Het donkere thema staat hier niet bij: dat is een
- * voorkeur voor later, onder Meer.
+ * ook het thema: geel, navy of donker, dezelfde drie als onder Meer. Nederlands
+ * en geel staan al gekozen; wie gewoon verdergaat, krijgt de app zoals altijd.
+ * Een andere taal of kleur herstart de app, want beide liggen bij de start vast
+ * (`src/i18n.ts`, `src/theme/mode.ts`).
  *
  * Staat bewust in beide talen tegelijk: wie nog niets koos, leest misschien
  * geen Nederlands.
@@ -24,7 +23,7 @@ import { ThemeOption } from './ThemeChoice';
 export function LanguageChoice({ onDone }: { onDone: () => void }) {
   const insets = useSafeAreaInsets();
   const [language, setLanguage] = useState<Lang>('nl');
-  const [theme, setTheme] = useState<ThemeMode>(THEME === 'navy' ? 'navy' : 'light');
+  const [theme, setTheme] = useState<ThemeMode>(THEME);
 
   const languages: { value: Lang; label: string; hint: string }[] = [
     { value: 'nl', label: 'Nederlands', hint: 'De app in het Nederlands' },
@@ -33,6 +32,7 @@ export function LanguageChoice({ onDone }: { onDone: () => void }) {
   const themes: { value: ThemeMode; label: string; hint: string }[] = [
     { value: 'light', label: 'Geel · Yellow', hint: 'Een gele kop, zoals vtk.be\nA yellow header, like vtk.be' },
     { value: 'navy', label: 'Navy', hint: 'Een navy kop met geel als accent\nA navy header with yellow accents' },
+    { value: 'dark', label: 'Donker · Dark', hint: "Zwart, voor 's avonds\nBlack, for the evening" },
   ];
 
   const go = () => {
