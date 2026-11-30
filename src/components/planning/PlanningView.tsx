@@ -51,6 +51,7 @@ import { CourseList, SemesterGrid } from './OverviewViews';
 import { ModeBar, PLANNING_MODES, ToolbarButton, type PlanningMode } from './ViewPicker';
 import { YellowRoundButton } from '../YellowHead';
 import { t } from '../../i18n';
+import { TabBarSpacer } from '../TabBar';
 
 const GUTTER = 44;
 const HOUR = 52;
@@ -293,6 +294,7 @@ export const PlanningView = memo(function PlanningView({
               </>
             }
           />
+          <TabBarSpacer />
         </ScrollView>
         {sheets}
       </View>
@@ -324,6 +326,7 @@ export const PlanningView = memo(function PlanningView({
         </Text>
         <SetupForm handle={handle} />
         </View>
+        <TabBarSpacer />
       </ScrollView>
       {sheets}
       </View>
@@ -384,6 +387,7 @@ export const PlanningView = memo(function PlanningView({
               />
             )}
           </View>
+          <TabBarSpacer />
         </ScrollView>
         {sheets}
       </View>
@@ -630,6 +634,7 @@ function Grid({
           </View>
           </GestureDetector>
         </View>
+        <TabBarSpacer />
       </ScrollView>
       </View>
     </View>

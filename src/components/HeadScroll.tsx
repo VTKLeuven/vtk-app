@@ -2,6 +2,7 @@ import { forwardRef } from 'react';
 import { ScrollView, StyleSheet, View, type ScrollViewInstance, type ScrollViewProps } from 'react-native';
 
 import { COLORS } from '../theme/tokens';
+import { TabBarSpacer } from './TabBar';
 
 /**
  * Een scherm dat scrolt, met de kop erin: de kop schuift mee weg naar boven in
@@ -11,7 +12,7 @@ import { COLORS } from '../theme/tokens';
  * `head` is de kop (`PageHead`, `YellowHead`, `PhotoHead`), `contentContainerStyle`
  * geldt voor de inhoud eronder en niet voor de kop, zodat de marges van een scherm
  * de kop niet insnoeren. Boven de kop staat geel voor wanneer je op iOS omlaag
- * trekt.
+ * trekt. Onderaan laat ze plaats voor de zwevende tabbalk (`TabBarSpacer`).
  */
 export const HeadScroll = forwardRef<ScrollViewInstance, ScrollViewProps & { head: React.ReactNode }>(function HeadScroll(
   { head, contentContainerStyle, children, ...rest },
@@ -22,6 +23,7 @@ export const HeadScroll = forwardRef<ScrollViewInstance, ScrollViewProps & { hea
       <View style={styles.overscroll} />
       {head}
       <View style={contentContainerStyle}>{children}</View>
+      <TabBarSpacer />
     </ScrollView>
   );
 });

@@ -13,6 +13,7 @@ import { useApp } from '../../state/app';
 import { COLORS, SPACING, TYPE } from '../../theme/tokens';
 import { CARD_SHADOW } from '../../components/HomeSection';
 import { t } from '../../i18n';
+import { TabBarSpacer } from '../../components/TabBar';
 
 /**
  * Een contentpagina uit het CMS.
@@ -91,6 +92,7 @@ export default function PaginaScreen() {
             </Card>
           </View>
         ) : null}
+        <TabBarSpacer />
       </ScrollView>
     </>
   );

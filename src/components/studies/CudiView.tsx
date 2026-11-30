@@ -48,6 +48,7 @@ import type { StudiesTabs } from './tabs';
 import { CARD_SHADOW } from '../HomeSection';
 import { HeadScroll } from '../HeadScroll';
 import { IS_EN, t } from '../../i18n';
+import { TabBarSpacer } from '../TabBar';
 
 /**
  * Wanneer een oudere cudi geen maximum meestuurt: één. Strenger dan cudi kan nooit
@@ -501,6 +502,7 @@ export function CudiView({ tabs, linked }: { tabs: StudiesTabs; linked: boolean 
           }))}
         />
         </View>
+        <TabBarSpacer />
       </ScrollView>
 
       {count > 0 ? (

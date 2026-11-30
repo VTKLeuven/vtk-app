@@ -16,6 +16,7 @@ import { useTabRouter } from '../navigation';
 import { COLORS, SPACING, TYPE } from '../theme/tokens';
 import { CARD_SHADOW } from '../components/HomeSection';
 import { t } from '../i18n';
+import { TabBarSpacer } from '../components/TabBar';
 
 /** Wachttijd voor een getikte letter een zoekopdracht wordt. */
 const DEBOUNCE_MS = 350;
@@ -98,6 +99,7 @@ export default function ZoekenScreen() {
   return (
     <>
       <FlatList
+        ListFooterComponent={<TabBarSpacer />}
         data={results}
         keyExtractor={(result) => `${result.kind}:${result.id}`}
         style={styles.root}

@@ -16,6 +16,7 @@ import { useApp } from '../state/app';
 import { IS_DARK } from '../theme/mode';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../theme/tokens';
 import { t } from '../i18n';
+import { TabBarSpacer } from '../components/TabBar';
 
 /**
  * De piano in het kasteel reserveren.
@@ -72,6 +73,7 @@ export default function PianoScreen() {
             <Button label={t('Inloggen', 'Log in')} onPress={() => router.push('/inloggen')} />
           </Card>
         </View>
+        <TabBarSpacer />
       </ScrollView>
     );
   }
@@ -226,6 +228,7 @@ export default function PianoScreen() {
           </View>
         ) : null}
       </View>
+      <TabBarSpacer />
     </ScrollView>
   );
 }

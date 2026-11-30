@@ -216,6 +216,45 @@ const HEAD_DARK: typeof HEAD_LIGHT = {
 export const HEAD = IS_DARK ? HEAD_DARK : IS_NAVY ? HEAD_NAVY : HEAD_LIGHT;
 
 /**
+ * De zwevende tabbalk van glas (optie A, eind november 2026; zie
+ * `src/components/TabBar.tsx`). Op iOS 26 is het glas echt (`GlassView`); daar
+ * gelden enkel `rim` en de pil. Elders is het een bijna dekkend vlak met dezelfde
+ * randen, want zonder native blur leest een doorschijnende balk niet over foto's.
+ *
+ * - `fill`: het vlak zonder native glas.
+ * - `rim`: de lichte rand rond de balk.
+ * - `shadow`: de schaduw eronder plus het licht op de bovenrand (`boxShadow`).
+ * - `lensShadow`: het reliëf en de gloed van de pil achter de actieve tab.
+ * - `inactive`: iconen en labels van de tabs die niet open staan.
+ */
+const TAB_GLASS_LIGHT = {
+  fill: 'rgba(255, 255, 255, 0.92)',
+  rim: 'rgba(255, 255, 255, 0.75)',
+  shadow:
+    '0px 14px 34px rgba(14, 26, 54, 0.20), 0px 2px 6px rgba(14, 26, 54, 0.08), inset 0px 1px 0px rgba(255, 255, 255, 0.95), inset 0px -1px 0px rgba(14, 26, 54, 0.06)',
+  lensShadow:
+    'inset 0px 1px 0px rgba(255, 255, 255, 0.75), inset 0px -2px 4px rgba(128, 91, 0, 0.22), 0px 3px 10px rgba(237, 189, 34, 0.45)',
+  inactive: LIGHT.body,
+};
+
+const TAB_GLASS_NAVY: typeof TAB_GLASS_LIGHT = {
+  ...TAB_GLASS_LIGHT,
+  lensShadow:
+    'inset 0px 1px 0px rgba(255, 255, 255, 0.18), inset 0px -2px 4px rgba(0, 0, 0, 0.35), 0px 3px 10px rgba(14, 26, 54, 0.35)',
+};
+
+const TAB_GLASS_DARK: typeof TAB_GLASS_LIGHT = {
+  fill: 'rgba(28, 28, 31, 0.94)',
+  rim: 'rgba(255, 255, 255, 0.14)',
+  shadow: '0px 14px 34px rgba(0, 0, 0, 0.60), inset 0px 1px 0px rgba(255, 255, 255, 0.18)',
+  lensShadow:
+    'inset 0px 1px 0px rgba(255, 255, 255, 0.6), inset 0px -2px 4px rgba(128, 91, 0, 0.3), 0px 0px 18px rgba(255, 210, 63, 0.28)',
+  inactive: DARK.body,
+};
+
+export const TAB_GLASS = IS_DARK ? TAB_GLASS_DARK : IS_NAVY ? TAB_GLASS_NAVY : TAB_GLASS_LIGHT;
+
+/**
  * Een voorbeeld van elk thema in het klein (de kop, een pil erop, het papier),
  * voor de keuze bij de eerste start en onder Meer. Vast per thema en niet uit
  * `COLORS`, want je ziet ze naast elkaar, ook de thema's die nu niet gelden.

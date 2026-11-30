@@ -9,6 +9,7 @@ import { baseUrl } from '../api/client';
 import { HeadButton, PageHead } from '../components/PageHead';
 import { handleShouldStartLoad } from '../components/WebFlow';
 import { Empty } from '../components/ui';
+import { useTabBarSpace } from '../components/TabBar';
 import { COLORS } from '../theme/tokens';
 import { t } from '../i18n';
 
@@ -41,6 +42,8 @@ import { t } from '../i18n';
  * sessiecookie erbij.
  */
 export default function WebScreen() {
+  // De WebView scrolt zelf en kan niet onder de zwevende tabbalk door.
+  const tabSpace = useTabBarSpace();
   const { url, title } = useLocalSearchParams<{ url?: string; title?: string }>();
   // Herladen monteert de WebView opnieuw en begint bij de pagina die je opende.
   const [nonce, setNonce] = useState(0);
@@ -72,7 +75,7 @@ export default function WebScreen() {
   };
 
   return (
-    <View style={styles.root}>
+    <View style={[styles.root, { paddingBottom: tabSpace }]}>
       <PageHead
         title={title ?? 'vtk.be'}
         right={

@@ -225,7 +225,14 @@ diezelfde vorm te hebben, met een terugval die werkt zonder.
    de verkoopdagen eronder als lijst, zoals de shiften (eind november 2026): per
    dag besteld, tot wanneer of wanneer het opent, en een tik klapt de dag open
    om te bestellen of je bestelling te zien. De actieve tab in de tabbalk
-   staat op een gele pil. **De transportplanning (`vervoer.tsx`) volgt de app, maar
+   staat op een gele pil. **De tabbalk zweeft** (eind november 2026, optie A):
+   een capsule van glas over de inhoud (`src/components/TabBar.tsx`), echt
+   Liquid Glass op iOS 26 en elders een bijna dekkend vlak, en je kan er met je
+   vinger overheen schuiven om van tab te wisselen. **Elk scherm laat onderaan
+   zelf plaats**: `HeadScroll` doet dat vanzelf, een andere scroll of lijst
+   krijgt een `TabBarSpacer` (als `ListFooterComponent` bij een `FlatList`), en
+   een vaste balk onderaan (bestellen) staat er met `barMargin` boven. Vergeet je
+   dat, dan verdwijnt het laatste stuk van het scherm achter de balk. **De transportplanning (`vervoer.tsx`) volgt de app, maar
    haar agenda is exact die van logistiek.vtk.be** (drie dagen naast elkaar, de
    hele dag in beeld, dezelfde kleuren, arceringen en randen); verander daar
    niets aan zonder de site. Praesidium hield zijn eigen vorm. De scanner aan de deur

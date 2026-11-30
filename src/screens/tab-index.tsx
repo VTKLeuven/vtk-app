@@ -32,6 +32,7 @@ import { useTabRouter } from '../navigation';
 import { IS_NAVY } from '../theme/mode';
 import { COLORS, FONTS, HEAD, RADIUS, SPACING, TYPE } from '../theme/tokens';
 import { t } from '../i18n';
+import { TabBarSpacer } from '../components/TabBar';
 
 /** Zoveel evenementen staan er onder "Ook binnenkort"; de rest staat in Kalender. */
 const MAX_LATER = 30;
@@ -317,6 +318,7 @@ export default function HomeScreen() {
           </View>
         ) : null}
 
+        <TabBarSpacer />
       </ScrollView>
 
       <MagazineReader

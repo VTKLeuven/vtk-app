@@ -8,6 +8,7 @@ import { WebView } from 'react-native-webview';
 
 import { HeadButton, PageHead } from '../components/PageHead';
 import { Empty } from '../components/ui';
+import { useTabBarSpace } from '../components/TabBar';
 import { COLORS } from '../theme/tokens';
 import { t } from '../i18n';
 
@@ -30,6 +31,8 @@ import { t } from '../i18n';
  * kan daar niet in.
  */
 export default function PdfScreen() {
+  // De WebView scrolt zelf en kan niet onder de zwevende tabbalk door.
+  const tabSpace = useTabBarSpace();
   const { url, title } = useLocalSearchParams<{ url?: string; title?: string }>();
   const [file, setFile] = useState<File | null>(null);
   const [error, setError] = useState(false);
@@ -96,7 +99,7 @@ export default function PdfScreen() {
   }
 
   return (
-    <View style={styles.root}>
+    <View style={[styles.root, { paddingBottom: tabSpace }]}>
       {head}
       {file ? (
         <WebView

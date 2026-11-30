@@ -20,6 +20,7 @@ import { checkoutErrorText, decodeQuantities, paymentErrorText } from '../../tic
 import { IS_DARK } from '../../theme/mode';
 import { COLORS, FONTS, HEAD, RADIUS, SPACING, TYPE } from '../../theme/tokens';
 import { t } from '../../i18n';
+import { barMargin, useTabBarSpace } from '../../components/TabBar';
 
 /**
  * De tweede stap van tickets kopen: wie er komt, je gegevens, de voorwaarden en
@@ -106,6 +107,7 @@ function Order({
   viewerEmail: string;
   onDone: () => void;
 }) {
+  const tabSpace = useTabBarSpace();
   const methods = useMemo(
     () => (event.paymentMethods ?? []).filter((method) => method in METHOD_LABEL),
     [event.paymentMethods],
@@ -429,7 +431,7 @@ function Order({
       </Modal>
 
       {/* Het totaal en de knop, vast onderaan zoals bij de broodjes. */}
-      <View style={styles.bar}>
+      <View style={[styles.bar, { marginBottom: barMargin(tabSpace) }]}>
         <View style={styles.flex}>
           <Text style={styles.barTotal}>
             {seats.length} {seats.length === 1 ? 'ticket' : 'tickets'}, {free ? 'gratis' : formatEuro(totalCents)}

@@ -12,6 +12,7 @@ import { useApp } from '../state/app';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../theme/tokens';
 import { CARD_SHADOW } from '../components/HomeSection';
 import { t } from '../i18n';
+import { TabBarSpacer } from '../components/TabBar';
 
 /**
  * Een tijdslot kiezen om je cursussen af te halen, zoals *Tijdslot reserveren* op
@@ -231,6 +232,7 @@ export default function CudiTijdslotenScreen() {
             ))
           )}
         </View>
+        <TabBarSpacer />
       </ScrollView>
     </View>
   );

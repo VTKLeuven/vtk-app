@@ -21,6 +21,7 @@ import { fetchTransportWeek } from '../api/endpoints';
 import { messageFor, useResource } from '../api/useResource';
 import { SlideSheet } from '../components/SlideSheet';
 import { PageHead } from '../components/PageHead';
+import { useTabBarSpace } from '../components/TabBar';
 import { ErrorState, Loading, StaleNotice } from '../components/ui';
 import { formatTime } from '../format';
 import { dayKeyOf, todayKey } from '../monthGrid';
@@ -77,6 +78,7 @@ type Placed = { trip: AppTransportTrip; from: number; to: number; lane: number; 
 export default function VervoerScreen() {
   const { locale } = useApp();
   const insets = useSafeAreaInsets();
+  const tabSpace = useTabBarSpace();
   const { width } = useWindowDimensions();
   const [open, setOpen] = useState<AppTransportTrip | null>(null);
   const [paneHeight, setPaneHeight] = useState(0);
@@ -412,7 +414,7 @@ export default function VervoerScreen() {
       </GestureDetector>
 
       {current.vehicles.length > 0 ? (
-        <View style={[styles.footer, { paddingBottom: SPACING.sm + insets.bottom }]}>
+        <View style={[styles.footer, { paddingBottom: SPACING.sm + Math.max(insets.bottom, tabSpace) }]}>
           <View style={styles.legend}>
             {current.vehicles.map((vehicle) => (
               <View key={vehicle.id} style={styles.legendItem}>

@@ -24,6 +24,7 @@ import { COLORS, FONTS, HEAD, SPACING, TYPE } from '../theme/tokens';
 import { useTabParam } from '../useTabParam';
 import { useTrackView } from '../usage';
 import { t } from '../i18n';
+import { TabBarSpacer } from '../components/TabBar';
 
 /** De tabbladen in de kop. */
 type Tab = 'planning' | 'agenda' | 'mijn';
@@ -215,6 +216,7 @@ export default function KalenderScreen() {
                 <Button label={t('Inloggen', 'Log in')} onPress={() => router.push('/inloggen')} />
               </Card>
             </View>
+            <TabBarSpacer />
           </ScrollView>
         )}
       </SwipeTabs>
@@ -367,6 +369,7 @@ export default function KalenderScreen() {
           {toolbar}
           {body}
         </View>
+        <TabBarSpacer />
       </ScrollView>
     </SwipeTabs>
   );

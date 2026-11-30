@@ -21,6 +21,7 @@ import { useTabRouter } from '../navigation';
 import { applyTheme, THEME, type ThemeMode } from '../theme/mode';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../theme/tokens';
 import { t } from '../i18n';
+import { TabBarSpacer } from '../components/TabBar';
 
 /**
  * Meer: alles wat je opzoekt in plaats van doet.
@@ -210,6 +211,7 @@ export default function MeerScreen() {
             ) : null}
           </View>
         </View>
+        <TabBarSpacer />
       </ScrollView>
     </View>
   );

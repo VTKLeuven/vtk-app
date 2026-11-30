@@ -27,6 +27,7 @@ import { useTabRouter } from '../navigation';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../theme/tokens';
 import { HeadScroll } from '../components/HeadScroll';
 import { t } from '../i18n';
+import { TabBarSpacer, barMargin, useTabBarSpace } from '../components/TabBar';
 
 /** Onder dit aantal zegt de voorraad iets; daarboven staat ze er niet, zoals op /theokot. */
 const LOW_STOCK = 5;
@@ -151,6 +152,7 @@ function Ordering({
   onChanged: () => void;
 }) {
   const { sessions, ban, message, maxItemsPerOrder, maxWeeklySpecialPerOrder } = data;
+  const tabSpace = useTabBarSpace();
   const [expanded, setExpanded] = useState<string | null>(null);
   const open = sessions.find((session) => session.id === expanded) ?? null;
   const day = useDayOrder(open, {
@@ -217,10 +219,11 @@ function Ordering({
             </View>
           )}
         </View>
+        {open && day.ordering ? null : <TabBarSpacer />}
       </ScrollView>
 
       {open && day.ordering ? (
-        <View style={styles.bar}>
+        <View style={[styles.bar, { marginBottom: barMargin(tabSpace) }]}>
           <View style={styles.flex}>
             <Text style={styles.barTotal}>
               {day.totals.items === 0

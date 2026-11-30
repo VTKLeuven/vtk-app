@@ -1,8 +1,9 @@
 import { Tabs } from 'expo-router';
 import { BookOpen, CalendarDays, House, LayoutGrid, Ticket, type LucideIcon } from 'lucide-react-native';
-import { StyleSheet, Text, View, type ColorValue } from 'react-native';
+import { type ColorValue } from 'react-native';
 
-import { COLORS, FONTS, RADIUS } from '../../src/theme/tokens';
+import { TabBar } from '../../src/components/TabBar';
+import { COLORS } from '../../src/theme/tokens';
 import { t } from '../../src/i18n';
 
 /**
@@ -38,11 +39,11 @@ import { t } from '../../src/i18n';
  * eerste scherm kunnen bereiken zonder eerst ergens in te duiken. Broodjes staat
  * als snelkoppeling op Home.
  *
- * De balk volgt de site: papieren grond, een dunne `--line` bovenrand, navy voor
- * wat actief is. Sinds de gele koppen (november 2026) staat de actieve tab op een
- * gele pil, zoals in de ontwerpen van Home: het enige geel in de balk, en het
- * zegt waar je bent. In het navy thema is die pil navy met een geel icoon, zoals
- * de kop (`COLORS.tabActive`).
+ * De balk is een zwevende capsule van glas (optie A, eind november 2026), met
+ * de actieve tab op een gele pil; in het navy thema is die pil navy met een geel
+ * icoon (`COLORS.tabActive`). Je kan ook met je vinger over de balk schuiven.
+ * De balk zelf staat in `src/components/TabBar.tsx`, en daar staat ook waarom
+ * elk scherm onderaan plaats moet laten (`useTabBarSpace`, `TabBarSpacer`).
  */
 export default function TabsLayout() {
   return (
@@ -53,21 +54,9 @@ export default function TabsLayout() {
        * voelt als weggeslingerd worden.
        */
       backBehavior="history"
+      tabBar={(props) => <TabBar {...props} />}
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: COLORS.strong,
-        tabBarInactiveTintColor: COLORS.muted,
-        tabBarStyle: {
-          backgroundColor: COLORS.paper,
-          borderTopColor: COLORS.line,
-          borderTopWidth: 1,
-        },
-        tabBarLabelStyle: { fontFamily: FONTS.medium, fontSize: 11 },
-        // Breed genoeg voor de pil achter het icoon; standaard is het vakje zo groot als het icoon.
-        tabBarIconStyle: { width: PILL_WIDTH, height: PILL_HEIGHT },
-        tabBarLabel: ({ focused, color, children }) => (
-          <Text style={[styles.label, { color }, focused && styles.labelActive]}>{children}</Text>
-        ),
         sceneStyle: { backgroundColor: COLORS.paper },
       }}
     >
@@ -107,33 +96,9 @@ export default function TabsLayout() {
   );
 }
 
-const PILL_WIDTH = 60;
-const PILL_HEIGHT = 32;
-
-/**
- * Het icoon van een tab, op een gele pil wanneer de tab open staat. De balk tekent
- * elk icoon twee keer (actief en niet) en laat ze in elkaar overvloeien, dus de
- * pil verschijnt en verdwijnt vanzelf zacht.
- */
+/** Het icoon van een tab; de pil erachter tekent `TabBar`. */
 function tabIcon(Icon: LucideIcon) {
   return function TabIcon({ focused, color, size }: { focused: boolean; color: ColorValue; size: number }) {
-    return (
-      <View style={[styles.pill, focused && styles.pillActive]}>
-        <Icon color={focused ? COLORS.onTabActive : typeof color === 'string' ? color : COLORS.muted} size={size} strokeWidth={focused ? 2.2 : 2} />
-      </View>
-    );
+    return <Icon color={typeof color === 'string' ? color : COLORS.muted} size={size} strokeWidth={focused ? 2.2 : 2} />;
   };
 }
-
-const styles = StyleSheet.create({
-  pill: {
-    width: PILL_WIDTH,
-    height: PILL_HEIGHT,
-    borderRadius: RADIUS.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  pillActive: { backgroundColor: COLORS.tabActive },
-  label: { fontFamily: FONTS.medium, fontSize: 11, marginTop: 2 },
-  labelActive: { fontFamily: FONTS.bold },
-});

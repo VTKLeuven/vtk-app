@@ -25,6 +25,7 @@ import { encodeQuantities } from '../../ticketOrder';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../../theme/tokens';
 import { CARD_SHADOW } from '../../components/HomeSection';
 import { t } from '../../i18n';
+import { TabBarSpacer } from '../../components/TabBar';
 
 /**
  * Eén evenement.
@@ -408,6 +409,7 @@ export function EventView({ id }: { id: string }) {
           ) : null}
 
         </View>
+        <TabBarSpacer />
       </ScrollView>
       {ticket.data && ticketSlug ? (
         <TicketOrderBar

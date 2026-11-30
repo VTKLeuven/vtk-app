@@ -15,6 +15,7 @@ import { useTabRouter } from '../../navigation';
 import { COLORS, RADIUS, SPACING, TYPE } from '../../theme/tokens';
 import { CARD_SHADOW } from '../../components/HomeSection';
 import { t } from '../../i18n';
+import { TabBarSpacer } from '../../components/TabBar';
 
 /**
  * De pagina's onder één categorie.
@@ -51,6 +52,7 @@ export default function CategorieScreen() {
   return (
     <>
       <FlatList
+        ListFooterComponent={<TabBarSpacer />}
         // De kop schuift mee weg, zoals op een pagina; de lijst heeft haar eigen marge.
         ListHeaderComponent={
           <View style={styles.headWrap}>

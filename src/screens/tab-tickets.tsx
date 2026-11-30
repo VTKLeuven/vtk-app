@@ -36,6 +36,7 @@ import { COLORS, FONTS, HEAD, RADIUS, SPACING, TYPE } from '../theme/tokens';
 import { useTabParam } from '../useTabParam';
 import { useTrackView } from '../usage';
 import { t } from '../i18n';
+import { TabBarSpacer } from '../components/TabBar';
 
 type Tab = 'kopen' | 'mijne';
 /** In de volgorde van de pillen, voor het opzij vegen. */
@@ -163,6 +164,7 @@ function Frame({
         {head}
         {stale && onRefresh ? <StaleNotice onRetry={onRefresh} /> : null}
         <View style={styles.content}>{children}</View>
+        <TabBarSpacer />
       </ScrollView>
     </View>
   );

@@ -20,6 +20,7 @@ import { Button, Card, CardList, Empty, ErrorState, Loading, MarginRegister, Sta
 import type { StudiesTabs } from './tabs';
 import { HeadScroll } from '../HeadScroll';
 import { t } from '../../i18n';
+import { TabBarSpacer } from '../TabBar';
 
 /**
  * Burgieclan, het derde tabblad van Studies: de documenten van je vakken.
@@ -190,6 +191,7 @@ export function BurgieclanView({ tabs, linked }: { tabs: StudiesTabs; linked: bo
           ]}
         />
       </View>
+      <TabBarSpacer />
     </ScrollView>
   );
 }

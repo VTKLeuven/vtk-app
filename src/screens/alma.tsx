@@ -28,6 +28,7 @@ import { CardList, Empty, ErrorState, Loading, MarginRegister, SectionHeading, S
 import { useApp } from '../state/app';
 import { COLORS, FONTS, HEAD, RADIUS, SPACING, TYPE } from '../theme/tokens';
 import { t } from '../i18n';
+import { TabBarSpacer } from '../components/TabBar';
 
 type Slug = AppAlmaRestaurant['slug'];
 
@@ -210,6 +211,7 @@ export default function AlmaScreen() {
           />
         )}
       />
+      <TabBarSpacer />
     </ScrollView>
   );
 }

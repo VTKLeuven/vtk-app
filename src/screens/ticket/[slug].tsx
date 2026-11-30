@@ -19,6 +19,7 @@ import { encodeQuantities } from '../../ticketOrder';
 import { COLORS, SPACING, TYPE } from '../../theme/tokens';
 import { EventView } from '../evenement/[id]';
 import { t } from '../../i18n';
+import { TabBarSpacer } from '../../components/TabBar';
 
 /**
  * Tickets kopen, stap één: welke tickets en hoeveel.
@@ -131,6 +132,7 @@ function Shop({
             </Card>
           </>
         ) : null}
+        <TabBarSpacer />
       </ScrollView>
 
       <TicketOrderBar selection={selection} onOrder={() => onOrder(selection.quantities)} />

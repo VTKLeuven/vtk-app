@@ -16,6 +16,7 @@ import { Empty, ErrorState, Loading, StaleNotice } from '../components/ui';
 import { COLORS, RADIUS, SPACING, TYPE } from '../theme/tokens';
 import { CARD_SHADOW } from '../components/HomeSection';
 import { t } from '../i18n';
+import { TabBarSpacer } from '../components/TabBar';
 
 /**
  * De lokalenzoeker.
@@ -202,6 +203,7 @@ export default function LokalenScreen() {
   return (
     <View style={styles.root}>
       <FlatList
+        ListFooterComponent={<TabBarSpacer />}
         data={results}
         keyExtractor={(room) => room.id}
         style={styles.root}

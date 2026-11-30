@@ -5,6 +5,7 @@ import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import type { AppPhoto } from '../api/contract';
 import { COLORS } from '../theme/tokens';
 import { t } from '../i18n';
+import { TabBarSpacer } from './TabBar';
 
 /** De naad tussen twee foto's, zoals een contactblad. */
 const GAP = 2;
@@ -83,6 +84,7 @@ export function PhotoMosaic({
 
   return (
     <FlatList
+      ListFooterComponent={<TabBarSpacer />}
       data={chunks}
       keyExtractor={(chunk) => chunk.photos[0].id}
       style={styles.root}

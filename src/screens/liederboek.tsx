@@ -8,6 +8,7 @@ import { liederboek, normalize, pageNumber, type Song } from '../liederboek';
 import { useTabRouter } from '../navigation';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../theme/tokens';
 import { t } from '../i18n';
+import { TabBarSpacer } from '../components/TabBar';
 
 type Book = 'alle' | 'leuven' | 'kvhv';
 
@@ -46,6 +47,7 @@ export default function LiederboekScreen() {
 
   return (
     <FlatList
+      ListFooterComponent={<TabBarSpacer />}
       data={shown}
       keyExtractor={(song) => String(song.id)}
       style={styles.root}

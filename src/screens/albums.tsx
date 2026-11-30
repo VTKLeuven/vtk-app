@@ -13,6 +13,7 @@ import { Empty, ErrorState, Loading, StaleNotice } from '../components/ui';
 import { useApp } from '../state/app';
 import { COLORS, FONTS, SPACING, TYPE } from '../theme/tokens';
 import { t } from '../i18n';
+import { TabBarSpacer } from '../components/TabBar';
 
 /** Een rij in de lijst: het album dat een jaar opent, of twee naast elkaar. */
 type Row = { kind: 'feature'; album: AppAlbum } | { kind: 'pair'; albums: AppAlbum[] };
@@ -107,6 +108,7 @@ export default function AlbumsScreen() {
   return (
     <>
       <SectionList
+        ListFooterComponent={<TabBarSpacer />}
         sections={sections}
         keyExtractor={(row) =>
           row.kind === 'feature' ? row.album.slug : row.albums.map((album) => album.slug).join('+')

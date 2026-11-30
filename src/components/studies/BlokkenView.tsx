@@ -29,6 +29,7 @@ import { useTabRouter } from '../../navigation';
 import { COLORS, FONTS, HEAD, RADIUS, SPACING, TYPE } from '../../theme/tokens';
 import type { StudiesTabs } from './tabs';
 import { IS_EN, t } from '../../i18n';
+import { TabBarSpacer } from '../TabBar';
 
 /**
  * Samen blokken.
@@ -194,6 +195,7 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
             <Button label={t('Inloggen', 'Log in')} onPress={() => router.push('/inloggen')} />
           </Card>
         </View>
+        <TabBarSpacer />
       </ScrollView>
     );
   }
@@ -307,6 +309,7 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
         }}
         onClose={() => setPickingGroup(false)}
       />
+      <TabBarSpacer />
     </ScrollView>
   );
 }
