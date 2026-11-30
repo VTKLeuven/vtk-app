@@ -5,9 +5,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View, type ScrollViewInstance } from 'react-native';
 import { Image } from 'expo-image';
 
-import type { AppStudyGroup, AppStudyMemberState, AppStudyOverview } from '../../api/contract';
+import type { AppStudyGroup, AppStudyMemberState, AppStudyOverview, AppStudyPeriod } from '../../api/contract';
 import {
   fetchStudyOverview,
+  rejoinPraesidiumGroup,
   setStudySubjects,
   startStudySession,
   stopStudySession,
@@ -105,6 +106,8 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
   const session = overview?.session ?? null;
   const groups = overview?.groups ?? [];
   const group = groups.find((item) => item.id === activeGroupId) ?? groups[0] ?? null;
+  // Deze week, of sinds het begin van de blok (of het semester).
+  const [scope, setScope] = useState<Scope>('week');
 
   /** De klok tikt enkel wanneer er iets te tikken valt. */
   useEffect(() => {
@@ -286,11 +289,17 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
             <Room group={group} onOpen={() => router.push(`/studiegroep/${group.id}`)} />
           </View>
         ) : (
-          <NoGroups onNew={() => router.push('/studiegroep/nieuw')} />
+          <NoGroups
+            onNew={() => router.push('/studiegroep/nieuw')}
+            onRejoin={overview.praesidiumGroup === 'left' ? () => call(rejoinPraesidiumGroup) : undefined}
+          />
         )}
 
         {group?.weeklyGoalMinutes ? <GroupGoal group={group} /> : null}
-        {group ? <Leaderboard group={group} /> : null}
+        {group ? (
+          <Leaderboard group={group} period={overview.period ?? null} scope={scope} onScope={setScope} />
+        ) : null}
+        {group?.posts?.length ? <PostBoard group={group} period={overview.period ?? null} scope={scope} /> : null}
 
         <YourWeek overview={overview} yours={yours} />
       </View>
@@ -299,6 +308,14 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
         visible={pickingGroup}
         groups={groups}
         activeId={group?.id ?? null}
+        onRejoin={
+          overview.praesidiumGroup === 'left'
+            ? () => {
+                setPickingGroup(false);
+                void call(rejoinPraesidiumGroup);
+              }
+            : undefined
+        }
         onPick={(id) => {
           setActiveGroupId(id);
           setPickingGroup(false);
@@ -631,7 +648,8 @@ function Room({ group, onOpen }: { group: AppStudyGroup; onOpen: () => void }) {
         style={({ pressed }) => [styles.groupLink, pressed && styles.rowPressed]}
       >
         <Text style={styles.groupLinkText}>
-          {group.memberCount} {group.memberCount === 1 ? 'lid' : 'leden'} &middot; code {group.code}
+          {group.memberCount} {group.memberCount === 1 ? t('lid', 'member') : t('leden', 'members')} &middot;{' '}
+          {group.kind === 'praesidium' ? t('iedereen op een post', 'everyone on a post') : `code ${group.code}`}
         </Text>
         <ChevronRight color={COLORS.muted} size={17} />
       </Pressable>
@@ -709,33 +727,158 @@ function GroupGoal({ group }: { group: AppStudyGroup }) {
 
 // ── De ranglijst ────────────────────────────────────────────────────────────
 
-function Leaderboard({ group }: { group: AppStudyGroup }) {
-  const best = Math.max(1, ...group.members.map((member) => member.weekSeconds));
+type Scope = 'week' | 'period';
+
+function periodLabel(period: AppStudyPeriod): string {
+  return period.kind === 'blok' ? t('Sinds de blok', 'Since exams began') : t('Dit semester', 'This semester');
+}
+
+/** Deze week of de hele blok: twee pillen rechts boven een ranglijst. */
+function ScopeSwitch({
+  period,
+  scope,
+  onScope,
+}: {
+  period: AppStudyPeriod;
+  scope: Scope;
+  onScope: (next: Scope) => void;
+}) {
+  const options: { value: Scope; label: string }[] = [
+    { value: 'week', label: t('Week', 'Week') },
+    { value: 'period', label: period.kind === 'blok' ? t('Blok', 'Exams') : t('Semester', 'Semester') },
+  ];
+  return (
+    <View style={styles.scope} accessibilityRole="radiogroup">
+      {options.map((option) => {
+        const active = option.value === scope;
+        return (
+          <Pressable
+            key={option.value}
+            accessibilityRole="radio"
+            accessibilityState={{ selected: active }}
+            accessibilityLabel={option.value === 'week' ? t('Deze week', 'This week') : periodLabel(period)}
+            onPress={() => onScope(option.value)}
+            hitSlop={6}
+            style={[styles.scopePill, active && styles.scopePillOn]}
+          >
+            <Text style={[styles.scopeText, active && styles.scopeTextOn]}>{option.label}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+function Leaderboard({
+  group,
+  period,
+  scope,
+  onScope,
+}: {
+  group: AppStudyGroup;
+  period: AppStudyPeriod | null;
+  scope: Scope;
+  onScope: (next: Scope) => void;
+}) {
+  const shown: Scope = period ? scope : 'week';
+  const secondsOf = (member: AppStudyMemberState) =>
+    shown === 'week' ? member.weekSeconds : (member.periodSeconds ?? 0);
+  const ranked = [...group.members].sort(
+    (a, b) => secondsOf(b) - secondsOf(a) || a.name.localeCompare(b.name, 'nl'),
+  );
+  const best = Math.max(1, ...ranked.map(secondsOf));
+  const praesidium = group.kind === 'praesidium';
 
   return (
     <Card>
-      <Text style={styles.label}>{t('Deze week', 'This week')}</Text>
-      {group.members.map((member, index) => (
+      <View style={styles.boardHead}>
+        <Text style={[styles.label, styles.boardLabel]}>
+          {praesidium ? t('Per persoon', 'Per person') : shown === 'week' || !period ? t('Deze week', 'This week') : periodLabel(period)}
+        </Text>
+        {period ? <ScopeSwitch period={period} scope={shown} onScope={onScope} /> : null}
+      </View>
+      {ranked.map((member, index) => (
         <View key={member.userId} style={styles.rank}>
           <Text style={styles.pos}>{index + 1}</Text>
           <Avatar member={member} live={member.studying} />
           <View style={styles.rankText}>
             <Text style={styles.rankName} numberOfLines={1}>
               {member.isYou ? t('Jij', 'You') : member.name}
+              {member.post ? <Text style={styles.rankPost}>{`  ${member.post}`}</Text> : null}
             </Text>
             <View style={styles.bar}>
               <View
                 style={[
                   styles.barFill,
                   member.isYou && styles.barFillMine,
-                  { width: `${Math.round((member.weekSeconds / best) * 100)}%` },
+                  { width: `${Math.round((secondsOf(member) / best) * 100)}%` },
                 ]}
               />
             </View>
           </View>
-          <Text style={styles.rankTime}>{formatSpan(member.weekSeconds)}</Text>
+          <Text style={styles.rankTime}>{formatSpan(secondsOf(member))}</Text>
         </View>
       ))}
+    </Card>
+  );
+}
+
+/**
+ * De competitie per post in de praesidiumgroep: het gemiddelde per lid, zodat een
+ * kleine post eerlijk kan winnen van een grote. De server rekent; de app sorteert
+ * enkel op de gekozen periode.
+ */
+function PostBoard({
+  group,
+  period,
+  scope,
+}: {
+  group: AppStudyGroup;
+  period: AppStudyPeriod | null;
+  scope: Scope;
+}) {
+  const posts = group.posts ?? [];
+  const shown: Scope = period ? scope : 'week';
+  const secondsOf = (post: (typeof posts)[number]) =>
+    shown === 'week' ? post.weekAverageSeconds : post.periodAverageSeconds;
+  const ranked = [...posts].sort((a, b) => secondsOf(b) - secondsOf(a) || a.name.localeCompare(b.name, 'nl'));
+  const best = Math.max(1, ...ranked.map(secondsOf));
+  const mine = new Set(
+    group.members.filter((member) => member.isYou).flatMap((member) => (member.post ?? '').split(' · ')),
+  );
+
+  return (
+    <Card>
+      <Text style={styles.label}>
+        {t('Per post', 'Per post')} &middot;{' '}
+        {shown === 'week' || !period ? t('deze week', 'this week') : periodLabel(period).toLowerCase()}
+      </Text>
+      {ranked.map((post, index) => (
+        <View key={post.slug} style={styles.rank}>
+          <Text style={styles.pos}>{index + 1}</Text>
+          <View style={styles.rankText}>
+            <Text style={styles.rankName} numberOfLines={1}>
+              {post.name}
+              <Text style={styles.rankPost}>
+                {`  ${post.memberCount} ${post.memberCount === 1 ? t('lid', 'member') : t('leden', 'members')}`}
+              </Text>
+            </Text>
+            <View style={styles.bar}>
+              <View
+                style={[
+                  styles.barFill,
+                  mine.has(post.name) && styles.barFillMine,
+                  { width: `${Math.round((secondsOf(post) / best) * 100)}%` },
+                ]}
+              />
+            </View>
+          </View>
+          <Text style={styles.rankTime}>{formatSpan(secondsOf(post))}</Text>
+        </View>
+      ))}
+      <Text style={styles.hint}>
+        {t('Gemiddeld per lid, zodat elke post evenveel kans heeft.', 'Average per member, so every post has the same chance.')}
+      </Text>
     </Card>
   );
 }
@@ -819,6 +962,7 @@ function GroupSheet({
   activeId,
   onPick,
   onNew,
+  onRejoin,
   onClose,
 }: {
   visible: boolean;
@@ -826,6 +970,8 @@ function GroupSheet({
   activeId: string | null;
   onPick: (id: string) => void;
   onNew: () => void;
+  /** Enkel wie uit de praesidiumgroep stapte. */
+  onRejoin?: () => void;
   onClose: () => void;
 }) {
   return (
@@ -855,12 +1001,15 @@ function GroupSheet({
           );
         })}
       </View>
+      {onRejoin ? (
+        <Button label={t('Terug in de praesidiumgroep', 'Rejoin the praesidium group')} variant="ghost" onPress={onRejoin} />
+      ) : null}
       <Button label={t('Groep maken of deelnemen', 'Create or join a group')} variant="ghost" onPress={onNew} />
     </Sheet>
   );
 }
 
-function NoGroups({ onNew }: { onNew: () => void }) {
+function NoGroups({ onNew, onRejoin }: { onNew: () => void; onRejoin?: () => void }) {
   return (
     <Card>
       <View style={styles.cardHead}>
@@ -873,6 +1022,9 @@ function NoGroups({ onNew }: { onNew: () => void }) {
         {t('Maak een groep, deel de code met je vrienden, en jullie zien van elkaar wie er zit. Je tijd is enkel zichtbaar voor wie in dezelfde groep zit.', 'Create a group, share the code with your friends, and you see who is studying. Your time is only visible to people in the same group.')}
       </Text>
       <Button label={t('Groep maken of deelnemen', 'Create or join a group')} onPress={onNew} />
+      {onRejoin ? (
+        <Button label={t('Terug in de praesidiumgroep', 'Rejoin the praesidium group')} variant="ghost" onPress={onRejoin} />
+      ) : null}
     </Card>
   );
 }
@@ -1053,6 +1205,20 @@ const styles = StyleSheet.create({
   },
   rankText: { flex: 1, minWidth: 0, gap: 5 },
   rankName: { ...TYPE.small, fontFamily: TYPE.cardTitle.fontFamily, color: COLORS.ink },
+  rankPost: { ...TYPE.small, color: COLORS.muted },
+  boardHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.sm },
+  boardLabel: { marginBottom: 0, flexShrink: 1 },
+  scope: { flexDirection: 'row', gap: 4, marginBottom: SPACING.xs },
+  scopePill: {
+    paddingHorizontal: SPACING.md,
+    paddingVertical: 5,
+    borderRadius: RADIUS.pill,
+    borderWidth: 1,
+    borderColor: COLORS.line2,
+  },
+  scopePillOn: { backgroundColor: COLORS.selected, borderColor: COLORS.selected },
+  scopeText: { ...TYPE.small, color: COLORS.body },
+  scopeTextOn: { color: COLORS.onSelected, fontFamily: TYPE.cardTitle.fontFamily },
   bar: { height: 4, borderRadius: RADIUS.pill, backgroundColor: COLORS.paper2, overflow: 'hidden' },
   barFill: { height: '100%', backgroundColor: COLORS.strong, borderRadius: RADIUS.pill },
   barFillMine: { backgroundColor: COLORS.yellowDeep },

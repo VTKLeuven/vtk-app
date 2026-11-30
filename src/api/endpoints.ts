@@ -437,6 +437,11 @@ export function leaveStudyGroup(groupId: string, memberId?: string): Promise<App
   });
 }
 
+/** Terug in de praesidiumgroep van Blokken, na eruit gestapt te zijn. */
+export function rejoinPraesidiumGroup(): Promise<AppStudyOverview> {
+  return apiFetch(appApi('/studeren/groepen/praesidium'), { method: 'POST' });
+}
+
 // ── Lokalen ─────────────────────────────────────────────────────────────────
 
 /**

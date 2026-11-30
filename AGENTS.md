@@ -302,7 +302,10 @@ diezelfde vorm te hebben, met een terugval die werkt zonder.
   tabbladen als pillen in de kop: Blokken (samen blokken), Cursusdienst en
   Burgieclan. Elk tabblad is een weergave in `src/components/studies/` die zijn
   eigen gele kop (`YellowHead`, zoals Kalender) tekent met dezelfde pillen; je
-  studiegroep kies je boven de zaal en niet als pillen in de kop, en de knop
+  studiegroep kies je boven de zaal en niet als pillen in de kop (wie op een
+  post van het praesidium staat, zit vanzelf in de groep "Praesidium", zonder
+  code, met een ranglijst per persoon en per post, het gemiddelde per lid, voor
+  deze week of sinds de blok; de server rekent dat, zie `studyGroups.ts` op de site), en de knop
   naar de tijdsloten van cudi staat altijd in de kop; `routes:check` kijkt ook in die
   map. Cudi en Burgieclan zijn gewone schermen op gegevens die vtk.be ondertekend
   bij hen ophaalt (`lib/cudi/` en `lib/burgieclan/` op de site): reserveren en
