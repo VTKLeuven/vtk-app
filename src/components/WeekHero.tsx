@@ -210,6 +210,10 @@ function EventCard({
   const when = event.allDay ? t('Hele dag', 'All day') : `${formatTime(start, locale)} – ${formatTime(end, locale)}`;
   const title = moment?.label ? `${event.title}: ${moment.label}` : event.title;
   const location = moment?.location ?? event.location;
+  // De affiche van dit moment: `event.imageUrl` is die van het eerstvolgende, en
+  // dat is na het loopje van vandaag al dat van volgende week.
+  const imageUrl = moment?.imageUrl ?? event.imageUrl;
+  const imageCrop = moment?.imageUrl ? (moment.imageCrop ?? null) : event.imageCrop;
   const meta = [location, event.ticketSlug ? 'tickets' : null].filter(Boolean).join(' · ');
 
   return (
@@ -222,8 +226,8 @@ function EventCard({
       style={({ pressed }) => [styles.card, { width }, pressed && styles.cardPressed]}
     >
       <View style={styles.photo}>
-        {event.imageUrl ? (
-          <CroppedPhoto source={{ uri: event.imageUrl }} crop={event.imageCrop} kind="hero" transition={150} />
+        {imageUrl ? (
+          <CroppedPhoto source={{ uri: imageUrl }} crop={imageCrop} kind="hero" transition={150} />
         ) : null}
       </View>
       <View style={styles.cardBody}>

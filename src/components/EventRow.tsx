@@ -19,6 +19,9 @@ function momentOf(event: AppCalendarEvent, at?: string) {
     end: moment?.end ?? event.end,
     location: moment?.location ?? event.location,
     label: moment?.label ?? null,
+    // De affiche van dit moment; `event.imageUrl` is die van het eerstvolgende.
+    imageUrl: moment?.imageUrl ?? event.imageUrl,
+    imageCrop: moment?.imageUrl ? (moment.imageCrop ?? null) : event.imageCrop,
   };
 }
 
@@ -65,8 +68,8 @@ export function EventRow({
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
     >
       <View style={styles.photo}>
-        {event.imageUrl ? (
-          <CroppedPhoto source={{ uri: event.imageUrl }} crop={event.imageCrop} kind="focus" transition={120} />
+        {moment.imageUrl ? (
+          <CroppedPhoto source={{ uri: moment.imageUrl }} crop={moment.imageCrop} kind="focus" transition={120} />
         ) : null}
       </View>
       <View style={styles.text}>
@@ -162,8 +165,8 @@ export function MyEventCard({
       style={({ pressed }) => [styles.card, pressed && styles.pressed]}
     >
       <View style={styles.cardPhoto}>
-        {event.imageUrl ? (
-          <CroppedPhoto source={{ uri: event.imageUrl }} crop={event.imageCrop} kind="hero" transition={150} />
+        {moment.imageUrl ? (
+          <CroppedPhoto source={{ uri: moment.imageUrl }} crop={moment.imageCrop} kind="hero" transition={150} />
         ) : null}
         <View style={[styles.badge, soon && styles.badgeSoon]}>
           <Text style={[styles.badgeText, soon && styles.badgeTextSoon]}>{badge.toUpperCase()}</Text>
