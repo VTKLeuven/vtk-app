@@ -799,7 +799,7 @@ function Leaderboard({
       </View>
       {ranked.map((member, index) => (
         <View key={member.userId} style={styles.rank}>
-          <Text style={styles.pos}>{index + 1}</Text>
+          <Text style={styles.pos} numberOfLines={1}>{index + 1}</Text>
           <Avatar member={member} live={member.studying} />
           <View style={styles.rankText}>
             <Text style={styles.rankName} numberOfLines={1}>
@@ -855,7 +855,7 @@ function PostBoard({
       </Text>
       {ranked.map((post, index) => (
         <View key={post.slug} style={styles.rank}>
-          <Text style={styles.pos}>{index + 1}</Text>
+          <Text style={styles.pos} numberOfLines={1}>{index + 1}</Text>
           <View style={styles.rankText}>
             <Text style={styles.rankName} numberOfLines={1}>
               {post.name}
@@ -1200,7 +1200,9 @@ const styles = StyleSheet.create({
     ...TYPE.small,
     fontFamily: TYPE.cardTitle.fontFamily,
     color: COLORS.muted,
-    width: 14,
+    // Breed genoeg voor drie cijfers: de praesidiumgroep telt er gauw zestig.
+    minWidth: 24,
+    textAlign: 'right',
     fontVariant: ['tabular-nums'],
   },
   rankText: { flex: 1, minWidth: 0, gap: 5 },
