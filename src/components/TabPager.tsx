@@ -39,8 +39,10 @@ const NEIGHBOUR_DELAY_MS = 250;
  * gele kop (ze scrolt mee weg met zijn eigen scroll), maar `YellowHead` schuift
  * tijdens het vegen precies tegen de pager in (`usePagerHeadShift`), op de native
  * driver. Elke pagina knipt op haar rand, dus tijdens een veeg zie je links de
- * kop van het ene tabblad en rechts die van het andere, op dezelfde plaats: één
- * kop die stilstaat, waarin de gekozen pil meeloopt met de rand.
+ * kop van het ene tabblad en rechts die van het andere, op dezelfde plaats.
+ * Omdat elk tabblad de pil van het **open** tabblad als gekozen toont (niet zijn
+ * eigen), zijn die twee helften gelijk: één kop die stilstaat, en de pil
+ * verspringt pas wanneer de nieuwe pagina op haar plaats staat.
  */
 
 type PagerPage = { scrollX: Animated.Value; offset: number };

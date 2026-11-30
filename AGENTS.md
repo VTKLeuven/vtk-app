@@ -330,8 +330,9 @@ diezelfde vorm te hebben, met een terugval die werkt zonder.
   van de pillen. De gele kop blijft daarbij staan en enkel de pagina schuift:
   `YellowHead` schuift tegen de pager in (`usePagerHeadShift`). Een tabblad blijft staan zodra het getekend is, en zijn buren
   komen kort na het openen, dus een tabblad mag niet aannemen dat het het open
-  tabblad is (`renderPage` geeft `active` mee, en elk tabblad toont zijn eigen
-  pil als gekozen). Een
+  tabblad is (`renderPage` geeft `active` mee). Elk tabblad toont wel de pil van
+  het open tabblad als gekozen, niet zijn eigen: anders loopt de kleur van de
+  pillen tijdens een veeg mee met de rand van de pagina. Een
   horizontale lijst in het scherm (de dagen van de planning, de tickets van een
   bestelling) gaat voor; komt er een tabblad bij, zet het dan ook in die volgorde.
 - `app/_layout.tsx` draagt enkel nog de tabs plus drie modals (inloggen, de

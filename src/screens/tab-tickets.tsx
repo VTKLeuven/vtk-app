@@ -90,12 +90,13 @@ export default function TicketsScreen() {
     .filter((order) => !isPast(order))
     .reduce((total, order) => total + order.tickets.length, 0);
 
-  // Elk tabblad toont zijn eigen pil als gekozen, ook terwijl je ernaartoe veegt.
-  const head = (page: Tab) => (
+  // Elk tabblad toont de pil van het open tabblad: zo staat de kop stil tijdens een
+  // veeg, en verspringt de pil pas wanneer de nieuwe pagina op haar plaats staat.
+  const head = (
     <YellowHead
       title="Tickets"
       tabs={{
-        value: page,
+        value: tab,
         onChange: setTab,
         options: [
           { value: 'mijne', label: t('Mijn tickets', 'My tickets'), badge: ticketCount },
@@ -120,10 +121,10 @@ export default function TicketsScreen() {
       onChange={setTab}
       renderPage={(page) =>
         page === 'kopen' ? (
-          <SalesList head={head(page)} resource={sales} locale={locale} onOpen={(slug) => router.push(`/ticket/${slug}`)} />
+          <SalesList head={head} resource={sales} locale={locale} onOpen={(slug) => router.push(`/ticket/${slug}`)} />
         ) : (
           <MyTickets
-            head={head(page)}
+            head={head}
             resource={mine}
             locale={locale}
             loggedIn={Boolean(viewer)}

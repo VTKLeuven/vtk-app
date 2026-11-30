@@ -109,13 +109,13 @@ export default function KalenderScreen() {
 
   // De planning heeft haar eigen verticale scroll (de uren van de dag) en tekent
   // de kop zelf.
-  const planningPage = (pageTabs: KalenderTabs) =>
+  const planningPage = () =>
     viewer ? (
       <PlanningView
         locale={locale}
         focus={focus}
         renderHead={(extra) => (
-          <YellowHead title={t('Kalender', 'Calendar')} tabs={pageTabs} right={bell}>
+          <YellowHead title={t('Kalender', 'Calendar')} tabs={tabs} right={bell}>
             {extra}
           </YellowHead>
         )}
@@ -126,7 +126,7 @@ export default function KalenderScreen() {
     ) : (
       <ScrollView contentContainerStyle={styles.scrollContent}>
         <View style={styles.overscroll} />
-        <YellowHead title={t('Kalender', 'Calendar')} tabs={pageTabs} />
+        <YellowHead title={t('Kalender', 'Calendar')} tabs={tabs} />
         <View style={styles.content}>
           <Card>
             <Text style={styles.loginTitle}>{t('Log eerst in', 'Log in first')}</Text>
@@ -147,15 +147,15 @@ export default function KalenderScreen() {
       options={tabOrder}
       onChange={setChosen}
       renderPage={(page, active) => {
-        // Elk tabblad toont zijn eigen pil als gekozen, ook terwijl je ernaartoe veegt.
-        const pageTabs = { ...tabs, value: page };
+        // Elk tabblad toont de pil van het open tabblad: zo staat de kop stil tijdens een
+        // veeg, en verspringt de pil pas wanneer de nieuwe pagina op haar plaats staat.
         return page === 'planning' ? (
-          planningPage(pageTabs)
+          planningPage()
         ) : (
           <EventsPage
             mine={page === 'mijn'}
             active={active}
-            tabs={pageTabs}
+            tabs={tabs}
             bell={bell}
             scrollRef={page === 'agenda' ? topRef : undefined}
           />

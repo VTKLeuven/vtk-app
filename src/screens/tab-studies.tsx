@@ -58,14 +58,14 @@ export default function StudiesScreen() {
       options={STUDIES_TABS}
       onChange={setTab}
       renderPage={(page) => {
-        // Elk tabblad toont zijn eigen pil als gekozen, ook terwijl je ernaartoe veegt.
-        const pageTabs = { ...tabs, value: page };
+        // Elk tabblad toont de pil van het open tabblad: zo staat de kop stil tijdens een
+        // veeg, en verspringt de pil pas wanneer de nieuwe pagina op haar plaats staat.
         return page === 'cudi' ? (
-          <CudiView tabs={pageTabs} linked={abilities?.cudi !== false} />
+          <CudiView tabs={tabs} linked={abilities?.cudi !== false} />
         ) : page === 'burgieclan' ? (
-          <BurgieclanView tabs={pageTabs} linked={abilities?.burgieclan !== false} />
+          <BurgieclanView tabs={tabs} linked={abilities?.burgieclan !== false} />
         ) : (
-          <BlokkenView tabs={pageTabs} />
+          <BlokkenView tabs={tabs} />
         );
       }}
     />
