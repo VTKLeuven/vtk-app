@@ -769,6 +769,40 @@ function ScopeSwitch({
   );
 }
 
+/**
+ * De titel van een ranglijst, en meteen de knop die ze open- en dichtklapt. Een
+ * ranglijst staat standaard dicht (eind november 2026): in de praesidiumgroep is
+ * ze zestig rijen lang, en dan moest je die allemaal door voor je bij Jouw week
+ * kwam. Dicht zegt ze enkel waar jij staat.
+ */
+function BoardToggle({ title, open, onToggle }: { title: string; open: boolean; onToggle: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ expanded: open }}
+      accessibilityLabel={open ? t(`${title}, dichtklappen`, `${title}, collapse`) : t(`${title}, openklappen`, `${title}, expand`)}
+      onPress={onToggle}
+      hitSlop={8}
+      style={({ pressed }) => [styles.boardToggle, pressed && styles.rowPressed]}
+    >
+      <Text style={[styles.label, styles.boardLabel]} numberOfLines={1}>
+        {title}
+      </Text>
+      <View style={open ? styles.chevronOpen : null}>
+        <ChevronDown color={COLORS.muted} size={16} strokeWidth={2.4} />
+      </View>
+    </Pressable>
+  );
+}
+
+/** 1e, 2e, 12e; 1st, 2nd, 3rd, 11th, 12th, 21st. */
+function ordinal(place: number): string {
+  if (!IS_EN) return `${place}e`;
+  const tens = place % 100;
+  if (tens >= 11 && tens <= 13) return `${place}th`;
+  return `${place}${({ 1: 'st', 2: 'nd', 3: 'rd' } as Record<number, string>)[place % 10] ?? 'th'}`;
+}
+
 function Leaderboard({
   group,
   period,
@@ -788,16 +822,31 @@ function Leaderboard({
   );
   const best = Math.max(1, ...ranked.map(secondsOf));
   const praesidium = group.kind === 'praesidium';
+  const [open, setOpen] = useState(false);
+  const title = praesidium
+    ? t('Per persoon', 'Per person')
+    : shown === 'week' || !period
+      ? t('Deze week', 'This week')
+      : periodLabel(period);
+  const at = ranked.findIndex((member) => member.isYou);
 
   return (
     <Card>
       <View style={styles.boardHead}>
-        <Text style={[styles.label, styles.boardLabel]}>
-          {praesidium ? t('Per persoon', 'Per person') : shown === 'week' || !period ? t('Deze week', 'This week') : periodLabel(period)}
-        </Text>
+        <BoardToggle title={title} open={open} onToggle={() => setOpen((current) => !current)} />
         {period ? <ScopeSwitch period={period} scope={shown} onScope={onScope} /> : null}
       </View>
-      {ranked.map((member, index) => (
+      {open ? null : (
+        <Text style={styles.boardSummary}>
+          {at >= 0
+            ? t(
+                `Je staat ${ordinal(at + 1)} van ${ranked.length}, met ${formatSpan(secondsOf(ranked[at]))}`,
+                `You are ${ordinal(at + 1)} of ${ranked.length}, with ${formatSpan(secondsOf(ranked[at]))}`,
+              )
+            : `${ranked.length} ${ranked.length === 1 ? t('lid', 'member') : t('leden', 'members')}`}
+        </Text>
+      )}
+      {(open ? ranked : []).map((member, index) => (
         <View key={member.userId} style={styles.rank}>
           <Text style={styles.pos} numberOfLines={1}>{index + 1}</Text>
           <Avatar member={member} live={member.studying} />
@@ -846,14 +895,29 @@ function PostBoard({
   const mine = new Set(
     group.members.filter((member) => member.isYou).flatMap((member) => (member.post ?? '').split(' · ')),
   );
+  const [open, setOpen] = useState(false);
+  const at = ranked.findIndex((post) => mine.has(post.name));
 
   return (
     <Card>
-      <Text style={styles.label}>
-        {t('Per post', 'Per post')} &middot;{' '}
-        {shown === 'week' || !period ? t('deze week', 'this week') : periodLabel(period).toLowerCase()}
-      </Text>
-      {ranked.map((post, index) => (
+      <View style={styles.boardHead}>
+        <BoardToggle
+          title={`${t('Per post', 'Per post')} · ${shown === 'week' || !period ? t('deze week', 'this week') : periodLabel(period).toLowerCase()}`}
+          open={open}
+          onToggle={() => setOpen((current) => !current)}
+        />
+      </View>
+      {open ? null : (
+        <Text style={styles.boardSummary}>
+          {at >= 0
+            ? t(
+                `${ranked[at].name} staat ${ordinal(at + 1)} van ${ranked.length}, met gemiddeld ${formatSpan(secondsOf(ranked[at]))}`,
+                `${ranked[at].name} is ${ordinal(at + 1)} of ${ranked.length}, with ${formatSpan(secondsOf(ranked[at]))} on average`,
+              )
+            : t(`${ranked.length} posten`, `${ranked.length} posts`)}
+        </Text>
+      )}
+      {(open ? ranked : []).map((post, index) => (
         <View key={post.slug} style={styles.rank}>
           <Text style={styles.pos} numberOfLines={1}>{index + 1}</Text>
           <View style={styles.rankText}>
@@ -876,9 +940,11 @@ function PostBoard({
           <Text style={styles.rankTime}>{formatSpan(secondsOf(post))}</Text>
         </View>
       ))}
-      <Text style={styles.hint}>
-        {t('Gemiddeld per lid, zodat elke post evenveel kans heeft.', 'Average per member, so every post has the same chance.')}
-      </Text>
+      {open ? (
+        <Text style={styles.hint}>
+          {t('Gemiddeld per lid, zodat elke post evenveel kans heeft.', 'Average per member, so every post has the same chance.')}
+        </Text>
+      ) : null}
     </Card>
   );
 }
@@ -1210,6 +1276,9 @@ const styles = StyleSheet.create({
   rankPost: { ...TYPE.small, color: COLORS.muted },
   boardHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.sm },
   boardLabel: { marginBottom: 0, flexShrink: 1 },
+  boardToggle: { flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 1, minHeight: 32 },
+  chevronOpen: { transform: [{ rotate: '180deg' }] },
+  boardSummary: { ...TYPE.small, color: COLORS.body, marginTop: SPACING.xs },
   scope: { flexDirection: 'row', gap: 4, marginBottom: SPACING.xs },
   scopePill: {
     paddingHorizontal: SPACING.md,
