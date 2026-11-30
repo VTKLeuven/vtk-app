@@ -16,6 +16,21 @@ niet opnieuw moet beginnen. Pas het hier aan wanneer je het daar aanpast.
 
 **What's New in This Version** (per versie, verplicht vanaf de tweede):
 
+- **1.4.0** (30 november 2026):
+
+  ```
+  Een nieuwe tabbalk: een zwevende balk van glas, enkel met iconen, zodat er meer van het scherm overblijft. Tussen de tabbladen van Kalender, Studies en Tickets veeg je nu gewoon opzij.
+
+  Samen blokken met het praesidium: wie op een post staat, zit vanzelf in de groep van het praesidium, met een ranglijst per persoon en per post, voor deze week of sinds de start van de blok.
+
+  Op Home staat het Theokot met het broodje van de week, en 's avonds toont de Alma al het menu van morgen. Een evenement dat elke week terugkomt, toont per dag zijn eigen affiche. Het donkere thema kies je nu ook bij de eerste start.
+  ```
+
+  Voor Google (408):
+
+  ```
+  Een zwevende tabbalk van glas, enkel met iconen. Tussen de tabbladen van Kalender, Studies en Tickets veeg je opzij. Samen blokken met het praesidium: wie op een post staat, zit vanzelf in de groep, met een ranglijst per persoon en per post, deze week of sinds de blok. Op Home het Theokot met het broodje van de week, en 's avonds het Alma-menu van morgen. Het donkere thema kies je ook bij de eerste start.
+  ```
 - **1.3.1** (29 november 2026):
 
   ```
