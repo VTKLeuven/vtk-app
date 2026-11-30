@@ -5,9 +5,9 @@ import * as WebBrowser from 'expo-web-browser';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
 
-import type { AppCalendarEvent, AppLocale, AppPublication } from '../api/contract';
+import type { AppCalendarEvent, AppLocale, AppPublication, AppTheokotSession } from '../api/contract';
 import { mediaUrl } from '../api/client';
-import { fetchCalendar, fetchMedia, fetchToday } from '../api/endpoints';
+import { fetchCalendar, fetchMedia, fetchTheokot, fetchToday } from '../api/endpoints';
 import { messageFor, useResource } from '../api/useResource';
 import { AlmaToday } from '../components/AlmaToday';
 import { CroppedPhoto } from '../components/CroppedPhoto';
@@ -89,6 +89,11 @@ export default function HomeScreen() {
   const media = useResource('media', () => fetchMedia(locale), locale);
   const bakske = media.data?.publications.find((item) => item.kind === 'bakske') ?? null;
   const [reading, setReading] = useState<{ publication: AppPublication; page: number } | null>(null);
+
+  // Het broodje van de week, voor de ene kaart naar de broodjes. Dezelfde cache
+  // als het broodjesscherm; enkel met een login, want `/theokot` vraagt er een.
+  const theokot = useResource('theokot', () => fetchTheokot(locale), locale, Boolean(viewer));
+  const weeklySpecial = weeklySpecialLine(theokot.data?.sessions ?? []);
   const openMagazine = (item: AppPublication) => {
     if (item.pages?.length) setReading({ publication: item, page: 0 });
     else if (item.url) void WebBrowser.openBrowserAsync(item.url);
@@ -161,6 +166,7 @@ export default function HomeScreen() {
               void week.reload();
               void upcoming.resource.reload();
               void media.reload();
+              void theokot.reload();
               void refreshApp();
             }}
           />
@@ -201,21 +207,25 @@ export default function HomeScreen() {
             komt "wat moet ik nog doen". Onderaan altijd je bib, voor een plaats in KURT. */}
         <HomeSection title={t('Voor jou', 'For you')}>
           <View style={styles.stack}>
-            {today.tasks.map((task, index) => (
-              <TaskCard key={`${task.kind}-${task.at ?? index}`} task={task} />
-            ))}
-            {/* De broodjes staan hier altijd, tenzij er al een taak over je
-                broodje staat. Niet meer onder "Snel naar": twee keer is één te veel. */}
-            {today.tasks.some((task) => task.kind === 'theokot-order' || task.kind === 'theokot-pickup') ? null : (
-              <LinkCard
-                title={t('Broodjes bestellen', 'Order sandwiches')}
-                detail={t('Bij het Theokot, af te halen met je studentenkaart.', 'At the Theokot, pick up with your student card.')}
-                icon={Sandwich}
-                photo={THEOKOT_CARD_PHOTO}
-                external={false}
-                onPress={() => router.push('/broodjes')}
-              />
-            )}
+            {/* Eén kaart voor het Theokot, bovenaan: een bestelling die klaarligt,
+                een voor morgen en een verkoopdag die open staat, wezen alle drie
+                naar hetzelfde scherm. Wat je besteld hebt, staat daar. */}
+            <LinkCard
+              title={t('Bestel een broodje', 'Order a sandwich')}
+              detail={
+                weeklySpecial ??
+                t('Bij het Theokot, af te halen met je studentenkaart.', 'At the Theokot, pick up with your student card.')
+              }
+              icon={Sandwich}
+              photo={THEOKOT_CARD_PHOTO}
+              external={false}
+              onPress={() => router.push('/broodjes')}
+            />
+            {today.tasks
+              .filter((task) => task.kind !== 'theokot-order' && task.kind !== 'theokot-pickup')
+              .map((task, index) => (
+                <TaskCard key={`${task.kind}-${task.at ?? index}`} task={task} />
+              ))}
             {bakske ? (
               <LinkCard
                 title={t('Het nieuwste bakske', 'The latest Bakske')}
@@ -315,6 +325,21 @@ export default function HomeScreen() {
       />
     </View>
   );
+}
+
+/**
+ * "Broodje van de week: ..." van de eerstvolgende verkoopdag die er een heeft en
+ * nog niet voorbij is, of `null`. Staat het er in de naam zelf al bij, dan niet
+ * nog eens.
+ */
+function weeklySpecialLine(sessions: AppTheokotSession[]): string | null {
+  const session =
+    sessions.find((item) => item.weeklySpecialName && item.window !== 'CLOSED') ??
+    sessions.find((item) => item.weeklySpecialName);
+  const name = session?.weeklySpecialName?.trim();
+  if (!name) return null;
+  if (/^(broodje van de week|sandwich of the week)/i.test(name)) return name;
+  return t(`Broodje van de week: ${name}`, `Sandwich of the week: ${name}`);
 }
 
 /** Een evenement in "Ook binnenkort": de affiche met de dag in het geel erop, daaronder wat en wanneer. */
