@@ -50,8 +50,11 @@ export function AlmaToday() {
   );
   if (restaurants.length === 0 || restaurants.every((restaurant) => restaurant.unavailable)) return null;
 
-  const open = (slug?: string) =>
-    router.push(slug ? { pathname: '/alma', params: { restaurant: slug } } : '/alma');
+  const open = (slug?: string, dag?: string) =>
+    router.push(slug ? { pathname: '/alma', params: { restaurant: slug, ...(dag ? { dag } : {}) } } : '/alma');
+  /** Dezelfde Alma op de eerstvolgende dag, als ze vandaag niet meer opengaat. */
+  const laterOf = (restaurant: AppAlmaRestaurant) =>
+    doneToday(restaurant, minutes) ? next.data?.restaurants.find((other) => other.slug === restaurant.slug) : undefined;
 
   return (
     <HomeSection
@@ -64,8 +67,12 @@ export function AlmaToday() {
             key={restaurant.slug}
             restaurant={restaurant}
             last={index === restaurants.length - 1}
-            later={doneToday(restaurant, minutes) ? next.data?.restaurants.find((other) => other.slug === restaurant.slug) : undefined}
-            onPress={() => open(restaurant.slug)}
+            later={laterOf(restaurant)}
+            // Toont de rij het menu van die dag, dan opent de Alma ook op die dag.
+            onPress={() => {
+              const later = laterOf(restaurant);
+              open(restaurant.slug, later && almaHighlights(later) ? (nextDate ?? undefined) : undefined);
+            }}
             onPhoto={setViewing}
           />
         ))}

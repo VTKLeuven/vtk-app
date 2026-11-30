@@ -65,7 +65,9 @@ export default function AlmaScreen() {
   const router = useRouter();
   const navigation = useNavigation();
   const { width } = useWindowDimensions();
-  const params = useLocalSearchParams<{ restaurant?: string }>();
+  // `dag`: de dag waarop het scherm opent. Home zet daar morgen in wanneer de Alma
+  // vandaag niet meer opengaat; vandaag blijft dan één veeg terug.
+  const params = useLocalSearchParams<{ restaurant?: string; dag?: string }>();
   const [slug, setSlug] = useState<Slug>(
     SLUGS.includes(params.restaurant as Slug) ? (params.restaurant as Slug) : 'alma-3',
   );
@@ -85,7 +87,10 @@ export default function AlmaScreen() {
         : [],
     [data],
   );
-  const [index, setIndex] = useState(0);
+  // Tot je zelf een dag kiest, de dag uit `dag` (of vandaag).
+  const requestedIndex = Math.max(0, pages.indexOf(params.dag ?? ''));
+  const [picked, setIndex] = useState<number | null>(null);
+  const index = picked ?? requestedIndex;
   // De uren van de week staan standaard dicht.
   const [hoursOpen, setHoursOpen] = useState(false);
   // Hoe hoog elke dag is, zodat de rij met dagen zo hoog is als de dag die openstaat.
@@ -193,6 +198,7 @@ export default function AlmaScreen() {
         pagingEnabled
         showsHorizontalScrollIndicator={false}
         getItemLayout={(_, at) => ({ length: width, offset: width * at, index: at })}
+        initialScrollIndex={requestedIndex}
         initialNumToRender={2}
         windowSize={3}
         onMomentumScrollEnd={(event) => setIndex(Math.round(event.nativeEvent.contentOffset.x / width))}
