@@ -1,10 +1,11 @@
 import { useRouter } from 'expo-router';
 import { ChevronLeft } from 'lucide-react-native';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Animated, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { COLORS, FONTS, HEAD, RADIUS, SPACING } from '../theme/tokens';
 import { useStatusBar } from './PageHead';
+import { usePagerHeadShift } from './TabPager';
 import { t } from '../i18n';
 
 const SIDE = SPACING.xl - 4;
@@ -57,6 +58,8 @@ export function YellowHead<T extends string>({
   const router = useRouter();
   const showBack = back && router.canGoBack();
   useStatusBar(HEAD.statusBar);
+  // In een `TabPager` blijft de kop staan terwijl de pagina eronder opzij schuift.
+  const shift = usePagerHeadShift();
   const pills = tabs?.options.map((option) => {
     const active = option.value === tabs?.value;
     return (
@@ -84,7 +87,7 @@ export function YellowHead<T extends string>({
     );
   });
   return (
-    <View style={[styles.head, !back && styles.headCompact, { paddingTop: insets.top + SPACING.sm }]}>
+    <Animated.View style={[styles.head, !back && styles.headCompact, { paddingTop: insets.top + SPACING.sm }, shift]}>
       {back ? (
         // De titel naast de terugknop (eind november 2026, zoals Beheer): geen
         // aparte regel meer voor de knop. De regel eronder staat over de volle breedte.
@@ -159,7 +162,7 @@ export function YellowHead<T extends string>({
         )
       ) : null}
       {children}
-    </View>
+    </Animated.View>
   );
 }
 

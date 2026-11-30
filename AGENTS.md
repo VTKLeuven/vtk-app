@@ -327,7 +327,8 @@ diezelfde vorm te hebben, met een terugval die werkt zonder.
   **Tussen de tabbladen van Kalender, Studies en Tickets veeg je ook opzij**
   (`TabPager` in `src/components/TabPager.tsx`, eind november 2026): de
   tabbladen liggen naast elkaar als pagina's en volgen je vinger, in de volgorde
-  van de pillen. Een tabblad blijft staan zodra het getekend is, en zijn buren
+  van de pillen. De gele kop blijft daarbij staan en enkel de pagina schuift:
+  `YellowHead` schuift tegen de pager in (`usePagerHeadShift`). Een tabblad blijft staan zodra het getekend is, en zijn buren
   komen kort na het openen, dus een tabblad mag niet aannemen dat het het open
   tabblad is (`renderPage` geeft `active` mee, en elk tabblad toont zijn eigen
   pil als gekozen). Een

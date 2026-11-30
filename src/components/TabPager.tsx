@@ -1,6 +1,6 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
-  ScrollView,
+  Animated,
   StyleSheet,
   View,
   type LayoutChangeEvent,
@@ -34,7 +34,29 @@ const NEIGHBOUR_DELAY_MS = 250;
  * Een horizontale lijst in een tabblad (de dagen van de planning, de tickets van
  * een bestelling) gaat voor: die scrolt zelf, en pas daarbuiten veeg je van
  * tabblad.
+ *
+ * **De kop blijft staan; enkel de pagina schuift.** Elk tabblad tekent zijn eigen
+ * gele kop (ze scrolt mee weg met zijn eigen scroll), maar `YellowHead` schuift
+ * tijdens het vegen precies tegen de pager in (`usePagerHeadShift`), op de native
+ * driver. Elke pagina knipt op haar rand, dus tijdens een veeg zie je links de
+ * kop van het ene tabblad en rechts die van het andere, op dezelfde plaats: één
+ * kop die stilstaat, waarin de gekozen pil meeloopt met de rand.
  */
+
+type PagerPage = { scrollX: Animated.Value; offset: number };
+const PagerPageContext = createContext<PagerPage | null>(null);
+
+/**
+ * De verschuiving die een kop in een tabblad van een `TabPager` op zijn plaats
+ * houdt terwijl de pagina opzij schuift. Buiten een pager: niets.
+ */
+export function usePagerHeadShift() {
+  const page = useContext(PagerPageContext);
+  return useMemo(
+    () => (page ? { transform: [{ translateX: Animated.subtract(page.scrollX, page.offset) }] } : null),
+    [page],
+  );
+}
 export function TabPager<T extends string>({
   value,
   options,
@@ -74,6 +96,19 @@ export function TabPager<T extends string>({
 
   // Het tabblad waar de pager nu staat, zodat een veeg die er al is niet nog
   // eens geanimeerd wordt wanneer `value` volgt.
+  // Waar de pager staat, voor de kop die moet blijven staan.
+  const [scrollX] = useState(() => new Animated.Value(index * width));
+  const onScroll = useMemo(
+    () => Animated.event([{ nativeEvent: { contentOffset: { x: scrollX } } }], { useNativeDriver: true }),
+    [scrollX],
+  );
+  // `options` is vaak een nieuwe array met dezelfde inhoud; de sleutel verandert enkel mee met de inhoud.
+  const optionsKey = options.join('|');
+  const pages = useMemo(
+    () => new Map(optionsKey.split('|').map((option, at) => [option, { scrollX, offset: at * width }])),
+    [optionsKey, scrollX, width],
+  );
+
   const shown = useRef(index);
   const placed = useRef(false);
   useLayoutEffect(() => {
@@ -107,7 +142,7 @@ export function TabPager<T extends string>({
 
   return (
     <View style={[styles.root, style]} onLayout={onLayout}>
-      <ScrollView
+      <Animated.ScrollView
         ref={scroller}
         horizontal
         pagingEnabled
@@ -118,20 +153,25 @@ export function TabPager<T extends string>({
         showsHorizontalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         contentOffset={{ x: index * width, y: 0 }}
+        onScroll={onScroll}
+        scrollEventThrottle={16}
         onMomentumScrollEnd={onSettle}
         style={styles.root}
       >
         {options.map((option) => (
           <View key={option} style={[styles.page, { width }]}>
-            {mounted.has(option) ? renderPage(option, option === value) : null}
+            <PagerPageContext.Provider value={pages.get(option) ?? null}>
+              {mounted.has(option) ? renderPage(option, option === value) : null}
+            </PagerPageContext.Provider>
           </View>
         ))}
-      </ScrollView>
+      </Animated.ScrollView>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  page: { flex: 1 },
+  // Knippen op de rand: zo vult de kop van elk tabblad precies zijn eigen stuk.
+  page: { flex: 1, overflow: 'hidden' },
 });
