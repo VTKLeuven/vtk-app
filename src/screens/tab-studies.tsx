@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { BlokkenView } from '../components/studies/BlokkenView';
 import { BurgieclanView } from '../components/studies/BurgieclanView';
 import { CudiView } from '../components/studies/CudiView';
+import { SwipeTabs } from '../components/SwipeTabs';
 import { STUDIES_TABS, type StudiesTab, type StudiesTabs } from '../components/studies/tabs';
 import { useApp } from '../state/app';
 import { useTabParam } from '../useTabParam';
@@ -50,7 +51,16 @@ export default function StudiesScreen() {
     ],
   };
 
-  if (tab === 'cudi') return <CudiView tabs={tabs} linked={abilities?.cudi !== false} />;
-  if (tab === 'burgieclan') return <BurgieclanView tabs={tabs} linked={abilities?.burgieclan !== false} />;
-  return <BlokkenView tabs={tabs} />;
+  // Opzij vegen wisselt ook van tabblad; zie `SwipeTabs`.
+  return (
+    <SwipeTabs value={tab} options={STUDIES_TABS} onChange={setTab}>
+      {tab === 'cudi' ? (
+        <CudiView tabs={tabs} linked={abilities?.cudi !== false} />
+      ) : tab === 'burgieclan' ? (
+        <BurgieclanView tabs={tabs} linked={abilities?.burgieclan !== false} />
+      ) : (
+        <BlokkenView tabs={tabs} />
+      )}
+    </SwipeTabs>
+  );
 }

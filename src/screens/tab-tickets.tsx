@@ -25,6 +25,7 @@ import { messageFor, useResource } from '../api/useResource';
 import { CARD_SHADOW } from '../components/HomeSection';
 import { DatePin } from '../components/DatePin';
 import { VtkQr } from '../components/VtkQr';
+import { SwipeTabs } from '../components/SwipeTabs';
 import { YellowHead, YellowHeadButton } from '../components/YellowHead';
 import { Button, Card, Empty, ErrorState, Loading, StaleNotice } from '../components/ui';
 import { formatDay, formatEuro, formatTime } from '../format';
@@ -37,6 +38,8 @@ import { useTrackView } from '../usage';
 import { t } from '../i18n';
 
 type Tab = 'kopen' | 'mijne';
+/** In de volgorde van de pillen, voor het opzij vegen. */
+const TICKET_TABS: readonly Tab[] = ['mijne', 'kopen'];
 
 /**
  * Tickets: kopen en tonen, in één tab met twee tabbladen als pillen in een gele
@@ -106,17 +109,22 @@ export default function TicketsScreen() {
     />
   );
 
-  return tab === 'kopen' ? (
-    <SalesList head={head} resource={sales} locale={locale} onOpen={(slug) => router.push(`/ticket/${slug}`)} />
-  ) : (
-    <MyTickets
-      head={head}
-      resource={mine}
-      locale={locale}
-      loggedIn={Boolean(viewer)}
-      onLogin={() => router.push('/inloggen')}
-      onShop={() => setTab('kopen')}
-    />
+  // Opzij vegen wisselt ook van tabblad; zie `SwipeTabs`.
+  return (
+    <SwipeTabs value={tab} options={TICKET_TABS} onChange={setTab}>
+      {tab === 'kopen' ? (
+        <SalesList head={head} resource={sales} locale={locale} onOpen={(slug) => router.push(`/ticket/${slug}`)} />
+      ) : (
+        <MyTickets
+          head={head}
+          resource={mine}
+          locale={locale}
+          loggedIn={Boolean(viewer)}
+          onLogin={() => router.push('/inloggen')}
+          onShop={() => setTab('kopen')}
+        />
+      )}
+    </SwipeTabs>
   );
 }
 

@@ -11,6 +11,7 @@ import { EventRow, MyEventCard } from '../components/EventRow';
 import { CARD_SHADOW } from '../components/HomeSection';
 import { YellowHead, YellowHeadButton, YellowRoundButton, YellowSegmented } from '../components/YellowHead';
 import { PlanningView } from '../components/planning/PlanningView';
+import { SwipeTabs } from '../components/SwipeTabs';
 import { Button, Card, Empty, ErrorState, Loading, StaleNotice } from '../components/ui';
 import { formatDay } from '../format';
 import { dayKeyOf, todayKey } from '../monthGrid';
@@ -175,6 +176,8 @@ export default function KalenderScreen() {
       ...(viewer ? [{ value: 'mijn' as const, label: t('Mijn lijst', 'My list') }] : []),
     ],
   };
+  // Opzij vegen wisselt ook van tabblad, in de volgorde van de pillen; zie `SwipeTabs`.
+  const tabOrder = tabs.options.map((option) => option.value);
   const bell = viewer ? (
     <YellowHeadButton label={t('Meldingen instellen', 'Notification settings')} onPress={() => router.push('/meldingen')}>
       <Bell color={HEAD.onButton} size={19} />
@@ -185,7 +188,7 @@ export default function KalenderScreen() {
   // de kop zelf.
   if (planning) {
     return (
-      <View style={styles.root}>
+      <SwipeTabs style={styles.root} value={tab} options={tabOrder} onChange={setChosen}>
         {viewer ? (
           <PlanningView
             locale={locale}
@@ -214,7 +217,7 @@ export default function KalenderScreen() {
             </View>
           </ScrollView>
         )}
-      </View>
+      </SwipeTabs>
     );
   }
 
@@ -345,7 +348,7 @@ export default function KalenderScreen() {
   }
 
   return (
-    <View style={styles.root}>
+    <SwipeTabs style={styles.root} value={tab} options={tabOrder} onChange={setChosen}>
       <ScrollView ref={topRef}
         style={styles.root}
         contentContainerStyle={styles.scrollContent}
@@ -365,7 +368,7 @@ export default function KalenderScreen() {
           {body}
         </View>
       </ScrollView>
-    </View>
+    </SwipeTabs>
   );
 }
 

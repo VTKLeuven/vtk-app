@@ -122,6 +122,9 @@ export function YellowHead<T extends string>({
                 // grotere tekst passen drie pillen en een knop niet altijd naast elkaar.
                 <ScrollView
                   horizontal
+                  // Niet stuiteren wanneer de pillen passen: anders neemt de rij
+                  // elke veeg over de kop over, en die wisselt van tabblad (`SwipeTabs`).
+                  alwaysBounceHorizontal={false}
                   showsHorizontalScrollIndicator={false}
                   style={styles.compactPills}
                   contentContainerStyle={styles.compactPillRow}

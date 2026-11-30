@@ -317,6 +317,11 @@ diezelfde vorm te hebben, met een terugval die werkt zonder.
   `AgendaGrid`) zijn weergaven onder Evenementen, geen tabbladen, en er is geen
   filter op categorie meer. In de lijst is elk evenement even groot (`EventRow`). Broodjes staat als snelkoppeling op
   Home en heeft enkel Bestellen.
+  **Tussen de tabbladen van Kalender, Studies en Tickets veeg je ook opzij**
+  (`SwipeTabs` in `src/components/SwipeTabs.tsx`, eind november 2026): naar
+  links het volgende, naar rechts het vorige, in de volgorde van de pillen. Een
+  horizontale lijst in het scherm (de dagen van de planning, de tickets van een
+  bestelling) gaat voor; komt er een tabblad bij, zet het dan ook in die volgorde.
 - `app/_layout.tsx` draagt enkel nog de tabs plus drie modals (inloggen, de
   onboardingpoort, de serverinstelling) en de scanner aan de deur
   (`app/scan/[eventId].tsx`, als `fullScreenModal`). Die liggen bewust wél over de
