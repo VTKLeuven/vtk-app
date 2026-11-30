@@ -206,3 +206,20 @@ export function libraryStatusLine(library: AppLibrary): string {
   if (/^\p{Lu}/u.test(detail)) return detail;
   return t(`Gesloten, ${detail}`, `Closed, ${detail}`);
 }
+
+/**
+ * Een eigen foto voor een bib, in de plaats van die van bib.kuleuven.be. De
+ * foto van de CBA daar is de leeszaal, die op een kleine kaart niet als "de bib
+ * op Arenberg" leest; de gevel wel. Enkel het beeld: alles wat iets beslist,
+ * blijft van de server.
+ */
+const LOCAL_PHOTOS: Record<string, number> = {
+  cba: require('../assets/bib/cba.jpg'),
+};
+
+/** De foto bij een bib: een eigen foto, anders die van de server, anders `null`. */
+export function libraryPhoto(library: AppLibrary): number | { uri: string } | null {
+  const local = LOCAL_PHOTOS[library.id];
+  if (local) return local;
+  return library.imageUrl ? { uri: library.imageUrl } : null;
+}

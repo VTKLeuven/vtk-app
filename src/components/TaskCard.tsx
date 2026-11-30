@@ -33,7 +33,10 @@ import { t } from '../i18n';
  * een dringende taak krijgt dat vlakje in het geel, en de actie staat als gele
  * pil rechts.
  */
-const THEOKOT_PHOTO = require('../../assets/snel/theokot.jpg');
+// De ploeg met het bord "broodjes hier", zo breed bijgesneden dat iedereen erop
+// staat; het kasteel erboven mag wegvallen (`contentPosition` hieronder).
+const THEOKOT_PHOTO = require('../../assets/snel/theokot-ploeg.jpg');
+const THEOKOT_POSITION = { top: '80%', left: '50%' } as const;
 
 const ICONS: Record<AppTodayTask['kind'], React.ComponentType<{ color: string; size: number }>> = {
   gate: TriangleAlert,
@@ -73,7 +76,7 @@ export function TaskCard({ task }: { task: AppTodayTask }) {
       style={({ pressed }) => [styles.card, photo && styles.cardPhoto, pressed && styles.pressed]}
     >
       {photo ? (
-        <Image cachePolicy="memory-disk" source={THEOKOT_PHOTO} style={styles.photo} contentFit="cover" contentPosition={{ top: '60%', left: '50%' }} />
+        <Image cachePolicy="memory-disk" source={THEOKOT_PHOTO} style={styles.photo} contentFit="cover" contentPosition={THEOKOT_POSITION} />
       ) : (
         <View style={[styles.icon, task.highlight && styles.iconHighlight]}>
           <Icon color={task.highlight ? COLORS.onYellow : COLORS.ink} size={20} />
@@ -113,6 +116,10 @@ export function TaskCard({ task }: { task: AppTodayTask }) {
  * (`external`) krijgt het pijltje naar buiten; een scherm van de app een gewone
  * pijl. `photo` zet een beeld links in plaats van het icoon (de foto van het
  * Theokot, de kaft van het Bakske).
+ *
+ * `page` is voor een kaft: de volledige pagina, van boven tot onder, in een vak
+ * met de verhouding van het blad (4:5) en zonder marge. De kaart is dan even
+ * hoog als de kaft, zodat er niets van wegvalt.
  */
 export function LinkCard({
   title,
@@ -121,6 +128,8 @@ export function LinkCard({
   icon: Icon = BookOpen,
   external = true,
   photo,
+  photoPosition = 'top',
+  page = false,
 }: {
   title: string;
   detail: string;
@@ -128,6 +137,8 @@ export function LinkCard({
   icon?: React.ComponentType<{ color: string; size: number }>;
   external?: boolean;
   photo?: number | { uri: string } | null;
+  photoPosition?: 'top' | { top: string; left: string };
+  page?: boolean;
 }) {
   return (
     <Pressable
@@ -135,10 +146,21 @@ export function LinkCard({
       accessibilityLabel={`${title}, ${detail}`}
       accessibilityHint={external ? t('Opent in de browser', 'Opens in the browser') : undefined}
       onPress={onPress}
-      style={({ pressed }) => [styles.card, photo ? styles.cardPhoto : null, pressed && styles.pressed]}
+      style={({ pressed }) => [
+        styles.card,
+        photo ? styles.cardPhoto : null,
+        photo && page ? styles.cardPage : null,
+        pressed && styles.pressed,
+      ]}
     >
       {photo ? (
-        <Image cachePolicy="memory-disk" source={photo} style={styles.photo} contentFit="cover" contentPosition="top" />
+        <Image
+          cachePolicy="memory-disk"
+          source={photo}
+          style={page ? styles.page : styles.photo}
+          contentFit="cover"
+          contentPosition={photoPosition}
+        />
       ) : (
         <View style={styles.icon}>
           <Icon color={COLORS.ink} size={20} />
@@ -152,19 +174,21 @@ export function LinkCard({
           {detail}
         </Text>
       </View>
-      {external ? (
-        <ExternalLink color={COLORS.muted} size={17} />
-      ) : (
-        <View style={photo ? styles.chevronPhoto : null}>
-          <ChevronRight color={COLORS.muted} size={18} />
-        </View>
-      )}
+      <View style={photo ? styles.chevronPhoto : null}>
+        {external ? <ExternalLink color={COLORS.muted} size={17} /> : <ChevronRight color={COLORS.muted} size={18} />}
+      </View>
     </Pressable>
   );
 }
 
-/** De foto van de Theokot-ploeg, voor de kaart naar de broodjes. */
+/** De foto van de Theokot-ploeg en hoe ze in het vak valt, voor de kaart naar de broodjes. */
 export const THEOKOT_CARD_PHOTO = THEOKOT_PHOTO;
+export const THEOKOT_CARD_POSITION = THEOKOT_POSITION;
+
+/** Het fotovak links, even breed voor het broodje, de taken en de bib. */
+export const PHOTO_WIDTH = 136;
+/** De hoogte van een kaart met een kaft; het vak ernaast is 4:5. */
+const PAGE_HEIGHT = 130;
 
 const styles = StyleSheet.create({
   card: {
@@ -178,7 +202,16 @@ const styles = StyleSheet.create({
   },
   cardPhoto: { padding: 0, overflow: 'hidden', minHeight: 104, alignItems: 'stretch' },
   pressed: { opacity: 0.85 },
-  photo: { width: 120, backgroundColor: COLORS.paper2 },
+  photo: { width: PHOTO_WIDTH, backgroundColor: COLORS.paper2 },
+  cardPage: { minHeight: PAGE_HEIGHT, height: PAGE_HEIGHT },
+  page: {
+    width: (PAGE_HEIGHT * 4) / 5,
+    height: PAGE_HEIGHT,
+    backgroundColor: COLORS.plate,
+    // Een kaft is wit, net als de kaart: zonder lijn loopt ze erin over.
+    borderRightWidth: StyleSheet.hairlineWidth,
+    borderRightColor: COLORS.line,
+  },
   icon: {
     width: 48,
     height: 48,

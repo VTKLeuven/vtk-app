@@ -19,7 +19,7 @@ import { RewardCoins } from '../components/RewardCoins';
 import { ServiceList } from '../components/ServiceList';
 import { LibraryCard } from '../components/LibraryCard';
 import { MagazineReader } from '../components/MagazineReader';
-import { LinkCard, TaskCard, THEOKOT_CARD_PHOTO } from '../components/TaskCard';
+import { LinkCard, TaskCard, THEOKOT_CARD_PHOTO, THEOKOT_CARD_POSITION } from '../components/TaskCard';
 import { Button, Card, ErrorState, Loading, StaleNotice } from '../components/ui';
 import { WEEK_DAYS, WeekHero } from '../components/WeekHero';
 import { formatDayShort, formatTime, formatVouchers } from '../format';
@@ -218,6 +218,7 @@ export default function HomeScreen() {
               }
               icon={Sandwich}
               photo={THEOKOT_CARD_PHOTO}
+              photoPosition={THEOKOT_CARD_POSITION}
               external={false}
               onPress={() => router.push('/broodjes')}
             />
@@ -231,6 +232,7 @@ export default function HomeScreen() {
                 title={t('Het nieuwste bakske', 'The latest Bakske')}
                 detail={bakske.issue ?? bakske.title}
                 photo={bakske.coverUrl ? { uri: mediaUrl(bakske.coverUrl) as string } : null}
+                page
                 external={!bakske.pages?.length}
                 onPress={() => openMagazine(bakske)}
               />

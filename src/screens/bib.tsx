@@ -24,6 +24,7 @@ import { formatDayShort, formatShortDate } from '../format';
 import {
   kurtLinkFor,
   LIBRARY_ZONES,
+  libraryPhoto,
   libraryStatusLine,
   occupancyLine,
   setFavoriteLibrary,
@@ -86,6 +87,7 @@ export default function BibScreen() {
 function Row({ library, favorite, hideOccupancy }: { library: AppLibrary; favorite: boolean; hideOccupancy: boolean }) {
   const [open, setOpen] = useState(false);
   const status = libraryStatusLine(library);
+  const photo = libraryPhoto(library);
   const seats = hideOccupancy ? null : occupancyLine(library);
   const Chevron = open ? ChevronUp : ChevronDown;
   // Tekent opnieuw bij een andere zaal, zodat de stoel meteen daar opent.
@@ -104,9 +106,9 @@ function Row({ library, favorite, hideOccupancy }: { library: AppLibrary; favori
             style={({ pressed }) => [styles.main, pressed && styles.pressed]}
           >
             {/* Een kleine foto, zodat je de bib herkent; zonder foto het boek. */}
-            {library.imageUrl ? (
+            {photo ? (
               <Image
-                source={{ uri: library.imageUrl }}
+                source={photo}
                 style={styles.thumb}
                 contentFit="cover"
                 transition={150}

@@ -8,13 +8,22 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { AppLibrary } from '../api/contract';
 import { fetchLibraries } from '../api/endpoints';
 import { useResource } from '../api/useResource';
-import { fillOf, kurtLinkFor, KURT_URL, libraryStatusLine, occupancyLine, useFavoriteLibrary, useFavoriteZone } from '../library';
+import {
+  fillOf,
+  kurtLinkFor,
+  KURT_URL,
+  libraryPhoto,
+  libraryStatusLine,
+  occupancyLine,
+  useFavoriteLibrary,
+  useFavoriteZone,
+} from '../library';
 import { syncLibraryReminders } from '../libraryReminders';
 import { useTabRouter } from '../navigation';
 import { useApp } from '../state/app';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../theme/tokens';
 import { CARD_SHADOW } from './HomeSection';
-import { LinkCard } from './TaskCard';
+import { LinkCard, PHOTO_WIDTH } from './TaskCard';
 import { t } from '../i18n';
 
 /**
@@ -96,6 +105,7 @@ export function LibraryCard() {
   }
 
   const status = libraryStatusLine(library);
+  const photo = libraryPhoto(library);
   const seats = occupancyLine(library);
 
   return (
@@ -109,9 +119,9 @@ export function LibraryCard() {
       >
         {/* De foto over de volle hoogte, zoals bij het broodje en 't Bakske; zonder
             foto (EBIB, een oudere server) het boek op hetzelfde vlak. */}
-        {library.imageUrl ? (
+        {photo ? (
           <Image
-            source={{ uri: library.imageUrl }}
+            source={photo}
             style={styles.photo}
             contentFit="cover"
             transition={150}
@@ -155,7 +165,7 @@ const styles = StyleSheet.create({
   card: { borderRadius: 20, backgroundColor: COLORS.surface, overflow: 'hidden', ...CARD_SHADOW },
   main: { flexDirection: 'row', minHeight: 116 },
   pressed: { backgroundColor: COLORS.paper2 },
-  photo: { width: 120, backgroundColor: COLORS.paper2 },
+  photo: { width: PHOTO_WIDTH, backgroundColor: COLORS.paper2 },
   noPhoto: { alignItems: 'center', justifyContent: 'center' },
   text: { flex: 1, gap: 4, justifyContent: 'center', padding: SPACING.md, paddingLeft: SPACING.md + 2 },
   titleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: SPACING.sm },
