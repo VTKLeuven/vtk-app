@@ -22,8 +22,10 @@ import { t } from '../i18n';
  *
  * Is een Alma vandaag dicht (het weekend, een feestdag), dan staat de foto van
  * de eerstvolgende dag met een menu erbij (eind november 2026): een soepkom op
- * zondag zegt niets, het gerecht van maandag wel. Daarvoor vraagt dit blok die
- * dag apart op, enkel wanneer het nodig is.
+ * zondag zegt niets, het gerecht van maandag wel. Hetzelfde zodra ze vandaag niet
+ * meer opengaat: om tien uur 's avonds staat er "Opent morgen 11:30", en dan
+ * hoort daar het gerecht van morgen bij, niet dat van vanmiddag. Daarvoor vraagt
+ * dit blok die dag apart op, enkel wanneer het nodig is.
  *
  * Haalt zijn eigen gegevens, los van `/vandaag`: alma.be is een andere bron die
  * trager of plat kan zijn, en dan hoort Home niet mee te wachten. Lukt het niet
@@ -38,7 +40,8 @@ export function AlmaToday() {
   const [viewing, setViewing] = useState<ViewerPhoto | null>(null);
   // De eerstvolgende dag met een menu, voor wie vandaag dicht is.
   const nextDate = resource.data?.dates.find((date) => date > resource.data!.date) ?? null;
-  const needsNext = restaurants.some((restaurant) => !restaurant.unavailable && closedToday(restaurant));
+  const minutes = brusselsMinutes(new Date());
+  const needsNext = restaurants.some((restaurant) => !restaurant.unavailable && doneToday(restaurant, minutes));
   const next = useResource(
     'alma-volgende',
     () => fetchAlma(locale, nextDate ?? undefined),
@@ -61,7 +64,7 @@ export function AlmaToday() {
             key={restaurant.slug}
             restaurant={restaurant}
             last={index === restaurants.length - 1}
-            later={closedToday(restaurant) ? next.data?.restaurants.find((other) => other.slug === restaurant.slug) : undefined}
+            later={doneToday(restaurant, minutes) ? next.data?.restaurants.find((other) => other.slug === restaurant.slug) : undefined}
             onPress={() => open(restaurant.slug)}
             onPhoto={setViewing}
           />
@@ -77,9 +80,28 @@ export function AlmaToday() {
   );
 }
 
-/** Vandaag geen enkel venster of geen menu: dan is de Alma vandaag niet open. */
-function closedToday(restaurant: AppAlmaRestaurant): boolean {
-  return restaurant.today.length === 0 || restaurant.menu.length === 0;
+/**
+ * Gaat deze Alma vandaag niet meer open? Geen venster of geen menu vandaag, of
+ * ze is nu dicht en elk venster van vandaag is al begonnen (en dus voorbij). Of
+ * ze nu open is, zegt de server (`openNow`); hier wordt enkel gekeken of er
+ * vandaag nog een venster komt.
+ */
+function doneToday(restaurant: AppAlmaRestaurant, minutes: number): boolean {
+  if (restaurant.today.length === 0 || restaurant.menu.length === 0) return true;
+  if (restaurant.openNow) return false;
+  return restaurant.today.every((window) => window.start <= minutes);
+}
+
+/** Minuten sinds middernacht, nu, in Brussel. */
+function brusselsMinutes(now: Date): number {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Europe/Brussels',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(now);
+  const value = (type: string) => Number(parts.find((part) => part.type === type)?.value ?? 0);
+  return value('hour') * 60 + value('minute');
 }
 
 /** De foto van het gerecht van de dag; anders die van het eerste gerecht met een foto. */
@@ -100,19 +122,20 @@ function Row({
   onPhoto,
 }: {
   restaurant: AppAlmaRestaurant;
-  /** Dezelfde Alma op de eerstvolgende dag met een menu, als ze vandaag dicht is. */
+  /** Dezelfde Alma op de eerstvolgende dag met een menu, als ze vandaag niet meer opengaat. */
   later?: AppAlmaRestaurant;
   last: boolean;
   onPress: () => void;
   onPhoto: (photo: ViewerPhoto) => void;
 }) {
   const status = almaStatusLine(restaurant);
-  // Vandaag dicht: het gerecht van de eerstvolgende dag, zoals de foto. De
-  // statusregel ernaast zegt al wanneer ze opent ("Opent morgen 10:00").
-  const highlights = almaHighlights(restaurant) ?? (later ? almaHighlights(later) : null);
+  // Vandaag niet meer open: het gerecht van de eerstvolgende dag, zoals de foto.
+  // De statusregel ernaast zegt al wanneer ze opent ("Opent morgen 10:00").
+  // Staat die dag er (nog) niet, dan blijft het gerecht van vandaag staan.
+  const highlights = (later ? almaHighlights(later) : null) ?? almaHighlights(restaurant);
   const dishes = highlights?.dishes.map((dish) => dish.name).join(' · ') ?? null;
   const line = highlights?.kind === 'soep' ? `Soep: ${dishes}` : dishes;
-  const photoDish = photoOf(restaurant) ?? (later ? photoOf(later) : null);
+  const photoDish = (later ? photoOf(later) : null) ?? photoOf(restaurant);
   const photo = photoDish?.imageUrl ?? null;
 
   return (
