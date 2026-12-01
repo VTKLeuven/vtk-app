@@ -710,7 +710,11 @@ const styles = StyleSheet.create({
   outer: { paddingBottom: SPACING.xxl },
   // Wat boven de kop verschijnt als je op iOS omlaag trekt: geel, zoals de kop.
   overscroll: { position: 'absolute', top: -1000, left: 0, right: 0, height: 1000, backgroundColor: COLORS.head },
-  content: { paddingTop: SPACING.sm, paddingBottom: SPACING.xxl * 2, gap: SPACING.xl },
+  // `flex-start`: een cel van een horizontale lijst rekt anders uit tot de hoogte
+  // van die lijst, en die hoogte komt uit deze meting. Werd een dag gemeten terwijl
+  // hij nog laadde, dan bleef de lijst zo laag en werd het menu afgesneden zodra
+  // het binnenkwam (december 2026; enkel zonder cache, dus zelden na te spelen).
+  content: { alignSelf: 'flex-start', paddingTop: SPACING.sm, paddingBottom: SPACING.xxl * 2, gap: SPACING.xl },
   // Open in het groen, dicht in het grijs; geen geel bolletje meer.
   menu: {},
   section: {

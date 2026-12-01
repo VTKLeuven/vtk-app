@@ -633,8 +633,8 @@ function Room({ group, onOpen }: { group: AppStudyGroup; onOpen: () => void }) {
       {present.length === 0 ? (
         <Text style={styles.body}>
           {t(
-            `Niemand van ${group.name} zit nu. Begin jij, dan krijgen ze een bericht.`,
-            `Nobody from ${group.name} is studying now. If you start, they get a notification.`,
+            `Niemand van ${group.name} zit nu. Begin jij als eerste?`,
+            `Nobody from ${group.name} is studying now. Will you be the first?`,
           )}
         </Text>
       ) : (
@@ -1212,9 +1212,11 @@ const styles = StyleSheet.create({
   chipTextOn: { color: COLORS.onYellow, fontFamily: TYPE.cardTitle.fontFamily },
 
 
+  // De titel van een kaart. Tot december 2026 was dat een kicker (wijd gezet)
+  // zonder kapitalen, en dat las als uitgerekte letters.
   label: {
-    ...TYPE.kicker,
-    color: COLORS.muted,
+    ...TYPE.cardTitle,
+    color: COLORS.ink,
     marginBottom: SPACING.sm,
   },
   cardTitle: { ...TYPE.cardTitle, color: COLORS.ink },
