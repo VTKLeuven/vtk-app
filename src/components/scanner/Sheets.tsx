@@ -33,38 +33,7 @@ import type {
 import { HistoryRow } from './SessionPanel';
 import { SlideSheet } from '../SlideSheet';
 import { t } from '../../i18n';
-
-/**
- * Hoeveel het klavier onderaan het scherm inneemt, nul wanneer het weg is.
- *
- * `KeyboardAvoidingView` stond hier eerst en deed te veel: die duwt het hele
- * paneel omhoog en liet het bij het openen al opengeklapt staan nog voor er
- * iemand tikte. Deze hoogte is precies wat we nodig hebben; het paneel groeit er
- * enkel mee naar boven.
- *
- * `willChangeFrame` op iOS omdat het klavier daar animeert en we mee willen
- * bewegen; op Android bestaat dat event niet en is `didShow` het juiste moment.
- */
-function useKeyboardInset() {
-  const [inset, setInset] = useState(0);
-
-  useEffect(() => {
-    const ios = Platform.OS === 'ios';
-    const show = Keyboard.addListener(
-      ios ? 'keyboardWillChangeFrame' : 'keyboardDidShow',
-      (event) => setInset(event.endCoordinates.height),
-    );
-    const hide = Keyboard.addListener(ios ? 'keyboardWillHide' : 'keyboardDidHide', () =>
-      setInset(0),
-    );
-    return () => {
-      show.remove();
-      hide.remove();
-    };
-  }, []);
-
-  return inset;
-}
+import { useKeyboardInset } from '../../keyboard';
 
 /**
  * De gedeelde schil van elk paneel dat van onderen opkomt.

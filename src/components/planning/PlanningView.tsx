@@ -281,7 +281,13 @@ export const PlanningView = memo(function PlanningView({
   if (mode === 'blok') {
     return (
       <View style={styles.root}>
-        <ScrollView style={styles.root} keyboardShouldPersistTaps="handled" refreshControl={refresh}>
+        <ScrollView
+          style={styles.root}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          automaticallyAdjustKeyboardInsets
+          refreshControl={refresh}
+        >
           <View style={styles.overscroll} />
           <BlokView
             handle={handle}
@@ -304,7 +310,14 @@ export const PlanningView = memo(function PlanningView({
   if (!data.subscribed) {
     return (
       <View style={styles.root}>
-      <ScrollView keyboardShouldPersistTaps="handled" refreshControl={refresh}>
+      {/* Het formulier staat onderaan: zonder de klavierinset bleef het
+          tekstveld achter het klavier en zag je niet wat je plakte. */}
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        automaticallyAdjustKeyboardInsets
+        refreshControl={refresh}
+      >
         <View style={styles.overscroll} />
         {renderHead(null)}
         {modeBar()}

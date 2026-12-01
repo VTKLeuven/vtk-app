@@ -42,6 +42,7 @@ import { Button } from '../ui';
 import { CARD_SHADOW } from '../HomeSection';
 import { SlideSheet } from '../SlideSheet';
 import { t } from '../../i18n';
+import { useKeyboardInset } from '../../keyboard';
 
 /** Een blad dat van onder inschuift, op papier, zoals de rest van de app. */
 export function Sheet({
@@ -56,8 +57,15 @@ export function Sheet({
   children: React.ReactNode;
 }) {
   const insets = useSafeAreaInsets();
+  // Het blad ligt in een eigen Modal; zonder dit verdween een tekstveld erin
+  // (een lessenrooster koppelen, een examen, een eigen item) achter het klavier.
+  const keyboard = useKeyboardInset();
   return (
-    <SlideSheet visible={visible} onClose={onClose} style={[styles.sheet, { paddingBottom: insets.bottom + SPACING.lg }]}>
+    <SlideSheet
+      visible={visible}
+      onClose={onClose}
+      style={[styles.sheet, { paddingBottom: (keyboard > 0 ? keyboard : insets.bottom) + SPACING.lg }]}
+    >
       <View style={styles.header}>
         <Text style={styles.title} numberOfLines={3}>
           {title}
@@ -66,7 +74,7 @@ export function Sheet({
           <X size={20} color={COLORS.muted} />
         </Pressable>
       </View>
-      <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
         {children}
       </ScrollView>
     </SlideSheet>
