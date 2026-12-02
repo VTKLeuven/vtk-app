@@ -1,9 +1,80 @@
 import { ApiError } from './api/client';
+import type { AppTicketPrice, AppTicketType } from './api/contract';
 import { t } from './i18n';
 
 /**
- * Wat de ticketpagina doorgeeft aan het scherm waar je bestelt: per tickettype
- * het aantal, als `type:aantal,type:aantal` in de adresbalk. Zo overleeft de
+ * Eén regel om te kopen: een tickettype aan één prijs, zoals in de webshop. Een
+ * lid ziet de ledenprijs en de gewone prijs naast elkaar, want die laatste is
+ * voor wie er meekomt. Welke prijzen er zijn, beslist de server.
+ */
+export type TicketLine = {
+  /** Het id van het type, met `~lid` of `~erelid` erachter voor een andere prijs. */
+  key: string;
+  type: AppTicketType;
+  price: AppTicketPrice;
+  /** "Lid", "Niet-lid", "Erelid"; `null` wanneer het type maar één prijs heeft. */
+  audience: string | null;
+};
+
+const LINE_SUFFIX: Record<AppTicketPrice['kind'], string> = { REGULAR: '', MEMBER: '~lid', HONORARY: '~erelid' };
+
+export function ticketLines(types: AppTicketType[]): TicketLine[] {
+  return types.flatMap((type) => {
+    // Een oudere server stuurt geen `prices`; dan is er enkel de gewone prijs.
+    const prices: AppTicketPrice[] = type.prices?.length
+      ? type.prices
+      : [{ kind: 'REGULAR', priceCents: type.priceCents, available: type.available, opensAt: null }];
+    const hasMemberPrice = prices.some((price) => price.kind === 'MEMBER');
+    return prices.map((price) => ({
+      key: `${type.id}${LINE_SUFFIX[price.kind]}`,
+      type,
+      price,
+      audience: prices.length > 1 ? lineAudience(price.kind, hasMemberPrice) : null,
+    }));
+  });
+}
+
+function lineAudience(kind: AppTicketPrice['kind'], hasMemberPrice: boolean): string {
+  if (kind === 'HONORARY') return t('Erelid, max. 1', 'Honorary, max. 1');
+  if (kind === 'MEMBER') return t('Lid', 'Member');
+  return hasMemberPrice ? t('Niet-lid', 'Non-member') : t('Gewone prijs', 'Regular price');
+}
+
+/** "Bierticket (lid)", zoals het ook op het ticket komt. */
+export function ticketLineName(line: TicketLine): string {
+  if (line.price.kind === 'HONORARY') return `${line.type.name} (${t('erelid', 'honorary member')})`;
+  return line.audience ? `${line.type.name} (${line.audience.toLowerCase()})` : line.type.name;
+}
+
+/**
+ * Wat er van een regel nog bij kan, met wat er op de andere regels al staat. De
+ * limieten per type en per bestelling gelden over de prijzen samen. Enkel om de
+ * knoppen uit te schakelen; de checkout telt opnieuw.
+ */
+export function maxForLine(
+  line: TicketLine,
+  lines: TicketLine[],
+  quantities: Record<string, number>,
+  maxTicketsPerOrder: number,
+): number {
+  const others = lines.filter((other) => other.key !== line.key);
+  const taken = (matches: (other: TicketLine) => boolean) =>
+    others.reduce((sum, other) => sum + (matches(other) ? (quantities[other.key] ?? 0) : 0), 0);
+  return Math.max(
+    0,
+    Math.min(
+      line.price.available,
+      (line.type.maxPerOrder ?? Number.POSITIVE_INFINITY) - taken((other) => other.type.id === line.type.id),
+      maxTicketsPerOrder - taken(() => true),
+      // Eén erelidticket per event, over alle types heen.
+      line.price.kind === 'HONORARY' ? 1 - taken((other) => other.price.kind === 'HONORARY') : Number.POSITIVE_INFINITY,
+    ),
+  );
+}
+
+/**
+ * Wat de ticketpagina doorgeeft aan het scherm waar je bestelt: per regel
+ * (`TicketLine.key`) het aantal, als `type:aantal,type:aantal` in de adresbalk. Zo overleeft de
  * keuze ook een herstart van de stack, en het bestelscherm haalt het event zelf
  * opnieuw op (uit de cache), dus enkel de aantallen moeten mee.
  */
@@ -44,6 +115,10 @@ export function checkoutErrorText(error: unknown): string {
       return t('Je erelidticket voor dit event heb je al. Kies de gewone prijs.', 'You already have your honorary member ticket for this event. Choose the regular price.');
     case 'HONORARY_TICKET_LIMIT':
       return t('Als erelid koop je voor dit event één ticket, en dat heb je al.', 'As an honorary member you can buy one ticket for this event, and you already have it.');
+    case 'ACCOUNT_TICKET_LIMIT':
+      return t('Je hebt het maximum aantal tickets voor dit event al.', 'You already have the maximum number of tickets for this event.');
+    case 'PRESALE_SELF_ONLY':
+      return t('In de voorverkoop koop je één ticket, op de naam en het e-mailadres van je account.', 'During the presale you buy one ticket, with the name and email address of your account.');
     case 'MEMBERSHIP_REQUIRED':
       return t('Dit ticket is enkel voor leden van VTK.', 'This ticket is for VTK members only.');
     case 'INVALID_TICKET_TYPE':

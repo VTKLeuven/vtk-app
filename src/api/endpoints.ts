@@ -164,6 +164,9 @@ export function startTicketCheckout(input: {
   source?: 'app';
   items: {
     ticketTypeId: string;
+    /** Aan de ledenprijs, of als erelid aan de ereledenprijs (`AppTicketPrice.kind`). */
+    memberPrice?: boolean;
+    honoraryPrice?: boolean;
     attendeeName: string;
     attendeeEmail?: string;
     answers: Record<string, string | boolean | string[]>;

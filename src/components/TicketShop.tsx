@@ -1,12 +1,13 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import type { AppTicketEventDetail } from '../api/contract';
-import { formatEuro } from '../format';
+import { formatDayShort, formatEuro, formatTime } from '../format';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../theme/tokens';
 import { Stepper } from './Stepper';
 import { Button, Card, CardList, Empty } from './ui';
-import { t } from '../i18n';
+import { LANG, t } from '../i18n';
+import { maxForLine, ticketLineName, ticketLines, type TicketLine } from '../ticketOrder';
 
 /**
  * Tickets kiezen: de types met een stapper en de balk onderaan met het totaal en
@@ -15,13 +16,19 @@ import { t } from '../i18n';
  * evenement waaraan de verkoop gekoppeld is. Zoals op de site is dat dan één
  * pagina: wie het evenement opent, koopt er meteen zijn ticket.
  *
+ * **Een type met een ledenprijs toont een regel per prijs** (december 2026), zoals
+ * de webshop: "Lid" en "Niet-lid", elk met een eigen stapper. Welke prijzen je
+ * ziet, zegt de server (`prices`).
+ *
  * Wat hier beslist wordt, beslist enkel om knoppen uit te schakelen. De
  * voorraad, de limieten per bestelling en of een type nog te koop staat, worden
  * bij het afrekenen opnieuw en bindend gecontroleerd.
  */
 export type TicketSelection = {
+  lines: TicketLine[];
+  /** Per regel (`TicketLine.key`). */
   quantities: Record<string, number>;
-  setQuantity: (typeId: string, next: number) => void;
+  setQuantity: (lineKey: string, next: number) => void;
   totals: { count: number; cents: number };
   /** Een type onder zijn minimum per bestelling; dan kan "Bestellen" nog niet. */
   belowMinimum: AppTicketEventDetail['ticketTypes'][number] | undefined;
@@ -30,29 +37,33 @@ export type TicketSelection = {
 export function useTicketSelection(event: AppTicketEventDetail | null): TicketSelection {
   const [quantities, setQuantities] = useState<Record<string, number>>({});
   const types = useMemo(() => event?.ticketTypes ?? [], [event]);
+  const lines = useMemo(() => ticketLines(types), [types]);
 
   const totals = useMemo(() => {
     let count = 0;
     let cents = 0;
-    for (const type of types) {
-      const quantity = quantities[type.id] ?? 0;
+    for (const line of lines) {
+      const quantity = quantities[line.key] ?? 0;
       count += quantity;
-      cents += quantity * type.priceCents;
+      cents += quantity * line.price.priceCents;
     }
     return { count, cents };
-  }, [types, quantities]);
+  }, [lines, quantities]);
 
-  const setQuantity = useCallback((typeId: string, next: number) => {
-    setQuantities((current) => ({ ...current, [typeId]: next }));
+  const setQuantity = useCallback((lineKey: string, next: number) => {
+    setQuantities((current) => ({ ...current, [lineKey]: next }));
   }, []);
 
   // Het minimum per type, zodat "Bestellen" niet opent op iets dat de checkout weigert.
   const belowMinimum = types.find((type) => {
-    const quantity = quantities[type.id] ?? 0;
+    const quantity = lines.reduce(
+      (sum, line) => sum + (line.type.id === type.id ? (quantities[line.key] ?? 0) : 0),
+      0,
+    );
     return quantity > 0 && (type.minPerOrder ?? 1) > quantity;
   });
 
-  return { quantities, setQuantity, totals, belowMinimum };
+  return { lines, quantities, setQuantity, totals, belowMinimum };
 }
 
 /** De kop van een deel, een titel in navy zoals op Home. */
@@ -77,6 +88,28 @@ function Availability({ available }: { available: number }) {
   );
 }
 
+/**
+ * Het huidige moment, dat opschuift zodra de volgende prijs opengaat: wie met de
+ * pagina open op de verkoop wacht, krijgt dan vanzelf de stapper.
+ */
+function useSalesClock(lines: TicketLine[]): number {
+  const [now, setNow] = useState(() => Date.now());
+  const next = Math.min(
+    ...lines.flatMap((line) => {
+      const opens = line.price.opensAt ? Date.parse(line.price.opensAt) : 0;
+      return opens > now ? [opens] : [];
+    }),
+  );
+  useEffect(() => {
+    if (!Number.isFinite(next)) return;
+    // Hoogstens een uur vooruit: een langere timer is op een telefoon niet
+    // betrouwbaar, en daarna rekent hij gewoon opnieuw.
+    const timer = setTimeout(() => setNow(Date.now()), Math.min(Math.max(next - Date.now(), 0) + 50, 3_600_000));
+    return () => clearTimeout(timer);
+  }, [next, now]);
+  return now;
+}
+
 /** "Tickets" met de types en hun stappers, of de vraag om in te loggen. */
 export function TicketTypes({
   event,
@@ -87,6 +120,8 @@ export function TicketTypes({
   selection: TicketSelection;
   onNeedsLogin: () => void;
 }) {
+  const now = useSalesClock(selection.lines);
+
   if (event.requiresLogin) {
     return (
       <>
@@ -102,7 +137,30 @@ export function TicketTypes({
     );
   }
 
-  const { quantities, setQuantity, totals } = selection;
+  const { lines, quantities, setQuantity } = selection;
+
+  const price = (line: TicketLine) => (
+    <View style={styles.priceRow}>
+      <Text style={styles.price}>{line.price.priceCents === 0 ? t('Gratis', 'Free') : formatEuro(line.price.priceCents)}</Text>
+      <Availability available={line.price.available} />
+    </View>
+  );
+  // Nog niet open voor deze koper: zeg vanaf wanneer, in plaats van een stapper
+  // waarmee de checkout toch weigert.
+  const control = (line: TicketLine) =>
+    line.price.opensAt && Date.parse(line.price.opensAt) > now && line.price.available > 0 ? (
+      <Text style={styles.opens}>
+        {t('Vanaf', 'From')} {formatDayShort(line.price.opensAt, LANG)}, {formatTime(line.price.opensAt, LANG)}
+      </Text>
+    ) : (
+      <Stepper
+        value={quantities[line.key] ?? 0}
+        max={maxForLine(line, lines, quantities, event.maxTicketsPerOrder)}
+        label={ticketLineName(line)}
+        disabled={line.price.available === 0 || event.maxTicketsPerOrder === 0}
+        onChange={(next) => setQuantity(line.key, next)}
+      />
+    );
 
   return (
     <>
@@ -123,12 +181,8 @@ export function TicketTypes({
 
       <CardList>
         {event.ticketTypes.map((type) => {
-          const quantity = quantities[type.id] ?? 0;
-          const roomInOrder = event.maxTicketsPerOrder - totals.count + quantity;
-          const max = Math.max(
-            0,
-            Math.min(type.available, type.maxPerOrder ?? Number.POSITIVE_INFINITY, roomInOrder),
-          );
+          const typeLines = lines.filter((line) => line.type.id === type.id);
+          const single = typeLines.length === 1 ? typeLines[0] : null;
 
           return (
             <View key={type.id} style={styles.typeBlock}>
@@ -136,19 +190,21 @@ export function TicketTypes({
                 <View style={styles.typeText}>
                   <Text style={styles.title}>{type.name}</Text>
                   {type.description ? <Text style={styles.hint}>{type.description}</Text> : null}
-                  <View style={styles.priceRow}>
-                    <Text style={styles.price}>{type.priceCents === 0 ? t('Gratis', 'Free') : formatEuro(type.priceCents)}</Text>
-                    <Availability available={type.available} />
-                  </View>
+                  {single ? price(single) : null}
                 </View>
-                <Stepper
-                  value={quantity}
-                  max={max}
-                  label={type.name}
-                  disabled={type.available === 0 || event.maxTicketsPerOrder === 0}
-                  onChange={(next) => setQuantity(type.id, next)}
-                />
+                {single ? control(single) : null}
               </View>
+              {single
+                ? null
+                : typeLines.map((line) => (
+                    <View key={line.key} style={styles.typeRow}>
+                      <View style={styles.typeText}>
+                        <Text style={styles.audience}>{line.audience}</Text>
+                        {price(line)}
+                      </View>
+                      {control(line)}
+                    </View>
+                  ))}
               {type.minPerOrder && type.minPerOrder > 1 ? (
                 <Text style={styles.hint}>
                   {t(`Minstens ${type.minPerOrder} per bestelling.`, `At least ${type.minPerOrder} per order.`)}
@@ -204,6 +260,8 @@ const styles = StyleSheet.create({
   typeBlock: { paddingVertical: SPACING.lg, gap: SPACING.sm },
   typeRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
   typeText: { flex: 1, gap: 2 },
+  audience: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.ink },
+  opens: { ...TYPE.small, color: COLORS.muted, flexShrink: 1, textAlign: 'right' },
   priceRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, marginTop: 2 },
   price: { ...TYPE.small, fontSize: 14, color: COLORS.body, fontVariant: ['tabular-nums'] },
   chip: { height: 22, justifyContent: 'center', paddingHorizontal: SPACING.sm, borderRadius: RADIUS.pill },

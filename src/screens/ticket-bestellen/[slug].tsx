@@ -5,7 +5,7 @@ import { useMemo, useRef, useState } from 'react';
 import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { ApiError, baseUrl } from '../../api/client';
-import type { AppPaymentMethod, AppTicketEventDetail, AppTicketType } from '../../api/contract';
+import type { AppPaymentMethod, AppTicketEventDetail } from '../../api/contract';
 import { fetchOrderStatus, fetchTicketEvent, startOrderPayment, startTicketCheckout } from '../../api/endpoints';
 import { messageFor, useResource } from '../../api/useResource';
 import { CARD_SHADOW } from '../../components/HomeSection';
@@ -16,7 +16,14 @@ import { Button, Card, CardList, ErrorState, Loading } from '../../components/ui
 import { formatEuro } from '../../format';
 import { useApp } from '../../state/app';
 import { useTabRouter } from '../../navigation';
-import { checkoutErrorText, decodeQuantities, paymentErrorText } from '../../ticketOrder';
+import {
+  checkoutErrorText,
+  decodeQuantities,
+  paymentErrorText,
+  ticketLineName,
+  ticketLines,
+  type TicketLine,
+} from '../../ticketOrder';
 import { IS_DARK } from '../../theme/mode';
 import { COLORS, FONTS, HEAD, RADIUS, SPACING, TYPE } from '../../theme/tokens';
 import { t } from '../../i18n';
@@ -27,8 +34,8 @@ import { barMargin, useTabBarSpace } from '../../components/TabBar';
  * hoe je betaalt.
  *
  * De ticketpagina kiest enkel de aantallen en stuurt ze hierheen
- * (`?aantallen=type:2`). Zo is er geen formulier dat onderaan een lange pagina
- * wacht zonder dat je het ziet; hier staat het vooraan, met "Betalen" vast
+ * (`?aantallen=type:2`, of `type~lid:1` aan de ledenprijs). Zo is er geen
+ * formulier dat onderaan een lange pagina wacht zonder dat je het ziet; hier staat het vooraan, met "Betalen" vast
  * onderaan. De kop is geel, zoals een vak in Studies, met je bestelling erin.
  *
  * **De betaalwijze kies je hier** (november 2026), uit wat de server aanzet en
@@ -112,9 +119,15 @@ function Order({
     () => (event.paymentMethods ?? []).filter((method) => method in METHOD_LABEL),
     [event.paymentMethods],
   );
-  const [buyerName, setBuyerName] = useState(viewerName);
-  const [buyerEmail, setBuyerEmail] = useState(viewerEmail);
+  // In de voorverkoop koop je enkel voor jezelf: de naam en het adres van je
+  // account staan vast, want de checkout weigert elke andere.
+  const selfOnly = Boolean(event.presaleSelfOnly && viewerName && viewerEmail);
+  const [typedName, setBuyerName] = useState(viewerName);
+  const [typedEmail, setBuyerEmail] = useState(viewerEmail);
+  const buyerName = selfOnly ? viewerName : typedName;
+  const buyerEmail = selfOnly ? viewerEmail : typedEmail;
   const [attendees, setAttendees] = useState<Record<string, string>>({});
+  const attendeeName = (key: string) => (selfOnly ? viewerName : (attendees[key] ?? ''));
   const [answers, setAnswers] = useState<Record<string, Record<string, AnswerValue>>>({});
   const [terms, setTerms] = useState(false);
   const [method, setMethod] = useState<AppPaymentMethod | null>(() => defaultMethod(methods, locale));
@@ -129,28 +142,32 @@ function Order({
   /** Of de WebView de bestelpagina al verliet (naar Mollie of de Bancontact-QR). */
   const leftOrder = useRef(false);
 
+  const lines = useMemo(
+    () => ticketLines(event.ticketTypes).filter((line) => (quantities[line.key] ?? 0) > 0),
+    [event.ticketTypes, quantities],
+  );
+
   /**
-   * Eén regel per ticket, met een stabiele sleutel `<typeId>#<index>` die de
+   * Eén regel per ticket, met een stabiele sleutel `<regel>#<index>` die de
    * velden per ticket aan elkaar knoopt. Een type dat intussen niet meer te koop
    * staat, valt weg; de checkout zou het toch weigeren.
    */
   const seats = useMemo(() => {
-    const list: { key: string; type: AppTicketType; index: number }[] = [];
-    for (const type of event.ticketTypes) {
-      for (let index = 0; index < (quantities[type.id] ?? 0); index += 1) {
-        list.push({ key: `${type.id}#${index}`, type, index });
+    const list: { key: string; line: TicketLine; index: number }[] = [];
+    for (const line of lines) {
+      for (let index = 0; index < (quantities[line.key] ?? 0); index += 1) {
+        list.push({ key: `${line.key}#${index}`, line, index });
       }
     }
     return list;
-  }, [event.ticketTypes, quantities]);
+  }, [lines, quantities]);
 
-  const lines = event.ticketTypes.filter((type) => (quantities[type.id] ?? 0) > 0);
-  const totalCents = lines.reduce((sum, type) => sum + (quantities[type.id] ?? 0) * type.priceCents, 0);
+  const totalCents = lines.reduce((sum, line) => sum + (quantities[line.key] ?? 0) * line.price.priceCents, 0);
   const free = totalCents === 0;
 
-  const missing = seats.find(({ key, type }) => {
-    if (!(attendees[key] ?? '').trim()) return true;
-    return type.questions.some((question) => {
+  const missing = seats.find(({ key, line }) => {
+    if (!attendeeName(key).trim()) return true;
+    return line.type.questions.some((question) => {
       if (!question.required) return false;
       const value = answers[key]?.[question.id];
       if (question.type === 'BOOLEAN') return value !== true;
@@ -226,9 +243,11 @@ function Order({
         buyerEmail: buyerEmail.trim(),
         locale,
         termsAccepted: true,
-        items: seats.map(({ key, type }) => ({
-          ticketTypeId: type.id,
-          attendeeName: (attendees[key] ?? '').trim(),
+        items: seats.map(({ key, line }) => ({
+          ticketTypeId: line.type.id,
+          memberPrice: line.price.kind === 'MEMBER',
+          honoraryPrice: line.price.kind === 'HONORARY',
+          attendeeName: attendeeName(key).trim(),
           answers: answers[key] ?? {},
         })),
       });
@@ -266,13 +285,13 @@ function Order({
         <YellowHead title={t('Bestellen', 'Order')} subtitle={event.title} back>
           {/* Je bestelling, in het geel: wat je koopt en wat het kost. */}
           <View style={styles.summary}>
-            {lines.map((type) => (
-              <View key={type.id} style={styles.line}>
+            {lines.map((line) => (
+              <View key={line.key} style={styles.line}>
                 <Text style={styles.lineText} numberOfLines={2}>
-                  {quantities[type.id]} x {type.name}
+                  {quantities[line.key]} x {ticketLineName(line)}
                 </Text>
                 <Text style={styles.linePrice}>
-                  {type.priceCents === 0 ? t('Gratis', 'Free') : formatEuro((quantities[type.id] ?? 0) * type.priceCents)}
+                  {line.price.priceCents === 0 ? t('Gratis', 'Free') : formatEuro((quantities[line.key] ?? 0) * line.price.priceCents)}
                 </Text>
               </View>
             ))}
@@ -298,21 +317,26 @@ function Order({
           ) : null}
 
           <Heading>{t('Wie komt er', 'Who is coming')}</Heading>
-          {seats.map(({ key, type, index }) => (
+          {selfOnly ? (
+            <Text style={styles.hint}>
+              {t('Tijdens de voorverkoop koop je enkel voor jezelf, op naam van je account.', "During the presale you only buy for yourself, in your account's name.")}
+            </Text>
+          ) : null}
+          {seats.map(({ key, line, index }) => (
             <Card key={key}>
               <Text style={styles.kicker}>
-                Ticket {index + 1}, {type.name}
+                Ticket {index + 1}, {ticketLineName(line)}
               </Text>
               <Text style={styles.label}>{t('Naam op het ticket', 'Name on the ticket')}</Text>
               <TextInput
-                value={attendees[key] ?? ''}
+                value={attendeeName(key)}
                 onChangeText={(next) => setAttendees((current) => ({ ...current, [key]: next }))}
                 style={styles.input}
-                editable={!pending}
+                editable={!pending && !selfOnly}
                 autoCapitalize="words"
-                accessibilityLabel={t(`Naam voor ticket ${index + 1}, ${type.name}`, `Name for ticket ${index + 1}, ${type.name}`)}
+                accessibilityLabel={t(`Naam voor ticket ${index + 1}, ${ticketLineName(line)}`, `Name for ticket ${index + 1}, ${ticketLineName(line)}`)}
               />
-              {type.questions.map((question) => (
+              {line.type.questions.map((question) => (
                 <QuestionField
                   key={question.id}
                   question={question}
@@ -335,7 +359,7 @@ function Order({
               value={buyerName}
               onChangeText={setBuyerName}
               style={styles.input}
-              editable={!pending}
+              editable={!pending && !selfOnly}
               autoCapitalize="words"
               autoComplete="name"
               accessibilityLabel={t('Jouw naam', 'Your name')}
@@ -345,7 +369,7 @@ function Order({
               value={buyerEmail}
               onChangeText={setBuyerEmail}
               style={styles.input}
-              editable={!pending}
+              editable={!pending && !selfOnly}
               autoCapitalize="none"
               autoComplete="email"
               keyboardType="email-address"
