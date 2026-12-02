@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { AppLocale, AppPlanning, AppPlanningSession } from '../../api/contract';
 import { fetchPlanning } from '../../api/endpoints';
 import { useResource, type Resource } from '../../api/useResource';
-import { addDays, shortDay, toneOf, TYPE_LABELS } from '../../planning/grid';
+import { addDays, lessonsOf, shortDay, toneOf, TYPE_LABELS } from '../../planning/grid';
 import { nowInLeuven } from '../../planning/now';
 import { COLORS, FONTS, PLANNING, RADIUS, SPACING, TYPE } from '../../theme/tokens';
 import { CARD_SHADOW, HomeSection } from '../HomeSection';
@@ -30,7 +30,8 @@ export type UpcomingLessons = {
  *
  * Dezelfde gegevens als de planning en dezelfde sleutel in de leescache
  * (`planning:<locale>`), dus wat Kalender ophaalde, staat hier meteen en omgekeerd.
- * Verborgen lessen staan er niet bij, net zoals in de planning standaard. Wat
+ * Verborgen lessen staan er niet bij, net zoals in de planning standaard; een les die
+ * je van een vriend overnam wel. Wat
  * vandaag al voorbij is, telt niet meer; wat nu bezig is, wel. Is er vandaag
  * niets, dan zijn het die van morgen of later. Pas zonder enige komende les (geen
  * rooster gekoppeld, het semester voorbij, de server zonder Burgieclan) blijft de
@@ -48,12 +49,8 @@ export function useUpcomingLessons(locale: AppLocale, enabled: boolean): Upcomin
     return { lessons: [], today, now, resource };
   }
 
-  const lessons = planning.sessions
-    .filter(
-      (session) =>
-        session.hidden === null &&
-        (session.date > today || (session.date === today && session.endMin > now)),
-    )
+  const lessons = lessonsOf(planning)
+    .filter((session) => session.date > today || (session.date === today && session.endMin > now))
     .sort((a, b) => (a.date === b.date ? a.startMin - b.startMin : a.date < b.date ? -1 : 1))
     .slice(0, COUNT);
   return { lessons, today, now, resource };

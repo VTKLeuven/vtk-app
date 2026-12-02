@@ -1075,3 +1075,16 @@ Na een canvas met vier opties voor elk scherm:
   bibplaats te reserveren" en "Melding om in te checken", Bibliotheek staat boven
   Categorieën volgen, en je zaal staat op het bibscherm onder de openingsuren.
 - **1.3.1** naar de stores (de "What's New" staat in `docs/store.md`).
+
+## December 2026: vrienden in de planning, en de ledenprijs
+
+- **Vrienden** (`kalender/vrienden`, knop linksboven in de week): QR-code tonen of
+  scannen, elkaars lessen zien over je eigen rooster heen of in de plaats ervan, en
+  een les van een vriend één keer of elke week overnemen. Heb je die week zelf een
+  les van dezelfde soort voor dat vak, dan vraagt de app of die verborgen mag.
+  Wacht op: de site met migratie `20261202180000_planning_friends`. Zonder
+  `friendLessons` in de planning toont de app er niets van.
+- **Nog niet**: overgenomen lessen in de geëxporteerde agenda en op burgieclan.be;
+  die maakt Burgieclan.
+- **Tickets**: een type met een ledenprijs toont een regel per prijs (`prices`), en
+  in de voorverkoop staan je naam en adres vast.

@@ -37,6 +37,8 @@ import {
 } from '../../planning/grid';
 import { nowInLeuven } from '../../planning/now';
 import { buildSemester, defaultSemester, semesterKeys, semesterName, type Totals } from '../../planning/overview';
+import { firstName, type FriendLesson } from '../../planning/friends';
+import { useFriends } from '../../planning/useFriends';
 import { usePlanning } from '../../planning/usePlanning';
 import { getPref, setPref } from '../../storage';
 import { useTrackView } from '../../usage';
@@ -46,6 +48,7 @@ import { Empty, ErrorState, Loading, StaleNotice } from '../ui';
 import { DetailSheet, ExportSheet, selectionOf, SettingsSheet, SetupForm, Sheet, type Selection } from './PlanningSheets';
 import { CARD_SHADOW } from '../HomeSection';
 import { BlokView } from './BlokView';
+import { FriendLessonSheet, FriendsCorner, FriendsSheet } from './FriendSheets';
 import { PersonalSheet, type ItemDraft, type PersonalTarget } from './PersonalSheet';
 import { CourseList, SemesterGrid } from './OverviewViews';
 import { ModeBar, PLANNING_MODES, ToolbarButton, type PlanningMode } from './ViewPicker';
@@ -95,6 +98,9 @@ const BLOCK_STYLE = {
   vtk: { backgroundColor: COLORS.lowBg, borderColor: COLORS.yellowDeep, edge: COLORS.yellowDeep, color: COLORS.lowInk, title: COLORS.ink },
   // Je eigen privé items: papier met een stippelrand, want geel is sinds dan van VTK.
   personal: { backgroundColor: COLORS.paper, borderColor: COLORS.controlBorder, edge: COLORS.controlBorder, color: COLORS.body, title: COLORS.ink },
+  // De les van een vriend over je eigen rooster heen: wit met een volle rand en zijn
+  // initialen. Geen kleur van een les, want je hebt ze zelf niet.
+  friend: { backgroundColor: COLORS.surface, borderColor: COLORS.controlBorder, edge: COLORS.controlBorder, color: COLORS.body, title: COLORS.ink },
 } as const;
 
 /**
@@ -117,6 +123,7 @@ export const PlanningView = memo(function PlanningView({
   onOpenEvent,
   onOpenCourse,
   onOpenStudies,
+  onOpenFriends,
   focus,
 }: {
   locale: AppLocale;
@@ -137,9 +144,16 @@ export const PlanningView = memo(function PlanningView({
   onOpenCourse: (id: string) => void;
   /** Studies › Samen blokken, voor de studietimer. */
   onOpenStudies: () => void;
+  /** Je vriendencode tonen of scannen (`/vrienden`). */
+  onOpenFriends: () => void;
 }) {
   const handle = usePlanning(locale);
   const { resource, data } = handle;
+  // Een server van voor december 2026 stuurt geen `friendLessons` en kent geen vrienden.
+  const hasFriends = data?.subscribed === true && data.friendLessons !== undefined;
+  const friends = useFriends(hasFriends);
+  const [choosingFriends, setChoosingFriends] = useState(false);
+  const [friendLesson, setFriendLesson] = useState<FriendLesson | null>(null);
   const [chosenMode, setChosenMode] = useState<PlanningMode | null>(storedMode);
   // Een eigen item om in te vullen: een nieuw blok dat iemand in de week neerzette door
   // lang te drukken, of een bestaand item waarop getikt werd.
@@ -148,8 +162,11 @@ export const PlanningView = memo(function PlanningView({
   const [semesterChoice, setSemesterChoice] = useState<string | null>(null);
   const [openCourse, setOpenCourse] = useState<string | null>(null);
   const handleSelect = useCallback(
-    (ref: Ref) =>
-      ref.kind === 'personal' ? setPersonal({ kind: 'edit', item: ref.item }) : setSelection(selectionOf(ref)),
+    (ref: Ref) => {
+      if (ref.kind === 'personal') setPersonal({ kind: 'edit', item: ref.item });
+      else if (ref.kind === 'friend') setFriendLesson(ref.lesson);
+      else setSelection(selectionOf(ref));
+    },
     [],
   );
   // Zonder lessenrooster maar met iets in de blokkalender: dat is wat er te zien is.
@@ -181,16 +198,24 @@ export const PlanningView = memo(function PlanningView({
 
   // Terug op dit scherm (na een evenement in je planning gezet te hebben): opnieuw.
   const reload = resource.reload;
+  const reloadFriends = friends.reload;
   const focusedOnce = useRef(false);
   useFocusEffect(
     useCallback(() => {
-      if (focusedOnce.current) void reload();
+      if (focusedOnce.current) {
+        void reload();
+        reloadFriends();
+      }
       focusedOnce.current = true;
-    }, [reload]),
+    }, [reload, reloadFriends]),
   );
 
   const days = useMemo(() => (data ? dayRange(data) : []), [data]);
-  const content = useMemo(() => (data ? contentByDay(data, showHidden) : new Map<string, DayContent>()), [data, showHidden]);
+  const friendView = friends.view;
+  const content = useMemo(
+    () => (data ? contentByDay(data, showHidden, friendView) : new Map<string, DayContent>()),
+    [data, showHidden, friendView],
+  );
   const keys = useMemo(() => (data ? semesterKeys(data) : []), [data]);
   const fallbackSemester = data ? defaultSemester(data, keys) : null;
   const semester = semesterChoice && keys.includes(semesterChoice) ? semesterChoice : fallbackSemester;
@@ -221,6 +246,13 @@ export const PlanningView = memo(function PlanningView({
         />
       ) : null}
       <DetailSheet handle={handle} selection={selection} onClose={() => setSelection(null)} onOpenEvent={onOpenEvent} />
+      <FriendLessonSheet lesson={friendLesson} planning={data} handle={handle} onClose={() => setFriendLesson(null)} />
+      <FriendsSheet
+        visible={choosingFriends}
+        handle={friends}
+        onClose={() => setChoosingFriends(false)}
+        onManage={onOpenFriends}
+      />
       <ExportSheet visible={exporting} handle={handle} onClose={() => setExporting(false)} />
       <SettingsSheet
         visible={settings}
@@ -426,8 +458,36 @@ export const PlanningView = memo(function PlanningView({
         content={content}
         days={days}
         refreshing={resource.refreshing}
-        onRefresh={() => void resource.refresh()}
+        onRefresh={() => {
+          void resource.refresh();
+          reloadFriends();
+        }}
         onSelect={handleSelect}
+        corner={
+          hasFriends ? (
+            <FriendsCorner width={GUTTER} count={friends.selected.length} onPress={() => setChoosingFriends(true)} />
+          ) : null
+        }
+        legend={
+          friends.view ? (
+            <View style={styles.friendLegend}>
+              <Text style={styles.friendLegendText} numberOfLines={1}>
+                {friends.mode === 'only' ? t('Enkel', 'Only') : t('Jij en', 'You and')}{' '}
+                {friends.selected.map((friend) => firstName(friend.name)).join(', ')}
+                {friends.loading
+                  ? t(', bezig met laden', ', loading')
+                  : friends.failed.length > 0
+                    ? t(', niet bijgewerkt', ', not up to date')
+                    : friends.empty.length > 0
+                      ? t(', niet iedereen heeft een rooster', ', not everyone has a timetable')
+                      : ''}
+              </Text>
+              <Pressable accessibilityRole="button" onPress={friends.clear} hitSlop={12}>
+                <Text style={styles.friendLegendAction}>{t('Mijn rooster', 'My timetable')}</Text>
+              </Pressable>
+            </View>
+          ) : null
+        }
         renderHead={(extra) => (
           <>
             {renderHead(extra)}
@@ -436,7 +496,11 @@ export const PlanningView = memo(function PlanningView({
         )}
         modeBar={modeBar}
         draft={draft}
-        onDraft={(next) => setPersonal({ kind: 'new', draft: next })}
+        onDraft={(next) => {
+          // Een nieuw item is van jou; met enkel vrienden in beeld zag je het niet verschijnen.
+          friends.setMode('overlay');
+          setPersonal({ kind: 'new', draft: next });
+        }}
         onMovePersonal={(item, date, startMin, endMin) =>
           void handle.run({
             op: 'updatePersonal',
@@ -483,6 +547,8 @@ function Grid({
   onDraft,
   onMovePersonal,
   toolbarRight,
+  corner,
+  legend,
 }: {
   /** De gele kop, met de dagen die je ziet en de knoppen om te bladeren erin. */
   renderHead: (extra: React.ReactNode) => React.ReactNode;
@@ -498,6 +564,10 @@ function Grid({
   onRefresh: () => void;
   onSelect: (ref: Ref) => void;
   toolbarRight: React.ReactNode;
+  /** Linksboven, boven de uren: de knop naar de roosters van vrienden. */
+  corner: React.ReactNode;
+  /** Wiens rooster je ziet, zolang er een vriend gekozen is. */
+  legend: React.ReactNode;
 }) {
   const { width } = useWindowDimensions();
   // Het raster staat in een witte kaart met een marge links en rechts.
@@ -557,11 +627,12 @@ function Grid({
       {renderHead(null)}
       {notice}
       {modeBar(toolbarRight)}
+      {legend}
 
       <View style={styles.grid}>
       {/* De dagkoppen schuiven mee met het raster eronder, op de native thread. */}
       <View style={styles.headRow}>
-        <View style={{ width: GUTTER }} />
+        {corner ?? <View style={{ width: GUTTER }} />}
         <View style={styles.headClip}>
           <Animated.View
             style={{
@@ -1009,6 +1080,7 @@ const DayColumn = memo(function DayColumn({
               block.mandatory ? 'verplicht' : null,
               block.done ? 'afgevinkt' : null,
               block.hidden ? 'verborgen' : null,
+              block.friends ? t(`met ${block.friends.join(', ')}`, `with ${block.friends.join(', ')}`) : null,
             ]
               .filter(Boolean)
               .join(', ')}
@@ -1045,6 +1117,13 @@ const DayColumn = memo(function DayColumn({
               {block.time ? <Text style={[styles.blockTime, { color: look.color }]}>{block.time}</Text> : null}
               {block.mandatory ? <Flag size={10} color={PLANNING.danger} /> : null}
               {block.done ? <Check size={11} color={look.color} /> : null}
+              {block.badge ? (
+                <View style={styles.blockBadge}>
+                  <Text style={styles.blockBadgeText} numberOfLines={1}>
+                    {block.badge}
+                  </Text>
+                </View>
+              ) : null}
             </View>
             <Text numberOfLines={lines} style={[styles.blockTitle, { color: look.title }, block.done && styles.struck]}>
               {block.title}
@@ -1292,6 +1371,17 @@ const styles = StyleSheet.create({
   blockHidden: { borderStyle: 'dashed', opacity: 0.5 },
   blockMoving: { opacity: 0.3 },
   blockTop: { flexDirection: 'row', alignItems: 'center', gap: 3 },
+  blockBadge: { marginLeft: 'auto', paddingHorizontal: 4, borderRadius: RADIUS.pill, backgroundColor: COLORS.band, flexShrink: 1 },
+  blockBadgeText: { fontFamily: FONTS.bold, fontSize: 9, lineHeight: 13, color: COLORS.onDark },
+  friendLegend: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.md,
+    paddingHorizontal: SPACING.xl - 4,
+    paddingBottom: SPACING.sm,
+  },
+  friendLegendText: { ...TYPE.small, color: COLORS.body, flex: 1 },
+  friendLegendAction: { ...TYPE.small, fontFamily: FONTS.semibold, color: COLORS.strong, textDecorationLine: 'underline' },
   blockTime: { fontFamily: FONTS.semibold, fontSize: 10.5, fontVariant: ['tabular-nums'] },
   blockTitle: { fontFamily: FONTS.semibold, fontSize: 12, lineHeight: 15, color: COLORS.ink },
   blockPlace: { fontFamily: FONTS.regular, fontSize: 10.5, marginTop: 1 },

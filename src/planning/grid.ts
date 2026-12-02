@@ -7,6 +7,7 @@ import type {
   AppPlanningVtkEvent,
 } from '../api/contract';
 import { IS_EN, t } from '../i18n';
+import { asSession, badgeFor, sameLesson, type FriendLesson, type FriendView } from './friends';
 
 /**
  * Wat de planning van de app uit een `AppPlanning` berekent: welke dagen het
@@ -40,7 +41,8 @@ export type Ref =
   | { kind: 'session'; session: AppPlanningSession }
   | { kind: 'item'; item: AppPlanningItem }
   | { kind: 'vtk'; event: AppPlanningVtkEvent; occurrence: AppPlanningOccurrence }
-  | { kind: 'personal'; item: AppPlanningPersonal };
+  | { kind: 'personal'; item: AppPlanningPersonal }
+  | { kind: 'friend'; lesson: FriendLesson };
 
 /** Een blok in het tijdsraster. */
 export type Block = {
@@ -51,7 +53,12 @@ export type Block = {
   time: string;
   title: string;
   place: string | null;
-  tone: Tone | 'vtk' | 'personal';
+  /** `friend`: een les van een vriend over je eigen rooster heen. */
+  tone: Tone | 'vtk' | 'personal' | 'friend';
+  /** De vrienden die in deze les zitten: "LV", of "LV +1". */
+  badge?: string;
+  /** Dezelfde namen voluit, voor de schermlezer. */
+  friends?: string[];
   mandatory: boolean;
   done: boolean;
   hidden: boolean;
@@ -162,8 +169,15 @@ export function dayRange(planning: AppPlanning): string[] {
 
 export type DayContent = { blocks: Block[]; chips: Chip[] };
 
-/** Wat er op elke dag staat. Verborgen lessen enkel met `showHidden`. */
-export function contentByDay(planning: AppPlanning, showHidden: boolean): Map<string, DayContent> {
+/**
+ * Wat er op elke dag staat. Verborgen lessen enkel met `showHidden`.
+ *
+ * Met `view` staan de roosters van vrienden erbij, over het jouwe heen of in de
+ * plaats ervan. Een les waar jullie allebei in zitten, staat er één keer, met hun
+ * initialen erop: zo zie je meteen wie er mee in de zaal zit.
+ */
+export function contentByDay(planning: AppPlanning, showHidden: boolean, view: FriendView | null = null): Map<string, DayContent> {
+  if (view?.mode === 'only') return friendsByDay(view);
   const days = new Map<string, DayContent>();
   const day = (date: string) => {
     let content = days.get(date);
@@ -190,6 +204,41 @@ export function contentByDay(planning: AppPlanning, showHidden: boolean): Map<st
       hidden,
       ref: { kind: 'session', session },
     });
+  }
+
+  // Lessen van vrienden die je in je eigen planning zette: gewone lessen, met wie erbij.
+  for (const added of planning.friendLessons ?? []) {
+    for (const session of added.sessions) {
+      const here = day(session.date).blocks;
+      const own = here.find((block) => block.ref.kind === 'session' && sameLesson(block.ref.session, session));
+      if (own) continue;
+      const lesson: FriendLesson = {
+        session,
+        friends: [{ id: added.friendId, name: added.friendName }],
+        added: { id: added.id, weekly: added.weekly },
+      };
+      // Twee keer toegevoegd (los en wekelijks, of van twee vrienden): één blok.
+      if (here.some((block) => block.ref.kind === 'friend' && sameLesson(block.ref.lesson.session, session))) continue;
+      here.push(friendBlock(lesson, toneOf(session.type)));
+    }
+  }
+
+  if (view) {
+    for (const friend of view.friends) {
+      for (const session of friend.sessions) {
+        const here = day(session.date).blocks;
+        const index = here.findIndex(
+          (block) =>
+            (block.ref.kind === 'session' && sameLesson(block.ref.session, session)) ||
+            (block.ref.kind === 'friend' && sameLesson(block.ref.lesson.session, session)),
+        );
+        if (index === -1) {
+          here.push(friendBlock({ session, friends: [{ id: friend.id, name: friend.name }], added: null }, 'friend'));
+        } else {
+          here[index] = withFriend(here[index], friend);
+        }
+      }
+    }
   }
 
   for (const item of planning.items) {
@@ -295,6 +344,77 @@ export function contentByDay(planning: AppPlanning, showHidden: boolean): Map<st
   }
 
   return days;
+}
+
+function friendBlock(lesson: FriendLesson, tone: Block['tone']): Block {
+  const { session } = lesson;
+  const names = lesson.friends.map((friend) => friend.name);
+  return {
+    key: `f:${lesson.friends[0].id}:${session.uid}`,
+    startMin: session.startMin,
+    endMin: session.endMin,
+    time: session.start,
+    title: session.course,
+    place: session.location,
+    tone,
+    badge: badgeFor(names),
+    friends: names,
+    mandatory: false,
+    done: false,
+    hidden: false,
+    ref: { kind: 'friend', lesson },
+  };
+}
+
+/** Nog een vriend in een les die er al staat. */
+function withFriend(block: Block, friend: { id: string; name: string }): Block {
+  const names = block.friends ?? [];
+  if (block.ref.kind === 'friend') {
+    if (block.ref.lesson.friends.some((known) => known.id === friend.id)) return block;
+    const friends = [...block.ref.lesson.friends, { id: friend.id, name: friend.name }];
+    return {
+      ...block,
+      friends: friends.map((f) => f.name),
+      badge: badgeFor(friends.map((f) => f.name)),
+      ref: { kind: 'friend', lesson: { ...block.ref.lesson, friends } },
+    };
+  }
+  const next = [...names, friend.name];
+  return { ...block, friends: next, badge: badgeFor(next) };
+}
+
+/** Enkel de roosters van je vrienden, in de gewone kleuren van een les. */
+function friendsByDay(view: FriendView): Map<string, DayContent> {
+  const days = new Map<string, DayContent>();
+  for (const friend of view.friends) {
+    for (const session of friend.sessions) {
+      const content = days.get(session.date) ?? { blocks: [], chips: [] };
+      days.set(session.date, content);
+      const index = content.blocks.findIndex(
+        (block) => block.ref.kind === 'friend' && sameLesson(block.ref.lesson.session, session),
+      );
+      if (index === -1) {
+        content.blocks.push(
+          friendBlock({ session, friends: [{ id: friend.id, name: friend.name }], added: null }, toneOf(session.type)),
+        );
+      } else {
+        content.blocks[index] = withFriend(content.blocks[index], friend);
+      }
+    }
+  }
+  return days;
+}
+
+/** Alle lessen waar je naartoe gaat: je eigen rooster, en wat je van vrienden toevoegde. */
+export function lessonsOf(planning: AppPlanning): AppPlanningSession[] {
+  const own = planning.sessions.filter((session) => session.hidden === null);
+  const out = [...own];
+  for (const added of planning.friendLessons ?? []) {
+    for (const session of added.sessions) {
+      if (!out.some((known) => sameLesson(known, session))) out.push(asSession(session));
+    }
+  }
+  return out;
 }
 
 /** Naast elkaar wat tegelijk valt, zoals de weekweergave op Burgieclan. */

@@ -82,7 +82,7 @@ export function Sheet({
 }
 
 /** Een regel met een actie: icoon, tekst, en eventueel een korte uitleg eronder. */
-function ActionRow({
+export function ActionRow({
   icon: Icon,
   label,
   hint,
@@ -132,6 +132,8 @@ export type Selection = { kind: 'session' | 'item' | 'vtk'; id: string; occurren
 export function selectionOf(ref: Ref): Selection {
   // Een privé item opent zijn eigen blad (`PersonalSheet`), niet dit.
   if (ref.kind === 'personal') return null;
+  // Een les van een vriend ook (`FriendLessonSheet`).
+  if (ref.kind === 'friend') return null;
   if (ref.kind === 'session') return { kind: 'session', id: ref.session.uid };
   if (ref.kind === 'item') return { kind: 'item', id: ref.item.id };
   return { kind: 'vtk', id: ref.event.id, occurrence: ref.occurrence.key };
@@ -260,7 +262,7 @@ export function DetailSheet({
     );
   }
 
-  if (ref.kind === 'personal') return <Sheet visible={false} title="" onClose={onClose}>{null}</Sheet>;
+  if (ref.kind === 'personal' || ref.kind === 'friend') return <Sheet visible={false} title="" onClose={onClose}>{null}</Sheet>;
 
   return (
     <SessionSheet
@@ -431,7 +433,7 @@ function SessionSheet({
 }
 
 /** Eén feit van een les op één regel, met een icoon in plaats van een label. */
-function MetaLine({ icon: Icon, text, muted }: { icon: typeof Check; text: string | null; muted?: boolean }) {
+export function MetaLine({ icon: Icon, text, muted }: { icon: typeof Check; text: string | null; muted?: boolean }) {
   if (!text) return null;
   return (
     <View style={styles.metaLine}>
@@ -658,7 +660,7 @@ export function SetupForm({
         onPress={() => void handle.subscribe(link.trim()).then((ok) => ok && onDone?.())}
       />
       <Text style={styles.hint}>
-        {t('Alleen jij ziet je planning. Ze is dezelfde als op Burgieclan, en Burgieclan kijkt ongeveer elk uur of je rooster veranderde.', 'Only you can see your planning. It is the same as on Burgieclan, and Burgieclan checks about every hour whether your timetable changed.')}
+        {t('Alleen jij ziet je planning; wie je met een QR-code als vriend toevoegt, ziet enkel je lessen. Ze is dezelfde als op Burgieclan, en Burgieclan kijkt ongeveer elk uur of je rooster veranderde.', 'Only you can see your planning; friends you add with a QR code only see your classes. It is the same as on Burgieclan, and Burgieclan checks about every hour whether your timetable changed.')}
       </Text>
     </View>
   );

@@ -65,7 +65,9 @@ export const TAB_ROUTES = {
   kalender: ['evenement/[id]', 'ticket/[slug]',
     'ticket-bestellen/[slug]', 'mijn-tickets', 'meldingen',
     // Een vak in de planner (Per vak) opent zijn pagina op Burgieclan, en daar een document.
-    'vak/[id]', 'pdf'],
+    'vak/[id]', 'pdf',
+    // Je vriendencode tonen en die van een ander scannen, vanuit de planning.
+    'vrienden'],
   studies: [
     'studiegroep/[id]',
     'studiegroep/nieuw',

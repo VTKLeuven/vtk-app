@@ -353,6 +353,15 @@ diezelfde vorm te hebben, met een terugval die werkt zonder.
   contrasttokens (`controlBorder`, `onDarkControlBorder`, `dangerLine`,
   `coinRim`). `Prose` rendert alle Markdown (pagina's, aankondigingen,
   evenement- en ticketbeschrijvingen).
+- `src/planning/friends.ts`, `src/planning/useFriends.ts`,
+  `src/components/planning/FriendSheets.tsx`, `src/screens/vrienden.tsx` -
+  vrienden in de planning (december 2026). Je toont een QR-code (`vtkvr1.`,
+  vijf minuten geldig) of scant die van een ander, en dan zien jullie elkaars
+  lessen. De knop staat in de lege hoek linksboven in het raster van de week: kies
+  wie, en of hun rooster bij het jouwe komt of in de plaats ervan. Die keuze wordt
+  bewust niet bewaard. Een les van een vriend kan je één keer of elke week in je
+  eigen planning zetten (`friendLessons`); ze staat dan ook bij je lessen op Home,
+  maar niet op Burgieclan, niet in de export en niet in Per vak of Semester.
 - `src/campus/` - geografie, positiebepaling (`expo-location`) en wandelroutes
   op campus Arenberg voor de lokalenzoeker (`src/screens/lokalen.tsx`).
 - `src/alma.ts`, `src/screens/alma.tsx`, `src/components/AlmaToday.tsx` - de

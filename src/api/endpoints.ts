@@ -29,6 +29,9 @@ import type {
   AppPage,
   AppPassHolder,
   AppPiano,
+  AppFriendCode,
+  AppFriends,
+  AppFriendTimetable,
   AppPlanning,
   AppPlanningOperation,
   AppPoc,
@@ -497,6 +500,29 @@ export function syncPlanning(locale: AppLocale): Promise<AppPlanning> {
 
 export function rotatePlanningFeed(locale: AppLocale): Promise<AppPlanning> {
   return apiFetch<AppPlanning>(appApi('/planning/feed-token', { locale }), { method: 'POST' });
+}
+
+// ── Vrienden (elkaars lessenrooster) ────────────────────────────────────────
+
+export function fetchFriends(): Promise<AppFriends> {
+  return apiFetch<AppFriends>(appApi('/vrienden'));
+}
+
+export function fetchFriendCode(): Promise<AppFriendCode> {
+  return apiFetch<AppFriendCode>(appApi('/vrienden/code'));
+}
+
+export function addFriend(code: string): Promise<AppFriends> {
+  return apiFetch<AppFriends>(appApi('/vrienden'), { method: 'POST', body: { code } });
+}
+
+export function removeFriend(id: string): Promise<AppFriends> {
+  return apiFetch<AppFriends>(appApi(`/vrienden/${encodeURIComponent(id)}`), { method: 'DELETE' });
+}
+
+/** Burgieclan haalt het rooster soms eerst opnieuw op, vandaar de ruimere timeout. */
+export function fetchFriendTimetable(id: string): Promise<AppFriendTimetable> {
+  return apiFetch<AppFriendTimetable>(appApi(`/vrienden/${encodeURIComponent(id)}/rooster`), { timeout: 35_000 });
 }
 
 // ── Beheer (de admin, voor wie er toegang toe heeft) ────────────────────────

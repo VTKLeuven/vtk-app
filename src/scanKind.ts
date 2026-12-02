@@ -15,13 +15,14 @@ import { t } from './i18n';
  * | `vtks1.`   | een uitnodiging om te mogen scannen, idem |
  * | `vtkpas1.` | de pas van een student (`lib/app-api/tokens.ts`) |
  * | `vtkfak1.` | de code naast de kaartlezer, idem |
+ * | `vtkvr1.`  | een vriendencode, idem; die scan je bij Vrienden in de planning |
  *
  * Een uitnodiging komt ook binnen als volledige URL, want die QR wordt op de site
  * gemaakt om ook met de gewone camera van een telefoon te kunnen scannen. Dat pad
  * hoort er dus bij.
  */
 
-export type ScanKind = 'ticket' | 'invite' | 'pass' | 'fakbar' | 'unknown';
+export type ScanKind = 'ticket' | 'invite' | 'pass' | 'fakbar' | 'friend' | 'unknown';
 
 export function scanKindOf(raw: string): ScanKind {
   const value = raw.trim();
@@ -30,6 +31,7 @@ export function scanKindOf(raw: string): ScanKind {
   if (value.startsWith('vtks1.')) return 'invite';
   if (value.startsWith('vtkpas1.')) return 'pass';
   if (value.startsWith('vtkfak1.')) return 'fakbar';
+  if (value.startsWith('vtkvr1.')) return 'friend';
 
   // De uitnodiging als volledig adres: `https://.../scan/uitnodiging?code=...`.
   if (/^https?:\/\//i.test(value) && value.includes('/scan/uitnodiging')) return 'invite';

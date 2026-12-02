@@ -64,6 +64,13 @@ export default function ScannenScreen() {
         setResult({ kind: 'ticket' });
         return;
       }
+      if (kind === 'friend') {
+        setResult({
+          kind: 'error',
+          message: t('Dit is een vriendencode. Scan ze bij Vrienden, linksboven in de week van je planning.', 'This is a friend code. Scan it under Friends, at the top left of the week in your planning.'),
+        });
+        return;
+      }
       if (kind === 'unknown') {
         setResult({ kind: 'error', message: UNKNOWN_SCAN_MESSAGE });
         return;
