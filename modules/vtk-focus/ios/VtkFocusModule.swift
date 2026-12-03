@@ -64,8 +64,11 @@ public class VtkFocusModule: Module {
         promise.reject("E_PRESENT", "Er is geen scherm om het venster op te tonen.")
         return
       }
-      FocusPicker.present(from: presenter, title: title, done: done) { count in
-        promise.resolve(count)
+      // `runOnQueue(.main)` zet dit al op de main thread, maar de compiler weet dat niet.
+      MainActor.assumeIsolated {
+        FocusPicker.present(from: presenter, title: title, done: done) { count in
+          promise.resolve(count)
+        }
       }
     }.runOnQueue(.main)
 
