@@ -32,6 +32,10 @@ type Data = {
     visitors: Record<AppStudyVisitorKey, StreetRaw>;
     /** Angela, de camionette van VTK. */
     van: Record<CarHeading, StreetRaw>;
+    /** De kerstman in zijn slee: vier beelden (de rendieren galopperen, hij zwaait), elk in vier richtingen. */
+    slee: Record<Heading, StreetRaw>[];
+    /** De cadeautjes die hij laat vallen. */
+    cadeaus: StreetRaw[];
   };
 };
 const { stages, bigStages, palettes, crane, bigCrane, buildings, landmarks, street } = data as Data;
@@ -132,6 +136,24 @@ export function carSprite(pick: number, heading: CarHeading, look: Look): Street
 /** Angela, de camionette van VTK. Apart van de auto's, zodat die op hun baan blijven wat ze waren. */
 export function vanSprite(heading: CarHeading, look: Look): StreetSprite {
   return onStreet(`angela:${heading}`, street.van[heading], look);
+}
+
+/** De kerstman in zijn slee, beeld `frame` van 0 tot 3. Enkel op kerstdag (`src/blokken/kerst.ts`). */
+export function sleighSprite(frame: number, heading: Heading, look: Look): StreetSprite {
+  return onStreet(`slee:${frame}:${heading}`, street.slee[frame % street.slee.length][heading], look);
+}
+
+/** Hoe groot de slee is, in elke richting even breed; voor de lucht die hij nodig heeft. */
+export const SLEIGH_SIZE = {
+  w: street.slee[0]['x+'].w,
+  h: Math.max(...street.slee.flatMap((frame) => Object.values(frame).map((raw) => raw.h))),
+  depth: street.slee[0]['x+'].x + street.slee[0]['x+'].y,
+};
+
+/** Een cadeautje dat uit de slee valt. */
+export function presentSprite(index: number, look: Look): StreetSprite {
+  const at = index % street.cadeaus.length;
+  return onStreet(`cadeau:${at}`, street.cadeaus[at], look);
 }
 
 /** Een easter egg; die kijkt altijd naar `x+`. */

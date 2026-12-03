@@ -8,6 +8,7 @@ import type { AppStudyGroup, AppStudyMemberState } from '../../api/contract';
 import { fetchStudyOverview, leaveStudyGroup, rejoinPraesidiumGroup } from '../../api/endpoints';
 import { messageFor, useResource } from '../../api/useResource';
 import { isNight } from '../../blokken/daylight';
+import { isChristmas, themeToday } from '../../blokken/kerst';
 import { HeadScroll } from '../../components/HeadScroll';
 import { CARD_SHADOW } from '../../components/HomeSection';
 import { YellowHead, YellowHeadButton } from '../../components/YellowHead';
@@ -19,7 +20,8 @@ import { CardList, ErrorState, Loading, SectionHeading, StaleNotice } from '../.
 import { formatSpan } from '../../format';
 import { t } from '../../i18n';
 import { useTabRouter } from '../../navigation';
-import { COLORS, FONTS, HEAD, RADIUS, SPACING, TYPE } from '../../theme/tokens';
+import { IS_DARK } from '../../theme/mode';
+import { COLORS, FONTS, HEAD, PIXEL, RADIUS, SPACING, TYPE } from '../../theme/tokens';
 import { groupErrorText } from './nieuw';
 
 /** Hoe vaak de lijst ververst terwijl ze openstaat. */
@@ -141,13 +143,13 @@ export default function StudiegroepScreen() {
         ) : null}
 
         <SectionHeading>{t('Wat jullie nu bouwen', 'What you are building now')}</SectionHeading>
-        <View style={[styles.island, night && styles.islandNight]}>
+        <View style={[styles.island, night && styles.islandNight, !night && !IS_DARK && isChristmas() && styles.islandChristmas]}>
           <Island
             plots={group.members
               .filter((member) => member.building)
               .slice(0, MAX_PLOTS)
               .map((member) => ({ key: member.userId, building: member.building!, progress: 0.6 }))}
-            look={{ theme: overview.theme ?? 'gewoon', night }}
+            look={{ theme: themeToday(overview.theme), night }}
             size={Math.min(group.memberCount, 6)}
             width={Math.min(width - SPACING.lg * 4, 320)}
             alive
@@ -276,4 +278,6 @@ const styles = StyleSheet.create({
   hint: { ...TYPE.small, color: COLORS.muted, marginTop: SPACING.xs },
   island: { alignItems: 'center', padding: SPACING.lg, borderRadius: 26, backgroundColor: COLORS.paper2 },
   islandNight: { backgroundColor: COLORS.band },
+  /** Op kerstdag een winterlucht, waar de sneeuw tegen te zien is. */
+  islandChristmas: { backgroundColor: PIXEL.tiles.sky },
 });

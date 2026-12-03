@@ -20,6 +20,7 @@ import {
 import { messageFor, useResource } from '../../api/useResource';
 import { buildingName, landmarkLine } from '../../blokken/buildings';
 import { focusWindows, windowsFrom } from '../../blokken/clock';
+import { themeToday } from '../../blokken/kerst';
 import { YellowHead, YellowHeadButton } from '../../components/YellowHead';
 import { Button, Card, ErrorState, Loading, StaleNotice } from '../../components/ui';
 import { lockApps, lockReport, ownsLock, syncFocus, unlockApps } from '../../focus';
@@ -412,11 +413,11 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
             <Door
               picture={
                 landmark ? (
-                  <LandmarkImage landmark={landmark} look={{ theme: overview.theme ?? 'gewoon', night: false }} width={34} />
+                  <LandmarkImage landmark={landmark} look={{ theme: themeToday(overview.theme), night: false }} width={34} />
                 ) : (
                   <Island
                     plots={plotsOf((city.data?.builds ?? []).slice(-12))}
-                    look={{ theme: overview.theme ?? 'gewoon', night: false }}
+                    look={{ theme: themeToday(overview.theme), night: false }}
                     width={48}
                     label=""
                   />
@@ -459,7 +460,7 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
       {finished ? (
         <BlokKlaar
           result={finished}
-          theme={overview.theme ?? 'gewoon'}
+          theme={themeToday(overview.theme)}
           onTasks={saveTasks}
           onCity={() => {
             setFinished(null);

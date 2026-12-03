@@ -6,6 +6,7 @@ import type { AppStudyOverview, AppStudySession, AppStudyTask } from '../../api/
 import { buildingName } from '../../blokken/buildings';
 import { liveBuild, nextBuilding, type LiveBuild } from '../../blokken/clock';
 import { isNight } from '../../blokken/daylight';
+import { themeToday } from '../../blokken/kerst';
 import { CAN_LOCK, missingPermissions, setFocusChoice } from '../../focus';
 import { formatSpan } from '../../format';
 import { t } from '../../i18n';
@@ -90,7 +91,7 @@ export function BlokBezig({
           <BuildingImage
             building={live.building}
             progress={live.progress}
-            look={{ theme: overview.theme ?? 'gewoon', night }}
+            look={{ theme: themeToday(overview.theme), night }}
             width={220}
             crane
             label={

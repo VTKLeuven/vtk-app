@@ -13,6 +13,7 @@ import Animated, {
 
 import type { AppStudyLandmark, AppStudyVisitorKey } from '../../api/contract';
 import { landmarkProgress } from '../../blokken/buildings';
+import { flightOf, isChristmas, skyFor, sleighPixel } from '../../blokken/kerst';
 import {
   buildingSprite,
   carSprite,
@@ -30,6 +31,7 @@ import {
 } from '../../blokken/sprites';
 import { t } from '../../i18n';
 import type { Plot } from './blokArt';
+import { BUBBLE_ROOM, Kerstman, SleighShadow, type Sky } from './Kerstman';
 
 /**
  * Het eiland: een stad zoals Leuven, met een ring, kromme straten en de Dijle (december
@@ -117,6 +119,10 @@ export function Island({
   const plan = cityPlan(Math.max(size, plots.length), big.length);
   const ground = groundSprite(plan, look);
   const scale = width / ground.w;
+  // Op kerstdag vliegt de kerstman over elke stad waar verkeer is (`Kerstman.tsx`), en krijgt ze wat meer lucht.
+  const christmas = alive && isChristmas();
+  const flight = christmas ? flightOf(plan) : null;
+  const grow = Math.min(1.5, Math.max(1, 1 / scale));
 
   const buildings = [
     ...big.slice(0, plan.big).map((entry, index) => ({ ...entry, slot: plan.slots[index] })),
@@ -134,7 +140,7 @@ export function Island({
     top: plan.top - 1 + (x + y + w + d) / 2 - sprite.h,
   }));
   // De torens achteraan steken boven de bodem uit, en wie daar wandelt ook een beetje.
-  const headroom = Math.max(14, ...buildings.map(({ top }) => -top));
+  const headroom = Math.max(14, ...buildings.map(({ top }) => -top), flight ? skyFor(flight, plan, sleighPixel(scale, grow) / scale) + BUBBLE_ROOM / scale : 0);
 
   const moves: Move[] = [];
   const guests: (Move & { visitor: AppStudyVisitorKey })[] = [];
@@ -188,15 +194,24 @@ export function Island({
     });
   }
   const stage: Stage = { clock, scale, left: plan.left, top: plan.top + headroom };
+  const sky: Sky | null = flight
+    ? { clock, scale, grow, left: plan.left, top: plan.top + headroom, width, height: (headroom + ground.h) * scale }
+    : null;
 
   return (
     <View style={{ width, height: (headroom + ground.h) * scale }}>
-      <View style={StyleSheet.absoluteFill} accessible accessibilityRole="image" accessibilityLabel={label}>
+      <View
+        style={StyleSheet.absoluteFill}
+        accessible
+        accessibilityRole="image"
+        accessibilityLabel={flight ? `${label} ${t('De kerstman vliegt erover.', 'Santa is flying over it.')}` : label}
+      >
         <Image
           source={{ uri: ground.uri }}
           contentFit="fill"
           style={[styles.still, { left: 0, top: headroom * scale, width, height: ground.h * scale }]}
         />
+        {flight && sky ? <SleighShadow flight={flight} sky={sky} /> : null}
         {buildings.map(({ key, sprite, order, left, top }) => (
           <Image
             key={key}
@@ -217,6 +232,7 @@ export function Island({
         {[...moves, ...guests].map((move) => (
           <Mover key={move.key} move={move} stage={stage} />
         ))}
+        {flight && sky ? <Kerstman flight={flight} sky={sky} look={look} still={still} /> : null}
       </View>
       {/* Bovenop alles, want een gebouw ervoor zou de tik opvangen. */}
       {onVisitor

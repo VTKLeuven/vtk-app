@@ -422,6 +422,12 @@ bij samen blokken en de widget met de teller, met de iOS-extensies in `targets/`
   ring, even snel als de eerste auto en een halve baan erachter; de auto's zelf blijven wat ze
   waren. Werktuigkunde (`wtk`, Celestijnenlaan 300) heeft al een tekening, een naam en een
   weetje, maar staat nog niet in `STUDY_BUILDINGS`: dat komt van de site.
+  **Op kerstdag** (25 december in Brussel, `isChristmas` in `src/blokken/kerst.ts`) ligt elke stad
+  in de sneeuw, ook zonder het thema Winter (`themeToday`), en vliegt de kerstman over het eiland
+  van Mijn Leuven en de groep (`Kerstman.tsx`, de tekening in `scripts/blokken/kerst.py`). Dat is
+  enkel een beeld: het thema dat je kocht blijft wat de server zegt, en de winkel
+  (`blok-winkel.tsx`) toont elk thema zoals het is, dus gebruik daar geen `themeToday`. Testen
+  doe je door de datum van het toestel op 25 december te zetten.
   Berichten tussen groepsgenoten hebben grenzen op de server (`studyNudges.ts`).
 - `src/focus.ts`, `src/components/studies/FocusSheet.tsx` - de andere apps op slot
   zolang de teller van samen blokken loopt, en de widget. Het slot gaat altijd

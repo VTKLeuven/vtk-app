@@ -19,7 +19,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 from groot import *
 from groot import bol
 from straat import *
-import maten, kaart, campus, angela
+import maten, kaart, campus, angela, kerst
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
 SCALE = 4
@@ -176,6 +176,8 @@ if __name__=='__main__':
   # Wat later bijkwam, als laatste getekend: zo houdt de rest zijn kleurnummers, en blijft plans.json byte voor byte gelijk.
   v=pad(MODELS['wtk']()); sprites['wtk']=[encode(iso_index(werf(v,q))) for q in STAGES]+[encode(iso_index(v))]     # Werktuigkunde
   straat['van']={k:vol(w) for k,w in acht(angela.angela()).items()}                                          # Angela, de camionette van VTK
+  straat['slee']=[{k:vol(w) for k,w in richtingen(kerst.slee(f%2,f//2)).items()} for f in range(4)]          # de kerstman, op kerstdag
+  straat['cadeaus']=[vol(c) for c in kerst.cadeaus()]
   palettes={f'{t}-{"nacht" if k else "dag"}':''.join('%02x%02x%02x'%color(t,k,c,s) for c,s in KEYS) for t in('gewoon','herfst','lente','winter') for k in(0,1)}
   out=os.path.join(ROOT,'src','blokken','sprites.json'); os.makedirs(os.path.dirname(out),exist_ok=True)
   json.dump(dict(stages=STAGES,bigStages=GROOT_STAGES,palettes=palettes,crane=crane,bigCrane=big,buildings=sprites,landmarks=groot,street=straat),open(out,'w'),separators=(',',':'))

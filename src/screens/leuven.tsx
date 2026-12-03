@@ -9,6 +9,7 @@ import { ApiError } from '../api/client';
 import { messageFor, useResource } from '../api/useResource';
 import { buildingName } from '../blokken/buildings';
 import { isNight } from '../blokken/daylight';
+import { isChristmas, themeToday } from '../blokken/kerst';
 import { HeadScroll } from '../components/HeadScroll';
 import { YellowHead } from '../components/YellowHead';
 import { VisitorSheet } from '../components/studies/BlokBezoeker';
@@ -22,7 +23,8 @@ import { Card, CardList, ErrorState, Loading, SectionHeading, StaleNotice } from
 import { formatSpan } from '../format';
 import { IS_EN, t } from '../i18n';
 import { useTabRouter } from '../navigation';
-import { COLORS, FONTS, SPACING, TYPE } from '../theme/tokens';
+import { IS_DARK } from '../theme/mode';
+import { COLORS, FONTS, PIXEL, SPACING, TYPE } from '../theme/tokens';
 
 /** Meer percelen worden te klein om nog iets te zien; dan staan de nieuwste er. */
 const MAX_PLOTS = 120;
@@ -132,11 +134,11 @@ export default function LeuvenScreen() {
             back={back}
             onBack={setBack}
           />
-          <View style={[styles.island, night && styles.islandNight]}>
+          <View style={[styles.island, night && styles.islandNight, !night && !IS_DARK && isChristmas() && styles.islandChristmas]}>
             <Island
               plots={plotsOf(city.builds.slice(-MAX_PLOTS))}
               landmarks={city.landmarks}
-              look={{ theme: overview?.theme ?? 'gewoon', night }}
+              look={{ theme: themeToday(overview?.theme), night }}
               size={period === 'dag' ? 4 : 6}
               width={Math.min(width - SPACING.lg * 2 - SPACING.md * 2, 520)}
               alive
@@ -156,7 +158,7 @@ export default function LeuvenScreen() {
       {overview ? (
         <LandmarkCard
           overview={overview}
-          look={{ theme: overview.theme ?? 'gewoon', night }}
+          look={{ theme: themeToday(overview.theme), night }}
           onChange={(next) => {
             setChanged(next);
             // Een lopende sessie telt nu voor een ander bouwwerk.
@@ -170,7 +172,7 @@ export default function LeuvenScreen() {
       {city && city.builds.length > 0 ? (
         <>
           <SectionHeading>{t('Wat je bouwde', 'What you built')}</SectionHeading>
-          <Builds city={city} theme={overview?.theme ?? 'gewoon'} all={allBuilds} onToggle={() => setAllBuilds((current) => !current)} />
+          <Builds city={city} theme={themeToday(overview?.theme)} all={allBuilds} onToggle={() => setAllBuilds((current) => !current)} />
         </>
       ) : null}
 
@@ -365,6 +367,8 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.6 },
   island: { alignItems: 'center', padding: SPACING.md, borderRadius: 26, backgroundColor: COLORS.paper2 },
   islandNight: { backgroundColor: COLORS.band },
+  /** Op kerstdag een winterlucht, waar de sneeuw tegen te zien is. */
+  islandChristmas: { backgroundColor: PIXEL.tiles.sky },
   hint: { ...TYPE.small, color: COLORS.muted },
   bar: { flexDirection: 'row', gap: 3, height: 14, marginBottom: SPACING.sm },
   subject: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, minHeight: 30 },
