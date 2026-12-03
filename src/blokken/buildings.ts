@@ -116,11 +116,11 @@ const INFO: Record<string, Info> = {
     ),
   },
   // Nog niet in STUDY_BUILDINGS: de app kent naam en tekening al, zodat het gebouw meteen klopt zodra de site het toevoegt.
-  arenberg: {
-    name: 'Arenberg',
+  wtk: {
+    name: t('Werktuigkunde', 'Mechanical Engineering'),
     fact: t(
-      'Op Arenberg herken je het gebouw van Werktuigkunde aan de lier voor de deur. Het staat net voorbij de brug over de Dijle.',
-      'On Arenberg, you can spot the Mechanical Engineering building by the winch in front of it. It stands just past the bridge over the Dijle.',
+      'Werktuigkunde ligt op Celestijnenlaan 300. Je herkent het gebouw aan de lier voor de deur.',
+      'Mechanical Engineering is at Celestijnenlaan 300. You can spot the building by the winch in front of it.',
     ),
   },
 };

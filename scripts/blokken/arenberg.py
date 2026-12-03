@@ -172,7 +172,7 @@ def tti():
       q=(a*a+b*b)**.5
       if 3.8<=q<=5.2 or (q<3.8 and (a==0 or b==0)): v.p(40+a,32,G+6+b,'zwart2')
   tree(v,55,32,7,'#9DB84A','#87A33D'); tree(v,5,32,6); return v
-C.update(arenbergbeton='#D3CFC3',arenbergbeton2='#C4C0B3',ijzer='#47564E',ijzer2='#627269',biels='#6B6045',biels2='#5A5039')
+C.update(wtkbeton='#D3CFC3',wtkbeton2='#C4C0B3',ijzer='#47564E',ijzer2='#627269',biels='#6B6045',biels2='#5A5039')
 def wiel(v,cx,y,cz,r,tanden,spaken=0):
   """Een tandwiel rechtop langs x: velg, tanden, naaf en spaken."""
   for a in range(-r-1,r+2):
@@ -181,19 +181,19 @@ def wiel(v,cx,y,cz,r,tanden,spaken=0):
       if r-1<=q<=r or (r<q<=r+1 and int((t+math.pi)/(2*math.pi)*tanden*2)%2==0): v.p(cx+a,y,cz+b,'ijzer')
       elif q<=1.5: v.p(cx+a,y,cz+b,'ijzer2')
       elif spaken and q<r-1 and q*abs(math.sin(m))<=.7: v.p(cx+a,y,cz+b,'ijzer')
-def arenberg():
-  """Arenberg, getekend naar Werktuigkunde op Celestijnenlaan 300: een lange betonnen strook met lintramen, een bakstenen trappentoren, en vooraan de lier."""
+def wtk():
+  """Werktuigkunde, Celestijnenlaan 300: een lange betonnen strook met lintramen, een bakstenen trappentoren, en voor de deur de lier."""
   v=V(60,36,34); ground(v,'grass','grass2'); v.box(0,32,1,60,36,2,'cobble','cobble2'); v.box(27,18,1,32,32,2,'cobble','cobble2')
   def strook(x0,y0,x1,y1,lagen):
     """Een gelijkvloers dat achter kolommen terugwijkt, en daarboven `lagen` verdiepingen met een lintraam tussen betonnen banden."""
-    top=G+5+5*lagen+2; v.box(x0,y0,G,x1,y1,top,'arenbergbeton','arenbergbeton2'); v.box(x0+1,y0+1,top-1,x1-1,y1-1,top,'#7C828E')
+    top=G+5+5*lagen+2; v.box(x0,y0,G,x1,y1,top,'wtkbeton','wtkbeton2'); v.box(x0+1,y0+1,top-1,x1-1,y1-1,top,'#7C828E')
     v.a[x0+1:x1-1,y1-2:y1,G:G+5]=0; v.a[x1-2:x1,y0+1:y1-1,G:G+5]=0
     for x in range(x0+1,x1-2):
       for z in range(G,G+5): v.p(x,y1-3,z,'w2' if (x-x0)%4==0 or z==G+4 else 'glas2' if z==G+3 else 'glas')
     for y in range(y0+1,y1-2):
       for z in range(G,G+5): v.p(x1-3,y,z,'w2' if (y1-y)%4==0 or z==G+4 else 'glas2' if z==G+3 else 'glas')
-    for x in list(range(x0,x1-1,8))+[x1-1]: v.box(x,y1-1,G,x+1,y1,G+5,'arenbergbeton2')
-    for y in(y0,(y0+y1)//2): v.box(x1-1,y,G,x1,y+1,G+5,'arenbergbeton2')
+    for x in list(range(x0,x1-1,8))+[x1-1]: v.box(x,y1-1,G,x+1,y1,G+5,'wtkbeton2')
+    for y in(y0,(y0+y1)//2): v.box(x1-1,y,G,x1,y+1,G+5,'wtkbeton2')
     for k in range(lagen):
       z=G+7+5*k
       for j in range(3):
@@ -201,7 +201,7 @@ def arenberg():
         for y in range(y0+1,y1-1): v.a[x1-1,y,z+j]=0; v.p(x1-2,y,z+j,'zwart' if (y1-y)%3==0 else 'glas2' if j==2 else 'glas')
   strook(3,6,20,18,3); strook(25,6,57,18,3)
   # de trappentoren in baksteen, hoger dan de rest, met een smalle strook glas
-  v.box(19,4,G,26,20,G+28,'brick','brick2'); v.box(19,4,G+28,26,20,G+29,'arenbergbeton')
+  v.box(19,4,G,26,20,G+28,'brick','brick2'); v.box(19,4,G+28,26,20,G+29,'wtkbeton')
   for z in range(G+3,G+26): v.p(23,19,z,'zwart' if (z-G)%5==0 else 'glas2'); v.p(24,19,z,'zwart' if (z-G)%5==0 else 'glas')
   for y in(8,14): v.side(y,G+23,2,3,'glas',25)
   # de ingang met een blauw huisnummer
@@ -226,7 +226,7 @@ def arenberg():
     k=('red','almablauw','dark','gold','white2','red','almablauw')[i]; v.p(x,30,G,'dark'); v.p(x,32,G,'dark'); v.p(x,31,G+1,k); v.p(x,30,G+1,k); v.p(x,32,G+1,'dark')
   tree(v,33,25,8,'#9DB84A','#87A33D'); tree(v,46,24,7,'#9DB84A','#87A33D'); tree(v,57,23,9)
   return v
-NW=dict(tti=tti,cba=cba,alma3=alma3,mtm=mtm,imec=imec,molen=molen,arenberg=arenberg); M.update(NW)
+NW=dict(tti=tti,cba=cba,alma3=alma3,mtm=mtm,imec=imec,molen=molen,wtk=wtk); M.update(NW)
 if __name__=='__main__':
   sc=6; s=Image.new('RGB',(2400,1400),'#FFD23F')
   for k,(n,f) in enumerate(NW.items()):

@@ -420,8 +420,8 @@ bij samen blokken en de widget met de teller, met de iOS-extensies in `targets/`
   die nog leven). `blok-statistieken.tsx` is enkel voor jezelf.
   Angela, de camionette van VTK (`scripts/blokken/angela.py`, `vanSprite`), rijdt mee op de
   ring, even snel als de eerste auto en een halve baan erachter; de auto's zelf blijven wat ze
-  waren. Arenberg (`arenberg`, getekend naar Werktuigkunde op Celestijnenlaan 300) heeft al een
-  tekening, een naam en een weetje, maar staat nog niet in `STUDY_BUILDINGS`: dat komt van de site.
+  waren. Werktuigkunde (`wtk`, Celestijnenlaan 300) heeft al een tekening, een naam en een
+  weetje, maar staat nog niet in `STUDY_BUILDINGS`: dat komt van de site.
   Berichten tussen groepsgenoten hebben grenzen op de server (`studyNudges.ts`).
 - `src/focus.ts`, `src/components/studies/FocusSheet.tsx` - de andere apps op slot
   zolang de teller van samen blokken loopt, en de widget. Het slot gaat altijd
