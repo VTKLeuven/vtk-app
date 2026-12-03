@@ -17,6 +17,7 @@ import base64, glob, json, os, struct, sys, zlib
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(__file__))
 from groot import *
+from groot import bol
 from straat import *
 import maten, kaart, campus, angela
 
@@ -28,9 +29,29 @@ GROOT_STAGES = (.03, .12, .25, .38, .5, .62, .75, .88)
 
 # ── Het kleinste perceel ────────────────────────────────────────────────
 def bos():
-  v=V(60,36,18); ground(v,'grass','grass2')
-  for x,y,h in((8,8,9),(20,14,8),(34,7,9),(48,12,8),(12,27,7),(28,25,9),(44,27,8)): tree(v,x,y,h)
-  v.box(22,32,G,32,33,G+2,'wood'); return v
+  """Een hoek van het park rond het kasteel: een kronkelpad, een vijver, oude bomen en een bank."""
+  import math
+  v=V(60,36,24); ground(v,'grass','grass2')
+  pad_=set()
+  for x in range(60):
+    y=int(round(19+6*math.sin(x/8.5+.6)))
+    for d in(-1,0,1): v.p(x,y+d,1,'path'); pad_.add((x,y+d))
+  for a in range(-9,10):
+    for b in range(-5,6):
+      q=(a/9)**2+(b/4.6)**2
+      if q<=1: v.p(42+a,8+b,1,'water' if q<.8 else 'path')
+  v.p(39,7,1,'#A9D3EC'); v.p(44,9,1,'#A9D3EC'); v.p(40,9,1,'#A9D3EC')
+  for x,y,h,r,c in((8,6,12,4,0),(22,8,10,4,1),(55,24,11,4,0),(14,30,9,3,2),(32,31,10,4,0)):
+    bol(v,x,y,h,r,*(('leaf','leaf2'),('#9DB84A','#87A33D'),('#D98B2B','#C4741D'))[c])
+  for x,y,h in((4,24,8),(26,25,7),(46,30,8),(57,6,9),(31,4,7),(51,16,7)): tree(v,x,y,h)
+  # een bank aan het pad, een lantaarn en wat bloemen
+  bx=36; by=int(round(19+6*math.sin(bx/8.5+.6)))+3
+  v.box(bx,by,G,bx+5,by+1,G+1,'wood'); v.box(bx,by+1,G,bx+5,by+2,G+2,'wood')
+  lx=18; ly=int(round(19+6*math.sin(lx/8.5+.6)))-3
+  v.box(lx,ly,G,lx+1,ly+1,G+7,'dark'); v.box(lx,ly,G+7,lx+1,ly+1,G+8,'lit')
+  for x,y in((6,15),(7,16),(9,14),(48,20),(50,21),(24,16)):
+    v.p(x,y,G,('#E86FA0','gold','white')[(x+y)%3])
+  return v
 
 def pad(v):
   """Elk gebouw op een perceel van 60 bij 36, zodat ze op het eiland passen."""

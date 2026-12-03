@@ -27,24 +27,25 @@ def gotisch(v,f,at,u,z,h):
   for q,o in((-1,h-3),(0,h-2),(1,h-1),(2,h-1),(3,h-2),(4,h-3)): vlak(v,f,at+1,u+q,z+o,1,1,'kalk')
 
 def stadhuis():
-  v=W(120,72,136); ground(v,'cobble','cobble2'); a,b,c,d=25,20,95,52; H=G+60
+  v=W(120,72,178); ground(v,'cobble','cobble2'); a,b,c,d=15,19,106,54; H=G+72
   v.box(a-4,b-4,G,c+6,d+7,G+1,'stone2','zand2'); v.box(a-3,b-3,G+1,c+5,d+5,G+2,'stone','stone2')
   v.box(a,b,G,c,d,H,'cream','cream2')
   def gevel(f,at,u0,n,pas):
-    for i,z in enumerate((G+5,G+24,G+43)):
+    for i,z in enumerate((G+6,G+28,G+50)):
       for k in range(n):
-        u=u0+k*pas+(pas-4)//2; gotisch(v,f,at-1,u,z,13)
+        u=u0+k*pas+(pas-4)//2; gotisch(v,f,at-1,u,z,16)
       # de beelden in hun nissen, met een baldakijn erboven
       for k in range(n+1):
         u=u0+k*pas-1
-        vlak(v,f,at,u,z-2,2,17,'cream2'); vlak(v,f,at+1,u,z+1,2,1,'stone2'); vlak(v,f,at+1,u,z+2,1,4,'zand2'); vlak(v,f,at+1,u,z+6,1,1,'kalk'); vlak(v,f,at+1,u,z+9,2,1,'kalk'); vlak(v,f,at+1,u,z+10,1,2,'kalk2')
-      vlak(v,f,at,u0,z+15,n*pas,2,'stone'); vlak(v,f,at+1,u0,z+16,n*pas,1,'kalk')
-  gevel('v',d,a,10,7); gevel('r',c,b,4,8)
+        vlak(v,f,at,u,z-2,2,21,'cream2'); vlak(v,f,at+1,u,z+1,2,1,'stone2'); vlak(v,f,at+1,u,z+2,1,5,'zand2'); vlak(v,f,at+1,u,z+7,1,1,'kalk')
+        vlak(v,f,at+1,u,z+10,2,1,'kalk'); vlak(v,f,at+1,u,z+11,1,3,'kalk2'); vlak(v,f,at+1,u+1,z+14,1,1,'kalk')
+      vlak(v,f,at,u0,z+18,n*pas,2,'stone'); vlak(v,f,at+1,u0,z+19,n*pas,1,'kalk')
+  gevel('v',d,a,13,7); gevel('r',c,b,5,7)
   for x in range(a,c): v.box(x,d-1,H,x+1,d+1,H+(4 if x%7==4 else 2 if x%2 else 3),'cream' if x%7!=4 else 'kalk2')
   # het steile dak met drie rijen dakkapellen
-  h=38; v.gable(a,b,c,d,H,h,'slate','slate2')
+  h=48; v.gable(a,b,c,d,H,h,'slate','slate2')
   for x in range(a+1,c,2): v.p(x,(b+d)//2,H+h,'gold' if x%4==0 else 'slate2')
-  for r,q,n in((4,0,9),(13,4,8),(22,8,7)):
+  for r,q,n in((5,0,12),(16,4,11),(27,8,10),(37,12,9)):
     y=d-int(r*(d-b)/2/h)
     for k in range(n):
       x=a+5+q+k*7
@@ -54,7 +55,7 @@ def stadhuis():
     o=int(k*(d-b)/2/h)
     for x in(a-1,c): v.box(x,b+o,H+k,x+1,d-o,H+k+1,'cream','cream2'); v.p(x,b+o,H+k+1,'kalk'); v.p(x,d-o-1,H+k+1,'kalk')
     if k%5==0: v.box(c,d-o-1,H+k,c+1,d-o,H+k+4,'kalk2'); v.box(c,b+o,H+k,c+1,b+o+1,H+k+4,'kalk2')
-  for y in(b+6,b+22): gotisch(v,'r',c,y,H+3,11)
+  for y in(b+6,b+16,b+26): gotisch(v,'r',c,y,H+4,14)
   # zes torentjes: op de hoeken en op de nok van elke topgevel
   def toren(x,y,top,spits_):
     def ring(z0,z1,R,k1,k2=None):
@@ -75,7 +76,7 @@ def stadhuis():
       if k%4==2 and R: v.p(x,y+R+1,top+14+k,'kalk'); v.p(x+R+1,y,top+14+k,'kalk')
     t=top+14+spits_; v.box(x,y,t,x+1,y+1,t+5,'gold'); v.p(x+1,y,t+1,'gold'); v.p(x,y+1,t+1,'gold')
   m=(b+d)//2
-  toren(a-1,m,H+33,20); toren(a-1,b,H+12,18); toren(c,b,H+12,18); toren(c,m,H+33,20); toren(a-1,d,H+12,18); toren(c,d,H+12,18)
+  toren(a-1,m,H+42,26); toren(a-1,b,H+16,22); toren(c,b,H+16,22); toren(c,m,H+42,26); toren(a-1,d,H+16,22); toren(c,d,H+16,22)
   # het bordes met de trap en de vlaggen
   for k in range(5): v.box(51+k,d,G+k,69-k,d+10-k*2,G+k+1,'stone2' if k%2 else 'stone')
   v.box(57,d-1,G+5,63,d+1,G+16,'stone2'); v.box(58,d,G+5,62,d+1,G+14,'dark'); v.box(59,d,G+14,61,d+1,G+15,'dark')

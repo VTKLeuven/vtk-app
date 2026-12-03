@@ -124,12 +124,6 @@ def molen():
   for x,r_,z in((28,1,0),(37,1,0),(46,1,0),(33,5,6),(42,5,6)):
     y=22-r_; v.box(x,y-5,G+14+z,x+4,y,G+18+z,'white2'); v.front(x+1,G+15+z,2,2,'win',y-1); v.box(x,y-5,G+18+z,x+4,y+1,G+19+z,'slate2')
   for x in(27,31): v.front(x,G+8,2,3,'win',20)
-  for cx in(38,50):
-    for a in range(-6,7):
-      for b in range(-6,7):
-        q=(a*a+b*b)**.5
-        if 4.3<=q<=6.1: v.p(cx+a,23,G+6+b,'#5B3A22' if (a+b)%3 else '#8A5D36')
-        elif q<4.3 and (a==0 or b==0): v.p(cx+a,23,G+6+b,'#5B3A22')
   v.box(24,33,G,60,34,G+1,'stone2'); 
   for x in range(26,60,4): v.box(x,33,G+1,x+1,34,G+4,'dark')
   v.box(26,33,G+4,60,34,G+5,'dark')
