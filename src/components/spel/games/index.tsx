@@ -1,12 +1,19 @@
 import type { AppGameKey } from '../../../api/contract';
 import { ROUND_MAKERS } from '../../../spel/rounds';
+import { Binairo } from './Binairo';
+import { Blijde } from './Blijde';
+import { Geheugen } from './Geheugen';
 import { Kraan } from './Kraan';
+import { Laser } from './Laser';
 import { Leidingen } from './Leidingen';
 import { Magazijn } from './Magazijn';
 import { QuickFire } from './QuickFire';
 import { Relais } from './Relais';
+import { Robot } from './Robot';
 import { Schatten } from './Schatten';
+import { Si } from './Si';
 import { Sorteerband } from './Sorteerband';
+import { Stopwatch } from './Stopwatch';
 import type { GameProps } from './types';
 import { Zekeringen } from './Zekeringen';
 
@@ -29,6 +36,20 @@ export function GameView({ game, seed, onDone }: GameProps & { game: AppGameKey 
       return <Zekeringen seed={seed} onDone={onDone} />;
     case 'magazijn':
       return <Magazijn seed={seed} onDone={onDone} />;
+    case 'geheugen':
+      return <Geheugen seed={seed} onDone={onDone} />;
+    case 'blijde':
+      return <Blijde seed={seed} onDone={onDone} />;
+    case 'binairo':
+      return <Binairo seed={seed} onDone={onDone} />;
+    case 'laser':
+      return <Laser seed={seed} onDone={onDone} />;
+    case 'robot':
+      return <Robot seed={seed} onDone={onDone} />;
+    case 'si':
+      return <Si seed={seed} onDone={onDone} />;
+    case 'stopwatch':
+      return <Stopwatch seed={seed} onDone={onDone} />;
     default:
       return null;
   }

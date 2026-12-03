@@ -2,7 +2,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { t } from '../../i18n';
 import { useTabRouter } from '../../navigation';
-import { GAMES } from '../../spel/games';
+import { lineupGames } from '../../spel/games';
 import { useSpel } from '../../spel/useSpel';
 import { useApp } from '../../state/app';
 import { SPACING } from '../../theme/tokens';
@@ -11,7 +11,7 @@ import { FactCard, GameTile, QuizCard } from './SpelCards';
 
 /**
  * "Spelen" op Home: het weetje van vandaag, de quiz van de dag en de spelletjes
- * als schuiflijst. Een uitdaging die op jou wacht, schuift naar voren. Lukt het
+ * van vandaag (`lineupGames`) als schuiflijst. Een uitdaging die op jou wacht, schuift naar voren. Lukt het
  * ophalen niet, dan valt de sectie gewoon weg: Home hoort daar niet op te wachten.
  */
 export function SpelHome() {
@@ -25,7 +25,7 @@ export function SpelHome() {
   const waiting = new Set(
     spel.duels.filter((duel) => duel.status === 'open' && duel.role === 'opponent' && duel.myScore == null).map((duel) => duel.game),
   );
-  const games = [...GAMES].sort((a, b) => Number(waiting.has(b.key)) - Number(waiting.has(a.key)));
+  const games = [...lineupGames(spel)].sort((a, b) => Number(waiting.has(b.key)) - Number(waiting.has(a.key)));
 
   return (
     <HomeSection
@@ -41,11 +41,13 @@ export function SpelHome() {
         <FactCard fact={spel.fact} />
         <QuizCard quiz={spel.quiz} onPress={() => router.push(viewer ? '/quiz' : '/inloggen')} />
       </View>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
-        {games.map((info) => (
-          <GameTile key={info.key} info={info} summary={summaries.get(info.key)} compact onPress={() => router.push(waiting.has(info.key) ? '/spelen' : `/spel/${info.key}`)} />
-        ))}
-      </ScrollView>
+      {games.length > 0 ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
+          {games.map((info) => (
+            <GameTile key={info.key} info={info} summary={summaries.get(info.key)} compact onPress={() => router.push(waiting.has(info.key) ? '/spelen' : `/spel/${info.key}`)} />
+          ))}
+        </ScrollView>
+      ) : null}
     </HomeSection>
   );
 }

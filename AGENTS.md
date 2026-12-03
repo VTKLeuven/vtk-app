@@ -447,9 +447,14 @@ bij samen blokken en de widget met de teller, met de iOS-extensies in `targets/`
   de app zelf bewaard (`src/data/liederboek.json`). Zie `docs/liederboek.md`.
 - `src/spel/`, `src/components/spel/`, `src/pixel/`, `src/screens/spelen.tsx`,
   `quiz.tsx`, `spel/[key].tsx` - Spelen (december 2026): het weetje van de dag,
-  de quiz van de dag (tien vragen, dezelfde voor jou en je vrienden) en zestien
+  de quiz van de dag (tien vragen, dezelfde voor jou en je vrienden) en dertig
   spelletjes met een ingenieurskant, als sectie op Home en als scherm. Welke
   spelletjes er zijn en hoe hun score telt, staat in het contract (`APP_GAMES`);
+  welke er vandaag getoond worden (alles, of een rotatie), stelt het bestuur in
+  onder Admin › Website › App › Spelletjes en komt mee als `lineup` (`lineupGames`
+  in `src/spel/games.ts`). Een uitdaging voor een spel dat niet meer getoond wordt,
+  speel je nog uit. Een spel moet te spelen zijn met redeneren, niet met iets dat
+  niemand vanbuiten kent (daarom viel de kleurcode van weerstanden weg);
   de weetjes, de vragen en wat juist is staan op de site (`lib/spel/`). Een spel
   krijgt een zaadje (`src/spel/random.ts`) en is daarmee volledig bepaald: zo
   speelt een vriend bij een uitdaging exact hetzelfde spel. **Gebruik in een spel

@@ -14,15 +14,29 @@ import {
   LEVER,
   MAGNIFIER,
   PIPE,
-  RESISTOR,
   RULER,
   SWITCH,
+  NETWORK,
+  TANGENT,
+  MATRIX,
+  ARGAND,
+  SEQUENCE,
+  TUBES,
+  PULLEY,
+  ROTATE,
+  RAM,
+  TREBUCHET,
+  BINAIRO,
+  LASER,
+  ROBOT,
+  CARDS,
+  STOPWATCH,
 } from '../pixel/sprites';
 import type { Sprite } from '../pixel/PixelSprite';
 import type { PixelTile } from '../theme/tokens';
 
 /**
- * De zestien spelletjes van Spelen, zoals de app ze toont. Welke er zijn en hoe
+ * De spelletjes van Spelen, zoals de app ze toont. Welke er zijn en hoe
  * hun score telt (meer of minder is beter, binnen welke grenzen), staat in het
  * contract (`APP_GAMES`); de server weigert wat daarbuiten valt. Hier staat enkel
  * wat de app erbij nodig heeft: een naam, een tekening en de uitleg.
@@ -60,18 +74,10 @@ const INFO: Record<AppGameKey, Omit<GameInfo, 'key' | 'kind'>> = {
     tile: 'sky',
     unit: t('juist', 'correct'),
   },
-  weerstand: {
-    name: t('Kleurcode', 'Colour code'),
-    tagline: t('Lees de banden van een weerstand', 'Read the bands on a resistor'),
-    howTo: t('Welke waarde heeft de weerstand? Twee cijfers, dan het aantal nullen. Een minuut.', 'What value is the resistor? Two digits, then the number of zeros. One minute.'),
-    sprite: RESISTOR,
-    tile: 'peach',
-    unit: t('juist', 'correct'),
-  },
   poorten: {
     name: t('Logica', 'Logic'),
-    tagline: t('AND, OR, XOR en hun kwade broers', 'AND, OR, XOR and their evil twins'),
-    howTo: t('Wat komt er uit de poort, 0 of 1? Een minuut, fout kost twee seconden.', 'What comes out of the gate, 0 or 1? One minute, a wrong answer costs two seconds.'),
+    tagline: t('Een schakeling van drie of vier poorten', 'A circuit of three or four gates'),
+    howTo: t('Volg de schakeling van links naar rechts: wat komt er op het einde uit, 0 of 1? Drie poorten, later vier. Een minuut, fout kost twee seconden.', 'Follow the circuit from left to right: what comes out at the end, 0 or 1? Three gates, later four. One minute, a wrong answer costs two seconds.'),
     sprite: GATE,
     tile: 'periwinkle',
     unit: t('juist', 'correct'),
@@ -119,7 +125,7 @@ const INFO: Record<AppGameKey, Omit<GameInfo, 'key' | 'kind'>> = {
   kraan: {
     name: t('Torenkraan', 'Tower crane'),
     tagline: t('Stapel zo hoog als je kan', 'Stack as high as you can'),
-    howTo: t('De kraan zwaait een balk heen en weer. Tik om hem te laten zakken. Wat uitsteekt, valt eraf.', 'The crane swings a beam back and forth. Tap to drop it. Whatever sticks out falls off.'),
+    howTo: t('De kraan brengt telkens een verdieping. Tik om ze te lossen. Wat uitsteekt, valt eraf; precies erop en ze blijft even breed.', 'The crane brings one floor at a time. Tap to release it. Whatever sticks out falls off; land it exactly and it stays as wide.'),
     sprite: CRANE,
     tile: 'sky',
     unit: t('hoog', 'high'),
@@ -135,7 +141,7 @@ const INFO: Record<AppGameKey, Omit<GameInfo, 'key' | 'kind'>> = {
   schatten: {
     name: t('Hoger of lager', 'Higher or lower'),
     tagline: t('Is het meer of minder?', 'Is it more or less?'),
-    howTo: t('Je ziet iets met zijn waarde. Is het volgende hoger of lager? Eén fout en het is gedaan.', "You see something with its value. Is the next one higher or lower? One mistake and you're out."),
+    howTo: t('Je ziet iets met zijn waarde. Is het volgende hoger of lager? Hoe langer je reeks, hoe dichter ze bij elkaar liggen. Eén fout en het is gedaan.', "You see something with its value. Is the next one higher or lower? The longer your streak, the closer they get. One mistake and you're out."),
     sprite: MAGNIFIER,
     tile: 'yellow',
     unit: t('op rij', 'in a row'),
@@ -172,6 +178,126 @@ const INFO: Record<AppGameKey, Omit<GameInfo, 'key' | 'kind'>> = {
     tile: 'sand',
     unit: '',
   },
+  netwerk: {
+    name: t('Vervangweerstand', 'Equivalent resistance'),
+    tagline: t('Serie, parallel, en alles ertussen', 'Series, parallel and everything in between'),
+    howTo: t('Hoe groot is de weerstand tussen A en B? Eerst twee weerstanden, later vier. Een minuut, fout kost twee seconden.', "What's the resistance between A and B? Two resistors first, four later. One minute, a wrong answer costs two seconds."),
+    sprite: NETWORK,
+    tile: 'peach',
+    unit: t('juist', 'correct'),
+  },
+  afgeleiden: {
+    name: t('Afgeleiden', 'Derivatives'),
+    tagline: t('Kettingregel zonder nadenken', 'Chain rule without thinking'),
+    howTo: t('Kies de afgeleide. Eerst de standaardfuncties, dan de kettingregel, later de productregel. Een minuut, fout kost twee seconden.', 'Pick the derivative. Standard functions first, then the chain rule, later the product rule. One minute, a wrong answer costs two seconds.'),
+    sprite: TANGENT,
+    tile: 'sky',
+    unit: t('juist', 'correct'),
+  },
+  matrix: {
+    name: t('Determinant', 'Determinant'),
+    tagline: t('Lineaire algebra uit je hoofd', 'Linear algebra in your head'),
+    howTo: t('Wat is de determinant? Twee op twee, later drie op drie met nullen. Een minuut, fout kost twee seconden.', "What's the determinant? Two by two, later three by three with zeros. One minute, a wrong answer costs two seconds."),
+    sprite: MATRIX,
+    tile: 'periwinkle',
+    unit: t('juist', 'correct'),
+  },
+  complex: {
+    name: t('Complexe getallen', 'Complex numbers'),
+    tagline: t('i² = −1, en verder', 'i² = −1, and onwards'),
+    howTo: t('Optellen, vermenigvuldigen, modulus, machten van i en het argument. Een minuut, fout kost twee seconden.', 'Add, multiply, modulus, powers of i and the argument. One minute, a wrong answer costs two seconds.'),
+    sprite: ARGAND,
+    tile: 'lilac',
+    unit: t('juist', 'correct'),
+  },
+  reeksen: {
+    name: t('Wat komt erna?', 'What comes next?'),
+    tagline: t('Vind het patroon in de rij', 'Find the pattern'),
+    howTo: t('Vijf getallen: wat is het zesde? Hoe verder, hoe sluwer het patroon. Een minuut, fout kost twee seconden.', 'Five numbers: what is the sixth? The further you get, the sneakier the pattern. One minute, a wrong answer costs two seconds.'),
+    sprite: SEQUENCE,
+    tile: 'mint',
+    unit: t('juist', 'correct'),
+  },
+  reacties: {
+    name: t('Reacties', 'Reactions'),
+    tagline: t('Maak de vergelijking kloppend', 'Balance the equation'),
+    howTo: t('Welke kleinste gehele coëfficiënten maken de reactie kloppend? Tel de atomen. Een minuut, fout kost twee seconden.', 'Which smallest whole coefficients balance the reaction? Count the atoms. One minute, a wrong answer costs two seconds.'),
+    sprite: TUBES,
+    tile: 'rose',
+    unit: t('juist', 'correct'),
+  },
+  katrol: {
+    name: t('Takel', 'Pulleys'),
+    tagline: t('Tel de touwen', 'Count the ropes'),
+    howTo: t('Hoeveel kracht heb je nodig om de last te heffen, en hoeveel touw trek je in? Tel de touwen die de onderste blok dragen. Een minuut.', 'How much force lifts the load, and how much rope do you pull? Count the ropes holding the lower block. One minute.'),
+    sprite: PULLEY,
+    tile: 'sand',
+    unit: t('juist', 'correct'),
+  },
+  draaien: {
+    name: t('Draaien', 'Rotations'),
+    tagline: t('Ruimtelijk inzicht, zoals in de ijkingstoets', 'Spatial reasoning, like the entrance test'),
+    howTo: t('Welke van de vier is dezelfde vorm, enkel gedraaid? Een spiegelbeeld telt niet. Een minuut, fout kost twee seconden.', 'Which of the four is the same shape, only rotated? A mirror image does not count. One minute, a wrong answer costs two seconds.'),
+    sprite: ROTATE,
+    tile: 'lilac',
+    unit: t('juist', 'correct'),
+  },
+  geheugen: {
+    name: t('Geheugenchip', 'Memory chip'),
+    tagline: t('Onthoud welke cellen oplichtten', 'Remember which cells lit up'),
+    howTo: t('Een paar cellen lichten even op. Tik ze daarna allemaal aan. Elke ronde één meer; drie fouten en je chip is vol.', 'A few cells light up for a moment. Then tap them all. One more each round; three mistakes and your chip is full.'),
+    sprite: RAM,
+    tile: 'sage',
+    unit: t('rondes', 'rounds'),
+  },
+  blijde: {
+    name: t('Blijde', 'Trebuchet'),
+    tagline: t('Mik op de toren', 'Aim for the tower'),
+    howTo: t('Kies de hoek, houd ingedrukt om op te spannen en laat los om te werpen. Tien worpen; midden in de roos is drie punten, de rand één.', 'Pick the angle, hold to wind up and let go to throw. Ten shots; dead centre is three points, the edge one.'),
+    sprite: TREBUCHET,
+    tile: 'sand',
+    unit: t('punten', 'points'),
+  },
+  binairo: {
+    name: t('Binaire puzzel', 'Binary puzzle'),
+    tagline: t('Nullen en enen, eerlijk verdeeld', 'Ones and zeros, shared fairly'),
+    howTo: t('Vul het rooster met 0 en 1. Per rij en kolom even veel van elk, nooit drie dezelfde naast elkaar, en geen twee rijen of kolommen gelijk. Tik om te wisselen.', 'Fill the grid with 0 and 1. Equal numbers of each per row and column, never three the same in a row, and no two rows or columns alike. Tap to switch.'),
+    sprite: BINAIRO,
+    tile: 'yellow',
+    unit: '',
+  },
+  laser: {
+    name: t('Laser', 'Laser'),
+    tagline: t('Stuur de straal langs de spiegels', 'Steer the beam with mirrors'),
+    howTo: t('Tik op een spiegel om hem te draaien. Laat de straal langs alle kristallen in de ontvanger eindigen.', 'Tap a mirror to turn it. Send the beam past every crystal and into the receiver.'),
+    sprite: LASER,
+    tile: 'rose',
+    unit: '',
+  },
+  robot: {
+    name: t('Robot', 'Robot'),
+    tagline: t('Hij stopt pas aan een muur', 'It only stops at a wall'),
+    howTo: t('Veeg of tik een pijl: de robot rijdt tot hij ergens tegen botst. Breng hem naar zijn laadpaal, drie keer na elkaar.', 'Swipe or tap an arrow: the robot drives until it hits something. Get it to its charger, three times in a row.'),
+    sprite: ROBOT,
+    tile: 'fog',
+    unit: '',
+  },
+  si: {
+    name: t('SI-eenheden', 'SI units'),
+    tagline: t('Welke eenheid hoort bij welke grootheid?', 'Which unit goes with which quantity?'),
+    howTo: t('Draai twee kaartjes om. Zoek bij elke eenheid haar grootheid: Pa bij druk, J bij energie. Zo snel mogelijk alle paren.', 'Turn over two cards. Match each unit to its quantity: Pa to pressure, J to energy. All pairs, as fast as you can.'),
+    sprite: CARDS,
+    tile: 'periwinkle',
+    unit: '',
+  },
+  stopwatch: {
+    name: t('Stopwatch', 'Stopwatch'),
+    tagline: t('Tel de seconden zonder te kijken', 'Count the seconds without looking'),
+    howTo: t('Start de klok en stop ze op de gevraagde tijd. Na een seconde verdwijnen de cijfers. Drie keer; wat je ernaast zit, telt op.', "Start the clock and stop it at the time asked. After one second the digits disappear. Three times; how far off you are adds up."),
+    sprite: STOPWATCH,
+    tile: 'mint',
+    unit: '',
+  },
 };
 
 export const GAMES: GameInfo[] = APP_GAMES.map((game) => ({
@@ -201,4 +327,16 @@ export function formatScore(info: GameInfo, score: number | null | undefined): s
   }
   const total = Math.round(score / 1000);
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
+}
+
+/**
+ * De spelletjes die de app vandaag toont, in de volgorde van de server (Admin ›
+ * Website › App › Spelletjes). Een sleutel die deze app niet kent, valt weg; een
+ * antwoord van een oudere server (of uit een oude cache) zonder `lineup` toont
+ * alles.
+ */
+export function lineupGames(spel: { lineup?: { games: string[] } | null } | null | undefined): GameInfo[] {
+  const keys = spel?.lineup?.games;
+  if (!keys) return GAMES;
+  return keys.map(gameInfo).filter((info): info is GameInfo => info !== null);
 }

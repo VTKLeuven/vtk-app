@@ -528,3 +528,351 @@ export const BRICK: Sprite = {
   ],
   colors: { k: P.brick2, r: P.brick },
 };
+
+
+// ── De vijftien van december 2026 ─────────────────────────────────────────────
+
+/** Twee weerstanden parallel, tussen twee klemmen. */
+export const NETWORK: Sprite = {
+  rows: [
+    '................',
+    '................',
+    '....kkkkkkkk....',
+    '..wwkrrrrrrkww..',
+    '..w.kkkkkkkk.w..',
+    '..w..........w..',
+    '..w..........w..',
+    'kkw..........wkk',
+    'kwwwwwwwwwwwwwwk',
+    'kkw..........wkk',
+    '..w..........w..',
+    '..w.kkkkkkkk.w..',
+    '..wwkyyyyyykww..',
+    '....kkkkkkkk....',
+    '................',
+    '................',
+  ],
+  colors: { k: P.ink, r: P.brick, y: P.yellow, w: P.steel2 },
+};
+
+/** Een kromme met haar raaklijn. */
+export const TANGENT: Sprite = {
+  rows: [
+    '................',
+    '.r............r.',
+    '.r............r.',
+    '.r............r.',
+    '..r..........r..',
+    '..r..........r..',
+    '...r........r...',
+    '...r........r...',
+    '....r......r....',
+    '.....r....r.....',
+    '......rrrr......',
+    'bbbbbbbkkbbbbbbb',
+    '................',
+    '................',
+    '................',
+    '................',
+  ],
+  colors: { k: P.ink, r: P.red, b: P.blue },
+};
+
+/** Een matrix tussen haakjes. */
+export const MATRIX: Sprite = {
+  rows: [
+    '................',
+    '.kkk........kkk.',
+    '.k............k.',
+    '.k.bb..yy..bb.k.',
+    '.k.bb..yy..bb.k.',
+    '.k............k.',
+    '.k.yy..bb..yy.k.',
+    '.k.yy..bb..yy.k.',
+    '.k............k.',
+    '.k.bb..yy..bb.k.',
+    '.k.bb..yy..bb.k.',
+    '.k............k.',
+    '.kkk........kkk.',
+    '................',
+    '................',
+    '................',
+  ],
+  colors: { k: P.ink, b: P.blue, y: P.gold },
+};
+
+/** Het complexe vlak: assen, de eenheidscirkel en een pijl. */
+export const ARGAND: Sprite = {
+  rows: [
+    '.......k........',
+    '......kkk.......',
+    '.......k.....r..',
+    '.....sskss..rr..',
+    '....s..k..srr...',
+    '...s...k..rr....',
+    '...s...k.rr.s...',
+    'kkkkkkkkrkkkkkk.',
+    '...s...k....s.kk',
+    '...s...k....s...',
+    '....s..k...s....',
+    '.....sskkss.....',
+    '.......k........',
+    '.......k........',
+    '.......k........',
+    '................',
+  ],
+  colors: { k: P.ink, r: P.red, s: P.steel2 },
+};
+
+/** Staven die groeien, en een vraagteken voor de volgende. */
+export const SEQUENCE: Sprite = {
+  rows: [
+    '............kkk.',
+    '...........k...k',
+    '...............k',
+    '..............k.',
+    '.............k..',
+    '.............k..',
+    '.........kk.....',
+    '........kggk.k..',
+    '........kggk....',
+    '.....kk.kggk....',
+    '....kggkkggk....',
+    '.kk.kggkkggk....',
+    'kggkkggkkggk....',
+    'kggkkggkkggk....',
+    'kkkkkkkkkkkk....',
+    '................',
+  ],
+  colors: { k: P.ink, g: P.green },
+};
+
+/** Twee proefbuisjes in een rekje. */
+export const TUBES: Sprite = {
+  rows: [
+    '..kkkk....kkkk..',
+    '..kwwk....kwwk..',
+    '..kwwk....kwwk..',
+    '..kwwk....kwwk..',
+    '..kwwk....kwwk..',
+    '..kbbk....kppk..',
+    'kkkbbkkkkkkppkkk',
+    'kssbbsssssspppsk',
+    'kkkbbkkkkkkppkkk',
+    '..kbbk....kppk..',
+    '..kbbk....kppk..',
+    '..kbbk....kppk..',
+    '...kk......kk...',
+    '.k............k.',
+    '.k............k.',
+    '.k............k.',
+  ],
+  colors: { k: P.ink, w: P.white, b: P.water, p: P.pink, s: P.wood },
+};
+
+/** Een takel: een katrol met een last. */
+export const PULLEY: Sprite = {
+  rows: [
+    'kkkkkkkkkkkkkkkk',
+    'kssssssssssssssk',
+    'kkkkkkkkkkkkkkkk',
+    '......kk........',
+    '....kkkkkk......',
+    '...kswwwwsk.....',
+    '...kwwkkwwk.....',
+    '...kwwkkwwk.....',
+    '...kswwwwsk.....',
+    '...ykkkkkkk.....',
+    '...y......k.....',
+    '...y......k.....',
+    '..kky...kkkkk...',
+    '..kok...krrrk...',
+    '..kkk...krrrk...',
+    '........kkkkk...',
+  ],
+  colors: { k: P.ink, s: P.slate, w: P.steel, y: P.wood, o: P.orange, r: P.brick },
+};
+
+/** Een L-vorm met een pijl die draait. */
+export const ROTATE: Sprite = {
+  rows: [
+    '......kkkk......',
+    '....kk....kk....',
+    '...k........r...',
+    '..k........rrr..',
+    '..k.....kkk.r...',
+    '.k......kvk.....',
+    '.k......kvk.....',
+    '.k......kvk.....',
+    '.k......kvkkk...',
+    '.k......kvvvk...',
+    '.k......kkkkk...',
+    '..k.............',
+    '..k.............',
+    '...k........k...',
+    '....kk....kk....',
+    '......kkkk......',
+  ],
+  colors: { k: P.ink, v: P.violet, r: P.red },
+};
+
+/** Een geheugenlat: een printplaatje met zwarte chips. */
+export const RAM: Sprite = {
+  rows: [
+    '................',
+    '................',
+    '................',
+    'kkkkkkkkkkkkkkkk',
+    'kggggggggggggggk',
+    'kgkkkgkkkgkkkggk',
+    'kgknkgknkgknkggk',
+    'kgknkgknkgknkggk',
+    'kgkkkgkkkgkkkggk',
+    'kggggggggggggggk',
+    'kyyyyyykkyyyyyyk',
+    'kkkkkkkk.kkkkkkk',
+    '................',
+    '................',
+    '................',
+    '................',
+  ],
+  colors: { k: P.ink, g: P.leaf, n: P.navy, y: P.gold },
+};
+
+/** Een blijde: een houten arm op een bok, met een steen in de slinger. */
+export const TREBUCHET: Sprite = {
+  rows: [
+    '................',
+    '.kkk............',
+    '.krk............',
+    '.kkkk...........',
+    '....kk..........',
+    '.....kk.........',
+    '......kk........',
+    '.......kkk......',
+    '......kkwkk.....',
+    '.....kwk.kkkkk..',
+    '....kwk..ksssk..',
+    '...kwk...ksssk..',
+    '..kwk....kkkkk..',
+    '.kwk.......kwk..',
+    'kkkkkkkkkkkkkkkk',
+    'kwwwwwwwwwwwwwwk',
+  ],
+  colors: { k: P.ink, r: P.steel2, w: P.wood, s: P.slate },
+};
+
+/** Nullen en enen in een rooster. */
+export const BINAIRO: Sprite = {
+  rows: [
+    'kkkkkkkkkkkkkkkk',
+    'kyyyyyykbbbbbbbk',
+    'kyykkyykbbbkbbbk',
+    'kykyykykbbkkbbbk',
+    'kykyykykbbbkbbbk',
+    'kyykkyykbbkkkbbk',
+    'kyyyyyykbbbbbbbk',
+    'kkkkkkkkkkkkkkkk',
+    'kbbbbbbkyyyyyyyk',
+    'kbbbkbbkyyykkyyk',
+    'kbbkkbbkyykyykyk',
+    'kbbbkbbkyykyykyk',
+    'kbbkkkbkyyykkyyk',
+    'kbbbbbbkyyyyyyyk',
+    'kkkkkkkkkkkkkkkk',
+    '................',
+  ],
+  colors: { k: P.ink, y: P.yellow, b: P.white },
+};
+
+/** Een laser die op een spiegel weerkaatst. */
+export const LASER: Sprite = {
+  rows: [
+    '................',
+    '..........r.....',
+    '..........r.....',
+    '..........r.....',
+    '..........r.....',
+    '..........r..w..',
+    '..........r.w...',
+    'kkkkk.....rw....',
+    'kssskrrrrrw.....',
+    'ksssk....w......',
+    'kkkkk...w.......',
+    '..k.............',
+    '.kkk............',
+    '................',
+    '................',
+    '................',
+  ],
+  colors: { k: P.ink, s: P.slate, r: P.red, w: P.water },
+};
+
+/** Een robotje met een antenne. */
+export const ROBOT: Sprite = {
+  rows: [
+    '.......kk.......',
+    '.......rr.......',
+    '.......kk.......',
+    '...kkkkkkkkkk...',
+    '...kssssssssk...',
+    '..kksyysssyyskk.',
+    '..kksyysssyyskk.',
+    '...kssssssssk...',
+    '...kssskkkssk...',
+    '...kkkkkkkkkk...',
+    '....kbbbbbbk....',
+    '...kkbbyybbkk...',
+    '...kkbbbbbbkk...',
+    '....kkkkkkkk....',
+    '....kk....kk....',
+    '...kkk....kkk...',
+  ],
+  colors: { k: P.ink, s: P.steel, y: P.yellow, r: P.red, b: P.blue },
+};
+
+/** Twee kaartjes, één omgedraaid. */
+export const CARDS: Sprite = {
+  rows: [
+    '................',
+    '.kkkkkkk........',
+    '.kbbbbbk........',
+    '.kbybybk........',
+    '.kbbbbbkkkkkkk..',
+    '.kbybybkwwwwwk..',
+    '.kbbbbbkwkkkwk..',
+    '.kbybybkwkwwwk..',
+    '.kbbbbbkwkkkwk..',
+    '.kkkkkkkwwwkwk..',
+    '.......kwkkkwk..',
+    '.......kwwwwwk..',
+    '.......kkkkkkk..',
+    '................',
+    '................',
+    '................',
+  ],
+  colors: { k: P.ink, b: P.navy, y: P.yellow, w: P.white },
+};
+
+/** Een stopwatch. */
+export const STOPWATCH: Sprite = {
+  rows: [
+    '......kkkk......',
+    '......kssk......',
+    '.......kk...k...',
+    '....kkkkkkkkkk..',
+    '...kwwwwwwwwk...',
+    '..kwwwwkwwwwwk..',
+    '.kwwwwwkwwwwwwk.',
+    '.kwwwwwkwwwwwwk.',
+    '.kwwwwwkwwwwwwk.',
+    '.kwwwwwwrwwwwwk.',
+    '.kwwwwwwwrwwwwk.',
+    '.kwwwwwwwwrwwwk.',
+    '..kwwwwwwwwwwk..',
+    '...kwwwwwwwwk...',
+    '....kkkkkkkk....',
+    '................',
+  ],
+  colors: { k: P.ink, w: P.white, s: P.steel, r: P.red },
+};

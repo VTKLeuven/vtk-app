@@ -13,7 +13,8 @@ const DURATION_MS = 60_000;
 const PENALTY_MS = 2_000;
 
 /**
- * Een snel spelletje: een minuut, telkens een opgave met vier (of twee) knoppen.
+ * Een snel spelletje: een minuut, telkens een opgave met vier (of twee) knoppen,
+ * met tekst of met een tekening (`optionVisuals`).
  * Juist telt één; fout kost twee seconden. De opgaven komen uit `make` met het
  * zaadje, dus wie hetzelfde zaadje speelt, krijgt dezelfde reeks.
  */
@@ -87,11 +88,20 @@ export function QuickFire({ seed, onDone, make }: GameProps & { make: RoundMaker
             accessibilityRole="button"
             accessibilityLabel={option}
             onPress={() => pick(index)}
-            style={({ pressed }) => [styles.option, round.options.length === 2 && styles.optionWide, pressed && styles.optionPressed]}
+            style={({ pressed }) => [
+              styles.option,
+              round.options.length === 2 && styles.optionWide,
+              round.optionVisuals && styles.optionVisual,
+              pressed && styles.optionPressed,
+            ]}
           >
-            <Text style={styles.optionText} adjustsFontSizeToFit numberOfLines={1}>
-              {option}
-            </Text>
+            {round.optionVisuals ? (
+              <RoundVisual visual={round.optionVisuals[index]} compact />
+            ) : (
+              <Text style={styles.optionText} adjustsFontSizeToFit numberOfLines={1}>
+                {option}
+              </Text>
+            )}
           </Pressable>
         ))}
       </View>
@@ -125,6 +135,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACING.md,
   },
   optionWide: { minHeight: 90 },
+  optionVisual: { minHeight: 104, backgroundColor: PIXEL.tiles.fog, borderColor: 'transparent' },
   optionPressed: { backgroundColor: COLORS.wash },
   optionText: { fontFamily: FONTS.semibold, fontSize: 18, color: COLORS.ink },
 });

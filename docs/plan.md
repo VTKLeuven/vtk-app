@@ -1145,6 +1145,26 @@ Na een canvas met vier opties voor elk scherm:
 - Wacht op: de site met migratie `20261203130000_spelen`. Zonder de routes onder
   `/api/app/v1/spel` valt de sectie op Home gewoon weg.
 
+## December 2026: Spelen, dertig spelletjes en een rotatie
+
+- **Weg**: de kleurcode (niemand kent de kleuren van weerstanden vanbuiten).
+- **Beter**: Logica is een schakeling van drie poorten, vanaf de zesde opgave vier
+  (met NOT). De torenkraan heeft een echte kraan (giek, loopkat, mast, cabine), de
+  stad op de achtergrond, verdiepingen met ramen en stukken die eraf tuimelen.
+  Hoger of lager heeft tien soorten en meer dan tweehonderd nagekeken waarden; hoe
+  langer je reeks, hoe dichter de twee bij elkaar liggen (Usain Bolt tegen een TGV
+  enkel nog in het begin), en een jaartal is "later" of "eerder".
+- **Vijftien erbij**: acht snelle (vervangweerstand, afgeleiden, determinant,
+  complexe getallen, wat komt erna, reacties kloppend maken, takel, draaien met
+  vormen als antwoord) en zeven andere (geheugenchip, blijde, binaire puzzel,
+  laser met spiegels, robot die pas aan een muur stopt, SI-eenheden als memory,
+  stopwatch blind stoppen).
+- **Wat getoond wordt**, stelt het bestuur in onder Admin › Website › App ›
+  Spelletjes: alles, of een rotatie (zoveel spelletjes om de zoveel dagen), per
+  spel uit, aan of altijd. Onder Spelen staat dan wanneer er nieuwe komen. Daar
+  staan ook de weetjes en de quizvragen om na te lezen.
+- Wacht op: de site met `lineup` in `GET /spel`. Zonder toont de app alles.
+
 ## December 2026: Blokken rustiger
 
 - **Eén gebouw** (voorstel A): Blokken past op één scherm, met het gebouw, de tijd,

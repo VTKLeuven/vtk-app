@@ -7,20 +7,23 @@ import { DuelRow, FactCard, GameTile, QuizCard } from '../components/spel/SpelCa
 import { Button, CardList, ErrorState, Loading, SectionHeading, StaleNotice } from '../components/ui';
 import { t } from '../i18n';
 import { useTabRouter } from '../navigation';
-import { GAMES } from '../spel/games';
+import { formatDay } from '../format';
+import { lineupGames } from '../spel/games';
 import { useSpel } from '../spel/useSpel';
 import { useApp } from '../state/app';
 import { COLORS, FONTS, SPACING } from '../theme/tokens';
 
 /**
  * Spelen: het weetje van vandaag, de quiz van de dag, je uitdagingen en de
- * zestien spelletjes. De scores en ranglijsten komen van de server
+ * spelletjes die het bestuur vandaag laat zien (alles, of een rotatie; zie
+ * `lineupGames`). Een uitdaging voor een spel dat er niet meer staat, speel je
+ * nog altijd uit. De scores en ranglijsten komen van de server
  * (`/api/app/v1/spel`); de spelletjes zelf draaien hier. Zonder login kan je
  * spelen, maar telt er niets en is er geen quiz.
  */
 export default function SpelenScreen() {
   const router = useTabRouter();
-  const { viewer } = useApp();
+  const { viewer, locale } = useApp();
   const resource = useSpel();
 
   if (resource.loading) return <Loading label={t('Spelen ophalen', 'Loading games')} />;
@@ -29,6 +32,8 @@ export default function SpelenScreen() {
   }
   const spel = resource.data;
   const summaries = new Map(spel.games.map((game) => [game.game, game]));
+  const games = lineupGames(spel);
+  const changesOn = spel.lineup?.changesOn ?? null;
   // Wat jij nog moet spelen eerst, daarna wat afgelopen is.
   const duels = [...spel.duels].sort((a, b) => Number(isToPlay(b)) - Number(isToPlay(a)));
 
@@ -72,14 +77,24 @@ export default function SpelenScreen() {
         </View>
       ) : null}
 
-      <View style={styles.section}>
-        <SectionHeading>{t('Spelletjes', 'Games')}</SectionHeading>
-        <View style={styles.grid}>
-          {GAMES.map((info) => (
-            <GameTile key={info.key} info={info} summary={summaries.get(info.key)} onPress={() => router.push(`/spel/${info.key}`)} />
-          ))}
+      {games.length > 0 ? (
+        <View style={styles.section}>
+          <SectionHeading>{t('Spelletjes', 'Games')}</SectionHeading>
+          {changesOn ? (
+            <Text style={styles.rotation}>
+              {t(
+                `Nieuwe spelletjes vanaf ${formatDay(`${changesOn}T12:00:00Z`, locale)}.`,
+                `New games from ${formatDay(`${changesOn}T12:00:00Z`, locale)}.`,
+              )}
+            </Text>
+          ) : null}
+          <View style={styles.grid}>
+            {games.map((info) => (
+              <GameTile key={info.key} info={info} summary={summaries.get(info.key)} onPress={() => router.push(`/spel/${info.key}`)} />
+            ))}
+          </View>
         </View>
-      </View>
+      ) : null}
     </HeadScroll>
   );
 }
@@ -94,5 +109,6 @@ const styles = StyleSheet.create({
   friends: { gap: SPACING.sm, paddingHorizontal: SPACING.xs },
   friendsText: { fontFamily: FONTS.regular, fontSize: 14, lineHeight: 20, color: COLORS.muted },
   section: { gap: SPACING.sm, marginTop: SPACING.md },
+  rotation: { fontFamily: FONTS.regular, fontSize: 14, color: COLORS.muted, paddingHorizontal: SPACING.xs },
   grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: SPACING.md },
 });
