@@ -177,13 +177,6 @@ const INFO: Record<string, Info> = {
       'It was designed as a regional headquarters for CERA and completed in 1991.',
     ),
   },
-  gasthuis: {
-    name: 'Gasthuisberg',
-    fact: t(
-      'In 1971 viel de keuze op deze heuvel. Kindergeneeskunde was in 1975 als eerste in gebruik.',
-      'This hill was chosen in 1971. Paediatrics was the first part in use, in 1975.',
-    ),
-  },
   bib: {
     name: t('Universiteitsbibliotheek', 'University Library'),
     fact: t('In de toren hangen 63 klokken. Voor 1983 waren dat er 48.', 'There are 63 bells in the tower. Before 1983 there were 48.'),

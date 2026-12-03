@@ -180,49 +180,76 @@ def keizersberg():
   tree(v,5,31,10); tree(v,54,32,10); return v
 
 def kbc():
-  """Het "paleis" van KBC aan de Brusselsesteenweg (Jaspers-Eyers, 1991, gebouwd voor CERA): een vierkant blok in
-  graniet en glas rond een atrium onder een glazen piramide, met de verdiepingen in terrassen, en een grote vijver ervoor."""
-  v=V(60,36,52); ground(v,'grass','grass2'); C.update(graniet='#C4ACA3',graniet2='#B59C92',groenglas='#4F7F86',groenglas2='#6E9EA2')
-  # de vijver vooraan, met een fontein en riet
-  for x in range(2,58):
-    for y in range(27,36):
-      q=((x-30)/27)**2+((y-32)/4.6)**2
-      if q<=1: v.p(x,y,1,'water' if q<.86 else 'path')
-  for x,y in((9,30),(50,31),(14,33)): v.box(x,y,G-1,x+1,y+1,G+2,'leaf2')
-  v.box(30,31,G-1,31,32,G+4,'#CFE7F5'); v.p(30,31,G+4,'white')
-  def laag(x0,y0,x1,y1,z0,n):
-    """`n` verdiepingen: graniet onder en een lint groen glas erboven."""
-    for k in range(n):
-      z=z0+k*4; v.box(x0,y0,z,x1,y1,z+4,'graniet','graniet2')
-      for x in range(x0+1,x1-1): v.box(x,y1-1,z+2,x+1,y1,z+4,'groenglas2' if (x-x0)%5 else 'graniet2')
-      for y in range(y0+1,y1-1): v.box(x1-1,y,z+2,x1,y+1,z+4,'groenglas' if (y-y0)%5 else 'graniet2')
-    top=z0+n*4; v.box(x0,y0,top,x1,y1,top+1,'graniet2'); v.box(x0+1,y0+1,top,x1-1,y1-1,top+1,'#B4BDCC')
-    return top
-  # drie verdiepingen breed, dan twee terugwijkende, telkens met terrassen en een haag erop
-  t1=laag(8,3,52,26,G,3)
-  for x in range(9,51,3): v.p(x,25,t1+1,'leaf2')
-  t2=laag(11,5,49,23,t1,2)
-  for x in range(12,48,3): v.p(x,22,t2+1,'leaf2')
-  # de hoeken springen terug: een schuine glazen hoek
-  for x0,y0 in((51,25),(48,22)):
-    for k in range(3): v.box(x0-k,y0-2+k,G,x0-k+1,y0+1,G+(12 if x0==51 else 20),'groenglas')
-  # het atrium: een glazen piramide die boven het dak uitsteekt
-  ax0,ay0,ax1,ay1=20,6,40,22; z=t2+1; v.box(ax0-1,ay0-1,t2,ax1+1,ay1+1,z,'graniet2')
-  n=(ax1-ax0)//2
-  for k in range(n):
-    for x in range(ax0+k,ax1-k):
-      for y in range(ay0+k,ay1-k):
-        if x in(ax0+k,ax1-k-1) or y in(ay0+k,ay1-k-1):
-          rib=x-ax0==y-ay0 or (ax1-1-x)==(y-ay0) or k%3==2
-          for j in(0,1): v.p(x,y,z+2*k+j,'white2' if rib else ('#A9CBE3' if (x+y+k)%4==0 else 'glas2'))
-  v.box(29,13,z+2*n,31,15,z+2*n+2,'white2')
-  # de ingang: een glazen voorbouw tussen granieten pijlers, met een luifel
-  v.box(24,26,G,36,28,G+9,'groenglas','groenglas2'); v.box(23,26,G+9,37,30,G+10,'white2')
-  for x in(23,28,31,36): v.box(x,26,G,x+1,29,G+9,'graniet')
-  v.box(28,28,G,32,29,G+5,'dark')
-  v.box(26,29,1,34,36,2,'path'); v.box(26,30,1,34,34,2,'path')
-  for x,y,h in((4,8,10),(56,10,9),(3,20,9),(57,22,8)): bol(v,x,y,h,3)
-  for x in(42,46,50): v.p(x,27,G,'dark')
+  """Het "paleis" van KBC aan de Brusselsesteenweg (Jaspers-Eyers, 1991, gebouwd voor CERA), zoals het
+  van boven de vijver te zien is: een lange gevel in licht graniet met linten van glas, vierkante
+  trappentorens tussen de vleugels, glazen tongewelven op het dak, en in het midden een ronde
+  glazen toren onder een witte piramide. Ervoor daalt een halve cirkel groene trappen af naar een
+  vijver met twee fonteinen, met een pad eromheen."""
+  v=V(60,36,44); ground(v,'grass','grass2')
+  C.update(graniet='#DCD3C8',graniet2='#CDC2B5',groenglas='#8FA6A8',groenglas2='#A9BEC0',dakgrijs='#B9BFC9',zonnep='#5B6475')
+  cx,cy=30,15
+  # de vijver: een halve ellips rond de trappen, met een rand en een pad
+  for x in range(60):
+    for y in range(17,36):
+      q=((x-cx)/27)**2+((y-17)/14.5)**2; r=((x-cx)**2+(y-cy)**2)**.5
+      if r<12.5: continue
+      if q<=1: v.p(x,y,1,'water' if q<.9 else 'stone2')
+      elif q<=1.16: v.p(x,y,1,'path')
+  for fx in (13,47):
+    v.box(fx,26,G-1,fx+1,27,G+7,'#CFE7F5'); v.p(fx,26,G+7,'white')
+    for dx,dy in ((-1,0),(1,0),(0,-1),(0,1)): v.p(fx+dx,26+dy,G+5,'#CFE7F5'); v.p(fx+2*dx,26+2*dy,G+2,'#CFE7F5')
+  # de groene trappen in een halve cirkel, en een stenen trap in het midden
+  for x in range(60):
+    for y in range(cy,36):
+      r=((x-cx)**2+(y-cy)**2)**.5
+      if 7<=r<12.5:
+        h=2 if r<9 else 1 if r<10.8 else 0
+        v.box(x,y,1,x+1,y+1,G+h,'path')
+        if h and r%1.8<.9: v.p(x,y,G+h,'leaf2')
+        elif h: v.p(x,y,G+h-1,'grass')
+  v.box(29,22,1,32,28,G,'stone'); v.box(29,22,G,32,25,G+1,'stone'); v.box(29,22,G+1,32,23,G+2,'stone')
+  v.box(2,16,1,58,18,G,'path')
+  def vleugel(x0,x1,y0,y1):
+    """Vier verdiepingen met linten glas, een plat dak met zonnepanelen en een glazen tongewelf."""
+    v.box(x0,y0,G,x1,y1,G+14,'graniet','graniet2')
+    for k in range(4):
+      z=G+2+3*k
+      for x in range(x0+1,x1-1): v.box(x,y1-1,z,x+1,y1,z+2,'groenglas2' if (x-x0)%4 else 'graniet2')
+      for y in range(y0+1,y1-1): v.box(x1-1,y,z,x1,y+1,z+2,'groenglas' if (y-y0)%4 else 'graniet2')
+    v.box(x0,y0,G+14,x1,y1,G+15,'graniet2'); v.box(x0+1,y0+1,G+14,x1-1,y1-1,G+15,'dakgrijs')
+    for x in range(x0+2,x1-2,3): v.box(x,y1-4,G+15,x+2,y1-2,G+16,'zonnep')
+    m=(y0+y1-5)//2
+    for dy in range(-2,3):
+      hh=3-abs(dy)
+      for x in range(x0+1,x1-1): v.box(x,m+dy,G+15,x+1,m+dy+1,G+15+hh,'white' if x%3==0 or x in(x0+1,x1-2) else ('#E4ECF2' if dy<1 else '#C9D8E6'))
+  def toren(x0,x1,y0,y1,h=G+18):
+    v.box(x0,y0,G,x1,y1,h,'graniet','graniet2'); v.box(x0,y0,h,x1,y1,h+1,'graniet2')
+    v.box(x0+1,y1-1,G+3,x1-1,y1,h-3,'groenglas')
+  vleugel(2,13,5,17); toren(13,16,4,16); vleugel(16,24,4,15); toren(24,27,3,16,G+19)
+  toren(33,36,3,16,G+19); vleugel(36,44,4,15); toren(44,47,4,16); vleugel(47,58,5,17)
+  # de piramide achter de toren
+  v.box(24,1,G,36,13,G+14,'graniet','graniet2')
+  for k in range(6):
+    for x in range(24+k,36-k):
+      for y in range(1+k,13-k):
+        if x in(24+k,35-k) or y in(1+k,12-k):
+          for j in (0,1): v.p(x,y,G+14+2*k+j,'white2' if x-24==y-1 or x-24==12-y or j else 'white')
+  # de ronde glazen toren met zuilen, een granieten rand en een witte ring erop
+  for x in range(cx-8,cx+9):
+    for y in range(6,cy+9):
+      r=((x-cx+.5)**2+(y-cy+.5)**2)**.5
+      if r<=7.5:
+        edge=r>6.5; ang=int((np.degrees(np.arctan2(y-cy+.5,x-cx+.5))+360)%360)
+        for z in range(G,G+13):
+          band=(z-G)%4==3; c='graniet' if band or (edge and ang%24<7) else ('groenglas2' if edge else 'graniet2')
+          v.p(x,y,z,c)
+        v.p(x,y,G+13,'graniet2')
+        if r<=6: v.p(x,y,G+14,'dakgrijs')
+        if 4<=r<=5.6: v.box(x,y,G+14,x+1,y+1,G+16,'white')
+  v.box(28,cy+7,G,32,cy+8,G+4,'dark')
+  # het teken van KBC op het gras, en bomen
+  v.box(4,31,G,7,34,G+2,'white'); v.box(5,34,G,6,35,G+2,'#1F5FAE'); v.box(7,32,G,8,33,G+2,'#1F5FAE')
+  for x,y,h in((2,22,8),(57,24,7),(1,9,9)): bol(v,x,y,h,3)
   return v
 
 def gevangenis():
@@ -251,71 +278,6 @@ def gevangenis():
     for z in(G+6,G+13): v.front(x0+3,z,1,4,'dark',31); v.side(28,z,1,4,'dark',x0+6)
   v.front(28,G,6,8,'stone',28); v.front(29,G,4,7,'dark',28); 
   for x in(29,31): v.front(x+1,G,1,7,'steel2',28)
-  return v
-
-def gasthuis():
-  """Gasthuisberg: een ommuurde stad op een heuvel. Losse paviljoens, elk met een eigen gezicht: de hoge
-  schijven in roodbruine baksteen met lintramen uit de jaren zeventig, de lichtgroene gevels van O&N5 en O&N6,
-  het vierkante Vrouw en Kind in zandkleurige steen, kantoren in wit beton, en het heliplatform op het dak."""
-  C.update(uzbr='#9A5A45',uzbr2='#8B4F3C',uzband='#CFCBC2',uzgroen='#A8C8A2',uzgroen2='#98BA92',uzzand='#D8C29A',uzzand2='#CBB48B',uzwit='#ECEBE6',uzwit2='#DEDCD5')
-  v=W(120,72,96); ground(v,'grass','grass2'); v.box(0,62,1,120,72,2,'#7C8393','#757C8C'); v.box(0,58,1,120,62,2,'cobble','cobble2')
-  for x in range(4,118,9): v.box(x,67,1,x+5,68,2,'white')
-  # de heuvel met een muur errond: de stad ligt hoger dan de straat
-  H=G+5; v.box(3,2,G,117,56,H,'uzbr2','uzbr'); v.box(4,3,G,116,55,H,'grass','grass2')
-  for x in range(3,117,2): v.p(x,55,H,'uzband')
-  for y in range(2,56,2): v.p(116,y,H,'uzband')
-  v.box(4,3,H-1,116,55,H,'cobble','cobble2')
-  for k in range(5): v.box(52+k,55,G+k,68-k,58+5-k,G+k+1,'cobble2' if k%2 else 'cobble')    # de oprit naar boven
-  def schijf(x0,y0,x1,y1,n,c,c2,band='uzband',raam='win',pas=4):
-    """Verdiepingen van 4: een lint ramen tussen twee banden."""
-    for k in range(n):
-      z=H+k*pas; v.box(x0,y0,z,x1,y1,z+pas,c,c2); v.box(x0,y0,z,x1,y1,z+1,band)
-      v.box(x0,y1-1,z+1,x1,y1,z+3,raam); v.box(x1-1,y0,z+1,x1,y1,z+3,raam)
-      for x in range(x0,x1,6): v.box(x,y1-1,z+1,x+1,y1,z+3,c)
-      for y in range(y0,y1,6): v.box(x1-1,y,z+1,x1,y+1,z+3,c)
-    top=H+n*pas; v.box(x0,y0,top,x1,y1,top+1,band); v.box(x0+1,y0+1,top,x1-1,y1-1,top+1,'#8E939C')
-    return top
-  def punten(x0,y0,x1,y1,n,c,c2):
-    """Vrouw en Kind: een strak raster van hoge vensters, zonder banden."""
-    v.box(x0,y0,H,x1,y1,H+n*5,c,c2)
-    for k in range(n):
-      z=H+k*5+1
-      for x in range(x0+1,x1-2,3): v.box(x,y1-1,z,x+2,y1,z+3,'glasd')
-      for y in range(y0+1,y1-2,3): v.box(x1-1,y,z,x1,y+2,z+3,'glasd')
-    top=H+n*5; v.box(x0,y0,top,x1,y1,top+1,c2); return top
-  # achteraan het oudste deel: twee lange schijven en de hoge toren ertussen
-  schijf(8,5,62,19,7,'uzbr','uzbr2'); t=schijf(64,4,82,34,14,'uzbr','uzbr2')
-  for x,y in((10,8),(28,9),(46,8)): v.box(x,y,H+29,x+6,y+5,H+32,'steel','steel2')
-  # O&N5 en O&N6, lichtgroen
-  schijf(86,5,114,25,7,'uzgroen','uzgroen2','uzgroen2')
-  # kantoren in wit beton, laag en lang
-  schijf(8,24,40,44,4,'uzwit','uzwit2','uzwit2','zwart')
-  # Vrouw en Kind: vierkant, zandkleurig
-  punten(86,30,112,52,6,'uzzand','uzzand2')
-  # de lage verbinding met de inkomhal en de spoed
-  l=schijf(40,22,84,50,2,'uzbr','uzbr2')
-  v.box(43,25,l,62,47,l+1,'grass','grass2')                                    # een groen dak
-  for x,y in((66,38),(70,26)): v.box(x,y,l,x+8,y+6,l+3,'steel','steel2'); v.box(x+1,y+1,l+3,x+7,y+5,l+4,'steel2')
-  v.box(14,28,H+17,24,36,H+20,'steel','steel2'); v.box(90,9,H+29,100,17,H+31,'steel','steel2'); v.box(94,36,H+31,104,44,H+33,'steel2','steel')
-  v.box(50,49,H,72,53,H+7,'glas2','glas'); v.box(48,49,H+7,74,55,H+8,'uzwit')
-  for x in(48,73): v.box(x,53,H,x+1,55,H+7,'uzwit')
-  v.box(76,50,H,84,54,H+5,'dark'); v.box(75,50,H+5,85,56,H+6,'green'); v.box(78,55,H+6,82,56,H+9,'white'); v.p(80,56,H+7,'red'); v.p(79,56,H+7,'red'); v.p(81,56,H+7,'red'); v.p(80,56,H+8,'red'); v.p(80,56,H+6,'red')
-  # het heliplatform op de toren, met een helikopter
-  z=t+1; v.box(66,6,z,80,32,z+2,'steel2')
-  for x in range(62,86):
-    for y in range(4,34):
-      q=((x-73)**2+(y-19)**2)**.5
-      if q<=11: v.p(x,y,z+2,'white' if 9.5<q<=10.5 else '#5C667F')
-  for x in(69,76): v.box(x,15,z+2,x+2,24,z+3,'white')
-  v.box(69,19,z+2,78,20,z+3,'white')
-  v.box(70,26,z+3,78,30,z+6,'red'); v.box(75,26,z+4,78,30,z+5,'win'); v.box(63,27,z+4,70,28,z+5,'red'); v.box(62,27,z+4,63,28,z+7,'white'); v.box(74,28,z+6,75,29,z+7,'dark'); v.box(66,28,z+7,84,29,z+8,'dark'); v.box(74,22,z+7,75,35,z+8,'dark')
-  # twee ziekenwagens voor de spoed
-  for x in(86,100):
-    v.box(x,62,G+1,x+12,67,G+7,'#FFE14A'); v.box(x+12,62,G+1,x+15,67,G+5,'#FFE14A'); v.box(x,62,G+3,x+12,67,G+4,'red'); v.box(x+12,63,G+3,x+15,67,G+5,'win'); v.box(x+4,64,G+7,x+6,66,G+8,'#3F8FCB')
-    for q in(2,10): v.box(x+q,62,G,x+q+3,67,G+2,'dark')
-  from groot import bol
-  for x,y,h in((10,50,10),(24,51,9),(46,58,0),(112,58,9),(100,57,0),(6,30,9)):
-    if h: bol(v,x,y,h,4)
   return v
 
 N=dict(cw=cw,esat=esat,bouwkunde=bouwkunde,quadrivium=quadrivium,wijk=wijk,landbouw=landbouw,ohl=ohl,kruidtuin=kruidtuin,keizersberg=keizersberg,kbc=kbc,gevangenis=gevangenis)

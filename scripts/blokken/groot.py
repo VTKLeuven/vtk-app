@@ -272,4 +272,81 @@ def imec():
   bol(v,110,62,10,4); bol(v,108,4,12,4)
   return v
 
-GROOT=dict(bib=bib,imec=imec,kasteel=kasteel,stadhuis=stadhuis)
+def oudemarkt():
+  """De Oude Markt als het grootste bouwwerk: een plein dat rondom dicht staat met smalle
+  huizen, elk met een café onderaan, terrassen ervoor en de Kotmadam op haar bank."""
+  v=W(120,72,84); ground(v,'cobble','cobble2'); rnd=np.random.default_rng(11)
+  def fb(f,at,u0,u1,d0,d1,z0,z1,c,c2=None):
+    if f=='v': v.box(u0,at+d0,z0,u1,at+d1,z1,c,c2)
+    else: v.box(at+d0,u0,z0,at+d1,u1,z1,c,c2)
+  GEVELS=[('brick','brick2'),('kalk','kalk2'),('#E7B04B','#DBA13A'),('#D98B6B','#C97B5C'),('cream','cream2'),
+          ('brick','brick2'),('#E8D9C4','#DCCAB0'),('#B9C9B0','#AABB9F'),('orange','orange2'),('#E4C4BC','#D6B2A8'),('white','white2')]
+  LUIFEL=['red','green2','#1F5FAE','gold','#7A2E3A','#2F5D46']
+  def huis(f,at,u,w,h,kl,kl2,top,diep=14):
+    fb(f,at,u,u+w,-diep+1,1,G,G+h,kl,kl2)
+    if top=='lijst':
+      # een rechte kroonlijst, met het dak evenwijdig aan de straat erachter
+      if f=='v': v.gable(u,at-diep+1,u+w,at,G+h,6,'slate','slate2','x')
+      else: v.gable(at-diep+1,u,at,u+w,G+h,6,'slate','slate2','y')
+      fb(f,at,u,u+w,0,2,G+h-1,G+h+1,'stone2'); fb(f,at,u+w//2-1,u+w//2+1,-3,0,G+h+1,G+h+5,'slate2')
+    else:
+      n=w//2+1
+      if f=='v': v.gable(u,at-diep+1,u+w,at,G+h,n,'slate','slate2','y')
+      else: v.gable(at-diep+1,u,at,u+w,G+h,n,'slate','slate2','x')
+      for k in range(n+1):
+        o={'trap':(k//2)*2,'klok':int((w/2)*(k/n)**1.8),'punt':int(k*w/2/n)}[top]
+        if o<w-o: fb(f,at,u+o,u+w-o,0,1,G+h+k,G+h+k+1,kl,kl2); fb(f,at,u+o,u+o+1,1,2,G+h+k,G+h+k+1,'stone'); fb(f,at,u+w-o-1,u+w-o,1,2,G+h+k,G+h+k+1,'stone')
+      if w>=8: fb(f,at,u+w//2-1,u+w//2+1,1,2,G+h+2,G+h+4,'win')
+    # vensters per verdieping, met een lateistrook
+    q0=2 if w%3 else 1
+    for z in range(G+9,G+h-4,7):
+      for q in range(q0,w-2,3):
+        fb(f,at,u+q,u+q+2,1,2,z,z+4,'win'); fb(f,at,u+q,u+q+2,1,2,z+4,z+5,'stone')
+      fb(f,at,u,u+w,1,2,z-2,z-1,kl2)
+    # het café: een donker kozijn, warm licht en een deur, met een luifel erboven
+    fb(f,at,u+1,u+w-1,1,2,G,G+6,'#5B3A22'); fb(f,at,u+2,u+w-2,1,2,G+1,G+5,'lit'); fb(f,at,u+w//2,u+w//2+1,1,2,G,G+5,'dark')
+    lk=LUIFEL[int(rnd.integers(len(LUIFEL)))]
+    for i in range(w-1):
+      c=lk if i%4<2 else 'white'; fb(f,at,u+i,u+i+1,2,6,G+7,G+8,c); fb(f,at,u+i,u+i+1,5,6,G+6,G+7,c)
+  def rij(f,at,u0,u1):
+    u=u0
+    while u<u1:
+      w=int(rnd.choice([7,8,9,10,11])); w=min(w,u1-u)
+      if u1-u-w<6: w=u1-u
+      kl,kl2=GEVELS[int(rnd.integers(len(GEVELS)))]
+      huis(f,at,u,w,int(rnd.integers(30,45)),kl,kl2,str(rnd.choice(['trap','klok','punt','lijst','trap','lijst'])))
+      u+=w
+  rij('v',16,3,118)        # de lange kant, naar het plein
+  rij('r',16,17,70)        # de korte kant links
+  rij('r',117,17,40)       # rechts zie je de achterkant van de Krakenstraat
+  v.box(104,17,G,118,40,G+3,'brick2')
+  # het plein: kasseien met een rand van blauwsteen
+  v.box(20,19,1,103,71,2,'cobble','cobble2'); v.box(20,19,1,103,20,2,'steel'); v.box(19,19,1,20,71,2,'steel')
+  def tafel(x,y):
+    v.box(x,y,G+2,x+2,y+2,G+3,'steel'); v.box(x,y,G,x+1,y+1,G+2,'steel2'); v.box(x-2,y,G,x-1,y+2,G+2,'#B98A55'); v.box(x+3,y,G,x+4,y+2,G+2,'#B98A55')
+    v.p(x,y+1,G+3,'gold'); v.p(x+1,y,G+3,'white')
+  def parasol(x,y,c):
+    v.box(x,y,G,x+1,y+1,G+10,'wood')
+    v.box(x-3,y-3,G+8,x+4,y+4,G+9,c); v.box(x-2,y-2,G+9,x+3,y+3,G+10,c); v.box(x-1,y-1,G+10,x+2,y+2,G+11,c)
+    for q in (-3,3): v.p(x+q,y+3,G+8,'white2'); v.p(x+3,y+q,G+8,'white2')
+  for x in range(24,100,9):
+    for y in (23,29,35): tafel(x+(y==29)*4,y)
+  for y in range(25,68,8): tafel(23,y); tafel(29,y+4); tafel(35,y)
+  for x,y,c in ((28,26,'#F2EBDD'),(46,27,'red'),(64,26,'#F2EBDD'),(82,27,'#1F5FAE'),(97,26,'#F2EBDD'),(26,40,'red'),(27,56,'#F2EBDD')):parasol(x,y,c)
+  # de Kotmadam: een bronzen vrouw op een bank, met haar handtas
+  bx,by=58,46; br,br2='#7A5A32','#5E4426'
+  v.box(bx,by,G,bx+10,by+3,G+3,'st4' if 'st4' in C else 'stone2'); v.box(bx,by,G+3,bx+10,by+1,G+7,br2)
+  v.box(bx+3,by+1,G+3,bx+7,by+3,G+5,br); v.box(bx+3,by+3,G,bx+7,by+5,G+5,br)            # schoot en benen
+  v.box(bx+3,by+1,G+5,bx+7,by+3,G+11,br,br2); v.box(bx+4,by+1,G+11,bx+6,by+3,G+14,br)  # romp en hoofd
+  v.box(bx+4,by+1,G+14,bx+6,by+2,G+15,br2); v.box(bx+8,by+1,G+3,bx+10,by+3,G+6,br2)
+  # volk op het plein
+  for x,y in ((44,44),(47,45),(72,40),(75,41),(84,52),(50,58),(53,57),(66,62),(90,44),(40,52),(96,58),(62,38),(78,60)):
+    k=('red','#1F5FAE','gold','green2','white','#7A2E3A')[(x+y)%6]
+    v.box(x,y,G,x+2,y+1,G+3,'dark'); v.box(x,y,G+3,x+2,y+1,G+6,k); v.box(x,y,G+6,x+2,y+1,G+8,'#E8B48A'); v.box(x,y,G+8,x+2,y+1,G+9,('#3B2A1E','#C9A15A','#1D2742')[x%3])
+  # lantaarns en fietsen aan de open kant
+  for x in (24,52,80,108):
+    v.box(x,69,G,x+1,70,G+12,'dark'); v.box(x-1,68,G+12,x+2,71,G+14,'dark'); v.box(x,69,G+12,x+1,70,G+13,'lit')
+  for x in range(34,48,3): v.box(x,66,G,x+1,70,G+1,'dark'); v.p(x,66,G+2,'dark'); v.p(x,69,G+2,'dark'); v.p(x,67,G+3,'steel2')
+  return v
+
+GROOT=dict(bib=bib,imec=imec,kasteel=kasteel,stadhuis=stadhuis,oudemarkt=oudemarkt)

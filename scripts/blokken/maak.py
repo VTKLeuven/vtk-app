@@ -62,7 +62,7 @@ def pad(v):
 
 ORDER=['bos','fonske','kot','alma3','cba','begijnhof','totem','molen','oudemarkt','mtm','station','park','tti','michiel','gerechtshof','pieter','hal',*campus.N,
   'imec','bib','kasteel','stadhuis']                                      # de kleine versie: wat iemand bouwde voor het grote bouwwerken werden, en de prestaties
-MODELS=maten.maak({**M,**campus.N,'bos':bos}); GROOT['gasthuis']=campus.gasthuis; ALL={n:pad(MODELS[n]()) for n in ORDER}
+MODELS=maten.maak({**M,**campus.N,'bos':bos}); ALL={n:pad(MODELS[n]()) for n in ORDER}
 
 def werf(v,q):
   """Het gebouw tot op `q` van zijn hoogte, met een steiger. De kraan is een eigen beeld."""
