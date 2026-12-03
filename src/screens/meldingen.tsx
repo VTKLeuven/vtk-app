@@ -64,6 +64,18 @@ const TOPICS: Record<AppNotificationTopic, { label: string; hint: string }> = {
     label: t('De ticketverkoop start', 'Ticket sales start'),
     hint: t('Wanneer de verkoop opengaat voor een evenement waar je een ster bij zette.', 'When sales open for an event you starred.'),
   },
+  'study.pause': {
+    label: t('Iemand vraagt pauze', 'Someone suggests a break'),
+    hint: t('Van een groepsgenoot die aan het blokken is.', 'From someone in your group who is studying.'),
+  },
+  'study.cheer': {
+    label: t('Iemand moedigt je aan', 'Someone cheers you on'),
+    hint: t('Terwijl je aan het blokken bent, één keer per dag per persoon.', 'While you are studying, once a day per person.'),
+  },
+  'study.nudge': {
+    label: t('Zou jij niet moeten studeren?', "Shouldn't you be studying?"),
+    hint: t('Van een groepsgenoot, hoogstens drie keer per dag en niet na 21 uur.', 'From someone in your group, at most three times a day and not after 9 pm.'),
+  },
 };
 
 export default function MeldingenScreen() {

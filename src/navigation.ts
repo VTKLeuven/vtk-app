@@ -71,6 +71,10 @@ export const TAB_ROUTES = {
   studies: [
     'studiegroep/[id]',
     'studiegroep/nieuw',
+    // Samen blokken: je eiland, je gebouwen en prestaties, en de winkel.
+    'leuven',
+    'verzameling',
+    'blok-winkel',
     'lokalen',
     'vak/[id]',
     'cudi-bestellingen',

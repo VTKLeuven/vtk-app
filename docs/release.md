@@ -185,6 +185,9 @@ zit, een SDK-sprong) vraagt een nieuwe build, een hogere `version` in `app.json`
 en een nieuwe review. Door de fingerprint komt een update die die nieuwe native
 kant nodig heeft, niet bij een oudere store-build aan; ze wacht op de nieuwe.
 
+**Het slot bij samen blokken** vraagt een entitlement van Apple en een verklaring
+bij Google. Wat je daarvoor doet, staat in `docs/blokken-slot.md`.
+
 **Push op Android** heeft nog Firebase nodig (FCM): een Firebase-project,
 `google-services.json` in de app (`android.googleServicesFile`) en de
 FCM V1-sleutel bij EAS. Er wordt vandaag nog niets verstuurd (zie

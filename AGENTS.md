@@ -93,13 +93,18 @@ webview, svg, crypto, haptics, netwerk, keep-awake). Iets anders erbij betekent
 dat niemand de app nog op een iPhone kan bekijken. Push is de bestaande
 uitzondering: die werkt in Expo Go niet.
 
-**De enige eigen native module is `modules/vtk-wallet`** (november 2026): het
+**Er zijn twee eigen native modules.** `modules/vtk-wallet` (november 2026): het
 venster van Apple Wallet in de app, zodat er na "Voeg toe" geen witte
 browserpagina achterblijft. Ze is optioneel geladen (`requireOptionalNativeModule`
 in `src/wallet.ts`): in Expo Go en in een oudere build bestaat ze niet, en dan
 opent de pas zoals voordien in de browser. Zo blijft de app in Expo Go werken en
 valt een EAS Update naar een oudere build niet om. Een nieuwe native module hoort
 diezelfde vorm te hebben, met een terugval die werkt zonder.
+`modules/vtk-focus` (december 2026) heeft die vorm ook: het slot op de andere apps
+bij samen blokken en de widget met de teller, met de iOS-extensies in `targets/`
+(`@bacons/apple-targets`, enkel bij de build). Op iOS zit het slot achter
+`VTK_FAMILY_CONTROLS=1`, want het vraagt een entitlement van Apple. Lees
+`docs/blokken-slot.md` voor je eraan komt.
 
 ## Regels
 
@@ -148,7 +153,11 @@ diezelfde vorm te hebben, met een terugval die werkt zonder.
    - **Elke kop is geel** (sinds eind november 2026): `PageHead` en `YellowHead`
      zijn allebei een geel vlak met een afgeronde onderkant, de titel in navy,
      een navy terugknop met een geel pijltje, en tabbladen als pillen (navy met
-     geel voor wat open staat, een navy waas voor de rest). **Op een scherm met
+     geel voor wat open staat, een navy waas voor de rest). **Op een tabscherm
+     (Kalender, Studies, Tickets) lopen die tabbladen in elkaar over**: één balk
+     met het open tabblad als pil erin (december 2026); losse pillen zijn er
+     enkel nog op een doorklikscherm. De kop moet op elk tabblad gelijk zijn;
+     heeft niet elk tabblad een ronde knop, zet dan `keepRight`. **Op een scherm met
      een terugknop staat de titel naast die knop**, niet eronder (eind november
      2026, zoals Beheer). **Een tabscherm heeft geen zichtbare titel** (voorstel
      A, eind november 2026): de tabbalk zegt al waar je bent, dus de pillen en de
@@ -357,7 +366,8 @@ diezelfde vorm te hebben, met een terugval die werkt zonder.
   `src/components/planning/FriendSheets.tsx`, `src/screens/vrienden.tsx` -
   vrienden in de planning (december 2026). Je toont een QR-code (`vtkvr1.`,
   vijf minuten geldig) of scant die van een ander, en dan zien jullie elkaars
-  lessen. De knop staat in de lege hoek linksboven in het raster van de week: kies
+  lessen. Voor een groepschat is er een link (`vtk.be/vriend/<code>`, veertien dagen
+  geldig); wie hem opent, bevestigt nog één keer. De knop staat in de lege hoek linksboven in het raster van de week: kies
   wie, en of hun rooster bij het jouwe komt of in de plaats ervan. Die keuze wordt
   bewust niet bewaard. Een les van een vriend kan je één keer of elke week in je
   eigen planning zetten (`friendLessons`); ze staat dan ook bij je lessen op Home,
@@ -384,6 +394,19 @@ diezelfde vorm te hebben, met een terugval die werkt zonder.
   Twee lokale meldingen (`src/libraryReminders.ts`, standaard uit, onder
   Meldingen): om 18:00 reserveren en 25 minuten na je gewone uur inchecken. Je
   zaal per bib (`LIBRARY_ZONES` in `src/library.ts`) bepaalt waar KURT opent.
+- `src/blokken/`, `src/components/studies/Blok*.tsx`, `src/screens/leuven.tsx`,
+  `verzameling.tsx`, `blok-winkel.tsx` - de pixelstad (december 2026): je bouwt
+  een gebouw uit Leuven door te studeren (timer, stopwatch of pomodoro) en verdient
+  bakstenen voor avatars en thema's. De regels en prijzen staan op de site
+  (`lib/app-api/studyRewards.ts`); wat bestaat, staat in het contract. **De
+  tekeningen worden gemaakt, niet getekend**: `python3 scripts/blokken/maak.py`
+  schrijft `src/blokken/sprites.json` en `assets/blokken/`. De muntjes zijn geen
+  bonnetjes van VTK en zijn niet te koop; houd namen en teksten nuchter.
+  Berichten tussen groepsgenoten hebben grenzen op de server (`studyNudges.ts`).
+- `src/focus.ts`, `src/components/studies/FocusSheet.tsx` - de andere apps op slot
+  zolang de teller van samen blokken loopt, en de widget. Het slot gaat altijd
+  vanzelf open op `session.closesAt`, en stoppen haalt het eraf ook zonder netwerk;
+  houd dat zo. Zie `docs/blokken-slot.md`.
 - `src/api/useResource.ts` - het patroon van elk scherm dat gegevens ophaalt:
   cache tonen, ophalen, en het zeggen wanneer die verversing niet lukte.
 - `src/format.ts` - datums, uren en geld, altijd in `Europe/Brussels`.

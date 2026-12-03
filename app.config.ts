@@ -17,8 +17,30 @@ import type { ConfigContext, ExpoConfig } from 'expo/config';
  * build`) en als EAS-omgevingsvariabele in de omgeving `production` (voor `eas
  * update --environment production`). Beide moeten kloppen, anders krijgt een
  * update een andere runtime dan de build en komt ze nergens aan.
+ *
+ * **`VTK_FAMILY_CONTROLS=1`** zet op iOS het slot op de andere apps in de build
+ * (samen blokken). Dat vraagt een entitlement dat Apple eerst goedkeurt; zonder
+ * goedkeuring faalt het ondertekenen. De widget staat er los van en zit er altijd
+ * in. Zet je de vlag, zet ze dan op dezelfde plekken als `APP_VARIANT`. Zie
+ * `docs/blokken-slot.md`.
  */
+const familyControls = process.env.VTK_FAMILY_CONTROLS === '1';
+
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...(config as ExpoConfig),
+  ios: {
+    ...config.ios,
+    // De teller van samen blokken op het vergrendelscherm.
+    infoPlist: { ...config.ios?.infoPlist, NSSupportsLiveActivities: true },
+    entitlements: {
+      ...config.ios?.entitlements,
+      'com.apple.security.application-groups': ['group.be.vtk.app'],
+      ...(familyControls ? { 'com.apple.developer.family-controls': true } : {}),
+    },
+  },
+  plugins: [
+    ...(config.plugins ?? []),
+    ['@bacons/apple-targets', { match: familyControls ? '*' : 'StudyWidget' }],
+  ],
   runtimeVersion: process.env.APP_VARIANT === 'production' ? { policy: 'fingerprint' } : 'exposdk:58.0.0',
 });

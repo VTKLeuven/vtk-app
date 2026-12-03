@@ -1088,3 +1088,43 @@ Na een canvas met vier opties voor elk scherm:
   die maakt Burgieclan.
 - **Tickets**: een type met een ledenprijs toont een regel per prijs (`prices`), en
   in de voorverkoop staan je naam en adres vast.
+
+## December 2026: de andere apps op slot bij samen blokken
+
+- **Het slot en de widget** (`modules/vtk-focus`, `targets/`): alles op slot
+  behalve wat je toelaat zolang de teller loopt, en de teller op je startscherm.
+  Hoe het werkt en wat Apple en Google vragen, staat in `docs/blokken-slot.md`.
+- **Wacht op**: de site met migratie `20261203100000_study_session_locked`, een
+  nieuwe build in beide stores. Daarna pas `STUDY_LOCK_REQUIRED_FROM`. Apple keurde
+  Family Controls goed op 3 december 2026; de vlag staat aan in `production`.
+- **Nog niet getest op een toestel.** De Kotlin is gecompileerd; de Swift kon
+  zonder Xcode enkel deels nagekeken worden.
+
+## December 2026: kleine punten naast Blokken
+
+- **Tabbladen in één balk** op Kalender, Studies en Tickets (`YellowHead`), in
+  plaats van losse pillen.
+- **Lessenrooster koppelen**: de stappen zijn die van Burgieclan, via KU Loket ›
+  Agenda › Agenda Sync, en niet meer via de website van TimeEdit.
+- **Eerste start**: het scherm kleurt meteen mee met het thema dat je aantikt
+  (`THEME_COLORS`). De app zelf herstart nog altijd pas bij Verder.
+
+## December 2026: Blokken als pixelstad, en de vriendenlink
+
+- **Bouwen**: negentien gebouwen van Leuven en Arenberg, met timer, stopwatch of
+  pomodoro. Stop je vroeger, dan blijft de werf staan; na de timer telt je tijd door.
+- **Muntjes** (een baksteen): enkel met je apps op slot, niet na 8 uur per dag en
+  niet tussen 1 en 6 uur. Voor avatars, thema's en een vrije dag.
+- **Schermen**: `leuven` (dag, week, maand, jaar), `verzameling` (gebouwen met een
+  weetje, prestaties), `blok-winkel`. Dagdoel en weekdoel in een blad.
+- **In de groep**: avatar in plaats van foto, wie wat bouwt, pauze vragen,
+  aanmoedigen en porren. Drie meldingen, elk uit te zetten onder Meldingen.
+- **Verder**: taken per sessie, je vakken uit de planning, dag en nacht, de teller
+  op je vergrendelscherm.
+- **Vriendenlink**: een link voor in een groepschat, veertien dagen geldig.
+- **Niet goedgekeurd, dus niet gebouwd**: samen een gebouw, aftellen naar examens,
+  deelbare weekkaart, achtergrondgeluid, blok-edities.
+- **Wacht op**: de site met migratie `20261203110000_study_city`. Een oudere site
+  stuurt geen `coins` en geen `build`; dan toont de app enkel de gewone teller.
+- **Nog niet getest op een toestel.** Kotlin compileert; Swift is getypecheckt tegen
+  de Catalyst-SDK, zonder Xcode.

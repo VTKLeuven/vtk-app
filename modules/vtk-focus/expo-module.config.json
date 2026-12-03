@@ -1,0 +1,9 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": {
+    "modules": ["VtkFocusModule"]
+  },
+  "android": {
+    "modules": ["be.vtk.focus.VtkFocusModule"]
+  }
+}

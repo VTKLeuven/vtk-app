@@ -1,33 +1,48 @@
 import { useFocusEffect, useScrollToTop } from 'expo-router';
 
-import { Check, ChevronDown, ChevronRight, Pause, Pencil, Play, Plus, Settings2, Square, Trash2, Users } from 'lucide-react-native';
+import { Check, ChevronDown, ChevronRight, Coffee, MessageCircle, Settings2, Users } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View, type ScrollViewInstance } from 'react-native';
-import { Image } from 'expo-image';
+import { Alert, AppState, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
 
-import type { AppStudyGroup, AppStudyMemberState, AppStudyOverview, AppStudyPeriod } from '../../api/contract';
 import {
+  STUDY_POMODOROS,
+  type AppPlanning,
+  type AppStudyGroup,
+  type AppStudyMemberState,
+  type AppStudyOverview,
+  type AppStudyPeriod,
+  type AppStudyStopResult,
+  type AppStudyTask,
+} from '../../api/contract';
+import {
+  fetchPlanning,
   fetchStudyOverview,
   rejoinPraesidiumGroup,
   setStudySubjects,
+  setStudyTasks,
   startStudySession,
   stopStudySession,
   updateStudySession,
 } from '../../api/endpoints';
 import { messageFor, useResource } from '../../api/useResource';
+import { buildingName } from '../../blokken/buildings';
+import { focusWindows, windowsFrom } from '../../blokken/clock';
 import { YellowHead, YellowHeadButton } from '../../components/YellowHead';
 import { Sheet } from '../../components/planning/PlanningSheets';
-import {
-  Skyline,
-  buildingFor,
-  relativeBuildings,
-  type Building,
-} from '../../components/Skyline';
 import { Button, Card, ErrorState, Loading, StaleNotice } from '../../components/ui';
-import { formatClock, formatSpan } from '../../format';
+import { lockApps, lockReport, ownsLock, syncFocus, unlockApps } from '../../focus';
+import { formatSpan } from '../../format';
 import { useApp } from '../../state/app';
 import { useTabRouter } from '../../navigation';
 import { COLORS, FONTS, HEAD, RADIUS, SPACING, TYPE } from '../../theme/tokens';
+import { CARD_SHADOW } from '../HomeSection';
+import { Coins, MemberAvatar, ProgressBar } from './blokArt';
+import { askForBreak, NudgeSheet } from './BlokBerichten';
+import { BlokBezig } from './BlokBezig';
+import { BlokDoelen } from './BlokDoelen';
+import { BlokKlaar } from './BlokKlaar';
+import { lockRequired } from './BlokSlot';
+import { BlokStart, type StartInput } from './BlokStart';
 import type { StudiesTabs } from './tabs';
 import { IS_EN, t } from '../../i18n';
 import { TabBarSpacer } from '../TabBar';
@@ -35,10 +50,10 @@ import { TabBarSpacer } from '../TabBar';
 /**
  * Samen blokken.
  *
- * **De groep staat vooraan, niet je eigen cijfer.** Dat is de hele keuze achter
- * dit scherm. Een ranglijst motiveert de eerste drie; een lege plaats naast je
- * vrienden motiveert iedereen, en het is meteen het enige wat een app kan en een
- * website niet. Je eigen getallen staan er wel, maar onderaan.
+ * **Je bouwt een gebouw uit Leuven door te studeren** (december 2026, de pixelstad):
+ * `BlokStart` kiest wat, `BlokBezig` is de werf, `BlokKlaar` wat het opleverde. De
+ * groep staat er meteen onder en je eigen cijfers onderaan: een lege plaats naast
+ * je vrienden motiveert meer mensen dan een ranglijst.
  *
  * **De klok loopt hier lokaal en de waarheid staat op de server.** De app telt elke
  * seconde door vanaf wat ze kreeg, en meldt zich elke minuut opnieuw. Blijft dat
@@ -50,14 +65,16 @@ import { TabBarSpacer } from '../TabBar';
  * knop. Blijft de app langer dan drie uur dicht, dan sluit de server de sessie
  * drie uur na het laatste levensteken (`STUDY_AWAY_SECONDS` op de site), zodat
  * een vergeten teller geen nacht oplevert.
+ *
+ * **De andere apps kunnen op slot** zolang de teller loopt (december 2026,
+ * `src/focus.ts`), en de widget op het startscherm toont dezelfde teller. Vanaf
+ * `lockRequiredFrom` telt enkel tijd met slot in de ranglijsten.
  */
 
 /** Hoe vaak de app zich meldt terwijl er een sessie loopt. */
 const HEARTBEAT_MS = 60_000;
 /** Hoe vaak de zaal ververst wanneer er geen sessie loopt maar het scherm openstaat. */
 const ROOM_REFRESH_MS = 45_000;
-/** De hoogte van het skylinepaneel; bepaalt hoeveel verdiepingen er passen. */
-const SKYLINE_HEIGHT = 126;
 
 /**
  * Samen blokken, het eerste tabblad van Studies (`src/screens/tab-studies.tsx`).
@@ -74,7 +91,7 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
   const topRef = useRef<ScrollViewInstance>(null);
   useScrollToTop(topRef);
   const router = useTabRouter();
-  const { viewer } = useApp();
+  const { viewer, locale, bootstrap } = useApp();
 
   const resource = useResource(
     'studeren',
@@ -85,17 +102,21 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
   const [overview, setOverview] = useState<AppStudyOverview | null>(null);
   const [activeGroupId, setActiveGroupId] = useState<string | null>(null);
   const [pickingGroup, setPickingGroup] = useState(false);
+  const [sheet, setSheet] = useState<'goals' | 'nudge' | null>(null);
+  const [finished, setFinished] = useState<AppStudyStopResult | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
   // De klok telt lokaal door vanaf wat de server zei. `setTick` heeft geen waarde
   // die iemand leest; het enige doel is opnieuw tekenen, één keer per seconde.
   const [, setTick] = useState(0);
-  const anchor = useRef<{ seconds: number; at: number } | null>(null);
+  const anchor = useRef(0);
 
-  const applyOverview = useCallback((next: AppStudyOverview) => {
+  // `claim`: dit toestel zette net het slot voor deze sessie.
+  const applyOverview = useCallback((next: AppStudyOverview, claim = false) => {
+    syncFocus(next, claim);
     setOverview(next);
-    anchor.current = next.session ? { seconds: next.session.seconds, at: Date.now() } : null;
+    anchor.current = Date.now();
     setTick((value) => value + 1);
   }, []);
 
@@ -116,18 +137,19 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
     return () => clearInterval(timer);
   }, [session]);
 
-  const liveSeconds = (() => {
-    if (!session) return 0;
-    if (session.paused || !anchor.current) return session.seconds;
-    return session.seconds + Math.floor((Date.now() - anchor.current.at) / 1000);
-  })();
+  const elapsed = session && !session.paused && anchor.current ? Math.floor((Date.now() - anchor.current) / 1000) : 0;
+
+  // De vakken van je lessenrooster, zodat je ze hier niet opnieuw moet intikken. Wie
+  // er geen koppelde, krijgt een lege lijst.
+  const planning = useResource<AppPlanning>('planning', () => fetchPlanning(locale), locale, Boolean(viewer) && bootstrap?.abilities?.burgieclan !== false);
+  const planningSubjects = (planning.data?.subjects ?? []).map((item) => item.label.slice(0, 60));
 
   const call = useCallback(
-    async (action: () => Promise<AppStudyOverview>) => {
+    async (action: () => Promise<AppStudyOverview>, claim = false) => {
       setBusy(true);
       setProblem(null);
       try {
-        applyOverview(await action());
+        applyOverview(await action(), claim);
       } catch (error) {
         setProblem(messageFor(error instanceof Error ? error : null));
       } finally {
@@ -136,6 +158,83 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
     },
     [applyOverview],
   );
+
+  /** Eerst het slot, dan de sessie; lukt de sessie niet, dan gaat het slot er weer af. */
+  const start = (input: StartInput, withLock: boolean) =>
+    call(async () => {
+      const entry = input.pomodoro === undefined ? null : STUDY_POMODOROS[input.pomodoro];
+      const cycle = entry && { focusSeconds: entry.focus * 60, restSeconds: entry.rest * 60 };
+      const now = Date.now();
+      const locked = withLock && (await lockApps(null, cycle ? (until) => windowsFrom(now, cycle, now, until) : undefined));
+      try {
+        return await startStudySession({ ...input, locked });
+      } catch (error) {
+        if (locked) unlockApps();
+        throw error;
+      }
+    }, withLock);
+
+  /** De rondes van de lopende pomodoro, voor het slot. */
+  const windows = (until: number) =>
+    session ? focusWindows({ ...session, paused: false }, Date.now() - elapsed * 1000, until) : [];
+
+  /** De apps alsnog op slot, terwijl de teller al loopt. */
+  const lockNow = () =>
+    call(async () => {
+      const locked = await lockApps(session?.closesAt, windows);
+      if (!locked) throw new Error(t('Het slot kon niet aan.', 'The lock could not be turned on.'));
+      try {
+        return await updateStudySession({ action: 'heartbeat', locked: true });
+      } catch (error) {
+        unlockApps();
+        throw error;
+      }
+    }, true);
+
+  const pauseOrResume = () =>
+    call(async () => {
+      if (!session?.paused) return updateStudySession({ action: 'pause', ...lockReport(session) });
+      if (!session.locked || !ownsLock(session)) return updateStudySession({ action: 'resume' });
+      const locked = await lockApps(null, windows);
+      try {
+        return await updateStudySession({ action: 'resume', locked });
+      } catch (error) {
+        if (locked) unlockApps();
+        throw error;
+      }
+      // Enkel wie het slot had, houdt het; een tweede toestel neemt het niet over.
+    }, Boolean(session?.paused && session.locked && ownsLock(session)));
+
+  const skipBreak = () => call(() => updateStudySession({ action: 'skipBreak', ...lockReport(session) }));
+
+  /** Het slot gaat er meteen af, ook zonder netwerk: niemand blijft opgesloten. */
+  const stop = () =>
+    call(async () => {
+      const report = lockReport(session);
+      if (ownsLock(session)) unlockApps();
+      if (report.locked === false) await updateStudySession({ action: 'heartbeat', ...report });
+      const result = await stopStudySession();
+      if (result.build) setFinished(result);
+      else if (session?.build) {
+        Alert.alert(
+          t('Te kort voor een gebouw', 'Too short for a building'),
+          t('Onder de vijf minuten blijft er niets staan. Je tijd telt wel.', 'Under five minutes nothing stays standing. Your time still counts.'),
+        );
+      }
+      return result.overview;
+    });
+
+  /** Afvinken staat er meteen; lukt het bewaren niet, dan zet de server het terug. */
+  const saveTasks = (buildId: string, tasks: AppStudyTask[]) => {
+    setOverview((current) =>
+      current?.session?.build?.id === buildId
+        ? { ...current, session: { ...current.session, build: { ...current.session.build, tasks } } }
+        : current,
+    );
+    void setStudyTasks(buildId, tasks).catch((error: unknown) =>
+      setProblem(messageFor(error instanceof Error ? error : null)),
+    );
+  };
 
   /**
    * Het levensteken, en meteen de verversing van de zaal.
@@ -150,9 +249,9 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
     const timer = setInterval(() => {
       if (AppState.currentState !== 'active') return;
       if (session) {
-        void updateStudySession({ action: 'heartbeat' }).then(applyOverview).catch(() => {});
+        void updateStudySession({ action: 'heartbeat', ...lockReport(session) }).then((next) => applyOverview(next)).catch(() => {});
       } else {
-        void fetchStudyOverview().then(applyOverview).catch(() => {});
+        void fetchStudyOverview().then((next) => applyOverview(next)).catch(() => {});
       }
     }, period);
     return () => clearInterval(timer);
@@ -167,7 +266,7 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
     if (!session) return;
     const subscription = AppState.addEventListener('change', (state) => {
       if (state !== 'active') return;
-      void updateStudySession({ action: 'heartbeat' }).then(applyOverview).catch(() => {});
+      void updateStudySession({ action: 'heartbeat', ...lockReport(session) }).then((next) => applyOverview(next)).catch(() => {});
     });
     return () => subscription.remove();
   }, [session, applyOverview]);
@@ -220,8 +319,6 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
     );
   }
 
-  const yours = group?.members.find((member) => member.isYou) ?? null;
-
   return (
     <ScrollView ref={topRef}
       style={styles.root}
@@ -231,39 +328,65 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
       }
     >
       <View style={styles.overscroll} />
-      <YellowHead
-        title="Studies"
-        tabs={tabs}
-        right={
-          group ? (
-            <YellowHeadButton
-              label={t(`Instellingen van ${group.name}`, `Settings of ${group.name}`)}
-              onPress={() => router.push(`/studiegroep/${group.id}`)}
-            >
-              <Settings2 color={HEAD.onButton} size={19} />
-            </YellowHeadButton>
-          ) : undefined
-        }
-      />
+      {/* Boven de werf: die schuift onder de ronde hoeken van de kop door. */}
+      <View style={styles.headLayer}>
+        <YellowHead
+          title="Studies"
+          tabs={tabs}
+          right={
+            group ? (
+              <YellowHeadButton
+                label={t(`Instellingen van ${group.name}`, `Settings of ${group.name}`)}
+                onPress={() => router.push(`/studiegroep/${group.id}`)}
+              >
+                <Settings2 color={HEAD.onButton} size={19} />
+              </YellowHeadButton>
+            ) : undefined
+          }
+        />
+      </View>
 
-      <View style={styles.content}>
-        {/* Onder het geel en niet erin (eind november 2026): het is de stand van je
-            groep, geen deel van de kop. */}
-        <Text style={styles.lead}>{roomLine(group, overview)}</Text>
+      {session ? (
+        <BlokBezig
+          overview={overview}
+          session={session}
+          elapsed={elapsed}
+          busy={busy}
+          onLock={() => void lockNow()}
+          onPause={() => void pauseOrResume()}
+          onSkipBreak={() => void skipBreak()}
+          onStop={() => void stop()}
+          onTasks={saveTasks}
+        />
+      ) : null}
+
+      <View style={[styles.content, session && styles.contentRunning]}>
         {resource.stale ? <StaleNotice onRetry={() => void resource.refresh()} /> : null}
 
-        <SessionPanel
-          overview={overview}
-          group={group}
-          seconds={liveSeconds}
-          busy={busy}
-          onStart={(subject) => call(() => startStudySession({ subject }))}
-          onPause={() =>
-            call(() => updateStudySession({ action: session?.paused ? 'resume' : 'pause' }))
-          }
-          onStop={() => call(async () => (await stopStudySession()).overview)}
-          onSaveSubjects={(subjects) => call(() => setStudySubjects(subjects))}
-        />
+        {session ? null : (
+          <>
+            {overview.coins === undefined ? null : (
+              <View style={styles.links}>
+                <LinkPill label={t('Winkel', 'Shop')} onPress={() => router.push('/blok-winkel')}>
+                  <Coins amount={overview.coins} />
+                </LinkPill>
+                <LinkPill label={t('Mijn Leuven', 'My Leuven')} onPress={() => router.push('/leuven')}>
+                  <Text style={styles.linkText}>{t('Mijn Leuven', 'My Leuven')}</Text>
+                </LinkPill>
+                <LinkPill label={t('Verzameling', 'Collection')} onPress={() => router.push('/verzameling')}>
+                  <Text style={styles.linkText}>{t('Verzameling', 'Collection')}</Text>
+                </LinkPill>
+              </View>
+            )}
+            <BlokStart
+              overview={overview}
+              planningSubjects={planningSubjects}
+              busy={busy}
+              onStart={(input, withLock) => void start(input, withLock)}
+              onSaveSubjects={(subjects) => call(() => setStudySubjects(subjects))}
+            />
+          </>
+        )}
 
         {problem ? <Text style={styles.problem}>{problem}</Text> : null}
 
@@ -286,7 +409,14 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
                 <ChevronDown color={COLORS.strong} size={16} strokeWidth={2.4} />
               </View>
             </Pressable>
-            <Room group={group} onOpen={() => router.push(`/studiegroep/${group.id}`)} />
+            {/* De stand van je groep hoort bij de groep, niet in de kop. */}
+            <Text style={styles.lead}>{roomLine(group, overview)}</Text>
+            <Room
+              group={group}
+              studying={Boolean(session && !session.paused)}
+              onOpen={() => router.push(`/studiegroep/${group.id}`)}
+              onNudge={() => setSheet('nudge')}
+            />
           </View>
         ) : (
           <NoGroups
@@ -299,9 +429,14 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
         {group ? (
           <Leaderboard group={group} period={overview.period ?? null} scope={scope} onScope={setScope} />
         ) : null}
+        {group && lockRequired(overview) ? (
+          <Text style={styles.hint}>
+            {t('In de ranglijst telt enkel tijd met je andere apps op slot.', 'Only time with your other apps locked counts on the leaderboard.')}
+          </Text>
+        ) : null}
         {group?.posts?.length ? <PostBoard group={group} period={overview.period ?? null} scope={scope} /> : null}
 
-        <YourWeek overview={overview} yours={yours} />
+        <YourWeek overview={overview} onGoals={() => setSheet('goals')} />
       </View>
 
       <GroupSheet
@@ -326,13 +461,26 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
         }}
         onClose={() => setPickingGroup(false)}
       />
+      {sheet === 'goals' ? <BlokDoelen overview={overview} onChange={(next) => applyOverview(next)} onClose={() => setSheet(null)} /> : null}
+      {sheet === 'nudge' && group ? <NudgeSheet group={group} onClose={() => setSheet(null)} /> : null}
+      {finished ? (
+        <BlokKlaar
+          result={finished}
+          theme={overview.theme ?? 'gewoon'}
+          onTasks={saveTasks}
+          onCity={() => {
+            setFinished(null);
+            router.push('/leuven');
+          }}
+          onClose={() => setFinished(null)}
+        />
+      ) : null}
       <TabBarSpacer />
     </ScrollView>
   );
 }
 
-function roomLine(group: AppStudyGroup | null, overview: AppStudyOverview): string {
-  if (!group) return t('Maak een groep en deel de code met je vrienden', 'Create a group and share the code with your friends');
+function roomLine(group: AppStudyGroup, overview: AppStudyOverview): string {
   if (group.liveCount === 0) {
     return overview.session ? t('Je bent de eerste die zit', 'You are the first one studying') : t('Niemand studeert nu', 'Nobody is studying now');
   }
@@ -342,288 +490,35 @@ function roomLine(group: AppStudyGroup | null, overview: AppStudyOverview): stri
   );
 }
 
-// ── De sessie ───────────────────────────────────────────────────────────────
-
-function SessionPanel({
-  overview,
-  group,
-  seconds,
-  busy,
-  onStart,
-  onPause,
-  onStop,
-  onSaveSubjects,
-}: {
-  overview: AppStudyOverview;
-  group: AppStudyGroup | null;
-  seconds: number;
-  busy: boolean;
-  onStart: (subject?: string) => void;
-  onPause: () => void;
-  onStop: () => void;
-  onSaveSubjects: (subjects: string[]) => Promise<void>;
-}) {
-  const [subject, setSubject] = useState('');
-  const session = overview.session;
-
-  if (!session) {
-    return (
-      <View style={styles.panel}>
-        <Skyline buildings={idleSkyline(overview, group)} height={SKYLINE_HEIGHT} moon />
-        <View style={styles.panelBody}>
-          <Text style={styles.panelTitle}>{t('Kom erbij', 'Join in')}</Text>
-          <Text style={styles.panelHint}>
-            {t('Elke tien minuten komt er een verdieping bij. Leg je telefoon gerust weg: de teller loopt door tot je stopt.', 'Every ten minutes a floor is added. Feel free to put your phone away: the counter keeps running until you stop.')}
-          </Text>
-
-          <SubjectRow
-            value={subject}
-            onChange={setSubject}
-            suggestions={overview.subjects}
-            onSave={onSaveSubjects}
-          />
-
-          <Button
-            label={busy ? t('Bezig', 'Busy') : t('Beginnen', 'Start')}
-            variant="accent"
-            onPress={() => onStart(subject.trim() || undefined)}
-          />
-        </View>
-      </View>
-    );
-  }
-
+/** Een witte pil bovenaan: de winkel met je saldo, je eiland, je verzameling. */
+function LinkPill({ label, onPress, children }: { label: string; onPress: () => void; children: React.ReactNode }) {
   return (
-    <View style={styles.panel}>
-      <Skyline
-        buildings={[buildingFor('jij', seconds, !session.paused)]}
-        height={SKYLINE_HEIGHT}
-        moon
-      />
-      <View style={styles.panelBody}>
-        <Text style={styles.clock}>{formatClock(seconds)}</Text>
-        <Text style={styles.panelHint}>
-          {session.paused
-            ? t('Gepauzeerd. De bouw ligt stil.', 'Paused. Construction has stopped.')
-            : session.subject
-              ? t(`Bezig met ${session.subject}`, `Working on ${session.subject}`)
-              : t('Bezig', 'Busy')}
-        </Text>
-
-        <View style={styles.controls}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={session.paused ? t('Hervatten', 'Resume') : t('Pauzeren', 'Pause')}
-            disabled={busy}
-            onPress={onPause}
-            style={({ pressed }) => [styles.control, pressed && styles.controlPressed]}
-          >
-            {session.paused ? (
-              <Play color={COLORS.onDark} size={17} />
-            ) : (
-              <Pause color={COLORS.onDark} size={17} />
-            )}
-            <Text style={styles.controlLabel}>{session.paused ? t('Hervatten', 'Resume') : t('Pauze', 'Pause')}</Text>
-          </Pressable>
-
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t('Sessie stoppen', 'Stop session')}
-            disabled={busy}
-            onPress={onStop}
-            style={({ pressed }) => [
-              styles.control,
-              styles.controlStop,
-              pressed && styles.controlPressed,
-            ]}
-          >
-            <Square color={COLORS.onYellow} size={15} />
-            <Text style={[styles.controlLabel, styles.controlStopLabel]}>{t('Stoppen', 'Stop')}</Text>
-          </Pressable>
-        </View>
-      </View>
-    </View>
-  );
-}
-
-/**
- * De skyline zonder lopende sessie: wat je groep vandaag deed, of anders je eigen
- * week. Een leeg stuk grond zou zeggen dat er niets is, terwijl je vanochtend
- * misschien vier uur zat.
- *
- * Hier telt de **onderlinge** verhouding en niet de absolute tijd: de langste zit
- * staat op volle hoogte en de rest daaronder. In de sessie zelf is dat net
- * omgekeerd, want daar is tien minuten per verdieping juist de beloning.
- */
-function idleSkyline(overview: AppStudyOverview, group: AppStudyGroup | null): Building[] {
-  if (group && group.members.length > 1) {
-    return relativeBuildings(
-      group.members.slice(0, 8).map((member) => ({
-        key: member.userId,
-        seconds: member.todaySeconds,
-        active: member.studying,
-      })),
-      SKYLINE_HEIGHT,
-    );
-  }
-  return relativeBuildings(
-    overview.week.map((day) => ({ key: day.date, seconds: day.seconds })),
-    SKYLINE_HEIGHT,
-  );
-}
-
-function SubjectRow({
-  value,
-  onChange,
-  suggestions,
-  onSave,
-}: {
-  value: string;
-  onChange: (value: string) => void;
-  suggestions: string[];
-  onSave: (subjects: string[]) => Promise<void>;
-}) {
-  const [managing, setManaging] = useState(false);
-
-  return (
-    <View style={styles.subject}>
-      <TextInput
-        value={value}
-        onChangeText={onChange}
-        placeholder={t('Waaraan werk je? (mag leeg blijven)', 'What are you working on? (optional)')}
-        placeholderTextColor={COLORS.onDarkMuted}
-        style={styles.subjectInput}
-        maxLength={60}
-        returnKeyType="done"
-      />
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipRow}>
-        {suggestions.map((item) => (
-          <Pressable
-            key={item}
-            accessibilityRole="button"
-            accessibilityLabel={item}
-            onPress={() => onChange(item)}
-            style={[styles.chip, value === item && styles.chipOn]}
-          >
-            <Text style={[styles.chipText, value === item && styles.chipTextOn]}>{item}</Text>
-          </Pressable>
-        ))}
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t('Vakken beheren', 'Manage courses')}
-          onPress={() => setManaging(true)}
-          style={[styles.chip, styles.chipManage]}
-        >
-          {suggestions.length > 0 ? <Pencil color={COLORS.onDarkMuted} size={13} /> : <Plus color={COLORS.onDarkMuted} size={14} />}
-          <Text style={styles.chipText}>{suggestions.length > 0 ? t('Beheren', 'Manage') : t('Vakken toevoegen', 'Add courses')}</Text>
-        </Pressable>
-      </ScrollView>
-      {/* Pas getekend wanneer het open gaat, zodat het telkens begint van de lijst zoals ze nu is. */}
-      {managing ? (
-        <SubjectsSheet
-          subjects={suggestions}
-          onClose={() => setManaging(false)}
-          onSave={async (next) => {
-            await onSave(next);
-            setManaging(false);
-          }}
-        />
-      ) : null}
-    </View>
-  );
-}
-
-/**
- * De vakken onder "Waaraan werk je?" beheren: hernoemen, weggooien, toevoegen.
- * Het blad werkt op een kopie en bewaart de hele lijst in één keer; sluiten
- * zonder bewaren laat alles zoals het was. Een oude sessie houdt haar vak.
- */
-function SubjectsSheet({
-  subjects,
-  onClose,
-  onSave,
-}: {
-  subjects: string[];
-  onClose: () => void;
-  onSave: (subjects: string[]) => Promise<void>;
-}) {
-  const [draft, setDraft] = useState<string[]>(subjects);
-  const [added, setAdded] = useState('');
-  const [saving, setSaving] = useState(false);
-
-  const add = () => {
-    const name = added.trim();
-    if (!name) return;
-    if (!draft.some((item) => item.trim().toLowerCase() === name.toLowerCase())) setDraft([...draft, name]);
-    setAdded('');
-  };
-
-  const save = async () => {
-    setSaving(true);
-    try {
-      const pending = added.trim();
-      const all = pending && !draft.some((item) => item.trim().toLowerCase() === pending.toLowerCase()) ? [...draft, pending] : draft;
-      await onSave(all.map((item) => item.trim()).filter(Boolean));
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  return (
-    <Sheet visible title={t('Waaraan werk je?', 'What are you working on?')} onClose={onClose}>
-      <Text style={styles.sheetHint}>
-        {t('De vakken die je onder het tekstveld ziet. Tik op een naam om ze aan te passen.', 'The courses you see below the text field. Tap a name to edit them.')}
-      </Text>
-      {draft.map((item, index) => (
-        <View key={index} style={styles.sheetRow}>
-          <TextInput
-            value={item}
-            onChangeText={(text) => setDraft(draft.map((other, at) => (at === index ? text : other)))}
-            style={styles.sheetInput}
-            maxLength={60}
-            accessibilityLabel={`Vak ${index + 1}`}
-          />
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t(`${item || 'Vak'} verwijderen`, `Remove ${item || 'course'}`)}
-            hitSlop={8}
-            onPress={() => setDraft(draft.filter((_, at) => at !== index))}
-            style={styles.sheetDelete}
-          >
-            <Trash2 color={COLORS.dangerInk} size={18} />
-          </Pressable>
-        </View>
-      ))}
-      <View style={styles.sheetRow}>
-        <TextInput
-          value={added}
-          onChangeText={setAdded}
-          placeholder={t('Nieuw vak', 'New course')}
-          placeholderTextColor={COLORS.muted}
-          style={styles.sheetInput}
-          maxLength={60}
-          returnKeyType="done"
-          onSubmitEditing={add}
-        />
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t('Vak toevoegen', 'Add course')}
-          hitSlop={8}
-          disabled={!added.trim()}
-          onPress={add}
-          style={[styles.sheetDelete, !added.trim() && styles.disabled]}
-        >
-          <Plus color={COLORS.ink} size={20} />
-        </Pressable>
-      </View>
-      <Button label={t('Bewaren', 'Save')} onPress={() => void save()} busy={saving} />
-    </Sheet>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={({ pressed }) => [styles.link, pressed && styles.rowPressed]}
+    >
+      {children}
+    </Pressable>
   );
 }
 
 // ── De zaal ─────────────────────────────────────────────────────────────────
 
-function Room({ group, onOpen }: { group: AppStudyGroup; onOpen: () => void }) {
+function Room({
+  group,
+  studying,
+  onOpen,
+  onNudge,
+}: {
+  group: AppStudyGroup;
+  /** Enkel wie zelf bezig is, kan een pauze vragen. */
+  studying: boolean;
+  onOpen: () => void;
+  onNudge: () => void;
+}) {
+  const [asking, setAsking] = useState(false);
   const present = group.members.filter((member) => member.studying || member.paused);
 
   return (
@@ -641,6 +536,23 @@ function Room({ group, onOpen }: { group: AppStudyGroup; onOpen: () => void }) {
         present.map((member) => <Seat key={member.userId} member={member} />)
       )}
 
+      {group.memberCount > 1 ? (
+        <View style={styles.roomButtons}>
+          {studying ? (
+            <RoomButton
+              icon={Coffee}
+              label={t('Vraag pauze', 'Suggest a break')}
+              disabled={asking}
+              onPress={() => {
+                setAsking(true);
+                void askForBreak(group).finally(() => setAsking(false));
+              }}
+            />
+          ) : null}
+          <RoomButton icon={MessageCircle} label={t('Stuur een bericht', 'Send a message')} onPress={onNudge} />
+        </View>
+      ) : null}
+
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={t(`De groep ${group.name} openen`, `Open the group ${group.name}`)}
@@ -657,16 +569,44 @@ function Room({ group, onOpen }: { group: AppStudyGroup; onOpen: () => void }) {
   );
 }
 
+function RoomButton({
+  icon: Icon,
+  label,
+  disabled = false,
+  onPress,
+}: {
+  icon: typeof Coffee;
+  label: string;
+  disabled?: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => [styles.roomButton, (pressed || disabled) && styles.rowPressed]}
+    >
+      <Icon color={COLORS.strong} size={16} />
+      <Text style={styles.roomButtonText} numberOfLines={1}>
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
 function Seat({ member }: { member: AppStudyMemberState }) {
   return (
     <View style={styles.seat}>
-      <Avatar member={member} live={member.studying} />
+      <MemberAvatar member={member} />
       <View style={styles.seatText}>
         <Text style={styles.seatName} numberOfLines={1}>
           {member.isYou ? t('Jij', 'You') : member.name}
         </Text>
         <Text style={styles.seatSub} numberOfLines={1}>
-          {member.paused ? t('Even gepauzeerd', 'Paused for a moment') : (member.subject ?? t('Aan het studeren', 'Studying'))}
+          {member.locked && !member.paused ? t('Op slot · ', 'Locked · ') : ''}
+          {member.paused ? t('Pauze', 'On a break') : seatLine(member)}
         </Text>
       </View>
       <Text style={[styles.seatTime, member.paused && styles.seatTimeDim]}>
@@ -676,29 +616,11 @@ function Seat({ member }: { member: AppStudyMemberState }) {
   );
 }
 
-function Avatar({ member, live }: { member: AppStudyMemberState; live: boolean }) {
-  if (member.avatarUrl) {
-    return (
-      <Image cachePolicy="memory-disk"
-        source={{ uri: member.avatarUrl }}
-        style={[styles.avatar, live && styles.avatarLive]}
-        contentFit="cover"
-      />
-    );
-  }
-  return (
-    <View style={[styles.avatar, styles.avatarEmpty, live && styles.avatarLive]}>
-      <Text style={styles.initials}>{initialsOf(member.name)}</Text>
-    </View>
-  );
-}
-
-function initialsOf(name: string): string {
-  return name
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() ?? '')
-    .join('');
+/** "Bouwt CBA, aan Analyse": wat iemand bouwt, en waaraan als dat niet verborgen is. */
+function seatLine(member: AppStudyMemberState): string {
+  if (!member.building) return member.subject ?? t('Aan het studeren', 'Studying');
+  const name = buildingName(member.building);
+  return member.subject ? t(`Bouwt ${name}, aan ${member.subject}`, `Builds ${name}, on ${member.subject}`) : t(`Bouwt ${name}`, `Builds ${name}`);
 }
 
 // ── Het groepsdoel ──────────────────────────────────────────────────────────
@@ -711,11 +633,9 @@ function GroupGoal({ group }: { group: AppStudyGroup }) {
     <Card>
       <Text style={styles.label}>{t('Samen deze week', 'Together this week')}</Text>
       <Text style={styles.goalLine}>
-        {formatSpan(group.weekSeconds)} van de {formatSpan(goal)}
+        {t(`${formatSpan(group.weekSeconds)} van de ${formatSpan(goal)}`, `${formatSpan(group.weekSeconds)} of ${formatSpan(goal)}`)}
       </Text>
-      <View style={styles.track}>
-        <View style={[styles.trackFill, { width: `${Math.round(share * 100)}%` }]} />
-      </View>
+      <ProgressBar share={share} />
       <Text style={styles.hint}>
         {share >= 1
           ? t('Gehaald. Iedereen heeft eraan meegedaan.', 'Reached. Everyone contributed.')
@@ -849,7 +769,7 @@ function Leaderboard({
       {(open ? ranked : []).map((member, index) => (
         <View key={member.userId} style={styles.rank}>
           <Text style={styles.pos} numberOfLines={1}>{index + 1}</Text>
-          <Avatar member={member} live={member.studying} />
+          <MemberAvatar member={member} />
           <View style={styles.rankText}>
             <Text style={styles.rankName} numberOfLines={1}>
               {member.isYou ? t('Jij', 'You') : member.name}
@@ -951,13 +871,7 @@ function PostBoard({
 
 // ── Jouw week ───────────────────────────────────────────────────────────────
 
-function YourWeek({
-  overview,
-  yours,
-}: {
-  overview: AppStudyOverview;
-  yours: AppStudyMemberState | null;
-}) {
+function YourWeek({ overview, onGoals }: { overview: AppStudyOverview; onGoals: () => void }) {
   const best = Math.max(1, ...overview.week.map((day) => day.seconds));
   const days = IS_EN ? ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] : ['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo'];
 
@@ -987,22 +901,45 @@ function YourWeek({
               />
             </View>
             <Text style={styles.weekLabel}>
-              {days[(new Date(day.date).getUTCDay() + 6) % 7] ?? days[index]}
+              {overview.freeDays?.includes(day.date)
+                ? t('vrij', 'off')
+                : (days[(new Date(day.date).getUTCDay() + 6) % 7] ?? days[index])}
             </Text>
           </View>
         ))}
       </View>
 
-      <Text style={styles.hint}>
-        {t(
-          `Je dagdoel staat op ${formatSpan(overview.dailyGoalMinutes * 60)}.`,
-          `Your daily goal is ${formatSpan(overview.dailyGoalMinutes * 60)}.`,
-        )}
-        {yours && yours.todaySeconds >= overview.dailyGoalMinutes * 60
-          ? t(' Vandaag gehaald.', ' Reached today.')
-          : ''}
-      </Text>
+      <View style={styles.goals}>
+        <Goal label={t('Vandaag', 'Today')} seconds={overview.todaySeconds} minutes={overview.dailyGoalMinutes} />
+        {overview.weeklyGoalMinutes ? (
+          <Goal label={t('Deze week', 'This week')} seconds={overview.weekSeconds} minutes={overview.weeklyGoalMinutes} />
+        ) : null}
+      </View>
+      <Pressable
+        accessibilityRole="button"
+        onPress={onGoals}
+        style={({ pressed }) => [styles.groupLink, pressed && styles.rowPressed]}
+      >
+        <Text style={styles.groupLinkText}>{t('Doelen en vrije dagen', 'Goals and days off')}</Text>
+        <ChevronRight color={COLORS.muted} size={17} />
+      </Pressable>
     </Card>
+  );
+}
+
+function Goal({ label, seconds, minutes }: { label: string; seconds: number; minutes: number }) {
+  return (
+    <View style={styles.goal}>
+      <View style={styles.goalHead}>
+        <Text style={styles.goalLabel}>{label}</Text>
+        <Text style={styles.goalValue}>
+          {seconds >= minutes * 60
+            ? t('Gehaald', 'Reached')
+            : t(`${formatSpan(seconds)} van ${formatSpan(minutes * 60)}`, `${formatSpan(seconds)} of ${formatSpan(minutes * 60)}`)}
+        </Text>
+      </View>
+      <ProgressBar share={seconds / (minutes * 60)} />
+    </View>
   );
 }
 
@@ -1108,7 +1045,34 @@ const styles = StyleSheet.create({
     height: 1000,
     backgroundColor: COLORS.head,
   },
-  lead: { fontFamily: FONTS.bold, fontSize: 17, color: COLORS.strong, paddingHorizontal: SPACING.xs, marginBottom: -SPACING.xs },
+  contentRunning: { paddingTop: SPACING.sm },
+  headLayer: { zIndex: 1 },
+  links: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },
+  link: {
+    flexGrow: 1,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: SPACING.md,
+    borderRadius: RADIUS.pill,
+    backgroundColor: COLORS.raised,
+    ...CARD_SHADOW,
+  },
+  linkText: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.strong },
+  lead: { ...TYPE.small, fontSize: 14, color: COLORS.body, paddingHorizontal: SPACING.xs, marginTop: -SPACING.sm },
+  roomButtons: { flexDirection: 'row', gap: SPACING.sm, marginTop: SPACING.sm },
+  roomButton: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    minHeight: 42,
+    paddingHorizontal: SPACING.sm,
+    borderRadius: RADIUS.pill,
+    backgroundColor: COLORS.wash,
+  },
+  roomButtonText: { flexShrink: 1, fontFamily: FONTS.semibold, fontSize: 13.5, color: COLORS.strong },
   section: { gap: SPACING.md },
   sectionTitle: { flexShrink: 1, fontFamily: FONTS.bold, fontSize: 22, letterSpacing: -0.5, color: COLORS.strong },
   groupTitle: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, alignSelf: 'flex-start', paddingHorizontal: SPACING.xs },
@@ -1127,13 +1091,6 @@ const styles = StyleSheet.create({
   sheetName: { fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.ink },
   sheetSub: { ...TYPE.small, color: COLORS.muted },
 
-  panel: {
-    backgroundColor: COLORS.band,
-    borderRadius: 26,
-    overflow: 'hidden',
-  },
-  panelBody: { padding: SPACING.lg + 2, gap: SPACING.md },
-  panelTitle: { fontFamily: FONTS.bold, fontSize: 22, letterSpacing: -0.6, color: COLORS.onDark },
   cardHead: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
   cardIcon: {
     width: 44,
@@ -1144,74 +1101,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   cardHeadTitle: { fontFamily: FONTS.bold, fontSize: 18, letterSpacing: -0.4, color: COLORS.ink },
-  panelHint: { ...TYPE.small, color: COLORS.onDarkMuted },
-  clock: {
-    ...TYPE.pageTitle,
-    fontSize: 40,
-    lineHeight: 46,
-    color: COLORS.onDark,
-    fontVariant: ['tabular-nums'],
-  },
-
-  controls: { flexDirection: 'row', gap: SPACING.sm, marginTop: SPACING.sm },
-  control: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: SPACING.sm,
-    paddingVertical: 13,
-    borderRadius: RADIUS.pill,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.22)',
-  },
-  controlPressed: { opacity: 0.75 },
-  controlLabel: { ...TYPE.body, fontFamily: TYPE.cardTitle.fontFamily, color: COLORS.onDark },
-  controlStop: { backgroundColor: COLORS.yellow, borderColor: COLORS.yellow },
-  controlStopLabel: { color: COLORS.onYellow },
-
-  subject: { gap: SPACING.sm },
-  subjectInput: {
-    ...TYPE.body,
-    color: COLORS.onDark,
-    backgroundColor: 'rgba(255,255,255,0.06)',
-    borderWidth: 1,
-    borderColor: COLORS.onDarkControlBorder,
-    borderRadius: 14,
-    paddingHorizontal: SPACING.md,
-    minHeight: 48,
-  },
-
-  chipRow: { flexGrow: 0 },
-  chip: {
-    paddingHorizontal: SPACING.md,
-    paddingVertical: 7,
-    borderRadius: RADIUS.pill,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.18)',
-    marginRight: SPACING.sm,
-  },
-  chipOn: { backgroundColor: COLORS.yellow, borderColor: COLORS.yellow },
-  chipManage: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  sheetHint: { ...TYPE.small, color: COLORS.muted },
-  sheetRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
-  sheetInput: {
-    ...TYPE.body,
-    flex: 1,
-    color: COLORS.ink,
-    backgroundColor: COLORS.surface,
-    borderRadius: RADIUS.md,
-    borderWidth: 1,
-    borderColor: COLORS.controlBorder,
-    paddingHorizontal: SPACING.md,
-    paddingVertical: 10,
-  },
-  sheetDelete: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
-  disabled: { opacity: 0.4 },
-  chipText: { ...TYPE.small, color: COLORS.onDarkMuted },
-  chipTextOn: { color: COLORS.onYellow, fontFamily: TYPE.cardTitle.fontFamily },
-
-
   // De titel van een kaart. Tot december 2026 was dat een kicker (wijd gezet)
   // zonder kapitalen, en dat las als uitgerekte letters.
   label: {
@@ -1236,11 +1125,6 @@ const styles = StyleSheet.create({
   },
   seatTimeDim: { color: COLORS.muted },
 
-  avatar: { width: 34, height: 34, borderRadius: 17, backgroundColor: COLORS.paper2 },
-  avatarEmpty: { alignItems: 'center', justifyContent: 'center' },
-  avatarLive: { borderWidth: 2, borderColor: COLORS.yellow },
-  initials: { ...TYPE.small, fontFamily: TYPE.cardTitle.fontFamily, color: COLORS.strong },
-
   groupLink: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1253,15 +1137,12 @@ const styles = StyleSheet.create({
   groupLinkText: { ...TYPE.small, color: COLORS.muted, flex: 1 },
   rowPressed: { opacity: 0.6 },
 
-  goalLine: { ...TYPE.sectionTitle, color: COLORS.ink },
-  track: {
-    height: 8,
-    borderRadius: RADIUS.pill,
-    backgroundColor: COLORS.paper2,
-    overflow: 'hidden',
-    marginTop: SPACING.sm,
-  },
-  trackFill: { height: '100%', backgroundColor: COLORS.yellowDeep, borderRadius: RADIUS.pill },
+  goalLine: { ...TYPE.sectionTitle, color: COLORS.ink, marginBottom: SPACING.sm },
+  goals: { gap: SPACING.md, marginTop: SPACING.lg },
+  goal: { gap: 6 },
+  goalHead: { flexDirection: 'row', justifyContent: 'space-between', gap: SPACING.md },
+  goalLabel: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.ink },
+  goalValue: { ...TYPE.small, color: COLORS.body, fontVariant: ['tabular-nums'] },
 
   rank: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, paddingVertical: 8 },
   pos: {

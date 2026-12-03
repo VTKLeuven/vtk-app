@@ -1,0 +1,85 @@
+# Blokken: de andere apps op slot, de widget en het vergrendelscherm
+
+Sinds december 2026. Zolang de teller van samen blokken loopt, kunnen de andere
+apps op slot: alles behalve wat je toelaat, zoals Deep Focus in Forest. Op het
+startscherm toont een widget hoelang je al bezig bent.
+
+## Wat waar staat
+
+| Stuk | Waar |
+|---|---|
+| Beslissen of een sessie meetelt, knippen, `closesAt` | `lib/app-api/study.ts` op de site |
+| De brug naar native, wie het slot beheert | `src/focus.ts` |
+| Uitleg, toestemming, toegelaten apps | `src/components/studies/FocusSheet.tsx` |
+| Android: service, overlay, widget | `modules/vtk-focus/android` |
+| iOS: teller delen, Screen Time | `modules/vtk-focus/ios` |
+| Android: de teller als vaste melding | `StudyNotification.kt` |
+| iOS: de teller op het vergrendelscherm (Live Activity) | `StudyActivity.swift` in de module en `StudyLiveActivity.swift` in `targets/StudyWidget` |
+| Meldingen bij het einde van een ronde of gebouw, ook in Expo Go | `src/blokken/alarms.ts` |
+| iOS: widget, en de twee extensies van het slot | `targets/` (via `@bacons/apple-targets`) |
+
+De module is optioneel geladen, zoals `vtk-wallet`: in Expo Go en in een oudere
+build is er geen slot en geen widget, en werkt Blokken zoals ervoor.
+
+## Regels van het slot
+
+- **Het gaat altijd vanzelf open**, op `session.closesAt`. Op Android stopt de
+  service dan, op iOS maakt het systeem `FocusMonitor` wakker. Kan iOS dat niet
+  inplannen, dan komt er geen slot.
+- **Bij een pomodoro gaat het slot eraf in de pauze en vanzelf weer aan**, ook met
+  de app dicht. De app geeft de rondes mee als `windows`; leeg is altijd op slot. Op
+  Android kijkt de service naar de klok, op iOS is er een plan per ronde (niet per
+  pauze: iOS weigert een plan korter dan een kwartier). Dat plan kan een halve
+  minuut afwijken. In de pauze zegt `lockState` nog altijd `locked`.
+- **Stoppen werkt ook zonder netwerk**: het slot gaat eraf voor de server antwoordt.
+- **Pauze haalt het slot eraf** en telt volledig als pauze.
+- **Valt het slot weg** (toestemming ingetrokken, service gestopt), dan knipt de
+  server de sessie op dat moment; de rest loopt verder zonder slot.
+- **Enkel het toestel dat het slot zette**, meldt er iets over.
+
+## Het vergrendelscherm
+
+Op iOS een Live Activity, op Android een vaste melding; allebei ook zonder slot. Het
+systeem laat de klok lopen. De app kan niets bijwerken zolang ze dicht is: is de
+ronde of het gebouw voorbij, dan staat er op een iPhone "Kijk in de app". Een Live
+Activity starten kan enkel met de app vooraan. `StudyActivityAttributes` staat in
+twee bestanden en moet gelijk blijven.
+
+## De ranglijst
+
+`STUDY_LOCK_REQUIRED_FROM` (omgevingsvariabele op de site, een ISO-moment) zet de
+regel aan dat enkel tijd met slot telt. Leeg: alles telt. Wat voor dat moment
+begon, blijft tellen. **Zet ze pas wanneer Apple goedkeurde en de build met het slot
+in beide stores staat**; anders staat elke iPhone op nul.
+
+Dit houdt eerlijke mensen eerlijk en is geen bewijs. De server gelooft de app op
+haar woord, wie een tweede toestel heeft, kan daar op, en op iOS laat `.all` een
+aantal systeemapps (Berichten, en volgens meldingen ook Safari) open. Websites
+blokkeren we niet: je hebt Toledo nodig.
+
+## Apple: Family Controls
+
+**Goedgekeurd op 3 december 2026** voor `be.vtk.app`, `be.vtk.app.FocusMonitor` en
+`be.vtk.app.FocusShield`: **Family Controls (Distribution)** staat op Assigned, met
+App Store Connect erbij (Identifiers › het App ID › Capability Requests). Komt er
+een extensie bij die Screen Time gebruikt, vraag het dan ook daarvoor aan.
+
+1. `VTK_FAMILY_CONTROLS` staat op `"1"` in het profiel `production` van `eas.json`
+   én in de EAS-omgeving `production`, zoals `APP_VARIANT`. Houd ze gelijk: anders
+   verschilt de fingerprint en komt een update nergens aan.
+2. Bouw iOS **interactief**, zodat EAS de profielen van de extensies kan maken.
+3. Test op een echte iPhone via TestFlight: toegelaten apps blijven open, het slot
+   gaat eraf bij pauze, stop en met de app dicht op `closesAt`.
+
+Zonder de vlag zit er geen Screen Time-code in de build. De widget
+(`be.vtk.app.StudyWidget`) en de app group `group.be.vtk.app` zitten er altijd in:
+ook de eerstvolgende gewone iOS-build moet dus één keer interactief.
+
+## Google Play
+
+De build vraagt gebruikstoegang (`PACKAGE_USAGE_STATS`), tonen over andere apps
+(`SYSTEM_ALERT_WINDOW`) en een foreground service van het type `specialUse`. Reken
+in de Play Console op een verklaring bij **App content** voor die service, met een
+filmpje van het slot. Werk Data safety bij: welke apps je hebt of gebruikt,
+verlaat het toestel niet. Er is bewust geen AccessibilityService en geen
+`QUERY_ALL_PACKAGES`; voeg ze niet toe.

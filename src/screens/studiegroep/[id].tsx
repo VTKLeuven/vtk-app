@@ -9,10 +9,11 @@ import {
   Share,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
 } from 'react-native';
 
-import type { AppStudyGroup, AppStudyMemberState } from '../../api/contract';
+import type { AppStudyMemberState } from '../../api/contract';
 import {
   fetchStudyOverview,
   leaveStudyGroup,
@@ -20,7 +21,9 @@ import {
 } from '../../api/endpoints';
 import { messageFor, useResource } from '../../api/useResource';
 import { HeadButton, PageHead } from '../../components/PageHead';
-import { Skyline, relativeBuildings } from '../../components/Skyline';
+import { Island, MemberAvatar } from '../../components/studies/blokArt';
+import { buildingName } from '../../blokken/buildings';
+import { isNight } from '../../blokken/daylight';
 import { Button, Card, ErrorState, Loading } from '../../components/ui';
 import { formatSpan } from '../../format';
 import { useTabRouter } from '../../navigation';
@@ -32,14 +35,12 @@ import { t } from '../../i18n';
 /**
  * Eén blokgroep: de code, de leden, het doel.
  *
- * De skyline bovenaan is de groep zelf: elk lid een gebouw, hoog naar wat het deze
- * week zat, met licht achter de ramen bij wie nu bezig is. Dat zegt in één beeld
- * wat de lijst eronder in cijfers herhaalt, en het is meteen de reden dat de
- * cijfers niet bovenaan hoeven te staan.
+ * Het eiland bovenaan is de groep op dit moment: elk lid een perceel, met het
+ * gebouw waar het nu aan werkt. Een leeg perceel is iemand die niet bezig is.
  */
 
-/** De hoogte van het skylinepaneel; bepaalt hoeveel verdiepingen er passen. */
-const SKYLINE_HEIGHT = 132;
+/** Zoveel percelen passen nog leesbaar op een telefoon; wie bezig is, staat vooraan in de lijst. */
+const MAX_PLOTS = 24;
 
 /** De doelen die je kan kiezen. Een vrij getal invullen levert niets extra op. */
 const GOALS: { label: string; minutes: number | null }[] = [
@@ -54,6 +55,7 @@ export default function StudiegroepScreen() {
   const router = useTabRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   const [busy, setBusy] = useState(false);
+  const { width } = useWindowDimensions();
 
   const resource = useResource('studeren', () => fetchStudyOverview(), 'detail');
   const group = resource.data?.groups.find((item) => item.id === id) ?? null;
@@ -172,6 +174,7 @@ export default function StudiegroepScreen() {
   }
 
   const praesidium = group.kind === 'praesidium';
+  const night = isNight();
 
   return (
     <>
@@ -196,7 +199,18 @@ export default function StudiegroepScreen() {
           />
         }
       >
-        <Skyline buildings={skylineOf(group)} height={SKYLINE_HEIGHT} moon />
+        <View style={[styles.island, night && styles.islandNight]}>
+          <Island
+            plots={group.members
+              .slice(0, MAX_PLOTS)
+              .filter((member) => member.building)
+              .map((member) => ({ key: member.userId, building: member.building!, progress: 0.6 }))}
+            look={{ theme: resource.data?.theme ?? 'gewoon', night }}
+            size={Math.min(group.memberCount, MAX_PLOTS)}
+            width={Math.min(width - SPACING.lg * 4, 420)}
+            label={t(`${group.liveCount} van de ${group.memberCount} leden bouwen nu`, `${group.liveCount} of ${group.memberCount} members are building now`)}
+          />
+        </View>
 
         {praesidium ? (
           <Card>
@@ -228,8 +242,7 @@ export default function StudiegroepScreen() {
           {group.isOwner ? (
             <>
               <Text style={styles.hint}>
-                Een groepsdoel maakt het samenwerken in plaats van enkel wedijveren;
-                ook wie onderaan staat, telt mee.
+                {t('Een doel voor de hele groep samen. Ook wie onderaan staat, telt mee.', 'A goal for the whole group together. Everyone counts, also at the bottom.')}
               </Text>
               <View style={styles.goals}>
                 {GOALS.map((goal) => {
@@ -263,6 +276,7 @@ export default function StudiegroepScreen() {
           <Text style={styles.label}>{t('Leden', 'Members')}</Text>
           {group.members.map((member) => (
             <View key={member.userId} style={styles.member}>
+              <MemberAvatar member={member} />
               <View style={styles.memberText}>
                 <Text style={styles.memberName} numberOfLines={1}>
                   {member.isYou ? t(`${member.name} (jij)`, `${member.name} (you)`) : member.name}
@@ -274,7 +288,9 @@ export default function StudiegroepScreen() {
                 ) : null}
                 <Text style={styles.memberSub}>
                   {member.studying
-                    ? t(`Nu bezig, ${formatSpan(member.liveSeconds ?? 0)}`, `Studying now, ${formatSpan(member.liveSeconds ?? 0)}`)
+                    ? member.building
+                      ? t(`Bouwt ${buildingName(member.building)}, ${formatSpan(member.liveSeconds ?? 0)}`, `Builds ${buildingName(member.building)}, ${formatSpan(member.liveSeconds ?? 0)}`)
+                      : t(`Nu bezig, ${formatSpan(member.liveSeconds ?? 0)}`, `Studying now, ${formatSpan(member.liveSeconds ?? 0)}`)
                     : t(`${formatSpan(member.weekSeconds)} deze week`, `${formatSpan(member.weekSeconds)} this week`)}
                 </Text>
               </View>
@@ -303,21 +319,11 @@ export default function StudiegroepScreen() {
   );
 }
 
-/** Elk lid een gebouw, hoog naar wat het deze week zat. */
-function skylineOf(group: AppStudyGroup) {
-  return relativeBuildings(
-    group.members.slice(0, 8).map((member) => ({
-      key: member.userId,
-      seconds: member.weekSeconds,
-      active: member.studying,
-    })),
-    SKYLINE_HEIGHT,
-  );
-}
-
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: COLORS.paper },
   content: { padding: SPACING.lg, gap: SPACING.lg, paddingBottom: SPACING.xxl },
+  island: { alignItems: 'center', padding: SPACING.lg, borderRadius: 26, backgroundColor: COLORS.paper2 },
+  islandNight: { backgroundColor: COLORS.band },
   label: { ...TYPE.kicker, color: COLORS.muted, marginBottom: SPACING.sm },
   hint: { ...TYPE.small, color: COLORS.muted },
   big: { ...TYPE.sectionTitle, color: COLORS.ink },

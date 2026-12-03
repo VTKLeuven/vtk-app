@@ -1,0 +1,266 @@
+import { requireOptionalNativeModule } from 'expo';
+import { Platform } from 'react-native';
+
+import type { AppStudyOverview, AppStudySession } from './api/contract';
+import { syncAlarms } from './blokken/alarms';
+import { buildingName } from './blokken/buildings';
+import { focusWindows } from './blokken/clock';
+import { t } from './i18n';
+import { clearPref, getPref, setPref } from './storage';
+
+/**
+ * De andere apps op slot zolang je blokt, en de widget met de teller.
+ *
+ * De native kant is de eigen module `modules/vtk-focus`. In Expo Go en in een
+ * oudere build bestaat ze niet; dan is er geen slot en geen widget, en werkt
+ * Blokken zoals voordien (`requireOptionalNativeModule`, zoals `src/wallet.ts`).
+ * Op een iPhone zit het slot enkel in een build met `VTK_FAMILY_CONTROLS=1`.
+ *
+ * **Een slot gaat altijd vanzelf open.** Het krijgt `session.closesAt` mee, het
+ * moment waarop de server de sessie sluit. Elk levensteken schuift dat op.
+ *
+ * **Bij een pomodoro gaat het slot eraf in de pauze en vanzelf weer aan**, ook met de
+ * app dicht. Daarvoor krijgt de native kant `windows` mee: `[begin, einde, begin,
+ * einde, ...]` van de rondes in milliseconden. Leeg betekent: de hele tijd op slot.
+ * In zo'n pauze is het slot niet weggevallen, en `lockState` zegt dan `locked`.
+ *
+ * **Enkel het toestel dat het slot zette, zegt er iets over.** Open je de app ook
+ * op een tweede toestel, dan zwijgt dat (`lockReport` geeft `{}`); anders zou het
+ * de sessie van het eerste als "zonder slot" melden. Zie `docs/blokken-slot.md`.
+ */
+
+type TimerState = 'idle' | 'running' | 'paused';
+
+type VtkFocusModule = {
+  canLock(): boolean;
+  setLabels(labels: Record<string, string>): void;
+  /**
+   * De teller voor de widget en het vergrendelscherm. `target` is wanneer het gebouw
+   * af is (seconden, 0 = stopwatch).
+   */
+  setTimer(state: TimerState, seconds: number, closesAt: number, title: string, target: number, windows: number[]): void;
+  // Alles hieronder bestaat enkel wanneer `canLock()` waar is.
+  permissions(): Record<string, boolean>;
+  lock(until: number, windows: number[]): Promise<void>;
+  extend(until: number, windows: number[]): void;
+  unlock(): void;
+  lockState(): { locked: boolean; lostAt: number };
+  // Android
+  openPermission(which: 'usage' | 'overlay'): void;
+  listApps(): Promise<FocusApp[]>;
+  getAllowed(): string[];
+  setAllowed(ids: string[]): void;
+  // iOS
+  requestPermission(): Promise<boolean>;
+  allowedCount(): number;
+  pickAllowed(title: string, done: string): Promise<number>;
+};
+
+export type FocusApp = { id: string; label: string };
+export type FocusPermission = 'screenTime' | 'usage' | 'overlay';
+
+const native = requireOptionalNativeModule<VtkFocusModule>('VtkFocus');
+
+/** Of deze build de andere apps op slot kan zetten. */
+export const CAN_LOCK = native?.canLock() ?? false;
+
+const OWNER_PREF = 'focus.owner';
+const CHOICE_PREF = 'focus.choice';
+const UNLOCKED_PREF = 'focus.unlockedAt';
+const SYNCED_PREF = 'focus.syncedAt';
+/** Eigenaar zolang het slot er al staat maar de server de sessie nog niet kent. */
+const PENDING = 'pending';
+/** Tot het eerste antwoord van de server: zolang telt een sessie zonder levensteken. */
+const FIRST_LOCK_MS = 3 * 60 * 60 * 1000;
+
+/**
+ * Tot wanneer een gewone verversing van het slot afblijft. Tussen het zetten van
+ * het slot en het antwoord op "start" kan er nog een oudere stand binnenkomen, en
+ * die zou het er meteen weer afhalen.
+ */
+let holdUntil = 0;
+
+native?.setLabels({
+  'widget.idle': t('Tik om te beginnen', 'Tap to start'),
+  'widget.running': t('aan het studeren', 'studying'),
+  'widget.paused': t('Gepauzeerd', 'Paused'),
+  'widget.break': t('Pauze', 'Break'),
+  'widget.target': t('tot je gebouw af is', 'until your building is finished'),
+  'widget.stale': t('Kijk in de app', 'See the app'),
+  channel: t('Samen blokken', 'Study together'),
+  notificationTitle: t('Je bent aan het blokken', 'You are studying'),
+  notificationBody: t('Je andere apps staan op slot', 'Your other apps are locked'),
+  notificationBreak: t('Pauze, je apps zijn open', 'Break, your apps are open'),
+  shieldTitle: t('Je bent aan het blokken', 'You are studying'),
+  shieldBody: t('Deze app staat op slot. Pauzeer of stop de teller in VTK.', 'This app is locked. Pause or stop the timer in VTK.'),
+  shieldButton: t('Naar VTK', 'Open VTK'),
+  shieldClose: t('Sluiten', 'Close'),
+});
+
+// ── Toestemming en toegelaten apps ──────────────────────────────────────────
+
+/** Wat er nog ontbreekt voor het slot kan werken, in de volgorde waarin je het vraagt. */
+export function missingPermissions(): FocusPermission[] {
+  if (!native || !CAN_LOCK) return [];
+  const granted = native.permissions();
+  const needed: FocusPermission[] = Platform.OS === 'ios' ? ['screenTime'] : ['usage', 'overlay'];
+  return needed.filter((item) => !granted[item]);
+}
+
+/** iOS vraagt het meteen; Android opent de instellingen en je komt zelf terug. */
+export async function askPermission(which: FocusPermission): Promise<void> {
+  if (!native) return;
+  if (which === 'screenTime') await native.requestPermission();
+  else native.openPermission(which);
+}
+
+export function listApps(): Promise<FocusApp[]> {
+  return native?.listApps() ?? Promise.resolve([]);
+}
+
+export function getAllowed(): string[] {
+  return native?.getAllowed() ?? [];
+}
+
+export function setAllowed(ids: string[]): void {
+  native?.setAllowed(ids);
+}
+
+export function allowedCount(): number {
+  if (!native || !CAN_LOCK) return 0;
+  return Platform.OS === 'ios' ? native.allowedCount() : native.getAllowed().length;
+}
+
+/** Het venster van Apple. De app krijgt enkel te horen hoeveel apps je koos. */
+export function pickAllowedOnIos(): Promise<number> {
+  return native?.pickAllowed(t('Toegelaten apps', 'Allowed apps'), t('Bewaren', 'Save')) ?? Promise.resolve(0);
+}
+
+/** Wat je koos bij het beginnen: met slot, zonder, of nog niets. */
+export type FocusChoice = 'on' | 'off' | null;
+
+export function focusChoice(): FocusChoice {
+  const value = getPref(CHOICE_PREF);
+  return value === 'on' || value === 'off' ? value : null;
+}
+
+export function setFocusChoice(choice: 'on' | 'off'): void {
+  setPref(CHOICE_PREF, choice);
+}
+
+// ── Het slot ────────────────────────────────────────────────────────────────
+
+/**
+ * Zet het slot. Geeft `false` wanneer het niet lukte; de sessie loopt dan zonder.
+ * `windowsUntil` geeft de rondes van een pomodoro tot dat moment.
+ */
+export async function lockApps(
+  until?: string | null,
+  windowsUntil?: (until: number) => [number, number][],
+): Promise<boolean> {
+  if (!native || !CAN_LOCK || missingPermissions().length > 0) return false;
+  holdUntil = Date.now() + 30_000;
+  if (getPref(OWNER_PREF) === null) setPref(OWNER_PREF, PENDING);
+  try {
+    const end = until ? new Date(until).getTime() : Date.now() + FIRST_LOCK_MS;
+    await native.lock(end, (windowsUntil?.(end) ?? []).flat());
+    clearPref(UNLOCKED_PREF);
+    return true;
+  } catch {
+    holdUntil = 0;
+    if (getPref(OWNER_PREF) === PENDING) clearPref(OWNER_PREF);
+    return false;
+  }
+}
+
+/**
+ * Haalt het slot eraf, ook zonder netwerk: stoppen moet altijd kunnen. Het moment
+ * blijft bewaard, zodat het volgende levensteken zegt tot wanneer het er stond.
+ */
+export function unlockApps(): void {
+  if (!native || !CAN_LOCK) return;
+  holdUntil = 0;
+  native.unlock();
+  if (getPref(OWNER_PREF) === PENDING) clearPref(OWNER_PREF);
+  else setPref(UNLOCKED_PREF, String(Date.now()));
+}
+
+export function ownsLock(session: AppStudySession | null): boolean {
+  return session !== null && getPref(OWNER_PREF) === session.id;
+}
+
+/**
+ * Wat dit toestel bij een levensteken over het slot meldt. Viel het weg zonder dat
+ * we weten wanneer, dan sturen we een heel oud moment; de server knipt dan op het
+ * laatste levensteken, toen het er zeker nog stond.
+ */
+export function lockReport(session: AppStudySession | null): { locked?: boolean; lockLostAt?: string } {
+  if (!native || !session || session.paused || !session.locked || !ownsLock(session)) return {};
+  const state = native.lockState();
+  if (state.locked) return { locked: true };
+  const lostAt = state.lostAt || Number(getPref(UNLOCKED_PREF) ?? 0);
+  return { locked: false, lockLostAt: new Date(lostAt).toISOString() };
+}
+
+/**
+ * Na elk antwoord van de server: het slot en de widget gelijk met de sessie.
+ * `claim` zet dit toestel als eigenaar van het slot van deze sessie.
+ *
+ * Een stand die niet nieuwer is dan de vorige (de leescache, een traag antwoord)
+ * doet niets; die zou een slot van daarna openen.
+ */
+export function syncFocus(overview: AppStudyOverview, claim = false): void {
+  if (claim) holdUntil = 0;
+  else if (Date.now() < holdUntil) return;
+  const at = new Date(overview.now).getTime();
+  if (at <= Number(getPref(SYNCED_PREF) ?? 0)) return;
+  setPref(SYNCED_PREF, String(at));
+
+  const session = overview.session;
+  const closesAt = session?.closesAt ? new Date(session.closesAt).getTime() : Date.now() + FIRST_LOCK_MS;
+  // De meldingen bij het einde van een timer of een ronde werken ook zonder de module.
+  syncAlarms(session, closesAt);
+  if (!native) return;
+  const windows = session ? focusWindows(session, Date.now(), closesAt).flat() : [];
+
+  if (CAN_LOCK) {
+    if (claim && session?.locked) setPref(OWNER_PREF, session.id);
+    if (!session?.locked || !ownsLock(session)) {
+      // Gestopt, gesloten door de server, of verdergezet zonder slot.
+      if (getPref(OWNER_PREF) !== null) {
+        clearPref(OWNER_PREF);
+        native.unlock();
+      }
+    } else if (session.paused) {
+      native.unlock();
+    } else {
+      native.extend(closesAt, windows);
+    }
+  }
+
+  if (session) {
+    const build = session.build;
+    native.setTimer(
+      session.paused ? 'paused' : 'running',
+      build?.seconds ?? session.seconds,
+      closesAt,
+      // Bij een stopwatch ligt het gebouw nog niet vast.
+      session.subject ?? (build?.targetSeconds ? buildingName(build.building) : ''),
+      build?.targetSeconds ?? 0,
+      windows,
+    );
+  } else {
+    native.setTimer('idle', 0, 0, '', 0, []);
+  }
+}
+
+/** Bij uitloggen: niets blijft op slot en de widget vergeet de teller. */
+export function resetFocus(): void {
+  syncAlarms(null, 0);
+  clearPref(SYNCED_PREF);
+  if (!native) return;
+  unlockApps();
+  clearPref(OWNER_PREF);
+  clearPref(UNLOCKED_PREF);
+  native.setTimer('idle', 0, 0, '', 0, []);
+}

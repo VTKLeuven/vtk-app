@@ -44,7 +44,17 @@ import type {
   AppScannerInviteResult,
   AppSearch,
   AppShifts,
+  AppFriendInvite,
+  AppFriendLink,
   AppStudyAction,
+  AppStudyCity,
+  AppStudyCityPeriod,
+  AppStudyCollection,
+  AppStudyMode,
+  AppStudyNudgeKind,
+  AppStudyNudgeResult,
+  AppStudyShop,
+  AppStudyTask,
   AppStudyOverview,
   AppStudyStopResult,
   AppTheokot,
@@ -381,6 +391,13 @@ export function fetchStudyOverview(): Promise<AppStudyOverview> {
 export function startStudySession(input: {
   subject?: string;
   subjectHidden?: boolean;
+  /** De andere apps staan op slot (`src/focus.ts`). */
+  locked?: boolean;
+  mode?: AppStudyMode;
+  building?: string;
+  /** De index in `STUDY_POMODOROS`. */
+  pomodoro?: number;
+  tasks?: AppStudyTask[];
 }): Promise<AppStudyOverview> {
   return apiFetch(appApi('/studeren/sessie'), { method: 'POST', body: input });
 }
@@ -396,6 +413,9 @@ export function updateStudySession(input: {
   action: AppStudyAction;
   subject?: string;
   subjectHidden?: boolean;
+  /** Enkel van het toestel dat het slot zette (`lockReport` in `src/focus.ts`). */
+  locked?: boolean;
+  lockLostAt?: string;
 }): Promise<AppStudyOverview> {
   return apiFetch(appApi('/studeren/sessie'), { method: 'PATCH', body: input });
 }
@@ -404,8 +424,11 @@ export function stopStudySession(): Promise<AppStudyStopResult> {
   return apiFetch(appApi('/studeren/sessie'), { method: 'DELETE' });
 }
 
-export function setStudyGoal(dailyGoalMinutes: number): Promise<AppStudyOverview> {
-  return apiFetch(appApi('/studeren/doel'), { method: 'PATCH', body: { dailyGoalMinutes } });
+export function setStudyGoal(input: {
+  dailyGoalMinutes?: number;
+  weeklyGoalMinutes?: number | null;
+}): Promise<AppStudyOverview> {
+  return apiFetch(appApi('/studeren/doel'), { method: 'PATCH', body: input });
 }
 
 /** De vakken onder "Waaraan werk je?", de hele lijst in één keer. */
@@ -502,6 +525,41 @@ export function rotatePlanningFeed(locale: AppLocale): Promise<AppPlanning> {
   return apiFetch<AppPlanning>(appApi('/planning/feed-token', { locale }), { method: 'POST' });
 }
 
+// ── Samen blokken: het eiland, de winkel en berichten in de groep ───────────
+
+export function fetchStudyCity(period: AppStudyCityPeriod, back: number): Promise<AppStudyCity> {
+  return apiFetch(appApi(`/studeren/stad?periode=${period}&terug=${back}`));
+}
+
+export function fetchStudyCollection(): Promise<AppStudyCollection> {
+  return apiFetch(appApi('/studeren/verzameling'));
+}
+
+export function fetchStudyShop(): Promise<AppStudyShop> {
+  return apiFetch(appApi('/studeren/winkel'));
+}
+
+/** Iets kopen (`avatar:<sleutel>`), een avatar dragen (`null` = je foto) of een thema kiezen. */
+export function updateStudyShop(input: { buy: string } | { avatar: string | null } | { theme: string }): Promise<AppStudyShop> {
+  return apiFetch(appApi('/studeren/winkel'), { method: 'POST', body: input });
+}
+
+/** Een vrije dag (`yyyy-mm-dd`) kopen, zodat je reeks blijft staan. */
+export function buyStudyFreeDay(date: string): Promise<AppStudyOverview> {
+  return apiFetch(appApi('/studeren/vrije-dag'), { method: 'POST', body: { date } });
+}
+
+export function setStudyTasks(buildId: string, tasks: AppStudyTask[]): Promise<AppStudyOverview> {
+  return apiFetch(appApi('/studeren/taken'), { method: 'PUT', body: { buildId, tasks } });
+}
+
+export function sendStudyNudge(
+  groupId: string,
+  input: { kind: 'pause' } | { kind: Exclude<AppStudyNudgeKind, 'pause'>; userId: string },
+): Promise<AppStudyNudgeResult> {
+  return apiFetch(appApi(`/studeren/groepen/${encodeURIComponent(groupId)}/bericht`), { method: 'POST', body: input });
+}
+
 // ── Vrienden (elkaars lessenrooster) ────────────────────────────────────────
 
 export function fetchFriends(): Promise<AppFriends> {
@@ -514,6 +572,21 @@ export function fetchFriendCode(): Promise<AppFriendCode> {
 
 export function addFriend(code: string): Promise<AppFriends> {
   return apiFetch<AppFriends>(appApi('/vrienden'), { method: 'POST', body: { code } });
+}
+
+/** Je link voor in een groepschat, of `null` zolang je er geen maakte. */
+export async function fetchFriendLink(): Promise<AppFriendLink | null> {
+  return (await apiFetch<{ link: AppFriendLink | null }>(appApi('/vrienden/link'))).link;
+}
+
+/** Maakt een nieuwe link; de vorige werkt dan niet meer. */
+export async function createFriendLink(): Promise<AppFriendLink> {
+  return (await apiFetch<{ link: AppFriendLink }>(appApi('/vrienden/link'), { method: 'POST' })).link;
+}
+
+/** Van wie een link is. Bevestigen is `addFriend` met dezelfde code. */
+export function fetchFriendInvite(code: string): Promise<AppFriendInvite> {
+  return apiFetch(appApi(`/vrienden/uitnodiging/${encodeURIComponent(code)}`));
 }
 
 export function removeFriend(id: string): Promise<AppFriends> {

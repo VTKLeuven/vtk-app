@@ -1,0 +1,101 @@
+import * as Notifications from 'expo-notifications';
+
+import type { AppStudySession } from '../api/contract';
+import { t } from '../i18n';
+import { buildingName } from './buildings';
+import { focusWindows, liveBuild } from './clock';
+
+/**
+ * Een melding wanneer je gebouw af is, en bij het begin en het einde van de pauze
+ * van een pomodoro. Lokaal, dus ook zonder netwerk en in Expo Go.
+ *
+ * Er wordt hier geen toestemming gevraagd: dat doet `askPushOnce` op Home, of je zet
+ * ze aan onder Meldingen. De tijden schuiven nauwelijks tussen twee levenstekens, en
+ * dan blijft staan wat er al klaarstond.
+ */
+
+const ID = 'blok-';
+/** iOS houdt er hoogstens 64 bij, en de bibmeldingen staan er ook tussen. */
+const MAX = 14;
+
+type Alarm = { at: number; title: string; body: string };
+
+let current: Alarm[] = [];
+let queue: Promise<void> = Promise.resolve();
+
+export function syncAlarms(session: AppStudySession | null, closesAt: number): void {
+  const next = session && !session.paused ? alarmsFor(session, closesAt) : [];
+  const same =
+    next.length === current.length &&
+    next.length > 0 &&
+    next.every((alarm, index) => alarm.title === current[index].title && Math.abs(alarm.at - current[index].at) < 5_000);
+  if (same) return;
+  current = next;
+  // Na elkaar, zodat een oudere stand nooit na een nieuwere klaar is.
+  queue = queue.then(() => replace(next)).catch(() => undefined);
+}
+
+function alarmsFor(session: AppStudySession, closesAt: number): Alarm[] {
+  const now = Date.now();
+  const build = session.build;
+  const live = liveBuild(session, 0);
+  if (!build?.targetSeconds || !live) return [];
+  const name = buildingName(build.building);
+  const done = (at: number): Alarm => ({
+    at,
+    title: t(`Klaar: ${name}`, `Finished: ${name}`),
+    body: t('Je tijd telt verder tot je stopt.', 'Your time keeps counting until you stop.'),
+  });
+
+  if (!build.pomodoro) return live.finished ? [] : [done(now + (build.targetSeconds - live.seconds) * 1000)];
+
+  const rest = Math.round(build.pomodoro.restSeconds / 60);
+  let left = build.targetSeconds - live.seconds;
+  const alarms: Alarm[] = [];
+  for (const [begin, end] of focusWindows(session, now, closesAt)) {
+    if (begin > now) {
+      alarms.push({
+        at: begin,
+        title: t('De pauze is voorbij', 'The break is over'),
+        body: session.locked
+          ? t('Je andere apps gaan weer op slot.', 'Your other apps are being locked again.')
+          : t('Verder met de volgende ronde.', 'On to the next round.'),
+      });
+    }
+    const seconds = (end - Math.max(begin, now)) / 1000;
+    if (left > 0 && seconds >= left - 1) alarms.push(done(Math.max(begin, now) + left * 1000));
+    else if (end < closesAt) {
+      alarms.push({
+        at: end,
+        title: t(`Pauze, ${rest} minuten`, `Break, ${rest} minutes`),
+        body: session.locked
+          ? t('Je andere apps zijn even open.', 'Your other apps are open for now.')
+          : t('De teller staat even stil.', 'The timer is on hold for now.'),
+      });
+    }
+    left -= seconds;
+  }
+  return alarms.slice(0, MAX);
+}
+
+async function replace(alarms: Alarm[]): Promise<void> {
+  const scheduled = await Notifications.getAllScheduledNotificationsAsync();
+  await Promise.all(
+    scheduled
+      .filter((item) => item.identifier.startsWith(ID))
+      .map((item) => Notifications.cancelScheduledNotificationAsync(item.identifier)),
+  );
+  if (alarms.length === 0 || !(await Notifications.getPermissionsAsync()).granted) return;
+  for (const [index, alarm] of alarms.entries()) {
+    if (alarm.at <= Date.now() + 1_000) continue;
+    await Notifications.scheduleNotificationAsync({
+      identifier: `${ID}${index}`,
+      content: { title: alarm.title, body: alarm.body, data: { path: '/studies?tab=blokken' } },
+      trigger: {
+        type: Notifications.SchedulableTriggerInputTypes.DATE,
+        date: new Date(alarm.at),
+        channelId: 'default',
+      },
+    });
+  }
+}

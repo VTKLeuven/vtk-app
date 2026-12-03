@@ -30,7 +30,8 @@
       "channel": "production",
       "env": {
         "EXPO_PUBLIC_VTK_URL": "https://vtk.be",
-        "APP_VARIANT": "production"
+        "APP_VARIANT": "production",
+        "VTK_FAMILY_CONTROLS": "1"
       }
     }
   },
