@@ -636,11 +636,9 @@ export function SetupForm({
   return (
     <View style={styles.setup}>
       <View style={styles.steps}>
-        <Text style={styles.step}>{t('1. Open je rooster op de KU Leuven-roosterwebsite (TimeEdit).', '1. Open your timetable on the KU Leuven timetable website (TimeEdit).')}</Text>
-        <Text style={styles.step}>
-          {t('2. Kies Abonneren en kopieer de link. Ze begint met webcal://cloud.timeedit.net/be_kuleuven/.', '2. Choose Subscribe and copy the link. It starts with webcal://cloud.timeedit.net/be_kuleuven/.')}
-        </Text>
-        <Text style={styles.step}>{t('3. Plak ze hieronder.', '3. Paste it below.')}</Text>
+        <Text style={styles.step}>{t('1. Open KU Loket en ga naar Agenda › Agenda Sync.', '1. Open KU Loket and go to Agenda › Agenda Sync.')}</Text>
+        <Text style={styles.step}>{t('2. Kopieer de iCal-link van je lessenrooster.', '2. Copy the iCal link of your timetable.')}</Text>
+        <Text style={styles.step}>{t('3. Plak hem hieronder.', '3. Paste it below.')}</Text>
       </View>
       <TextInput
         value={link}
