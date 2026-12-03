@@ -411,9 +411,9 @@ bij samen blokken en de widget met de teller, met de iOS-extensies in `targets/`
   bakstenen voor avatars en thema's. De regels en prijzen staan op de site
   (`lib/app-api/studyRewards.ts`); wat bestaat, staat in het contract. **De
   tekeningen worden gemaakt, niet getekend**: `python3 scripts/blokken/maak.py`
-  schrijft `src/blokken/sprites.json`, `src/blokken/plans.json` en `assets/blokken/`. De muntjes zijn geen
+  schrijft `src/blokken/sprites.json`, `src/blokken/plans.json` en `assets/blokken/`. De bakstenen (`coins` in het contract) zijn geen
   bonnetjes van VTK en zijn niet te koop; houd namen en teksten nuchter.
-  Vier grote bouwwerken (`STUDY_LANDMARKS`) bouw je met uren en niet met een timer.
+  Vijf grote bouwwerken (`STUDY_LANDMARKS`) bouw je met uren en niet met een timer.
   Het eiland zelf is `BlokEiland.tsx`: een stad met een ring, kromme straten en de Dijle
   (de plannen komen uit `kaart.py`, in `src/blokken/plans.json`), met verkeer en easter eggs die je kan
   aantikken (`src/blokken/visitors.ts`; enkel nagekeken feiten, want het zijn deels mensen

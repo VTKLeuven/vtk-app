@@ -22,6 +22,7 @@ import {
   vanSprite,
   visitorSprite,
   walkerSprite,
+  type CarHeading,
   type Heading,
   type Lane,
   type Look,
@@ -49,7 +50,9 @@ const ROAD = 3;
 const PAVEMENT = 4;
 /** Een easter egg is klein; zoveel punten is hij minstens om aan te tikken. */
 const TOUCH = 48;
-const HEADINGS: Heading[] = ['x+', 'x-', 'y+', 'y-'];
+/** Telkens even ver gedraaid, te beginnen bij `x+`. */
+const HEADINGS: Heading[] = ['x+', 'y+', 'x-', 'y-'];
+const CAR_HEADINGS: CarHeading[] = ['x+', 'x+y+', 'y+', 'x-y+', 'x-', 'x-y-', 'y-', 'x+y-'];
 
 /** Elke keer hetzelfde getal tussen 0 en 1, zodat het verkeer niet verspringt bij een render. */
 const chance = (seed: number) => {
@@ -60,7 +63,7 @@ const chance = (seed: number) => {
 type Move = {
   key: string;
   lane: Lane;
-  /** Eén beeld per richting, in de volgorde van `HEADINGS`, of één voor alle richtingen. */
+  /** Eén beeld per richting (`HEADINGS` of `CAR_HEADINGS`), of één voor alle richtingen. */
   sprites: StreetSprite[];
   /** Blokjes per seconde. */
   speed: number;
@@ -141,7 +144,7 @@ export function Island({
       moves.push({
         key: `wagen-${index}`,
         lane,
-        sprites: HEADINGS.map((heading) => carSprite(pick, heading, look)),
+        sprites: CAR_HEADINGS.map((heading) => carSprite(pick, heading, look)),
         speed: 16 + chance(index * 7 + 5) * 8,
         start: chance(index * 7 + 6),
         ground: ROAD,
@@ -154,7 +157,7 @@ export function Island({
       moves.push({
         ...lead,
         key: 'angela',
-        sprites: HEADINGS.map((heading) => vanSprite(heading, look)),
+        sprites: CAR_HEADINGS.map((heading) => vanSprite(heading, look)),
         start: (lead.start + 0.5) % 1,
       });
     }
@@ -225,8 +228,8 @@ export function Island({
 
 type Stage = { clock: SharedValue<number>; scale: number; left: number; top: number };
 
-/** De lengte van een baan, en per stuk waar je dan naartoe kijkt (een plaats in `HEADINGS`). */
-function measure({ points, loop }: Lane) {
+/** De lengte van een baan, en per stuk naar welke van de `directions` richtingen je dan kijkt. */
+function measure({ points, loop }: Lane, directions: number) {
   const count = points.length / 3;
   const parts = loop ? count : count - 1;
   let length = 0;
@@ -236,16 +239,12 @@ function measure({ points, loop }: Lane) {
     const a = at(part);
     const b = at(part + 1);
     length += Math.hypot(points[b] - points[a], points[b + 1] - points[a + 1]);
-    // Over een langer stuk gekeken, en pas draaien als het duidelijk is: anders wiebelt hij op een schuine straat.
-    const dx = points[at(part + 2)] - points[at(part - 1)];
-    const dy = points[at(part + 2) + 1] - points[at(part - 1) + 1];
-    const alongX = dx >= 0 ? 0 : 1;
-    const alongY = dy >= 0 ? 2 : 3;
+    const angle = Math.atan2(points[at(part + 2) + 1] - points[at(part - 1) + 1], points[at(part + 2)] - points[at(part - 1)]);
+    const turn = (angle / (2 * Math.PI)) * directions;
+    // Pas draaien als het duidelijk is: anders wiebelt hij waar de weg tussen twee richtingen ligt.
     const before = facing[part - 1];
-    if (Math.abs(dx) > Math.abs(dy) * 1.4) facing.push(alongX);
-    else if (Math.abs(dy) > Math.abs(dx) * 1.4) facing.push(alongY);
-    else if (before === alongX || before === alongY) facing.push(before);
-    else facing.push(Math.abs(dx) > Math.abs(dy) ? alongX : alongY);
+    const off = before === undefined ? 1 : Math.abs(((turn - before + directions * 1.5) % directions) - directions / 2);
+    facing.push(off < 0.62 ? before : (Math.round(turn) + directions) % directions);
   }
   return { count, parts, length: Math.max(1, length), facing };
 }
@@ -255,9 +254,9 @@ function Mover({ move, stage, onPress }: { move: Move; stage: Stage; onPress?: (
   const { lane, sprites, speed, start, walks } = move;
   const { clock, scale } = stage;
   const { points, loop } = lane;
-  const { count, parts, length, facing } = useMemo(() => measure(lane), [lane]);
-  // Op een groot eiland is een mens anders maar een paar punten hoog.
-  const grow = Math.min(1.5, Math.max(1, 1 / scale));
+  const { count, parts, length, facing } = useMemo(() => measure(lane, sprites.length), [lane, sprites.length]);
+  // Op een groot eiland is een mens anders maar een paar punten hoog. Een wagen moet op zijn rijstrook blijven.
+  const grow = Math.min(sprites.length > 4 ? 1.2 : 1.5, Math.max(1, 1 / scale));
   // Het midden van de voeten staat in de oorsprong; de rest is de verschuiving hieronder.
   const tall = Math.max(...sprites.map((sprite) => sprite.h)) * scale * grow;
   const left = stage.left * scale;

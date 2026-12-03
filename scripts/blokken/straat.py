@@ -6,6 +6,14 @@ C.update(asfalt='#7C8393',asfalt2='#757C8C',streep='#E9ECF2',stoep='#A4A9B7',sto
 def richtingen(v):
   def maak(a): w=V(*a.shape[:3]); w.a=a.copy(); return w
   return {'x+':v,'x-':maak(v.a[::-1]),'y+':maak(v.a.transpose(1,0,2,3)),'y-':maak(v.a[::-1].transpose(1,0,2,3))}
+def schuin(v):
+  """Dezelfde wagen een achtste gedraaid, naar +x+y: op een kromme weg staat hij anders dwars."""
+  n=int(np.ceil((v.X+v.Y)*.7072))+1; w=V(n,n,v.Z); x,y=np.mgrid[:n,:n]+.5-n/2
+  a,b=np.floor((x+y)*.7071+v.X/2).astype(int),np.floor((y-x)*.7071+v.Y/2).astype(int); ok=(a>=0)&(a<v.X)&(b>=0)&(b<v.Y); w.a[ok]=v.a[a[ok],b[ok]]; return w
+def acht(v):
+  r=richtingen(v); s=schuin(v).a
+  def maak(a): w=V(*a.shape[:3]); w.a=a.copy(); return w
+  return {**r,'x+y+':maak(s),'x-y+':maak(s[::-1]),'x-y-':maak(s[::-1,::-1]),'x+y-':maak(s[:,::-1])}
 def auto(c,c2):
   v=V(11,5,6); v.box(0,0,1,11,5,3,c,c2)
   v.box(2,0,3,8,5,5,'glasraam'); v.box(3,0,5,8,5,6,c)

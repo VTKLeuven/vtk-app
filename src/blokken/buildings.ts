@@ -4,7 +4,7 @@ import { t } from '../i18n';
 
 /**
  * De naam en het weetje van elk gebouw. Hoelang je eraan bouwt, staat in het
- * contract (`STUDY_BUILDINGS`, en `STUDY_LANDMARKS` voor de vier grote). Een weetje verschijnt pas wanneer je het gebouw
+ * contract (`STUDY_BUILDINGS`, en `STUDY_LANDMARKS` voor de vijf grote). Een weetje verschijnt pas wanneer je het gebouw
  * afwerkte; kijk een jaartal na voor je er een bij zet.
  */
 type Info = { name: string; fact: string };
@@ -99,6 +99,90 @@ const INFO: Record<string, Info> = {
   hal: {
     name: t('Universiteitshal', 'University Hall'),
     fact: t('Dit was de middeleeuwse lakenhal. Nu zit het bestuur van KU Leuven er.', 'This was the medieval cloth hall. Now it houses the administration of KU Leuven.'),
+  },
+  kruidtuin: {
+    name: t('Kruidtuin', 'Botanical garden'),
+    fact: t(
+      'De oudste botanische tuin van België. De universiteit legde hem in 1738 aan voor haar studenten geneeskunde, toen nog op een andere plek.',
+      'The oldest botanical garden in Belgium. The university created it in 1738 for its medical students, then still at another spot.',
+    ),
+  },
+  wijk: {
+    name: t('Studentenwijk Arenberg', 'Arenberg residences'),
+    fact: t(
+      'De residenties heten naar bergen, zoals de Eiger, de K2 en de Annapurna.',
+      'The residences are named after mountains, such as the Eiger, K2 and Annapurna.',
+    ),
+  },
+  cw: {
+    name: t('Computerwetenschappen', 'Computer Science'),
+    fact: t(
+      'Het departement houdt een online museum bij van zijn oude computers, van rekenlat tot server.',
+      'The department keeps an online museum of its old computers, from slide rule to server.',
+    ),
+  },
+  bouwkunde: {
+    name: t('Bouwkunde', 'Civil Engineering'),
+    fact: t(
+      'Het hoort bij de Speciale Scholen voor Ingenieurs, de oudste universiteitsgebouwen op de campus. Ze zijn beschermd als stadsgezicht.',
+      'It is part of the Special Schools for Engineers, the oldest university buildings on the campus. They are a listed site.',
+    ),
+  },
+  quadrivium: {
+    name: 'Quadrivium',
+    fact: t(
+      'In de grote aula kunnen 600 studenten zitten.',
+      'The large lecture hall seats 600 students.',
+    ),
+  },
+  landbouw: {
+    name: t('Landbouwinstituut', 'Agricultural Institute'),
+    fact: t(
+      'Kanunnik Raymond Lemaire ontwierp het, en het werd gebouwd in 1937. Het is een beschermd monument.',
+      'Canon Raymond Lemaire designed it, and it was built in 1937. It is a listed monument.',
+    ),
+  },
+  esat: {
+    name: t('Elektrotechniek (ESAT)', 'Electrical Engineering (ESAT)'),
+    fact: t(
+      'ESAT was oorspronkelijk de afkorting van vier onderzoeksdomeinen van het departement.',
+      'ESAT was originally an abbreviation of four research areas of the department.',
+    ),
+  },
+  gevangenis: {
+    name: t('De gevangenis', 'The prison'),
+    fact: t(
+      'Leuven-Centraal heeft zes vleugels in een ster en is in gebruik sinds 1 oktober 1860.',
+      'Leuven Central has six wings in a star and has been in use since 1 October 1860.',
+    ),
+  },
+  ohl: {
+    name: t('Stadion van OHL', 'OHL stadium'),
+    fact: t(
+      'Den Dreef heette tot 2002 Leuvens Sportcentrum. Het veranderde van naam toen OHL ontstond.',
+      'Den Dreef was called Leuvens Sportcentrum until 2002. It changed its name when OHL was founded.',
+    ),
+  },
+  keizersberg: {
+    name: 'Keizersberg',
+    fact: t(
+      'In 1230 liet de hertog van Brabant hier een burcht bouwen. Ze werd afgebroken in 1782; de abdij kwam er pas in de negentiende eeuw.',
+      'In 1230 the Duke of Brabant had a castle built here. It was demolished in 1782; the abbey only came in the nineteenth century.',
+    ),
+  },
+  kbc: {
+    name: t('KBC, het paleis', 'KBC, the palace'),
+    fact: t(
+      'Het werd ontworpen als regionaal hoofdkantoor van CERA en was af in 1991.',
+      'It was designed as a regional headquarters for CERA and completed in 1991.',
+    ),
+  },
+  gasthuis: {
+    name: 'Gasthuisberg',
+    fact: t(
+      'In 1971 viel de keuze op deze heuvel. Kindergeneeskunde was in 1975 als eerste in gebruik.',
+      'This hill was chosen in 1971. Paediatrics was the first part in use, in 1975.',
+    ),
   },
   bib: {
     name: t('Universiteitsbibliotheek', 'University Library'),

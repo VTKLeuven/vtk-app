@@ -33,7 +33,7 @@ export function canChooseLandmark(overview: AppStudyOverview): boolean {
   return overview.landmarks?.some((landmark) => !landmark.completed) ?? false;
 }
 
-/** De vier om uit te kiezen, met hoeveel uur elk vraagt en hoever je al staat. */
+/** De grote bouwwerken om uit te kiezen, met hoeveel uur elk vraagt en hoever je al staat. */
 export function LandmarkPicker({
   overview,
   onChange,

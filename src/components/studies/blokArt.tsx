@@ -79,15 +79,15 @@ export function plotsOf(builds: AppStudyBuild[]): Plot[] {
   return builds.map((build) => ({ key: build.id, building: build.building, progress: buildProgress(build) }));
 }
 
-/** Een bedrag in muntjes. Geen bonnetjes: het beeld is een baksteen. */
-export function Coins({ amount, prefix = '', color = COLORS.ink }: { amount: number; prefix?: string; color?: string }) {
+/** Een bedrag in bakstenen, waarmee je in de winkel betaalt. Geen bonnetjes van VTK. */
+export function Coins({ amount, prefix = '', color = COLORS.ink, size = 30 }: { amount: number; prefix?: string; color?: string; size?: number }) {
   return (
     <View
       style={styles.coins}
       accessible
-      accessibilityLabel={`${prefix}${amount} ${amount === 1 ? t('muntje', 'coin') : t('muntjes', 'coins')}`}
+      accessibilityLabel={`${prefix}${amount} ${amount === 1 ? t('baksteen', 'brick') : t('bakstenen', 'bricks')}`}
     >
-      <Image source={COIN} style={styles.coin} />
+      <Image source={COIN} style={{ width: size, height: (size * 22) / 28 }} />
       <Text style={[styles.coinText, { color }]}>
         {prefix}
         {amount}
@@ -207,7 +207,6 @@ export function ProgressBar({ share, color = COLORS.yellowDeep }: { share: numbe
 const styles = StyleSheet.create({
   sprite: { position: 'absolute', left: 0, bottom: 0 },
   coins: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  coin: { width: 20, height: 20 },
   coinText: { fontFamily: FONTS.bold, fontSize: 15, fontVariant: ['tabular-nums'] },
   avatar: { backgroundColor: COLORS.paper2 },
   center: { alignItems: 'center', justifyContent: 'center' },

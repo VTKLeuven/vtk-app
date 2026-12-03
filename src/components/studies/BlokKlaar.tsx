@@ -95,13 +95,13 @@ export function BlokKlaar({
         {reward?.capped ? (
           <Text style={styles.note}>
             {t(
-              'Na 8 uur op een dag en tussen 1 en 6 uur verdien je geen muntjes. Ga slapen of eet iets. Je tijd telt wel.',
-              'After 8 hours in a day and between 1 and 6 am you earn no coins. Get some sleep or food. Your time still counts.',
+              'Na 8 uur op een dag en tussen 1 en 6 uur verdien je geen bakstenen. Ga slapen of eet iets. Je tijd telt wel.',
+              'After 8 hours in a day and between 1 and 6 am you earn no bricks. Get some sleep or food. Your time still counts.',
             )}
           </Text>
         ) : reward && reward.total === 0 ? (
           <Text style={styles.note}>
-            {t('Muntjes krijg je voor tijd met je andere apps op slot.', 'You earn coins for time with your other apps locked.')}
+            {t('Bakstenen krijg je voor tijd met je andere apps op slot.', 'You earn bricks for time with your other apps locked.')}
           </Text>
         ) : null}
 

@@ -18,6 +18,8 @@ const PARTS: { key: string; sprite: Sprite; name: string }[] = [
 ];
 
 const LIVES = 3;
+/** Hoogstens één tik per halve seconde, zodat lukraak tikken niet loont. De klok van het volgende onderdeel wacht zolang. */
+const ANSWER_GAP_MS = 500;
 
 /** Hoe lang je hebt voor het volgende onderdeel: eerst rustig, daarna steeds sneller. */
 const timeFor = (sorted: number) => Math.max(650, 2200 - sorted * 45);
@@ -38,8 +40,9 @@ export function Sorteerband({ seed, onDone }: GameProps) {
   const startedAt = useRef(0);
   const done = useRef(false);
   const state = useRef({ sorted: 0, lives: LIVES });
+  const lockedUntil = useRef(0);
 
-  const next = (good: boolean) => {
+  const next = (good: boolean, wait = 0) => {
     if (done.current) return;
     if (good) {
       state.current.sorted += 1;
@@ -58,7 +61,14 @@ export function Sorteerband({ seed, onDone }: GameProps) {
       }
     }
     setPart(rng.int(0, PARTS.length - 1));
-    startedAt.current = Date.now();
+    startedAt.current = Date.now() + wait;
+  };
+
+  const tap = (good: boolean) => {
+    const now = Date.now();
+    if (now < lockedUntil.current) return;
+    lockedUntil.current = now + ANSWER_GAP_MS;
+    next(good, ANSWER_GAP_MS);
   };
 
   // Een klok per onderdeel; loopt ze af, dan telt het als fout.
@@ -70,7 +80,7 @@ export function Sorteerband({ seed, onDone }: GameProps) {
     startedAt.current = Date.now();
     const timer = setInterval(() => {
       const fraction = 1 - (Date.now() - startedAt.current) / timeFor(state.current.sorted);
-      setLeft(Math.max(0, fraction));
+      setLeft(Math.min(1, Math.max(0, fraction)));
       if (fraction <= 0) nextRef.current(false);
     }, 50);
     return () => clearInterval(timer);
@@ -99,7 +109,7 @@ export function Sorteerband({ seed, onDone }: GameProps) {
             key={bin.key}
             accessibilityRole="button"
             accessibilityLabel={bin.name}
-            onPressIn={() => next(bin.key === current.key)}
+            onPressIn={() => tap(bin.key === current.key)}
             style={({ pressed }) => [styles.bin, pressed && styles.binPressed]}
           >
             <PixelSprite sprite={bin.sprite} size={40} />

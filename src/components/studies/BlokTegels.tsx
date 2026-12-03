@@ -78,7 +78,7 @@ export function ShowcaseTiles({
 
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={t(`Winkel, je hebt ${overview.coins} muntjes`, `Shop, you have ${overview.coins} coins`)}
+        accessibilityLabel={t(`Winkel, je hebt ${overview.coins} bakstenen`, `Shop, you have ${overview.coins} bricks`)}
         onPress={() => router.push('/blok-winkel')}
         style={({ pressed }) => [styles.tile, large ? styles.tall : styles.low, pressed && styles.pressed]}
       >

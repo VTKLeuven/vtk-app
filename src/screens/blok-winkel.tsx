@@ -23,7 +23,7 @@ const PREVIEW = ['park', 'kasteel', 'bos', 'alma3'].map((building) => ({ key: bu
 
 /**
  * De winkel van Samen blokken: avatars voor in je groep, en thema's voor je eiland.
- * Betalen doe je enkel met muntjes, en die verdien je enkel door te studeren.
+ * Betalen doe je enkel met bakstenen, en die verdien je enkel door te studeren.
  */
 export default function BlokWinkelScreen() {
   const { width } = useWindowDimensions();
@@ -68,11 +68,11 @@ export default function BlokWinkelScreen() {
   return (
     <HeadScroll head={head} style={styles.root} contentContainerStyle={styles.content}>
       <View style={styles.saldo}>
-        <Coins amount={shop.coins} />
+        <Coins amount={shop.coins} size={46} />
         <Text style={[styles.hint, styles.flex]}>
           {t(
-            `1 muntje per ${STUDY_COIN_MINUTES} minuten met je apps op slot. Niet te koop met geld, en geen bonnetjes van VTK.`,
-            `1 coin per ${STUDY_COIN_MINUTES} minutes with your apps locked. Not for sale, and not VTK vouchers.`,
+            `1 baksteen per ${STUDY_COIN_MINUTES} minuten met je apps op slot.`,
+            `1 brick per ${STUDY_COIN_MINUTES} minutes with your apps locked.`,
           )}
         </Text>
       </View>
@@ -146,7 +146,7 @@ export default function BlokWinkelScreen() {
                   accessibilityRole="radio"
                   accessibilityState={{ checked: entry.key === item.key }}
                   accessibilityLabel={`${AVATARS[entry.key]?.name ?? entry.key}, ${
-                    has ? t('van jou', 'yours') : t(`${entry.price} muntjes`, `${entry.price} coins`)
+                    has ? t('van jou', 'yours') : t(`${entry.price} bakstenen`, `${entry.price} bricks`)
                   }`}
                   onPress={() => setPicked(entry.key)}
                   style={[styles.tile, { width: tile }, entry.key === item.key && styles.tileOn]}
@@ -170,8 +170,8 @@ export default function BlokWinkelScreen() {
 function buyLabel(coins: number, price: number, owned: boolean, active: boolean, use: string, inUse: string): string {
   if (active) return inUse;
   if (owned) return use;
-  if (coins < price) return t(`Nog ${price - coins} muntjes te gaan`, `${price - coins} coins to go`);
-  return t(`Kopen voor ${price} muntjes`, `Buy for ${price} coins`);
+  if (coins < price) return t(`Nog ${price - coins} bakstenen te gaan`, `${price - coins} bricks to go`);
+  return t(`Kopen voor ${price} bakstenen`, `Buy for ${price} bricks`);
 }
 
 const styles = StyleSheet.create({

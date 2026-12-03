@@ -15,8 +15,9 @@ import data from './sprites.json';
 type Raw = { w: number; h: number; head: string; colors: number[]; tail: string };
 /** Een beeld van de straat, met zijn maat in blokjes: `x` naar rechtsonder, `y` naar linksonder. */
 type StreetRaw = Raw & { x: number; y: number };
-/** Waar iets naartoe kijkt. */
+/** Waar iets naartoe kijkt. Wie rijdt, kan ook schuin. */
 export type Heading = 'x+' | 'x-' | 'y+' | 'y-';
+export type CarHeading = Heading | 'x+y+' | 'x-y+' | 'x-y-' | 'x+y-';
 type Data = {
   stages: number[];
   bigStages: number[];
@@ -27,10 +28,10 @@ type Data = {
   landmarks: Record<string, Raw[]>;
   street: {
     walkers: Record<Heading, StreetRaw>[];
-    cars: Record<Heading, StreetRaw>[];
+    cars: Record<CarHeading, StreetRaw>[];
     visitors: Record<AppStudyVisitorKey, StreetRaw>;
     /** Angela, de camionette van VTK. */
-    van: Record<Heading, StreetRaw>;
+    van: Record<CarHeading, StreetRaw>;
   };
 };
 const { stages, bigStages, palettes, crane, bigCrane, buildings, landmarks, street } = data as Data;
@@ -123,13 +124,13 @@ export function walkerSprite(pick: number, heading: Heading, look: Look): Street
 }
 
 /** Een auto, de bus of een fietser. `pick` is van 0 tot 1. */
-export function carSprite(pick: number, heading: Heading, look: Look): StreetSprite {
+export function carSprite(pick: number, heading: CarHeading, look: Look): StreetSprite {
   const index = Math.floor(pick * street.cars.length);
   return onStreet(`wagen:${index}:${heading}`, street.cars[index][heading], look);
 }
 
 /** Angela, de camionette van VTK. Apart van de auto's, zodat die op hun baan blijven wat ze waren. */
-export function vanSprite(heading: Heading, look: Look): StreetSprite {
+export function vanSprite(heading: CarHeading, look: Look): StreetSprite {
   return onStreet(`angela:${heading}`, street.van[heading], look);
 }
 

@@ -125,7 +125,7 @@ export function BlokBezig({
             text={
               required
                 ? t('Zet je apps op slot voor de ranglijst', 'Lock your apps for the leaderboard')
-                : t('Zet je apps op slot voor muntjes', 'Lock your apps for coins')
+                : t('Zet je apps op slot voor bakstenen', 'Lock your apps for bricks')
             }
             onPress={() => (missingPermissions().length === 0 ? onLock() : setFocusSheet(true))}
           />

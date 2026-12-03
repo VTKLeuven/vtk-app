@@ -1,6 +1,6 @@
 import { useLocalSearchParams } from 'expo-router';
 
-import { Share2, UserMinus } from 'lucide-react-native';
+import { LogOut, Share2, UserMinus } from 'lucide-react-native';
 import { useState } from 'react';
 import {
   Alert,
@@ -22,7 +22,7 @@ import { HeadButton, PageHead } from '../../components/PageHead';
 import { MemberAvatar } from '../../components/studies/blokArt';
 import { shareGroupCode } from '../../components/studies/BlokGroep';
 import { buildingName } from '../../blokken/buildings';
-import { Button, Card, ErrorState, Loading } from '../../components/ui';
+import { Button, Card, ErrorState, Loading, SectionHeading } from '../../components/ui';
 import { formatSpan } from '../../format';
 import { useTabRouter } from '../../navigation';
 import { COLORS, RADIUS, SPACING, TYPE } from '../../theme/tokens';
@@ -170,11 +170,19 @@ export default function StudiegroepInstellingenScreen() {
         kicker={t('Instellingen', 'Settings')}
         subtitle={`${group.memberCount} ${group.memberCount === 1 ? t('lid', 'member') : t('leden', 'members')}`}
         right={
-          praesidium ? undefined : (
-            <HeadButton accessibilityLabel={t('Code delen', 'Share code')} onPress={() => void share()}>
-              <Share2 color={COLORS.ink} size={21} />
+          <>
+            {praesidium ? null : (
+              <HeadButton accessibilityLabel={t('Code delen', 'Share code')} onPress={() => void share()}>
+                <Share2 color={COLORS.ink} size={21} />
+              </HeadButton>
+            )}
+            <HeadButton
+              accessibilityLabel={group.memberCount === 1 && !praesidium ? t('Groep verwijderen', 'Delete group') : t('Uit deze groep stappen', 'Leave this group')}
+              onPress={leave}
+            >
+              <LogOut color={COLORS.ink} size={21} />
             </HeadButton>
-          )
+          </>
         }
       />}
         style={styles.root}
@@ -187,107 +195,109 @@ export default function StudiegroepInstellingenScreen() {
         }
       >
         {praesidium ? (
-          <Card>
-            <Text style={styles.label}>{t('Het praesidium', 'The praesidium')}</Text>
-            <Text style={styles.hint}>
-              {t(
-                'Iedereen op een post van dit werkingsjaar zit hier vanzelf in, zonder code. In de groep zie je de competitie per persoon en per post, deze week en sinds de blok.',
-                'Everyone on a post this year is in here automatically, without a code. In the group you see the competition per person and per post, this week and since exams began.',
-              )}
-            </Text>
-          </Card>
+          <View style={styles.part}>
+            <SectionHeading>{t('Het praesidium', 'The praesidium')}</SectionHeading>
+            <Card>
+              <Text style={styles.hint}>
+                {t(
+                  'Iedereen op een post van dit werkingsjaar zit hier vanzelf in, zonder code. In de groep zie je de competitie per persoon en per post, per week en per maand.',
+                  'Everyone on a post this year is in here automatically, without a code. In the group you see the competition per person and per post, by week and by month.',
+                )}
+              </Text>
+            </Card>
+          </View>
         ) : (
-        <Card>
-          <Text style={styles.label}>{t('Code om te delen', 'Code to share')}</Text>
-          <Text style={styles.code}>{group.code}</Text>
-          <Text style={styles.hint}>
-            {t('Wie deze code heeft, kan erbij. Deel ze dus alleen met wie je erbij wil.', 'Anyone with this code can join. So only share it with people you want in the group.')}
-          </Text>
-          <Button label={t('Code doorsturen', 'Send code')} variant="ghost" onPress={() => void share()} />
-        </Card>
+          <View style={styles.part}>
+            <SectionHeading>{t('Code om te delen', 'Code to share')}</SectionHeading>
+            <Card>
+              <Text style={styles.code}>{group.code}</Text>
+              <Text style={styles.hint}>
+                {t('Wie deze code heeft, kan erbij. Deel ze dus alleen met wie je erbij wil.', 'Anyone with this code can join. So only share it with people you want in the group.')}
+              </Text>
+              <Button label={t('Code doorsturen', 'Send code')} variant="ghost" onPress={() => void share()} />
+            </Card>
+          </View>
         )}
 
-        <Card>
-          <Text style={styles.label}>{t('Samen deze week', 'Together this week')}</Text>
-          <Text style={styles.big}>
-            {formatSpan(group.weekSeconds)}
-            {group.weeklyGoalMinutes ? t(` van de ${formatSpan(group.weeklyGoalMinutes * 60)}`, ` of ${formatSpan(group.weeklyGoalMinutes * 60)}`) : ''}
-          </Text>
-          {group.isOwner ? (
-            <>
-              <Text style={styles.hint}>
-                {t('Een doel voor de hele groep samen. Ook wie onderaan staat, telt mee.', 'A goal for the whole group together. Everyone counts, also at the bottom.')}
-              </Text>
-              <View style={styles.goals}>
-                {GOALS.map((goal) => {
-                  const active = (group.weeklyGoalMinutes ?? null) === goal.minutes;
-                  return (
-                    <Pressable
-                      key={goal.label}
-                      accessibilityRole="button"
-                      accessibilityState={{ selected: active }}
-                      accessibilityLabel={goal.label}
-                      disabled={busy}
-                      onPress={() => void setGoal(goal.minutes)}
-                      style={[styles.goal, active && styles.goalOn]}
-                    >
-                      <Text style={[styles.goalText, active && styles.goalTextOn]}>
-                        {goal.label}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-            </>
-          ) : praesidium ? null : (
-            <Text style={styles.hint}>
-              {t('Alleen wie de groep maakte, kan het doel wijzigen.', 'Only the person who created the group can change the goal.')}
+        <View style={styles.part}>
+          <SectionHeading>{t('Samen deze week', 'Together this week')}</SectionHeading>
+          <Card>
+            <Text style={styles.big}>
+              {formatSpan(group.weekSeconds)}
+              {group.weeklyGoalMinutes ? t(` van de ${formatSpan(group.weeklyGoalMinutes * 60)}`, ` of ${formatSpan(group.weeklyGoalMinutes * 60)}`) : ''}
             </Text>
-          )}
-        </Card>
-
-        <Card>
-          <Text style={styles.label}>{t('Leden', 'Members')}</Text>
-          {group.members.map((member) => (
-            <View key={member.userId} style={styles.member}>
-              <MemberAvatar member={member} />
-              <View style={styles.memberText}>
-                <Text style={styles.memberName} numberOfLines={1}>
-                  {member.isYou ? t(`${member.name} (jij)`, `${member.name} (you)`) : member.name}
+            {group.isOwner ? (
+              <>
+                <Text style={styles.hint}>
+                  {t('Een doel voor de hele groep samen. Ook wie onderaan staat, telt mee.', 'A goal for the whole group together. Everyone counts, also at the bottom.')}
                 </Text>
-                {member.post ? (
-                  <Text style={styles.memberSub} numberOfLines={1}>
-                    {member.post}
+                <View style={styles.goals}>
+                  {GOALS.map((goal) => {
+                    const active = (group.weeklyGoalMinutes ?? null) === goal.minutes;
+                    return (
+                      <Pressable
+                        key={goal.label}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: active }}
+                        accessibilityLabel={goal.label}
+                        disabled={busy}
+                        onPress={() => void setGoal(goal.minutes)}
+                        style={[styles.goal, active && styles.goalOn]}
+                      >
+                        <Text style={[styles.goalText, active && styles.goalTextOn]}>
+                          {goal.label}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </>
+            ) : praesidium ? null : (
+              <Text style={styles.hint}>
+                {t('Alleen wie de groep maakte, kan het doel wijzigen.', 'Only the person who created the group can change the goal.')}
+              </Text>
+            )}
+          </Card>
+        </View>
+
+        <View style={styles.part}>
+          <SectionHeading>{t('Leden', 'Members')}</SectionHeading>
+          <Card>
+            {group.members.map((member, index) => (
+              <View key={member.userId} style={[styles.member, index === 0 && styles.memberFirst]}>
+                <MemberAvatar member={member} />
+                <View style={styles.memberText}>
+                  <Text style={styles.memberName} numberOfLines={1}>
+                    {member.isYou ? t(`${member.name} (jij)`, `${member.name} (you)`) : member.name}
                   </Text>
+                  {member.post ? (
+                    <Text style={styles.memberSub} numberOfLines={1}>
+                      {member.post}
+                    </Text>
+                  ) : null}
+                  <Text style={styles.memberSub}>
+                    {member.studying
+                      ? member.building
+                        ? t(`Bouwt ${buildingName(member.building)}, ${formatSpan(member.liveSeconds ?? 0)}`, `Builds ${buildingName(member.building)}, ${formatSpan(member.liveSeconds ?? 0)}`)
+                        : t(`Nu bezig, ${formatSpan(member.liveSeconds ?? 0)}`, `Studying now, ${formatSpan(member.liveSeconds ?? 0)}`)
+                      : t(`${formatSpan(member.weekSeconds)} deze week`, `${formatSpan(member.weekSeconds)} this week`)}
+                  </Text>
+                </View>
+                {group.isOwner && !member.isYou ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={t(`Verwijderen: ${member.name}`, `Remove: ${member.name}`)}
+                    onPress={() => remove(member)}
+                    hitSlop={8}
+                    style={({ pressed }) => [styles.remove, pressed && styles.pressed]}
+                  >
+                    <UserMinus color={COLORS.muted} size={17} />
+                  </Pressable>
                 ) : null}
-                <Text style={styles.memberSub}>
-                  {member.studying
-                    ? member.building
-                      ? t(`Bouwt ${buildingName(member.building)}, ${formatSpan(member.liveSeconds ?? 0)}`, `Builds ${buildingName(member.building)}, ${formatSpan(member.liveSeconds ?? 0)}`)
-                      : t(`Nu bezig, ${formatSpan(member.liveSeconds ?? 0)}`, `Studying now, ${formatSpan(member.liveSeconds ?? 0)}`)
-                    : t(`${formatSpan(member.weekSeconds)} deze week`, `${formatSpan(member.weekSeconds)} this week`)}
-                </Text>
               </View>
-              {group.isOwner && !member.isYou ? (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={t(`Verwijderen: ${member.name}`, `Remove: ${member.name}`)}
-                  onPress={() => remove(member)}
-                  hitSlop={8}
-                  style={({ pressed }) => [styles.remove, pressed && styles.pressed]}
-                >
-                  <UserMinus color={COLORS.muted} size={17} />
-                </Pressable>
-              ) : null}
-            </View>
-          ))}
-        </Card>
-
-        <Button
-          label={group.memberCount === 1 && !praesidium ? t('Groep verwijderen', 'Delete group') : t('Uit deze groep stappen', 'Leave this group')}
-          variant="ghost"
-          onPress={leave}
-        />
+            ))}
+          </Card>
+        </View>
       </HeadScroll>
     </>
   );
@@ -296,7 +306,7 @@ export default function StudiegroepInstellingenScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: COLORS.paper },
   content: { padding: SPACING.lg, gap: SPACING.lg, paddingBottom: SPACING.xxl },
-  label: { ...TYPE.kicker, color: COLORS.muted, marginBottom: SPACING.sm },
+  part: { gap: SPACING.sm },
   hint: { ...TYPE.small, color: COLORS.muted },
   big: { ...TYPE.sectionTitle, color: COLORS.ink },
   code: {
@@ -326,6 +336,7 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: COLORS.line,
   },
+  memberFirst: { borderTopWidth: 0, paddingTop: 0 },
   memberText: { flex: 1, minWidth: 0 },
   memberName: { ...TYPE.body, fontFamily: TYPE.cardTitle.fontFamily, color: COLORS.ink },
   memberSub: { ...TYPE.small, color: COLORS.muted },

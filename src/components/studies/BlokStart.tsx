@@ -260,7 +260,7 @@ export function BlokStart({
                   <View style={styles.row}>
                     <View style={styles.flex}>
                       <Text style={styles.rowTitle}>{t('Andere apps op slot', 'Lock other apps')}</Text>
-                      <Text style={styles.rowSub}>{t('Nodig voor muntjes', 'Needed for coins')}</Text>
+                      <Text style={styles.rowSub}>{t('Nodig voor bakstenen', 'Needed for bricks')}</Text>
                     </View>
                     <Switch
                       value={withLock}
@@ -279,7 +279,7 @@ export function BlokStart({
                 </CardList>
               ) : (
                 <Text style={styles.explain}>
-                  {t('Muntjes verdien je in een versie van de app met het slot.', 'You earn coins in a version of the app with the lock.')}
+                  {t('Bakstenen verdien je in een versie van de app met het slot.', 'You earn bricks in a version of the app with the lock.')}
                 </Text>
               )}
               <Button label={t('Klaar', 'Done')} onPress={close} />

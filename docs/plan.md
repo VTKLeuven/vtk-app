@@ -1113,7 +1113,7 @@ Na een canvas met vier opties voor elk scherm:
 
 - **Bouwen**: negentien gebouwen van Leuven en Arenberg, met timer, stopwatch of
   pomodoro. Stop je vroeger, dan blijft de werf staan; na de timer telt je tijd door.
-- **Muntjes** (een baksteen): enkel met je apps op slot, niet na 8 uur per dag en
+- **Bakstenen** (`coins` in het contract, getekend door `munt.py`): enkel met je apps op slot, niet na 8 uur per dag en
   niet tussen 1 en 6 uur. Voor avatars, thema's en een vrije dag.
 - **Schermen**: `leuven` (dag, week, maand, jaar), `verzameling` (gebouwen met een
   weetje, prestaties), `blok-winkel`. Dagdoel en weekdoel in een blad.
@@ -1187,11 +1187,11 @@ Na een canvas met vier opties voor elk scherm:
 
 ## December 2026: grote bouwwerken, Fonske en Sint-Michiel
 
-- **Zeventien gewone gebouwen**, van het park (10 minuten) tot de Universiteitshal (6
+- **Achtentwintig gewone gebouwen**, van het park (10 minuten) tot de Universiteitshal (6
   uur). Fonske en de Sint-Michielskerk zijn nieuw; tot en met de CBA (45 minuten) bleef
   de tijd gelijk.
-- **Vier grote bouwwerken zijn een doel en geen timer**: universiteitsbibliotheek 50
-  uur, imec 100, kasteel 200, stadhuis 300. Je kiest er één, en elke sessie daarna telt
+- **Vijf grote bouwwerken zijn een doel en geen timer**: universiteitsbibliotheek 50
+  uur, imec 100, Gasthuisberg 150, kasteel 200, stadhuis 300. Je kiest er één, en elke sessie daarna telt
   mee naast haar gewone gebouw. Ze staan op twee bij twee percelen, met eigen tekeningen
   (`scripts/blokken/groot.py`) en acht stappen in de werf. Kiezen doe je op Mijn Leuven
   of bovenaan "Wat bouw je?" (`BlokGroot.tsx`); op Blokken zelf kwam er niets bij.
@@ -1209,20 +1209,25 @@ Na een canvas met vier opties voor elk scherm:
   groep gemaakt is.
 - **"Stuur een bericht" heet nu Porren.**
 - **Het eiland is een stad zoals Leuven en geen raster** (`BlokEiland.tsx`). `scripts/blokken/kaart.py`
-  maakt 21 stadsplannen (6 tot 120 gebouwen, met 0, 2 of 4 grote percelen) met een ring,
+  maakt 28 stadsplannen (6 tot 120 gebouwen, met 0, 2, 4 of 5 grote percelen) met een ring,
   kromme straten, steegjes en de Dijle, en schrijft ze met `maak.py` naar `src/blokken/plans.json`.
   De app kiest het kleinste plan waar alles op past. Het oudste gebouw staat in het midden;
   groeit de stad naar een groter plan, dan verhuist alles één keer. De zaadjes staan in `ZAAD`;
   `python3 scripts/blokken/kaart.py` zoekt ze opnieuw (enkele minuten).
 - **De gebouwen staan meer op ware grootte** (`scripts/blokken/maten.py`): Fonske is een beeldje op
-  een plein en de koten, het begijnhof, de Alma en de molen zijn kleiner dan het station. De vier
+  een plein en de koten, het begijnhof, de Alma en de molen zijn kleiner dan het station. De vijf
   grote bouwwerken staan op een eigen plein met een goudgele rand en lantaarns.
-- **Verkeer** (figuren in `straat.py`) volgt de bochten.
+- **Elf gebouwen erbij** (`scripts/blokken/campus.py`): Computerwetenschappen, Elektrotechniek,
+  Bouwkunde, Quadrivium, Studentenwijk Arenberg, Landbouwinstituut, het stadion van OHL, Kruidtuin,
+  Keizersberg, KBC en de gevangenis, en Gasthuisberg als vijfde groot bouwwerk (150 uur). De
+  Waaiberg is bewust overgeslagen: er was geen foto om van te tekenen.
+- **De ring heeft lichte bochten naar binnen** waar geen perceel ligt (`ringweg` in `kaart.py`).
+- **Verkeer** (figuren in `straat.py`) volgt de bochten; een wagen kijkt in acht richtingen.
   Op Mijn Leuven en in je groep rijden er auto's, een bus en fietsers en wandelen er mensen;
   op Blokken en in de winkel staat het stil. Alles volgt één klok, die stopt zodra je het
   scherm verlaat of op je toestel "verminder beweging" aanstaat.
 - **Easter eggs**: elke dag lopen er twee van de twaalf figuren over je eiland
-  (`src/blokken/visitors.ts`, met een nagekeken feit). Aantikken geeft vijf muntjes de eerste
+  (`src/blokken/visitors.ts`, met een nagekeken feit). Aantikken geeft vijf bakstenen de eerste
   keer en daarna één, hoogstens één keer per dag; de server beslist. Verzameling heeft er een
   tabblad Figuren voor.
 - **Het groepsscherm volgt de mockups "Je groep" en "Grote groep"**: een kleine groep opent

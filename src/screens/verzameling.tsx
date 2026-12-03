@@ -123,8 +123,8 @@ function Characters({ data }: { data: AppStudyCollection }) {
       <Text style={styles.lead}>{t(`${done} van de ${known.length} gevonden`, `${done} of ${known.length} found`)}</Text>
       <Text style={styles.small}>
         {t(
-          `Elke dag lopen er ${STUDY_VISITORS_PER_DAY} over je eiland. Tik ze aan voor muntjes.`,
-          `Every day, ${STUDY_VISITORS_PER_DAY} of them walk around your island. Tap them for coins.`,
+          `Elke dag lopen er ${STUDY_VISITORS_PER_DAY} over je eiland. Tik ze aan voor bakstenen.`,
+          `Every day, ${STUDY_VISITORS_PER_DAY} of them walk around your island. Tap them for bricks.`,
         )}
       </Text>
       <View style={styles.grid}>

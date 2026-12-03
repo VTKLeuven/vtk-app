@@ -1,6 +1,6 @@
 """Angela, de camionette van VTK: een witte Opel Movano met een hoog dak, op de maat van het verkeer in `straat.py`.
 
-Ze kijkt naar +x, zoals de auto's daar. `richtingen` draait en spiegelt haar, maar nooit opzij,
+Ze kijkt naar +x, zoals de auto's daar. `acht` draait en spiegelt haar in acht richtingen, maar nooit opzij,
 dus je ziet altijd de kant met y=4. Het blauwe schild staat op allebei de kanten.
 """
 from vox import *

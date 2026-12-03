@@ -22,7 +22,7 @@ export function shopErrorText(error: unknown): string {
   const code = error instanceof ApiError ? (error.code as AppStudyShopErrorCode | undefined) : undefined;
   switch (code) {
     case 'NOT_ENOUGH_COINS':
-      return t('Je hebt niet genoeg muntjes.', 'You do not have enough coins.');
+      return t('Je hebt niet genoeg bakstenen.', 'You do not have enough bricks.');
     case 'ONE_PER_WEEK':
       return t('Je hebt die week al een vrije dag.', 'You already have a day off that week.');
     case 'DAY_NOT_ALLOWED':
@@ -97,8 +97,8 @@ export function BlokDoelen({
           </View>
           <Text style={styles.hint}>
             {t(
-              `Een vrije dag breekt je reeks niet. Ze kost ${STUDY_FREE_DAY_PRICE} muntjes, en je kan er één per week nemen.`,
-              `A day off does not break your streak. It costs ${STUDY_FREE_DAY_PRICE} coins, and you can take one per week.`,
+              `Een vrije dag breekt je reeks niet. Ze kost ${STUDY_FREE_DAY_PRICE} bakstenen, en je kan er één per week nemen.`,
+              `A day off does not break your streak. It costs ${STUDY_FREE_DAY_PRICE} bricks, and you can take one per week.`,
             )}
             {free.length > 0 ? t(` Al genomen: ${free.map(shortDay).join(', ')}.`, ` Already taken: ${free.map(shortDay).join(', ')}.`) : ''}
           </Text>
@@ -114,8 +114,8 @@ export function BlokDoelen({
           <Button
             label={
               overview.coins < STUDY_FREE_DAY_PRICE
-                ? t(`Nog ${STUDY_FREE_DAY_PRICE - overview.coins} muntjes te gaan`, `${STUDY_FREE_DAY_PRICE - overview.coins} coins to go`)
-                : t(`Nemen voor ${STUDY_FREE_DAY_PRICE} muntjes`, `Take for ${STUDY_FREE_DAY_PRICE} coins`)
+                ? t(`Nog ${STUDY_FREE_DAY_PRICE - overview.coins} bakstenen te gaan`, `${STUDY_FREE_DAY_PRICE - overview.coins} bricks to go`)
+                : t(`Nemen voor ${STUDY_FREE_DAY_PRICE} bakstenen`, `Take for ${STUDY_FREE_DAY_PRICE} bricks`)
             }
             disabled={!day || overview.coins < STUDY_FREE_DAY_PRICE}
             busy={busy}

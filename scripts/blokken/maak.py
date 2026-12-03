@@ -1,7 +1,7 @@
 """Maakt de tekeningen van Samen blokken: `python3 scripts/blokken/maak.py`.
 
 De gebouwen zijn blokjesmodellen (`vox.py`, `arenberg.py`, `leuven.py`, en
-`groot.py` voor de grote bouwwerken en `straat.py` voor wie op straat loopt, en `kaart.py` voor de stadsplannen),
+`campus.py`, `groot.py` voor de grote bouwwerken en `straat.py` voor wie op straat loopt, en `kaart.py` voor de stadsplannen),
 hier isometrisch getekend. Elke tekening is een PNG met een palet. `src/blokken/sprites.json`
 bewaart het beeld een keer, met per kleur een nummer in een gedeelde tabel; de app
 (`src/blokken/sprites.ts`) zet er het palet van het thema en van dag of nacht in. Zo
@@ -10,15 +10,15 @@ zijn vier thema's bij dag en nacht geen acht keer zoveel bestanden.
 Een beeldje van 1 pixel per blokje wordt hier viermaal vergroot, want React Native
 kan een beeld niet vergroten zonder het wazig te maken.
 
-Nodig: numpy en pillow. De avatars (`avatars/*.png`) en het muntje zijn met de hand
-gemaakte beeldjes van 20 en 17 pixels; die worden enkel vergroot.
+Nodig: numpy en pillow. De avatars (`avatars/*.png`) zijn met de hand gemaakte beeldjes van 20 pixels,
+en de baksteen komt uit `munt.py`; die worden hier enkel vergroot.
 """
 import base64, glob, json, os, struct, sys, zlib
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(__file__))
 from groot import *
 from straat import *
-import maten, kaart, angela
+import maten, kaart, campus, angela
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
 SCALE = 4
@@ -39,9 +39,9 @@ def pad(v):
   grass=top[1]>top[0]+15; w.box(0,0,1,60,36,2,'grass' if grass else 'cobble','grass2' if grass else 'cobble2',1)
   ox,oy=(60-v.X)//2,(36-v.Y)//2; occ=v.a[...,3]>0; w.a[ox:ox+v.X,oy:oy+v.Y][occ]=v.a[occ]; return w
 
-ORDER=['bos','fonske','kot','alma3','cba','begijnhof','totem','molen','oudemarkt','mtm','station','park','tti','michiel','gerechtshof','pieter','hal',
+ORDER=['bos','fonske','kot','alma3','cba','begijnhof','totem','molen','oudemarkt','mtm','station','park','tti','michiel','gerechtshof','pieter','hal',*campus.N,
   'imec','bib','kasteel','stadhuis']                                      # de kleine versie: wat iemand bouwde voor het grote bouwwerken werden, en de prestaties
-MODELS=maten.maak({**M,'bos':bos}); ALL={n:pad(MODELS[n]()) for n in ORDER}
+MODELS=maten.maak({**M,**campus.N,'bos':bos}); GROOT['gasthuis']=campus.gasthuis; ALL={n:pad(MODELS[n]()) for n in ORDER}
 
 def werf(v,q):
   """Het gebouw tot op `q` van zijn hoogte, met een steiger. De kraan is een eigen beeld."""
@@ -146,7 +146,7 @@ if __name__=='__main__':
   leeg=V(60,36,4); ground(leeg,'grass','grass2'); sprites['leeg']=[encode(iso_index(leeg))]   # een perceel waar nog niets staat
   groot={name:[encode(iso_index(werf(v,q))) for q in GROOT_STAGES]+[encode(iso_index(v))] for name,v in((n,f()) for n,f in GROOT.items())}
   vol=lambda v: dict(encode(iso_index(v)),x=v.X,y=v.Y)                     # met de maat in blokjes, want die verschilt per figuur
-  straat=dict(walkers=[{k:vol(w) for k,w in richtingen(v).items()} for v in MENSEN],cars=[{k:vol(w) for k,w in richtingen(v).items()} for v in WAGENS.values()],visitors={k:vol(f()) for k,f in BEZOEKERS.items()})
+  straat=dict(walkers=[{k:vol(w) for k,w in richtingen(v).items()} for v in MENSEN],cars=[{k:vol(w) for k,w in acht(v).items()} for v in WAGENS.values()],visitors={k:vol(f()) for k,f in BEZOEKERS.items()})
   plannen=[]
   for (a,b),zaad in kaart.ZAAD.items():
     m=kaart.plan(a,b,zaad); v=kaart.bodem(m); im,r,c=kaart.snij(iso_raw(v)); px=4 if im.shape[1]<450 else 3 if im.shape[1]<620 else 2
@@ -154,7 +154,7 @@ if __name__=='__main__':
   crane,big=encode(iso_index(kraan())),encode(iso_index(kraan_groot()))
   # Wat later bijkwam, als laatste getekend: zo houdt de rest zijn kleurnummers, en blijft plans.json byte voor byte gelijk.
   v=pad(MODELS['wtk']()); sprites['wtk']=[encode(iso_index(werf(v,q))) for q in STAGES]+[encode(iso_index(v))]     # Werktuigkunde
-  straat['van']={k:vol(w) for k,w in richtingen(angela.angela()).items()}                                       # Angela, de camionette van VTK
+  straat['van']={k:vol(w) for k,w in acht(angela.angela()).items()}                                          # Angela, de camionette van VTK
   palettes={f'{t}-{"nacht" if k else "dag"}':''.join('%02x%02x%02x'%color(t,k,c,s) for c,s in KEYS) for t in('gewoon','herfst','lente','winter') for k in(0,1)}
   out=os.path.join(ROOT,'src','blokken','sprites.json'); os.makedirs(os.path.dirname(out),exist_ok=True)
   json.dump(dict(stages=STAGES,bigStages=GROOT_STAGES,palettes=palettes,crane=crane,bigCrane=big,buildings=sprites,landmarks=groot,street=straat),open(out,'w'),separators=(',',':'))

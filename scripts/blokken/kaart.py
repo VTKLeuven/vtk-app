@@ -19,8 +19,8 @@ def pak(n,b,seed):
   size=np.array([BIG]*b+[PLOT]*n,float); half=size/2+GAP/2+rnd.uniform(0,1,(k,2))**2*8
   R=np.sqrt((4*half[:,0]*half[:,1]).sum()/np.pi)
   a=rnd.uniform(0,2*np.pi,k); r=R*np.sqrt(rnd.uniform(0,1,k)); c=np.stack([r*np.cos(a),r*np.sin(a)],1)
-  if b: c[:b]=np.array([(-.55,-.35),(.15,-.75),(-.75,.35),(.55,-.6)])[:b]*R
-  pull=np.zeros((k,2)); pull[:b]=np.array([(-.5,-.3),(.2,-.7),(-.7,.3),(.6,-.5)])[:b]*R
+  if b: c[:b]=np.array([(-.55,-.35),(.15,-.75),(-.75,.35),(.55,-.6),(-.8,-.85)])[:b]*R
+  pull=np.zeros((k,2)); pull[:b]=np.array([(-.5,-.3),(.2,-.7),(-.7,.3),(.6,-.5),(-.75,-.8)])[:b]*R
   for step in range(1500):
     c+=(pull-c)*(.012 if step<900 else 0)
     for _ in range(2 if step<900 else 6):
@@ -42,18 +42,28 @@ def glad(p,s,closed=False):
   f=gaussian_filter1d(np.vstack([2*q[0]-q[1:][::-1],q,2*q[-1]-q[:-1][::-1]]),s,axis=0); return f[m-1:2*m-1]
 
 def ringweg(pos,size):
-  """Een lus om alles heen, rond zoals de R23 en niet strak om de percelen."""
+  """Een lus om alles heen, met bochten naar binnen waar geen perceel ligt, zoals de R23."""
   pts=np.concatenate([pos+size*np.array(q) for q in((0,0),(0,1),(1,0),(1,1))]).astype(float); h=pts[ConvexHull(pts).vertices]
   mid=(h.min(0)+h.max(0))/2; a=np.linspace(0,2*np.pi,360,endpoint=False); u=np.stack([np.cos(a),np.sin(a)],1)
   r=np.array([((h-mid)@d).max() for d in u])                               # steunfunctie
   hull=np.array([min(r[j]/max(1e-6,u[i]@u[j]) for j in range(360) if u[i]@u[j]>.2) for i in range(360)])
   hull=gaussian_filter1d(np.maximum(hull,gaussian_filter1d(hull,14,mode='wrap')),9,mode='wrap')+GAP/2+5
-  for _ in range(60):                                                     # waar een hoek van een perceel te dicht komt, wijkt de ring uit
-    ring=glad(mid+u*hull[:,None],6,True); q=ring-mid; w=np.arctan2(*q.T[::-1])%(2*np.pi); o=w.argsort(); r=np.hypot(*q.T)
-    d=pts-mid; pw=np.arctan2(*d.T[::-1])%(2*np.pi); kort=np.hypot(*d.T)+RING+4-np.interp(pw,w[o],r[o],period=2*np.pi)
+  # Hoeveel plaats er per richting over is, en daar enkele deuken van ongelijke diepte in
+  rand=np.concatenate([np.concatenate([[(x+t,y+s*d) for t in range(0,w+1,4) for s in(0,1)],[(x+s*w,y+t) for t in range(0,d+1,4) for s in(0,1)]]) for (x,y),(w,d) in zip(pos,size)]).astype(float)
+  d=rand-mid; pw=np.arctan2(*d.T[::-1])%(2*np.pi); pr=np.hypot(*d.T); hoek=lambda b: np.abs((a-b+np.pi)%(2*np.pi)-np.pi)
+  nodig=np.array([pr[np.abs((pw-b+np.pi)%(2*np.pi)-np.pi)<.12].max(initial=0) for b in a])+RING+7
+  over=np.maximum(0,hull-nodig); vrij_=over.copy(); R=hull.mean()
+  for k in range(7):
+    i=int(vrij_.argmax())
+    if vrij_[i]<R*.03: break
+    br=(.2,.27,.23)[k%3]; hull=hull-min(over[i]*.85,R*(.115,.075,.095)[k%3])*np.exp(-(hoek(a[i])/br)**2); vrij_[hoek(a[i])<.62]=0
+  for _ in range(90):                                                     # waar een perceel te dicht komt, wijkt de ring uit
+    ring=glad(mid+u*hull[:,None],6,True); af=np.hypot(*(rand[:,None]-ring[None]).transpose(2,0,1)).min(1)
+    q=ring-mid; w=np.arctan2(*q.T[::-1])%(2*np.pi); o=w.argsort(); r=np.hypot(*q.T)
+    kort=np.maximum(pr+2-np.interp(pw,w[o],r[o],period=2*np.pi),RING+4-af)
     if kort.max()<=0: break
-    for i in np.nonzero(kort>0)[0]:
-      v=np.abs((a-pw[i]+np.pi)%(2*np.pi)-np.pi); hull=np.maximum(hull,hull+(kort[i]+.5)*.5*np.exp(-(v/.28)**2))
+    for i in np.argsort(-kort)[:24]:
+      if kort[i]>0: hull=np.maximum(hull,hull+(kort[i]+.5)*.12*np.exp(-(hoek(pw[i])/.22)**2))
   return ring,mid
 
 def maat(ring): s,t=ring[:,0]-ring[:,1],(ring[:,0]+ring[:,1])/2; return np.ptp(s),np.ptp(t)
@@ -213,8 +223,8 @@ def boom(v,x,y,g,h):
         if dx*dx+dy*dy+(k-2)**2*.8<=5.2: v.p(x+dx,y+dy,g+2+k,'leaf2' if (dx+dy+k)%3==0 else 'leaf')
 
 # ── Wat de app nodig heeft: plaatsen, banen en diepte ────────────────────────
-MATEN=(6,10,16,26,42,70,120); GROTE=(0,2,4)
-ZAAD={(6,0):17,(6,2):20,(6,4):25,(10,0):23,(10,2):18,(10,4):27,(16,0):1,(16,2):5,(16,4):3,(26,0):4,(26,2):15,(26,4):15,(42,0):10,(42,2):14,(42,4):11,(70,0):3,(70,2):6,(70,4):0,(120,0):1,(120,2):3,(120,4):3}
+MATEN=(6,10,16,26,42,70,120); GROTE=(0,2,4,5)
+ZAAD={(6,0):18,(6,2):20,(6,4):16,(6,5):12,(10,0):3,(10,2):18,(10,4):10,(10,5):6,(16,0):8,(16,2):5,(16,4):3,(16,5):17,(26,0):4,(26,2):17,(26,4):15,(26,5):21,(42,0):10,(42,2):14,(42,4):19,(42,5):6,(70,0):3,(70,2):6,(70,4):0,(70,5):1,(120,0):1,(120,2):3,(120,4):3,(120,5):4}
 STAP=7                                                                    # om de zoveel blokjes een punt op een baan
 
 def volgorde(pos,size):
@@ -255,16 +265,17 @@ def banen(m):
   def op(l):
     q=np.round(l).astype(int); ok=(q>=0).all(1)&(q[:,0]<X)&(q[:,1]<Y); ok[ok]=E[q[ok,0],q[ok,1]]; i=np.nonzero(ok)[0]
     return l[i[0]:i[-1]+1] if len(i) else l[:0]
-  def baan(l,closed=False):
+  def baan(l,closed=False,fijn=1):
     t=np.round(np.linspace(0,len(l),max(3,len(l)//STAP),endpoint=False) if closed else np.linspace(0,len(l)-1,max(3,len(l)//STAP))).astype(int)
-    p=np.round(l[t]).astype(int); return dict(loop=closed,points=[q for a,b in p for q in(int(a),int(b),laag(np.array([a,b]),pos,size,rank))])
+    kort=lambda q: int(q) if q==int(q) else float(q)                       # wie rijdt, wiebelt niet op halve blokjes
+    p=np.round(l[t]*fijn)/fijn; return dict(loop=closed,points=[q for a,b in p for q in(kort(a),kort(b),laag(np.array([a,b]),pos,size,rank))])
   rij,wandel,ruw=[],[],[]
   ring=m['ring']-lo
-  for o in(4,-4): l=glad(opzij(ring,o,True),1,True); rij.append(baan(l if o>0 else l[::-1],True))
+  for o in(4,-4): l=glad(opzij(ring,o,True),1,True); rij.append(baan(l if o>0 else l[::-1],True,2))
   for r in m['roads']:
     for o in(3,-3):
-      l=op(vrij(opzij(r-lo,o,False),pos,size,2)); l=l if o>0 else l[::-1]
-      if len(l)>60: rij.append(baan(l))
+      l=op(glad(vrij(opzij(r-lo,o,False),pos,size,2),4)); l=l if o>0 else l[::-1]
+      if len(l)>60: rij.append(baan(l,False,2))
     for o in(8,-8):
       l=op(opzij(r-lo,o,False)); l=l[[np.hypot(*(ring-p).T).min()>RING+1 and E[tuple(np.clip(np.round(p).astype(int),0,[X-1,Y-1]))] for p in l]] if len(l) else l
       if len(l)>50: ruw.append(vrij(l,pos,size,1))
@@ -302,4 +313,6 @@ def snij(im):
   r=np.nonzero((im>=0).any(1))[0]; c=np.nonzero((im>=0).any(0))[0]; return im[r[0]:r[-1]+1,c[0]:c[-1]+1],int(r[0]),int(c[0])
 
 if __name__=='__main__':                                                  # zoekt de zaadjes hieronder opnieuw, dat duurt minuten
-  print('ZAAD =',{(n,b):beste(n,b,30 if n<50 else 8) for n in MATEN for b in GROTE})
+  from multiprocessing import Pool
+  t=[(n,b,24 if n<50 else 8) for n in MATEN for b in GROTE]
+  with Pool() as p: print('ZAAD =',{q[:2]:s for q,s in zip(t,p.starmap(beste,t,1))})
