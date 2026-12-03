@@ -16,6 +16,25 @@ niet opnieuw moet beginnen. Pas het hier aan wanneer je het daar aanpast.
 
 **What's New in This Version** (per versie, verplicht vanaf de tweede):
 
+- **1.5.0** (3 december 2026):
+
+  ```
+  Blokken is nieuw. Je bouwt een gebouw uit Leuven of van campus Arenberg door te studeren, met een timer, een stopwatch of pomodoro. Zet je andere apps op slot zolang je bezig bent, en verdien bakstenen voor avatars, thema's of een vrije dag. Je ziet je eigen Leuven per dag, week, maand en jaar, en de teller staat op je vergrendelscherm en in een widget.
+
+  In je groep zie je wie wat bouwt. Vraag samen pauze, moedig iemand aan, of vraag of iemand niet zou moeten studeren.
+
+  Spelen, op Home: elke dag een weetje en een quiz van tien vragen, dezelfde voor jou en je vrienden, en zestien spelletjes. Daag een vriend uit voor exact hetzelfde spel.
+
+  Vrienden: stuur een link naar je groepschat, of laat je QR-code scannen, en zie elkaars lessen in de planning.
+
+  En verder: de ledenprijs bij tickets, en een duidelijkere uitleg om je lessenrooster te koppelen.
+  ```
+
+  Voor Google (428):
+
+  ```
+  Blokken is nieuw: bouw gebouwen uit Leuven door te studeren, met timer, stopwatch of pomodoro. Zet je andere apps op slot en verdien bakstenen voor avatars en thema's. De teller staat op je vergrendelscherm en in een widget. Vraag je groep om pauze of moedig iemand aan. Spelen op Home: elke dag een weetje en een quiz, en zestien spelletjes om vrienden uit te dagen. Word vrienden met een link of QR-code en zie elkaars lessen.
+  ```
 - **1.4.0** (30 november 2026):
 
   ```
