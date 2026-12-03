@@ -3,7 +3,7 @@ import { useFocusEffect } from 'expo-router';
 import { AlertTriangle, CalendarPlus, Check, ChevronLeft, ChevronRight, Flag, GraduationCap, Settings2 } from 'lucide-react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Reanimated, { runOnJS, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
   type FlatList,
@@ -54,11 +54,19 @@ import { CourseList, SemesterGrid } from './OverviewViews';
 import { ModeBar, PLANNING_MODES, ToolbarButton, type PlanningMode } from './ViewPicker';
 import { YellowRoundButton } from '../YellowHead';
 import { t } from '../../i18n';
-import { TabBarSpacer } from '../TabBar';
+import { TabBarSpacer, useTabBarSpace } from '../TabBar';
 
 const GUTTER = 44;
+/** De hoogte van een uur in de week waarmee ze de eerste keer opent. Knijpen verandert ze; zie `usePinchZoom`. */
 const HOUR = 52;
-const DAY_HEIGHT = 24 * HOUR;
+/** Helemaal uitgezoomd: bijna de hele dag in beeld. */
+const MIN_HOUR = 24;
+/** Helemaal ingezoomd: een kwartier is 40 pt hoog. */
+const MAX_HOUR = 160;
+/** De uurhoogte die iemand het laatst koos; de week opent weer zo. */
+const HOUR_KEY = 'planning-uurhoogte';
+/** Eén stap inzoomen met VoiceOver of TalkBack (veeg omhoog op de urenkolom). */
+const ZOOM_STEP = 1.25;
 const VISIBLE_DAYS = 3;
 /** Aantal dagen voor en na het zichtbare venster waarvoor dagkoppen gemount blijven. */
 const HEAD_BUFFER = 14;
@@ -77,6 +85,13 @@ const MODE_KEY = 'planning-weergave';
 
 /** De laatste opdracht van Home die al toegepast is; zie `focus`. */
 let appliedFocus: string | null = null;
+
+const clampHour = (hour: number) => Math.min(MAX_HOUR, Math.max(MIN_HOUR, hour));
+
+function storedHour(): number {
+  const value = Number(getPref(HOUR_KEY));
+  return Number.isFinite(value) && value > 0 ? clampHour(value) : HOUR;
+}
 
 function storedMode(): PlanningMode | null {
   const value = getPref(MODE_KEY);
@@ -578,6 +593,8 @@ function Grid({
   const [scrollX] = useState(() => new Animated.Value(todayIndex * column));
   const list = useRef<FlatList<string>>(null);
   const vertical = useRef<ScrollViewInstance>(null);
+  const zoom = usePinchZoom(vertical);
+  const hour = zoom.hour;
 
   useEffect(() => {
     const id = setInterval(() => setNow(nowInLeuven()), 60_000);
@@ -585,10 +602,10 @@ function Grid({
   }, []);
 
   // Open op het uur dat ertoe doet: een uur voor nu, of 's ochtends om half acht.
-  const initialY = useMemo(() => {
+  const [initialY] = useState(() => {
     const start = Math.min(Math.max(nowInLeuven().minutes - 60, 7.5 * 60), 17 * 60);
-    return (start / 60) * HOUR;
-  }, []);
+    return (start / 60) * hour;
+  });
   useEffect(() => {
     const id = requestAnimationFrame(() => vertical.current?.scrollTo({ y: initialY, animated: false }));
     return () => cancelAnimationFrame(id);
@@ -598,14 +615,20 @@ function Grid({
     days,
     content,
     column,
+    hour,
     initialX: todayIndex * column,
     initialY,
     list,
     vertical,
+    disabled: zoom.pinching,
     onDraft,
     onMovePersonal,
     onFirst: setFirst,
   });
+  // Twee vingers terwijl je een blok versleept, zoomen niet.
+  const pinch = zoom.gesture.enabled(!drag.active);
+  const scrolling = !drag.active && !zoom.pinching;
+  const hoursInView = zoom.viewport > 0 ? Math.round(zoom.viewport / hour) : null;
 
   const chipRows = useMemo(() => {
     let most = 0;
@@ -657,20 +680,46 @@ function Grid({
         </View>
       </View>
 
+      {/* Knijpen zoomt de uren; de vingers liggen in deze view, dus `focalY` telt
+          vanaf de bovenkant van wat je ziet en niet van de hele dag. */}
+      <GestureDetector gesture={pinch}>
+      <View style={styles.pane}>
       <ScrollView
         ref={vertical}
-        scrollEnabled={!drag.active}
+        scrollEnabled={scrolling}
         style={styles.root}
         contentOffset={{ x: 0, y: initialY }}
         scrollEventThrottle={16}
-        onScroll={drag.onVerticalScroll}
-        onLayout={drag.onVerticalLayout}
+        onScroll={(event) => {
+          zoom.onScroll(event);
+          drag.onVerticalScroll(event);
+        }}
+        onLayout={(event) => {
+          zoom.onLayout(event);
+          drag.onVerticalLayout(event);
+        }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       >
-        <View style={styles.body}>
-          <View style={styles.gutter}>
+        <View style={[styles.body, { height: 24 * hour }]}>
+          {/* Zonder twee vingers: met VoiceOver of TalkBack is de urenkolom een
+              regelaar, omhoog vegen zoomt in. */}
+          <View
+            style={styles.gutter}
+            accessible
+            accessibilityRole="adjustable"
+            accessibilityLabel={t('Zoom van de week', 'Week zoom')}
+            accessibilityHint={t(
+              'Veeg omhoog om in te zoomen en omlaag om uit te zoomen. Met twee vingers knijpen kan ook.',
+              'Swipe up to zoom in and down to zoom out. You can also pinch with two fingers.',
+            )}
+            accessibilityValue={hoursInView ? { text: t(`${hoursInView} uur in beeld`, `${hoursInView} hours in view`) } : undefined}
+            accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+            onAccessibilityAction={(event) =>
+              zoom.step(event.nativeEvent.actionName === 'increment' ? ZOOM_STEP : 1 / ZOOM_STEP)
+            }
+          >
             {Array.from({ length: 23 }, (_, i) => i + 1).map((h) => (
-              <Text key={h} style={[styles.hour, { top: h * HOUR - 7 }]}>
+              <Text key={h} style={[styles.hour, { top: h * hour - 7 }]}>
                 {String(h).padStart(2, '0')}:00
               </Text>
             ))}
@@ -678,7 +727,7 @@ function Grid({
           <GestureDetector gesture={drag.gesture}>
           <View style={styles.columns}>
             {Array.from({ length: 23 }, (_, i) => i + 1).map((h) => (
-              <View key={h} pointerEvents="none" style={[styles.hourLine, { top: h * HOUR }]} />
+              <View key={h} pointerEvents="none" style={[styles.hourLine, { top: h * hour }]} />
             ))}
             <Animated.FlatList
               ref={list}
@@ -687,7 +736,7 @@ function Grid({
               keyExtractor={(date) => date}
               getItemLayout={(_, index) => ({ length: column, offset: column * index, index })}
               initialScrollIndex={todayIndex}
-              scrollEnabled={!drag.active}
+              scrollEnabled={scrolling}
               snapToInterval={column}
               decelerationRate="fast"
               showsHorizontalScrollIndicator={false}
@@ -701,11 +750,12 @@ function Grid({
               })}
               onMomentumScrollEnd={(e) => onSettle(e.nativeEvent.contentOffset.x)}
               onScrollEndDrag={(e) => onSettle(e.nativeEvent.contentOffset.x)}
-              extraData={`${now.date}:${now.minutes}:${content.size}:${drag.movingKey ?? ''}:${draft?.date ?? ''}:${draft?.startMin ?? ''}`}
+              extraData={`${now.date}:${now.minutes}:${content.size}:${drag.movingKey ?? ''}:${draft?.date ?? ''}:${draft?.startMin ?? ''}:${hour}`}
               renderItem={({ item }) => (
                 <DayColumn
                   date={item}
                   width={column}
+                  hour={hour}
                   blocks={content.get(item)?.blocks ?? EMPTY_BLOCKS}
                   nowMinutes={item === now.date ? now.minutes : null}
                   onSelect={onSelect}
@@ -714,15 +764,129 @@ function Grid({
                 />
               )}
             />
-            <DragBlock state={drag.overlay} width={column} />
+            <DragBlock state={drag.overlay} width={column} hour={hour} />
           </View>
           </GestureDetector>
         </View>
         <TabBarSpacer />
       </ScrollView>
       </View>
+      </GestureDetector>
+      </View>
     </View>
   );
+}
+
+/**
+ * Knijpen in de week, zoals in Agenda op iOS: twee vingers uit elkaar maakt een
+ * uur hoger, naar elkaar toe zet meer van de dag in beeld. Het uur tussen je
+ * vingers blijft onder je vingers, ook wanneer je ze tegelijk verschuift.
+ *
+ * Het raster wordt bij elke stap echt opnieuw getekend en niet uitgerekt (dan
+ * zou de tekst mee uitrekken), maar hoogstens één keer per frame. De nieuwe
+ * scrollpositie gaat in `useLayoutEffect` mee met de commit van de nieuwe
+ * hoogte; met een frame ertussen sprong de dag even weg. Wat je kiest, bewaart
+ * het toestel, en de week opent de volgende keer weer zo.
+ */
+function usePinchZoom(vertical: React.RefObject<ScrollViewInstance | null>) {
+  const tabSpace = useTabBarSpace();
+  const [hour, setHour] = useState(storedHour);
+  const [pinching, setPinching] = useState(false);
+  const [viewport, setViewport] = useState(0);
+  // Wat de callbacks van het gebaar lezen en schrijven, buiten de render om.
+  const live = useRef({ hour, scrollY: 0, viewport: 0, started: false, startHour: hour, startScale: 1, minute: 0 });
+  const pending = useRef<{ hour: number; y: number } | null>(null);
+  const frame = useRef(0);
+  const scrollTarget = useRef<number | null>(null);
+
+  useLayoutEffect(() => {
+    const target = scrollTarget.current;
+    if (target === null) return;
+    scrollTarget.current = null;
+    vertical.current?.scrollTo({ y: target, animated: false });
+  }, [hour, vertical]);
+
+  useEffect(() => () => cancelAnimationFrame(frame.current), []);
+
+  /** Naar deze uurhoogte, met `y` bovenaan wat je ziet. Hoogstens één keer per frame. */
+  const zoomTo = useCallback(
+    (next: number, y: number) => {
+      pending.current = { hour: clampHour(next), y };
+      if (frame.current) return;
+      frame.current = requestAnimationFrame(() => {
+        frame.current = 0;
+        const step = pending.current;
+        pending.current = null;
+        if (!step) return;
+        const l = live.current;
+        const max = Math.max(0, 24 * step.hour + tabSpace - l.viewport);
+        const target = Math.min(Math.max(0, step.y), max);
+        if (step.hour === l.hour) {
+          // Tegen de grens van de zoom: enkel nog meeschuiven met je vingers.
+          vertical.current?.scrollTo({ y: target, animated: false });
+          return;
+        }
+        l.hour = step.hour;
+        scrollTarget.current = target;
+        setHour(step.hour);
+      });
+    },
+    [tabSpace, vertical],
+  );
+
+  const save = (value: number) => setPref(HOUR_KEY, String(Math.round(value)));
+
+  // Zoals bij het slepen: de refs worden pas gelezen wanneer het gebaar loopt.
+  /* eslint-disable react-hooks/refs */
+  const gesture = Gesture.Pinch()
+    .runOnJS(true)
+    .onStart((event) => {
+      const l = live.current;
+      l.started = true;
+      l.startHour = l.hour;
+      // De schaal telt vanaf het neerzetten van de vingers, niet vanaf het begin
+      // van het gebaar; zonder dit sprong de eerste stap.
+      l.startScale = event.scale || 1;
+      l.minute = ((l.scrollY + event.focalY) / l.hour) * 60;
+      setPinching(true);
+    })
+    .onUpdate((event) => {
+      const l = live.current;
+      if (!l.started) return;
+      const next = clampHour((l.startHour * event.scale) / l.startScale);
+      zoomTo(next, (l.minute / 60) * next - event.focalY);
+    })
+    .onFinalize(() => {
+      const l = live.current;
+      if (!l.started) return;
+      l.started = false;
+      setPinching(false);
+      save(pending.current?.hour ?? l.hour);
+    });
+  /* eslint-enable react-hooks/refs */
+
+  return {
+    hour,
+    pinching,
+    viewport,
+    gesture,
+    /** Eén stap in of uit, rond het midden van wat je ziet. */
+    step: (factor: number) => {
+      const l = live.current;
+      const middle = l.viewport / 2;
+      const minute = ((l.scrollY + middle) / l.hour) * 60;
+      const next = clampHour(l.hour * factor);
+      zoomTo(next, (minute / 60) * next - middle);
+      save(next);
+    },
+    onScroll: (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+      live.current.scrollY = event.nativeEvent.contentOffset.y;
+    },
+    onLayout: (event: LayoutChangeEvent) => {
+      live.current.viewport = event.nativeEvent.layout.height;
+      setViewport(event.nativeEvent.layout.height);
+    },
+  };
 }
 
 /**
@@ -745,10 +909,12 @@ function useDragToPlace({
   days,
   content,
   column,
+  hour,
   initialX,
   initialY,
   list,
   vertical,
+  disabled,
   onDraft,
   onMovePersonal,
   onFirst,
@@ -756,10 +922,14 @@ function useDragToPlace({
   days: string[];
   content: Map<string, DayContent>;
   column: number;
+  /** De hoogte van een uur, zoals je ingezoomd staat. */
+  hour: number;
   initialX: number;
   initialY: number;
   list: React.RefObject<FlatList<string> | null>;
   vertical: React.RefObject<ScrollViewInstance | null>;
+  /** Terwijl je knijpt om te zoomen. */
+  disabled: boolean;
   onDraft: (draft: ItemDraft) => void;
   onMovePersonal: (item: AppPlanningPersonal, date: string, startMin: number, endMin: number) => void;
   onFirst: (index: number) => void;
@@ -793,16 +963,16 @@ function useDragToPlace({
   });
 
   // Alles wat de callbacks lezen, via een ref: het gebaar wordt niet opnieuw opgebouwd bij elke render.
-  const latest = useRef({ days, content, column, onDraft, onMovePersonal, onFirst });
+  const latest = useRef({ days, content, column, hour, onDraft, onMovePersonal, onFirst });
   useEffect(() => {
-    latest.current = { days, content, column, onDraft, onMovePersonal, onFirst };
+    latest.current = { days, content, column, hour, onDraft, onMovePersonal, onFirst };
   });
 
   const place = useCallback(() => {
     const d = state.current;
-    const { days: list_, column: col } = latest.current;
+    const { days: list_, column: col, hour: hr } = latest.current;
     const contentY = d.vy + vOffset.current;
-    const minute = (contentY / HOUR) * 60 - d.grab;
+    const minute = (contentY / hr) * 60 - d.grab;
     d.start = Math.min(Math.max(Math.round(minute / SNAP) * SNAP, 0), 24 * 60 - d.duration);
     d.day = Math.min(Math.max(Math.floor((d.x + hOffset.current) / col), 0), list_.length - 1);
     overlay.day.value = d.day;
@@ -830,7 +1000,7 @@ function useDragToPlace({
       }
     }
     const edgeY = 40;
-    const max = Math.max(0, DAY_HEIGHT - viewportHeight.current);
+    const max = Math.max(0, 24 * latest.current.hour - viewportHeight.current);
     let next = vOffset.current;
     if (d.vy < edgeY) next = Math.max(0, next - 12);
     else if (d.vy > viewportHeight.current - edgeY) next = Math.min(max, next + 12);
@@ -845,9 +1015,9 @@ function useDragToPlace({
   const begin = useCallback(
     (x: number, y: number) => {
       const d = state.current;
-      const { days: list_, content: map, column: col } = latest.current;
+      const { days: list_, content: map, column: col, hour: hr } = latest.current;
       const dayIndex = Math.min(Math.max(Math.floor((x + hOffset.current) / col), 0), list_.length - 1);
-      const minute = (y / HOUR) * 60;
+      const minute = (y / hr) * 60;
       const hit = (map.get(list_[dayIndex])?.blocks ?? []).find(
         (block) => block.ref.kind === 'personal' && minute >= block.startMin && minute <= block.endMin,
       );
@@ -921,6 +1091,7 @@ function useDragToPlace({
   // render; de regel ziet het verschil niet.
   /* eslint-disable react-hooks/refs */
   const gesture = Gesture.Pan()
+    .enabled(!disabled)
     .activateAfterLongPress(LONG_PRESS_MS)
     .onStart((event) => {
       runOnJS(begin)(event.x, event.y);
@@ -957,7 +1128,7 @@ function useDragToPlace({
 type DragOverlay = ReturnType<typeof useDragToPlace>['overlay'];
 
 /** Het blok onder je vinger: zweeft boven het raster en volgt dag en kwartier. */
-function DragBlock({ state, width }: { state: DragOverlay; width: number }) {
+function DragBlock({ state, width, hour }: { state: DragOverlay; width: number; hour: number }) {
   const [label, setLabel] = useState('');
   useEffect(() => {
     state.setLabel.current = setLabel;
@@ -967,8 +1138,8 @@ function DragBlock({ state, width }: { state: DragOverlay; width: number }) {
   }, [state.setLabel]);
   const animated = useAnimatedStyle(() => ({
     opacity: state.visible.value,
-    top: (state.start.value / 60) * HOUR + 1,
-    height: (state.duration.value / 60) * HOUR - 2,
+    top: (state.start.value / 60) * hour + 1,
+    height: (state.duration.value / 60) * hour - 2,
     left: state.day.value * width - state.scroll.value + 2,
   }));
   return (
@@ -1043,6 +1214,7 @@ const DayHead = memo(function DayHead({
 const DayColumn = memo(function DayColumn({
   date,
   width,
+  hour,
   blocks,
   nowMinutes,
   onSelect,
@@ -1051,6 +1223,8 @@ const DayColumn = memo(function DayColumn({
 }: {
   date: string;
   width: number;
+  /** De hoogte van een uur, zoals je ingezoomd staat. */
+  hour: number;
   blocks: Block[];
   nowMinutes: number | null;
   onSelect: (ref: Ref) => void;
@@ -1062,10 +1236,14 @@ const DayColumn = memo(function DayColumn({
   const placed = useMemo(() => place(blocks), [blocks]);
   const weekend = weekdayOf(date) >= 5;
   return (
-    <View style={[styles.column, { width }, weekend && styles.weekend]}>
+    <View style={[styles.column, { width, height: 24 * hour }, weekend && styles.weekend]}>
       {placed.map((block) => {
-        const top = (block.startMin / 60) * HOUR + 1;
-        const height = Math.max(24, ((block.endMin - block.startMin) / 60) * HOUR - 2);
+        const top = (block.startMin / 60) * hour + 1;
+        // Een kort blok blijft aantikbaar: 24 pt op de hoogte waarmee de week opent,
+        // wat minder wanneer je uitzoomt, zodat het niet over het volgende uur valt.
+        const height = Math.max(Math.min(24, hour / 2 + 6), ((block.endMin - block.startMin) / 60) * hour - 2);
+        // Te laag voor het uur en de titel onder elkaar: dan staan ze op één regel.
+        const compact = height < 34;
         const look = BLOCK_STYLE[block.tone];
         const laneWidth = width / block.lanes;
         const lines = Math.max(1, Math.floor((height - 18) / 15));
@@ -1101,9 +1279,17 @@ const DayColumn = memo(function DayColumn({
               block.done && styles.done,
               block.hidden && styles.blockHidden,
               block.key === movingKey && styles.blockMoving,
+              compact && styles.blockCompact,
               pressed && styles.pressed,
             ]}
           >
+            {compact ? (
+              <Text numberOfLines={1} style={[styles.blockTitle, { color: look.title }, block.done && styles.struck]}>
+                {block.time ? <Text style={[styles.blockTime, { color: look.color }]}>{block.time} </Text> : null}
+                {block.title}
+              </Text>
+            ) : (
+            <>
             <View style={styles.blockTop}>
               {block.tone === 'vtk' ? (
                 <Image
@@ -1133,11 +1319,13 @@ const DayColumn = memo(function DayColumn({
                 {block.place}
               </Text>
             ) : null}
+            </>
+            )}
           </Pressable>
         );
       })}
       {nowMinutes !== null ? (
-        <View pointerEvents="none" style={[styles.nowLine, { top: (nowMinutes / 60) * HOUR }]}>
+        <View pointerEvents="none" style={[styles.nowLine, { top: (nowMinutes / 60) * hour }]}>
           <View style={styles.nowDot} />
         </View>
       ) : null}
@@ -1146,7 +1334,7 @@ const DayColumn = memo(function DayColumn({
           pointerEvents="none"
           style={[
             styles.draft,
-            { top: (draft.startMin / 60) * HOUR + 1, height: ((draft.endMin - draft.startMin) / 60) * HOUR - 2 },
+            { top: (draft.startMin / 60) * hour + 1, height: ((draft.endMin - draft.startMin) / 60) * hour - 2 },
           ]}
         >
           <Text style={styles.draftTime}>{clock(draft.startMin)}</Text>
@@ -1241,6 +1429,8 @@ const clock = (minutes: number) => {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: COLORS.paper },
+  // Waar je knijpt om te zoomen: de uren en de dagen, zonder de dagkoppen erboven.
+  pane: { flex: 1 },
   padded: { padding: SPACING.xl - 4, gap: SPACING.md },
   pressed: { opacity: 0.7 },
   muted: { color: COLORS.muted },
@@ -1339,7 +1529,7 @@ const styles = StyleSheet.create({
   chipVtk: { backgroundColor: COLORS.lowBg, borderColor: COLORS.yellowDeep },
   chipText: { fontFamily: FONTS.medium, fontSize: 11, color: COLORS.ink },
 
-  body: { flexDirection: 'row', height: DAY_HEIGHT },
+  body: { flexDirection: 'row' },
   gutter: { width: GUTTER },
   hour: {
     position: 'absolute',
@@ -1351,7 +1541,7 @@ const styles = StyleSheet.create({
   },
   columns: { flex: 1 },
   hourLine: { position: 'absolute', left: 0, right: 0, height: 1, backgroundColor: COLORS.line },
-  column: { height: DAY_HEIGHT, borderLeftWidth: 1, borderLeftColor: COLORS.line },
+  column: { borderLeftWidth: 1, borderLeftColor: COLORS.line },
   weekend: { backgroundColor: IS_DARK ? 'rgba(255, 255, 255, 0.03)' : 'rgba(14, 26, 54, 0.03)' },
 
   // Getinte blokken; de kleur zegt de soort. De rand van 1 px heeft bij een les
@@ -1370,6 +1560,7 @@ const styles = StyleSheet.create({
   blockMandatory: { borderLeftWidth: 3, borderLeftColor: PLANNING.danger },
   blockHidden: { borderStyle: 'dashed', opacity: 0.5 },
   blockMoving: { opacity: 0.3 },
+  blockCompact: { paddingVertical: 2, justifyContent: 'center' },
   blockTop: { flexDirection: 'row', alignItems: 'center', gap: 3 },
   blockBadge: { marginLeft: 'auto', paddingHorizontal: 4, borderRadius: RADIUS.pill, backgroundColor: COLORS.band, flexShrink: 1 },
   blockBadgeText: { fontFamily: FONTS.bold, fontSize: 9, lineHeight: 13, color: COLORS.onDark },
