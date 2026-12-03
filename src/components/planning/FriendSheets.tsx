@@ -33,7 +33,7 @@ export function FriendsSheet({
         <Text style={styles.text}>
           {handle.resource.error && !handle.resource.data
             ? messageFor(handle.resource.error)
-            : t('Laat een vriend je QR-code scannen, of scan de zijne. Daarna zien jullie elkaars lessen, en kan je een les van een vriend in je eigen rooster zetten.', "Let a friend scan your QR code, or scan theirs. Then you see each other's classes, and you can put a friend's class in your own timetable.")}
+            : t('Stuur een link naar je groepschat, of laat een vriend je QR-code scannen. Daarna zien jullie elkaars lessen, en kan je een les van een vriend in je eigen rooster zetten.', "Send a link to your group chat, or let a friend scan your QR code. Then you see each other's classes, and you can put a friend's class in your own timetable.")}
         </Text>
       ) : (
         <>

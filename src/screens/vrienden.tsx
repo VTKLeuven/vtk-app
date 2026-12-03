@@ -1,11 +1,19 @@
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { Trash2 } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, Share, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { ApiError } from '../api/client';
-import type { AppFriend, AppFriendCode, AppFriendError, AppFriends } from '../api/contract';
-import { addFriend, fetchFriendCode, fetchFriends, removeFriend } from '../api/endpoints';
+import type { AppFriend, AppFriendCode, AppFriendError, AppFriendLink, AppFriends } from '../api/contract';
+import {
+  addFriend,
+  createFriendLink,
+  fetchFriendCode,
+  fetchFriendInvite,
+  fetchFriendLink,
+  fetchFriends,
+  removeFriend,
+} from '../api/endpoints';
 import { messageFor, useResource } from '../api/useResource';
 import { HeadScroll } from '../components/HeadScroll';
 import { PageHead } from '../components/PageHead';
@@ -13,28 +21,37 @@ import { FriendBadge } from '../components/planning/FriendSheets';
 import { QrScanner } from '../components/QrScanner';
 import { Button, Card, CardList, SectionHeading } from '../components/ui';
 import { VtkQr } from '../components/VtkQr';
+import { formatShortDate } from '../format';
+import { useTabRouter } from '../navigation';
 import { scanKindOf } from '../scanKind';
+import { useApp } from '../state/app';
 import { writeCache } from '../storage';
 import { COLORS, RADIUS, SPACING, TYPE } from '../theme/tokens';
-import { t } from '../i18n';
+import { LANG, t } from '../i18n';
 
 /** Hoe vaak we kijken of iemand je code scande, zolang ze op het scherm staat. */
 const POLL_MS = 3_000;
 
 /**
- * Vrienden: je QR-code tonen, die van een ander scannen, en de lijst.
+ * Vrienden: een link sturen, je QR-code tonen of die van een ander scannen, en de lijst.
  *
- * De ene toont, de andere scant, en dan zien jullie elkaars lessen. Er is bewust
- * geen zoekveld en geen uitnodiging: je staat naast elkaar, of je wordt het niet.
- * Je code vervalt na vijf minuten en vernieuwt zichzelf, zodat een foto ervan
+ * **De link is voor een groepschat** (december 2026): `vtk.be/vriend/<code>`, veertien
+ * dagen geldig, en de site stuurt door naar dit scherm met `?link=`. Iedereen die hem
+ * opent en bevestigt, wordt je vriend. Die ene bevestiging moet: je deelt er ook je
+ * eigen rooster mee. Een nieuwe link maken zet de vorige uit.
+ *
+ * Er is bewust geen zoekveld. Je QR-code vervalt na vijf minuten en vernieuwt zichzelf, zodat een foto ervan
  * niemand blijvend toont waar je zit. Wie ze toont, ziet de nieuwe vriend vanzelf
  * in de lijst verschijnen.
  */
 export default function VriendenScreen() {
+  const { link } = useLocalSearchParams<{ link?: string }>();
+  const { viewer } = useApp();
+  const router = useTabRouter();
   const [scanning, setScanning] = useState(false);
   const [busy, setBusy] = useState(false);
   const [fresh, setFresh] = useState<AppFriends | null>(null);
-  const resource = useResource('vrienden', fetchFriends);
+  const resource = useResource('vrienden', fetchFriends, '', viewer !== null);
   const friends = (fresh ?? resource.data)?.friends ?? [];
 
   // Wie we al kenden, om te zien wie erbij kwam terwijl je code openstond.
@@ -62,7 +79,7 @@ export default function VriendenScreen() {
   // Zolang je code openstaat, kijken of iemand ze scande.
   useFocusEffect(
     useCallback(() => {
-      if (scanning) return;
+      if (scanning || !viewer) return;
       let alive = true;
       const timer = setInterval(() => {
         fetchFriends()
@@ -73,8 +90,32 @@ export default function VriendenScreen() {
         alive = false;
         clearInterval(timer);
       };
-    }, [scanning, accept]),
+    }, [scanning, viewer, accept]),
   );
+
+  // Binnengekomen met een link uit een groepschat: zeggen van wie hij is, en vragen.
+  const handled = useRef<string | null>(null);
+  useEffect(() => {
+    if (!link || !viewer || handled.current === link) return;
+    handled.current = link;
+    const failed = (error: unknown) => Alert.alert(t('Dat lukte niet', 'That did not work'), friendErrorText(error));
+    fetchFriendInvite(link)
+      .then(({ name, alreadyFriends }) => {
+        if (alreadyFriends) {
+          Alert.alert(t('Jullie zijn al vrienden', 'You are already friends'), name);
+          return;
+        }
+        Alert.alert(
+          t(`Vrienden worden met ${name}?`, `Become friends with ${name}?`),
+          t('Jullie zien dan elkaars lessen, met uur en lokaal.', "You will then see each other's classes, with time and room."),
+          [
+            { text: t('Annuleren', 'Cancel'), style: 'cancel' },
+            { text: t('Vrienden worden', 'Become friends'), onPress: () => void addFriend(link).then(accept).catch(failed) },
+          ],
+        );
+      })
+      .catch(failed);
+  }, [link, viewer, accept]);
 
   const scan = async (value: string) => {
     if (busy) return;
@@ -126,12 +167,27 @@ export default function VriendenScreen() {
       ],
     );
 
+  if (!viewer) {
+    return (
+      <HeadScroll head={<PageHead title={t('Vrienden', 'Friends')} />} style={styles.root} contentContainerStyle={styles.content}>
+        <Card>
+          <Text style={styles.caption}>
+            {t('Log in om vrienden te worden. Daarna gaat de link verder.', 'Log in to become friends. The link then continues.')}
+          </Text>
+        </Card>
+        <Button label={t('Inloggen', 'Log in')} onPress={() => router.push('/inloggen')} />
+      </HeadScroll>
+    );
+  }
+
   return (
     <HeadScroll
       head={<PageHead title={t('Vrienden', 'Friends')} subtitle={t('Zie elkaars lessenrooster', "See each other's timetable")} />}
       style={styles.root}
       contentContainerStyle={styles.content}
     >
+      <FriendLinkCard />
+      <SectionHeading>{t('Of met een QR-code', 'Or with a QR code')}</SectionHeading>
       {scanning ? (
         <View style={styles.camera}>
           <QrScanner onScan={(value) => void scan(value)} paused={busy} hint={t('Richt op de code van je vriend', "Point at your friend's code")} />
@@ -174,6 +230,82 @@ export default function VriendenScreen() {
         <Text style={styles.hint}>{messageFor(resource.error)}</Text>
       ) : null}
     </HeadScroll>
+  );
+}
+
+/** Je link voor in een groepschat: maken, doorsturen, of vervangen door een nieuwe. */
+function FriendLinkCard() {
+  const [link, setLink] = useState<AppFriendLink | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    fetchFriendLink()
+      .then((next) => alive && setLink(next))
+      // Zonder netwerk maakt "Link sturen" er gewoon een.
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const share = (target: AppFriendLink) =>
+    Share.share({
+      message: t(
+        `Word mijn vriend in de VTK-app, dan zien we elkaars lessenrooster: ${target.url}`,
+        `Become my friend in the VTK app, so we can see each other's timetable: ${target.url}`,
+      ),
+    });
+
+  const make = async (): Promise<AppFriendLink | null> => {
+    setBusy(true);
+    try {
+      const next = await createFriendLink();
+      setLink(next);
+      return next;
+    } catch (error) {
+      Alert.alert(t('Dat lukte niet', 'That did not work'), messageFor(error instanceof Error ? error : null));
+      return null;
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Card style={styles.link}>
+      <Text style={styles.name}>{t('Stuur een link naar je groepschat', 'Send a link to your group chat')}</Text>
+      <Text style={styles.hint}>
+        {t('Iedereen die erop drukt en bevestigt, wordt je vriend.', 'Everyone who taps it and confirms becomes your friend.')}
+        {link
+          ? t(` Hij werkt tot ${formatShortDate(link.expiresAt, LANG, false)}.`, ` It works until ${formatShortDate(link.expiresAt, LANG, false)}.`)
+          : t(' Hij werkt veertien dagen.', ' It works for fourteen days.')}
+      </Text>
+      <Button
+        label={t('Link sturen', 'Send link')}
+        busy={busy}
+        onPress={() => void (async () => {
+          const target = link ?? (await make());
+          if (target) await share(target);
+        })()}
+      />
+      {link ? (
+        <Button
+          label={t('Nieuwe link maken', 'Create a new link')}
+          variant="ghost"
+          disabled={busy}
+          onPress={() =>
+            Alert.alert(
+              t('Nieuwe link maken?', 'Create a new link?'),
+              t('De vorige link werkt dan niet meer. Je vrienden blijven je vrienden.', 'The previous link stops working. Your friends stay your friends.'),
+              [
+                { text: t('Annuleren', 'Cancel'), style: 'cancel' },
+                { text: t('Maken', 'Create'), onPress: () => void make() },
+              ],
+            )
+          }
+        />
+      ) : null}
+    </Card>
   );
 }
 
@@ -231,11 +363,11 @@ function friendErrorText(error: unknown): string {
   const code = error instanceof ApiError ? (error.code as AppFriendError | undefined) : undefined;
   switch (code) {
     case 'CODE_EXPIRED':
-      return t('Die code is vervallen. Laat je vriend het scherm opnieuw openen.', 'That code has expired. Ask your friend to reopen the screen.');
+      return t('Die code of link is vervallen. Vraag je vriend een nieuwe.', 'That code or link has expired. Ask your friend for a new one.');
     case 'CODE_INVALID':
-      return t('Dit is geen vriendencode. Je vriend vindt ze linksboven in de week van de planning.', 'This is not a friend code. Your friend can find it at the top left of the week in the planning.');
+      return t('Deze code of link werkt niet (meer). Je vriend vindt ze linksboven in de week van de planning.', 'This code or link does not work (anymore). Your friend can find it at the top left of the week in the planning.');
     case 'OWN_CODE':
-      return t('Dit is je eigen code.', 'This is your own code.');
+      return t('Dit is je eigen code of link.', 'This is your own code or link.');
     case 'TOO_MANY_FRIENDS':
       return t('Je hebt het maximum aantal vrienden bereikt.', 'You have reached the maximum number of friends.');
     default:
@@ -247,6 +379,7 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: COLORS.paper },
   content: { padding: SPACING.lg, gap: SPACING.md },
   camera: { height: 340, borderRadius: 20, overflow: 'hidden' },
+  link: { gap: SPACING.sm },
   code: { alignItems: 'center', gap: SPACING.md },
   // Een QR-code blijft in elk thema donker op wit.
   plate: { backgroundColor: COLORS.plate, borderRadius: RADIUS.md, padding: SPACING.md },
