@@ -7,6 +7,7 @@ import type { AppStudyGroup, AppStudyMemberState, AppStudyNudgeErrorCode } from 
 import { sendStudyNudge } from '../../api/endpoints';
 import { messageFor } from '../../api/useResource';
 import { t } from '../../i18n';
+import { getPref, setPref } from '../../storage';
 import { COLORS, RADIUS } from '../../theme/tokens';
 
 /** De grenzen staan op de server (`lib/app-api/studyNudges.ts`); hier enkel de zinnen. */
@@ -62,8 +63,35 @@ export function useNudges(group: AppStudyGroup) {
       setBusy(false);
     }
   };
-  return { sent, busy, send };
+  /** De eerste keren zegt een venster eerst wat er gebeurt: een ballonnetje alleen zegt dat niet. */
+  const press = (member: AppStudyMemberState) => {
+    const shown = Number(getPref(EXPLAINED) ?? 0);
+    if (shown >= EXPLAIN_TIMES) return void send(member);
+    setPref(EXPLAINED, String(shown + 1));
+    const first = member.name.split(' ')[0];
+    Alert.alert(
+      member.studying ? t(`${first} aanmoedigen?`, `Cheer on ${first}?`) : t(`${first} porren?`, `Nudge ${first}?`),
+      member.studying
+        ? t(
+            `${first} is nu aan het studeren en krijgt een melding dat je aanmoedigt. Een keer per dag per persoon.`,
+            `${first} is studying right now and gets a notification that you are cheering them on. Once a day per person.`,
+          )
+        : t(
+            `${first} krijgt een melding met de vraag of het geen tijd is om te studeren, en dat die van jou komt. Een keer per dag per persoon.`,
+            `${first} gets a notification asking whether it is time to study, and that it comes from you. Once a day per person.`,
+          ),
+      [
+        { text: t('Annuleren', 'Cancel'), style: 'cancel' },
+        { text: member.studying ? t('Aanmoedigen', 'Cheer on') : t('Porren', 'Nudge'), onPress: () => void send(member) },
+      ],
+    );
+  };
+  return { sent, busy, send, press };
 }
+
+/** Zo vaak legt het venster uit wat het ballonnetje doet, op dit toestel. */
+const EXPLAIN_TIMES = 3;
+const EXPLAINED = 'blokken.porren.uitgelegd';
 
 /** Het ballonnetje naast een naam. Wie bezig is, moedig je aan; wie dat niet is, por je. Wie pauzeert, laten we met rust. */
 export function NudgeButton({ member, nudges }: { member: AppStudyMemberState; nudges: ReturnType<typeof useNudges> }) {
@@ -82,7 +110,7 @@ export function NudgeButton({ member, nudges }: { member: AppStudyMemberState; n
       accessibilityState={{ disabled: nudges.busy || done }}
       disabled={nudges.busy || done}
       hitSlop={6}
-      onPress={() => void nudges.send(member)}
+      onPress={() => nudges.press(member)}
       style={({ pressed }) => [styles.button, pressed && styles.pressed, done && styles.done]}
     >
       <Icon color={COLORS.strong} size={17} />

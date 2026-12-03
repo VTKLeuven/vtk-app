@@ -133,8 +133,14 @@ def n(c): return rgb(c)
 LEAF=[n('leaf'),n('#9DB84A'),n('#D98B2B')]; LEAF2=[n('leaf2'),n('#87A33D'),n('#C4741D')]
 ROOF={n(c) for c in('slate','slate2','cobble','cobble2','#B4BDCC','#7C828E','steel2','zwart2','#5B4038','beton','beton2','path','copper','copper2','#8A6B4B','#7A5D40')}
 ROOF|={n(c) for c in('wtkbeton','wtkbeton2')}                              # sneeuw op de vensterbanken van Werktuigkunde
+ROOF|={n(c) for c in('#4B5468','#3F4759')}                                  # en op de leien daken van de Oude Markt
+BLAD,BLAD2=n('#4F8E49'),n('#3F7A3C')                                       # de geschoren boompjes van de Oude Markt
 def themed(theme,c,s):
   m={}
+  if c in (BLAD,BLAD2):                                                     # kaal in de winter, geel in de herfst
+    if theme=='winter': return (n('#E4EAF1') if c==BLAD else n('#C9D2DD')) if s=='T' else (n('#8C7F74') if c==BLAD else n('#685C52'))
+    if theme=='herfst': return n('#D9A23A') if c==BLAD else n('#C07A2A')
+    return c
   if theme=='herfst':
     m={n('grass'):n('#A9A552'),n('grass2'):n('#9C9747'),KR:n('#E2622F'),KR2:n('#B3461C')}
     for a in LEAF: m[a]=n('#D9702B')

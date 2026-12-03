@@ -68,7 +68,7 @@ export default function BlokWinkelScreen() {
   return (
     <HeadScroll head={head} style={styles.root} contentContainerStyle={styles.content}>
       <View style={styles.saldo}>
-        <Coins amount={shop.coins} size={46} />
+        <Coins amount={shop.coins} size={36} />
         <Text style={[styles.hint, styles.flex]}>
           {t(
             `1 baksteen per ${STUDY_COIN_MINUTES} minuten met je apps op slot.`,
@@ -155,7 +155,7 @@ export default function BlokWinkelScreen() {
                   {has ? (
                     <Text style={styles.price}>{shop.avatar === entry.key ? t('Aan', 'In use') : t('Van jou', 'Yours')}</Text>
                   ) : (
-                    <Coins amount={entry.price} />
+                    <Coins amount={entry.price} size={22} />
                   )}
                 </Pressable>
               );

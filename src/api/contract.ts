@@ -1572,7 +1572,7 @@ export type AppStudyBuildingKey = (typeof STUDY_BUILDINGS)[number]["key"];
 
 /**
  * Deze vier bouwde je in de eerste week met een timer; nu zijn het grote bouwwerken
- * (`STUDY_LANDMARKS`). De Oude Markt volgde in december 2026, als het grootste. De
+ * (`STUDY_LANDMARKS`). De Oude Markt volgde in december 2026, op de plaats van Gasthuisberg. De
  * minuten blijven voor wat er toen gebouwd is, en voor een oudere app die ze nog aanbiedt.
  */
 const FORMER_BUILDINGS: Record<string, number> = { kasteel: 90, bib: 120, imec: 150, stadhuis: 180, oudemarkt: 90 };
@@ -1589,9 +1589,9 @@ export function studyBuildingMinutes(key: string): number | null {
 export const STUDY_LANDMARKS = [
   { key: "bib", hours: 50 },
   { key: "imec", hours: 100 },
+  { key: "oudemarkt", hours: 150 },
   { key: "kasteel", hours: 200 },
   { key: "stadhuis", hours: 250 },
-  { key: "oudemarkt", hours: 300 },
 ] as const;
 
 /**
@@ -1675,12 +1675,12 @@ export const STUDY_AVATARS = [
   { key: "draak", shelf: "dieren", price: 400 },
 ] as const;
 
-/** Thema's voor je eiland: andere bomen, grond en kraan. `gewoon` heeft iedereen. */
+/** Thema's voor je eiland: andere bomen, grond en kraan. `gewoon` heeft iedereen. In de volgorde van de winkel: de seizoenen na elkaar. */
 export const STUDY_THEMES = [
   { key: "gewoon", price: 0 },
   { key: "herfst", price: 150 },
-  { key: "lente", price: 250 },
   { key: "winter", price: 150 },
+  { key: "lente", price: 250 },
 ] as const;
 
 export type AppStudyAvatarKey = (typeof STUDY_AVATARS)[number]["key"];

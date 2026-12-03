@@ -176,49 +176,98 @@ def wiel(v,cx,y,cz,r,tanden,spaken=0):
       elif q<=1.5: v.p(cx+a,y,cz+b,'ijzer2')
       elif spaken and q<r-1 and q*abs(math.sin(m))<=.7: v.p(cx+a,y,cz+b,'ijzer')
 def wtk():
-  """Werktuigkunde, Celestijnenlaan 300: een lange betonnen strook met lintramen, een bakstenen trappentoren, en voor de deur de lier."""
-  v=V(60,36,34); ground(v,'grass','grass2'); v.box(0,32,1,60,36,2,'cobble','cobble2'); v.box(27,18,1,32,32,2,'cobble','cobble2')
-  def strook(x0,y0,x1,y1,lagen):
-    """Een gelijkvloers dat achter kolommen terugwijkt, en daarboven `lagen` verdiepingen met een lintraam tussen betonnen banden."""
-    top=G+5+5*lagen+2; v.box(x0,y0,G,x1,y1,top,'wtkbeton','wtkbeton2'); v.box(x0+1,y0+1,top-1,x1-1,y1-1,top,'#7C828E')
-    v.a[x0+1:x1-1,y1-2:y1,G:G+5]=0; v.a[x1-2:x1,y0+1:y1-1,G:G+5]=0
-    for x in range(x0+1,x1-2):
-      for z in range(G,G+5): v.p(x,y1-3,z,'w2' if (x-x0)%4==0 or z==G+4 else 'glas2' if z==G+3 else 'glas')
-    for y in range(y0+1,y1-2):
-      for z in range(G,G+5): v.p(x1-3,y,z,'w2' if (y1-y)%4==0 or z==G+4 else 'glas2' if z==G+3 else 'glas')
-    for x in list(range(x0,x1-1,8))+[x1-1]: v.box(x,y1-1,G,x+1,y1,G+5,'wtkbeton2')
-    for y in(y0,(y0+y1)//2): v.box(x1-1,y,G,x1,y+1,G+5,'wtkbeton2')
-    for k in range(lagen):
-      z=G+7+5*k
+  """Werktuigkunde, Celestijnenlaan 300: een betonnen blok van vijf verdiepingen met dubbele ramen
+  tussen betonnen stijlen en banden, de kop met het FabLab op het gelijkvloers, een bakstenen
+  trappentoren die erboven uitsteekt, ervoor de lage aula's in baksteen met een lint donkere ramen,
+  achteraan de witte uitbreiding met haar grijze toren, en op het gras voor de kop de lier op
+  twee stapels dwarsliggers."""
+  C.update(wtkbr='#B9705A',wtkbr2='#AA634E')
+  v=V(60,36,42); ground(v,'grass','grass2')
+  # de Celestijnenlaan vooraan, met een fietspad, en het pad naar de kop
+  v.box(0,33,1,60,36,2,'cobble','cobble2'); v.box(0,31,1,60,33,2,'#C5694F')
+  v.box(46,26,1,60,31,2,'path'); v.box(44,14,1,48,31,2,'path')
+
+  # ── achteraan links: de witte uitbreiding met de grijze toren
+  v.box(0,1,G,7,13,G+22,'w2','w3')
+  for z in range(G+3,G+21,5):
+    for y in range(2,12): v.p(6,y,z,'glas' if y%3 else 'zwart'); v.p(6,y,z+1,'glas2' if y%3 else 'zwart')
+  v.box(0,1,G+22,7,13,G+23,'w3')
+  v.box(1,2,G,5,7,G+30,'#5B6475','#535C6C'); v.box(1,2,G+30,5,7,G+31,'#7C828E')
+
+  # ── het betonnen blok: vijf verdiepingen op een terugwijkend gelijkvloers
+  X0,Y0,X1,Y1=6,2,47,13; T=G+5+5*5
+  v.box(X0,Y0,G,X1,Y1,T,'wtkbeton','wtkbeton2'); v.box(X0,Y0,T,X1,Y1,T+1,'wtkbeton2'); v.box(X0+1,Y0+1,T,X1-1,Y1-1,T+1,'#7C828E')
+  def gevel(langs,at,u0,u1,z0):
+    """Een verdieping: een betonnen band van 2 en daarboven ramen van 3, per travee van 5 twee ramen."""
+    for u in range(u0,u1):
+      k=(u-u0)%5
       for j in range(3):
-        for x in range(x0+1,x1-1): v.a[x,y1-1,z+j]=0; v.p(x,y1-2,z+j,'zwart' if (x-x0)%3==0 else 'glas2' if j==2 else 'glas')
-        for y in range(y0+1,y1-1): v.a[x1-1,y,z+j]=0; v.p(x1-2,y,z+j,'zwart' if (y1-y)%3==0 else 'glas2' if j==2 else 'glas')
-  strook(3,6,20,18,3); strook(25,6,57,18,3)
-  # de trappentoren in baksteen, hoger dan de rest, met een smalle strook glas
-  v.box(19,4,G,26,20,G+28,'brick','brick2'); v.box(19,4,G+28,26,20,G+29,'wtkbeton')
-  for z in range(G+3,G+26): v.p(23,19,z,'zwart' if (z-G)%5==0 else 'glas2'); v.p(24,19,z,'zwart' if (z-G)%5==0 else 'glas')
-  for y in(8,14): v.side(y,G+23,2,3,'glas',25)
-  # de ingang met een blauw huisnummer
-  v.box(27,15,G,31,16,G+4,'dark'); v.p(32,17,G+3,'almablauw'); v.p(33,17,G+3,'almablauw')
-  # luchtgroepen van de labo's op het dak
-  for x,y in((34,9),(45,9)): v.box(x,y,G+24,x+6,y+5,G+27,'steel','steel2'); v.box(x+1,y+1,G+27,x+5,y+4,G+28,'steel2')
-  v.box(8,9,G+24,12,13,G+26,'steel','steel2')
-  # de lier: een groot tandwiel voor een balk op twee stapels dwarsliggers, met een rondsel en een trommel op de as
-  for x0 in(3,23):
-    for k in range(7):
-      if k%2: v.box(x0,24,G+k,x0+4,25,G+k+1,'biels'); v.box(x0,29,G+k,x0+4,30,G+k+1,'biels')
-      else: v.box(x0,24,G+k,x0+1,30,G+k+1,'biels2'); v.box(x0+3,24,G+k,x0+4,30,G+k+1,'biels2')
-  v.box(2,26,G+7,28,27,G+9,'ijzer','ijzer2')
-  wiel(v,12,27,G+9,7,12,6); wiel(v,20,27,G+11,2,6)
-  v.box(12,27,G+11,26,28,G+12,'steel2'); v.box(24,27,G+9,26,28,G+11,'ijzer2')
-  for a in range(-2,3):
-    for b in range(-2,3):
-      if a*a+b*b<=5: v.p(24+a,28,G+11+b,'ijzer')
-  # fietsen aan een rek, en bomen
-  v.box(36,29,G,57,30,G+1,'steel2')
-  for i,x in enumerate(range(37,57,3)):
-    k=('red','almablauw','dark','gold','white2','red','almablauw')[i]; v.p(x,30,G,'dark'); v.p(x,32,G,'dark'); v.p(x,31,G+1,k); v.p(x,30,G+1,k); v.p(x,32,G+1,'dark')
-  tree(v,33,25,8,'#9DB84A','#87A33D'); tree(v,46,24,7,'#9DB84A','#87A33D'); tree(v,57,23,9)
+        c='wtkbeton2' if k==0 else ('zwart' if k==3 else ('glas2' if j==2 else 'glas'))
+        if langs=='x': v.p(u,at,z0+2+j,c)
+        else: v.p(at,u,z0+2+j,c)
+  for k in range(5):
+    z=G+5+5*k; gevel('x',Y1-1,X0+1,X1-1,z); gevel('y',X1-1,Y0+1,Y1-1,z)
+    v.box(X0,Y1-1,z,X1,Y1+1,z+1,'wtkbeton')                                  # de lijst steekt een blokje uit
+    v.box(X1-1,Y0,z,X1+1,Y1+1,z+1,'wtkbeton')
+  # het gelijkvloers wijkt terug achter kolommen; aan de kop het FabLab achter donker glas
+  v.a[X0+1:X1-1,Y1-2:Y1,G:G+5]=0; v.a[X1-2:X1,Y0+1:Y1-1,G:G+5]=0
+  for x in range(X0+1,X1-2):
+    for z in range(G,G+5): v.p(x,Y1-3,z,'wtkbeton2' if (x-X0)%5==0 or z==G+4 else 'glas')
+  for y in range(Y0+1,Y1-2):
+    for z in range(G,G+5): v.p(X1-3,y,z,'zwart' if (y-Y0)%3==0 or z==G+4 else 'glasd')
+  for x in range(X0,X1,10): v.box(x,Y1-1,G,x+1,Y1,G+5,'wtkbeton2')
+  for y in (Y0,Y0+5,Y1-1): v.box(X1-1,y,G,X1,y+1,G+5,'wtkbeton2')
+  v.box(X1-1,Y1-1,G+3,X1,Y1,G+4,'almablauw')                                  # het blauwe bordje "300"
+  for x,y in ((14,5),(26,5)): v.box(x,y,T+1,x+5,y+4,T+3,'steel','steel2')
+  for x in range(31,45,3): v.box(x,4,T+1,x+2,11,T+2,'#5B6475')                 # zonnepanelen
+
+  # ── de trappentoren in baksteen, hoger dan het blok, met een smalle strook ramen
+  tx0,ty0,tx1,ty1,TT=36,10,42,17,T+5
+  v.box(tx0,ty0,G,tx1,ty1,TT,'wtkbr','wtkbr2'); v.box(tx0,ty0,TT,tx1,ty1,TT+1,'wtkbeton')
+  for z in range(G+6,TT-2,5):
+    v.box(tx1-1,ty0+1,z,tx1,ty0+4,z+3,'zwart'); v.box(tx1-1,ty0+2,z+1,tx1,ty0+4,z+3,'glas')
+    v.box(tx1-1,ty0+1,z+3,tx1,ty0+4,z+5,'wtkbeton')
+  v.box(tx1-1,ty1-3,G,tx1,ty1-1,G+4,'dark')                                    # de deur
+
+  # ── de aula's: laag, in baksteen, met een lint donkere ramen en een betonnen rand
+  ax0,ay0,ax1,ay1,AT=2,13,36,28,G+12
+  v.box(ax0,ay0,G,ax1,ay1,AT,'wtkbr','wtkbr2'); v.box(ax0,ay0,AT-1,ax1,ay1+1,AT+1,'wtkbeton')
+  v.box(ax0+1,ay0+1,AT,ax1-1,ay1-1,AT+1,'#7C828E')
+  for x in range(ax0+1,ax1-1):
+    for z in range(G+6,G+10):
+      if (x-ax0)%9: v.p(x,ay1-1,z,'zwart' if (x-ax0)%3==0 else 'glasd')
+  for y in range(ay0+1,ay1-1):
+    for z in range(G+6,G+10):
+      if (y-ay0)%7: v.p(ax1-1,y,z,'zwart' if (y-ay0)%3==0 else 'glasd')
+  # de ingangen van auditorium A, B en C: glas onder een wit bord
+  for x in (9,20):
+    v.box(x,ay1-1,G,x+4,ay1,G+5,'glas'); v.box(x+1,ay1-1,G,x+2,ay1,G+4,'zwart')
+    v.box(x,ay1-1,G+6,x+4,ay1,G+10,'w1'); v.box(x+1,ay1-1,G+7,x+3,ay1,G+9,'zwart')
+  v.box(12,17,AT,20,23,AT+2,'steel','steel2')
+
+  # ── op het gras voor de kop: de lier, rechtop naar de straat gekeerd
+  def wiel(x,cy,cz,r,tanden,spaken=0):
+    for a in range(-r-1,r+2):
+      for b in range(-r-1,r+2):
+        q=(a*a+b*b)**.5; t=math.atan2(b,a); m=t-round(t/(math.pi/3))*(math.pi/3)
+        if r-1<=q<=r or (r<q<=r+1 and int((t+math.pi)/(2*math.pi)*tanden*2)%2==0): v.p(x,cy+a,cz+b,'ijzer')
+        elif q<=1.5: v.p(x,cy+a,cz+b,'ijzer2')
+        elif spaken and q<r-1 and q*abs(math.sin(m))<=.7: v.p(x,cy+a,cz+b,'ijzer')
+  for y0 in (16,27):
+    for k in range(5):
+      if k%2: v.box(51,y0,G+k,55,y0+3,G+k+1,'biels')
+      else: v.box(51,y0,G+k,52,y0+3,G+k+1,'biels2'); v.box(54,y0,G+k,55,y0+3,G+k+1,'biels2')
+  v.box(51,16,G+5,55,30,G+6,'ijzer','ijzer2')
+  wiel(54,24,G+12,6,14,6); wiel(53,19,G+9,2,6)
+  v.box(52,18,G+8,55,22,G+11,'ijzer2'); v.box(51,24,G+12,55,25,G+13,'steel2')
+
+  # ── fietsen aan een rek, jonge bomen en een lantaarn
+  v.box(4,29,G,36,30,G+1,'steel2')
+  for i,x in enumerate(range(5,36,3)):
+    k=('red','almablauw','dark','gold','white2','red','almablauw','dark','gold','white2','red')[i]
+    v.p(x,29,G,'dark'); v.p(x,31,G,'dark'); v.p(x,30,G+1,k); v.p(x,29,G+1,k); v.p(x,31,G+1,'dark')
+  tree(v,49,8,9,'#9DB84A','#87A33D'); tree(v,57,5,8); tree(v,41,25,7,'#9DB84A','#87A33D'); tree(v,58,32,7,'#9DB84A','#87A33D')
+  v.box(47,22,G,48,23,G+11,'steel2'); v.box(46,22,G+11,49,23,G+12,'steel')
   return v
 NW=dict(tti=tti,cba=cba,alma3=alma3,mtm=mtm,imec=imec,molen=molen,wtk=wtk); M.update(NW)
 if __name__=='__main__':

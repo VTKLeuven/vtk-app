@@ -16,8 +16,8 @@ import { Button, Card } from '../ui';
 import { LandmarkImage, ProgressBar } from './blokArt';
 
 /**
- * De grote bouwwerken (december 2026): de universiteitsbibliotheek, imec, het kasteel,
- * het stadhuis en de Oude Markt. Je kiest er één als doel, en alles wat je daarna studeert telt mee,
+ * De grote bouwwerken (december 2026): de universiteitsbibliotheek, imec, de Oude Markt,
+ * het kasteel en het stadhuis. Je kiest er één als doel, en alles wat je daarna studeert telt mee,
  * naast het gewone gebouw van je sessie.
  */
 
@@ -137,8 +137,8 @@ export function LandmarkCard({ overview, look, onChange }: { overview: AppStudyO
           <Text style={styles.title}>{t('Bouw iets groots', 'Build something big')}</Text>
           <Text style={styles.explain}>
             {t(
-              `De bib, imec, het kasteel, het stadhuis of de hele Oude Markt: je studeert er ${HOURS} uur naartoe, sessie na sessie.`,
-              `The library, imec, the castle, the town hall or the whole Oude Markt: ${HOURS} hours of studying, session after session.`,
+              `De bib, imec, de Oude Markt, het kasteel of het stadhuis: je studeert er ${HOURS} uur naartoe, sessie na sessie.`,
+              `The library, imec, the Oude Markt, the castle or the town hall: ${HOURS} hours of studying, session after session.`,
             )}
           </Text>
           <Button label={t('Kies je bouwwerk', 'Choose your landmark')} onPress={() => setPicking(true)} />
