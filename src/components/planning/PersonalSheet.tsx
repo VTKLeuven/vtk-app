@@ -146,6 +146,7 @@ export function PersonalSheet({
             }}
             trackColor={{ true: COLORS.ink, false: COLORS.line2 }}
             accessibilityLabel={t('Hele dag', 'All day')}
+            style={styles.switch}
           />
         </View>
         <View style={styles.line} />
@@ -259,6 +260,9 @@ const styles = StyleSheet.create({
   note: { minHeight: 90, paddingTop: 12, textAlignVertical: 'top' },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 50, paddingHorizontal: SPACING.md },
   rowLabel: { ...TYPE.body, color: COLORS.ink },
+  // Op iOS geeft React Native een Switch `alignSelf: 'flex-start'` mee, en dan stond
+  // hij bovenaan de rij van 50 pt terwijl "Hele dag" in het midden stond.
+  switch: { alignSelf: 'center' },
   values: { flexDirection: 'row', gap: SPACING.sm },
   pill: {
     fontFamily: FONTS.medium,
