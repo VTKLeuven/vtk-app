@@ -216,6 +216,17 @@ const HEAD_DARK: typeof HEAD_LIGHT = {
 export const HEAD = IS_DARK ? HEAD_DARK : IS_NAVY ? HEAD_NAVY : HEAD_LIGHT;
 
 /**
+ * De kleuren van elk thema naast elkaar, enkel voor de eerste start: daar kleurt
+ * het scherm mee met wat je aantikt, nog voor de app herstart. Elk ander scherm
+ * gebruikt `COLORS` en `HEAD`.
+ */
+export const THEME_COLORS = {
+  light: { colors: LIGHT, head: HEAD_LIGHT },
+  navy: { colors: NAVY, head: HEAD_NAVY },
+  dark: { colors: DARK, head: HEAD_DARK },
+} as const;
+
+/**
  * De zwevende tabbalk van glas (optie A, eind november 2026; zie
  * `src/components/TabBar.tsx`). Op iOS 26 is het glas echt (`GlassView`); daar
  * gelden enkel `rim` en de pil. Elders is het een bijna dekkend vlak met dezelfde
