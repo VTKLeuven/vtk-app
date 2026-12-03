@@ -19,6 +19,7 @@ import {
   cityPlan,
   groundSprite,
   landmarkSprite,
+  vanSprite,
   visitorSprite,
   walkerSprite,
   type Heading,
@@ -147,6 +148,16 @@ export function Island({
         walks: false,
       });
     });
+    // Angela, de camionette van VTK, rijdt even snel als de eerste auto en een halve baan erachter: zo haalt ze hem nooit in.
+    const lead = moves.find((move) => move.key === 'wagen-0');
+    if (lead) {
+      moves.push({
+        ...lead,
+        key: 'angela',
+        sprites: HEADINGS.map((heading) => vanSprite(heading, look)),
+        start: (lead.start + 0.5) % 1,
+      });
+    }
     plan.walks.slice(0, WALKERS).forEach((lane, index) => {
       const pick = chance(index * 11 + 51);
       moves.push({

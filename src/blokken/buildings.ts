@@ -115,6 +115,14 @@ const INFO: Record<string, Info> = {
       'The niches stayed empty for centuries. The 230-plus statues were only added in the nineteenth century.',
     ),
   },
+  // Nog niet in STUDY_BUILDINGS: de app kent naam en tekening al, zodat het gebouw meteen klopt zodra de site het toevoegt.
+  arenberg: {
+    name: 'Arenberg',
+    fact: t(
+      'Op Arenberg herken je het gebouw van Werktuigkunde aan de lier voor de deur. Het staat net voorbij de brug over de Dijle.',
+      'On Arenberg, you can spot the Mechanical Engineering building by the winch in front of it. It stands just past the bridge over the Dijle.',
+    ),
+  },
 };
 
 /** Een gebouw dat deze app nog niet kent, komt van een nieuwere server. */

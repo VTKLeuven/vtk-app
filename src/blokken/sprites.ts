@@ -29,6 +29,8 @@ type Data = {
     walkers: Record<Heading, StreetRaw>[];
     cars: Record<Heading, StreetRaw>[];
     visitors: Record<AppStudyVisitorKey, StreetRaw>;
+    /** Angela, de camionette van VTK. */
+    van: Record<Heading, StreetRaw>;
   };
 };
 const { stages, bigStages, palettes, crane, bigCrane, buildings, landmarks, street } = data as Data;
@@ -124,6 +126,11 @@ export function walkerSprite(pick: number, heading: Heading, look: Look): Street
 export function carSprite(pick: number, heading: Heading, look: Look): StreetSprite {
   const index = Math.floor(pick * street.cars.length);
   return onStreet(`wagen:${index}:${heading}`, street.cars[index][heading], look);
+}
+
+/** Angela, de camionette van VTK. Apart van de auto's, zodat die op hun baan blijven wat ze waren. */
+export function vanSprite(heading: Heading, look: Look): StreetSprite {
+  return onStreet(`angela:${heading}`, street.van[heading], look);
 }
 
 /** Een easter egg; die kijkt altijd naar `x+`. */

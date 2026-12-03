@@ -18,7 +18,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(__file__))
 from groot import *
 from straat import *
-import maten, kaart
+import maten, kaart, angela
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
 SCALE = 4
@@ -111,6 +111,7 @@ def encode(im,SCALE=SCALE):
 def n(c): return rgb(c)
 LEAF=[n('leaf'),n('#9DB84A'),n('#D98B2B')]; LEAF2=[n('leaf2'),n('#87A33D'),n('#C4741D')]
 ROOF={n(c) for c in('slate','slate2','cobble','cobble2','#B4BDCC','#7C828E','steel2','zwart2','#5B4038','beton','beton2','path','copper','copper2','#8A6B4B','#7A5D40')}
+ROOF|={n(c) for c in('arenbergbeton','arenbergbeton2')}                    # sneeuw op de vensterbanken van Arenberg
 def themed(theme,c,s):
   m={}
   if theme=='herfst':
@@ -151,6 +152,9 @@ if __name__=='__main__':
     m=kaart.plan(a,b,zaad); v=kaart.bodem(m); im,r,c=kaart.snij(iso_raw(v)); px=4 if im.shape[1]<450 else 3 if im.shape[1]<620 else 2
     e=encode(im,px); plannen.append(dict(plots=a,big=b,left=v.Y-c,top=v.Z-r,**e,**kaart.banen(m))); print(a,b,im.shape[::-1],len(e['tail'])//1024,'kB',len(plannen[-1]['drives']),len(plannen[-1]['walks']),len(plannen[-1]['guests']))
   crane,big=encode(iso_index(kraan())),encode(iso_index(kraan_groot()))
+  # Wat later bijkwam, als laatste getekend: zo houdt de rest zijn kleurnummers, en blijft plans.json byte voor byte gelijk.
+  v=pad(MODELS['arenberg']()); sprites['arenberg']=[encode(iso_index(werf(v,q))) for q in STAGES]+[encode(iso_index(v))]     # Arenberg
+  straat['van']={k:vol(w) for k,w in richtingen(angela.angela()).items()}                                       # Angela, de camionette van VTK
   palettes={f'{t}-{"nacht" if k else "dag"}':''.join('%02x%02x%02x'%color(t,k,c,s) for c,s in KEYS) for t in('gewoon','herfst','lente','winter') for k in(0,1)}
   out=os.path.join(ROOT,'src','blokken','sprites.json'); os.makedirs(os.path.dirname(out),exist_ok=True)
   json.dump(dict(stages=STAGES,bigStages=GROOT_STAGES,palettes=palettes,crane=crane,bigCrane=big,buildings=sprites,landmarks=groot,street=straat),open(out,'w'),separators=(',',':'))
