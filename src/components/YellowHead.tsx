@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { ChevronLeft } from 'lucide-react-native';
+import { ChevronDown, ChevronLeft } from 'lucide-react-native';
 import { Animated, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -36,6 +36,7 @@ export function YellowHead<T extends string>({
   tabs,
   right,
   back = false,
+  onTitlePress,
   children,
 }: {
   title: string;
@@ -62,6 +63,8 @@ export function YellowHead<T extends string>({
    * eigen regel eronder, zodat een lange naam de knoppen niet wegduwt.
    */
   back?: boolean;
+  /** Enkel met `back`: een tik op de titel kiest iets anders (je blokgroep); er staat een pijltje bij. */
+  onTitlePress?: () => void;
   children?: React.ReactNode;
 }) {
   const insets = useSafeAreaInsets();
@@ -109,13 +112,23 @@ export function YellowHead<T extends string>({
               </YellowHeadButton>
             ) : null}
             <View style={styles.inlineText}>
-              <Text
-                accessibilityRole="header"
-                numberOfLines={3}
-                style={[styles.title, styles.titleInline, title.length > 30 && styles.titleInlineLong]}
+              <Pressable
+                accessible={Boolean(onTitlePress)}
+                accessibilityRole="button"
+                accessibilityHint={onTitlePress ? t('Tik om te wisselen', 'Tap to switch') : undefined}
+                disabled={!onTitlePress}
+                onPress={onTitlePress}
+                style={({ pressed }) => [styles.titleRow, pressed && styles.pressed]}
               >
-                {title}
-              </Text>
+                <Text
+                  accessibilityRole="header"
+                  numberOfLines={3}
+                  style={[styles.title, styles.titleInline, title.length > 30 && styles.titleInlineLong, styles.titleShrink]}
+                >
+                  {title}
+                </Text>
+                {onTitlePress ? <ChevronDown color={HEAD.title} size={21} strokeWidth={2.4} /> : null}
+              </Pressable>
               {/* Onder de titel, naast de terugknop: links gelijk met de titel. */}
               {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
             </View>
@@ -294,6 +307,8 @@ const styles = StyleSheet.create({
   },
   inlineRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, minHeight: 44 },
   inlineText: { flex: 1, gap: 2 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  titleShrink: { flexShrink: 1 },
   titleInline: { fontSize: 26, lineHeight: 30, letterSpacing: -0.8 },
   titleInlineLong: { fontSize: 21, lineHeight: 25, letterSpacing: -0.5 },
   subtitle: { fontFamily: FONTS.semibold, fontSize: 13, color: HEAD.ink },

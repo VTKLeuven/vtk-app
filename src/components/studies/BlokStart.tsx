@@ -1,29 +1,31 @@
-import { ChevronRight } from 'lucide-react-native';
-import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-
+import { ChevronDown, ChevronRight, Lock } from 'lucide-react-native';
+import { useEffect, useRef, useState } from 'react';
 import {
-  STUDY_BUILDINGS,
-  STUDY_COIN_MINUTES,
-  STUDY_POMODOROS,
-  type AppStudyMode,
-  type AppStudyOverview,
-  type AppStudyTask,
-} from '../../api/contract';
+  ActivityIndicator,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Switch,
+  Text,
+  useWindowDimensions,
+  View,
+  type ScrollViewInstance,
+} from 'react-native';
+
+import { STUDY_BUILDINGS, STUDY_POMODOROS, type AppPlanning, type AppStudyMode, type AppStudyOverview, type AppStudyTask } from '../../api/contract';
 import { buildingName, minutesOf } from '../../blokken/buildings';
-import { CAN_LOCK, focusChoice, missingPermissions, setFocusChoice } from '../../focus';
+import { CAN_LOCK, allowedCount, focusChoice, missingPermissions, setFocusChoice } from '../../focus';
 import { formatSpan } from '../../format';
 import { t } from '../../i18n';
 import { getPref, setPref } from '../../storage';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../../theme/tokens';
-import { CARD_SHADOW } from '../HomeSection';
-import { Sheet } from '../planning/PlanningSheets';
-import { Button } from '../ui';
+import { usePagerLock } from '../TabPager';
+import { Sheet, SHEET_SIDE } from '../planning/PlanningSheets';
+import { Button, CardList } from '../ui';
 import { BuildingImage, Choices, Segments } from './blokArt';
 import { CANNOT_LOCK, LockLine, lockRequired } from './BlokSlot';
-import { TaskInputs } from './BlokTaken';
-import { SubjectRow } from './BlokVak';
-import { FocusSheet } from './FocusSheet';
+import { SubjectPicker, SubjectsEditor } from './BlokVak';
+import { FocusContent, FOCUS_TITLE } from './FocusSheet';
 
 /** Wat je koos om te beginnen. */
 export type StartInput = {
@@ -38,6 +40,9 @@ const MODE_PREF = 'blok.mode';
 const BUILDING_PREF = 'blok.building';
 const POMODORO_PREF = 'blok.pomodoro';
 
+/** De breedte van één gebouw in de rij; wat ernaast ligt, steekt er half uit. */
+const STEP = 220;
+
 function savedMode(): AppStudyMode {
   const mode = getPref(MODE_PREF);
   return mode === 'stopwatch' || mode === 'pomodoro' ? mode : 'timer';
@@ -48,36 +53,59 @@ function savedBuilding(): string {
   return STUDY_BUILDINGS.some((entry) => entry.key === key) ? key! : 'cba';
 }
 
+const indexOf = (key: string) => Math.max(0, STUDY_BUILDINGS.findIndex((entry) => entry.key === key));
+
+/** Welk blad open staat. Er is er altijd maar één: een blad boven een blad loopt op iOS vast. */
+type Open = 'settings' | 'focus' | 'start' | 'subject' | 'subjects' | 'buildings';
+
 /**
- * Kiezen wat je bouwt. Het gebouw bepaalt de tijd: een timer van 45 minuten is de
- * CBA. Bij een stopwatch kies je niets en krijg je wat je tijd waard is.
+ * Kiezen wat je bouwt. **Eén gebouw, je vak en de knop** (voorstel A, december
+ * 2026): alles wat je zelden verandert, zit in een blad. De ronde knop in de kop
+ * opent Instellingen (`settingsOpen`), de pil je vak en je taken, en een tik op het
+ * gebouw de lijst met alle gebouwen.
+ *
+ * Het gebouw bepaalt de tijd: een timer van 45 minuten is de CBA. Bij een stopwatch
+ * kies je niets en krijg je wat je tijd waard is.
  */
 export function BlokStart({
   overview,
-  planningSubjects,
+  planning,
   busy,
+  settingsOpen,
+  onCloseSettings,
   onStart,
   onSaveSubjects,
 }: {
   overview: AppStudyOverview;
-  planningSubjects: string[];
+  planning: AppPlanning | null;
   busy: boolean;
+  settingsOpen: boolean;
+  onCloseSettings: () => void;
   onStart: (input: StartInput, withLock: boolean) => void;
   onSaveSubjects: (subjects: string[]) => Promise<void>;
 }) {
+  const { height } = useWindowDimensions();
   const [mode, setMode] = useState<AppStudyMode>(savedMode);
   const [building, setBuilding] = useState(savedBuilding);
   const [pomodoro, setPomodoro] = useState(() => (getPref(POMODORO_PREF) === '1' ? 1 : 0));
   const [subject, setSubject] = useState('');
   const [tasks, setTasks] = useState<string[]>([]);
   const [choice, setChoice] = useState(focusChoice);
-  const [sheet, setSheet] = useState<'start' | 'settings' | 'buildings' | null>(null);
+  const [sheet, setSheet] = useState<Open | null>(null);
+  const open: Open | null = sheet ?? (settingsOpen ? 'settings' : null);
   const required = lockRequired(overview);
 
+  // Op een klein toestel een kleiner gebouw, zodat de knop in beeld blijft.
+  const image = height < 740 ? 140 : height < 900 ? 172 : 200;
   const minutes = minutesOf(building);
   const cycle = STUDY_POMODOROS[pomodoro];
-  const rounds = Math.ceil(minutes / cycle.focus);
   const withLock = CAN_LOCK && choice !== 'off';
+  const taskCount = tasks.filter((text) => text.trim()).length;
+
+  const close = () => {
+    setSheet(null);
+    onCloseSettings();
+  };
 
   const begin = (locked: boolean) =>
     onStart(
@@ -91,207 +119,374 @@ export function BlokStart({
       locked,
     );
 
+  const chooseLock = (locked: boolean) => {
+    const next = locked ? 'on' : 'off';
+    setFocusChoice(next);
+    setChoice(next);
+  };
+
   const pickBuilding = (key: string) => {
     setBuilding(key);
     setPref(BUILDING_PREF, key);
   };
 
+  const titles: Record<Open, string> = {
+    settings: t('Instellingen', 'Settings'),
+    focus: FOCUS_TITLE,
+    start: FOCUS_TITLE,
+    subject: t('Waaraan werk je?', 'What are you working on?'),
+    subjects: t('Vakken beheren', 'Manage courses'),
+    buildings: t('Wat bouw je?', 'What will you build?'),
+  };
+
   return (
     <View style={styles.root}>
-      <Segments
-        value={mode}
-        options={[
-          { value: 'timer', label: 'Timer' },
-          { value: 'stopwatch', label: 'Stopwatch' },
-          { value: 'pomodoro', label: 'Pomodoro' },
-        ]}
-        onChange={(next) => {
-          setMode(next);
-          setPref(MODE_PREF, next);
-        }}
-      />
+      {mode === 'stopwatch' ? (
+        <View style={[styles.growing, { height: image * 1.12 }]}>
+          <BuildingImage building="bos" progress={0} width={image} />
+        </View>
+      ) : (
+        <BuildingPager value={building} image={image} onChange={pickBuilding} onOpen={() => setSheet('buildings')} />
+      )}
 
       <View style={styles.time}>
-        <Text style={styles.big}>
-          {mode === 'stopwatch' ? '0:00' : mode === 'timer' ? formatSpan(minutes * 60) : `${rounds} x ${cycle.focus} min`}
+        <Text style={styles.big} numberOfLines={1} adjustsFontSizeToFit>
+          {mode === 'stopwatch'
+            ? '0:00'
+            : mode === 'timer'
+              ? formatSpan(minutes * 60)
+              : `${Math.ceil(minutes / cycle.focus)} x ${cycle.focus} min`}
         </Text>
         <Text style={styles.sub}>
-          {mode === 'stopwatch'
-            ? t('Hoe langer je blijft, hoe groter het gebouw', 'The longer you stay, the bigger the building')
-            : mode === 'pomodoro'
-              ? `${buildingName(building)}, ${
-                  withLock
-                    ? t(`in de pauze van ${cycle.rest} minuten zijn je apps open`, `your apps are open in the ${cycle.rest}-minute breaks`)
-                    : t(`met telkens ${cycle.rest} minuten pauze`, `with ${cycle.rest}-minute breaks`)
-                }`
-              : withLock
-                ? `${buildingName(building)}, ${t(
-                    `goed voor ${Math.floor(minutes / STUDY_COIN_MINUTES) + Math.floor(minutes / 30)} muntjes`,
-                    `worth ${Math.floor(minutes / STUDY_COIN_MINUTES) + Math.floor(minutes / 30)} coins`,
-                  )}`
-                : buildingName(building)}
+          {mode === 'stopwatch' ? t('Je gebouw groeit mee met je tijd', 'Your building grows with your time') : buildingName(building)}
         </Text>
       </View>
 
-      {mode === 'pomodoro' ? (
-        <View style={styles.centered}>
-          <Choices
-            value={pomodoro}
-            options={STUDY_POMODOROS.map((entry, index) => ({ value: index, label: `${entry.focus} / ${entry.rest}` }))}
-            onChange={(next) => {
-              setPomodoro(next);
-              setPref(POMODORO_PREF, String(next));
-            }}
-          />
-        </View>
-      ) : null}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={
+          subject.trim()
+            ? t(`Vak: ${subject.trim()}. Tik om te wijzigen`, `Course: ${subject.trim()}. Tap to change`)
+            : t('Vak kiezen', 'Choose a course')
+        }
+        onPress={() => setSheet('subject')}
+        style={({ pressed }) => [styles.pill, pressed && styles.pressed]}
+      >
+        <Text style={styles.pillText} numberOfLines={1}>
+          {subject.trim() || t('Vak kiezen', 'Choose a course')}
+        </Text>
+        {taskCount > 0 ? (
+          <Text style={styles.pillCount}>{`${taskCount} ${taskCount === 1 ? t('taak', 'task') : t('taken', 'tasks')}`}</Text>
+        ) : null}
+        <ChevronDown color={COLORS.muted} size={17} />
+      </Pressable>
 
-      {mode === 'stopwatch' ? null : (
-        <View style={styles.pick}>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            style={styles.strip}
-            contentContainerStyle={styles.stripRow}
-          >
-            {STUDY_BUILDINGS.map((entry) => (
-              <BuildingTile
-                key={entry.key}
-                building={entry.key}
-                width={116}
-                active={entry.key === building}
-                onPress={() => pickBuilding(entry.key)}
-              />
-            ))}
-          </ScrollView>
-          <Pressable accessibilityRole="button" onPress={() => setSheet('buildings')} style={styles.all} hitSlop={6}>
-            <Text style={styles.allText}>{t('Alle gebouwen', 'All buildings')}</Text>
-            <ChevronRight color={COLORS.muted} size={16} />
-          </Pressable>
-        </View>
-      )}
-
-      <SubjectRow
-        value={subject}
-        onChange={setSubject}
-        subjects={overview.subjects}
-        fromPlanning={planningSubjects}
-        onSave={onSaveSubjects}
-      />
-      <TaskInputs tasks={tasks} onChange={setTasks} />
-
-      {CAN_LOCK ? (
-        <LockLine
-          locked={withLock}
-          text={
-            withLock
-              ? t('Je andere apps gaan op slot', 'Your other apps will be locked')
-              : required
-                ? t('Zonder slot: geen muntjes, en niet in de ranglijst', 'Without the lock: no coins, and not on the leaderboard')
-                : t('Zonder slot: geen muntjes', 'Without the lock: no coins')
-          }
-          onPress={() => setSheet('settings')}
-        />
-      ) : (
-        <Text style={styles.hint}>{required ? CANNOT_LOCK : t('Muntjes verdien je in een versie van de app met het slot.', 'You earn coins in a version of the app with the lock.')}</Text>
-      )}
-
-      <Button
-        label={t('Beginnen met bouwen', 'Start building')}
-        busy={busy}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={withLock ? t('Beginnen, met je andere apps op slot', 'Start, with your other apps locked') : t('Beginnen', 'Start')}
+        accessibilityState={{ disabled: busy, busy }}
+        disabled={busy}
         onPress={() => {
           if (!withLock) begin(false);
           else if (choice === 'on' && missingPermissions().length === 0) begin(true);
           else setSheet('start');
         }}
-      />
+        style={({ pressed }) => [styles.start, (pressed || busy) && styles.pressed]}
+      >
+        {busy ? (
+          <ActivityIndicator color={COLORS.onSelectedAccent} size="small" />
+        ) : (
+          <>
+            {withLock ? <Lock color={COLORS.onSelectedAccent} size={18} /> : null}
+            <Text style={styles.startText}>{t('Beginnen', 'Start')}</Text>
+          </>
+        )}
+      </Pressable>
 
-      {sheet === 'start' || sheet === 'settings' ? (
-        <FocusSheet
-          starting={sheet === 'start'}
-          onClose={() => setSheet(null)}
-          onChoose={(locked) => {
-            const next = locked ? 'on' : 'off';
-            setFocusChoice(next);
-            setChoice(next);
-            setSheet(null);
-            if (sheet === 'start') begin(locked);
-          }}
+      {/* Enkel wanneer het gevolgen heeft voor de ranglijst; de rest staat in Instellingen. */}
+      {required && !CAN_LOCK ? <Text style={styles.warning}>{CANNOT_LOCK}</Text> : null}
+      {required && CAN_LOCK && !withLock ? (
+        <LockLine
+          locked={false}
+          text={t('Zonder slot tel je niet mee in de ranglijst', 'Without the lock you are not on the leaderboard')}
+          onPress={() => setSheet('settings')}
         />
       ) : null}
-      {sheet === 'buildings' ? (
-        <BuildingsSheet
-          value={building}
-          onPick={(key) => {
-            pickBuilding(key);
-            setSheet(null);
-          }}
-          onClose={() => setSheet(null)}
-        />
+
+      {open ? (
+        <Sheet visible title={titles[open]} onClose={close}>
+          {open === 'settings' ? (
+            <>
+              <Segments
+                value={mode}
+                options={[
+                  { value: 'timer', label: 'Timer' },
+                  { value: 'stopwatch', label: 'Stopwatch' },
+                  { value: 'pomodoro', label: 'Pomodoro' },
+                ]}
+                onChange={(next) => {
+                  setMode(next);
+                  setPref(MODE_PREF, next);
+                }}
+              />
+              <Text style={styles.explain}>
+                {mode === 'stopwatch'
+                  ? t('Je kiest niets. Hoe langer je blijft, hoe groter het gebouw.', 'You choose nothing. The longer you stay, the bigger the building.')
+                  : mode === 'pomodoro'
+                    ? t(
+                        `Rondes van ${cycle.focus} minuten met ${cycle.rest} minuten pauze. In de pauze zijn je apps open.`,
+                        `Rounds of ${cycle.focus} minutes with ${cycle.rest}-minute breaks. Your apps are open during breaks.`,
+                      )
+                    : t('Je kiest een gebouw, en dat bepaalt de tijd.', 'You choose a building, and it sets the time.')}
+              </Text>
+              {mode === 'pomodoro' ? (
+                <Choices
+                  value={pomodoro}
+                  options={STUDY_POMODOROS.map((entry, index) => ({ value: index, label: `${entry.focus} / ${entry.rest}` }))}
+                  onChange={(next) => {
+                    setPomodoro(next);
+                    setPref(POMODORO_PREF, String(next));
+                  }}
+                />
+              ) : null}
+              {CAN_LOCK ? (
+                <CardList>
+                  <View style={styles.row}>
+                    <View style={styles.flex}>
+                      <Text style={styles.rowTitle}>{t('Andere apps op slot', 'Lock other apps')}</Text>
+                      <Text style={styles.rowSub}>{t('Nodig voor muntjes', 'Needed for coins')}</Text>
+                    </View>
+                    <Switch
+                      value={withLock}
+                      // Ontbreekt er een toestemming, dan eerst de uitleg waarvoor ze dient.
+                      onValueChange={(next) => (next && missingPermissions().length > 0 ? setSheet('focus') : chooseLock(next))}
+                      trackColor={{ true: COLORS.yellow, false: COLORS.line2 }}
+                      thumbColor={COLORS.plate}
+                      accessibilityLabel={t('Andere apps op slot', 'Lock other apps')}
+                    />
+                  </View>
+                  <Pressable accessibilityRole="button" onPress={() => setSheet('focus')} style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
+                    <Text style={[styles.rowTitle, styles.flex]}>{t('Toegelaten apps', 'Allowed apps')}</Text>
+                    {allowedCount() > 0 ? <Text style={styles.rowValue}>{allowedCount()}</Text> : null}
+                    <ChevronRight color={COLORS.muted} size={18} />
+                  </Pressable>
+                </CardList>
+              ) : (
+                <Text style={styles.explain}>
+                  {t('Muntjes verdien je in een versie van de app met het slot.', 'You earn coins in a version of the app with the lock.')}
+                </Text>
+              )}
+              <Button label={t('Klaar', 'Done')} onPress={close} />
+            </>
+          ) : open === 'focus' || open === 'start' ? (
+            <FocusContent
+              starting={open === 'start'}
+              onChoose={(locked) => {
+                chooseLock(locked);
+                close();
+                if (open === 'start') begin(locked);
+              }}
+            />
+          ) : open === 'subject' ? (
+            <SubjectPicker
+              value={subject}
+              onChange={setSubject}
+              subjects={overview.subjects}
+              planning={planning}
+              tasks={tasks}
+              onTasks={setTasks}
+              onManage={() => setSheet('subjects')}
+              onDone={close}
+            />
+          ) : open === 'subjects' ? (
+            <SubjectsEditor
+              subjects={overview.subjects}
+              onSave={async (next) => {
+                await onSaveSubjects(next);
+                setSheet('subject');
+              }}
+            />
+          ) : (
+            <BuildingGrid
+              value={building}
+              onPick={(key) => {
+                pickBuilding(key);
+                close();
+              }}
+            />
+          )}
+        </Sheet>
       ) : null}
     </View>
   );
 }
 
-function BuildingTile({
-  building,
-  width,
-  active,
-  onPress,
+/**
+ * De gebouwen naast elkaar, één tegelijk in het midden. Vegen kiest; een tik op een
+ * buur schuift ernaartoe, en een tik op het gekozen gebouw opent ze allemaal.
+ */
+function BuildingPager({
+  value,
+  image,
+  onChange,
+  onOpen,
 }: {
-  building: string;
-  width: number;
-  active: boolean;
-  onPress: () => void;
+  value: string;
+  image: number;
+  onChange: (key: string) => void;
+  onOpen: () => void;
 }) {
-  const time = formatSpan(minutesOf(building) * 60);
+  const { width } = useWindowDimensions();
+  const scroller = useRef<ScrollViewInstance>(null);
+  // Aan het laatste gebouw mag een veeg niet doorlopen naar Cursusdienst.
+  const lock = usePagerLock();
+  // Enkel een veeg van jou kiest. Het schuiven naar de beginstand, en dat naar een
+  // keuze uit de lijst, mag onderweg geen ander gebouw bewaren.
+  const dragging = useRef(false);
+  const index = indexOf(value);
+  const shown = useRef(index);
+  // Eén keer vast: een nieuwe `contentOffset` tijdens het vegen doet iOS verspringen.
+  const [initial] = useState({ x: index * STEP, y: 0 });
+
+  const settle = (x: number) => {
+    const next = Math.max(0, Math.min(STUDY_BUILDINGS.length - 1, Math.round(x / STEP)));
+    if (!dragging.current || next === shown.current) return;
+    shown.current = next;
+    onChange(STUDY_BUILDINGS[next].key);
+  };
+  const goTo = (next: number, animated: boolean) => {
+    dragging.current = false;
+    shown.current = next;
+    scroller.current?.scrollTo({ x: next * STEP, animated });
+  };
+  // Gekozen in de lijst met alle gebouwen: dan schuift de rij mee.
+  useEffect(() => {
+    if (shown.current === index) return;
+    dragging.current = false;
+    shown.current = index;
+    scroller.current?.scrollTo({ x: index * STEP, animated: false });
+  }, [index]);
+
   return (
-    <Pressable
-      accessibilityRole="radio"
-      accessibilityState={{ checked: active }}
-      accessibilityLabel={`${buildingName(building)}, ${time}`}
-      onPress={onPress}
-      style={({ pressed }) => [styles.tile, { width }, active && styles.tileOn, pressed && styles.pressed]}
+    <ScrollView
+      ref={scroller}
+      key={width}
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      snapToInterval={STEP}
+      decelerationRate="fast"
+      contentOffset={initial}
+      // Android past `contentOffset` soms toe voor de inhoud er staat.
+      onContentSizeChange={() => goTo(index, false)}
+      {...lock}
+      onScrollBeginDrag={() => {
+        dragging.current = true;
+        lock.onScrollBeginDrag();
+      }}
+      onScroll={(event) => settle(event.nativeEvent.contentOffset.x)}
+      scrollEventThrottle={32}
+      style={styles.pager}
+      contentContainerStyle={{ paddingHorizontal: (width - STEP) / 2, height: image * 1.12, alignItems: 'flex-end' }}
     >
-      <BuildingImage building={building} width={width - 18} />
-      <Text style={styles.tileName} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
-        {buildingName(building)}
-      </Text>
-      <Text style={styles.tileTime}>{time}</Text>
-    </Pressable>
+      {STUDY_BUILDINGS.map((entry, at) => {
+        const active = entry.key === value;
+        return (
+          <Pressable
+            key={entry.key}
+            accessibilityRole="button"
+            accessibilityState={{ selected: active }}
+            accessibilityLabel={`${buildingName(entry.key)}, ${formatSpan(entry.minutes * 60)}`}
+            accessibilityHint={active ? t('Toont alle gebouwen', 'Shows all buildings') : undefined}
+            onPress={() => {
+              if (active) return onOpen();
+              goTo(at, true);
+              onChange(entry.key);
+            }}
+            style={[styles.page, !active && styles.neighbour]}
+          >
+            <BuildingImage building={entry.key} width={image} />
+          </Pressable>
+        );
+      })}
+    </ScrollView>
   );
 }
 
-function BuildingsSheet({ value, onPick, onClose }: { value: string; onPick: (key: string) => void; onClose: () => void }) {
+function BuildingGrid({ value, onPick }: { value: string; onPick: (key: string) => void }) {
   const { width } = useWindowDimensions();
-  const tile = Math.floor((Math.min(width, 560) - SPACING.lg * 2 - SPACING.sm * 2) / 3);
+  const tile = Math.floor((Math.min(width, 560) - SHEET_SIDE * 2 - SPACING.sm * 2) / 3);
   return (
-    <Sheet visible title={t('Wat bouw je?', 'What will you build?')} onClose={onClose}>
-      <View style={styles.grid}>
-        {STUDY_BUILDINGS.map((entry) => (
-          <BuildingTile
-            key={entry.key}
-            building={entry.key}
-            width={tile}
-            active={entry.key === value}
-            onPress={() => onPick(entry.key)}
-          />
-        ))}
-      </View>
-    </Sheet>
+    <View style={styles.grid}>
+      {STUDY_BUILDINGS.map(({ key, minutes }) => {
+        const time = formatSpan(minutes * 60);
+        const active = key === value;
+        return (
+          <Pressable
+            key={key}
+            accessibilityRole="radio"
+            accessibilityState={{ checked: active }}
+            accessibilityLabel={`${buildingName(key)}, ${time}`}
+            onPress={() => onPick(key)}
+            style={({ pressed }) => [styles.tile, { width: tile }, active && styles.tileOn, pressed && styles.pressed]}
+          >
+            <BuildingImage building={key} width={tile - 18} />
+            <Text style={styles.tileName} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
+              {buildingName(key)}
+            </Text>
+            <Text style={styles.tileTime}>{time}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { gap: SPACING.lg },
-  time: { alignItems: 'center', gap: 2 },
-  big: { fontFamily: FONTS.bold, fontSize: 48, lineHeight: 54, letterSpacing: -1.8, color: COLORS.strong, fontVariant: ['tabular-nums'] },
-  sub: { ...TYPE.small, fontSize: 14, color: COLORS.body, textAlign: 'center' },
-  centered: { alignItems: 'center' },
-  pick: { gap: SPACING.xs },
-  // Tot tegen de rand, zodat je ziet dat er nog meer gebouwen zijn.
-  strip: { marginHorizontal: -SPACING.lg, flexGrow: 0 },
-  stripRow: { paddingHorizontal: SPACING.lg, paddingTop: 4, paddingBottom: 18, gap: 10, alignItems: 'flex-end' },
+  root: { gap: SPACING.md + 2 },
+  // Tot tegen de rand van het scherm, zodat de buren eruit steken.
+  pager: { marginHorizontal: -SPACING.lg, flexGrow: 0 },
+  page: { width: STEP, alignItems: 'center', justifyContent: 'flex-end' },
+  neighbour: { opacity: 0.35 },
+  growing: { alignItems: 'center', justifyContent: 'flex-end' },
+  time: { alignItems: 'center' },
+  big: { fontFamily: FONTS.bold, fontSize: 52, lineHeight: 58, letterSpacing: -2, color: COLORS.strong, fontVariant: ['tabular-nums'] },
+  sub: { ...TYPE.body, fontSize: 16, color: COLORS.body, textAlign: 'center' },
+  pill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'center',
+    gap: 6,
+    maxWidth: '100%',
+    minHeight: 44,
+    paddingLeft: 18,
+    paddingRight: 14,
+    borderRadius: RADIUS.pill,
+    backgroundColor: COLORS.wash,
+  },
+  pillText: { flexShrink: 1, fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.strong },
+  pillCount: { ...TYPE.small, color: COLORS.body },
+  start: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: SPACING.sm,
+    minHeight: 56,
+    marginTop: SPACING.xs,
+    borderRadius: RADIUS.pill,
+    backgroundColor: COLORS.selected,
+  },
+  startText: { fontFamily: FONTS.semibold, fontSize: 17, color: COLORS.onSelectedAccent },
+  warning: { ...TYPE.small, color: COLORS.muted, textAlign: 'center' },
+  pressed: { opacity: 0.7 },
+
+  explain: { ...TYPE.small, fontSize: 14, color: COLORS.body },
+  row: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, minHeight: 60 },
+  flex: { flex: 1 },
+  rowTitle: { fontFamily: FONTS.semibold, fontSize: 16, color: COLORS.ink },
+  rowSub: { ...TYPE.small, color: COLORS.muted },
+  rowValue: { ...TYPE.body, color: COLORS.body },
+
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },
   tile: {
     height: 172,
     alignItems: 'center',
@@ -303,14 +498,8 @@ const styles = StyleSheet.create({
     borderWidth: 3,
     borderColor: COLORS.surface,
     backgroundColor: COLORS.surface,
-    ...CARD_SHADOW,
   },
   tileOn: { borderColor: COLORS.selected },
-  pressed: { opacity: 0.7 },
   tileName: { fontFamily: FONTS.semibold, fontSize: 12.5, color: COLORS.ink, marginTop: 4 },
   tileTime: { ...TYPE.small, fontSize: 12, color: COLORS.muted },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },
-  all: { flexDirection: 'row', alignItems: 'center', alignSelf: 'center', gap: 2, minHeight: 32, borderRadius: RADIUS.pill },
-  allText: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.body },
-  hint: { ...TYPE.small, color: COLORS.muted },
 });

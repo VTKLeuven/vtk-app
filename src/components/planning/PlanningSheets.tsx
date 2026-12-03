@@ -44,6 +44,9 @@ import { SlideSheet } from '../SlideSheet';
 import { t } from '../../i18n';
 import { useKeyboardInset } from '../../keyboard';
 
+/** De marge links en rechts in een blad, voor wie er een rooster in legt. */
+export const SHEET_SIDE = SPACING.xl - 4;
+
 /** Een blad dat van onder inschuift, op papier, zoals de rest van de app. */
 export function Sheet({
   visible,
@@ -680,7 +683,7 @@ const styles = StyleSheet.create({
     paddingBottom: SPACING.sm,
   },
   title: { ...TYPE.heading, color: COLORS.ink, flex: 1 },
-  body: { paddingHorizontal: SPACING.xl - 4, gap: SPACING.md, paddingBottom: SPACING.md },
+  body: { paddingHorizontal: SHEET_SIDE, gap: SPACING.md, paddingBottom: SPACING.md },
   kicker: { ...TYPE.kicker, color: COLORS.muted, textTransform: 'uppercase' },
   fact: { flexDirection: 'row', gap: SPACING.md },
   factLabel: {

@@ -1144,3 +1144,23 @@ Na een canvas met vier opties voor elk scherm:
   exact hetzelfde spel te spelen.
 - Wacht op: de site met migratie `20261203130000_spelen`. Zonder de routes onder
   `/api/app/v1/spel` valt de sectie op Home gewoon weg.
+
+## December 2026: Blokken rustiger
+
+- **Eén gebouw** (voorstel A): Blokken past op één scherm, met het gebouw, de tijd,
+  je vak en Beginnen. Daaronder twee tegels: je groep en Mijn Leuven.
+- **Instellingen** (timer, stopwatch, pomodoro, slot) achter de ronde knop; vak en
+  taken in één blad achter de pil; alle gebouwen met een tik op het gebouw.
+- **De groep heeft een eigen scherm**: het eiland, samen deze week met het doel, wie
+  nu zit en hoelang, berichten, en de ranglijst met balken en je plaats (boven de acht
+  leden de top drie en jijzelf). Onderaan de code, het doel, de leden en je andere groepen.
+- **Mijn Leuven** draagt alles over jou: eiland, verzameling en winkel, je week met
+  reeks en doelen, per vak, en wat je bouwde. Een eerste versie stak te veel daarvan
+  achter bladen; dat las als verdwenen.
+- **Verzameling en Winkel** staan ook op Blokken, als twee lage tegels.
+- **Aan de rand van de gebouwen** veeg je niet meer door naar Cursusdienst
+  (`usePagerLock` in `TabPager.tsx`).
+- **Bezig**: de klok, één regel, de knoppen, je taken dichtgeklapt, en je groep.
+- **Waaraan werk je?** toont je favoriete vakken bovenaan en de rest per semester:
+  van 20 september tot 5 februari staat het eerste open, tot 5 juli het tweede, in de
+  zomer geen van beide. Het semester komt uit de datums van je lessen.

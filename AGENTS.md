@@ -311,11 +311,21 @@ bij samen blokken en de widget met de teller, met de iOS-extensies in `targets/`
   Studeren; `/studeren` verwijst door, ook in een pushbericht) heeft drie
   tabbladen als pillen in de kop: Blokken (samen blokken), Cursusdienst en
   Burgieclan. Elk tabblad is een weergave in `src/components/studies/` die zijn
-  eigen gele kop (`YellowHead`, zoals Kalender) tekent met dezelfde pillen; je
-  studiegroep kies je boven de zaal en niet als pillen in de kop (wie op een
+  eigen gele kop (`YellowHead`, zoals Kalender) tekent met dezelfde pillen.
+  **Blokken doet één ding: beginnen** (december 2026): een gebouw waar je door
+  veegt, de tijd, je vak, de knop, en twee tegels. Instellingen (timer, slot) zitten
+  achter de ronde knop, vak en taken achter de pil. De ene tegel is je groep
+  (`studiegroep/[id]`, met `studiegroep-instellingen/[id]` voor de code en de leden),
+  de andere Mijn Leuven (`leuven`: alles over jou, met doelen, verzameling en winkel).
+  Onder "Waaraan werk je?" staan je favorieten (ster, op het toestel) boven de vakken
+  per semester, met het lopende open (`src/blokken/subjects.ts`).
+  Onder die twee tegels staan Verzameling en Winkel (`ShowcaseTiles`), laag op Blokken
+  en groot op Mijn Leuven. Zet op Blokken zelf niets meer bij; de gebruiker vond de
+  eerste versie veel te druk. Maar **verstop of schrap op de groep en Mijn Leuven
+  niets**: die twee dragen alles wat vroeger onder de teller stond. (Wie op een
   post van het praesidium staat, zit vanzelf in de groep "Praesidium", zonder
   code, met een ranglijst per persoon en per post, het gemiddelde per lid, voor
-  deze week of sinds de blok; de server rekent dat, zie `studyGroups.ts` op de site), en de knop
+  deze week of sinds de blok; de server rekent dat, zie `studyGroups.ts` op de site.) De knop
   naar de tijdsloten van cudi staat altijd in de kop; `routes:check` kijkt ook in die
   map. Cudi en Burgieclan zijn gewone schermen op gegevens die vtk.be ondertekend
   bij hen ophaalt (`lib/cudi/` en `lib/burgieclan/` op de site): reserveren en
@@ -347,7 +357,7 @@ bij samen blokken en de widget met de teller, met de iOS-extensies in `targets/`
   het open tabblad als gekozen, niet zijn eigen: anders loopt de kleur van de
   pillen tijdens een veeg mee met de rand van de pagina. Een
   horizontale lijst in het scherm (de dagen van de planning, de tickets van een
-  bestelling) gaat voor; komt er een tabblad bij, zet het dan ook in die volgorde.
+  bestelling) gaat voor, en met `usePagerLock` ook aan haar rand (de gebouwen van Blokken); komt er een tabblad bij, zet het dan ook in die volgorde.
 - `app/_layout.tsx` draagt enkel nog de tabs plus drie modals (inloggen, de
   onboardingpoort, de serverinstelling) en de scanner aan de deur
   (`app/scan/[eventId].tsx`, als `fullScreenModal`). Die liggen bewust wél over de

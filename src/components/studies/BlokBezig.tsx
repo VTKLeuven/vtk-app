@@ -1,4 +1,4 @@
-import { Pause, Play, SkipForward, Square } from 'lucide-react-native';
+import { ChevronDown, Lock, LockOpen, Pause, Play, SkipForward, Square } from 'lucide-react-native';
 import { useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -12,7 +12,7 @@ import { t } from '../../i18n';
 import { IS_DARK, IS_NAVY } from '../../theme/mode';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../../theme/tokens';
 import { CARD_SHADOW } from '../HomeSection';
-import { Card } from '../ui';
+import { CardList } from '../ui';
 import { BuildingImage } from './blokArt';
 import { CANNOT_LOCK, LockLine, lockRequired } from './BlokSlot';
 import { TaskList } from './BlokTaken';
@@ -41,6 +41,7 @@ export function BlokBezig({
   onSkipBreak,
   onStop,
   onTasks,
+  footer,
 }: {
   overview: AppStudyOverview;
   session: AppStudySession;
@@ -52,8 +53,12 @@ export function BlokBezig({
   onSkipBreak: () => void;
   onStop: () => void;
   onTasks: (buildId: string, tasks: AppStudyTask[]) => void;
+  /** Je groep, als rij onder je taken. */
+  footer?: React.ReactNode;
 }) {
   const [focusSheet, setFocusSheet] = useState(false);
+  const [showTasks, setShowTasks] = useState(false);
+  const tasks = session.build?.tasks ?? [];
   const night = isNight();
   const live = liveBuild(session, elapsed);
   const required = lockRequired(overview);
@@ -82,12 +87,11 @@ export function BlokBezig({
     <View>
       {live ? (
         <View style={[styles.site, dark && styles.siteDark]}>
-          <Text style={[styles.name, dark && styles.onDark]}>{buildingName(live.building)}</Text>
           <BuildingImage
             building={live.building}
             progress={live.progress}
             look={{ theme: overview.theme ?? 'gewoon', night }}
-            width={270}
+            width={220}
             crane
             label={
               live.progress < 1
@@ -103,27 +107,25 @@ export function BlokBezig({
           <Text style={styles.clock} accessibilityRole="timer" numberOfLines={1} adjustsFontSizeToFit>
             {big}
           </Text>
-          <Text style={styles.line}>{line}</Text>
+          <View style={styles.lineRow}>
+            {session.locked ? (
+              session.paused || resting ? (
+                <LockOpen color={COLORS.body} size={16} accessibilityLabel={t('Je apps zijn open', 'Your apps are open')} />
+              ) : (
+                <Lock color={COLORS.body} size={16} accessibilityLabel={t('Je andere apps staan op slot', 'Your other apps are locked')} />
+              )
+            ) : null}
+            <Text style={styles.line}>{line}</Text>
+          </View>
         </View>
 
-        {session.locked ? (
-          <LockLine
-            locked={!session.paused && !resting}
-            text={
-              session.paused
-                ? t('Je apps zijn open tot je hervat', 'Your apps are open until you resume')
-                : resting
-                  ? t('Je apps zijn open tot de pauze voorbij is', 'Your apps are open until the break is over')
-                  : t('Je andere apps staan op slot', 'Your other apps are locked')
-            }
-          />
-        ) : CAN_LOCK && !session.paused ? (
+        {session.locked ? null : CAN_LOCK && !session.paused ? (
           <LockLine
             locked={false}
             text={
               required
-                ? t('Geen muntjes en niet in de ranglijst. Zet je apps op slot', 'No coins and not on the leaderboard. Lock your apps')
-                : t('Geen muntjes zonder slot. Zet je apps op slot', 'No coins without the lock. Lock your apps')
+                ? t('Zet je apps op slot voor de ranglijst', 'Lock your apps for the leaderboard')
+                : t('Zet je apps op slot voor muntjes', 'Lock your apps for coins')
             }
             onPress={() => (missingPermissions().length === 0 ? onLock() : setFocusSheet(true))}
           />
@@ -145,17 +147,32 @@ export function BlokBezig({
           <Control label={t('Stoppen', 'Stop')} icon={Square} primary disabled={busy} onPress={stop} />
         </View>
 
-        {session.build && session.build.tasks.length > 0 ? (
-          <Card>
-            <Text style={styles.cardTitle}>{t('Deze sessie', 'This session')}</Text>
-            <TaskList tasks={session.build.tasks} onChange={(tasks) => onTasks(session.build!.id, tasks)} />
-          </Card>
-        ) : null}
+        <CardList>
+          {tasks.length > 0 ? (
+            <View>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ expanded: showTasks }}
+                onPress={() => setShowTasks((current) => !current)}
+                style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+              >
+                <Text style={styles.rowTitle}>{t('Taken', 'Tasks')}</Text>
+                <Text style={styles.rowValue}>
+                  {t(`${tasks.filter((task) => task.done).length} van ${tasks.length}`, `${tasks.filter((task) => task.done).length} of ${tasks.length}`)}
+                </Text>
+                <View style={showTasks ? styles.flipped : null}>
+                  <ChevronDown color={COLORS.muted} size={18} />
+                </View>
+              </Pressable>
+              {showTasks ? <TaskList tasks={tasks} onChange={(next) => onTasks(session.build!.id, next)} /> : null}
+            </View>
+          ) : null}
+          {footer}
+        </CardList>
       </View>
 
       {focusSheet ? (
         <FocusSheet
-          starting={false}
           onClose={() => setFocusSheet(false)}
           onChoose={(locked) => {
             setFocusChoice(locked ? 'on' : 'off');
@@ -252,8 +269,6 @@ const styles = StyleSheet.create({
     borderBottomRightRadius: 32,
   },
   siteDark: { backgroundColor: COLORS.band },
-  name: { fontFamily: FONTS.bold, fontSize: 17, color: COLORS.onYellow },
-  onDark: { color: COLORS.onDark },
   body: { padding: SPACING.lg, gap: SPACING.md },
   time: { alignItems: 'center' },
   clock: {
@@ -264,7 +279,12 @@ const styles = StyleSheet.create({
     color: COLORS.strong,
     fontVariant: ['tabular-nums'],
   },
-  line: { ...TYPE.body, color: COLORS.body, textAlign: 'center' },
+  lineRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  line: { ...TYPE.body, flexShrink: 1, color: COLORS.body, textAlign: 'center' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, minHeight: 58 },
+  rowTitle: { flex: 1, fontFamily: FONTS.semibold, fontSize: 16, color: COLORS.ink },
+  rowValue: { ...TYPE.body, color: COLORS.body },
+  flipped: { transform: [{ rotate: '180deg' }] },
   hint: { ...TYPE.small, color: COLORS.muted, textAlign: 'center' },
   controls: { flexDirection: 'row', gap: SPACING.md },
   control: {
@@ -282,5 +302,4 @@ const styles = StyleSheet.create({
   controlLabel: { fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.strong },
   controlLabelPrimary: { color: COLORS.onSelectedAccent },
   pressed: { opacity: 0.65 },
-  cardTitle: { ...TYPE.cardTitle, color: COLORS.ink, marginBottom: SPACING.xs },
 });

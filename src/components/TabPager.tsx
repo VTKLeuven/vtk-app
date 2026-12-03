@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   Animated,
   StyleSheet,
@@ -59,6 +59,64 @@ export function usePagerHeadShift() {
     [page],
   );
 }
+
+const PagerLockContext = createContext<((locked: boolean) => void) | null>(null);
+
+/**
+ * Houdt de pager tegen zolang je vinger op een eigen rij ligt die je opzij veegt (de
+ * gebouwen van Blokken). Zonder geeft iOS een veeg aan het einde van die rij door, en
+ * sta je ineens op het volgende tabblad. Spreid het resultaat op de `ScrollView`.
+ */
+export function usePagerLock() {
+  const setLocked = useContext(PagerLockContext);
+  const dragging = useRef(false);
+  useEffect(() => () => setLocked?.(false), [setLocked]);
+  return useMemo(() => {
+    // Android stuurt `onTouchCancel` zodra de rij zelf begint te schuiven; dan
+    // beslist het einde van dat schuiven.
+    const release = () => {
+      if (!dragging.current) setLocked?.(false);
+    };
+    return {
+      onTouchStart: () => setLocked?.(true),
+      onTouchEnd: release,
+      onTouchCancel: release,
+      onScrollBeginDrag: () => {
+        dragging.current = true;
+        setLocked?.(true);
+      },
+      onScrollEndDrag: () => {
+        dragging.current = false;
+        setLocked?.(false);
+      },
+    };
+  }, [setLocked]);
+}
+
+/**
+ * De scroll van de pager, met het slot als eigen state: de pagina's komen als
+ * `children` binnen en tekenen dus niet opnieuw wanneer het slot verandert.
+ */
+function LockableScroll({
+  onUnlock,
+  children,
+  ...props
+}: React.ComponentProps<typeof Animated.ScrollView> & { onUnlock: () => void }) {
+  const [locked, setLocked] = useState(false);
+  const was = useRef(false);
+  useEffect(() => {
+    if (was.current && !locked) onUnlock();
+    was.current = locked;
+  }, [locked, onUnlock]);
+  return (
+    <PagerLockContext.Provider value={setLocked}>
+      <Animated.ScrollView {...props} scrollEnabled={!locked}>
+        {children}
+      </Animated.ScrollView>
+    </PagerLockContext.Provider>
+  );
+}
+
 export function TabPager<T extends string>({
   value,
   options,
@@ -100,10 +158,22 @@ export function TabPager<T extends string>({
   // eens geanimeerd wordt wanneer `value` volgt.
   // Waar de pager staat, voor de kop die moet blijven staan.
   const [scrollX] = useState(() => new Animated.Value(index * width));
+  const offset = useRef(index * width);
   const onScroll = useMemo(
     () => Animated.event([{ nativeEvent: { contentOffset: { x: scrollX } } }], { useNativeDriver: true }),
     [scrollX],
   );
+  useEffect(() => {
+    const id = scrollX.addListener(({ value: x }) => {
+      offset.current = x;
+    });
+    return () => scrollX.removeListener(id);
+  }, [scrollX]);
+  // Kwam het slot net te laat, dan was de pager al een stukje mee en bleef hij daar hangen.
+  const straighten = useCallback(() => {
+    const target = Math.round(offset.current / width) * width;
+    if (width > 0 && Math.abs(offset.current - target) > 1) scroller.current?.scrollTo({ x: target, animated: true });
+  }, [width]);
   // `options` is vaak een nieuwe array met dezelfde inhoud; de sleutel verandert enkel mee met de inhoud.
   const optionsKey = options.join('|');
   const pages = useMemo(
@@ -144,8 +214,9 @@ export function TabPager<T extends string>({
 
   return (
     <View style={[styles.root, style]} onLayout={onLayout}>
-      <Animated.ScrollView
+      <LockableScroll
         ref={scroller}
+        onUnlock={straighten}
         horizontal
         pagingEnabled
         bounces={false}
@@ -167,7 +238,7 @@ export function TabPager<T extends string>({
             </PagerPageContext.Provider>
           </View>
         ))}
-      </Animated.ScrollView>
+      </LockableScroll>
     </View>
   );
 }

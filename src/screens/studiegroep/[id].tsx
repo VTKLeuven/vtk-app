@@ -1,362 +1,260 @@
-import { useLocalSearchParams } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 
-import { Share2, UserMinus } from 'lucide-react-native';
-import { useState } from 'react';
-import {
-  Alert,
-  Pressable,
-  RefreshControl,
-  Share,
-  StyleSheet,
-  Text,
-  useWindowDimensions,
-  View,
-} from 'react-native';
+import { ChevronRight, Settings2 } from 'lucide-react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Alert, AppState, Pressable, RefreshControl, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
-import type { AppStudyMemberState } from '../../api/contract';
-import {
-  fetchStudyOverview,
-  leaveStudyGroup,
-  updateStudyGroup,
-} from '../../api/endpoints';
+import { fetchStudyOverview, rejoinPraesidiumGroup } from '../../api/endpoints';
 import { messageFor, useResource } from '../../api/useResource';
-import { HeadButton, PageHead } from '../../components/PageHead';
-import { Island, MemberAvatar } from '../../components/studies/blokArt';
-import { buildingName } from '../../blokken/buildings';
 import { isNight } from '../../blokken/daylight';
-import { Button, Card, ErrorState, Loading } from '../../components/ui';
-import { formatSpan } from '../../format';
-import { useTabRouter } from '../../navigation';
-import { COLORS, RADIUS, SPACING, TYPE } from '../../theme/tokens';
-import { groupErrorText } from './nieuw';
 import { HeadScroll } from '../../components/HeadScroll';
+import { YellowHead, YellowHeadButton } from '../../components/YellowHead';
+import { Island, ProgressBar } from '../../components/studies/blokArt';
+import { askForBreak, NudgeSheet } from '../../components/studies/BlokBerichten';
+import { GroupBoard, GroupSheet, NowStudying, rememberGroup, shareGroupCode } from '../../components/studies/BlokGroep';
+import { lockRequired } from '../../components/studies/BlokSlot';
+import { Button, Card, CardList, ErrorState, Loading, StaleNotice } from '../../components/ui';
+import { formatSpan } from '../../format';
 import { t } from '../../i18n';
+import { useTabRouter } from '../../navigation';
+import { COLORS, FONTS, HEAD, SPACING, TYPE } from '../../theme/tokens';
 
-/**
- * Eén blokgroep: de code, de leden, het doel.
- *
- * Het eiland bovenaan is de groep op dit moment: elk lid een perceel, met het
- * gebouw waar het nu aan werkt. Een leeg perceel is iemand die niet bezig is.
- */
-
+/** Hoe vaak de lijst ververst terwijl ze openstaat. */
+const REFRESH_MS = 45_000;
 /** Zoveel percelen passen nog leesbaar op een telefoon; wie bezig is, staat vooraan in de lijst. */
 const MAX_PLOTS = 24;
 
-/** De doelen die je kan kiezen. Een vrij getal invullen levert niets extra op. */
-const GOALS: { label: string; minutes: number | null }[] = [
-  { label: t('Geen doel', 'No goal'), minutes: null },
-  { label: '20u', minutes: 20 * 60 },
-  { label: '40u', minutes: 40 * 60 },
-  { label: '60u', minutes: 60 * 60 },
-  { label: '100u', minutes: 100 * 60 },
-];
-
+/**
+ * Je blokgroep (december 2026; tot dan stond dit onder de teller op Blokken): het
+ * eiland van de groep nu, wat jullie samen deden, wie er zit, berichten, de
+ * ranglijst, en onderaan de code, het doel, de leden en je andere groepen. Alles wat
+ * een groep kan, moet van hier zichtbaar zijn; een tweede ingang (de titel, de ronde
+ * knop) mag, maar is nooit de enige.
+ */
 export default function StudiegroepScreen() {
   const router = useTabRouter();
-  const { id } = useLocalSearchParams<{ id: string }>();
-  const [busy, setBusy] = useState(false);
+  const params = useLocalSearchParams<{ id: string }>();
   const { width } = useWindowDimensions();
+  const [id, setId] = useState(params.id);
+  const [asking, setAsking] = useState(false);
+  const [sheet, setSheet] = useState<'groups' | 'nudge' | null>(null);
 
   const resource = useResource('studeren', () => fetchStudyOverview(), 'detail');
-  const group = resource.data?.groups.find((item) => item.id === id) ?? null;
+  const { reload } = resource;
+  // De cache kan ouder zijn dan een pas gemaakte groep: pas na een ophaling weten we of ze weg is.
+  const [checked, setChecked] = useState(false);
+  const overview = resource.data;
+  const group = overview?.groups.find((item) => item.id === id) ?? null;
 
-  const share = async () => {
-    if (!group) return;
-    await Share.share({
-      message: t(
-        `Kom blokken met ${group.name}. Open de VTK-app, tab Studies, en gebruik code ${group.code}.`,
-        `Come study with ${group.name}. Open the VTK app, Studies tab, and use code ${group.code}.`,
-      ),
-    });
-  };
+  useFocusEffect(
+    useCallback(() => {
+      void reload().then(() => setChecked(true));
+      const timer = setInterval(() => {
+        if (AppState.currentState === 'active') void reload();
+      }, REFRESH_MS);
+      return () => clearInterval(timer);
+    }, [reload]),
+  );
 
-  const setGoal = async (minutes: number | null) => {
-    if (!group) return;
-    setBusy(true);
-    try {
-      await updateStudyGroup(group.id, { weeklyGoalMinutes: minutes });
-      await resource.reload();
-    } catch (error) {
-      Alert.alert(t('Dat lukte niet', 'That did not work'), groupErrorText(error));
-    } finally {
-      setBusy(false);
+  // Uit de groep gestapt in de instellingen: dan is er hier niets meer te zien.
+  const seen = useRef<string | null>(null);
+  useEffect(() => {
+    if (group) {
+      seen.current = group.id;
+      rememberGroup(group.id);
+    } else if (overview && seen.current === id) {
+      seen.current = null;
+      router.back();
     }
-  };
+  }, [group, overview, id, router]);
 
-  const remove = (member: AppStudyMemberState) => {
-    if (!group) return;
-    Alert.alert(
-      t(`${member.name} verwijderen`, `Remove ${member.name}`),
-      t(
-        `${member.name} verdwijnt uit ${group.name} en ziet jullie tijden niet meer. De gestudeerde tijd zelf blijft van ${member.name}.`,
-        `${member.name} is removed from ${group.name} and no longer sees your times. The studied time itself stays with ${member.name}.`,
-      ),
-      [
-        { text: t('Laten staan', 'Keep'), style: 'cancel' },
-        {
-          text: t('Verwijderen', 'Remove'),
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              await leaveStudyGroup(group.id, member.userId);
-              await resource.reload();
-            } catch (error) {
-              Alert.alert(t('Dat lukte niet', 'That did not work'), groupErrorText(error));
-            }
-          },
-        },
-      ],
-    );
-  };
-
-  const leave = () => {
-    if (!group) return;
-    if (group.kind === 'praesidium') {
-      Alert.alert(
-        t(`Uit ${group.name} stappen`, `Leave ${group.name}`),
-        t(
-          'Je verdwijnt uit de lijst en uit het gemiddelde van je post, en je ziet hun tijden niet meer. Je eigen studietijd blijft staan, en onder Blokken kan je later terugkomen.',
-          'You disappear from the list and from the average of your post, and no longer see their times. Your own study time stays, and you can come back later under Study.',
-        ),
-        [
-          { text: t('Blijven', 'Stay'), style: 'cancel' },
-          {
-            text: t('Eruit stappen', 'Leave'),
-            style: 'destructive',
-            onPress: async () => {
-              try {
-                await leaveStudyGroup(group.id);
-                router.back();
-              } catch (error) {
-                Alert.alert(t('Dat lukte niet', 'That did not work'), groupErrorText(error));
-              }
-            },
-          },
-        ],
-      );
-      return;
-    }
-    const last = group.memberCount === 1;
-    Alert.alert(
-      last ? t(`${group.name} verwijderen`, `Delete ${group.name}`) : t(`Uit ${group.name} stappen`, `Leave ${group.name}`),
-      last
-        ? t('Je bent het laatste lid, dus de groep verdwijnt en de code werkt niet meer. Je eigen studietijd blijft gewoon staan.', 'You are the last member, so the group disappears and the code stops working. Your own study time stays.')
-        : t('Je verdwijnt uit de lijst en ziet hun tijden niet meer. Je eigen studietijd blijft gewoon staan, en met de code kan je later terugkomen.', 'You disappear from the list and no longer see their times. Your own study time stays, and you can come back later with the code.'),
-      [
-        { text: t('Blijven', 'Stay'), style: 'cancel' },
-        {
-          text: last ? t('Verwijderen', 'Remove') : t('Eruit stappen', 'Leave'),
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              await leaveStudyGroup(group.id);
-              router.back();
-            } catch (error) {
-              Alert.alert(t('Dat lukte niet', 'That did not work'), groupErrorText(error));
-            }
-          },
-        },
-      ],
-    );
-  };
-
-  if (resource.loading && !resource.data) return <Loading label={t('Groep ophalen', 'Loading group')} />;
-  if (!group) {
+  if (!group || !overview) {
     return (
       <>
-        <PageHead title={t('Blokgroep', 'Study group')} />
-        <ErrorState
-          message={resource.data ? t('Deze groep bestaat niet meer.', 'This group no longer exists.') : messageFor(resource.error)}
-          onRetry={() => void resource.refresh()}
-        />
+        <YellowHead title={t('Blokgroep', 'Study group')} back />
+        {resource.loading || !checked ? (
+          <Loading label={t('Groep ophalen', 'Loading group')} />
+        ) : (
+          <ErrorState
+            message={overview ? t('Deze groep bestaat niet meer.', 'This group no longer exists.') : messageFor(resource.error)}
+            onRetry={() => void resource.refresh()}
+          />
+        )}
       </>
     );
   }
 
-  const praesidium = group.kind === 'praesidium';
   const night = isNight();
+  const goal = (group.weeklyGoalMinutes ?? 0) * 60;
 
   return (
     <>
-      <HeadScroll head={<PageHead
-        title={group.name}
-        kicker={t('Blokgroep', 'Study group')}
-        subtitle={`${group.memberCount} ${group.memberCount === 1 ? t('lid', 'member') : t('leden', 'members')}`}
-        right={
-          praesidium ? undefined : (
-            <HeadButton accessibilityLabel={t('Code delen', 'Share code')} onPress={() => void share()}>
-              <Share2 color={COLORS.ink} size={21} />
-            </HeadButton>
-          )
+      <HeadScroll
+        head={
+          <YellowHead
+            title={group.name}
+            back
+            onTitlePress={() => setSheet('groups')}
+            right={
+              <YellowHeadButton
+                label={t(`Instellingen van ${group.name}`, `Settings of ${group.name}`)}
+                onPress={() => router.push(`/studiegroep-instellingen/${group.id}`)}
+              >
+                <Settings2 color={HEAD.onButton} size={19} />
+              </YellowHeadButton>
+            }
+          />
         }
-      />}
         style={styles.root}
         contentContainerStyle={styles.content}
         refreshControl={
-          <RefreshControl
-            refreshing={resource.refreshing}
-            onRefresh={() => void resource.refresh()}
-          />
+          <RefreshControl refreshing={resource.refreshing} tintColor={COLORS.strong} onRefresh={() => void resource.refresh()} />
         }
       >
+        {resource.stale ? <StaleNotice onRetry={() => void resource.refresh()} /> : null}
+
         <View style={[styles.island, night && styles.islandNight]}>
           <Island
             plots={group.members
               .slice(0, MAX_PLOTS)
               .filter((member) => member.building)
               .map((member) => ({ key: member.userId, building: member.building!, progress: 0.6 }))}
-            look={{ theme: resource.data?.theme ?? 'gewoon', night }}
+            look={{ theme: overview.theme ?? 'gewoon', night }}
             size={Math.min(group.memberCount, MAX_PLOTS)}
-            width={Math.min(width - SPACING.lg * 4, 420)}
+            width={Math.min(width - SPACING.lg * 4, 260)}
             label={t(`${group.liveCount} van de ${group.memberCount} leden bouwen nu`, `${group.liveCount} of ${group.memberCount} members are building now`)}
           />
         </View>
 
-        {praesidium ? (
-          <Card>
-            <Text style={styles.label}>{t('Het praesidium', 'The praesidium')}</Text>
-            <Text style={styles.hint}>
-              {t(
-                'Iedereen op een post van dit werkingsjaar zit hier vanzelf in, zonder code. Onder Blokken zie je de competitie per persoon en per post, deze week en sinds de blok.',
-                'Everyone on a post this year is in here automatically, without a code. Under Study you see the competition per person and per post, this week and since exams began.',
-              )}
-            </Text>
-          </Card>
-        ) : (
-        <Card>
-          <Text style={styles.label}>{t('Code om te delen', 'Code to share')}</Text>
-          <Text style={styles.code}>{group.code}</Text>
-          <Text style={styles.hint}>
-            {t('Wie deze code heeft, kan erbij. Deel ze dus alleen met wie je erbij wil.', 'Anyone with this code can join. So only share it with people you want in the group.')}
-          </Text>
-          <Button label={t('Code doorsturen', 'Send code')} variant="ghost" onPress={() => void share()} />
-        </Card>
-        )}
-
         <Card>
           <Text style={styles.label}>{t('Samen deze week', 'Together this week')}</Text>
-          <Text style={styles.big}>
-            {formatSpan(group.weekSeconds)}
-            {group.weeklyGoalMinutes ? t(` van de ${formatSpan(group.weeklyGoalMinutes * 60)}`, ` of ${formatSpan(group.weeklyGoalMinutes * 60)}`) : ''}
-          </Text>
-          {group.isOwner ? (
+          <View style={styles.goalLine}>
+            <Text style={styles.total}>{formatSpan(group.weekSeconds)}</Text>
+            {goal > 0 ? <Text style={styles.goalText}>{t(`van de ${formatSpan(goal)}`, `of ${formatSpan(goal)}`)}</Text> : null}
+          </View>
+          {goal > 0 ? (
             <>
+              <ProgressBar share={group.weekSeconds / goal} />
               <Text style={styles.hint}>
-                {t('Een doel voor de hele groep samen. Ook wie onderaan staat, telt mee.', 'A goal for the whole group together. Everyone counts, also at the bottom.')}
+                {group.weekSeconds >= goal
+                  ? t('Gehaald. Iedereen heeft eraan meegedaan.', 'Reached. Everyone contributed.')
+                  : t(`Nog ${formatSpan(goal - group.weekSeconds)} te gaan.`, `${formatSpan(goal - group.weekSeconds)} to go.`)}
               </Text>
-              <View style={styles.goals}>
-                {GOALS.map((goal) => {
-                  const active = (group.weeklyGoalMinutes ?? null) === goal.minutes;
-                  return (
-                    <Pressable
-                      key={goal.label}
-                      accessibilityRole="button"
-                      accessibilityState={{ selected: active }}
-                      accessibilityLabel={goal.label}
-                      disabled={busy}
-                      onPress={() => void setGoal(goal.minutes)}
-                      style={[styles.goal, active && styles.goalOn]}
-                    >
-                      <Text style={[styles.goalText, active && styles.goalTextOn]}>
-                        {goal.label}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
             </>
-          ) : praesidium ? null : (
-            <Text style={styles.hint}>
-              {t('Alleen wie de groep maakte, kan het doel wijzigen.', 'Only the person who created the group can change the goal.')}
-            </Text>
-          )}
+          ) : null}
         </Card>
 
-        <Card>
-          <Text style={styles.label}>{t('Leden', 'Members')}</Text>
-          {group.members.map((member) => (
-            <View key={member.userId} style={styles.member}>
-              <MemberAvatar member={member} />
-              <View style={styles.memberText}>
-                <Text style={styles.memberName} numberOfLines={1}>
-                  {member.isYou ? t(`${member.name} (jij)`, `${member.name} (you)`) : member.name}
-                </Text>
-                {member.post ? (
-                  <Text style={styles.memberSub} numberOfLines={1}>
-                    {member.post}
-                  </Text>
-                ) : null}
-                <Text style={styles.memberSub}>
-                  {member.studying
-                    ? member.building
-                      ? t(`Bouwt ${buildingName(member.building)}, ${formatSpan(member.liveSeconds ?? 0)}`, `Builds ${buildingName(member.building)}, ${formatSpan(member.liveSeconds ?? 0)}`)
-                      : t(`Nu bezig, ${formatSpan(member.liveSeconds ?? 0)}`, `Studying now, ${formatSpan(member.liveSeconds ?? 0)}`)
-                    : t(`${formatSpan(member.weekSeconds)} deze week`, `${formatSpan(member.weekSeconds)} this week`)}
-                </Text>
+        <NowStudying key={`nu-${group.id}`} group={group} />
+
+        {group.memberCount > 1 ? (
+          <View style={styles.buttons}>
+            {overview.session && !overview.session.paused ? (
+              <View style={styles.flex}>
+                <Button
+                  label={t('Vraag pauze', 'Suggest a break')}
+                  variant="ghost"
+                  busy={asking}
+                  onPress={() => {
+                    setAsking(true);
+                    void askForBreak(group).finally(() => setAsking(false));
+                  }}
+                />
               </View>
-              {group.isOwner && !member.isYou ? (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={t(`Verwijderen: ${member.name}`, `Remove: ${member.name}`)}
-                  onPress={() => remove(member)}
-                  hitSlop={8}
-                  style={({ pressed }) => [styles.remove, pressed && styles.pressed]}
-                >
-                  <UserMinus color={COLORS.muted} size={17} />
-                </Pressable>
-              ) : null}
+            ) : null}
+            <View style={styles.flex}>
+              <Button label={t('Stuur een bericht', 'Send a message')} variant="ghost" onPress={() => setSheet('nudge')} />
             </View>
-          ))}
-        </Card>
+          </View>
+        ) : null}
 
-        <Button
-          label={group.memberCount === 1 && !praesidium ? t('Groep verwijderen', 'Delete group') : t('Uit deze groep stappen', 'Leave this group')}
-          variant="ghost"
-          onPress={leave}
-        />
+        <GroupBoard key={group.id} group={group} period={overview.period ?? null} />
+        {lockRequired(overview) ? (
+          <Text style={styles.hint}>
+            {t('In de ranglijst telt enkel tijd met je andere apps op slot.', 'Only time with your other apps locked counts on the leaderboard.')}
+          </Text>
+        ) : null}
+
+        <CardList>
+          {group.kind === 'praesidium' ? null : (
+            <Row title={t('Code delen', 'Share code')} value={group.code} onPress={() => void shareGroupCode(group)} />
+          )}
+          {group.isOwner ? (
+            <Row
+              title={t('Groepsdoel', 'Group goal')}
+              value={goal > 0 ? formatSpan(goal) : t('Geen', 'None')}
+              onPress={() => router.push(`/studiegroep-instellingen/${group.id}`)}
+            />
+          ) : null}
+          <Row
+            title={t('Leden en instellingen', 'Members and settings')}
+            value={String(group.memberCount)}
+            onPress={() => router.push(`/studiegroep-instellingen/${group.id}`)}
+          />
+          <Row title={t('Andere groep', 'Another group')} value={String(overview.groups.length)} onPress={() => setSheet('groups')} />
+        </CardList>
       </HeadScroll>
+
+      {sheet === 'groups' ? (
+        <GroupSheet
+          groups={overview.groups}
+          activeId={group.id}
+          onPick={(next) => {
+            setId(next);
+            setSheet(null);
+          }}
+          onNew={() => {
+            setSheet(null);
+            router.push('/studiegroep/nieuw');
+          }}
+          onRejoin={
+            overview.praesidiumGroup === 'left'
+              ? () => {
+                  setSheet(null);
+                  rejoinPraesidiumGroup()
+                    .then(() => reload())
+                    .catch((error: unknown) =>
+                      Alert.alert(t('Dat lukte niet', 'That did not work'), messageFor(error instanceof Error ? error : null)),
+                    );
+                }
+              : undefined
+          }
+          onClose={() => setSheet(null)}
+        />
+      ) : null}
+      {sheet === 'nudge' ? (
+        <NudgeSheet
+          group={group}
+          onClose={() => setSheet(null)}
+        />
+      ) : null}
     </>
+  );
+}
+
+function Row({ title, value, onPress }: { title: string; value: string; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
+      <Text style={styles.rowTitle}>{title}</Text>
+      <Text style={styles.rowValue}>{value}</Text>
+      <ChevronRight color={COLORS.muted} size={18} />
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: COLORS.paper },
-  content: { padding: SPACING.lg, gap: SPACING.lg, paddingBottom: SPACING.xxl },
+  content: { padding: SPACING.lg, paddingTop: SPACING.xl, gap: SPACING.lg },
+  label: { ...TYPE.cardTitle, color: COLORS.ink },
+  goalLine: { flexDirection: 'row', alignItems: 'baseline', gap: SPACING.sm, marginBottom: SPACING.xs },
+  flex: { flex: 1 },
+  buttons: { flexDirection: 'row', gap: SPACING.sm },
+  row: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, minHeight: 56 },
+  rowTitle: { flex: 1, fontFamily: FONTS.semibold, fontSize: 16, color: COLORS.ink },
+  rowValue: { ...TYPE.body, color: COLORS.body },
+  pressed: { opacity: 0.6 },
+  total: { fontFamily: FONTS.bold, fontSize: 30, letterSpacing: -1, color: COLORS.strong, fontVariant: ['tabular-nums'] },
+  goalText: { ...TYPE.small, fontSize: 14, color: COLORS.body },
+  hint: { ...TYPE.small, color: COLORS.muted, marginTop: SPACING.xs },
   island: { alignItems: 'center', padding: SPACING.lg, borderRadius: 26, backgroundColor: COLORS.paper2 },
   islandNight: { backgroundColor: COLORS.band },
-  label: { ...TYPE.kicker, color: COLORS.muted, marginBottom: SPACING.sm },
-  hint: { ...TYPE.small, color: COLORS.muted },
-  big: { ...TYPE.sectionTitle, color: COLORS.ink },
-  code: {
-    ...TYPE.pageTitle,
-    color: COLORS.ink,
-    letterSpacing: 6,
-    marginBottom: SPACING.sm,
-  },
-
-  goals: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm, marginTop: SPACING.md },
-  goal: {
-    paddingHorizontal: SPACING.md,
-    paddingVertical: 8,
-    borderRadius: RADIUS.pill,
-    borderWidth: 1,
-    borderColor: COLORS.line2,
-  },
-  goalOn: { backgroundColor: COLORS.yellow, borderColor: COLORS.yellow },
-  goalText: { ...TYPE.small, color: COLORS.body },
-  goalTextOn: { color: COLORS.onYellow, fontFamily: TYPE.cardTitle.fontFamily },
-
-  member: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.md,
-    paddingVertical: 9,
-    borderTopWidth: 1,
-    borderTopColor: COLORS.line,
-  },
-  memberText: { flex: 1, minWidth: 0 },
-  memberName: { ...TYPE.body, fontFamily: TYPE.cardTitle.fontFamily, color: COLORS.ink },
-  memberSub: { ...TYPE.small, color: COLORS.muted },
-  remove: { padding: 6 },
-  pressed: { opacity: 0.6 },
 });

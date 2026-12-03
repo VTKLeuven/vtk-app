@@ -76,6 +76,8 @@ export const TAB_ROUTES = {
   studies: [
     'studiegroep/[id]',
     'studiegroep/nieuw',
+    // De code, het doel, de leden en eruit stappen, achter de ronde knop van de groep.
+    'studiegroep-instellingen/[id]',
     // Samen blokken: je eiland, je gebouwen en prestaties, en de winkel.
     'leuven',
     'verzameling',

@@ -21,7 +21,7 @@ export function TaskInputs({ tasks, onChange }: { tasks: string[]; onChange: (ta
           <TextInput
             value={text}
             onChangeText={(next) => change(index, next)}
-            placeholder={index === 0 ? t('Wat wil je afwerken? (mag leeg blijven)', 'What do you want to finish? (optional)') : t('Nog iets', 'Something else')}
+            placeholder={index === 0 ? t('Een taak (mag leeg blijven)', 'A task (optional)') : t('Nog iets', 'Something else')}
             placeholderTextColor={COLORS.muted}
             accessibilityLabel={t(`Taak ${index + 1}`, `Task ${index + 1}`)}
             style={styles.input}

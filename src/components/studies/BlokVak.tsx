@@ -1,92 +1,171 @@
-import { Pencil, Plus, Trash2 } from 'lucide-react-native';
+import { Check, ChevronDown, Plus, Star, Trash2 } from 'lucide-react-native';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import type { AppPlanning } from '../../api/contract';
+import { subjectSections, type SubjectSection } from '../../blokken/subjects';
 import { t } from '../../i18n';
+import { nowInLeuven } from '../../planning/now';
+import { getPref, setPref } from '../../storage';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../../theme/tokens';
-import { Sheet } from '../planning/PlanningSheets';
-import { Button } from '../ui';
+import { Button, CardList } from '../ui';
+import { TaskInputs } from './BlokTaken';
 
-/** Waaraan je werkt: een tekstveld met je vakken eronder, en een blad om ze te beheren. */
-export function SubjectRow({
+const FAVORITES_PREF = 'blok.favoriete-vakken';
+
+const same = (name: string) => name.trim().toLowerCase();
+
+function savedFavorites(): string[] {
+  try {
+    const parsed: unknown = JSON.parse(getPref(FAVORITES_PREF) ?? '[]');
+    return Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+const SECTION_TITLES: Record<SubjectSection['key'], string> = {
+  sem1: t('1ste semester', '1st semester'),
+  sem2: t('2de semester', '2nd semester'),
+  other: t('Andere vakken', 'Other courses'),
+  older: t('Vorige jaren', 'Previous years'),
+};
+
+/**
+ * Waaraan je werkt: je vakken, een vrij veld voor wat er niet tussen staat, en je
+ * taken voor deze sessie. Alles telt meteen; Klaar sluit enkel.
+ *
+ * Bovenaan staan je favorieten (de ster, bewaard op dit toestel), en daaronder de
+ * rest per semester, met het lopende open (`subjectSections`).
+ */
+export function SubjectPicker({
   value,
   onChange,
   subjects,
-  fromPlanning,
-  onSave,
+  planning,
+  tasks,
+  onTasks,
+  onManage,
+  onDone,
 }: {
   value: string;
   onChange: (value: string) => void;
   /** De lijst die je zelf beheert. */
   subjects: string[];
-  /** De vakken van je lessenrooster, zodat je niets hoeft over te typen. */
-  fromPlanning: string[];
-  onSave: (subjects: string[]) => Promise<void>;
+  /** Je lessenrooster, zodat je niets hoeft over te typen; null zonder. */
+  planning: AppPlanning | null;
+  tasks: string[];
+  onTasks: (tasks: string[]) => void;
+  onManage: () => void;
+  onDone: () => void;
 }) {
-  const [managing, setManaging] = useState(false);
-  const own = new Set(subjects.map((item) => item.toLowerCase()));
-  const suggestions = [...subjects, ...fromPlanning.filter((item) => !own.has(item.toLowerCase()))];
+  const sections = subjectSections(planning, subjects, nowInLeuven().date);
+  const all = sections.flatMap((section) => section.subjects);
+  const [favorites, setFavorites] = useState(savedFavorites);
+  // Enkel wat je zelf open- of dichtklapte; de rest volgt het semester.
+  const [toggled, setToggled] = useState<Partial<Record<SubjectSection['key'], boolean>>>({});
+  // Apart van `value`: wie "Analyse 2" intikt, komt onderweg voorbij een vak dat in de lijst staat.
+  const [typed, setTyped] = useState(all.includes(value) ? '' : value);
+
+  const isFavorite = (item: string) => favorites.includes(same(item));
+  const toggleFavorite = (item: string) => {
+    const next = isFavorite(item) ? favorites.filter((other) => other !== same(item)) : [...favorites, same(item)];
+    setFavorites(next);
+    setPref(FAVORITES_PREF, JSON.stringify(next));
+  };
+
+  const row = (item: string) => {
+    const active = value === item;
+    const favorite = isFavorite(item);
+    return (
+      <View key={`vak-${item}`} style={styles.option}>
+        <Pressable
+          accessibilityRole="radio"
+          accessibilityState={{ checked: active }}
+          onPress={() => {
+            setTyped('');
+            onChange(item);
+          }}
+          style={({ pressed }) => [styles.optionMain, pressed && styles.disabled]}
+        >
+          <Text style={[styles.optionText, !item && styles.optionNone]} numberOfLines={1}>
+            {item || t('Geen vak', 'No course')}
+          </Text>
+          {active ? <Check color={COLORS.strong} size={19} /> : null}
+        </Pressable>
+        {item ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ selected: favorite }}
+            accessibilityLabel={
+              favorite ? t(`${item} uit je favorieten`, `Remove ${item} from favourites`) : t(`${item} als favoriet`, `Add ${item} to favourites`)
+            }
+            onPress={() => toggleFavorite(item)}
+            style={({ pressed }) => [styles.star, pressed && styles.disabled]}
+          >
+            <Star size={20} color={favorite ? COLORS.yellowDeep : COLORS.muted} fill={favorite ? COLORS.yellow : 'transparent'} />
+          </Pressable>
+        ) : null}
+      </View>
+    );
+  };
 
   return (
-    <View style={styles.subject}>
+    <>
+      <CardList>{[...all.filter(isFavorite), ''].map(row)}</CardList>
+      {sections.map((section) => {
+        const rest = section.subjects.filter((item) => !isFavorite(item));
+        if (rest.length === 0) return null;
+        const open = toggled[section.key] ?? section.open;
+        return (
+          <CardList key={section.key}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ expanded: open }}
+              onPress={() => setToggled({ ...toggled, [section.key]: !open })}
+              style={({ pressed }) => [styles.sectionHead, pressed && styles.disabled]}
+            >
+              <Text style={styles.sectionTitle}>{SECTION_TITLES[section.key]}</Text>
+              <Text style={styles.sectionCount}>{rest.length}</Text>
+              <View style={open ? styles.flipped : null}>
+                <ChevronDown color={COLORS.muted} size={18} />
+              </View>
+            </Pressable>
+            {open ? rest.map(row) : null}
+          </CardList>
+        );
+      })}
       <TextInput
-        value={value}
-        onChangeText={onChange}
-        placeholder={t('Waaraan werk je? (mag leeg blijven)', 'What are you working on? (optional)')}
+        value={typed}
+        onChangeText={(text) => {
+          setTyped(text);
+          onChange(text);
+        }}
+        placeholder={t('Iets anders', 'Something else')}
         placeholderTextColor={COLORS.muted}
+        accessibilityLabel={t('Iets anders', 'Something else')}
         style={styles.subjectInput}
         maxLength={60}
         returnKeyType="done"
       />
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipRow}>
-        {suggestions.map((item) => (
-          <Pressable
-            key={item}
-            accessibilityRole="button"
-            accessibilityLabel={item}
-            onPress={() => onChange(item)}
-            style={[styles.chip, value === item && styles.chipOn]}
-          >
-            <Text style={[styles.chipText, value === item && styles.chipTextOn]}>{item}</Text>
-          </Pressable>
-        ))}
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t('Vakken beheren', 'Manage courses')}
-          onPress={() => setManaging(true)}
-          style={[styles.chip, styles.chipManage]}
-        >
-          {subjects.length > 0 ? <Pencil color={COLORS.muted} size={13} /> : <Plus color={COLORS.muted} size={14} />}
-          <Text style={styles.chipText}>{subjects.length > 0 ? t('Beheren', 'Manage') : t('Vakken toevoegen', 'Add courses')}</Text>
-        </Pressable>
-      </ScrollView>
-      {/* Pas getekend wanneer het open gaat, zodat het telkens begint van de lijst zoals ze nu is. */}
-      {managing ? (
-        <SubjectsSheet
-          subjects={subjects}
-          onClose={() => setManaging(false)}
-          onSave={async (next) => {
-            await onSave(next);
-            setManaging(false);
-          }}
-        />
-      ) : null}
-    </View>
+      <Text style={styles.heading}>{t('Wat wil je afwerken?', 'What do you want to finish?')}</Text>
+      <TaskInputs tasks={tasks} onChange={onTasks} />
+      <Button label={t('Klaar', 'Done')} onPress={onDone} />
+      <Button label={t('Vakken beheren', 'Manage courses')} variant="ghost" onPress={onManage} />
+    </>
   );
 }
 
 /**
- * De vakken onder "Waaraan werk je?" beheren: hernoemen, weggooien, toevoegen.
+ * De vakken in die lijst beheren: hernoemen, weggooien, toevoegen.
  * Het blad werkt op een kopie en bewaart de hele lijst in één keer; sluiten
  * zonder bewaren laat alles zoals het was. Een oude sessie houdt haar vak.
  */
-function SubjectsSheet({
+export function SubjectsEditor({
   subjects,
-  onClose,
   onSave,
 }: {
   subjects: string[];
-  onClose: () => void;
   onSave: (subjects: string[]) => Promise<void>;
 }) {
   const [draft, setDraft] = useState<string[]>(subjects);
@@ -112,9 +191,9 @@ function SubjectsSheet({
   };
 
   return (
-    <Sheet visible title={t('Waaraan werk je?', 'What are you working on?')} onClose={onClose}>
+    <>
       <Text style={styles.sheetHint}>
-        {t('De vakken die je onder het tekstveld ziet. Tik op een naam om ze aan te passen.', 'The courses you see below the text field. Tap a name to edit them.')}
+        {t('De vakken in je lijst. Tik op een naam om ze aan te passen.', 'The courses in your list. Tap a name to edit them.')}
       </Text>
       {draft.map((item, index) => (
         <View key={index} style={styles.sheetRow}>
@@ -159,12 +238,21 @@ function SubjectsSheet({
         </Pressable>
       </View>
       <Button label={t('Bewaren', 'Save')} onPress={() => void save()} busy={saving} />
-    </Sheet>
+    </>
   );
 }
 
 const styles = StyleSheet.create({
-  subject: { gap: SPACING.sm },
+  option: { flexDirection: 'row', alignItems: 'center', minHeight: 50 },
+  optionMain: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: SPACING.md, minHeight: 50 },
+  star: { width: 44, height: 50, marginRight: -SPACING.md, alignItems: 'center', justifyContent: 'center' },
+  sectionHead: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, minHeight: 50 },
+  sectionTitle: { flex: 1, fontFamily: FONTS.bold, fontSize: 15, color: COLORS.strong },
+  sectionCount: { ...TYPE.small, color: COLORS.muted },
+  flipped: { transform: [{ rotate: '180deg' }] },
+  optionText: { flex: 1, fontFamily: FONTS.semibold, fontSize: 16, color: COLORS.ink },
+  optionNone: { color: COLORS.body },
+  heading: { fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.strong, marginTop: SPACING.xs },
   subjectInput: {
     ...TYPE.body,
     color: COLORS.ink,
@@ -175,19 +263,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACING.md,
     minHeight: 46,
   },
-  chipRow: { flexGrow: 0 },
-  chip: {
-    minHeight: 36,
-    justifyContent: 'center',
-    paddingHorizontal: SPACING.md,
-    borderRadius: RADIUS.pill,
-    backgroundColor: COLORS.wash,
-    marginRight: SPACING.sm,
-  },
-  chipOn: { backgroundColor: COLORS.selected },
-  chipManage: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  chipText: { fontFamily: FONTS.semibold, fontSize: 13, color: COLORS.strong },
-  chipTextOn: { color: COLORS.onSelectedAccent },
   sheetHint: { ...TYPE.small, color: COLORS.muted },
   sheetRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
   sheetInput: {

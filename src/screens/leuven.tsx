@@ -1,25 +1,29 @@
-import { ChevronLeft, ChevronRight, Trophy } from 'lucide-react-native';
-import { useState } from 'react';
-import { RefreshControl, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { useFocusEffect } from 'expo-router';
+import { ChevronLeft, ChevronRight } from 'lucide-react-native';
+import { useCallback, useState } from 'react';
+import { Pressable, RefreshControl, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import type { AppStudyCity, AppStudyCityPeriod, AppStudyOverview } from '../api/contract';
-import { fetchStudyCity, fetchStudyOverview } from '../api/endpoints';
+import { fetchStudyCity, fetchStudyCollection, fetchStudyOverview } from '../api/endpoints';
 import { messageFor, useResource } from '../api/useResource';
-import { buildingName, minutesOf } from '../blokken/buildings';
+import { buildingName } from '../blokken/buildings';
 import { isNight } from '../blokken/daylight';
 import { HeadScroll } from '../components/HeadScroll';
-import { YellowHead, YellowHeadButton, YellowRoundButton } from '../components/YellowHead';
-import { BuildingImage, Coins, Island, Segments } from '../components/studies/blokArt';
+import { YellowHead, YellowRoundButton } from '../components/YellowHead';
+import { BlokDoelen } from '../components/studies/BlokDoelen';
+import { ShowcaseTiles } from '../components/studies/BlokTegels';
+import { buildProgress, BuildingImage, Coins, Island, plotsOf, ProgressBar, Segments } from '../components/studies/blokArt';
 import { Card, CardList, ErrorState, Loading, SectionHeading, StaleNotice } from '../components/ui';
 import { formatSpan } from '../format';
 import { IS_EN, t } from '../i18n';
-import { useTabRouter } from '../navigation';
-import { COLORS, FONTS, HEAD, SPACING, TYPE } from '../theme/tokens';
+import { COLORS, FONTS, SPACING, TYPE } from '../theme/tokens';
 
 /** Meer percelen worden te klein om nog iets te zien; dan staan de nieuwste er. */
 const MAX_PLOTS = 120;
 /** Zoveel vakken krijgen een eigen kleur en regel; de rest staat samen onder "Andere". */
 const MAX_SUBJECTS = 5;
+const FEW_BUILDS = 4;
+const MAX_BUILDS = 20;
 
 const PERIODS: { value: AppStudyCityPeriod; label: string }[] = [
   { value: 'dag', label: t('Dag', 'Day') },
@@ -27,6 +31,8 @@ const PERIODS: { value: AppStudyCityPeriod; label: string }[] = [
   { value: 'maand', label: t('Maand', 'Month') },
   { value: 'jaar', label: t('Jaar', 'Year') },
 ];
+
+const DAYS = IS_EN ? ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] : ['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo'];
 
 const formatter = (options: Intl.DateTimeFormatOptions) =>
   new Intl.DateTimeFormat(IS_EN ? 'en-GB' : 'nl-BE', { timeZone: 'UTC', ...options });
@@ -52,38 +58,48 @@ function rangeText(city: AppStudyCity): string {
 }
 
 /**
- * Mijn Leuven: alles wat je bouwde in een dag, week, maand of academiejaar, met de
- * tijd per vak. Na zonsondergang is het eiland donker.
+ * Mijn Leuven: alles over jou (december 2026). Je eiland per dag, week, maand of
+ * academiejaar, je verzameling en de winkel, je laatste zeven dagen met je reeks en je
+ * doelen, je tijd per vak, en wat je bouwde. Na zonsondergang is het eiland donker.
  */
 export default function LeuvenScreen() {
-  const router = useTabRouter();
   const { width } = useWindowDimensions();
   const [period, setPeriod] = useState<AppStudyCityPeriod>('week');
   const [back, setBack] = useState(0);
+  const [goals, setGoals] = useState(false);
+  const [allBuilds, setAllBuilds] = useState(false);
+  const collection = useResource('studeren-verzameling', fetchStudyCollection);
   const resource = useResource('studeren-stad', () => fetchStudyCity(period, back), `${period}:${back}`);
-  // Enkel voor het thema van je eiland; meestal staat het al in de cache van Blokken.
-  const overview = useResource<AppStudyOverview>('studeren', fetchStudyOverview, 'detail');
+  const you = useResource<AppStudyOverview>('studeren', fetchStudyOverview, 'detail');
+  // Wat een nieuw doel of een vrije dag teruggaf, tot de gewone ophaling volgt.
+  const [changed, setChanged] = useState<AppStudyOverview | null>(null);
+  const overview = changed ?? you.data;
   const night = isNight();
-  const look = { theme: overview.data?.theme ?? 'gewoon', night };
   const city = resource.data;
+
+  // Terug uit de winkel: je saldo en je thema kunnen veranderd zijn.
+  const { reload } = you;
+  useFocusEffect(
+    useCallback(() => {
+      void reload().then(() => setChanged(null));
+    }, [reload]),
+  );
 
   return (
     <HeadScroll
-      head={
-        <YellowHead
-          title={t('Mijn Leuven', 'My Leuven')}
-          back
-          right={
-            <YellowHeadButton label={t('Verzameling', 'Collection')} onPress={() => router.push('/verzameling')}>
-              <Trophy color={HEAD.onButton} size={19} />
-            </YellowHeadButton>
-          }
-        />
-      }
+      head={<YellowHead title={t('Mijn Leuven', 'My Leuven')} back />}
       style={styles.root}
       contentContainerStyle={styles.content}
       refreshControl={
-        <RefreshControl refreshing={resource.refreshing} tintColor={COLORS.strong} onRefresh={() => void resource.refresh()} />
+        <RefreshControl
+          refreshing={resource.refreshing}
+          tintColor={COLORS.strong}
+          onRefresh={() => {
+            void resource.refresh();
+            void collection.reload();
+            void reload().then(() => setChanged(null));
+          }}
+        />
       }
     >
       <Segments
@@ -92,6 +108,7 @@ export default function LeuvenScreen() {
         onChange={(next) => {
           setPeriod(next);
           setBack(0);
+          setAllBuilds(false);
         }}
       />
 
@@ -111,23 +128,17 @@ export default function LeuvenScreen() {
             <View style={styles.whenText}>
               <Text style={styles.total}>{formatSpan(city.seconds)}</Text>
               <Text style={styles.range}>
-                {rangeText(city)} &middot; {city.builds.length}{' '}
-                {city.builds.length === 1 ? t('gebouw', 'building') : t('gebouwen', 'buildings')}
+                {rangeText(city)}, {city.builds.length} {city.builds.length === 1 ? t('gebouw', 'building') : t('gebouwen', 'buildings')}
               </Text>
             </View>
             <YellowRoundButton label={t('Later', 'Later')} disabled={back === 0} onPress={() => setBack(back - 1)}>
               <ChevronRight color={COLORS.strong} size={18} />
             </YellowRoundButton>
           </View>
-
           <View style={[styles.island, night && styles.islandNight]}>
             <Island
-              plots={city.builds.slice(-MAX_PLOTS).map((build) => ({
-                key: build.id,
-                building: build.building,
-                progress: build.completed ? 1 : Math.min(0.99, build.seconds / (minutesOf(build.building) * 60)),
-              }))}
-              look={look}
+              plots={plotsOf(city.builds.slice(-MAX_PLOTS))}
+              look={{ theme: overview?.theme ?? 'gewoon', night }}
               size={period === 'dag' ? 4 : 6}
               width={Math.min(width - SPACING.lg * 2 - SPACING.md * 2, 520)}
               label={t(`Je eiland met ${city.builds.length} gebouwen`, `Your island with ${city.builds.length} buildings`)}
@@ -138,46 +149,131 @@ export default function LeuvenScreen() {
           ) : city.builds.length > MAX_PLOTS ? (
             <Text style={styles.hint}>{t(`Je laatste ${MAX_PLOTS} gebouwen staan erop.`, `Your last ${MAX_PLOTS} buildings are shown.`)}</Text>
           ) : null}
-
-          <Subjects city={city} />
-
-          {city.builds.length > 0 ? (
-            <>
-              <SectionHeading>{t('Wat je bouwde', 'What you built')}</SectionHeading>
-              <CardList>
-                {[...city.builds]
-                  .reverse()
-                  .slice(0, 20)
-                  .map((build) => (
-                    <View key={build.id} style={styles.build}>
-                      <BuildingImage
-                        building={build.building}
-                        progress={build.completed ? 1 : Math.min(0.99, build.seconds / (minutesOf(build.building) * 60))}
-                        look={{ theme: look.theme, night: false }}
-                        width={56}
-                      />
-                      <View style={styles.flex}>
-                        <Text style={styles.buildName} numberOfLines={1}>
-                          {buildingName(build.building)}
-                          {build.completed ? '' : t(', werf', ', site')}
-                        </Text>
-                        <Text style={styles.hint} numberOfLines={1}>
-                          {WHEN.format(new Date(build.startedAt))}
-                          {build.subject ? `, ${build.subject}` : ''}
-                        </Text>
-                      </View>
-                      <View style={styles.right}>
-                        <Text style={styles.buildTime}>{formatSpan(build.seconds)}</Text>
-                        {build.coins > 0 ? <Coins amount={build.coins} prefix="+" color={COLORS.body} /> : null}
-                      </View>
-                    </View>
-                  ))}
-              </CardList>
-            </>
-          ) : null}
         </>
       )}
+
+      {overview ? <ShowcaseTiles overview={overview} collection={collection.data} large /> : null}
+      {overview ? <YourWeek overview={overview} onGoals={() => setGoals(true)} /> : null}
+      {city ? <Subjects city={city} /> : null}
+      {city && city.builds.length > 0 ? (
+        <>
+          <SectionHeading>{t('Wat je bouwde', 'What you built')}</SectionHeading>
+          <Builds city={city} theme={overview?.theme ?? 'gewoon'} all={allBuilds} onToggle={() => setAllBuilds((current) => !current)} />
+        </>
+      ) : null}
+
+      {goals && overview ? <BlokDoelen overview={overview} onChange={setChanged} onClose={() => setGoals(false)} /> : null}
     </HeadScroll>
+  );
+}
+
+/** Je laatste zeven dagen, met je reeks en hoe ver je doelen staan. */
+function YourWeek({ overview, onGoals }: { overview: AppStudyOverview; onGoals: () => void }) {
+  const best = Math.max(1, ...overview.week.map((day) => day.seconds));
+  const today = overview.week.length - 1;
+  return (
+    <Card>
+      <Text style={styles.cardTitle}>{t('Jouw week', 'Your week')}</Text>
+      <View style={styles.stats}>
+        <Stat label={t('Vandaag', 'Today')} value={formatSpan(overview.todaySeconds)} />
+        <Stat label={t('Deze week', 'This week')} value={formatSpan(overview.weekSeconds)} />
+        <Stat
+          label={t('Op rij', 'Streak')}
+          value={`${overview.streak} ${overview.streak === 1 ? t('dag', 'day') : t('dagen', 'days')}`}
+        />
+      </View>
+      <View style={styles.days}>
+        {overview.week.map((day, index) => {
+          const free = overview.freeDays?.includes(day.date) ?? false;
+          const label = DAYS[(new Date(`${day.date}T12:00:00Z`).getUTCDay() + 6) % 7];
+          return (
+            <View
+              key={day.date}
+              style={styles.day}
+              accessible
+              accessibilityLabel={`${label}, ${formatSpan(day.seconds)}${day.goalMet ? t(', doel gehaald', ', goal reached') : free ? t(', vrij', ', day off') : ''}`}
+            >
+              <View style={styles.dayTrack}>
+                <View style={[styles.dayFill, day.goalMet && styles.dayMet, { height: `${Math.round((day.seconds / best) * 100)}%` }]} />
+              </View>
+              <Text style={[styles.dayLabel, index === today && styles.dayToday]}>{free ? t('vrij', 'off') : label}</Text>
+            </View>
+          );
+        })}
+      </View>
+      <View style={styles.goals}>
+        <Goal label={t('Doel vandaag', 'Goal today')} seconds={overview.todaySeconds} minutes={overview.dailyGoalMinutes} />
+        {overview.weeklyGoalMinutes ? (
+          <Goal label={t('Doel deze week', 'Goal this week')} seconds={overview.weekSeconds} minutes={overview.weeklyGoalMinutes} />
+        ) : null}
+      </View>
+      <Pressable accessibilityRole="button" onPress={onGoals} style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
+        <Text style={styles.rowTitle}>{t('Doelen en vrije dagen', 'Goals and days off')}</Text>
+        <ChevronRight color={COLORS.muted} size={18} />
+      </Pressable>
+    </Card>
+  );
+}
+
+function Stat({ label, value }: { label: string; value: string }) {
+  return (
+    <View style={styles.stat}>
+      <Text style={styles.statValue} numberOfLines={1} adjustsFontSizeToFit>
+        {value}
+      </Text>
+      <Text style={styles.hint}>{label}</Text>
+    </View>
+  );
+}
+
+function Goal({ label, seconds, minutes }: { label: string; seconds: number; minutes: number }) {
+  const goal = formatSpan(minutes * 60);
+  return (
+    <View style={styles.goal}>
+      <View style={styles.goalHead}>
+        <Text style={styles.goalLabel}>{label}</Text>
+        <Text style={styles.hint}>
+          {seconds >= minutes * 60 ? t('Gehaald', 'Reached') : t(`${formatSpan(seconds)} van ${goal}`, `${formatSpan(seconds)} of ${goal}`)}
+        </Text>
+      </View>
+      <ProgressBar share={seconds / (minutes * 60)} />
+    </View>
+  );
+}
+
+/** Je laatste gebouwen van deze periode, nieuwste eerst: vier, en op vraag de laatste twintig. */
+function Builds({ city, theme, all, onToggle }: { city: AppStudyCity; theme: string; all: boolean; onToggle: () => void }) {
+  const total = Math.min(city.builds.length, MAX_BUILDS);
+  return (
+    <CardList>
+      {[...city.builds]
+        .reverse()
+        .slice(0, all ? MAX_BUILDS : FEW_BUILDS)
+        .map((build) => (
+          <View key={build.id} style={styles.build}>
+            <BuildingImage building={build.building} progress={buildProgress(build)} look={{ theme, night: false }} width={56} />
+            <View style={styles.flex}>
+              <Text style={styles.buildName} numberOfLines={1}>
+                {buildingName(build.building)}
+                {build.completed ? '' : t(', werf', ', site')}
+              </Text>
+              <Text style={styles.hint} numberOfLines={1}>
+                {WHEN.format(new Date(build.startedAt))}
+                {build.subject ? `, ${build.subject}` : ''}
+              </Text>
+            </View>
+            <View style={styles.right}>
+              <Text style={styles.buildTime}>{formatSpan(build.seconds)}</Text>
+              {build.coins > 0 ? <Coins amount={build.coins} prefix="+" color={COLORS.body} /> : null}
+            </View>
+          </View>
+        ))}
+      {total > FEW_BUILDS ? (
+        <Pressable accessibilityRole="button" onPress={onToggle} style={({ pressed }) => [styles.more, pressed && styles.pressed]}>
+          <Text style={styles.moreText}>{all ? t('Toon minder', 'Show less') : t(`Toon de laatste ${total}`, `Show the last ${total}`)}</Text>
+        </Pressable>
+      ) : null}
+    </CardList>
   );
 }
 
@@ -192,7 +288,7 @@ function Subjects({ city }: { city: AppStudyCity }) {
   ];
   return (
     <Card>
-      <Text style={styles.cardTitle}>{t('Per vak', 'Per course')}</Text>
+      <Text style={[styles.cardTitle, styles.subjectsTitle]}>{t('Per vak', 'Per course')}</Text>
       <View style={styles.bar} accessible={false}>
         {rows.map((row, index) => (
           <View key={row.label} style={{ flex: row.seconds, backgroundColor: SUBJECT_COLORS[index], borderRadius: 4 }} />
@@ -218,12 +314,32 @@ const styles = StyleSheet.create({
   content: { padding: SPACING.lg, gap: SPACING.lg },
   when: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
   whenText: { flex: 1, alignItems: 'center' },
-  total: { fontFamily: FONTS.bold, fontSize: 30, letterSpacing: -1, color: COLORS.strong, fontVariant: ['tabular-nums'] },
-  range: { ...TYPE.small, color: COLORS.body, textAlign: 'center' },
+  total: { fontFamily: FONTS.bold, fontSize: 34, letterSpacing: -1.2, color: COLORS.strong, fontVariant: ['tabular-nums'] },
+  range: { ...TYPE.small, fontSize: 14, color: COLORS.body, textAlign: 'center' },
+  cardTitle: { ...TYPE.cardTitle, color: COLORS.ink },
+  subjectsTitle: { marginBottom: SPACING.sm },
+  stats: { flexDirection: 'row', gap: SPACING.sm, marginTop: SPACING.sm },
+  stat: { flex: 1, minWidth: 0 },
+  statValue: { fontFamily: FONTS.bold, fontSize: 20, letterSpacing: -0.5, color: COLORS.strong, fontVariant: ['tabular-nums'] },
+  days: { flexDirection: 'row', gap: SPACING.sm, height: 100, marginTop: SPACING.lg },
+  day: { flex: 1, gap: 5 },
+  dayTrack: { flex: 1, justifyContent: 'flex-end', overflow: 'hidden', borderRadius: 8, backgroundColor: COLORS.paper2 },
+  dayFill: { borderRadius: 8, backgroundColor: COLORS.strong },
+  dayMet: { backgroundColor: COLORS.yellowDeep },
+  dayLabel: { ...TYPE.small, fontSize: 12, color: COLORS.muted, textAlign: 'center' },
+  dayToday: { fontFamily: FONTS.bold, color: COLORS.strong },
+  goals: { gap: SPACING.md, marginTop: SPACING.lg, marginBottom: SPACING.xs },
+  goal: { gap: 6 },
+  goalHead: { flexDirection: 'row', justifyContent: 'space-between', gap: SPACING.md },
+  goalLabel: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.ink },
+  more: { minHeight: 52, alignItems: 'center', justifyContent: 'center' },
+  moreText: { fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.strong },
+  row: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, minHeight: 58 },
+  rowTitle: { flex: 1, fontFamily: FONTS.semibold, fontSize: 16, color: COLORS.ink },
+  pressed: { opacity: 0.6 },
   island: { alignItems: 'center', padding: SPACING.md, borderRadius: 26, backgroundColor: COLORS.paper2 },
   islandNight: { backgroundColor: COLORS.band },
   hint: { ...TYPE.small, color: COLORS.muted },
-  cardTitle: { ...TYPE.cardTitle, color: COLORS.ink, marginBottom: SPACING.sm },
   bar: { flexDirection: 'row', gap: 3, height: 14, marginBottom: SPACING.sm },
   subject: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, minHeight: 30 },
   dot: { width: 12, height: 12, borderRadius: 3 },

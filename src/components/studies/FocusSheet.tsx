@@ -27,15 +27,24 @@ import { Button } from '../ui';
  * haal die uitleg dus niet weg. Op Android kies je de apps hier, op een iPhone in
  * het venster van Apple: daar mag een app niet weten welke apps je hebt.
  */
-export function FocusSheet({
+export function FocusSheet({ onChoose, onClose }: { onChoose: (withLock: boolean) => void; onClose: () => void }) {
+  return (
+    <Sheet visible title={FOCUS_TITLE} onClose={onClose}>
+      <FocusContent starting={false} onChoose={onChoose} />
+    </Sheet>
+  );
+}
+
+export const FOCUS_TITLE = t('Je andere apps op slot', 'Lock your other apps');
+
+/** De inhoud apart, voor een blad dat al open staat (Instellingen van Blokken). */
+export function FocusContent({
   starting,
   onChoose,
-  onClose,
 }: {
   /** Geopend door "Beginnen": de knoppen starten dan meteen. */
   starting: boolean;
   onChoose: (withLock: boolean) => void;
-  onClose: () => void;
 }) {
   const [missing, setMissing] = useState<FocusPermission[]>(missingPermissions);
   const [count, setCount] = useState(allowedCount);
@@ -60,7 +69,7 @@ export function FocusSheet({
   };
 
   return (
-    <Sheet visible title={t('Je andere apps op slot', 'Lock your other apps')} onClose={onClose}>
+    <>
       <Text style={styles.body}>
         {t(
           'Zolang de teller loopt, gaan al je apps op slot behalve wat je toelaat. Bellen en de instellingen blijven altijd werken. Pauzeren of stoppen haalt het slot eraf.',
@@ -104,7 +113,7 @@ export function FocusSheet({
           'Which apps you have or use stays on your phone. VTK only knows whether you studied with the lock.',
         )}
       </Text>
-    </Sheet>
+    </>
   );
 }
 

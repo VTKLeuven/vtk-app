@@ -1,8 +1,9 @@
 import { Image } from 'expo-image';
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
-import type { AppStudyMemberState } from '../../api/contract';
+import type { AppStudyBuild, AppStudyMemberState } from '../../api/contract';
 import { AVATARS, COIN } from '../../blokken/avatars';
+import { minutesOf } from '../../blokken/buildings';
 import { buildingSprite, craneSprite, emptySprite, type Look } from '../../blokken/sprites';
 import { t } from '../../i18n';
 import { initials } from '../../planning/friends';
@@ -46,6 +47,15 @@ export function BuildingImage({
 }
 
 export type Plot = { key: string; building: string; progress: number };
+
+/** Hoever een bewaard gebouw staat: af, of de werf waar je stopte. */
+export function buildProgress(build: AppStudyBuild): number {
+  return build.completed ? 1 : Math.min(0.99, build.seconds / (minutesOf(build.building) * 60));
+}
+
+export function plotsOf(builds: AppStudyBuild[]): Plot[] {
+  return builds.map((build) => ({ key: build.id, building: build.building, progress: buildProgress(build) }));
+}
 
 /** Een perceel is 60 bij 36 blokjes, en één blokje is hier één stap opzij. */
 const PLOT_X = 60;
