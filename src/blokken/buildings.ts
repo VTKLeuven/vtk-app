@@ -54,6 +54,13 @@ const INFO: Record<string, Info> = {
       'The watermill next to the castle dates from around 1636, but a mill stood there before 1286.',
     ),
   },
+  gasthuis: {
+    name: 'Gasthuisberg',
+    fact: t(
+      'In 1971 viel de keuze op deze heuvel. Kindergeneeskunde was in 1975 als eerste in gebruik.',
+      'This hill was chosen in 1971. Paediatrics was the first part in use, in 1975.',
+    ),
+  },
   oudemarkt: {
     name: 'Oude Markt',
     fact: t('Ze noemen de Oude Markt de langste toog van Europa.', 'The Oude Markt is nicknamed the longest bar in Europe.'),

@@ -420,8 +420,9 @@ bij samen blokken en de widget met de teller, met de iOS-extensies in `targets/`
   die nog leven). `blok-statistieken.tsx` is enkel voor jezelf.
   Angela, de camionette van VTK (`scripts/blokken/angela.py`, `vanSprite`), rijdt mee op de
   ring, even snel als de eerste auto en een halve baan erachter; de auto's zelf blijven wat ze
-  waren. Werktuigkunde (`wtk`, Celestijnenlaan 300) heeft al een tekening, een naam en een
-  weetje, maar staat nog niet in `STUDY_BUILDINGS`: dat komt van de site.
+  waren. Werktuigkunde (`wtk`, Celestijnenlaan 300) is sinds december 2026 een gebouw van 2u45.
+  Er zijn zes grote bouwwerken (bib, imec, Gasthuisberg, Oude Markt, kasteel, stadhuis); komt
+  er een bij, zet dan ook dat aantal in `GROTE` in `kaart.py`, anders valt het laatste van het eiland.
   **Op kerstdag** (25 december in Brussel, `isChristmas` in `src/blokken/kerst.ts`) ligt elke stad
   in de sneeuw, ook zonder het thema Winter (`themeToday`), en vliegt de kerstman over het eiland
   van Mijn Leuven en de groep (`Kerstman.tsx`, de tekening in `scripts/blokken/kerst.py`). Dat is

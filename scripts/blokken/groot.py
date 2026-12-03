@@ -463,4 +463,193 @@ def oudemarkt():
   for x in range(96,114,3): v.box(x,68,G,x+1,71,G+1,'dark'); v.p(x,68,G+2,'dark'); v.p(x,70,G+2,'dark'); v.p(x,69,G+3,'steel2')
   return v
 
-GROOT=dict(bib=bib,imec=imec,kasteel=kasteel,stadhuis=stadhuis,oudemarkt=oudemarkt)
+def gasthuisberg():
+  """Gasthuisberg zoals op de luchtfoto boven de rotonde. Vooraan de nieuwe witte gebouwen met
+  verspringende ramen en donkere daken; daarachter het grote blok met vier binnenhoven, licht
+  bruin buiten en wit binnen; links het plein, de parking en een rij grote dozen (grijs zonder
+  ramen, wit, grijs met een olijfkleurige rand, donkerbruin); achteraan de oude schijven in
+  grijsbruin beton met hun balkons; rechts het glazen dak, de rode baksteen en het heliplatform.
+  Vooraan de rotonde boven de tunnel, met de oranje strepen."""
+  C.update(gb_wit='#F2F2EF',gb_wit2='#E4E4E0',gb_dak='#5D636E',gb_dak2='#555B66',gb_bruin='#C9B79A',gb_bruin2='#BBA98B',
+           gb_oud='#9A8D7B',gb_oud2='#8C7F6E',gb_rand='#BDB29F',gb_schaduw='#5A5248',gb_grijs='#7C838F',gb_grijs2='#717884',
+           gb_olijf='#A08A4C',gb_donker='#6B5A4E',gb_donker2='#5F5045',gb_rood='#A9553D',gb_rood2='#974A34',
+           gb_fiets='#C5694F',gb_strook='#D9844A',gb_strook2='#B8613A',gb_plein='#DAD7CF',gb_plein2='#CFCBC2',
+           gb_asf='#7C8393',gb_asf2='#757C8C',gb_streep='#E9ECF2',gb_paneel='#5B6475')
+  v=W(120,72,72); ground(v,'grass','grass2'); r=np.random.default_rng(3)
+
+  # ── wegen: vooraan met het rode fietspad, rechts de weg die de heuvel op gaat
+  v.box(0,63,1,120,69,2,'gb_asf','gb_asf2'); v.box(0,61,1,120,63,2,'gb_fiets')
+  v.box(113,0,1,119,63,2,'gb_asf','gb_asf2'); v.box(111,0,1,113,61,2,'gb_fiets')
+  for x in range(30,112,8): v.box(x,66,1,x+4,67,2,'gb_streep')
+  for y in range(2,60,8): v.box(116,y,1,117,y+4,2,'gb_streep')
+  # de rotonde, met de tunnel eronder: twee oranje schuine wanden en de weg ertussen
+  cx,cy=11,60
+  for x in range(0,32):
+    for y in range(40,72):
+      q=((x-cx)/1.15)**2+(y-cy)**2; d=q**.5
+      if d>14: continue
+      if d>11: v.p(x,y,1,'gb_asf2' if d>13.3 else 'gb_asf'); continue
+      if d>9.2: v.box(x,y,1,x+1,y+1,G,'grass','grass2'); continue
+      v.a[x,y,1]=0
+      w=(x-cx)-(y-cy)*1.15                                  # dwars op de tunnel
+      if abs(w)<3.2: v.p(x,y,0,'gb_asf2')
+      else: v.p(x,y,0,'gb_strook' if int((x+y)/2)%2 else 'gb_strook2')
+  for x in range(0,30):
+    for y in range(40,72):
+      d=(((x-cx)/1.15)**2+(y-cy)**2)**.5
+      if 8.7<d<=9.2: v.box(x,y,1,x+1,y+1,G,'white2')
+
+  # ── de parking links, en het plein
+  v.box(1,22,1,22,46,2,'gb_asf','gb_asf2')
+  for y in range(23,45,5):
+    v.box(2,y+2,1,21,y+3,2,'gb_streep')
+    for x in range(2,21,2):
+      if r.random()<.8:
+        k=('dark','white2','#5B6475','red','steel','#2F5D46','white')[int(r.integers(7))]
+        v.box(x,y,G,x+1,y+2,G+1,k); v.p(x,y,G+1,k)
+  v.box(22,32,1,50,60,2,'gb_plein','gb_plein2')
+  for x in range(24,50,4): v.box(x,32,1,x+1,60,2,'gb_plein2')
+  for x,y,w,d,h in ((26,38,4,4,5),(40,52,3,3,4),(32,54,5,2,2),(42,40,3,3,6)):
+    v.box(x,y,G,x+w,y+d,G+h,'gb_grijs','gb_grijs2')
+  for x in (28,31,34): v.box(x,46,G,x+2,48,G+2,'#3F8FCB'); v.box(x,46,G+2,x+2,48,G+3,'white2')
+  # het schuine glazen dak aan de rand van het plein
+  for i in range(14):
+    for j in range(10):
+      z=G+8-i//3; c='gb_dak' if (i%3==0 or j%3==0) else 'glas'
+      v.p(38+i,24+j,z,c)
+  for x,y in ((39,25),(50,25),(39,33),(50,33)): v.box(x,y,G,x+1,y+1,G+5,'steel2')
+  v.box(22,58,G,48,60,G+3,'gb_wit2')                               # de muur langs de straat
+
+  def wit(x0,y0,x1,y1,n,zaad,dak=True,z0=G):
+    """Wit met een raster van smalle ramen dat per verdieping verspringt."""
+    q=np.random.default_rng(zaad); v.box(x0,y0,z0,x1,y1,z0+n*4,'gb_wit','gb_wit2')
+    for k in range(n):
+      z=z0+1+k*4
+      for (a,b,face) in ((x0+1,x1-1,'v'),(y0+1,y1-1,'r')):
+        u=a+int(q.integers(2))
+        while u<b-1:
+          w=1+int(q.random()<.35); h=2+int(q.random()<.5)
+          if q.random()<.62:
+            if face=='v': v.box(u,y1-1,z,u+w,y1,z+h,'win')
+            else: v.box(x1-1,u,z,x1,u+w,z+h,'win')
+          u+=w+1+int(q.random()<.5)
+    t=z0+n*4
+    if dak: v.box(x0,y0,t,x1,y1,t+1,'gb_wit2'); v.box(x0+1,y0+1,t,x1-1,y1-1,t+1,'gb_dak','gb_dak2')
+    return t
+
+  def schijf(x0,y0,x1,y1,n,trap=0):
+    """De oude schijven: per verdieping een balkonrand in beton met de schaduw erachter.
+    Met `trap` springt elke verdieping erboven een blokje terug."""
+    for k in range(n):
+      o=min(k,n-1)*trap//3 if trap else 0
+      z=G+k*4; a,b=y0,y1-o
+      v.box(x0,a,z,x1,b,z+4,'gb_oud','gb_oud2')
+      v.box(x0,b-1,z+1,x1,b,z+3,'gb_schaduw'); v.box(x1-1,a,z+1,x1,b,z+3,'gb_schaduw')
+      for x in range(x0+1,x1-1,3): v.box(x,b-1,z+1,x+2,b,z+3,'win')
+      for y in range(a+1,b-1,3): v.box(x1-1,y,z+1,x1,y+2,z+3,'win')
+      for x in range(x0,x1,7): v.box(x,b,z,x+1,b+1,z+4,'gb_oud2')
+      v.box(x0,b,z,x1,b+1,z+1,'gb_rand'); v.box(x1,a,z,x1+1,b+1,z+1,'gb_rand')
+    t=G+n*4; b=y1-((n-1)*trap//3 if trap else 0)
+    v.box(x0,y0,t,x1,b,t+1,'gb_rand'); v.box(x0+1,y0+1,t,x1-1,b-1,t+1,'#7C828E'); return t
+
+  def kast(x,y,z,w=4,d=3,h=2):
+    v.box(x,y,z,x+w,y+d,z+h,'steel','steel2'); v.box(x+1,y+d-1,z+1,x+w-1,y+d,z+h,'steel2')
+
+  # ── links achteraan: de rij grote dozen
+  v.box(1,2,G,22,21,G+34,'gb_grijs','gb_grijs2')                     # grijs, zonder ramen
+  for z in range(G+4,G+34,5): v.box(1,20,z,22,21,z+1,'gb_grijs2'); v.box(21,2,z,22,21,z+1,'gb_grijs2')
+  v.box(1,2,G+34,22,21,G+35,'gb_dak'); kast(4,5,G+35,8,6,3)
+  wit(22,4,32,20,10,4)                                                # wit, hoog
+  # grijze panelen met een olijfkleurige rand bovenaan, en zonnepanelen
+  v.box(26,14,G,40,29,G+32,'gb_grijs','#8A919C')
+  for z in range(G+2,G+28,4):
+    for x in range(27,39,2): v.box(x,28,z,x+1,29,z+3,'win')
+    for y in range(15,28,2): v.box(39,y,z,40,y+1,z+3,'win')
+  v.box(26,14,G+28,40,29,G+32,'gb_olijf'); v.box(27,15,G+32,39,28,G+33,'gb_dak')
+  for x in range(28,38,2): v.box(x,17,G+33,x+1,26,G+34,'gb_paneel')
+  # donkerbruin, met rijen ramen
+  v.box(40,6,G,52,26,G+30,'gb_donker','gb_donker2')
+  for z in range(G+2,G+30,4):
+    for x in range(41,51,2): v.box(x,25,z,x+1,26,z+3,'win')
+    for y in range(7,25,2): v.box(51,y,z,52,y+1,z+3,'win')
+  v.box(40,6,G+30,52,26,G+31,'gb_dak')
+
+  # ── achteraan: de oude schijven, met getrapte balkons en de hoogste toren
+  schijf(52,2,74,20,11,trap=6); kast(56,4,G+45)
+  schijf(74,1,86,20,16); v.box(76,3,G+65,84,9,G+69,'gb_rand','gb_oud2')
+  schijf(86,3,96,20,10); kast(88,5,G+41)
+
+  # ── het blok met vier binnenhoven: lichtbruin buiten, wit in de hoven
+  X0,Y0,X1,Y1=56,21,98,48
+  achter=G+38; voor=G+30
+  v.box(X0,Y0,G,X1,Y1,achter,'gb_bruin','gb_bruin2')
+  # de voorste en rechtse vleugel zijn lager, zodat je in de hoven kijkt
+  v.a[X0:X1,Y1-6:Y1,voor:achter]=0; v.a[X1-6:X1,Y0:Y1,voor:achter]=0
+  def ramen_bruin(x0,y0,x1,y1,z0,z1):
+    for z in range(z0+2,z1-1,4):
+      for x in range(x0+1,x1-1,3): v.box(x,y1-1,z,x+2,y1,z+3,'win')
+      for y in range(y0+1,y1-1,3): v.box(x1-1,y,z,x1,y+2,z+3,'win')
+  ramen_bruin(X0,Y0,X1,Y1,G,voor); ramen_bruin(X0,Y0,X1-6,Y1-6,voor,achter)
+  for (a,b,c,d,z) in ((X0,Y0,X1,Y1,voor),(X0,Y0,X1-6,Y1-6,achter)): v.box(a,b,z,c,d,z+1,'gb_wit2')
+  for x0,y0 in ((60,24),(77,24),(60,34),(77,34)):
+    w,d,F=14,9,G+26
+    v.box(x0,y0,F,x0+w,y0+d,achter+1,'gb_wit','gb_wit2')
+    v.a[x0+1:x0+w-1,y0+1:y0+d-1,F+1:achter+1]=0
+    for z in range(F+3,achter-1,4):
+      for x in range(x0+2,x0+w-2,4): v.box(x,y0+1,z,x+2,y0+2,z+2,'win')
+      for y in range(y0+2,y0+d-2,4): v.box(x0+1,y,z,x0+2,y+2,z+2,'win')
+    v.box(x0+1,y0+1,F,x0+w-1,y0+d-1,F+1,'gb_plein','gb_plein2')
+    v.box(x0+3,y0+3,F+1,x0+6,y0+5,F+2,'#5FA3B8'); bol(v,x0+9,y0+3,F-G+1,2,'#9DB84A','#87A33D')
+  # de daken: donker met een witte rand, zodat je de vier hoven van boven ziet
+  for z in (voor,achter):
+    sl=v.a[X0:X1,Y0:Y1,z]; m=sl[...,3]>0
+    col=np.array([*rgb('gb_dak'),255],np.uint8); sl[m]=col
+  v.box(X0,Y1-1,voor,X1,Y1,voor+1,'gb_wit2'); v.box(X1-1,Y0,voor,X1,Y1,voor+1,'gb_wit2')
+  v.box(X0,Y1-7,achter,X1-6,Y1-6,achter+1,'gb_wit2'); v.box(X1-7,Y0,achter,X1-6,Y1-6,achter+1,'gb_wit2')
+  kast(66,23,achter+1,6,3,3); kast(86,23,achter+1)
+
+  # ── vooraan: de nieuwe witte gebouwen
+  wit(48,40,62,58,7,11)                                              # de hoge, links
+  t=wit(62,49,98,61,4,12)                                             # de lange, laag, met een binnenplaats
+  v.a[68:90,50:55,G+6:t+1]=0; v.box(68,50,G+6,90,55,G+7,'gb_plein','gb_plein2')
+  for x in range(70,90,4): bol(v,x,52,4,1)
+  # de rechtse kop van de lange: een schuin dak
+  for k in range(6): v.box(90,49,t+k,98,61-2*k,t+k+1,'gb_wit','gb_wit2'); v.box(90,61-2*k-1,t+k,98,61-2*k,t+k+1,'gb_dak')
+  # de inkom: glas onder een luifel
+  v.box(52,57,G,60,58,G+7,'glas2','glas'); v.box(50,58,G+7,62,61,G+8,'gb_wit2')
+  for x in range(64,98,3): v.box(x,61,G,x+2,62,G+1,'leaf2')
+
+  # ── rechts: het glazen dak, de rode baksteen en het heliplatform
+  wit(98,44,111,60,4,21,dak=False); v.box(98,44,G+16,111,60,G+17,'gb_dak')
+  for y in range(46,58,3):
+    for x in range(100,109): v.box(x,y,G+17,x+1,y+1,G+19,'glas2'); v.box(x,y+1,G+17,x+1,y+2,G+18,'glas')
+  v.box(98,26,G,111,44,G+26,'gb_rood','gb_rood2')
+  for z in range(G+2,G+24,4):
+    for x in range(99,110,3): v.box(x,43,z,x+2,44,z+3,'win')
+    for y in range(27,43,3): v.box(110,y,z,111,y+2,z+3,'win')
+  v.box(98,26,G+26,111,44,G+27,'#7C828E')
+  # het heliplatform op een laag gebouw, op poten
+  wit(96,6,111,26,7,31,dak=False); v.box(96,6,G+28,111,26,G+29,'gb_dak')
+  for x,y in ((97,8),(109,8),(97,23),(109,23)): v.box(x,y,G+29,x+1,y+1,G+32,'steel2')
+  px0,py0,px1,py1,z=95,7,112,25,G+32
+  v.box(px0,py0,z,px1,py1,z+1,'#E6E4DF'); v.box(px0,py1-1,z-1,px1,py1,z,'steel'); v.box(px1-1,py0,z-1,px1,py1,z,'steel')
+  mx,my=(px0+px1)/2-.5,(py0+py1)/2-.5
+  for x in range(px0,px1):
+    for y in range(py0,py1):
+      d=((x-mx)**2+(y-my)**2)**.5
+      if 5.6<d<=6.8: v.p(x,y,z+1,'red')
+  ix,iy=int(mx),int(my)
+  for x in (ix-2,ix+2): v.box(x,iy-2,z+1,x+1,iy+3,z+2,'red')
+  v.box(ix-2,iy,z+1,ix+3,iy+1,z+2,'red')
+
+  # ── op straat: een bus en een ziekenwagen, lantaarns, bomen
+  v.box(40,64,G,56,68,G+6,'white','white2'); v.box(40,67,G+2,56,68,G+4,'win'); v.box(40,64,G+6,56,68,G+7,'white2')
+  for q in (2,12): v.box(40+q,64,1,40+q+2,68,G,'dark')
+  v.box(84,64,G,96,68,G+5,'#FFE14A'); v.box(84,64,G+2,96,68,G+3,'red'); v.box(94,64,G,96,68,G+4,'win'); v.box(88,65,G+5,90,67,G+6,'#3F8FCB')
+  for q in (2,9): v.box(84+q,64,1,84+q+2,68,G,'dark')
+  for x in (34,62,104): v.box(x,69,G,x+1,70,G+9,'dark'); v.box(x-1,68,G+9,x+2,71,G+10,'dark'); v.p(x,69,G+9,'lit')
+  for x,y,h in ((2,47,8),(116,66,8),(32,70,0),(26,62,7)):
+    if h: bol(v,x,y,h,3)
+  return v
+
+GROOT=dict(bib=bib,imec=imec,gasthuis=gasthuisberg,kasteel=kasteel,stadhuis=stadhuis,oudemarkt=oudemarkt)
