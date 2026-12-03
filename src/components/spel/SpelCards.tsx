@@ -82,7 +82,20 @@ export function QuizCard({ quiz, onPress }: { quiz: AppQuizSummary | null; onPre
 }
 
 /** Een tegel voor één spel: de tekening, de naam, en je beste of de leider van de week. */
-export function GameTile({ info, summary, onPress, compact = false }: { info: GameInfo; summary?: AppGameSummary; onPress: () => void; compact?: boolean }) {
+export function GameTile({
+  info,
+  summary,
+  onPress,
+  compact = false,
+  fill = false,
+}: {
+  info: GameInfo;
+  summary?: AppGameSummary;
+  onPress: () => void;
+  compact?: boolean;
+  /** Deelt de breedte met de andere tegels in de rij, in plaats van een vaste breedte. */
+  fill?: boolean;
+}) {
   const best = summary?.best ?? null;
   const leader = summary?.leader ?? null;
   return (
@@ -90,7 +103,7 @@ export function GameTile({ info, summary, onPress, compact = false }: { info: Ga
       accessibilityRole="button"
       accessibilityLabel={[info.name, info.tagline, best != null ? t(`je beste: ${formatScore(info, best)}`, `your best: ${formatScore(info, best)}`) : null].filter(Boolean).join(', ')}
       onPress={onPress}
-      style={({ pressed }) => [styles.card, styles.tile, compact && styles.tileCompact, pressed && styles.pressed]}
+      style={({ pressed }) => [styles.card, styles.tile, compact && styles.tileCompact, fill && styles.tileFill, pressed && styles.pressed]}
     >
       <PixelTileView sprite={info.sprite} tile={info.tile} size={compact ? 52 : 60} />
       <Text style={styles.tileName} numberOfLines={1}>
@@ -208,6 +221,7 @@ const styles = StyleSheet.create({
   pillText: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.onSelectedAccent },
   tile: { width: '47.5%', padding: SPACING.md, gap: 6 },
   tileCompact: { width: 128 },
+  tileFill: { width: undefined, flex: 1, minWidth: 0 },
   tileName: { fontFamily: FONTS.bold, fontSize: 15, color: COLORS.strong, marginTop: 4 },
   tileLine: { fontFamily: FONTS.regular, fontSize: 12, lineHeight: 16, color: COLORS.muted, minHeight: 32 },
   tileFoot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6 },

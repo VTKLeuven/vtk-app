@@ -27,6 +27,8 @@ export function SpelHome() {
   );
   const games = [...lineupGames(spel)].sort((a, b) => Number(waiting.has(b.key)) - Number(waiting.has(a.key)));
 
+  const open = (key: (typeof games)[number]['key']) => router.push(waiting.has(key) ? '/spelen' : `/spel/${key}`);
+
   return (
     <HomeSection
       title={t('Spelen', 'Games')}
@@ -41,19 +43,32 @@ export function SpelHome() {
         <FactCard fact={spel.fact} />
         <QuizCard quiz={spel.quiz} onPress={() => router.push(viewer ? '/quiz' : '/inloggen')} />
       </View>
-      {games.length > 0 ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
+      {games.length === 0 ? null : games.length <= FIT ? (
+        // Weinig spelletjes vandaag (een rotatie van twee of drie): dan delen ze de breedte, zoals de kaarten erboven.
+        <View style={[styles.row, styles.fit]}>
           {games.map((info) => (
-            <GameTile key={info.key} info={info} summary={summaries.get(info.key)} compact onPress={() => router.push(waiting.has(info.key) ? '/spelen' : `/spel/${info.key}`)} />
+            <GameTile key={info.key} info={info} summary={summaries.get(info.key)} compact fill onPress={() => open(info.key)} />
+          ))}
+        </View>
+      ) : (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.scroll} contentContainerStyle={styles.row}>
+          {games.map((info) => (
+            <GameTile key={info.key} info={info} summary={summaries.get(info.key)} compact onPress={() => open(info.key)} />
           ))}
         </ScrollView>
-      ) : null}
+      )}
     </HomeSection>
   );
 }
 
+/** Zoveel tegels passen naast elkaar zonder te schuiven. */
+const FIT = 3;
+
 const styles = StyleSheet.create({
   cards: { paddingHorizontal: SPACING.lg, gap: SPACING.md },
   // Ruimte onder de tegels, zodat hun schaduw niet afgeknipt wordt.
-  row: { paddingHorizontal: SPACING.lg, paddingTop: 2, paddingBottom: SPACING.md, gap: SPACING.md },
+  row: { paddingHorizontal: SPACING.lg, paddingTop: 2, paddingBottom: SPACING.xl, gap: SPACING.md },
+  fit: { flexDirection: 'row' },
+  // Een schuiflijst knipt anders de schaduw van de tegels af op haar rand, en dan tekent die rand een vlak af.
+  scroll: { overflow: 'visible' },
 });

@@ -281,11 +281,11 @@ export function FriendsCorner({ width, count, onPress }: { width: number; count:
           : t('Roosters van vrienden', "Friends' timetables")
       }
       onPress={onPress}
-      hitSlop={6}
+      hitSlop={10}
       style={({ pressed }) => [styles.corner, { width }, pressed && styles.pressed]}
     >
       <View style={[styles.cornerIcon, count > 0 && styles.cornerActive]}>
-        <Icon size={17} color={count > 0 ? COLORS.onYellow : COLORS.ink} />
+        <Icon size={15} color={count > 0 ? COLORS.onYellow : COLORS.ink} />
       </View>
     </Pressable>
   );
@@ -325,7 +325,7 @@ const styles = StyleSheet.create({
   },
   boxOn: { backgroundColor: COLORS.selected, borderColor: COLORS.selected },
   corner: { alignItems: 'center', justifyContent: 'center' },
-  cornerIcon: { width: 32, height: 32, borderRadius: RADIUS.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.paper2 },
+  cornerIcon: { width: 28, height: 28, borderRadius: RADIUS.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.paper2 },
   cornerActive: { backgroundColor: COLORS.yellow },
   pressed: { opacity: 0.6 },
 });
