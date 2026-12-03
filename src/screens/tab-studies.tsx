@@ -33,7 +33,7 @@ import { t } from '../i18n';
  */
 export default function StudiesScreen() {
   const params = useLocalSearchParams<{ tab?: string; n?: string }>();
-  const { bootstrap } = useApp();
+  const { bootstrap, viewer } = useApp();
   const [tab, setTab] = useState<StudiesTab>(() =>
     (STUDIES_TABS as readonly string[]).includes(params.tab ?? '') ? (params.tab as StudiesTab) : 'blokken',
   );
@@ -44,6 +44,8 @@ export default function StudiesScreen() {
   const tabs: StudiesTabs = {
     value: tab,
     onChange: setTab,
+    // Burgieclan heeft geen ronde knop, en Blokken enkel met een groep.
+    keepRight: viewer !== null,
     options: [
       { value: 'blokken', label: t('Blokken', 'Studying') },
       { value: 'cudi', label: t('Cursusdienst', 'Course shop') },

@@ -6,6 +6,8 @@ export type StudiesTab = 'blokken' | 'cudi' | 'burgieclan';
 export type StudiesTabs = {
   options: HeadTab<StudiesTab>[];
   value: StudiesTab;
+  /** Zie `YellowHead`: houdt de balk op elk tabblad even breed. */
+  keepRight?: boolean;
   onChange: (next: StudiesTab) => void;
 };
 

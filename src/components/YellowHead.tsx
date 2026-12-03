@@ -12,9 +12,13 @@ const SIDE = SPACING.xl - 4;
 
 /**
  * De kop van een tab in de stijl van Home (voorstel G.1, november 2026): een geel
- * vlak met de titel, rechts een ronde navy knop, en de tabbladen als pillen. Navy
- * met gele letters voor wat open staat, een navy waas voor de rest. Kalender en
- * Studies openen ermee.
+ * vlak met de titel, rechts een ronde navy knop, en de tabbladen. Navy met gele
+ * letters voor wat open staat, een navy waas voor de rest. Kalender, Studies en
+ * Tickets openen ermee.
+ *
+ * **Op een tabscherm lopen de tabbladen in elkaar over** (december 2026): één
+ * balk, met het open tabblad als pil erin. Op een doorklikscherm (`back`) zijn het
+ * losse pillen, want daar kunnen het er veel zijn (de Alma's).
  *
  * **Een tabscherm heeft geen zichtbare titel** (voorstel A, eind november 2026):
  * de tabbalk zegt al waar je bent, dus de pillen en de ronde knop staan samen op
@@ -44,6 +48,12 @@ export function YellowHead<T extends string>({
     onChange: (next: T) => void;
     /** Eén rij die opzij scrolt in plaats van af te breken, voor veel pillen (de Alma's). */
     scroll?: boolean;
+    /**
+     * Houdt rechts plaats vrij, ook op een tabblad zonder ronde knop. Nodig in een
+     * `TabPager` waar niet elk tabblad er een heeft (Studies): anders is de balk
+     * daar breder en verspringt ze tijdens een veeg.
+     */
+    keepRight?: boolean;
   };
   /** Een `YellowHeadButton`, zoals de bel van Kalender. */
   right?: React.ReactNode;
@@ -71,7 +81,7 @@ export function YellowHead<T extends string>({
         onPress={() => tabs?.onChange(option.value)}
         style={({ pressed }) => [
           styles.pill,
-          !back && styles.pillCompact,
+          !back && styles.trackItem,
           option.badge ? styles.pillWithBadge : null,
           active && styles.pillActive,
           pressed && styles.pressed,
@@ -121,24 +131,24 @@ export function YellowHead<T extends string>({
           {tabs || right ? (
             <View style={styles.compactRow}>
               {tabs ? (
-                // Opzij scrollen in plaats van afbreken: op een smal toestel of met
-                // grotere tekst passen drie pillen en een knop niet altijd naast elkaar.
+                // Het waas zit op de scroll zelf: past het niet (een smal toestel,
+                // grotere tekst), dan schuiven de tabbladen binnen de balk.
                 <ScrollView
                   horizontal
                   // Niet stuiteren wanneer de pillen passen: anders neemt de rij
                   // elke veeg over de kop over, en die wisselt van tabblad (`TabPager`).
                   alwaysBounceHorizontal={false}
                   showsHorizontalScrollIndicator={false}
-                  style={styles.compactPills}
-                  contentContainerStyle={styles.compactPillRow}
+                  style={styles.track}
+                  contentContainerStyle={styles.trackRow}
                   accessibilityRole="tablist"
                 >
                   {pills}
                 </ScrollView>
               ) : (
-                <View style={styles.compactPills} />
+                <View style={styles.flex} />
               )}
-              {right}
+              {right ?? (tabs?.keepRight ? <View style={styles.rightSlot} /> : null)}
             </View>
           ) : null}
           {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
@@ -262,9 +272,19 @@ const styles = StyleSheet.create({
   headCompact: { gap: SPACING.md },
   hiddenTitle: { position: 'absolute', width: 1, height: 1, opacity: 0 },
   compactRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, minHeight: 44 },
-  compactPills: { flex: 1 },
-  compactPillRow: { gap: 6, alignItems: 'center' },
-  pillCompact: { paddingHorizontal: SPACING.md },
+  flex: { flex: 1 },
+  track: { flex: 1, height: 44, borderRadius: RADIUS.pill, backgroundColor: HEAD.wash },
+  // Minstens de hele balk, en breder wanneer de tekst meer plaats vraagt.
+  trackRow: { flexGrow: 1 },
+  // Elk tabblad neemt zijn tekst en een gelijk deel van wat overblijft.
+  trackItem: {
+    flexGrow: 1,
+    height: 44,
+    alignItems: 'center',
+    paddingHorizontal: SPACING.sm,
+    backgroundColor: 'transparent',
+  },
+  rightSlot: { width: 44 },
   title: {
     fontFamily: FONTS.bold,
     fontSize: 34,
