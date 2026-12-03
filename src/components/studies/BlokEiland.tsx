@@ -1,0 +1,316 @@
+import { Image } from 'expo-image';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useMemo } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+import Animated, {
+  useAnimatedStyle,
+  useDerivedValue,
+  useFrameCallback,
+  useReducedMotion,
+  useSharedValue,
+  type SharedValue,
+} from 'react-native-reanimated';
+
+import type { AppStudyLandmark, AppStudyVisitorKey } from '../../api/contract';
+import { landmarkProgress } from '../../blokken/buildings';
+import {
+  buildingSprite,
+  carSprite,
+  cityPlan,
+  groundSprite,
+  landmarkSprite,
+  visitorSprite,
+  walkerSprite,
+  type Heading,
+  type Lane,
+  type Look,
+  type StreetSprite,
+} from '../../blokken/sprites';
+import { t } from '../../i18n';
+import type { Plot } from './blokArt';
+
+/**
+ * Het eiland: een stad zoals Leuven, met een ring, kromme straten en de Dijle (december
+ * 2026). De stadsplannen zelf komen uit `scripts/blokken/kaart.py`; hier komen enkel de
+ * gebouwen op hun perceel en het verkeer op zijn baan.
+ *
+ * Alles staat in blokjes: `x` loopt naar rechtsonder, `y` naar linksonder, en één blokje is
+ * één stap opzij op het beeld. Een gebouw ligt op laag `2 * volgorde`, en wie voorbijkomt
+ * op de oneven laag erboven, zodat hij achter het volgende gebouw verdwijnt.
+ */
+const PLOT = { w: 60, d: 36 };
+const BIG = { w: 120, d: 72 };
+/** Meer verkeer maakt het op een groot eiland enkel druk en traag. */
+const CARS = 8;
+const WALKERS = 7;
+/** Hoe hoog de straat en de stoep liggen (`LAND` in `kaart.py`). */
+const ROAD = 3;
+const PAVEMENT = 4;
+/** Een easter egg is klein; zoveel punten is hij minstens om aan te tikken. */
+const TOUCH = 48;
+const HEADINGS: Heading[] = ['x+', 'x-', 'y+', 'y-'];
+
+/** Elke keer hetzelfde getal tussen 0 en 1, zodat het verkeer niet verspringt bij een render. */
+const chance = (seed: number) => {
+  const value = Math.sin(seed * 12.9898) * 43758.5453;
+  return value - Math.floor(value);
+};
+
+type Move = {
+  key: string;
+  lane: Lane;
+  /** Eén beeld per richting, in de volgorde van `HEADINGS`, of één voor alle richtingen. */
+  sprites: StreetSprite[];
+  /** Blokjes per seconde. */
+  speed: number;
+  /** Waar hij begint, van 0 tot 1. */
+  start: number;
+  ground: number;
+  walks: boolean;
+};
+
+/** Elk gebouw op zijn perceel, het oudste in het midden. `alive` zet er verkeer op, en `visitors` wie je kan aantikken. */
+export function Island({
+  plots,
+  landmarks = [],
+  look,
+  width,
+  label,
+  size = 0,
+  alive = false,
+  visitors = [],
+  onVisitor,
+}: {
+  plots: Plot[];
+  landmarks?: AppStudyLandmark[];
+  look: Look;
+  width: number;
+  label: string;
+  /** Minstens zoveel gewone percelen, ook als er minder gebouwen zijn. */
+  size?: number;
+  alive?: boolean;
+  visitors?: AppStudyVisitorKey[];
+  onVisitor?: (key: AppStudyVisitorKey) => void;
+}) {
+  const clock = useSharedValue(0);
+  const still = useReducedMotion();
+  const { setActive } = useFrameCallback((frame) => {
+    clock.value += Math.min(100, frame.timeSincePreviousFrame ?? 0) / 1000;
+  }, false);
+  // Enkel zolang het scherm open staat.
+  useFocusEffect(
+    useCallback(() => {
+      if (!alive || still) return;
+      setActive(true);
+      return () => setActive(false);
+    }, [alive, still, setActive]),
+  );
+
+  const big = landmarks.flatMap((landmark) => {
+    const sprite = landmarkSprite(landmark.key, landmarkProgress(landmark), look);
+    return sprite ? [{ key: landmark.key as string, sprite, ...BIG }] : [];
+  });
+  const plan = cityPlan(Math.max(size, plots.length), big.length);
+  const ground = groundSprite(plan, look);
+  const scale = width / ground.w;
+
+  const buildings = [
+    ...big.slice(0, plan.big).map((entry, index) => ({ ...entry, slot: plan.slots[index] })),
+    ...plots.slice(-plan.plots).map((plot, index) => ({
+      key: plot.key,
+      sprite: buildingSprite(plot.building, plot.progress, look),
+      ...PLOT,
+      slot: plan.slots[plan.big + index],
+    })),
+  ].map(({ key, sprite, w, d, slot: [x, y, order] }) => ({
+    key,
+    sprite,
+    order,
+    left: x - y - d + plan.left,
+    top: plan.top - 1 + (x + y + w + d) / 2 - sprite.h,
+  }));
+  // De torens achteraan steken boven de bodem uit, en wie daar wandelt ook een beetje.
+  const headroom = Math.max(14, ...buildings.map(({ top }) => -top));
+
+  const moves: Move[] = [];
+  const guests: (Move & { visitor: AppStudyVisitorKey })[] = [];
+  if (alive) {
+    plan.drives.slice(0, CARS).forEach((lane, index) => {
+      const pick = chance(index * 7 + 4);
+      moves.push({
+        key: `wagen-${index}`,
+        lane,
+        sprites: HEADINGS.map((heading) => carSprite(pick, heading, look)),
+        speed: 16 + chance(index * 7 + 5) * 8,
+        start: chance(index * 7 + 6),
+        ground: ROAD,
+        walks: false,
+      });
+    });
+    plan.walks.slice(0, WALKERS).forEach((lane, index) => {
+      const pick = chance(index * 11 + 51);
+      moves.push({
+        key: `mens-${index}`,
+        lane,
+        sprites: HEADINGS.map((heading) => walkerSprite(pick, heading, look)),
+        speed: 4 + chance(index * 11 + 52) * 2,
+        start: chance(index * 11 + 53),
+        ground: PAVEMENT,
+        walks: true,
+      });
+    });
+    visitors.forEach((visitor, index) => {
+      if (plan.guests.length === 0) return;
+      guests.push({
+        key: `gast-${visitor}`,
+        visitor,
+        lane: plan.guests[index % plan.guests.length],
+        sprites: [visitorSprite(visitor, look)],
+        speed: 4,
+        start: (0.35 + index / visitors.length) % 1,
+        ground: PAVEMENT,
+        walks: visitor !== 'frietkot' && visitor !== 'merckx',
+      });
+    });
+  }
+  const stage: Stage = { clock, scale, left: plan.left, top: plan.top + headroom };
+
+  return (
+    <View style={{ width, height: (headroom + ground.h) * scale }}>
+      <View style={StyleSheet.absoluteFill} accessible accessibilityRole="image" accessibilityLabel={label}>
+        <Image
+          source={{ uri: ground.uri }}
+          contentFit="fill"
+          style={[styles.still, { left: 0, top: headroom * scale, width, height: ground.h * scale }]}
+        />
+        {buildings.map(({ key, sprite, order, left, top }) => (
+          <Image
+            key={key}
+            source={{ uri: sprite.uri }}
+            contentFit="fill"
+            style={[
+              styles.still,
+              {
+                left: left * scale,
+                top: (top + headroom) * scale,
+                width: sprite.w * scale,
+                height: sprite.h * scale,
+                zIndex: order * 2,
+              },
+            ]}
+          />
+        ))}
+        {[...moves, ...guests].map((move) => (
+          <Mover key={move.key} move={move} stage={stage} />
+        ))}
+      </View>
+      {/* Bovenop alles, want een gebouw ervoor zou de tik opvangen. */}
+      {onVisitor
+        ? guests.map((move) => <Mover key={move.key} move={move} stage={stage} onPress={() => onVisitor(move.visitor)} />)
+        : null}
+    </View>
+  );
+}
+
+type Stage = { clock: SharedValue<number>; scale: number; left: number; top: number };
+
+/** De lengte van een baan, en per stuk waar je dan naartoe kijkt (een plaats in `HEADINGS`). */
+function measure({ points, loop }: Lane) {
+  const count = points.length / 3;
+  const parts = loop ? count : count - 1;
+  let length = 0;
+  const facing: number[] = [];
+  const at = (index: number) => (loop ? (index + count) % count : Math.min(count - 1, Math.max(0, index))) * 3;
+  for (let part = 0; part < parts; part += 1) {
+    const a = at(part);
+    const b = at(part + 1);
+    length += Math.hypot(points[b] - points[a], points[b + 1] - points[a + 1]);
+    // Over een langer stuk gekeken, en pas draaien als het duidelijk is: anders wiebelt hij op een schuine straat.
+    const dx = points[at(part + 2)] - points[at(part - 1)];
+    const dy = points[at(part + 2) + 1] - points[at(part - 1) + 1];
+    const alongX = dx >= 0 ? 0 : 1;
+    const alongY = dy >= 0 ? 2 : 3;
+    const before = facing[part - 1];
+    if (Math.abs(dx) > Math.abs(dy) * 1.4) facing.push(alongX);
+    else if (Math.abs(dy) > Math.abs(dx) * 1.4) facing.push(alongY);
+    else if (before === alongX || before === alongY) facing.push(before);
+    else facing.push(Math.abs(dx) > Math.abs(dy) ? alongX : alongY);
+  }
+  return { count, parts, length: Math.max(1, length), facing };
+}
+
+/** Iets dat over straat gaat, of (met `onPress`) het onzichtbare raakvlak dat het volgt. */
+function Mover({ move, stage, onPress }: { move: Move; stage: Stage; onPress?: () => void }) {
+  const { lane, sprites, speed, start, walks } = move;
+  const { clock, scale } = stage;
+  const { points, loop } = lane;
+  const { count, parts, length, facing } = useMemo(() => measure(lane), [lane]);
+  // Op een groot eiland is een mens anders maar een paar punten hoog.
+  const grow = Math.min(1.5, Math.max(1, 1 / scale));
+  // Het midden van de voeten staat in de oorsprong; de rest is de verschuiving hieronder.
+  const tall = Math.max(...sprites.map((sprite) => sprite.h)) * scale * grow;
+  const left = stage.left * scale;
+  const top = (stage.top + 1 - move.ground) * scale;
+
+  const part = useDerivedValue(() => Math.floor((((start * length + speed * clock.value) % length) / length) * parts) % parts);
+  const heading = useDerivedValue(() => facing[part.value]);
+  const order = useDerivedValue(() => points[part.value * 3 + 2] * 2 + 1);
+
+  const place = useAnimatedStyle(() => {
+    const run = (start * length + speed * clock.value) % length;
+    const along = (run / length) * parts;
+    const from = Math.floor(along) % parts;
+    const next = (from + 1) % count;
+    const rest = along - Math.floor(along);
+    const x = points[from * 3] + (points[next * 3] - points[from * 3]) * rest;
+    const y = points[from * 3 + 1] + (points[next * 3 + 1] - points[from * 3 + 1]) * rest;
+    const hop = walks ? Math.abs(Math.sin(clock.value * 6 + start * 6)) : 0;
+    return {
+      opacity: loop ? 1 : Math.min(1, Math.min(run, length - run) / 5),
+      transform: [{ translateX: (x - y) * scale }, { translateY: ((x + y) / 2 - hop) * scale }],
+    };
+  });
+  // Apart, want dit verandert maar af en toe.
+  const layer = useAnimatedStyle(() => ({ zIndex: order.value }));
+
+  if (onPress) {
+    return (
+      <Animated.View
+        style={[styles.still, { left: left - TOUCH / 2, top: top - tall / 2 - TOUCH / 2, width: TOUCH, height: TOUCH }, place]}
+      >
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('Iemand bijzonders op straat', 'Someone special in the street')}
+          onPress={onPress}
+          style={styles.fill}
+        />
+      </Animated.View>
+    );
+  }
+  return (
+    <Animated.View style={[styles.still, { left, top, width: 0, height: 0 }, place, layer]}>
+      {sprites.map((sprite, index) => (
+        <Facing key={index} sprite={sprite} scale={scale * grow} heading={heading} index={sprites.length > 1 ? index : null} />
+      ))}
+    </Animated.View>
+  );
+}
+
+/** Eén kant van een figuur; enkel die waar hij naartoe gaat, is te zien. */
+function Facing({ sprite, scale, heading, index }: { sprite: StreetSprite; scale: number; heading: SharedValue<number>; index: number | null }) {
+  const shown = useAnimatedStyle(() => ({ opacity: index === null || heading.value === index ? 1 : 0 }));
+  const width = sprite.w * scale;
+  const height = sprite.h * scale;
+  return (
+    <Animated.View
+      style={[styles.still, { left: -width / 2, top: ((sprite.x + sprite.y) / 4) * scale - height, width, height }, shown]}
+    >
+      <Image source={{ uri: sprite.uri }} contentFit="fill" style={styles.fill} />
+    </Animated.View>
+  );
+}
+
+const styles = StyleSheet.create({
+  still: { position: 'absolute' },
+  fill: { flex: 1 },
+});

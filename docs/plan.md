@@ -1184,3 +1184,48 @@ Na een canvas met vier opties voor elk scherm:
 - **Waaraan werk je?** toont je favoriete vakken bovenaan en de rest per semester:
   van 20 september tot 5 februari staat het eerste open, tot 5 juli het tweede, in de
   zomer geen van beide. Het semester komt uit de datums van je lessen.
+
+## December 2026: grote bouwwerken, Fonske en Sint-Michiel
+
+- **Zeventien gewone gebouwen**, van het park (10 minuten) tot de Universiteitshal (6
+  uur). Fonske en de Sint-Michielskerk zijn nieuw; tot en met de CBA (45 minuten) bleef
+  de tijd gelijk.
+- **Vier grote bouwwerken zijn een doel en geen timer**: universiteitsbibliotheek 50
+  uur, imec 100, kasteel 200, stadhuis 300. Je kiest er één, en elke sessie daarna telt
+  mee naast haar gewone gebouw. Ze staan op twee bij twee percelen, met eigen tekeningen
+  (`scripts/blokken/groot.py`) en acht stappen in de werf. Kiezen doe je op Mijn Leuven
+  of bovenaan "Wat bouw je?" (`BlokGroot.tsx`); op Blokken zelf kwam er niets bij.
+- **Eerst de site, dan de app**: de server kent een nieuw gebouw pas na zijn deploy, en
+  er is een migratie (`20261203150000_study_landmarks`).
+- **Een lang gebouw**: de server sluit een sessie drie uur na het laatste teken van de
+  app. Haalt je gebouw dat niet, dan vraagt een melding je om de app even te openen
+  (`src/blokken/alarms.ts`).
+- **Meldingen**: de berichten van Samen blokken staan in een eigen lijst, en uit de
+  praesidiumgroep komen ze pas aan wanneer je dat zelf aanzet.
+- **Statistieken** (`blok-statistieken.tsx`, vanaf Mijn Leuven): per dag, week, maand en
+  academiejaar, met terugbladeren: per uur, weekdag en vak, je langste keer, beste dag en
+  reeks. Enkel voor jezelf.
+- **De ranglijst van een groep** gaat per week en per maand, ook terug in de tijd, tot de
+  groep gemaakt is.
+- **"Stuur een bericht" heet nu Porren.**
+- **Het eiland is een stad zoals Leuven en geen raster** (`BlokEiland.tsx`). `scripts/blokken/kaart.py`
+  maakt 21 stadsplannen (6 tot 120 gebouwen, met 0, 2 of 4 grote percelen) met een ring,
+  kromme straten, steegjes en de Dijle, en schrijft ze met `maak.py` naar `src/blokken/plans.json`.
+  De app kiest het kleinste plan waar alles op past. Het oudste gebouw staat in het midden;
+  groeit de stad naar een groter plan, dan verhuist alles één keer. De zaadjes staan in `ZAAD`;
+  `python3 scripts/blokken/kaart.py` zoekt ze opnieuw (enkele minuten).
+- **De gebouwen staan meer op ware grootte** (`scripts/blokken/maten.py`): Fonske is een beeldje op
+  een plein en de koten, het begijnhof, de Alma en de molen zijn kleiner dan het station. De vier
+  grote bouwwerken staan op een eigen plein met een goudgele rand en lantaarns.
+- **Verkeer** (figuren in `straat.py`) volgt de bochten.
+  Op Mijn Leuven en in je groep rijden er auto's, een bus en fietsers en wandelen er mensen;
+  op Blokken en in de winkel staat het stil. Alles volgt één klok, die stopt zodra je het
+  scherm verlaat of op je toestel "verminder beweging" aanstaat.
+- **Easter eggs**: elke dag lopen er twee van de twaalf figuren over je eiland
+  (`src/blokken/visitors.ts`, met een nagekeken feit). Aantikken geeft vijf muntjes de eerste
+  keer en daarna één, hoogstens één keer per dag; de server beslist. Verzameling heeft er een
+  tabblad Figuren voor.
+- **Het groepsscherm volgt de mockups "Je groep" en "Grote groep"**: een kleine groep opent
+  met de tijd samen, een grote met wie er zit. "Per persoon" en "Deze week" openen een blad,
+  en met de pijltjes blader je terug. Het eiland, de code en de instellingen staan eronder.
+- Nog niet op een toestel gezien: enkel gerenderd via react-native-web buiten de repo.

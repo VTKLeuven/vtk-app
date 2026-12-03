@@ -1,7 +1,8 @@
 """Maakt de tekeningen van Samen blokken: `python3 scripts/blokken/maak.py`.
 
-De gebouwen zijn blokjesmodellen (`vox.py`, `arenberg.py`, `leuven.py`), hier
-isometrisch getekend. Elke tekening is een PNG met een palet. `src/blokken/sprites.json`
+De gebouwen zijn blokjesmodellen (`vox.py`, `arenberg.py`, `leuven.py`, en
+`groot.py` voor de grote bouwwerken en `straat.py` voor wie op straat loopt, en `kaart.py` voor de stadsplannen),
+hier isometrisch getekend. Elke tekening is een PNG met een palet. `src/blokken/sprites.json`
 bewaart het beeld een keer, met per kleur een nummer in een gedeelde tabel; de app
 (`src/blokken/sprites.ts`) zet er het palet van het thema en van dag of nacht in. Zo
 zijn vier thema's bij dag en nacht geen acht keer zoveel bestanden.
@@ -15,23 +16,17 @@ gemaakte beeldjes van 20 en 17 pixels; die worden enkel vergroot.
 import base64, glob, json, os, struct, sys, zlib
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(__file__))
-from leuven import *
+from groot import *
+from straat import *
+import maten, kaart
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
 SCALE = 4
 STAGES = (.1, .35, .6, .85)
+# Een groot bouwwerk groeit over weken of maanden, dus daar zie je kleinere stappen.
+GROOT_STAGES = (.03, .12, .25, .38, .5, .62, .75, .88)
 
-# ── De twee kleinste gebouwen ────────────────────────────────────────────────
-def kot():
-  v=V(60,36,40); ground(v,'cobble','cobble2')
-  for x,c,c2,h in((8,'#E7B04B','#DBA13A',17),(22,'brick','brick2',20),(36,'#8FB6D9','#7FA7CC',15)):
-    v.box(x,8,G,x+13,24,G+h,c,c2); v.gable(x,8,x+13,24,G+h,8,'slate','slate2','y')
-    for z in range(G+6,G+h-2,5):
-      for q in(2,6,9): v.front(x+q,z,2,3,'win',23)
-      for y in range(10,23,4): v.side(y,z,2,3,'win',x+12)
-    v.front(x+3,G,3,4,'dark',23)
-  for q in(10,20,30,40): v.box(q,30,G,q+5,31,G+1,'dark'); v.p(q+2,30,G+2,'red'); v.p(q+1,30,G+1,'red'); v.p(q+3,30,G+2,'red')
-  return v
+# ── Het kleinste perceel ────────────────────────────────────────────────
 def bos():
   v=V(60,36,18); ground(v,'grass','grass2')
   for x,y,h in((8,8,9),(20,14,8),(34,7,9),(48,12,8),(12,27,7),(28,25,9),(44,27,8)): tree(v,x,y,h)
@@ -40,22 +35,23 @@ def bos():
 def pad(v):
   """Elk gebouw op een perceel van 60 bij 36, zodat ze op het eiland passen."""
   if (v.X,v.Y)==(60,36): return v
-  w=V(60,36,v.Z); top=tuple(v.a[0,0,1,:3]); w.box(0,0,0,60,36,1,'#8A6B4B')
+  w=V(60,36,v.Z); top=tuple(v.a[0,0,1,:3]); w.box(0,0,0,60,36,1,'#A4A9B7','#979DAC')
   grass=top[1]>top[0]+15; w.box(0,0,1,60,36,2,'grass' if grass else 'cobble','grass2' if grass else 'cobble2',1)
   ox,oy=(60-v.X)//2,(36-v.Y)//2; occ=v.a[...,3]>0; w.a[ox:ox+v.X,oy:oy+v.Y][occ]=v.a[occ]; return w
 
-ORDER=['bos','kot','alma3','cba','begijnhof','totem','molen','oudemarkt','mtm','park','station','tti','kasteel','pieter','gerechtshof','hal','bib','imec','stadhuis']
-ALL={n:pad({**M,'kot':kot,'bos':bos}[n]()) for n in ORDER}
+ORDER=['bos','fonske','kot','alma3','cba','begijnhof','totem','molen','oudemarkt','mtm','station','park','tti','michiel','gerechtshof','pieter','hal',
+  'imec','bib','kasteel','stadhuis']                                      # de kleine versie: wat iemand bouwde voor het grote bouwwerken werden, en de prestaties
+MODELS=maten.maak({**M,'bos':bos}); ALL={n:pad(MODELS[n]()) for n in ORDER}
 
 def werf(v,q):
   """Het gebouw tot op `q` van zijn hoogte, met een steiger. De kraan is een eigen beeld."""
-  w=V(60,36,78); cut=max(G+1,int((v.Z-G)*q)+G); w.a[:,:,:cut]=v.a[:,:,:cut]
+  X,Y=v.X,v.Y; w=W(X,Y,v.Z+2 if X>60 else 78); cut=max(G+1,int((v.Z-G)*q)+G); w.a[:,:,:cut]=v.a[:,:,:cut]
   occ=w.a[:,:,cut-1,3]>0
-  for x in range(60):
-    for y in range(36):
+  for x in range(X):
+    for y in range(Y):
       if occ[x,y] and cut-1>=G and (x%6==0 or y%6==0): w.p(x,y,cut,'#E0A957')
   if occ.any():
-    yf=min(35,max(y for y in range(36) if occ[:,y].any())+1); xs=[x for x in range(60) if occ[x].any()]
+    yf=min(Y-1,max(y for y in range(Y) if occ[:,y].any())+1); xs=[x for x in range(X) if occ[x].any()]
     for x in xs[::8]: w.box(x,yf,G,x+1,yf+1,cut+2,'#C98F3E')
     for z in range(G+7,cut+2,8): w.box(xs[0],yf,z,xs[-1],yf+1,z+1,'#E0A957')
   return w
@@ -67,6 +63,18 @@ def kraan():
   v.box(50,0,0,52,2,top,KRAAN,KRAAN2); v.box(18,0,top,58,2,top+2,KRAAN,KRAAN2); v.box(50,0,top+2,52,2,top+6,KRAAN)
   v.box(54,0,top-3,58,3,top,'#5C667F'); v.box(24,0,top-9,25,1,top,'dark'); v.box(22,0,top-12,27,3,top-9,'wood'); return v
 
+def kraan_groot():
+  v=W(120,72,150); top=138
+  for z in range(0,top,6):                                                # een mast van vakwerk
+    v.box(100,0,z,104,4,z+1,KRAAN); 
+    for x in(100,103):
+      for y in(0,3): v.box(x,y,z,x+1,y+1,z+6,KRAAN2 if x==100 else KRAAN)
+    for k in range(6): v.p(100+min(3,k*4//6),3,z+k,KRAAN); v.p(103,min(3,k*4//6),z+k,KRAAN)
+  v.box(34,1,top,118,3,top+1,KRAAN2); v.box(34,1,top+4,104,3,top+5,KRAAN)
+  for x in range(34,104): v.p(x,2,top+[1,2,3,3,2,1][x%6],KRAAN)
+  v.box(100,0,top+5,104,4,top+12,KRAAN,KRAAN2); v.box(104,0,top-5,109,5,top,'white'); v.box(105,4,top-4,108,5,top-1,'win'); v.box(111,0,top-6,118,4,top,'#5C667F')
+  v.box(46,1,top-22,47,2,top,'dark'); v.box(40,0,top-25,54,4,top-22,'wood'); return v
+
 # ── Tekenen met (kleur, kant) in plaats van met een vaste tint ───────────────
 SHADE=dict(T=1.13,L=1.0,R=.78,r=.76)
 KEYS=[]; INDEX={}
@@ -74,21 +82,21 @@ def key(c,s):
   k=(c,s)
   if k not in INDEX: INDEX[k]=len(KEYS); KEYS.append(k)
   return INDEX[k]
+def iso_raw(v):
+  a=v.a; occ=a[...,3]>0; im=np.full(((v.X+v.Y)//2+v.Z+3,v.X+v.Y+2),-1,np.int32)
+  x,y,z=np.argwhere(occ).T                                             # van achter naar voren: wat later komt, dekt wat er stond
+  top=~np.pad(occ,((0,0),(0,0),(0,1)))[x,y,z+1]; sx=x-y+v.Y; sy=(x+y)//2-z+v.Z
+  colors,which=np.unique(a[x,y,z,:3],axis=0,return_inverse=True); which=which.reshape(-1)
+  T,L,R,r=(np.array([key(tuple(int(q) for q in c),s) for c in colors])[which] for s in 'TLRr')
+  pixels=np.stack([np.where(top,T,L),np.where(top,T,R),L,r],1)
+  im[np.stack([sy,sy,sy+1,sy+1],1).ravel(),np.stack([sx,sx+1,sx,sx+1],1).ravel()]=pixels.ravel()
+  return im
 def iso_index(v):
-  a=v.a; occ=a[...,3]>0; W=v.X+v.Y+2; H=(v.X+v.Y)//2+v.Z+3; im=np.full((H,W),-1,np.int32); oy=v.Z
-  for x in range(v.X):
-    for y in range(v.Y):
-      for z in range(v.Z):
-        if not occ[x,y,z]: continue
-        c=tuple(int(q) for q in a[x,y,z,:3]); sx=x-y+v.Y; sy=(x+y)//2-z+oy
-        if z+1>=v.Z or not occ[x,y,z+1]: im[sy,sx]=im[sy,sx+1]=key(c,'T')
-        else: im[sy,sx]=key(c,'L'); im[sy,sx+1]=key(c,'R')
-        im[sy+1,sx]=key(c,'L'); im[sy+1,sx+1]=key(c,'r')
-  rows=np.nonzero((im>=0).any(axis=1))[0]
+  im=iso_raw(v); rows=np.nonzero((im>=0).any(axis=1))[0]
   return im[rows[0]:v.Z+(v.X+v.Y-2)//2+2]                                 # onderaan altijd de voorste hoek van het perceel
 
 def chunk(t,d): return struct.pack('>I',len(d))+t+d+struct.pack('>I',zlib.crc32(t+d))
-def encode(im):
+def encode(im,SCALE=SCALE):
   used=sorted(set(im.flatten())-{-1}); assert len(used)<256,len(used)
   lut=np.zeros(max(used)+2,np.uint8); 
   for i,k in enumerate(used): lut[k]=i+1
@@ -135,10 +143,18 @@ if __name__=='__main__':
   for name,v in ALL.items():
     sprites[name]=[encode(iso_index(werf(v,q))) for q in STAGES]+[encode(iso_index(v))]
   leeg=V(60,36,4); ground(leeg,'grass','grass2'); sprites['leeg']=[encode(iso_index(leeg))]   # een perceel waar nog niets staat
-  crane=encode(iso_index(kraan()))
+  groot={name:[encode(iso_index(werf(v,q))) for q in GROOT_STAGES]+[encode(iso_index(v))] for name,v in((n,f()) for n,f in GROOT.items())}
+  vol=lambda v: dict(encode(iso_index(v)),x=v.X,y=v.Y)                     # met de maat in blokjes, want die verschilt per figuur
+  straat=dict(walkers=[{k:vol(w) for k,w in richtingen(v).items()} for v in MENSEN],cars=[{k:vol(w) for k,w in richtingen(v).items()} for v in WAGENS.values()],visitors={k:vol(f()) for k,f in BEZOEKERS.items()})
+  plannen=[]
+  for (a,b),zaad in kaart.ZAAD.items():
+    m=kaart.plan(a,b,zaad); v=kaart.bodem(m); im,r,c=kaart.snij(iso_raw(v)); px=4 if im.shape[1]<450 else 3 if im.shape[1]<620 else 2
+    e=encode(im,px); plannen.append(dict(plots=a,big=b,left=v.Y-c,top=v.Z-r,**e,**kaart.banen(m))); print(a,b,im.shape[::-1],len(e['tail'])//1024,'kB',len(plannen[-1]['drives']),len(plannen[-1]['walks']),len(plannen[-1]['guests']))
+  crane,big=encode(iso_index(kraan())),encode(iso_index(kraan_groot()))
   palettes={f'{t}-{"nacht" if k else "dag"}':''.join('%02x%02x%02x'%color(t,k,c,s) for c,s in KEYS) for t in('gewoon','herfst','lente','winter') for k in(0,1)}
   out=os.path.join(ROOT,'src','blokken','sprites.json'); os.makedirs(os.path.dirname(out),exist_ok=True)
-  json.dump(dict(stages=STAGES,palettes=palettes,crane=crane,buildings=sprites),open(out,'w'),separators=(',',':'))
+  json.dump(dict(stages=STAGES,bigStages=GROOT_STAGES,palettes=palettes,crane=crane,bigCrane=big,buildings=sprites,landmarks=groot,street=straat),open(out,'w'),separators=(',',':'))
+  kaartje=os.path.join(ROOT,'src','blokken','plans.json'); json.dump(plannen,open(kaartje,'w'),separators=(',',':')); print('plans.json',os.path.getsize(kaartje)//1024,'kB')
   print('sprites.json',os.path.getsize(out)//1024,'kB,',len(KEYS),'kleuren')
   os.makedirs(os.path.join(ROOT,'assets','blokken'),exist_ok=True)
   for f in glob.glob(os.path.join(os.path.dirname(os.path.abspath(__file__)),'avatars','*.png')):

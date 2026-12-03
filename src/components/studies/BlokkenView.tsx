@@ -18,6 +18,7 @@ import {
   updateStudySession,
 } from '../../api/endpoints';
 import { messageFor, useResource } from '../../api/useResource';
+import { buildingName, landmarkLine } from '../../blokken/buildings';
 import { focusWindows, windowsFrom } from '../../blokken/clock';
 import { YellowHead, YellowHeadButton } from '../../components/YellowHead';
 import { Button, Card, ErrorState, Loading, StaleNotice } from '../../components/ui';
@@ -29,7 +30,9 @@ import { useApp } from '../../state/app';
 import { COLORS, FONTS, HEAD, SPACING, TYPE } from '../../theme/tokens';
 import { CARD_SHADOW } from '../HomeSection';
 import { TabBarSpacer } from '../TabBar';
-import { Island, plotsOf } from './blokArt';
+import { LandmarkImage, plotsOf } from './blokArt';
+import { Island } from './BlokEiland';
+import { canChooseLandmark, currentLandmark } from './BlokGroot';
 import { BlokBezig } from './BlokBezig';
 import { AvatarStack, currentGroup, GroupSheet, liveLine, presentMembers } from './BlokGroep';
 import { BlokKlaar } from './BlokKlaar';
@@ -322,6 +325,7 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
     );
   }
 
+  const landmark = currentLandmark(overview);
   return (
     <ScrollView
       ref={topRef}
@@ -389,6 +393,7 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
             onCloseSettings={() => setSettingsOpen(false)}
             onStart={(input, withLock) => void start(input, withLock)}
             onSaveSubjects={(subjects) => call(() => setStudySubjects(subjects))}
+            onOverview={applyOverview}
           />
         )}
 
@@ -406,15 +411,25 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
             />
             <Door
               picture={
-                <Island
-                  plots={plotsOf((city.data?.builds ?? []).slice(-12))}
-                  look={{ theme: overview.theme ?? 'gewoon', night: false }}
-                  width={48}
-                  label=""
-                />
+                landmark ? (
+                  <LandmarkImage landmark={landmark} look={{ theme: overview.theme ?? 'gewoon', night: false }} width={34} />
+                ) : (
+                  <Island
+                    plots={plotsOf((city.data?.builds ?? []).slice(-12))}
+                    look={{ theme: overview.theme ?? 'gewoon', night: false }}
+                    width={48}
+                    label=""
+                  />
+                )
               }
               title={t('Mijn Leuven', 'My Leuven')}
-              line={t(`${formatSpan(overview.weekSeconds)} deze week`, `${formatSpan(overview.weekSeconds)} this week`)}
+              line={
+                landmark
+                  ? `${buildingName(landmark.key)}, ${landmarkLine(landmark)}`
+                  : canChooseLandmark(overview)
+                    ? t('Kies een groot bouwwerk', 'Choose a landmark')
+                    : t(`${formatSpan(overview.weekSeconds)} deze week`, `${formatSpan(overview.weekSeconds)} this week`)
+              }
               onPress={() => router.push('/leuven')}
             />
           </View>

@@ -64,7 +64,7 @@ def front(v,upto=None,base=0):
         P[x,v.Z-1-z]=(*sh(c,f*1.06),255)
   return im
 G=2
-def ground(v,c,c2): v.box(0,0,0,v.X,v.Y,1,'#8A6B4B','#7A5D40'); v.box(0,0,1,v.X,v.Y,2,c,c2,1)
+def ground(v,c,c2): v.box(0,0,0,v.X,v.Y,1,'#A4A9B7','#979DAC'); v.box(0,0,1,v.X,v.Y,2,c,c2,1)
 def tree(v,x,y,h=7,c='leaf',c2='leaf2'):
   v.box(x,y,G,x+1,y+1,G+3,'wood')
   for dx in range(-2,3):

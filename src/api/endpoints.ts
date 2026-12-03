@@ -57,10 +57,15 @@ import type {
   AppStudyCity,
   AppStudyCityPeriod,
   AppStudyCollection,
+  AppStudyGroupBoard,
+  AppStudyLandmarkKey,
   AppStudyMode,
   AppStudyNudgeKind,
   AppStudyNudgeResult,
   AppStudyShop,
+  AppStudyStats,
+  AppStudyVisitorFind,
+  AppStudyVisitorKey,
   AppStudyTask,
   AppStudyOverview,
   AppStudyStopResult,
@@ -538,6 +543,16 @@ export function fetchStudyCity(period: AppStudyCityPeriod, back: number): Promis
   return apiFetch(appApi(`/studeren/stad?periode=${period}&terug=${back}`));
 }
 
+/** Je eigen cijfers over een dag, week, maand of academiejaar. */
+export function fetchStudyStats(period: AppStudyCityPeriod, back: number): Promise<AppStudyStats> {
+  return apiFetch(appApi(`/studeren/statistieken?periode=${period}&terug=${back}`));
+}
+
+/** De ranglijst van een groep in een week of maand; `back` 1 is de vorige. */
+export function fetchStudyGroupBoard(groupId: string, period: AppStudyGroupBoard['period'], back: number): Promise<AppStudyGroupBoard> {
+  return apiFetch(appApi(`/studeren/groepen/${encodeURIComponent(groupId)}/stand?periode=${period}&terug=${back}`));
+}
+
 export function fetchStudyCollection(): Promise<AppStudyCollection> {
   return apiFetch(appApi('/studeren/verzameling'));
 }
@@ -549,6 +564,16 @@ export function fetchStudyShop(): Promise<AppStudyShop> {
 /** Iets kopen (`avatar:<sleutel>`), een avatar dragen (`null` = je foto) of een thema kiezen. */
 export function updateStudyShop(input: { buy: string } | { avatar: string | null } | { theme: string }): Promise<AppStudyShop> {
   return apiFetch(appApi('/studeren/winkel'), { method: 'POST', body: input });
+}
+
+/** Het grote bouwwerk waar je vanaf nu naartoe studeert. */
+export function chooseStudyLandmark(landmark: AppStudyLandmarkKey | null): Promise<AppStudyOverview> {
+  return apiFetch(appApi('/studeren/bouwwerk'), { method: 'POST', body: { landmark } });
+}
+
+/** Iemand aantikken die vandaag over je eiland wandelt. */
+export function findStudyVisitor(key: AppStudyVisitorKey): Promise<AppStudyVisitorFind> {
+  return apiFetch(appApi('/studeren/bezoeker'), { method: 'POST', body: { key } });
 }
 
 /** Een vrije dag (`yyyy-mm-dd`) kopen, zodat je reeks blijft staan. */

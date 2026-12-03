@@ -68,7 +68,7 @@ export function NudgeSheet({ group, onClose }: { group: AppStudyGroup; onClose: 
   };
 
   return (
-    <Sheet visible title={t('Stuur een bericht', 'Send a message')} onClose={onClose}>
+    <Sheet visible title={t('Porren', 'Nudge')} onClose={onClose}>
       <Text style={styles.hint}>
         {t(
           'Wie bezig is, moedig je aan. Wie dat niet is, krijgt "Zou jij niet moeten studeren?". Eén keer per dag per persoon.',

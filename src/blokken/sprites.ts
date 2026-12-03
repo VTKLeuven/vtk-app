@@ -1,3 +1,5 @@
+import type { AppStudyVisitorKey } from '../api/contract';
+import plansData from './plans.json';
 import data from './sprites.json';
 
 /**
@@ -11,11 +13,29 @@ import data from './sprites.json';
  */
 
 type Raw = { w: number; h: number; head: string; colors: number[]; tail: string };
-type Data = { stages: number[]; palettes: Record<string, string>; crane: Raw; buildings: Record<string, Raw[]> };
-const { stages, palettes, crane, buildings } = data as Data;
+/** Een beeld van de straat, met zijn maat in blokjes: `x` naar rechtsonder, `y` naar linksonder. */
+type StreetRaw = Raw & { x: number; y: number };
+/** Waar iets naartoe kijkt. */
+export type Heading = 'x+' | 'x-' | 'y+' | 'y-';
+type Data = {
+  stages: number[];
+  bigStages: number[];
+  palettes: Record<string, string>;
+  crane: Raw;
+  bigCrane: Raw;
+  buildings: Record<string, Raw[]>;
+  landmarks: Record<string, Raw[]>;
+  street: {
+    walkers: Record<Heading, StreetRaw>[];
+    cars: Record<Heading, StreetRaw>[];
+    visitors: Record<AppStudyVisitorKey, StreetRaw>;
+  };
+};
+const { stages, bigStages, palettes, crane, bigCrane, buildings, landmarks, street } = data as Data;
 
 /** Een beeld in blokjes: `w` bij `h`, onderaan staat altijd de voorste hoek van het perceel. */
 export type Sprite = { uri: string; w: number; h: number };
+export type StreetSprite = Sprite & { x: number; y: number };
 export type Look = { theme: string; night: boolean };
 
 const CRC = Array.from({ length: 256 }, (_, start) => {
@@ -56,6 +76,16 @@ function paint(id: string, raw: Raw, look: Look): Sprite {
   return sprite;
 }
 
+/** Welk beeld bij deze voortgang hoort: de werf waar ze het dichtst bij zit, of het laatste als het af is. */
+function stageAt(progress: number, from: number[]): number {
+  if (progress >= 1) return from.length;
+  let stage = 0;
+  from.forEach((start, index) => {
+    if (index > 0 && progress >= (from[index - 1] + start) / 2) stage = index;
+  });
+  return stage;
+}
+
 /**
  * Een gebouw, of de werf ervan. `progress` is van 0 tot 1; pas op 1 is het af. Een
  * sleutel die deze app niet kent (een nieuwer gebouw), is een werf van het park.
@@ -63,21 +93,75 @@ function paint(id: string, raw: Raw, look: Look): Sprite {
 export function buildingSprite(key: string, progress: number, look: Look): Sprite {
   const known = buildings[key];
   const images = known ?? buildings.bos;
-  let stage = known && progress >= 1 ? images.length - 1 : 0;
-  if (progress < 1) {
-    stages.forEach((from, index) => {
-      if (index > 0 && progress >= (stages[index - 1] + from) / 2) stage = index;
-    });
-  }
+  const stage = known || progress < 1 ? stageAt(progress, stages) : 0;
   return paint(`${key}:${stage}`, images[stage], look);
 }
 
-/** Een perceel op het eiland waar nog niets staat. */
-export function emptySprite(look: Look): Sprite {
-  return paint('leeg', buildings.leeg[0], look);
+/** Een groot bouwwerk, op twee bij twee percelen. `null` voor een sleutel die deze app niet kent. */
+export function landmarkSprite(key: string, progress: number, look: Look): Sprite | null {
+  const images = landmarks[key];
+  if (!images) return null;
+  const stage = stageAt(progress, bigStages);
+  return paint(`groot:${key}:${stage}`, images[stage], look);
 }
 
 /** De kraan staat achteraan het perceel en hoort dus onder het gebouw getekend te worden. */
-export function craneSprite(look: Look): Sprite {
-  return paint('kraan', crane, look);
+export function craneSprite(look: Look, big = false): Sprite {
+  return big ? paint('kraan-groot', bigCrane, look) : paint('kraan', crane, look);
+}
+
+// ── Wie er op straat is ──────────────────────────────────────────────────────────────
+
+const onStreet = (id: string, raw: StreetRaw, look: Look): StreetSprite => ({ ...paint(id, raw, look), x: raw.x, y: raw.y });
+
+/** `pick` is van 0 tot 1. */
+export function walkerSprite(pick: number, heading: Heading, look: Look): StreetSprite {
+  const index = Math.floor(pick * street.walkers.length);
+  return onStreet(`mens:${index}:${heading}`, street.walkers[index][heading], look);
+}
+
+/** Een auto, de bus of een fietser. `pick` is van 0 tot 1. */
+export function carSprite(pick: number, heading: Heading, look: Look): StreetSprite {
+  const index = Math.floor(pick * street.cars.length);
+  return onStreet(`wagen:${index}:${heading}`, street.cars[index][heading], look);
+}
+
+/** Een easter egg; die kijkt altijd naar `x+`. */
+export function visitorSprite(key: AppStudyVisitorKey, look: Look): StreetSprite {
+  return onStreet(`gast:${key}`, street.visitors[key], look);
+}
+
+// ── De stadsplannen ─────────────────────────────────────────────────────────
+
+/**
+ * Een baan: telkens `x`, `y` en het nummer van het laatste gebouw dat erachter staat,
+ * met ongeveer evenveel blokjes tussen twee punten.
+ */
+export type Lane = { loop: boolean; points: number[] };
+
+/** Een stad uit `scripts/blokken/kaart.py`. Alles in blokjes. */
+export type Plan = {
+  /** Zoveel gewone percelen, en zoveel grote. */
+  plots: number;
+  big: number;
+  /** Waar het blokje (0, 0) in het beeld van de bodem ligt. */
+  left: number;
+  top: number;
+  /** `x`, `y` en de volgorde van achter naar voren; eerst de grote percelen, dan de gewone vanuit het midden. */
+  slots: number[][];
+  drives: Lane[];
+  walks: Lane[];
+  /** Stukken stoep waar geen gebouw voor staat, voor de easter eggs. */
+  guests: Lane[];
+};
+const plans = plansData as (Plan & Raw)[];
+
+/** De kleinste stad waar alles op past, of de grootste. */
+export function cityPlan(plots: number, big: number): Plan {
+  return plans.find((plan) => plan.plots >= plots && plan.big >= big) ?? plans[plans.length - 1];
+}
+
+/** De bodem van een stad: straten, water, gras en bomen. */
+export function groundSprite(plan: Plan, look: Look): Sprite {
+  return paint(`bodem:${plan.plots}:${plan.big}`, plan as Plan & Raw, look);
 }

@@ -1,16 +1,19 @@
-import { Check, ChevronDown } from 'lucide-react-native';
-import { useState } from 'react';
+import { Check, ChevronDown, ChevronLeft, ChevronRight, LockKeyhole } from 'lucide-react-native';
+import { useEffect, useState } from 'react';
 import { Pressable, Share, StyleSheet, Text, View } from 'react-native';
 
 import type { AppStudyGroup, AppStudyMemberState, AppStudyPeriod } from '../../api/contract';
+import { fetchStudyGroupBoard } from '../../api/endpoints';
+import { messageFor, useResource } from '../../api/useResource';
 import { buildingName } from '../../blokken/buildings';
 import { formatSpan } from '../../format';
-import { IS_EN, t } from '../../i18n';
+import { t } from '../../i18n';
 import { getPref, setPref } from '../../storage';
-import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../../theme/tokens';
+import { COLORS, FONTS, SPACING, TYPE } from '../../theme/tokens';
 import { Sheet } from '../planning/PlanningSheets';
 import { Button, Card, CardList } from '../ui';
-import { MemberAvatar, Segments } from './blokArt';
+import { MemberAvatar, ProgressBar } from './blokArt';
+import { rangeText } from './BlokPeriode';
 
 /** De bouwstenen van je blokgroep: de tegel op Blokken en het scherm van de groep. */
 
@@ -33,74 +36,40 @@ export function AvatarStack({ members, size = 32 }: { members: AppStudyMemberSta
   return (
     <View style={styles.stack} accessible={false} importantForAccessibility="no-hide-descendants">
       {members.slice(0, 3).map((member, index) => (
-        <View key={member.userId} style={index > 0 && styles.stacked}>
-          <MemberAvatar member={member} size={size} />
+        <View key={member.userId} style={[styles.stackItem, { borderRadius: size * 0.34 }, index > 0 && styles.stacked]}>
+          <MemberAvatar member={member} size={size} ring={false} />
         </View>
       ))}
     </View>
   );
 }
 
-/** "Bouwt CBA, aan Analyse": wat iemand bouwt, en waaraan als dat niet verborgen is. */
+/** "bouwt CBA, aan Analyse": wat iemand bouwt, en waaraan als dat niet verborgen is. */
 function statusLine(member: AppStudyMemberState): string | null {
-  if (member.paused) return t('Pauze', 'On a break');
+  if (member.paused) return t('pauze', 'on a break');
   if (!member.studying) return null;
-  if (!member.building) return member.subject ?? t('Aan het studeren', 'Studying');
+  if (!member.building) return member.subject ?? t('aan het studeren', 'studying');
   const name = buildingName(member.building);
-  return member.subject ? t(`Bouwt ${name}, aan ${member.subject}`, `Builds ${name}, on ${member.subject}`) : t(`Bouwt ${name}`, `Builds ${name}`);
+  return member.subject ? t(`bouwt ${name}, aan ${member.subject}`, `builds ${name}, on ${member.subject}`) : t(`bouwt ${name}`, `builds ${name}`);
+}
+
+/** Wie bezig is in het groen, met een slotje wanneer zijn andere apps op slot staan. `timed`: ook hoelang al. */
+function Status({ member, timed = false }: { member: AppStudyMemberState; timed?: boolean }) {
+  const line = statusLine(member);
+  if (!line) return null;
+  const live = !member.paused;
+  return (
+    <View style={styles.status}>
+      {live && member.locked ? <LockKeyhole color={COLORS.okInk} size={12} accessibilityLabel={t('Apps op slot', 'Apps locked')} /> : null}
+      <Text style={[styles.sub, styles.statusText, live && styles.live]} numberOfLines={1}>
+        {line}
+        {timed && member.liveSeconds ? `, ${formatSpan(member.liveSeconds)}` : ''}
+      </Text>
+    </View>
+  );
 }
 
 // ── Kiezen ──────────────────────────────────────────────────────────────────
-
-/** Een stille keuze: de tekst met een pijltje, en de opties in een blad. */
-export function Picker<T extends string>({
-  title,
-  value,
-  options,
-  onChange,
-}: {
-  title: string;
-  value: T;
-  options: { value: T; label: string }[];
-  onChange: (next: T) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const current = options.find((option) => option.value === value)?.label ?? '';
-  return (
-    <>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`${title}: ${current}`}
-        onPress={() => setOpen(true)}
-        style={({ pressed }) => [styles.picker, pressed && styles.pressed]}
-      >
-        <Text style={styles.pickerText}>{current}</Text>
-        <ChevronDown color={COLORS.muted} size={17} />
-      </Pressable>
-      {open ? (
-        <Sheet visible title={title} onClose={() => setOpen(false)}>
-          <CardList>
-            {options.map((option) => (
-              <Pressable
-                key={option.value}
-                accessibilityRole="radio"
-                accessibilityState={{ checked: option.value === value }}
-                onPress={() => {
-                  onChange(option.value);
-                  setOpen(false);
-                }}
-                style={({ pressed }) => [styles.option, pressed && styles.pressed]}
-              >
-                <Text style={styles.optionText}>{option.label}</Text>
-                {option.value === value ? <Check color={COLORS.strong} size={19} /> : null}
-              </Pressable>
-            ))}
-          </CardList>
-        </Sheet>
-      ) : null}
-    </>
-  );
-}
 
 /** Je groepen, en onderaan een nieuwe maken of er een binnengaan met een code. */
 export function GroupSheet({
@@ -166,40 +135,48 @@ export async function shareGroupCode(group: AppStudyGroup): Promise<void> {
 
 // ── Wie er nu zit ───────────────────────────────────────────────────────────
 
-/** Zoveel plaatsen staan er meteen; in de praesidiumgroep kunnen het er tientallen zijn. */
-const SEATS = 5;
+/** Wie nu bezig is of pauze heeft: wat hij bouwt en hoelang hij al zit. */
+function PresentList({ group }: { group: AppStudyGroup }) {
+  return (
+    <CardList>
+      {presentMembers(group).map((member) => (
+        <View key={member.userId} style={styles.rank}>
+          <MemberAvatar member={member} size={40} ring={false} />
+          <View style={styles.flex}>
+            <Text style={styles.name} numberOfLines={1}>
+              {member.isYou ? t('Jij', 'You') : member.name}
+            </Text>
+            <Status member={member} />
+          </View>
+          <Text style={[styles.time, member.paused && styles.dim]}>{formatSpan(member.liveSeconds ?? 0)}</Text>
+        </View>
+      ))}
+    </CardList>
+  );
+}
 
-/** Wie nu bezig is of pauze heeft: wat hij bouwt, hoelang al, en of zijn apps op slot staan. */
-export function NowStudying({ group }: { group: AppStudyGroup }) {
-  const [all, setAll] = useState(false);
+/** Eén regel bovenaan een grote groep; een tik toont wie er zit. */
+function PresentRow({ group }: { group: AppStudyGroup }) {
+  const [open, setOpen] = useState(false);
   const present = presentMembers(group);
   return (
-    <Card>
-      <View style={styles.cardHead}>
-        <Text style={styles.cardTitle}>{t('Nu bezig', 'Studying now')}</Text>
-        <Text style={styles.sub}>{t(`${group.liveCount} van de ${group.memberCount}`, `${group.liveCount} of ${group.memberCount}`)}</Text>
-      </View>
-      {present.length === 0 ? (
-        <Text style={styles.body}>{t('Niemand zit nu. Begin jij als eerste?', 'Nobody is studying now. Will you be the first?')}</Text>
-      ) : (
-        (all ? present : present.slice(0, SEATS)).map((member) => (
-          <View key={member.userId} style={styles.rank}>
-            <MemberAvatar member={member} size={40} />
-            <View style={styles.flex}>
-              <Text style={styles.name} numberOfLines={1}>
-                {member.isYou ? t('Jij', 'You') : member.name}
-              </Text>
-              <Text style={styles.sub} numberOfLines={1}>
-                {member.locked && !member.paused ? t('Op slot, ', 'Locked, ') : ''}
-                {statusLine(member)}
-              </Text>
-            </View>
-            <Text style={[styles.time, member.paused && styles.dim]}>{formatSpan(member.liveSeconds ?? 0)}</Text>
-          </View>
-        ))
-      )}
-      {present.length > SEATS ? <MoreButton all={all} count={present.length} onPress={() => setAll((current) => !current)} /> : null}
-    </Card>
+    <>
+      <Pressable
+        accessibilityRole="button"
+        disabled={present.length === 0}
+        onPress={() => setOpen(true)}
+        style={({ pressed }) => [styles.present, pressed && styles.pressed]}
+      >
+        {present.length > 0 ? <AvatarStack members={present} size={34} /> : null}
+        <Text style={styles.presentText}>{liveLine(group)}</Text>
+        {present.length > 0 ? <ChevronRight color={COLORS.muted} size={19} /> : null}
+      </Pressable>
+      {open ? (
+        <Sheet visible title={t('Nu bezig', 'Studying now')} onClose={() => setOpen(false)}>
+          <PresentList group={group} />
+        </Sheet>
+      ) : null}
+    </>
   );
 }
 
@@ -216,23 +193,41 @@ function MoreButton({ all, count, onPress }: { all: boolean; count: number; onPr
 /** Tot zoveel leden staat iedereen in de lijst; daarboven de top drie en jijzelf. */
 const SMALL_GROUP = 8;
 
-/** 1e, 2e, 12e; 1st, 2nd, 3rd, 11th, 12th, 21st. */
-function ordinal(place: number): string {
-  if (!IS_EN) return `${place}e`;
-  const tens = place % 100;
-  if (tens >= 11 && tens <= 13) return `${place}th`;
-  return `${place}${({ 1: 'st', 2: 'nd', 3: 'rd' } as Record<number, string>)[place % 10] ?? 'th'}`;
-}
-
 type Row = { key: string; name: string; sub: string | null; mine: boolean; seconds: number; member?: AppStudyMemberState };
+type Scope = 'week' | 'maand' | 'period';
 
-/** De ranglijst per persoon, en in de praesidiumgroep ook per post, met waar jij staat. */
+/**
+ * De kop van je groep en de ranglijst (december 2026, naar de mockups "Je groep" en
+ * "Grote groep"). Een kleine groep opent met wat jullie samen deden, een grote met wie er
+ * zit. Per persoon, en in de praesidiumgroep ook per post. Per week en per maand, met de
+ * pijltjes om terug te bladeren, of over het semester of de blok. De lopende
+ * week komt uit het overzicht, want dat ververst vanzelf; de rest vraagt ze apart op.
+ */
 export function GroupBoard({ group, period }: { group: AppStudyGroup; period: AppStudyPeriod | null }) {
-  const [scope, setScope] = useState<'week' | 'period'>('week');
+  const [scope, setScope] = useState<Scope>('week');
+  const [back, setBack] = useState(0);
   const [by, setBy] = useState<'person' | 'post'>('person');
   const [all, setAll] = useState(false);
+  const [picking, setPicking] = useState<'by' | 'when' | null>(null);
   const posts = group.posts ?? [];
-  const week = scope === 'week' || !period;
+  const asked = scope === 'period' ? 'week' : scope;
+  const resource = useResource(
+    'studiegroep-stand',
+    () => fetchStudyGroupBoard(group.id, asked, back),
+    `${group.id}:${asked}:${back}`,
+    scope !== 'period',
+  );
+  const board = resource.data;
+  const live = scope === 'week' && back === 0;
+  // De lopende maand loopt mee met de week, die het overzicht elke minuut ververst.
+  const { reload } = resource;
+  const running = scope === 'maand' && back === 0;
+  useEffect(() => {
+    if (running) void reload();
+  }, [running, group.weekSeconds, reload]);
+  const ready = live || scope === 'period' || board !== null;
+  const secondsOf = new Map(board?.members.map((member) => [member.userId, member.seconds]));
+  const averageOf = new Map(board?.posts.map((post) => [post.slug, post.averageSeconds]));
   const perPost = by === 'post' && posts.length > 0;
   const myPosts = new Set(group.members.filter((member) => member.isYou).flatMap((member) => (member.post ?? '').split(' · ')));
 
@@ -242,86 +237,189 @@ export function GroupBoard({ group, period }: { group: AppStudyGroup; period: Ap
         name: post.name,
         sub: `${post.memberCount} ${post.memberCount === 1 ? t('lid', 'member') : t('leden', 'members')}`,
         mine: myPosts.has(post.name),
-        seconds: week ? post.weekAverageSeconds : post.periodAverageSeconds,
+        seconds: live ? post.weekAverageSeconds : scope === 'period' ? post.periodAverageSeconds : (averageOf.get(post.slug) ?? 0),
       }))
     : group.members.map((member) => ({
         key: member.userId,
         name: member.isYou ? t('Jij', 'You') : member.name,
         sub: member.post ?? null,
         mine: member.isYou,
-        seconds: week ? member.weekSeconds : (member.periodSeconds ?? 0),
+        seconds: live ? member.weekSeconds : scope === 'period' ? (member.periodSeconds ?? 0) : (secondsOf.get(member.userId) ?? 0),
         member,
       }));
   const ranked = rows
     .sort((a, b) => b.seconds - a.seconds || a.name.localeCompare(b.name, 'nl'))
     .map((row, index) => ({ ...row, place: index + 1 }));
-  const best = Math.max(1, ranked[0]?.seconds ?? 0);
-  const me = ranked.find((row) => row.mine);
   const long = ranked.length > SMALL_GROUP;
   const shown = long && !all ? ranked.filter((row) => row.place <= 3 || row.mine) : ranked;
 
+  const big = group.memberCount > SMALL_GROUP;
+  const total = live
+    ? group.weekSeconds
+    : scope === 'period'
+      ? group.members.reduce((sum, member) => sum + (member.periodSeconds ?? 0), 0)
+      : (board?.seconds ?? 0);
+  const goal = scope === 'week' ? (group.weeklyGoalMinutes ?? 0) * 60 : 0;
+  const periodName = period?.kind === 'blok' ? t('Deze blok', 'These exams') : t('Dit semester', 'This semester');
+  const choices: { scope: Scope; back: number; label: string }[] = [
+    { scope: 'week', back: 0, label: t('Deze week', 'This week') },
+    { scope: 'week', back: 1, label: t('Vorige week', 'Last week') },
+    { scope: 'maand', back: 0, label: t('Deze maand', 'This month') },
+    { scope: 'maand', back: 1, label: t('Vorige maand', 'Last month') },
+    ...(period ? [{ scope: 'period' as const, back: 0, label: periodName }] : []),
+  ];
+  const when = choices.find((choice) => choice.scope === scope && choice.back === back)?.label ?? (board ? rangeText(board) : '...');
+  const turn = (nextScope: Scope, nextBack: number) => {
+    setScope(nextScope);
+    setBack(nextBack);
+    setPicking(null);
+  };
+
   return (
-    <Card>
-      <View style={styles.cardHead}>
-        <Text style={styles.cardTitle}>{t('Ranglijst', 'Leaderboard')}</Text>
-        {period ? (
-          <Picker
-            title={t('Periode', 'Period')}
-            value={scope}
-            options={[
-              { value: 'week', label: t('Deze week', 'This week') },
-              { value: 'period', label: period.kind === 'blok' ? t('Sinds de blok', 'Since exams began') : t('Dit semester', 'This semester') },
-            ]}
-            onChange={setScope}
-          />
-        ) : (
-          <Text style={styles.sub}>{t('Deze week', 'This week')}</Text>
-        )}
-      </View>
-      {posts.length > 0 ? (
-        <Segments
-          value={by}
-          options={[
-            { value: 'person', label: t('Per persoon', 'Per person') },
-            { value: 'post', label: t('Per post', 'Per post') },
-          ]}
-          onChange={setBy}
-        />
-      ) : null}
-      {me && ranked.length > 1 ? (
-        <Text style={styles.summary}>
-          {perPost
-            ? t(
-                `${me.name} staat ${ordinal(me.place)} van de ${ranked.length}, met gemiddeld ${formatSpan(me.seconds)}`,
-                `${me.name} is ${ordinal(me.place)} of ${ranked.length}, with ${formatSpan(me.seconds)} on average`,
-              )
-            : t(
-                `Je staat ${ordinal(me.place)} van de ${ranked.length}, met ${formatSpan(me.seconds)}`,
-                `You are ${ordinal(me.place)} of ${ranked.length}, with ${formatSpan(me.seconds)}`,
-              )}
-        </Text>
-      ) : null}
-      {shown.map((row) => (
-        <View key={row.key} style={styles.rank}>
-          <Text style={styles.place}>{row.place}</Text>
-          {row.member ? <MemberAvatar member={row.member} size={40} /> : null}
-          <View style={[styles.flex, styles.rankText]}>
-            <Text style={[styles.name, row.mine && styles.mine]} numberOfLines={1}>
-              {row.name}
-              {row.sub ? <Text style={styles.sub}>{`  ${row.sub}`}</Text> : null}
+    <>
+      {big ? <PresentRow group={group} /> : null}
+      {big && goal === 0 ? null : (
+        <View style={styles.together} accessible>
+          <View style={styles.togetherLine}>
+            <Text style={styles.total}>{ready ? formatSpan(total) : '...'}</Text>
+            <Text style={styles.togetherText}>
+              {goal > 0 ? t(`samen, van ${formatSpan(goal)}`, `together, of ${formatSpan(goal)}`) : t('samen', 'together')}
             </Text>
-            <View style={styles.bar}>
-              <View style={[styles.barFill, row.mine && styles.barMine, { width: `${Math.round((row.seconds / best) * 100)}%` }]} />
-            </View>
           </View>
-          <Text style={styles.time}>{formatSpan(row.seconds)}</Text>
+          {goal > 0 ? <ProgressBar share={ready ? total / goal : 0} color={COLORS.strong} /> : null}
         </View>
-      ))}
-      {long ? <MoreButton all={all} count={ranked.length} onPress={() => setAll((current) => !current)} /> : null}
-      {perPost ? (
-        <Text style={styles.hint}>{t('Gemiddeld per lid, zodat elke post evenveel kans heeft.', 'Average per member, so every post has the same chance.')}</Text>
+      )}
+
+      <View>
+        <View style={styles.pickers}>
+          {posts.length > 0 ? (
+            <Picker label={perPost ? t('Per post', 'Per post') : t('Per persoon', 'Per person')} onPress={() => setPicking('by')} />
+          ) : (
+            <View />
+          )}
+          <View style={styles.when}>
+            {scope === 'period' ? null : (
+              <Arrow label={t('Vroeger', 'Earlier')} disabled={!board?.hasOlder} onPress={() => setBack(back + 1)}>
+                <ChevronLeft color={COLORS.strong} size={19} />
+              </Arrow>
+            )}
+            <Picker label={when} onPress={() => setPicking('when')} />
+            {scope !== 'period' && back > 0 ? (
+              <Arrow label={t('Later', 'Later')} onPress={() => setBack(back - 1)}>
+                <ChevronRight color={COLORS.strong} size={19} />
+              </Arrow>
+            ) : null}
+          </View>
+        </View>
+
+        {ready ? (
+          <CardList>
+            {shown.map((row) => (
+              <View key={row.key} style={styles.rank}>
+                <Text style={styles.place}>{row.place}</Text>
+                {row.member ? <MemberAvatar member={row.member} size={40} ring={false} /> : null}
+                <View style={styles.flex}>
+                  <Text style={[styles.name, row.mine && styles.mine]} numberOfLines={1}>
+                    {row.name}
+                  </Text>
+                  {row.sub ? (
+                    <Text style={styles.sub} numberOfLines={1}>
+                      {row.sub}
+                    </Text>
+                  ) : null}
+                  {/* Wat iemand nu doet, hoort niet bij een vorige week. */}
+                  {row.member && back === 0 ? <Status member={row.member} timed /> : null}
+                </View>
+                <Text style={styles.time}>{formatSpan(row.seconds)}</Text>
+              </View>
+            ))}
+            {long ? <MoreButton key="alles" all={all} count={ranked.length} onPress={() => setAll((current) => !current)} /> : null}
+          </CardList>
+        ) : (
+          <Card>
+            <Text style={styles.body}>{resource.error ? messageFor(resource.error) : t('Ranglijst ophalen...', 'Loading leaderboard...')}</Text>
+          </Card>
+        )}
+        {ready && big && goal === 0 ? <Text style={styles.hint}>{t(`Samen ${formatSpan(total)}.`, `Together ${formatSpan(total)}.`)}</Text> : null}
+        {perPost ? (
+          <Text style={styles.hint}>{t('Gemiddeld per lid, zodat elke post evenveel kans heeft.', 'Average per member, so every post has the same chance.')}</Text>
+        ) : null}
+      </View>
+
+      {picking === 'when' ? (
+        <Sheet visible title={t('Periode', 'Period')} onClose={() => setPicking(null)}>
+          <CardList>
+            {choices.map((choice) => (
+              <Option
+                key={choice.label}
+                label={choice.label}
+                active={choice.scope === scope && choice.back === back}
+                onPress={() => turn(choice.scope, choice.back)}
+              />
+            ))}
+          </CardList>
+          <Text style={styles.hint}>{t('Met de pijltjes naast de periode blader je verder terug.', 'Use the arrows next to the period to go further back.')}</Text>
+        </Sheet>
       ) : null}
-    </Card>
+      {picking === 'by' ? (
+        <Sheet visible title={t('Ranglijst', 'Leaderboard')} onClose={() => setPicking(null)}>
+          <CardList>
+            {(['person', 'post'] as const).map((value) => (
+              <Option
+                key={value}
+                label={value === 'post' ? t('Per post', 'Per post') : t('Per persoon', 'Per person')}
+                active={by === value}
+                onPress={() => {
+                  setBy(value);
+                  setPicking(null);
+                }}
+              />
+            ))}
+          </CardList>
+        </Sheet>
+      ) : null}
+    </>
+  );
+}
+
+/** Een keuze als tekst met een pijltje, die een blad opent. */
+function Picker({ label, onPress }: { label: string; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.picker, pressed && styles.pressed]}>
+      <Text style={styles.pickerText} numberOfLines={1}>
+        {label}
+      </Text>
+      <ChevronDown color={COLORS.muted} size={18} />
+    </Pressable>
+  );
+}
+
+function Arrow({ label, disabled = false, onPress, children }: { label: string; disabled?: boolean; onPress: () => void; children: React.ReactNode }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => [styles.arrow, pressed && styles.pressed, disabled && styles.off]}
+    >
+      {children}
+    </Pressable>
+  );
+}
+
+function Option({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="radio"
+      accessibilityState={{ checked: active }}
+      onPress={onPress}
+      style={({ pressed }) => [styles.option, pressed && styles.pressed]}
+    >
+      <Text style={[styles.name, styles.flex]}>{label}</Text>
+      {active ? <Check color={COLORS.strong} size={19} /> : null}
+    </Pressable>
   );
 }
 
@@ -329,11 +427,10 @@ const styles = StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
   pressed: { opacity: 0.6 },
   stack: { flexDirection: 'row', alignItems: 'center' },
-  stacked: { marginLeft: -8 },
-  picker: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 44 },
-  pickerText: { fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.strong },
+  // Een randje in de kleur van de achtergrond houdt ze uit elkaar.
+  stackItem: { borderWidth: 2, borderColor: COLORS.paper },
+  stacked: { marginLeft: -10 },
   option: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, minHeight: 56, paddingVertical: SPACING.xs },
-  optionText: { flex: 1, fontFamily: FONTS.semibold, fontSize: 16, color: COLORS.ink },
   rank: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, minHeight: 62 },
   // Breed genoeg voor drie cijfers: de praesidiumgroep telt er gauw zestig.
   place: { ...TYPE.small, fontFamily: FONTS.bold, minWidth: 22, color: COLORS.muted, fontVariant: ['tabular-nums'] },
@@ -343,13 +440,21 @@ const styles = StyleSheet.create({
   time: { fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.strong, fontVariant: ['tabular-nums'] },
   dim: { color: COLORS.muted },
   body: { ...TYPE.body, color: COLORS.body },
-  cardHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.md, minHeight: 44 },
-  cardTitle: { ...TYPE.cardTitle, color: COLORS.ink },
-  summary: { ...TYPE.small, fontSize: 14, color: COLORS.body, marginTop: SPACING.sm, marginBottom: SPACING.xs },
-  rankText: { gap: 6 },
-  bar: { height: 4, borderRadius: RADIUS.pill, backgroundColor: COLORS.paper2, overflow: 'hidden' },
-  barFill: { height: '100%', borderRadius: RADIUS.pill, backgroundColor: COLORS.strong },
-  barMine: { backgroundColor: COLORS.yellowDeep },
+  status: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  statusText: { flexShrink: 1 },
+  live: { color: COLORS.okInk },
+  present: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, minHeight: 48 },
+  presentText: { flex: 1, fontFamily: FONTS.semibold, fontSize: 17, color: COLORS.strong },
+  together: { gap: SPACING.sm },
+  togetherLine: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: SPACING.md },
+  total: { fontFamily: FONTS.bold, fontSize: 32, letterSpacing: -1.1, color: COLORS.strong, fontVariant: ['tabular-nums'] },
+  togetherText: { ...TYPE.body, color: COLORS.body },
+  pickers: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.sm, minHeight: 44, marginBottom: 4 },
+  when: { flexDirection: 'row', alignItems: 'center', flexShrink: 1 },
+  picker: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 44, flexShrink: 1 },
+  pickerText: { flexShrink: 1, fontFamily: FONTS.semibold, fontSize: 16, color: COLORS.strong },
+  arrow: { width: 36, height: 44, alignItems: 'center', justifyContent: 'center' },
+  off: { opacity: 0.25 },
   more: { minHeight: 52, alignItems: 'center', justifyContent: 'center' },
   moreText: { fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.strong },
   hint: { ...TYPE.small, color: COLORS.muted, marginTop: SPACING.sm, paddingHorizontal: SPACING.xs },

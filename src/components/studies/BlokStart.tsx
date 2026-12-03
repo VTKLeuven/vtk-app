@@ -13,7 +13,7 @@ import {
 } from 'react-native';
 
 import { STUDY_BUILDINGS, STUDY_POMODOROS, type AppPlanning, type AppStudyMode, type AppStudyOverview, type AppStudyTask } from '../../api/contract';
-import { buildingName, minutesOf } from '../../blokken/buildings';
+import { buildingName, landmarkLine, minutesOf } from '../../blokken/buildings';
 import { CAN_LOCK, allowedCount, focusChoice, missingPermissions, setFocusChoice } from '../../focus';
 import { formatSpan } from '../../format';
 import { t } from '../../i18n';
@@ -22,7 +22,8 @@ import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../../theme/tokens';
 import { usePagerLock } from '../TabPager';
 import { Sheet, SHEET_SIDE } from '../planning/PlanningSheets';
 import { Button, CardList } from '../ui';
-import { BuildingImage, Choices, Segments } from './blokArt';
+import { BuildingImage, Choices, LandmarkImage, Segments } from './blokArt';
+import { LANDMARK_TITLE, LandmarkPicker, canChooseLandmark, currentLandmark } from './BlokGroot';
 import { CANNOT_LOCK, LockLine, lockRequired } from './BlokSlot';
 import { SubjectPicker, SubjectsEditor } from './BlokVak';
 import { FocusContent, FOCUS_TITLE } from './FocusSheet';
@@ -56,7 +57,7 @@ function savedBuilding(): string {
 const indexOf = (key: string) => Math.max(0, STUDY_BUILDINGS.findIndex((entry) => entry.key === key));
 
 /** Welk blad open staat. Er is er altijd maar één: een blad boven een blad loopt op iOS vast. */
-type Open = 'settings' | 'focus' | 'start' | 'subject' | 'subjects' | 'buildings';
+type Open = 'settings' | 'focus' | 'start' | 'subject' | 'subjects' | 'buildings' | 'landmark';
 
 /**
  * Kiezen wat je bouwt. **Eén gebouw, je vak en de knop** (voorstel A, december
@@ -75,6 +76,7 @@ export function BlokStart({
   onCloseSettings,
   onStart,
   onSaveSubjects,
+  onOverview,
 }: {
   overview: AppStudyOverview;
   planning: AppPlanning | null;
@@ -83,6 +85,8 @@ export function BlokStart({
   onCloseSettings: () => void;
   onStart: (input: StartInput, withLock: boolean) => void;
   onSaveSubjects: (subjects: string[]) => Promise<void>;
+  /** Je koos een ander groot bouwwerk. */
+  onOverview: (next: AppStudyOverview) => void;
 }) {
   const { height } = useWindowDimensions();
   const [mode, setMode] = useState<AppStudyMode>(savedMode);
@@ -94,6 +98,7 @@ export function BlokStart({
   const [sheet, setSheet] = useState<Open | null>(null);
   const open: Open | null = sheet ?? (settingsOpen ? 'settings' : null);
   const required = lockRequired(overview);
+  const landmark = currentLandmark(overview);
 
   // Op een klein toestel een kleiner gebouw, zodat de knop in beeld blijft.
   const image = height < 740 ? 140 : height < 900 ? 172 : 200;
@@ -137,6 +142,7 @@ export function BlokStart({
     subject: t('Waaraan werk je?', 'What are you working on?'),
     subjects: t('Vakken beheren', 'Manage courses'),
     buildings: t('Wat bouw je?', 'What will you build?'),
+    landmark: LANDMARK_TITLE,
   };
 
   return (
@@ -306,14 +312,36 @@ export function BlokStart({
                 setSheet('subject');
               }}
             />
+          ) : open === 'landmark' ? (
+            <LandmarkPicker overview={overview} onChange={onOverview} onDone={close} />
           ) : (
-            <BuildingGrid
-              value={building}
-              onPick={(key) => {
-                pickBuilding(key);
-                close();
-              }}
-            />
+            <>
+              {landmark || canChooseLandmark(overview) ? (
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => setSheet('landmark')}
+                  style={({ pressed }) => [styles.landmark, pressed && styles.pressed]}
+                >
+                  {landmark ? <LandmarkImage landmark={landmark} width={56} /> : null}
+                  <View style={styles.flex}>
+                    <Text style={styles.rowTitle}>{landmark ? buildingName(landmark.key) : LANDMARK_TITLE}</Text>
+                    <Text style={styles.rowSub}>
+                      {landmark
+                        ? t(`${landmarkLine(landmark)}, groeit met elke sessie`, `${landmarkLine(landmark)}, grows with every session`)
+                        : t('Kies er een om naartoe te studeren', 'Choose one to study towards')}
+                    </Text>
+                  </View>
+                  <ChevronRight color={COLORS.muted} size={18} />
+                </Pressable>
+              ) : null}
+              <BuildingGrid
+                value={building}
+                onPick={(key) => {
+                  pickBuilding(key);
+                  close();
+                }}
+              />
+            </>
           )}
         </Sheet>
       ) : null}
@@ -465,6 +493,16 @@ const styles = StyleSheet.create({
   },
   pillText: { flexShrink: 1, fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.strong },
   pillCount: { ...TYPE.small, color: COLORS.body },
+  landmark: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.md,
+    minHeight: 64,
+    paddingHorizontal: 14,
+    paddingVertical: SPACING.sm,
+    borderRadius: 18,
+    backgroundColor: COLORS.wash,
+  },
   start: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -123,7 +123,7 @@ export function YellowHead<T extends string>({
                 <Text
                   accessibilityRole="header"
                   numberOfLines={3}
-                  style={[styles.title, styles.titleInline, title.length > 30 && styles.titleInlineLong, styles.titleShrink]}
+                  style={[styles.title, styles.titleInline, title.length > (onTitlePress ? 12 : 30) && styles.titleInlineLong, styles.titleShrink]}
                 >
                   {title}
                 </Text>

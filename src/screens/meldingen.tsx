@@ -3,7 +3,7 @@ import { Bell } from 'lucide-react-native';
 import { useState } from 'react';
 import { Alert, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 
-import type { AppNotificationTopic } from '../api/contract';
+import type { AppNotificationSettings, AppNotificationTopic } from '../api/contract';
 import {
   fetchNotificationSettings,
   setCategoryFollow,
@@ -76,11 +76,18 @@ const TOPICS: Record<AppNotificationTopic, { label: string; hint: string }> = {
     label: t('Zou jij niet moeten studeren?', "Shouldn't you be studying?"),
     hint: t('Van een groepsgenoot, hoogstens drie keer per dag en niet na 21 uur.', 'From someone in your group, at most three times a day and not after 9 pm.'),
   },
+  'study.praesidium': {
+    label: t('Ook uit de praesidiumgroep', 'Also from the praesidium group'),
+    hint: t('Staat uit tot je het aanzet. Dan gelden de drie hierboven ook voor die groep.', 'Off until you turn it on. Then the three above also apply to that group.'),
+  },
   'spel.duel': {
     label: t('Uitdagingen van vrienden', 'Challenges from friends'),
     hint: t('Als een vriend je uitdaagt in een spelletje, of jouw uitdaging speelde.', 'When a friend challenges you to a game, or played yours.'),
   },
 };
+
+/** Van een groepsgenoot in Samen blokken: die staan in een eigen lijst. */
+const isStudy = (topic: AppNotificationTopic) => topic.startsWith('study.');
 
 export default function MeldingenScreen() {
   const router = useTabRouter();
@@ -170,6 +177,30 @@ export default function MeldingenScreen() {
     }
   };
 
+  const topicList = (entries: AppNotificationSettings['topics']) => (
+    <View style={styles.list}>
+      {entries.map((entry) => {
+        const copy = TOPICS[entry.topic];
+        if (!copy) return null;
+        return (
+          <View key={entry.topic} style={styles.switchRow}>
+            <View style={styles.switchText}>
+              <Text style={styles.rowLabel}>{copy.label}</Text>
+              <Text style={styles.hint}>{copy.hint}</Text>
+            </View>
+            <Switch
+              accessibilityLabel={copy.label}
+              value={enabledFor(entry.topic)}
+              onValueChange={(next) => toggleTopic(entry.topic, next)}
+              trackColor={{ true: COLORS.yellow, false: COLORS.line2 }}
+              thumbColor={COLORS.plate}
+            />
+          </View>
+        );
+      })}
+    </View>
+  );
+
   return (
     <>
       <HeadScroll head={<PageHead title={t('Meldingen', 'Notifications')} subtitle={t('Waarvoor je telefoon afgaat', 'What your phone notifies you about')} />} contentContainerStyle={styles.content} style={styles.root}>
@@ -192,26 +223,17 @@ export default function MeldingenScreen() {
         </Card>
 
         <Text style={styles.sectionTitle}>{t('Soorten bericht', 'Kinds of notification')}</Text>
-        <View style={styles.list}>
-          {settings.topics.map((entry) => {
-            const copy = TOPICS[entry.topic];
-            if (!copy) return null;
-            return (
-              <View key={entry.topic} style={styles.switchRow}>
-                <View style={styles.switchText}>
-                  <Text style={styles.rowLabel}>{copy.label}</Text>
-                  <Text style={styles.hint}>{copy.hint}</Text>
-                </View>
-                <Switch
-                  value={enabledFor(entry.topic)}
-                  onValueChange={(next) => toggleTopic(entry.topic, next)}
-                  trackColor={{ true: COLORS.yellow, false: COLORS.line2 }}
-                  thumbColor={COLORS.plate}
-                />
-              </View>
-            );
-          })}
-        </View>
+        {topicList(settings.topics.filter((entry) => !isStudy(entry.topic)))}
+
+        {settings.topics.some((entry) => isStudy(entry.topic)) ? (
+          <>
+            <Text style={styles.sectionTitle}>{t('Samen blokken', 'Studying together')}</Text>
+            <Text style={styles.hint}>
+              {t('Berichten van mensen uit je blokgroepen.', 'Messages from people in your study groups.')}
+            </Text>
+            {topicList(settings.topics.filter((entry) => isStudy(entry.topic)))}
+          </>
+        ) : null}
 
         <Text style={styles.sectionTitle}>{t('Bibliotheek', 'Library')}</Text>
         <LibraryReminders />

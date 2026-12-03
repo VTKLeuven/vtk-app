@@ -1,21 +1,27 @@
 import { useFocusEffect } from 'expo-router';
-import { ChevronLeft, ChevronRight } from 'lucide-react-native';
+import { ChevronRight } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
-import { Pressable, RefreshControl, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Alert, Pressable, RefreshControl, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
-import type { AppStudyCity, AppStudyCityPeriod, AppStudyOverview } from '../api/contract';
-import { fetchStudyCity, fetchStudyCollection, fetchStudyOverview } from '../api/endpoints';
+import { STUDY_VISITORS, type AppStudyCity, type AppStudyCityPeriod, type AppStudyOverview, type AppStudyVisitorFind, type AppStudyVisitorKey } from '../api/contract';
+import { fetchStudyCity, fetchStudyCollection, fetchStudyOverview, findStudyVisitor } from '../api/endpoints';
+import { ApiError } from '../api/client';
 import { messageFor, useResource } from '../api/useResource';
 import { buildingName } from '../blokken/buildings';
 import { isNight } from '../blokken/daylight';
 import { HeadScroll } from '../components/HeadScroll';
-import { YellowHead, YellowRoundButton } from '../components/YellowHead';
+import { YellowHead } from '../components/YellowHead';
+import { VisitorSheet } from '../components/studies/BlokBezoeker';
 import { BlokDoelen } from '../components/studies/BlokDoelen';
+import { Island } from '../components/studies/BlokEiland';
+import { LandmarkCard } from '../components/studies/BlokGroot';
+import { PERIODS, PeriodStepper, rangeText } from '../components/studies/BlokPeriode';
 import { ShowcaseTiles } from '../components/studies/BlokTegels';
-import { buildProgress, BuildingImage, Coins, Island, plotsOf, ProgressBar, Segments } from '../components/studies/blokArt';
+import { buildProgress, BuildingImage, Coins, plotsOf, ProgressBar, Segments } from '../components/studies/blokArt';
 import { Card, CardList, ErrorState, Loading, SectionHeading, StaleNotice } from '../components/ui';
 import { formatSpan } from '../format';
 import { IS_EN, t } from '../i18n';
+import { useTabRouter } from '../navigation';
 import { COLORS, FONTS, SPACING, TYPE } from '../theme/tokens';
 
 /** Meer percelen worden te klein om nog iets te zien; dan staan de nieuwste er. */
@@ -25,20 +31,8 @@ const MAX_SUBJECTS = 5;
 const FEW_BUILDS = 4;
 const MAX_BUILDS = 20;
 
-const PERIODS: { value: AppStudyCityPeriod; label: string }[] = [
-  { value: 'dag', label: t('Dag', 'Day') },
-  { value: 'week', label: t('Week', 'Week') },
-  { value: 'maand', label: t('Maand', 'Month') },
-  { value: 'jaar', label: t('Jaar', 'Year') },
-];
-
 const DAYS = IS_EN ? ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] : ['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo'];
 
-const formatter = (options: Intl.DateTimeFormatOptions) =>
-  new Intl.DateTimeFormat(IS_EN ? 'en-GB' : 'nl-BE', { timeZone: 'UTC', ...options });
-const LONG_DAY = formatter({ weekday: 'long', day: 'numeric', month: 'long' });
-const SHORT_DAY = formatter({ day: 'numeric', month: 'short' });
-const MONTH = formatter({ month: 'long', year: 'numeric' });
 const WHEN = new Intl.DateTimeFormat(IS_EN ? 'en-GB' : 'nl-BE', {
   timeZone: 'Europe/Brussels',
   weekday: 'short',
@@ -48,26 +42,19 @@ const WHEN = new Intl.DateTimeFormat(IS_EN ? 'en-GB' : 'nl-BE', {
   minute: '2-digit',
 });
 
-function rangeText(city: AppStudyCity): string {
-  const from = new Date(`${city.from}T12:00:00Z`);
-  const to = new Date(`${city.to}T12:00:00Z`);
-  if (city.period === 'dag') return LONG_DAY.format(from);
-  if (city.period === 'week') return `${SHORT_DAY.format(from)} ${t('tot', 'to')} ${SHORT_DAY.format(to)}`;
-  if (city.period === 'maand') return MONTH.format(from);
-  return t(`Academiejaar ${city.from.slice(0, 4)}-${city.to.slice(2, 4)}`, `Academic year ${city.from.slice(0, 4)}-${city.to.slice(2, 4)}`);
-}
-
 /**
  * Mijn Leuven: alles over jou (december 2026). Je eiland per dag, week, maand of
  * academiejaar, je verzameling en de winkel, je laatste zeven dagen met je reeks en je
  * doelen, je tijd per vak, en wat je bouwde. Na zonsondergang is het eiland donker.
  */
 export default function LeuvenScreen() {
+  const router = useTabRouter();
   const { width } = useWindowDimensions();
   const [period, setPeriod] = useState<AppStudyCityPeriod>('week');
   const [back, setBack] = useState(0);
   const [goals, setGoals] = useState(false);
   const [allBuilds, setAllBuilds] = useState(false);
+  const [find, setFind] = useState<AppStudyVisitorFind | null>(null);
   const collection = useResource('studeren-verzameling', fetchStudyCollection);
   const resource = useResource('studeren-stad', () => fetchStudyCity(period, back), `${period}:${back}`);
   const you = useResource<AppStudyOverview>('studeren', fetchStudyOverview, 'detail');
@@ -84,6 +71,24 @@ export default function LeuvenScreen() {
       void reload().then(() => setChanged(null));
     }, [reload]),
   );
+
+  const meet = (key: AppStudyVisitorKey) => {
+    findStudyVisitor(key)
+      .then((result) => {
+        setFind(result);
+        void collection.reload();
+        void reload().then(() => setChanged(null));
+      })
+      .catch((error: unknown) => {
+        // Na middernacht lopen er anderen rond.
+        const gone = error instanceof ApiError && error.status === 409;
+        if (gone) void resource.reload();
+        Alert.alert(
+          gone ? t('Net weg', 'Just left') : t('Dat lukte niet', 'That did not work'),
+          gone ? t('Die liep hier gisteren.', 'They were here yesterday.') : messageFor(error instanceof Error ? error : null),
+        );
+      });
+  };
 
   return (
     <HeadScroll
@@ -121,30 +126,27 @@ export default function LeuvenScreen() {
       ) : (
         <>
           {resource.stale ? <StaleNotice onRetry={() => void resource.refresh()} /> : null}
-          <View style={styles.when}>
-            <YellowRoundButton label={t('Vroeger', 'Earlier')} disabled={!city.hasOlder} onPress={() => setBack(back + 1)}>
-              <ChevronLeft color={COLORS.strong} size={18} />
-            </YellowRoundButton>
-            <View style={styles.whenText}>
-              <Text style={styles.total}>{formatSpan(city.seconds)}</Text>
-              <Text style={styles.range}>
-                {rangeText(city)}, {city.builds.length} {city.builds.length === 1 ? t('gebouw', 'building') : t('gebouwen', 'buildings')}
-              </Text>
-            </View>
-            <YellowRoundButton label={t('Later', 'Later')} disabled={back === 0} onPress={() => setBack(back - 1)}>
-              <ChevronRight color={COLORS.strong} size={18} />
-            </YellowRoundButton>
-          </View>
+          <PeriodStepper
+            title={formatSpan(city.seconds)}
+            line={`${rangeText(city)}, ${city.builds.length} ${city.builds.length === 1 ? t('gebouw', 'building') : t('gebouwen', 'buildings')}`}
+            hasOlder={city.hasOlder}
+            back={back}
+            onBack={setBack}
+          />
           <View style={[styles.island, night && styles.islandNight]}>
             <Island
               plots={plotsOf(city.builds.slice(-MAX_PLOTS))}
+              landmarks={city.landmarks}
               look={{ theme: overview?.theme ?? 'gewoon', night }}
               size={period === 'dag' ? 4 : 6}
               width={Math.min(width - SPACING.lg * 2 - SPACING.md * 2, 520)}
+              alive
+              visitors={(city.visitors ?? []).map((visitor) => visitor.key).filter((key) => STUDY_VISITORS.includes(key))}
+              onVisitor={meet}
               label={t(`Je eiland met ${city.builds.length} gebouwen`, `Your island with ${city.builds.length} buildings`)}
             />
           </View>
-          {city.builds.length === 0 ? (
+          {city.builds.length === 0 && !city.landmarks?.length ? (
             <Text style={styles.hint}>{t('Hier staat nog niets. Werk in Blokken een gebouw af.', 'Nothing here yet. Finish a building under Studying.')}</Text>
           ) : city.builds.length > MAX_PLOTS ? (
             <Text style={styles.hint}>{t(`Je laatste ${MAX_PLOTS} gebouwen staan erop.`, `Your last ${MAX_PLOTS} buildings are shown.`)}</Text>
@@ -152,8 +154,19 @@ export default function LeuvenScreen() {
         </>
       )}
 
+      {overview ? (
+        <LandmarkCard
+          overview={overview}
+          look={{ theme: overview.theme ?? 'gewoon', night }}
+          onChange={(next) => {
+            setChanged(next);
+            // Een lopende sessie telt nu voor een ander bouwwerk.
+            void resource.reload();
+          }}
+        />
+      ) : null}
       {overview ? <ShowcaseTiles overview={overview} collection={collection.data} large /> : null}
-      {overview ? <YourWeek overview={overview} onGoals={() => setGoals(true)} /> : null}
+      {overview ? <YourWeek overview={overview} onGoals={() => setGoals(true)} onStats={() => router.push('/blok-statistieken')} /> : null}
       {city ? <Subjects city={city} /> : null}
       {city && city.builds.length > 0 ? (
         <>
@@ -162,13 +175,14 @@ export default function LeuvenScreen() {
         </>
       ) : null}
 
+      {find ? <VisitorSheet find={find} onClose={() => setFind(null)} /> : null}
       {goals && overview ? <BlokDoelen overview={overview} onChange={setChanged} onClose={() => setGoals(false)} /> : null}
     </HeadScroll>
   );
 }
 
 /** Je laatste zeven dagen, met je reeks en hoe ver je doelen staan. */
-function YourWeek({ overview, onGoals }: { overview: AppStudyOverview; onGoals: () => void }) {
+function YourWeek({ overview, onGoals, onStats }: { overview: AppStudyOverview; onGoals: () => void; onStats: () => void }) {
   const best = Math.max(1, ...overview.week.map((day) => day.seconds));
   const today = overview.week.length - 1;
   return (
@@ -209,6 +223,10 @@ function YourWeek({ overview, onGoals }: { overview: AppStudyOverview; onGoals: 
       </View>
       <Pressable accessibilityRole="button" onPress={onGoals} style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
         <Text style={styles.rowTitle}>{t('Doelen en vrije dagen', 'Goals and days off')}</Text>
+        <ChevronRight color={COLORS.muted} size={18} />
+      </Pressable>
+      <Pressable accessibilityRole="button" onPress={onStats} style={({ pressed }) => [styles.row, styles.rowLine, pressed && styles.pressed]}>
+        <Text style={styles.rowTitle}>{t('Alle statistieken', 'All statistics')}</Text>
         <ChevronRight color={COLORS.muted} size={18} />
       </Pressable>
     </Card>
@@ -312,10 +330,6 @@ const SUBJECT_COLORS = [COLORS.strong, COLORS.yellowDeep, COLORS.okInk, COLORS.l
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: COLORS.paper },
   content: { padding: SPACING.lg, gap: SPACING.lg },
-  when: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
-  whenText: { flex: 1, alignItems: 'center' },
-  total: { fontFamily: FONTS.bold, fontSize: 34, letterSpacing: -1.2, color: COLORS.strong, fontVariant: ['tabular-nums'] },
-  range: { ...TYPE.small, fontSize: 14, color: COLORS.body, textAlign: 'center' },
   cardTitle: { ...TYPE.cardTitle, color: COLORS.ink },
   subjectsTitle: { marginBottom: SPACING.sm },
   stats: { flexDirection: 'row', gap: SPACING.sm, marginTop: SPACING.sm },
@@ -335,6 +349,7 @@ const styles = StyleSheet.create({
   more: { minHeight: 52, alignItems: 'center', justifyContent: 'center' },
   moreText: { fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.strong },
   row: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, minHeight: 58 },
+  rowLine: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: COLORS.line },
   rowTitle: { flex: 1, fontFamily: FONTS.semibold, fontSize: 16, color: COLORS.ink },
   pressed: { opacity: 0.6 },
   island: { alignItems: 'center', padding: SPACING.md, borderRadius: 26, backgroundColor: COLORS.paper2 },

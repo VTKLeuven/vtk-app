@@ -3,14 +3,14 @@ import { Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { AppStudyStopResult, AppStudyTask } from '../../api/contract';
-import { ACHIEVEMENT_TEXT, buildingFact, buildingName, minutesOf } from '../../blokken/buildings';
+import { ACHIEVEMENT_TEXT, buildingFact, buildingName, landmarkLine, landmarkProgress, minutesOf } from '../../blokken/buildings';
 import { isNight } from '../../blokken/daylight';
 import { formatSpan } from '../../format';
 import { t } from '../../i18n';
 import { IS_DARK } from '../../theme/mode';
 import { COLORS, FONTS, SPACING, TYPE } from '../../theme/tokens';
 import { Button, Card } from '../ui';
-import { BuildingImage, Coins } from './blokArt';
+import { BuildingImage, Coins, LandmarkImage, ProgressBar } from './blokArt';
 import { TaskList } from './BlokTaken';
 
 /**
@@ -37,6 +37,7 @@ export function BlokKlaar({
 
   const name = buildingName(build.building);
   const reward = result.reward;
+  const landmark = result.landmark;
   const rows: [string, number][] = reward
     ? [
         [t(`${formatSpan(build.seconds)} gebouwd met je apps op slot`, `${formatSpan(build.seconds)} built with your apps locked`), reward.time],
@@ -104,6 +105,25 @@ export function BlokKlaar({
           </Text>
         ) : null}
 
+        {landmark && landmark.added > 0 ? (
+          <Card style={landmark.completed ? styles.landmarkDone : styles.achievement}>
+            <LandmarkImage landmark={landmark} look={{ theme, night: false }} width={landmark.completed ? 260 : 84} />
+            <View style={landmark.completed ? styles.landmarkText : styles.flex}>
+              <Text style={styles.cardTitle}>
+                {landmark.completed ? t(`${buildingName(landmark.key)} is af`, `${buildingName(landmark.key)} is finished`) : buildingName(landmark.key)}
+              </Text>
+              {landmark.completed ? (
+                <Text style={styles.small}>{buildingFact(landmark.key)}</Text>
+              ) : (
+                <>
+                  <Text style={styles.small}>{`+${formatSpan(landmark.added)}, ${landmarkLine(landmark)}`}</Text>
+                  <ProgressBar share={landmarkProgress(landmark)} />
+                </>
+              )}
+            </View>
+          </Card>
+        ) : null}
+
         {(result.achievements ?? []).map((key) =>
           ACHIEVEMENT_TEXT[key] ? (
             <Card key={key} style={styles.achievement}>
@@ -166,6 +186,8 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, minHeight: 32 },
   rowText: { ...TYPE.body, flex: 1, color: COLORS.body },
   achievement: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
+  landmarkDone: { alignItems: 'center', gap: SPACING.md },
+  landmarkText: { alignItems: 'center', gap: 4 },
   flex: { flex: 1 },
   small: { ...TYPE.small, color: COLORS.muted },
   cardTitle: { ...TYPE.cardTitle, color: COLORS.ink },

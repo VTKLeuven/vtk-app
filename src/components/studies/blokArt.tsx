@@ -1,10 +1,10 @@
 import { Image } from 'expo-image';
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
-import type { AppStudyBuild, AppStudyMemberState } from '../../api/contract';
+import type { AppStudyBuild, AppStudyLandmark, AppStudyMemberState } from '../../api/contract';
 import { AVATARS, COIN } from '../../blokken/avatars';
-import { minutesOf } from '../../blokken/buildings';
-import { buildingSprite, craneSprite, emptySprite, type Look } from '../../blokken/sprites';
+import { landmarkProgress, minutesOf } from '../../blokken/buildings';
+import { buildingSprite, craneSprite, landmarkSprite, type Look, type Sprite } from '../../blokken/sprites';
 import { t } from '../../i18n';
 import { initials } from '../../planning/friends';
 import { COLORS, FONTS, RADIUS, TYPE } from '../../theme/tokens';
@@ -32,8 +32,30 @@ export function BuildingImage({
   crane?: boolean;
   label?: string;
 }) {
-  const sprite = buildingSprite(building, progress, look);
-  const under = crane ? craneSprite(look) : null;
+  return <Picture sprite={buildingSprite(building, progress, look)} under={crane ? craneSprite(look) : null} progress={progress} width={width} label={label} />;
+}
+
+/** Een groot bouwwerk, met zijn kraan zolang het niet af is en `crane` aan staat. */
+export function LandmarkImage({
+  landmark,
+  look = DAY_LOOK,
+  width,
+  crane = false,
+  label,
+}: {
+  landmark: AppStudyLandmark;
+  look?: Look;
+  width: number;
+  crane?: boolean;
+  label?: string;
+}) {
+  const progress = landmarkProgress(landmark);
+  const sprite = landmarkSprite(landmark.key, progress, look);
+  if (!sprite) return null;
+  return <Picture sprite={sprite} under={crane && progress < 1 ? craneSprite(look, true) : null} progress={progress} width={width} label={label} />;
+}
+
+function Picture({ sprite, under, progress, width, label }: { sprite: Sprite; under: Sprite | null; progress: number; width: number; label?: string }) {
   const scale = width / sprite.w;
   const height = Math.max(sprite.h, under?.h ?? 0) * scale;
   return (
@@ -55,69 +77,6 @@ export function buildProgress(build: AppStudyBuild): number {
 
 export function plotsOf(builds: AppStudyBuild[]): Plot[] {
   return builds.map((build) => ({ key: build.id, building: build.building, progress: buildProgress(build) }));
-}
-
-/** Een perceel is 60 bij 36 blokjes, en één blokje is hier één stap opzij. */
-const PLOT_X = 60;
-const PLOT_Y = 36;
-/** Van de achterste hoek van een perceel tot de onderkant van zijn beeld. */
-const PLOT_DROP = (PLOT_X + PLOT_Y) / 2 + 2;
-/** Zoveel ruimte boven de achterste rij, voor de hoogste toren. */
-const HEADROOM = 72;
-
-/**
- * Het eiland: elk gebouw op zijn perceel, het oudste achteraan. De vorm is de
- * kleinste ruit waar alles op past; wat overblijft, is gras.
- */
-export function Island({
-  plots,
-  look,
-  width,
-  label,
-  size = 0,
-}: {
-  plots: Plot[];
-  look: Look;
-  width: number;
-  label: string;
-  /** Minstens zoveel percelen, ook als er minder gebouwen zijn. */
-  size?: number;
-}) {
-  let columns = 2;
-  let rows = 2;
-  // Telkens de kant verlengen die het eiland het minst breder maakt.
-  while (columns * rows < Math.max(size, plots.length)) {
-    if (columns * PLOT_X <= rows * PLOT_Y) columns += 1;
-    else rows += 1;
-  }
-  const span = columns * PLOT_X + rows * PLOT_Y;
-  const scale = width / (span + 2);
-  const height = (HEADROOM + span / 2 + 4) * scale;
-  const empty = emptySprite(look);
-
-  const cells = Array.from({ length: columns * rows }, (_, index) => ({
-    column: index % columns,
-    row: Math.floor(index / columns),
-  })).sort((a, b) => a.column + a.row - (b.column + b.row) || a.column - b.column);
-
-  return (
-    <View style={{ width, height }} accessible accessibilityRole="image" accessibilityLabel={label}>
-      {cells.map(({ column, row }, index) => {
-        const plot = plots[index];
-        const sprite = plot ? buildingSprite(plot.building, plot.progress, look) : empty;
-        const left = (column * PLOT_X + (rows - 1 - row) * PLOT_Y) * scale;
-        const bottom = HEADROOM + (column * PLOT_X + row * PLOT_Y) / 2 + PLOT_DROP;
-        return (
-          <Image
-            key={plot?.key ?? `leeg-${index}`}
-            source={{ uri: sprite.uri }}
-            contentFit="fill"
-            style={{ position: 'absolute', left, top: (bottom - sprite.h) * scale, width: sprite.w * scale, height: sprite.h * scale }}
-          />
-        );
-      })}
-    </View>
-  );
 }
 
 /** Een bedrag in muntjes. Geen bonnetjes: het beeld is een baksteen. */
@@ -149,9 +108,9 @@ export function AvatarImage({ avatar, size }: { avatar: string; size: number }) 
   );
 }
 
-/** De gekozen avatar van een lid, anders zijn profielfoto, anders zijn initialen. */
-export function MemberAvatar({ member, size = 36 }: { member: AppStudyMemberState; size?: number }) {
-  const live = member.studying ? styles.live : null;
+/** De gekozen avatar van een lid, anders zijn profielfoto, anders zijn initialen. `ring`: een gele rand wie bezig is. */
+export function MemberAvatar({ member, size = 36, ring = true }: { member: AppStudyMemberState; size?: number; ring?: boolean }) {
+  const live = ring && member.studying ? styles.live : null;
   if (member.avatar && AVATARS[member.avatar]) {
     return (
       <View style={[{ borderRadius: size * 0.34 }, live]}>
@@ -159,7 +118,7 @@ export function MemberAvatar({ member, size = 36 }: { member: AppStudyMemberStat
       </View>
     );
   }
-  const round = { width: size, height: size, borderRadius: size / 2 };
+  const round = { width: size, height: size, borderRadius: size * 0.28 };
   if (member.avatarUrl) {
     return <Image cachePolicy="memory-disk" source={{ uri: member.avatarUrl }} style={[styles.avatar, round, live]} contentFit="cover" />;
   }
@@ -237,10 +196,10 @@ export function Choices<T>({
   );
 }
 
-export function ProgressBar({ share }: { share: number }) {
+export function ProgressBar({ share, color = COLORS.yellowDeep }: { share: number; color?: string }) {
   return (
     <View style={styles.track}>
-      <View style={[styles.fill, { width: `${Math.round(Math.max(0, Math.min(1, share)) * 100)}%` }]} />
+      <View style={[styles.fill, { backgroundColor: color, width: `${Math.round(Math.max(0, Math.min(1, share)) * 100)}%` }]} />
     </View>
   );
 }
@@ -271,5 +230,5 @@ const styles = StyleSheet.create({
   choiceText: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.strong },
   choiceTextOn: { color: COLORS.onSelectedAccent },
   track: { height: 8, borderRadius: RADIUS.pill, backgroundColor: COLORS.paper2, overflow: 'hidden' },
-  fill: { height: '100%', borderRadius: RADIUS.pill, backgroundColor: COLORS.yellowDeep },
+  fill: { height: '100%', borderRadius: RADIUS.pill },
 });

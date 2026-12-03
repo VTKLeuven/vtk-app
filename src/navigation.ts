@@ -80,6 +80,7 @@ export const TAB_ROUTES = {
     'studiegroep-instellingen/[id]',
     // Samen blokken: je eiland, je gebouwen en prestaties, en de winkel.
     'leuven',
+    'blok-statistieken',
     'verzameling',
     'blok-winkel',
     'lokalen',

@@ -1,20 +1,22 @@
 import { useState } from 'react';
 import { RefreshControl, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
-import { STUDY_BUILDINGS, type AppStudyCollection } from '../api/contract';
+import { STUDY_BUILDINGS, STUDY_VISITORS_PER_DAY, type AppStudyCollection } from '../api/contract';
 import { fetchStudyCollection } from '../api/endpoints';
 import { messageFor, useResource } from '../api/useResource';
-import { ACHIEVEMENT_TEXT, buildingFact, buildingName, minutesOf } from '../blokken/buildings';
+import { ACHIEVEMENT_TEXT, buildingFact, buildingName, landmarkLine, minutesOf } from '../blokken/buildings';
+import { VISITORS } from '../blokken/visitors';
 import { HeadScroll } from '../components/HeadScroll';
 import { CARD_SHADOW } from '../components/HomeSection';
 import { YellowHead } from '../components/YellowHead';
-import { BuildingImage, ProgressBar, Segments } from '../components/studies/blokArt';
-import { Card, ErrorState, Loading, StaleNotice } from '../components/ui';
+import { VisitorImage } from '../components/studies/BlokBezoeker';
+import { BuildingImage, LandmarkImage, ProgressBar, Segments } from '../components/studies/blokArt';
+import { Card, ErrorState, Loading, SectionHeading, StaleNotice } from '../components/ui';
 import { formatShortDate, formatSpan } from '../format';
 import { LANG, t } from '../i18n';
 import { COLORS, FONTS, SPACING, TYPE } from '../theme/tokens';
 
-type Tab = 'gebouwen' | 'prestaties';
+type Tab = 'gebouwen' | 'figuren' | 'prestaties';
 
 /**
  * De verzameling: elk gebouw dat er is, met een weetje bij wat je afwerkte, en je
@@ -38,6 +40,7 @@ export default function VerzamelingScreen() {
         value={tab}
         options={[
           { value: 'gebouwen', label: t('Gebouwen', 'Buildings') },
+          ...(data?.visitors ? [{ value: 'figuren' as const, label: t('Figuren', 'Characters') }] : []),
           { value: 'prestaties', label: t('Prestaties', 'Achievements') },
         ]}
         onChange={setTab}
@@ -51,6 +54,8 @@ export default function VerzamelingScreen() {
         )
       ) : tab === 'gebouwen' ? (
         <Buildings data={data} />
+      ) : tab === 'figuren' ? (
+        <Characters data={data} />
       ) : (
         <Achievements data={data} />
       )}
@@ -68,6 +73,24 @@ function Buildings({ data }: { data: AppStudyCollection }) {
       <Text style={styles.lead}>
         {t(`${done} van de ${STUDY_BUILDINGS.length} gebouwen`, `${done} of ${STUDY_BUILDINGS.length} buildings`)}
       </Text>
+      {data.landmarks?.length ? (
+        <>
+          <SectionHeading>{t('Grote bouwwerken', 'Landmarks')}</SectionHeading>
+          <View style={styles.grid}>
+            {data.landmarks.map((landmark) => (
+              <View key={landmark.key} style={styles.tile}>
+                <View style={!landmark.completed && styles.missing}>
+                  <LandmarkImage landmark={{ ...landmark, completed: true }} width={image} />
+                </View>
+                <Text style={styles.name}>{buildingName(landmark.key)}</Text>
+                <Text style={styles.small}>{landmarkLine(landmark)}</Text>
+                {landmark.completed ? <Text style={styles.fact}>{buildingFact(landmark.key)}</Text> : null}
+              </View>
+            ))}
+          </View>
+          <SectionHeading>{t('Gebouwen', 'Buildings')}</SectionHeading>
+        </>
+      ) : null}
       <View style={styles.grid}>
         {STUDY_BUILDINGS.map(({ key }) => {
           const count = counts.get(key)?.count ?? 0;
@@ -86,6 +109,37 @@ function Buildings({ data }: { data: AppStudyCollection }) {
             </View>
           );
         })}
+      </View>
+    </>
+  );
+}
+
+/** Wie je op je eiland aantikte. Van de rest zie je enkel de omtrek. */
+function Characters({ data }: { data: AppStudyCollection }) {
+  const known = (data.visitors ?? []).filter((visitor) => VISITORS[visitor.key]);
+  const done = known.filter((visitor) => visitor.count > 0).length;
+  return (
+    <>
+      <Text style={styles.lead}>{t(`${done} van de ${known.length} gevonden`, `${done} of ${known.length} found`)}</Text>
+      <Text style={styles.small}>
+        {t(
+          `Elke dag lopen er ${STUDY_VISITORS_PER_DAY} over je eiland. Tik ze aan voor muntjes.`,
+          `Every day, ${STUDY_VISITORS_PER_DAY} of them walk around your island. Tap them for coins.`,
+        )}
+      </Text>
+      <View style={styles.grid}>
+        {known.map(({ key, count }) => (
+          <View key={key} style={styles.tile}>
+            <VisitorImage visitor={key} size={84} hidden={count === 0} />
+            <Text style={styles.name}>{count > 0 ? VISITORS[key].name : t('Nog niet gezien', 'Not seen yet')}</Text>
+            {count > 0 ? (
+              <>
+                <Text style={styles.small}>{t(`${count} keer gevonden`, `Found ${count} ${count === 1 ? 'time' : 'times'}`)}</Text>
+                <Text style={styles.fact}>{VISITORS[key].fact}</Text>
+              </>
+            ) : null}
+          </View>
+        ))}
       </View>
     </>
   );

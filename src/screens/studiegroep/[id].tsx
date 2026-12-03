@@ -1,6 +1,6 @@
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 
-import { ChevronRight, Settings2 } from 'lucide-react-native';
+import { ChevronRight, Coffee, MessageCircle, Settings2 } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, AppState, Pressable, RefreshControl, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
@@ -8,16 +8,17 @@ import { fetchStudyOverview, rejoinPraesidiumGroup } from '../../api/endpoints';
 import { messageFor, useResource } from '../../api/useResource';
 import { isNight } from '../../blokken/daylight';
 import { HeadScroll } from '../../components/HeadScroll';
+import { CARD_SHADOW } from '../../components/HomeSection';
 import { YellowHead, YellowHeadButton } from '../../components/YellowHead';
-import { Island, ProgressBar } from '../../components/studies/blokArt';
+import { Island } from '../../components/studies/BlokEiland';
 import { askForBreak, NudgeSheet } from '../../components/studies/BlokBerichten';
-import { GroupBoard, GroupSheet, NowStudying, rememberGroup, shareGroupCode } from '../../components/studies/BlokGroep';
+import { GroupBoard, GroupSheet, rememberGroup, shareGroupCode } from '../../components/studies/BlokGroep';
 import { lockRequired } from '../../components/studies/BlokSlot';
-import { Button, Card, CardList, ErrorState, Loading, StaleNotice } from '../../components/ui';
+import { CardList, ErrorState, Loading, SectionHeading, StaleNotice } from '../../components/ui';
 import { formatSpan } from '../../format';
 import { t } from '../../i18n';
 import { useTabRouter } from '../../navigation';
-import { COLORS, FONTS, HEAD, SPACING, TYPE } from '../../theme/tokens';
+import { COLORS, FONTS, HEAD, RADIUS, SPACING, TYPE } from '../../theme/tokens';
 
 /** Hoe vaak de lijst ververst terwijl ze openstaat. */
 const REFRESH_MS = 45_000;
@@ -25,9 +26,9 @@ const REFRESH_MS = 45_000;
 const MAX_PLOTS = 24;
 
 /**
- * Je blokgroep (december 2026; tot dan stond dit onder de teller op Blokken): het
- * eiland van de groep nu, wat jullie samen deden, wie er zit, berichten, de
- * ranglijst, en onderaan de code, het doel, de leden en je andere groepen. Alles wat
+ * Je blokgroep (december 2026; tot dan stond dit onder de teller op Blokken). Bovenaan
+ * staat wat de mockup toont: wat jullie samen deden of wie er zit, de ranglijst en
+ * porren. Daaronder het eiland van nu, en de code, het doel, de leden en je andere groepen. Alles wat
  * een groep kan, moet van hier zichtbaar zijn; een tweede ingang (de titel, de ronde
  * knop) mag, maar is nooit de enige.
  */
@@ -113,66 +114,44 @@ export default function StudiegroepScreen() {
       >
         {resource.stale ? <StaleNotice onRetry={() => void resource.refresh()} /> : null}
 
-        <View style={[styles.island, night && styles.islandNight]}>
-          <Island
-            plots={group.members
-              .slice(0, MAX_PLOTS)
-              .filter((member) => member.building)
-              .map((member) => ({ key: member.userId, building: member.building!, progress: 0.6 }))}
-            look={{ theme: overview.theme ?? 'gewoon', night }}
-            size={Math.min(group.memberCount, MAX_PLOTS)}
-            width={Math.min(width - SPACING.lg * 4, 260)}
-            label={t(`${group.liveCount} van de ${group.memberCount} leden bouwen nu`, `${group.liveCount} of ${group.memberCount} members are building now`)}
-          />
-        </View>
-
-        <Card>
-          <Text style={styles.label}>{t('Samen deze week', 'Together this week')}</Text>
-          <View style={styles.goalLine}>
-            <Text style={styles.total}>{formatSpan(group.weekSeconds)}</Text>
-            {goal > 0 ? <Text style={styles.goalText}>{t(`van de ${formatSpan(goal)}`, `of ${formatSpan(goal)}`)}</Text> : null}
-          </View>
-          {goal > 0 ? (
-            <>
-              <ProgressBar share={group.weekSeconds / goal} />
-              <Text style={styles.hint}>
-                {group.weekSeconds >= goal
-                  ? t('Gehaald. Iedereen heeft eraan meegedaan.', 'Reached. Everyone contributed.')
-                  : t(`Nog ${formatSpan(goal - group.weekSeconds)} te gaan.`, `${formatSpan(goal - group.weekSeconds)} to go.`)}
-              </Text>
-            </>
-          ) : null}
-        </Card>
-
-        <NowStudying key={`nu-${group.id}`} group={group} />
-
-        {group.memberCount > 1 ? (
-          <View style={styles.buttons}>
-            {overview.session && !overview.session.paused ? (
-              <View style={styles.flex}>
-                <Button
-                  label={t('Vraag pauze', 'Suggest a break')}
-                  variant="ghost"
-                  busy={asking}
-                  onPress={() => {
-                    setAsking(true);
-                    void askForBreak(group).finally(() => setAsking(false));
-                  }}
-                />
-              </View>
-            ) : null}
-            <View style={styles.flex}>
-              <Button label={t('Stuur een bericht', 'Send a message')} variant="ghost" onPress={() => setSheet('nudge')} />
-            </View>
-          </View>
-        ) : null}
-
         <GroupBoard key={group.id} group={group} period={overview.period ?? null} />
         {lockRequired(overview) ? (
           <Text style={styles.hint}>
             {t('In de ranglijst telt enkel tijd met je andere apps op slot.', 'Only time with your other apps locked counts on the leaderboard.')}
           </Text>
         ) : null}
+
+        {group.memberCount > 1 ? (
+          <View style={styles.buttons}>
+            {overview.session && !overview.session.paused ? (
+              <Action
+                label={t('Vraag pauze', 'Suggest a break')}
+                icon={<Coffee color={COLORS.strong} size={19} />}
+                disabled={asking}
+                onPress={() => {
+                  setAsking(true);
+                  void askForBreak(group).finally(() => setAsking(false));
+                }}
+              />
+            ) : null}
+            <Action label={t('Porren', 'Nudge')} icon={<MessageCircle color={COLORS.strong} size={19} />} onPress={() => setSheet('nudge')} />
+          </View>
+        ) : null}
+
+        <SectionHeading>{t('Wat jullie nu bouwen', 'What you are building now')}</SectionHeading>
+        <View style={[styles.island, night && styles.islandNight]}>
+          <Island
+            plots={group.members
+              .filter((member) => member.building)
+              .slice(0, MAX_PLOTS)
+              .map((member) => ({ key: member.userId, building: member.building!, progress: 0.6 }))}
+            look={{ theme: overview.theme ?? 'gewoon', night }}
+            size={Math.min(group.memberCount, 6)}
+            width={Math.min(width - SPACING.lg * 4, 320)}
+            alive
+            label={t(`${group.liveCount} van de ${group.memberCount} leden bouwen nu`, `${group.liveCount} of ${group.memberCount} members are building now`)}
+          />
+        </View>
 
         <CardList>
           {group.kind === 'praesidium' ? null : (
@@ -231,6 +210,22 @@ export default function StudiegroepScreen() {
   );
 }
 
+/** Een witte pil over de volle breedte, zoals in de mockup van je groep. */
+function Action({ label, icon, disabled = false, onPress }: { label: string; icon: React.ReactNode; disabled?: boolean; onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => [styles.action, (pressed || disabled) && styles.pressed]}
+    >
+      {icon}
+      <Text style={styles.actionText}>{label}</Text>
+    </Pressable>
+  );
+}
+
 function Row({ title, value, onPress }: { title: string; value: string; onPress: () => void }) {
   return (
     <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
@@ -244,16 +239,23 @@ function Row({ title, value, onPress }: { title: string; value: string; onPress:
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: COLORS.paper },
   content: { padding: SPACING.lg, paddingTop: SPACING.xl, gap: SPACING.lg },
-  label: { ...TYPE.cardTitle, color: COLORS.ink },
-  goalLine: { flexDirection: 'row', alignItems: 'baseline', gap: SPACING.sm, marginBottom: SPACING.xs },
-  flex: { flex: 1 },
   buttons: { flexDirection: 'row', gap: SPACING.sm },
   row: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, minHeight: 56 },
   rowTitle: { flex: 1, fontFamily: FONTS.semibold, fontSize: 16, color: COLORS.ink },
   rowValue: { ...TYPE.body, color: COLORS.body },
+  action: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: SPACING.sm,
+    minHeight: 54,
+    borderRadius: RADIUS.pill,
+    backgroundColor: COLORS.surface,
+    ...CARD_SHADOW,
+  },
+  actionText: { fontFamily: FONTS.semibold, fontSize: 16, color: COLORS.strong },
   pressed: { opacity: 0.6 },
-  total: { fontFamily: FONTS.bold, fontSize: 30, letterSpacing: -1, color: COLORS.strong, fontVariant: ['tabular-nums'] },
-  goalText: { ...TYPE.small, fontSize: 14, color: COLORS.body },
   hint: { ...TYPE.small, color: COLORS.muted, marginTop: SPACING.xs },
   island: { alignItems: 'center', padding: SPACING.lg, borderRadius: 26, backgroundColor: COLORS.paper2 },
   islandNight: { backgroundColor: COLORS.band },

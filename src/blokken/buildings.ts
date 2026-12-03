@@ -1,9 +1,10 @@
-import { STUDY_BUILDINGS, type AppStudyAchievementKey, type AppStudyThemeKey } from '../api/contract';
+import { studyBuildingMinutes, studyLandmarkSeconds, type AppStudyAchievementKey, type AppStudyLandmark, type AppStudyThemeKey } from '../api/contract';
+import { formatSpan } from '../format';
 import { t } from '../i18n';
 
 /**
  * De naam en het weetje van elk gebouw. Hoelang je eraan bouwt, staat in het
- * contract (`STUDY_BUILDINGS`). Een weetje verschijnt pas wanneer je het gebouw
+ * contract (`STUDY_BUILDINGS`, en `STUDY_LANDMARKS` voor de vier grote). Een weetje verschijnt pas wanneer je het gebouw
  * afwerkte; kijk een jaartal na voor je er een bij zet.
  */
 type Info = { name: string; fact: string };
@@ -12,6 +13,13 @@ const INFO: Record<string, Info> = {
   bos: {
     name: t('Park', 'Park'),
     fact: t('Het park rond het kasteel van Arenberg is 29 hectare groot.', 'The park around Arenberg Castle covers 29 hectares.'),
+  },
+  fonske: {
+    name: 'Fonske',
+    fact: t(
+      'De universiteit gaf hem in 1975 aan de stad, voor haar 550ste verjaardag. Voluit heet hij Fons Sapientiae, de bron van wijsheid.',
+      'The university gave him to the city in 1975, for its 550th birthday. His full name is Fons Sapientiae, the fountain of wisdom.',
+    ),
   },
   kot: {
     name: t('Koten', 'Student rooms'),
@@ -77,6 +85,13 @@ const INFO: Record<string, Info> = {
       'Three towers were planned, the highest about 150 metres. Work stopped in 1541, and only the base was built.',
     ),
   },
+  michiel: {
+    name: t('Sint-Michielskerk', "Saint Michael's Church"),
+    fact: t(
+      'De gevel lijkt op een altaar. In 1944 werd de kerk bijna helemaal verwoest, maar net die gevel bleef staan.',
+      'The façade looks like an altar. In 1944 the church was almost completely destroyed, but that façade survived.',
+    ),
+  },
   gerechtshof: {
     name: t('Gerechtshof', 'Courthouse'),
     fact: t('Het gerechtshof staat aan het Smoldersplein en is van architect Oscar Francotte.', 'The courthouse is on the Smoldersplein and was designed by Oscar Francotte.'),
@@ -113,7 +128,20 @@ export function buildingFact(key: string): string | null {
 
 /** Hoelang je aan dit gebouw bouwt. */
 export function minutesOf(key: string): number {
-  return STUDY_BUILDINGS.find((entry) => entry.key === key)?.minutes ?? 10;
+  return studyBuildingMinutes(key) ?? 10;
+}
+
+/** Hoever een groot bouwwerk staat, van 0 tot 1; pas op 1 is het af. */
+export function landmarkProgress(landmark: AppStudyLandmark): number {
+  return landmark.completed ? 1 : Math.min(0.99, landmark.seconds / (studyLandmarkSeconds(landmark.key) ?? Infinity));
+}
+
+/** "12 u van 300 u"; de minuten doen er bij zo'n doel enkel toe in het eerste uur. */
+export function landmarkLine(landmark: AppStudyLandmark): string {
+  if (landmark.completed) return t('Af', 'Finished');
+  const goal = formatSpan(studyLandmarkSeconds(landmark.key) ?? 0);
+  const done = formatSpan(landmark.seconds < 3600 ? landmark.seconds : Math.floor(landmark.seconds / 3600) * 3600);
+  return t(`${done} van ${goal}`, `${done} of ${goal}`);
 }
 
 export const ACHIEVEMENT_TEXT: Record<AppStudyAchievementKey, { name: string; hint: string; building: string }> = {

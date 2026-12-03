@@ -8,7 +8,7 @@ import { CARD_SHADOW } from '../HomeSection';
 import { AvatarImage, BuildingImage, Coins, ProgressBar } from './blokArt';
 
 /** Wat er op de tegel staat zolang je nog niets bouwde. */
-const EXAMPLES = ['kasteel', 'cba', 'park'];
+const EXAMPLES = ['hal', 'cba', 'park'];
 const SHOWN_AVATARS = ['raket', 'kever', 'integraal'];
 
 /**

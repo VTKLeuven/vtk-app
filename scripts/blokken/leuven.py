@@ -1,6 +1,6 @@
-"""Sint-Pieter (koorzijde), het station, het gerechtshof, de Universiteitshal en de Oude Markt."""
+"""Sint-Pieter (koorzijde), het station, het gerechtshof, de Universiteitshal, de Oude Markt, Sint-Michiel en Fonske."""
 from arenberg import *
-C.update(zand='#D9C08C',zand2='#C7AC76',kalk='#EFE3C6',kalk2='#DDCDA8',perron='#8E95A3',rail='#4A505C',glasd='#3F5478',st1='#ECE6D8',st2='#E0D8C6',st3='#CFC6B1',st4='#B9AF9A')
+C.update(zand='#D9C08C',zand2='#C7AC76',kalk='#EFE3C6',kalk2='#DDCDA8',perron='#8E95A3',rail='#4A505C',glasd='#3F5478',st1='#ECE6D8',st2='#E0D8C6',st3='#CFC6B1',st4='#B9AF9A',muur='#CDB787')
 
 def spits(v,x,z,h,y,c='win',k='kalk'):
   """Spitsboogvenster van 3 breed met een stijl, op het vlak y."""
@@ -215,7 +215,89 @@ def oudemarkt():
   for x,y,c in ((11,26,'#F2EBDD'),(35,25,'#F2EBDD'),(50,26,'red'),(32,31,'red'),(17,32,'#F2EBDD')): parasol(x,y,c)
   tree(v,3,31,10); tree(v,57,32,9); return v
 
-L=dict(pieter=pieter,station=station,gerechtshof=gerechtshof,hal=hal,oudemarkt=oudemarkt); M.update(L)
+def michiel():
+  v=V(60,36,76); ground(v,'cobble','cobble2'); yf=29                       # yf: het vlak van de gevel
+  # schip, zijbeuken en koor erachter; de gevel is hoger dan het dak
+  v.box(11,2,G,49,yf,G+20,'kalk2','st3'); v.box(18,2,G+20,42,yf,G+32,'kalk','kalk2')
+  v.box(11,2,G+20,18,yf,G+21,'slate'); v.box(42,2,G+20,49,yf,G+21,'slate','slate2'); v.box(42,2,G+21,46,yf,G+22,'slate','slate2')
+  v.gable(17,2,43,yf-1,G+32,11,'slate','slate2','y')
+  for y in (5,12,19):
+    zspits(v,y,G+7,9,48); v.box(49,y+4,G,50,y+6,G+18,'kalk'); v.side(y,G+24,3,5,'glasd',41)
+  # trappen voor de deur
+  for k in range(3): v.box(19-2*(2-k),yf,G+k,41+2*(2-k),yf+6-2*k,G+k+1,'st4','steel')
+  def lijst(x0,x1,z,d=2,c='st1'): v.box(x0-1,yf-1,z,x1+1,yf+d,z+1,c); v.box(x0,yf-1,z-1,x1,yf+d-1,z,'#A8906A')
+  def zuil(x,z,h,d=2): v.box(x,yf,z,x+2,yf+d-1,z+h,'st1'); v.box(x-0,yf,z+h-2,x+2,yf+d,z+h,'kalk'); v.box(x,yf,z,x+2,yf+d,z+2,'st3')
+  def vaas(x,z,h=5): v.box(x,yf-1,z,x+2,yf+1,z+2,'st3'); v.box(x,yf,z+2,x+1,yf+1,z+h,'st1'); v.box(x,yf-1,z+h-2,x+2,yf+1,z+h-1,'kalk')
+  # onderste verdieping: brede gevel met gekoppelde zuilen, nissen en de deur
+  v.box(9,yf-2,G,51,yf,G+23,'zand','muur'); v.box(9,yf-2,G,51,yf+1,G+3,'st4')
+  for x in (9,17,21,37,41,49): zuil(x,G+3,17)
+  for x in (12,44): v.front(x,G+7,4,8,'st1',yf-1,True); v.front(x+1,G+7,2,7,'#8C7448',yf-1); v.front(x,G+16,4,1,'st1',yf)
+  v.box(25,yf,G+3,35,yf+1,G+16,'st1'); v.front(27,G+3,6,10,'dark',yf,True); v.front(27,G+3,6,9,'#4A3327',yf); v.front(29,G+3,1,9,'dark',yf)
+  v.front(26,G+13,8,1,'st4',yf); v.front(28,G+14,4,1,'zand',yf+1)
+  lijst(9,51,G+21); v.box(9,yf-2,G+22,51,yf,G+25,'muur','zand2'); lijst(9,51,G+25,3)
+  for k in range(4): v.box(22+k*2,yf,G+26+k,25+k,yf+2,G+27+k,'st1'); v.box(35-k,yf,G+26+k,38-k*2,yf+2,G+27+k,'st1')   # gebroken fronton
+  # bovenste verdieping met het grote venster, en een krul aan elke kant
+  v.box(19,yf-2,G+26,41,yf,G+44,'zand','muur')
+  for k in range(13):
+    o=int(9*(1-k/12)**1.9); v.box(19-o-1,yf-2,G+26+k,19,yf,G+27+k,'muur','zand2'); v.p(19-o-1,yf-1,G+26+k,'st1'); v.box(41,yf-2,G+26+k,41+o+1,yf,G+27+k,'muur','zand2'); v.p(41+o,yf-1,G+26+k,'st1')
+  for x in (11,47):
+    for a,b in ((0,0),(1,0),(0,1),(1,1)): v.p(x+a,yf,G+27+b,'st4')
+  for x in (19,23,35,39): zuil(x,G+27,14)
+  v.box(26,yf,G+29,34,yf+1,G+41,'st1'); v.front(27,G+30,6,10,'glasd',yf,True); v.front(27,G+34,6,1,'win',yf); v.front(29,G+30,1,9,'win',yf); v.front(32,G+30,1,9,'win',yf)
+  lijst(19,41,G+43); v.box(19,yf-2,G+44,41,yf,G+46,'muur','zand2'); lijst(18,42,G+46,3)
+  # de top: het schild met de stralenkrans, een fronton en het kruis
+  v.box(23,yf-2,G+47,37,yf,G+58,'zand','muur')
+  for x in (23,35): zuil(x,G+47,10)
+  for a in range(-4,5):
+    for b in range(-4,5):
+      if a*a+b*b<=17: v.p(30+a,yf,G+52+b,'st1' if a*a+b*b>8 and (a+b)%2 else 'kalk')
+  v.front(30,G+50,1,6,'green',yf+1); v.front(29,G+53,3,1,'green',yf+1); v.p(28,yf+1,G+51,'green'); v.p(32,yf+1,G+51,'green')
+  lijst(22,38,G+58,3)
+  for k in range(5): v.box(23+k+k//2,yf-2,G+59+k,37-k-k//2,yf+1,G+60+k,'kalk','st1')
+  v.box(29,yf-1,G+63,31,yf+1,G+65,'st1'); v.box(30,yf-1,G+65,31,yf,G+72,'copper2'); v.box(28,yf-1,G+69,33,yf,G+70,'copper2')
+  for x in (9,49): vaas(x,G+26,11)
+  for x in (19,39): vaas(x,G+47,6)
+  for x in (22,36): vaas(x,G+59,6)
+  tree(v,55,31,9,'#D98B2B','#C4741D'); tree(v,4,32,6); return v
+
+def fonske():
+  v=V(60,36,62); ground(v,'cobble','cobble2'); z0=G+19; b,b2,b3='#AEBBB8','#74827F','#C6D0CD'
+  # het bekken met water, en een bloemperk erachter
+  v.box(13,6,G,47,32,G+4,'st4','steel'); v.box(15,8,G,45,30,G+4,'water'); v.a[15:45,8:30,G+3:G+4]=0
+  for x,y in ((18,27),(25,28),(41,26),(40,12),(20,12),(34,27)): v.p(x,y,G+2,'#A9D3EC'); v.p(x+1,y,G+2,'#A9D3EC')
+  v.box(3,3,G,57,5,G+2,'st4'); v.box(4,2,G+1,56,4,G+3,'leaf','leaf2')
+  for x in range(5,55,3): v.p(x,3,G+3,('#EE86AE','red','gold')[x//3%3])
+  # de sokkel met het opschrift en vier spuiers
+  v.box(24,13,G,37,25,G+15,'#7F8A8C','#737E80'); v.box(24,15,G+15,37,24,z0,'#8B9698','#7F8A8C')
+  v.box(26,25,G+5,35,26,G+13,'#A3ADAE')
+  for k,w in enumerate((6,7,4,6)): v.front(27,G+11-2*k,w,1,'dark',25)
+  v.box(33,17,z0,38,24,z0+4,'#8B9698','#7F8A8C')                         # het hogere blok onder zijn voet
+  for x,y,dx,dy in ((30,25,0,1),(37,19,1,0)):
+    v.box(x,y,G+13,x+1+dx,y+1+dy,G+15,b3)
+    for k in range(10): v.p(x+dx*(2+k//4),y+dy*(2+k//4),G+12-k,'#CFE7F5')
+  # zijn benen: het ene recht, het andere gebogen met de voet op het blok
+  v.box(25,18,z0,28,21,z0+12,b,b3); v.box(25,18,z0,28,23,z0+1,b)
+  v.box(34,19,z0+4,37,22,z0+11,b,b3); v.box(34,19,z0+4,37,24,z0+5,b)
+  v.box(25,16,z0+11,35,21,z0+16,b2); v.box(33,17,z0+10,37,22,z0+14,b2)
+  # een smalle romp met brede schouders
+  v.box(27,16,z0+16,34,20,z0+26,b,b3); v.box(25,16,z0+23,36,20,z0+26,b,b3); v.front(30,z0+18,1,5,b2,19)
+  # de arm opzij en dan recht omhoog, met het glas dat in zijn hoofd leegloopt
+  for k in range(6): v.box(24-k,16,z0+23+k//2,26-k,19,z0+26+k//2,b,b3)
+  v.box(18,16,z0+25,21,19,z0+41,b,b3)
+  v.box(17,15,z0+40,27,20,z0+45,'#5E6C70','#6D797B'); v.box(26,15,z0+40,27,20,z0+45,b3); v.box(26,16,z0+41,27,19,z0+44,'water')
+  for z in range(z0+35,z0+43): v.box(28+(z<z0+41),17,z,30+(z<z0+41),19,z+1,'#CFE7F5')
+  # het hoofd zonder deksel: holle ogen, en water in de kruin
+  v.box(29,17,z0+26,32,19,z0+27,b2); v.box(26,14,z0+27,35,22,z0+35,b); v.box(25,13,z0+34,36,23,z0+36,b3); v.box(27,15,z0+35,34,21,z0+36,'water')
+  for x in (27,32): v.front(x,z0+31,2,2,'dark',21)
+  v.box(30,22,z0+29,31,23,z0+32,b3); v.front(29,z0+28,4,1,b2,21)
+  # de andere arm draagt het open boek
+  v.box(36,16,z0+18,38,19,z0+26,b,b3); v.box(36,16,z0+17,43,19,z0+20,b,b3)
+  v.box(38,18,z0+19,49,19,z0+30,'#5E6C70'); v.box(38,19,z0+20,49,20,z0+30,'white'); v.front(43,z0+20,1,10,'steel2',19)
+  for z in range(z0+22,z0+29,2): v.front(39,z,3,1,'steel',19); v.front(45,z,3,1,'steel',19)
+  for q in (6,48): v.box(q,30,G,q+5,31,G+1,'dark'); v.p(q+2,30,G+2,'red'); v.p(q+1,30,G+1,'red'); v.p(q+3,30,G+1,'red')
+  return v
+
+L=dict(michiel=michiel,fonske=fonske,pieter=pieter,station=station,gerechtshof=gerechtshof,hal=hal,oudemarkt=oudemarkt); M.update(L)
 if __name__=='__main__':
   import sys
   sc=6; s=Image.new('RGB',(1960,1300),'#BFD9EE')

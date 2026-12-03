@@ -1,0 +1,274 @@
+"""De vier grote bouwwerken: het stadhuis, de bib, het kasteel en imec, op 120 bij 72 blokjes.
+
+Dat zijn twee bij twee gewone percelen. Eigen modellen en geen vergroting, zodat een
+blokje overal op het eiland even groot is.
+"""
+from leuven import *
+
+class W(V):
+  """Zoals `V`, maar snel genoeg voor een miljoen blokjes."""
+  def box(s,x0,y0,z0,x1,y1,z1,c,c2=None,pat=2):
+    x0,y0,z0=max(0,x0),max(0,y0),max(0,z0); x1,y1,z1=min(s.X,x1),min(s.Y,y1),min(s.Z,z1)
+    if x0>=x1 or y0>=y1 or z0>=z1: return
+    s.a[x0:x1,y0:y1,z0:z1]=(*rgb(c),255)
+    if c2:
+      x,y,z=np.ogrid[x0:x1,y0:y1,z0:z1]; s.a[x0:x1,y0:y1,z0:z1][(x+y+z*pat)%5==0]=(*rgb(c2),255)
+
+def vlak(v,f,at,u,z,w,h,c):
+  """Een rechthoek op een gevel: `f` is de voorkant ('v') of de rechterkant ('r')."""
+  if f=='v': v.box(u,at,z,u+w,at+1,z+h,c)
+  else: v.box(at,u,z,at+1,u+w,z+h,c)
+
+def gotisch(v,f,at,u,z,h):
+  """Spitsboogvenster van 4 breed, met een stijl, een dwarsbalk en maaswerk."""
+  vlak(v,f,at,u,z,4,h-2,'win'); vlak(v,f,at,u+1,z+h-2,2,1,'win')
+  vlak(v,f,at,u,z+h//2,4,1,'kalk'); vlak(v,f,at,u+1,z,1,h-3,'glasd'); vlak(v,f,at,u+1,z+h-4,2,1,'kalk2')
+  vlak(v,f,at+1,u-1,z-1,6,1,'kalk2')
+  for q,o in((-1,h-3),(0,h-2),(1,h-1),(2,h-1),(3,h-2),(4,h-3)): vlak(v,f,at+1,u+q,z+o,1,1,'kalk')
+
+def stadhuis():
+  v=W(120,72,136); ground(v,'cobble','cobble2'); a,b,c,d=25,20,95,52; H=G+60
+  v.box(a-4,b-4,G,c+6,d+7,G+1,'stone2','zand2'); v.box(a-3,b-3,G+1,c+5,d+5,G+2,'stone','stone2')
+  v.box(a,b,G,c,d,H,'cream','cream2')
+  def gevel(f,at,u0,n,pas):
+    for i,z in enumerate((G+5,G+24,G+43)):
+      for k in range(n):
+        u=u0+k*pas+(pas-4)//2; gotisch(v,f,at-1,u,z,13)
+      # de beelden in hun nissen, met een baldakijn erboven
+      for k in range(n+1):
+        u=u0+k*pas-1
+        vlak(v,f,at,u,z-2,2,17,'cream2'); vlak(v,f,at+1,u,z+1,2,1,'stone2'); vlak(v,f,at+1,u,z+2,1,4,'zand2'); vlak(v,f,at+1,u,z+6,1,1,'kalk'); vlak(v,f,at+1,u,z+9,2,1,'kalk'); vlak(v,f,at+1,u,z+10,1,2,'kalk2')
+      vlak(v,f,at,u0,z+15,n*pas,2,'stone'); vlak(v,f,at+1,u0,z+16,n*pas,1,'kalk')
+  gevel('v',d,a,10,7); gevel('r',c,b,4,8)
+  for x in range(a,c): v.box(x,d-1,H,x+1,d+1,H+(4 if x%7==4 else 2 if x%2 else 3),'cream' if x%7!=4 else 'kalk2')
+  # het steile dak met drie rijen dakkapellen
+  h=38; v.gable(a,b,c,d,H,h,'slate','slate2')
+  for x in range(a+1,c,2): v.p(x,(b+d)//2,H+h,'gold' if x%4==0 else 'slate2')
+  for r,q,n in((4,0,9),(13,4,8),(22,8,7)):
+    y=d-int(r*(d-b)/2/h)
+    for k in range(n):
+      x=a+5+q+k*7
+      v.box(x,y-6,H+r-1,x+4,y,H+r+5,'kalk','cream2'); v.box(x+1,y-1,H+r,x+3,y,H+r+4,'win'); v.box(x,y-6,H+r+5,x+4,y,H+r+6,'slate2'); v.box(x+1,y-6,H+r+6,x+3,y,H+r+7,'slate2'); v.p(x+1,y-1,H+r+8,'gold'); v.p(x+1,y-1,H+r+7,'gold')
+  # topgevels, met trapjes en vensters
+  for k in range(h):
+    o=int(k*(d-b)/2/h)
+    for x in(a-1,c): v.box(x,b+o,H+k,x+1,d-o,H+k+1,'cream','cream2'); v.p(x,b+o,H+k+1,'kalk'); v.p(x,d-o-1,H+k+1,'kalk')
+    if k%5==0: v.box(c,d-o-1,H+k,c+1,d-o,H+k+4,'kalk2'); v.box(c,b+o,H+k,c+1,b+o+1,H+k+4,'kalk2')
+  for y in(b+6,b+22): gotisch(v,'r',c,y,H+3,11)
+  # zes torentjes: op de hoeken en op de nok van elke topgevel
+  def toren(x,y,top,spits_):
+    def ring(z0,z1,R,k1,k2=None):
+      for i in range(-R,R+1):
+        m=max(0,R-1) if abs(i)==R else R
+        v.box(x+i,y-m,z0,x+i+1,y+m+1,z1,k1,k2)
+    ring(G,top,4,'cream','cream2')
+    for z in range(G+5,top-8,13):
+      v.box(x-1,y+4,z,x+1,y+5,z+8,'win'); v.box(x+4,y-1,z,x+5,y+1,z+8,'win'); v.p(x-1,y+4,z+8,'kalk2'); v.p(x+4,y,z+8,'kalk2')
+      v.box(x-3,y+3,z,x-2,y+5,z+6,'zand2'); v.box(x+3,y+3,z,x+4,y+4,z+6,'zand2')
+      ring(z+10,z+11,5,'stone','kalk')
+    for z in(top-1,top+12): ring(z,z+2,5,'kalk','stone')
+    for i in range(-5,6,2):
+      for z in(top+1,top+14): v.p(x+i,y+4,z,'kalk'); v.p(x+4,y+i,z,'kalk')
+    ring(top+1,top+12,3,'cream','cream2'); v.box(x-1,y+3,top+3,x+1,y+4,top+10,'dark'); v.box(x+3,y-1,top+3,x+4,y+1,top+10,'dark')
+    for k in range(spits_):
+      R=int(3.4*(1-k/spits_)); ring(top+14+k,top+15+k,R,'cream2','stone2')
+      if k%4==2 and R: v.p(x,y+R+1,top+14+k,'kalk'); v.p(x+R+1,y,top+14+k,'kalk')
+    t=top+14+spits_; v.box(x,y,t,x+1,y+1,t+5,'gold'); v.p(x+1,y,t+1,'gold'); v.p(x,y+1,t+1,'gold')
+  m=(b+d)//2
+  toren(a-1,m,H+33,20); toren(a-1,b,H+12,18); toren(c,b,H+12,18); toren(c,m,H+33,20); toren(a-1,d,H+12,18); toren(c,d,H+12,18)
+  # het bordes met de trap en de vlaggen
+  for k in range(5): v.box(51+k,d,G+k,69-k,d+10-k*2,G+k+1,'stone2' if k%2 else 'stone')
+  v.box(57,d-1,G+5,63,d+1,G+16,'stone2'); v.box(58,d,G+5,62,d+1,G+14,'dark'); v.box(59,d,G+14,61,d+1,G+15,'dark')
+  for x,k in((33,'red'),(45,'gold'),(74,'green'),(86,'red')):
+    v.box(x,d+1,G+39,x+1,d+6,G+40,'wood'); v.box(x,d+5,G+25,x+4,d+6,G+39,k); v.box(x,d+5,G+30,x+4,d+6,G+34,'white')
+  for x in(8,20,100,112): v.box(x,66,G,x+1,67,G+9,'dark'); v.box(x-1,65,G+9,x+2,68,G+12,'lit'); v.box(x-1,65,G+12,x+2,68,G+13,'dark')
+  for x in(34,80): v.box(x,63,G,x+9,67,G+3,'wood'); v.box(x,63,G+3,x+9,67,G+5,'leaf','red')
+  return v
+
+def bib():
+  v=W(120,72,146); ground(v,'cobble','cobble2'); a,b,c,d=8,16,110,48; H=G+34
+  v.box(a-2,b-2,G,c+3,d+4,G+1,'stone2','zand2')
+  v.box(a,b,G,c,d,H,'brick','brick2')
+  def band(f,at,u0,n,z,k='stone'): vlak(v,f,at,u0,z,n,1,k)
+  # de galerij met bogen, en de hoge vensters van de leeszaal
+  def gevel(f,at,u0,u1):
+    n=u1-u0
+    vlak(v,f,at-1,u0,G,n,14,'stone')
+    for u in range(u0+2,u1-5,8):
+      vlak(v,f,at-1,u,G+1,5,9,'dark'); vlak(v,f,at-1,u+1,G+10,3,1,'dark'); vlak(v,f,at,u-1,G+1,1,9,'kalk'); vlak(v,f,at,u+2,G+12,1,2,'stone2')
+      vlak(v,f,at-1,u,G+17,5,13,'kalk'); vlak(v,f,at-1,u+1,G+18,1,11,'win'); vlak(v,f,at-1,u+3,G+18,1,11,'win'); vlak(v,f,at-1,u+1,G+24,3,1,'stone')
+      vlak(v,f,at,u-2,G+17,1,15,'brick2'); vlak(v,f,at,u-2,G+22,1,1,'kalk'); vlak(v,f,at,u-2,G+28,1,1,'kalk')
+    band(f,at,u0,n,G+14,'kalk'); band(f,at,u0,n,G+15,'stone2'); band(f,at,u0,n,G+32,'kalk')
+    for u in range(u0,u1): vlak(v,f,at,u,G+33,1,4 if u%8==0 else 2+u%2,'stone')
+  gevel('v',d,a,c); gevel('r',c,b,d)
+  h=22; v.gable(a,b,c,d,H,h,'slate','slate2')
+  for r,q in((3,0),(11,4)):
+    y=d-int(r*16/h)
+    for x in range(a+7+q,c-8,12):
+      if 44<x<70: continue
+      v.box(x,y-7,H+r,x+5,y,H+r+6,'brick','stone'); v.box(x+1,y-1,H+r+1,x+4,y,H+r+5,'win'); v.box(x+2,y-1,H+r+1,x+3,y,H+r+5,'kalk'); v.box(x-1,y-7,H+r+6,x+6,y,H+r+7,'slate2'); v.box(x+1,y-7,H+r+7,x+4,y,H+r+9,'slate2'); v.p(x+2,y-1,H+r+9,'gold')
+  # trapgevels op de koppen
+  for k in range(h+1):
+    o=(k//3*3)*16//h
+    for x in(a,c-1): v.box(x,b+o,H+k,x+1,d-o,H+k+1,'brick','brick2')
+    v.box(c-1,d-o-2,H+k,c,d-o,H+k+1,'kalk'); v.box(c-1,b+o,H+k,c,b+o+2,H+k+1,'kalk')
+  for y in(26,32): v.box(c-1,y,H+3,c,y+4,H+12,'kalk'); v.box(c-1,y+1,H+4,c,y+3,H+11,'win')
+  v.box(c-1,31,H+h,c,33,H+h+5,'gold')
+  # middengevel: drie bogen, een beeld en een krulgevel
+  x0,x1=46,74; v.box(x0,d-2,G,x1,d+4,H+4,'stone','stone2'); v.box(x0,d-2,G+16,x1,d+4,H+3,'brick','brick2')
+  for z in(G+15,G+25,H+3): v.box(x0-1,d+3,z,x1+1,d+5,z+1,'kalk')
+  for x in range(49,70,8):
+    v.box(x,d+3,G,x+6,d+4,G+11,'dark'); v.box(x+1,d+3,G+11,x+5,d+4,G+12,'dark'); v.box(x+1,d+2,G,x+5,d+3,G+7,'hout')
+    v.box(x,d+3,G+17,x+6,d+4,G+33,'kalk'); v.box(x+1,d+3,G+18,x+3,d+4,G+32,'win'); v.box(x+4,d+3,G+18,x+5,d+4,G+32,'win'); v.box(x,d+3,G+25,x+6,d+4,G+26,'stone')
+  for k in range(26):
+    o=(k//5*5)*14//28; v.box(x0+o,d-2,H+4+k,x1-o,d+3,H+5+k,'brick','brick2'); v.box(x0+o,d+2,H+4+k,x0+o+2,d+3,H+5+k,'kalk'); v.box(x1-o-2,d+2,H+4+k,x1-o,d+3,H+5+k,'kalk')
+    if k%5==0: v.box(x0+o,d+2,H+4+k,x0+o+2,d+4,H+8+k,'stone'); v.box(x1-o-2,d+2,H+4+k,x1-o,d+4,H+8+k,'stone')
+  v.box(57,d+2,H+8,63,d+3,H+20,'stone'); v.box(58,d+2,H+9,62,d+3,H+18,'dark'); v.box(59,d+2,H+9,61,d+4,H+15,'zand2'); v.p(59,d+3,H+15,'kalk'); v.p(60,d+3,H+15,'gold'); v.box(59,d+1,H+30,61,d+2,H+35,'gold')
+  # de toren, met de klok, de beiaard en de kroon
+  tx,ty,w=49,18,20; T=G+86
+  v.box(tx,ty,G,tx+w,ty+w,T,'brick','brick2')
+  for z in range(G+58,T,7):
+    v.box(tx,ty+w,z,tx+w,ty+w+1,z+1,'stone'); v.box(tx+w,ty,z,tx+w+1,ty+w,z+1,'stone')
+  for z in range(G+40,T,2):
+    for x in(tx,tx+w-1): v.box(x,ty+w-1,z,x+1,ty+w,z+1,'stone')
+    v.p(tx+w-1,ty,z,'stone')
+  for q in(3,9,15):
+    v.box(tx+q,ty+w-1,G+62,tx+q+2,ty+w,G+76,'dark'); v.box(tx+w-1,ty+q,G+62,tx+w,ty+q+2,G+76,'dark'); v.p(tx+q,ty+w-1,G+76,'kalk'); v.p(tx+w-1,ty+q,G+76,'kalk')
+  v.box(tx-2,ty-2,T,tx+w+2,ty+w+2,T+2,'kalk','stone')
+  for i in range(-2,w+2):
+    if i%3!=1: v.box(tx+i,ty+w+1,T+2,tx+i+1,ty+w+2,T+5,'stone'); v.box(tx+w+1,ty+i,T+2,tx+w+2,ty+i+1,T+5,'stone')
+  for x in(tx-2,tx+w): 
+    for y in(ty-2,ty+w): v.box(x,y,T+2,x+2,y+2,T+9,'stone2'); v.p(x+1,y+1,T+9,'gold'); v.p(x+1,y+1,T+10,'gold')
+  v.box(tx+2,ty+2,T+2,tx+w-2,ty+w-2,T+20,'stone','stone2')
+  def klok(f,at,u,z):
+    for i in range(-4,5):
+      for j in range(-4,5):
+        q=i*i+j*j
+        if q<=18: vlak(v,f,at,u+i,z+j,1,1,'gold' if q>11 else 'dark' if (i==0 and 0<=j<=3) or (j==0 and 0<=i<=2) else 'white')
+  klok('v',ty+w-2,tx+w//2,T+11); klok('r',tx+w-2,ty+w//2,T+11)
+  for q in(3,15): v.box(tx+q,ty+w-3,T+5,tx+q+2,ty+w-2,T+16,'dark'); v.box(tx+w-3,ty+q,T+5,tx+w-2,ty+q+2,T+16,'dark')
+  v.box(tx+1,ty+1,T+20,tx+w-1,ty+w-1,T+22,'kalk','stone')
+  def acht(z0,z1,R,k1,k2=None):
+    x,y=tx+w//2,ty+w//2
+    for i in range(-R,R+1):
+      m=min(R,R+R//2-abs(i)) ; v.box(x+i,y-m,z0,x+i+1,y+m+1,z1,k1,k2)
+  acht(T+22,T+33,6,'stone','stone2'); x,y=tx+w//2,ty+w//2
+  for q in(-3,2): v.box(x+q,y+6,T+24,x+q+2,y+7,T+31,'dark'); v.box(x+6,y+q,T+24,x+7,y+q+2,T+31,'dark')
+  acht(T+33,T+34,7,'kalk')
+  for k,R in enumerate((6,6,6,5,5,4,4,3,3,2)): acht(T+34+k,T+35+k,R,'slate','slate2')
+  acht(T+44,T+49,2,'kalk','stone'); v.box(x-1,y+2,T+45,x+1,y+3,T+48,'dark'); acht(T+49,T+51,1,'slate'); v.box(x,y,T+51,x+1,y+1,G+146,'gold')
+  # het plein, met de kever op zijn naald
+  nx,ny=96,62; v.box(nx,ny,G,nx+1,ny+1,G+48,'steel','steel2')
+  for i in range(-6,7):
+    for j in range(-3,4):
+      for k in range(-3,4):
+        if (i/6)**2+(j/3.2)**2+(k/2.6)**2<=1: v.p(nx+i,ny+j,G+50+k,'green2' if (i+j)%4==0 else 'green')
+  for i in(-4,0,4): v.box(nx+i,ny+3,G+53,nx+i+1,ny+4,G+56,'dark')
+  for x in(10,24): v.box(x,60,G,x+8,62,G+2,'wood'); tree(v,x+4,66,8,'#9DB84A','#87A33D')
+  for x in(84,104): v.box(x,66,G,x+1,67,G+9,'dark'); v.box(x-1,65,G+9,x+2,68,G+12,'lit')
+  return v
+
+def bol(v,x,y,h,r=5,c='leaf',c2='leaf2'):
+  """Een grote boom met een ronde kruin."""
+  v.box(x,y,G,x+2,y+2,G+h,'wood')
+  for i in range(-r,r+2):
+    for j in range(-r,r+2):
+      for k in range(-r,r+1):
+        if (i-.5)**2+(j-.5)**2+k*k*.8<=r*r: v.p(x+i,y+j,G+h+k,c2 if (i*2+j+k*3)%5<2 else c)
+
+def kasteel():
+  v=W(120,72,112); ground(v,'grass','grass2'); a,b,c,d=16,18,104,46; H=G+32
+  v.box(50,d,1,70,72,2,'path','zand'); v.box(6,56,1,114,60,2,'path','zand')
+  v.box(a,b,G,c,d,H,'orange','orange2'); v.box(a,d-1,G,c,d,G+3,'stone2')
+  def raam(f,at,u,z,h=9):
+    """Een kruisvenster in een zandstenen lijst."""
+    vlak(v,f,at,u,z,5,h,'stone'); vlak(v,f,at,u+1,z+1,1,h-2,'win'); vlak(v,f,at,u+3,z+1,1,h-2,'win'); vlak(v,f,at,u+1,z+h-4,3,1,'stone'); vlak(v,f,at+1,u,z+h,5,1,'stone2')
+  for z in(G+15,G+30): v.box(a,d,z,c,d+1,z+1,'stone')
+  for x in range(a+6,c-6,8): raam('v',d-1,x,G+4); raam('v',d-1,x,G+18)
+  for x in range(a,c): v.box(x,d-1,H,x+1,d,H+1+x%2,'stone')
+  h=20; v.gable(a,b,c,d,H,h,'slate','slate2')
+  for x in range(a+14,c-12,10):
+    if 48<x<68: continue
+    v.box(x,d-9,H,x+7,d,H+9,'orange','orange2'); raam('v',d-1,x+1,H+1,7)
+    for k in range(6): o=k//2; v.box(x+o,d-8,H+9+k,x+7-o,d,H+10+k,'orange','stone')
+    v.p(x+3,d-1,H+15,'stone'); v.p(x+3,d-1,H+16,'gold')
+  for x in range(a+18,c-14,12): v.box(x,28,H+12,x+3,31,H+h+7,'orange2','stone'); v.box(x-1,27,H+h+7,x+4,32,H+h+8,'stone2')
+  # de middenpartij met de poort en de trapgevel
+  v.box(50,d-4,G,70,d+5,G+38,'orange','orange2')
+  for z in(G+15,G+30,G+38): v.box(49,d+4,z,71,d+6,z+1,'stone'); v.box(70,d-4,z,71,d+5,z+1,'stone')
+  for z in range(G,G+38,3): v.box(50,d+4,z,52,d+5,z+2,'stone'); v.box(68,d+4,z,70,d+5,z+2,'stone')
+  v.box(55,d+4,G,65,d+5,G+13,'stone'); v.box(57,d+4,G,63,d+5,G+10,'dark'); v.box(58,d+4,G+10,62,d+5,G+11,'dark')
+  raam('v',d+4,54,G+18,10); raam('v',d+4,61,G+18,10)
+  for k in range(20): o=k//4*2; v.box(50+o,d-3,G+39+k,70-o,d+4,G+40+k,'orange','orange2'); v.box(50+o,d+3,G+39+k,52+o,d+4,G+40+k,'stone'); v.box(68-o,d+3,G+39+k,70-o,d+4,G+40+k,'stone')
+  raam('v',d+3,57,G+41,9); v.box(59,d+3,G+53,61,d+4,G+56,'gold'); v.box(59,d+1,G+59,61,d+3,G+64,'stone')
+  # de slanke dakruiter in het midden
+  v.box(56,28,H+18,64,36,H+30,'stone','stone2'); v.box(58,35,H+21,62,36,H+28,'dark'); v.box(63,30,H+21,64,34,H+28,'dark'); v.pyr(55,27,65,37,H+30,14,'slate','slate2'); v.box(60,32,H+43,61,33,H+50,'gold')
+  # twee hoektorens met een peervormige spits
+  for x0 in(4,94):
+    y0,w=28,22; T=G+56
+    v.box(x0,y0,G,x0+w,y0+w+4,T,'orange','orange2'); y1=y0+w+4
+    for z in(G+15,G+30,G+44,T-1): v.box(x0,y1,z,x0+w,y1+1,z+1,'stone'); v.box(x0+w,y0,z,x0+w+1,y1,z+1,'stone')
+    for z in range(G,T,3):
+      v.box(x0,y1-1,z,x0+2,y1,z+2,'stone'); v.box(x0+w-2,y1-1,z,x0+w,y1,z+2,'stone'); v.box(x0+w-1,y1-2,z,x0+w,y1,z+2,'stone'); v.box(x0+w-1,y0,z,x0+w,y0+2,z+2,'stone')
+    for z in(G+4,G+19,G+34):
+      for q in(4,13): raam('v',y1-1,x0+q,z); raam('r',x0+w-1,y0+q+1,z)
+    v.box(x0-1,y0-1,T,x0+w+1,y1+1,T+2,'stone','stone2')
+    cx,cy=x0+w//2,(y0+y1)//2
+    for k in range(18):
+      o=int(k*8/18); v.box(x0+o,y0+o+1,T+2+k,x0+w-o,y1-o-1,T+3+k,'slate','slate2')
+    v.box(cx-3,y1-6,T+2,cx+3,y1,T+9,'orange','stone'); v.box(cx-1,y1-1,T+3,cx+1,y1,T+7,'win'); v.box(cx-4,y1-6,T+9,cx+4,y1+1,T+10,'slate2')
+    v.box(x0+w-6,cy-3,T+2,x0+w,cy+3,T+9,'orange','stone'); v.box(x0+w-1,cy-1,T+3,x0+w,cy+1,T+7,'win'); v.box(x0+w-6,cy-4,T+9,x0+w+1,cy+4,T+10,'slate2')
+    for k,R in enumerate((2,2,2.4,3.4,4.6,5.4,5.9,6,5.8,5.2,4.3,3.4,2.6,2,1.6,1.2,1)):
+      for i in range(-6,7):
+        for j in range(-6,7):
+          if i*i+j*j<=R*R: v.p(cx+i,cy+j,T+18+k,'copper2' if (i+j)%3==0 else 'slate')
+    v.box(cx,cy,T+35,cx+1,cy+1,T+47,'gold'); v.box(cx-1,cy,T+42,cx+2,cy+1,T+43,'gold')
+  # het park: hagen, bloemen, bomen en een vijver
+  for x in(34,78): v.box(x,63,G,x+9,64,G+2,'leaf2'); v.box(x,69,G,x+9,70,G+2,'leaf2'); v.box(x+1,65,G,x+8,68,G+1,'red','gold')
+  bol(v,8,10,16); bol(v,110,10,15); bol(v,20,65,11,4); bol(v,104,65,11,4,'#9DB84A','#87A33D'); bol(v,6,66,9,3)
+  return v
+
+def imec():
+  v=W(120,72,142); ground(v,'grass','grass2'); v.box(0,62,1,120,72,2,'cobble','cobble2'); v.box(70,50,1,92,62,2,'cobble','cobble2')
+  def glas(x0,y0,x1,y1,z0,z1,pas=5):
+    """Donkere banden met glas ertussen; hier en daar brandt er licht."""
+    v.box(x0,y0,z0,x1,y1,z1,'zwart')
+    for z in range(z0+1,z1-2,pas):
+      for x in range(x0+1,x1-1):
+        if x%6: v.box(x,y1-1,z,x+1,y1,z+3,'#A9CBE3' if (x//6*37+z*z*5+x//6*z)%13==0 else 'glas2' if (x+z)%4 else 'glas')
+      for y in range(y0+1,y1-1):
+        if y%6: v.box(x1-1,y,z,x1,y+1,z+3,'#A9CBE3' if (y//6*31+z*z*7+y//6*z)%13==0 else 'glas2' if (y+z)%4 else 'glas')
+  # laagbouw met de cleanroom: lichte panelen onder, glas erboven
+  v.box(58,12,G,116,52,G+18,'#D8D5CB','#CBC8BD')
+  for x in range(58,116,7): v.box(x,51,G,x+1,52,G+18,'white2')
+  for y in range(12,52,7): v.box(115,y,G,116,y+1,G+18,'white2')
+  for x in range(97,113,4): v.box(x,51,G+4,x+3,52,G+13,'glas')
+  v.box(66,52,G,96,55,G+15,'dark'); v.box(68,54,G,94,55,G+13,'glas2','glas'); v.box(80,54,G,82,55,G+11,'steel'); v.box(64,52,G+15,98,60,G+17,'white','white2'); v.box(66,58,G,67,59,G+15,'steel'); v.box(95,58,G,96,59,G+15,'steel')
+  glas(54,9,118,55,G+18,G+37,6); v.box(54,9,G+37,118,55,G+38,'#7C828E','beton2')
+  for x,y,w,q,h in((66,16,14,10,6),(86,14,10,14,8),(102,20,10,12,5),(70,34,18,8,4)): v.box(x,y,G+38,x+w,y+q,G+38+h,'steel','steel2'); v.box(x+1,y+q-1,G+39,x+w-1,y+q,G+36+h,'steel2')
+  for x in(90,94): v.box(x,40,G+38,x+2,42,G+52,'white2','steel')
+  # de toren: een smalle voet, een schuine overgang en de brede top
+  glas(20,16,56,48,G,G+32); v.box(19,47,G,57,49,G+3,'zwart2'); v.box(32,47,G,44,49,G+9,'lit'); v.box(37,48,G,38,49,G+9,'dark')
+  for k in range(16):
+    o=int(k*.8)+1; v.box(20-o,16-min(o,10),G+32+k,56+o,48+min(o,10),G+33+k,'zwart2' if k%4 else 'glas2')
+  glas(8,6,68,58,G+48,G+122,6); v.box(8,6,G+122,68,58,G+123,'zwart2')
+  for x in(8,67): v.box(x,57,G+48,x+1,58,G+123,'zwart2')
+  v.box(16,14,G+123,60,50,G+130,'zwart2','zwart'); v.box(18,49,G+125,58,50,G+128,'steel2')
+  v.box(28,24,G+130,30,26,G+139,'steel'); v.box(29,25,G+139,30,26,G+140,'red'); v.box(42,28,G+130,52,38,G+134,'steel2','steel')
+  # de letters op de toren
+  L_={'i':('1','0','1','1','1'),'m':('00000','11110','10101','10101','10101'),'e':('0000','1111','1011','1100','1111'),'c':('0000','1111','1000','1000','1111')}
+  u=24; v.box(21,58,G+106,55,59,G+118,'zwart2')
+  for ch in'imec':
+    rows=L_[ch]
+    for r,row in enumerate(rows):
+      for q,bit in enumerate(row):
+        if bit=='1': v.box(u+q*2,58,G+115-r*2,u+q*2+2,59,G+117-r*2,'white')
+    u+=len(rows[0])*2+1
+  # fietsen, banken en bomen langs de Kapeldreef
+  for x in range(62,66): v.box(x,66,G,x+1,67,G+1,'dark')
+  for x in range(72,100,7): v.box(x,66,G,x+5,67,G+1,'dark'); v.box(x+1,66,G+1,x+4,67,G+3,'red' if x%2 else 'almablauw')
+  for x in(8,24,42): bol(v,x,64,10,4,'#9DB84A','#87A33D')
+  bol(v,110,62,10,4); bol(v,108,4,12,4)
+  return v
+
+GROOT=dict(bib=bib,imec=imec,kasteel=kasteel,stadhuis=stadhuis)
