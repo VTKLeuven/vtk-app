@@ -37,10 +37,13 @@ export function shopErrorText(error: unknown): string {
 
 /** Je dagdoel, je weekdoel, en een vrije dag zodat je reeks blijft staan. */
 export function BlokDoelen({
+  visible,
   overview,
   onChange,
   onClose,
 }: {
+  /** Blijf het blad tekenen tot het dicht is, en zet dit dan op onwaar: zo schuift het mooi weg. */
+  visible: boolean;
   overview: AppStudyOverview;
   onChange: (next: AppStudyOverview) => void;
   onClose: () => void;
@@ -65,7 +68,7 @@ export function BlokDoelen({
   };
 
   return (
-    <Sheet visible title={t('Je doelen', 'Your goals')} onClose={onClose}>
+    <Sheet visible={visible} title={t('Je doelen', 'Your goals')} onClose={onClose}>
       <Text style={styles.label}>{t('Per dag', 'Per day')}</Text>
       <Choices
         value={overview.dailyGoalMinutes}

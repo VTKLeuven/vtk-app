@@ -1,17 +1,18 @@
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 
-import { ChevronRight, Coffee, MessageCircle, Settings2 } from 'lucide-react-native';
+import { ChevronRight, Coffee, Settings2 } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, AppState, Pressable, RefreshControl, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
-import { fetchStudyOverview, rejoinPraesidiumGroup } from '../../api/endpoints';
+import type { AppStudyGroup, AppStudyMemberState } from '../../api/contract';
+import { fetchStudyOverview, leaveStudyGroup, rejoinPraesidiumGroup } from '../../api/endpoints';
 import { messageFor, useResource } from '../../api/useResource';
 import { isNight } from '../../blokken/daylight';
 import { HeadScroll } from '../../components/HeadScroll';
 import { CARD_SHADOW } from '../../components/HomeSection';
 import { YellowHead, YellowHeadButton } from '../../components/YellowHead';
 import { Island } from '../../components/studies/BlokEiland';
-import { askForBreak, NudgeSheet } from '../../components/studies/BlokBerichten';
+import { askForBreak } from '../../components/studies/BlokBerichten';
 import { GroupBoard, GroupSheet, rememberGroup, shareGroupCode } from '../../components/studies/BlokGroep';
 import { lockRequired } from '../../components/studies/BlokSlot';
 import { CardList, ErrorState, Loading, SectionHeading, StaleNotice } from '../../components/ui';
@@ -19,6 +20,7 @@ import { formatSpan } from '../../format';
 import { t } from '../../i18n';
 import { useTabRouter } from '../../navigation';
 import { COLORS, FONTS, HEAD, RADIUS, SPACING, TYPE } from '../../theme/tokens';
+import { groupErrorText } from './nieuw';
 
 /** Hoe vaak de lijst ververst terwijl ze openstaat. */
 const REFRESH_MS = 45_000;
@@ -27,10 +29,10 @@ const MAX_PLOTS = 24;
 
 /**
  * Je blokgroep (december 2026; tot dan stond dit onder de teller op Blokken). Bovenaan
- * staat wat de mockup toont: wat jullie samen deden of wie er zit, de ranglijst en
- * porren. Daaronder het eiland van nu, en de code, het doel, de leden en je andere groepen. Alles wat
- * een groep kan, moet van hier zichtbaar zijn; een tweede ingang (de titel, de ronde
- * knop) mag, maar is nooit de enige.
+ * staat wat de mockup toont: wie er zit, wat jullie samen deden en de ranglijst, met
+ * naast elke naam porren. Daaronder het eiland van nu, en de code en het doel. Elke
+ * ingang staat er één keer: een andere groep kies je met de titel, de leden staan in de
+ * ranglijst, en de rest van de instellingen zit achter de ronde knop.
  */
 export default function StudiegroepScreen() {
   const router = useTabRouter();
@@ -38,7 +40,7 @@ export default function StudiegroepScreen() {
   const { width } = useWindowDimensions();
   const [id, setId] = useState(params.id);
   const [asking, setAsking] = useState(false);
-  const [sheet, setSheet] = useState<'groups' | 'nudge' | null>(null);
+  const [sheet, setSheet] = useState<'groups' | null>(null);
 
   const resource = useResource('studeren', () => fetchStudyOverview(), 'detail');
   const { reload } = resource;
@@ -114,28 +116,28 @@ export default function StudiegroepScreen() {
       >
         {resource.stale ? <StaleNotice onRetry={() => void resource.refresh()} /> : null}
 
-        <GroupBoard key={group.id} group={group} period={overview.period ?? null} />
+        <GroupBoard
+          key={group.id}
+          group={group}
+          period={overview.period ?? null}
+          onRemove={group.isOwner && group.kind !== 'praesidium' ? (member) => removeMember(group, member, reload) : undefined}
+        />
         {lockRequired(overview) ? (
           <Text style={styles.hint}>
             {t('In de ranglijst telt enkel tijd met je andere apps op slot.', 'Only time with your other apps locked counts on the leaderboard.')}
           </Text>
         ) : null}
 
-        {group.memberCount > 1 ? (
-          <View style={styles.buttons}>
-            {overview.session && !overview.session.paused ? (
-              <Action
-                label={t('Vraag pauze', 'Suggest a break')}
-                icon={<Coffee color={COLORS.strong} size={19} />}
-                disabled={asking}
-                onPress={() => {
-                  setAsking(true);
-                  void askForBreak(group).finally(() => setAsking(false));
-                }}
-              />
-            ) : null}
-            <Action label={t('Porren', 'Nudge')} icon={<MessageCircle color={COLORS.strong} size={19} />} onPress={() => setSheet('nudge')} />
-          </View>
+        {group.memberCount > 1 && overview.session && !overview.session.paused ? (
+          <Action
+            label={t('Vraag pauze', 'Suggest a break')}
+            icon={<Coffee color={COLORS.strong} size={19} />}
+            disabled={asking}
+            onPress={() => {
+              setAsking(true);
+              void askForBreak(group).finally(() => setAsking(false));
+            }}
+          />
         ) : null}
 
         <SectionHeading>{t('Wat jullie nu bouwen', 'What you are building now')}</SectionHeading>
@@ -153,6 +155,7 @@ export default function StudiegroepScreen() {
           />
         </View>
 
+        {group.kind === 'praesidium' && !group.isOwner ? null : (
         <CardList>
           {group.kind === 'praesidium' ? null : (
             <Row title={t('Code delen', 'Share code')} value={group.code} onPress={() => void shareGroupCode(group)} />
@@ -164,13 +167,8 @@ export default function StudiegroepScreen() {
               onPress={() => router.push(`/studiegroep-instellingen/${group.id}`)}
             />
           ) : null}
-          <Row
-            title={t('Leden en instellingen', 'Members and settings')}
-            value={String(group.memberCount)}
-            onPress={() => router.push(`/studiegroep-instellingen/${group.id}`)}
-          />
-          <Row title={t('Andere groep', 'Another group')} value={String(overview.groups.length)} onPress={() => setSheet('groups')} />
         </CardList>
+        )}
       </HeadScroll>
 
       {sheet === 'groups' ? (
@@ -200,13 +198,33 @@ export default function StudiegroepScreen() {
           onClose={() => setSheet(null)}
         />
       ) : null}
-      {sheet === 'nudge' ? (
-        <NudgeSheet
-          group={group}
-          onClose={() => setSheet(null)}
-        />
-      ) : null}
     </>
+  );
+}
+
+/** Iemand uit de groep halen: lang drukken op een naam in de ranglijst, enkel voor wie de groep maakte. */
+function removeMember(group: AppStudyGroup, member: AppStudyMemberState, reload: () => Promise<unknown>) {
+  Alert.alert(
+    t(`${member.name} verwijderen`, `Remove ${member.name}`),
+    t(
+      `${member.name} verdwijnt uit ${group.name} en ziet jullie tijden niet meer. De gestudeerde tijd zelf blijft van ${member.name}.`,
+      `${member.name} is removed from ${group.name} and no longer sees your times. The studied time itself stays with ${member.name}.`,
+    ),
+    [
+      { text: t('Laten staan', 'Keep'), style: 'cancel' },
+      {
+        text: t('Verwijderen', 'Remove'),
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            await leaveStudyGroup(group.id, member.userId);
+            await reload();
+          } catch (error) {
+            Alert.alert(t('Dat lukte niet', 'That did not work'), groupErrorText(error));
+          }
+        },
+      },
+    ],
   );
 }
 
@@ -239,7 +257,6 @@ function Row({ title, value, onPress }: { title: string; value: string; onPress:
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: COLORS.paper },
   content: { padding: SPACING.lg, paddingTop: SPACING.xl, gap: SPACING.lg },
-  buttons: { flexDirection: 'row', gap: SPACING.sm },
   row: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, minHeight: 56 },
   rowTitle: { flex: 1, fontFamily: FONTS.semibold, fontSize: 16, color: COLORS.ink },
   rowValue: { ...TYPE.body, color: COLORS.body },

@@ -2,7 +2,7 @@ import { ChevronRight } from 'lucide-react-native';
 import { useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
-import { studyLandmarkSeconds, type AppStudyLandmark, type AppStudyLandmarkKey, type AppStudyOverview } from '../../api/contract';
+import { STUDY_LANDMARKS, studyLandmarkSeconds, type AppStudyLandmark, type AppStudyLandmarkKey, type AppStudyOverview } from '../../api/contract';
 import { chooseStudyLandmark } from '../../api/endpoints';
 import { messageFor } from '../../api/useResource';
 import { buildingName, landmarkLine, landmarkProgress } from '../../blokken/buildings';
@@ -20,6 +20,12 @@ import { LandmarkImage, ProgressBar } from './blokArt';
  * en het stadhuis. Je kiest er één als doel, en alles wat je daarna studeert telt mee,
  * naast het gewone gebouw van je sessie.
  */
+
+/** "50 tot 250": uit het contract, zodat de zin meeloopt wanneer een prijs verandert. */
+const HOURS = t(
+  `${Math.min(...STUDY_LANDMARKS.map((landmark) => landmark.hours))} tot ${Math.max(...STUDY_LANDMARKS.map((landmark) => landmark.hours))}`,
+  `${Math.min(...STUDY_LANDMARKS.map((landmark) => landmark.hours))} to ${Math.max(...STUDY_LANDMARKS.map((landmark) => landmark.hours))}`,
+);
 
 export const LANDMARK_TITLE = t('Groot bouwwerk', 'Landmark');
 
@@ -131,8 +137,8 @@ export function LandmarkCard({ overview, look, onChange }: { overview: AppStudyO
           <Text style={styles.title}>{t('Bouw iets groots', 'Build something big')}</Text>
           <Text style={styles.explain}>
             {t(
-              'De bib, imec, het kasteel of het stadhuis: je studeert er 50 tot 300 uur naartoe, sessie na sessie.',
-              'The library, imec, the castle or the town hall: 50 to 300 hours of studying, session after session.',
+              `De bib, imec, Gasthuisberg, het kasteel of het stadhuis: je studeert er ${HOURS} uur naartoe, sessie na sessie.`,
+              `The library, imec, Gasthuisberg, the castle or the town hall: ${HOURS} hours of studying, session after session.`,
             )}
           </Text>
           <Button label={t('Kies je bouwwerk', 'Choose your landmark')} onPress={() => setPicking(true)} />

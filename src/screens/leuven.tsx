@@ -52,7 +52,6 @@ export default function LeuvenScreen() {
   const { width } = useWindowDimensions();
   const [period, setPeriod] = useState<AppStudyCityPeriod>('week');
   const [back, setBack] = useState(0);
-  const [goals, setGoals] = useState(false);
   const [allBuilds, setAllBuilds] = useState(false);
   const [find, setFind] = useState<AppStudyVisitorFind | null>(null);
   const collection = useResource('studeren-verzameling', fetchStudyCollection);
@@ -166,7 +165,7 @@ export default function LeuvenScreen() {
         />
       ) : null}
       {overview ? <ShowcaseTiles overview={overview} collection={collection.data} large /> : null}
-      {overview ? <YourWeek overview={overview} onGoals={() => setGoals(true)} onStats={() => router.push('/blok-statistieken')} /> : null}
+      {overview ? <YourWeek overview={overview} onChange={setChanged} onStats={() => router.push('/blok-statistieken')} /> : null}
       {city ? <Subjects city={city} /> : null}
       {city && city.builds.length > 0 ? (
         <>
@@ -176,13 +175,24 @@ export default function LeuvenScreen() {
       ) : null}
 
       {find ? <VisitorSheet find={find} onClose={() => setFind(null)} /> : null}
-      {goals && overview ? <BlokDoelen overview={overview} onChange={setChanged} onClose={() => setGoals(false)} /> : null}
     </HeadScroll>
   );
 }
 
-/** Je laatste zeven dagen, met je reeks en hoe ver je doelen staan. */
-function YourWeek({ overview, onGoals, onStats }: { overview: AppStudyOverview; onGoals: () => void; onStats: () => void }) {
+/**
+ * Je laatste zeven dagen, met je reeks en hoe ver je doelen staan.
+ *
+ * Het blad met je doelen hoort bij dit deel en niet bij het scherm: anders tekent openen
+ * het hele scherm opnieuw, het eiland incluis, net terwijl het blad opkomt, en hapert het.
+ * Het blijft getekend tot het dicht is, zodat het ook wegschuift in plaats van te verdwijnen.
+ */
+function YourWeek({ overview, onChange, onStats }: { overview: AppStudyOverview; onChange: (next: AppStudyOverview) => void; onStats: () => void }) {
+  const [goals, setGoals] = useState(false);
+  const [opened, setOpened] = useState(false);
+  const onGoals = () => {
+    setOpened(true);
+    setGoals(true);
+  };
   const best = Math.max(1, ...overview.week.map((day) => day.seconds));
   const today = overview.week.length - 1;
   return (
@@ -229,6 +239,7 @@ function YourWeek({ overview, onGoals, onStats }: { overview: AppStudyOverview; 
         <Text style={styles.rowTitle}>{t('Alle statistieken', 'All statistics')}</Text>
         <ChevronRight color={COLORS.muted} size={18} />
       </Pressable>
+      {opened ? <BlokDoelen visible={goals} overview={overview} onChange={onChange} onClose={() => setGoals(false)} /> : null}
     </Card>
   );
 }

@@ -1,4 +1,4 @@
-import { Check, ChevronDown, ChevronLeft, ChevronRight, LockKeyhole } from 'lucide-react-native';
+import { Check, ChevronDown, ChevronRight, LockKeyhole } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Pressable, Share, StyleSheet, Text, View } from 'react-native';
 
@@ -12,8 +12,9 @@ import { getPref, setPref } from '../../storage';
 import { COLORS, FONTS, SPACING, TYPE } from '../../theme/tokens';
 import { Sheet } from '../planning/PlanningSheets';
 import { Button, Card, CardList } from '../ui';
-import { MemberAvatar, ProgressBar } from './blokArt';
-import { rangeText } from './BlokPeriode';
+import { MemberAvatar, ProgressBar, Segments } from './blokArt';
+import { NudgeButton, useNudges } from './BlokBerichten';
+import { PeriodStepper, rangeText } from './BlokPeriode';
 
 /** De bouwstenen van je blokgroep: de tegel op Blokken en het scherm van de groep. */
 
@@ -198,17 +199,29 @@ type Scope = 'week' | 'maand' | 'period';
 
 /**
  * De kop van je groep en de ranglijst (december 2026, naar de mockups "Je groep" en
- * "Grote groep"). Een kleine groep opent met wat jullie samen deden, een grote met wie er
- * zit. Per persoon, en in de praesidiumgroep ook per post. Per week en per maand, met de
- * pijltjes om terug te bladeren, of over het semester of de blok. De lopende
- * week komt uit het overzicht, want dat ververst vanzelf; de rest vraagt ze apart op.
+ * "Grote groep"). Een grote groep opent met wie er zit. Daaronder, zoals op Mijn Leuven,
+ * week, maand of het semester (de blok) als witte balk, en het totaal met een pijl terug
+ * en een vooruit. Per persoon, en in de praesidiumgroep ook per post. Naast elke naam
+ * staat het ballonnetje om iemand te porren of aan te moedigen; wie de groep maakte,
+ * houdt een naam lang ingedrukt om iemand te verwijderen. De lopende week komt uit het
+ * overzicht, want dat ververst vanzelf; de rest vraagt ze apart op.
  */
-export function GroupBoard({ group, period }: { group: AppStudyGroup; period: AppStudyPeriod | null }) {
+export function GroupBoard({
+  group,
+  period,
+  onRemove,
+}: {
+  group: AppStudyGroup;
+  period: AppStudyPeriod | null;
+  /** Enkel voor wie de groep maakte. */
+  onRemove?: (member: AppStudyMemberState) => void;
+}) {
   const [scope, setScope] = useState<Scope>('week');
   const [back, setBack] = useState(0);
   const [by, setBy] = useState<'person' | 'post'>('person');
   const [all, setAll] = useState(false);
-  const [picking, setPicking] = useState<'by' | 'when' | null>(null);
+  const [picking, setPicking] = useState(false);
+  const nudges = useNudges(group);
   const posts = group.posts ?? [];
   const asked = scope === 'period' ? 'week' : scope;
   const resource = useResource(
@@ -260,62 +273,72 @@ export function GroupBoard({ group, period }: { group: AppStudyGroup; period: Ap
       ? group.members.reduce((sum, member) => sum + (member.periodSeconds ?? 0), 0)
       : (board?.seconds ?? 0);
   const goal = scope === 'week' ? (group.weeklyGoalMinutes ?? 0) * 60 : 0;
-  const periodName = period?.kind === 'blok' ? t('Deze blok', 'These exams') : t('Dit semester', 'This semester');
-  const choices: { scope: Scope; back: number; label: string }[] = [
-    { scope: 'week', back: 0, label: t('Deze week', 'This week') },
-    { scope: 'week', back: 1, label: t('Vorige week', 'Last week') },
-    { scope: 'maand', back: 0, label: t('Deze maand', 'This month') },
-    { scope: 'maand', back: 1, label: t('Vorige maand', 'Last month') },
-    ...(period ? [{ scope: 'period' as const, back: 0, label: periodName }] : []),
+  const periodName = period?.kind === 'blok' ? t('Blok', 'Exams') : t('Semester', 'Semester');
+  const scopes: { value: Scope; label: string }[] = [
+    { value: 'week', label: t('Week', 'Week') },
+    { value: 'maand', label: t('Maand', 'Month') },
+    ...(period ? [{ value: 'period' as const, label: periodName }] : []),
   ];
-  const when = choices.find((choice) => choice.scope === scope && choice.back === back)?.label ?? (board ? rangeText(board) : '...');
-  const turn = (nextScope: Scope, nextBack: number) => {
-    setScope(nextScope);
-    setBack(nextBack);
-    setPicking(null);
-  };
+  const span =
+    scope === 'period'
+      ? period?.kind === 'blok'
+        ? t('Deze blok', 'These exams')
+        : t('Dit semester', 'This semester')
+      : board
+        ? rangeText(board)
+        : back === 0
+          ? scope === 'week'
+            ? t('Deze week', 'This week')
+            : t('Deze maand', 'This month')
+          : '...';
+  const others = group.members.some((member) => !member.isYou && !member.paused);
 
   return (
     <>
       {big ? <PresentRow group={group} /> : null}
-      {big && goal === 0 ? null : (
-        <View style={styles.together} accessible>
-          <View style={styles.togetherLine}>
-            <Text style={styles.total}>{ready ? formatSpan(total) : '...'}</Text>
-            <Text style={styles.togetherText}>
-              {goal > 0 ? t(`samen, van ${formatSpan(goal)}`, `together, of ${formatSpan(goal)}`) : t('samen', 'together')}
-            </Text>
+
+      <View style={styles.period}>
+        <Segments
+          value={scope}
+          options={scopes}
+          onChange={(next) => {
+            setScope(next);
+            setBack(0);
+          }}
+        />
+        <PeriodStepper
+          title={ready ? formatSpan(total) : '...'}
+          line={t(`${span}, samen`, `${span}, together`)}
+          hasOlder={scope !== 'period' && Boolean(board?.hasOlder)}
+          back={scope === 'period' ? 0 : back}
+          onBack={setBack}
+        />
+        {goal > 0 ? (
+          <View style={styles.goal}>
+            <ProgressBar share={ready ? total / goal : 0} color={COLORS.strong} />
+            <Text style={styles.hint}>{t(`Groepsdoel: ${formatSpan(goal)} per week`, `Group goal: ${formatSpan(goal)} a week`)}</Text>
           </View>
-          {goal > 0 ? <ProgressBar share={ready ? total / goal : 0} color={COLORS.strong} /> : null}
-        </View>
-      )}
+        ) : null}
+      </View>
 
       <View>
-        <View style={styles.pickers}>
-          {posts.length > 0 ? (
-            <Picker label={perPost ? t('Per post', 'Per post') : t('Per persoon', 'Per person')} onPress={() => setPicking('by')} />
-          ) : (
-            <View />
-          )}
-          <View style={styles.when}>
-            {scope === 'period' ? null : (
-              <Arrow label={t('Vroeger', 'Earlier')} disabled={!board?.hasOlder} onPress={() => setBack(back + 1)}>
-                <ChevronLeft color={COLORS.strong} size={19} />
-              </Arrow>
-            )}
-            <Picker label={when} onPress={() => setPicking('when')} />
-            {scope !== 'period' && back > 0 ? (
-              <Arrow label={t('Later', 'Later')} onPress={() => setBack(back - 1)}>
-                <ChevronRight color={COLORS.strong} size={19} />
-              </Arrow>
-            ) : null}
+        {posts.length > 0 ? (
+          <View style={styles.pickers}>
+            <Picker label={perPost ? t('Per post', 'Per post') : t('Per persoon', 'Per person')} onPress={() => setPicking(true)} />
           </View>
-        </View>
+        ) : null}
 
         {ready ? (
           <CardList>
             {shown.map((row) => (
-              <View key={row.key} style={styles.rank}>
+              <Pressable
+                key={row.key}
+                disabled={!onRemove || !row.member || row.member.isYou}
+                onLongPress={() => row.member && onRemove?.(row.member)}
+                accessibilityActions={onRemove && row.member && !row.member.isYou ? [{ name: 'remove', label: t('Uit de groep verwijderen', 'Remove from the group') }] : undefined}
+                onAccessibilityAction={() => row.member && onRemove?.(row.member)}
+                style={styles.rank}
+              >
                 <Text style={styles.place}>{row.place}</Text>
                 {row.member ? <MemberAvatar member={row.member} size={40} ring={false} /> : null}
                 <View style={styles.flex}>
@@ -331,7 +354,12 @@ export function GroupBoard({ group, period }: { group: AppStudyGroup; period: Ap
                   {row.member && back === 0 ? <Status member={row.member} timed /> : null}
                 </View>
                 <Text style={styles.time}>{formatSpan(row.seconds)}</Text>
-              </View>
+                {row.member && others ? (
+                  <View style={styles.nudge}>
+                    <NudgeButton member={row.member} nudges={nudges} />
+                  </View>
+                ) : null}
+              </Pressable>
             ))}
             {long ? <MoreButton key="alles" all={all} count={ranked.length} onPress={() => setAll((current) => !current)} /> : null}
           </CardList>
@@ -340,29 +368,21 @@ export function GroupBoard({ group, period }: { group: AppStudyGroup; period: Ap
             <Text style={styles.body}>{resource.error ? messageFor(resource.error) : t('Ranglijst ophalen...', 'Loading leaderboard...')}</Text>
           </Card>
         )}
-        {ready && big && goal === 0 ? <Text style={styles.hint}>{t(`Samen ${formatSpan(total)}.`, `Together ${formatSpan(total)}.`)}</Text> : null}
+        {ready && others && !perPost ? (
+          <Text style={styles.hint}>
+            {t(
+              'Met het ballonnetje moedig je aan wie bezig is, en por je wie dat niet is. Een keer per dag per persoon.',
+              'With the speech bubble you cheer on whoever is studying, and nudge everyone else. Once a day per person.',
+            )}
+          </Text>
+        ) : null}
         {perPost ? (
           <Text style={styles.hint}>{t('Gemiddeld per lid, zodat elke post evenveel kans heeft.', 'Average per member, so every post has the same chance.')}</Text>
         ) : null}
       </View>
 
-      {picking === 'when' ? (
-        <Sheet visible title={t('Periode', 'Period')} onClose={() => setPicking(null)}>
-          <CardList>
-            {choices.map((choice) => (
-              <Option
-                key={choice.label}
-                label={choice.label}
-                active={choice.scope === scope && choice.back === back}
-                onPress={() => turn(choice.scope, choice.back)}
-              />
-            ))}
-          </CardList>
-          <Text style={styles.hint}>{t('Met de pijltjes naast de periode blader je verder terug.', 'Use the arrows next to the period to go further back.')}</Text>
-        </Sheet>
-      ) : null}
-      {picking === 'by' ? (
-        <Sheet visible title={t('Ranglijst', 'Leaderboard')} onClose={() => setPicking(null)}>
+      {picking ? (
+        <Sheet visible title={t('Ranglijst', 'Leaderboard')} onClose={() => setPicking(false)}>
           <CardList>
             {(['person', 'post'] as const).map((value) => (
               <Option
@@ -371,7 +391,7 @@ export function GroupBoard({ group, period }: { group: AppStudyGroup; period: Ap
                 active={by === value}
                 onPress={() => {
                   setBy(value);
-                  setPicking(null);
+                  setPicking(false);
                 }}
               />
             ))}
@@ -390,21 +410,6 @@ function Picker({ label, onPress }: { label: string; onPress: () => void }) {
         {label}
       </Text>
       <ChevronDown color={COLORS.muted} size={18} />
-    </Pressable>
-  );
-}
-
-function Arrow({ label, disabled = false, onPress, children }: { label: string; disabled?: boolean; onPress: () => void; children: React.ReactNode }) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ disabled }}
-      disabled={disabled}
-      onPress={onPress}
-      style={({ pressed }) => [styles.arrow, pressed && styles.pressed, disabled && styles.off]}
-    >
-      {children}
     </Pressable>
   );
 }
@@ -445,16 +450,12 @@ const styles = StyleSheet.create({
   live: { color: COLORS.okInk },
   present: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, minHeight: 48 },
   presentText: { flex: 1, fontFamily: FONTS.semibold, fontSize: 17, color: COLORS.strong },
-  together: { gap: SPACING.sm },
-  togetherLine: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: SPACING.md },
-  total: { fontFamily: FONTS.bold, fontSize: 32, letterSpacing: -1.1, color: COLORS.strong, fontVariant: ['tabular-nums'] },
-  togetherText: { ...TYPE.body, color: COLORS.body },
+  period: { gap: SPACING.lg },
+  goal: { gap: SPACING.xs },
+  nudge: { marginLeft: -SPACING.xs },
   pickers: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.sm, minHeight: 44, marginBottom: 4 },
-  when: { flexDirection: 'row', alignItems: 'center', flexShrink: 1 },
   picker: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 44, flexShrink: 1 },
   pickerText: { flexShrink: 1, fontFamily: FONTS.semibold, fontSize: 16, color: COLORS.strong },
-  arrow: { width: 36, height: 44, alignItems: 'center', justifyContent: 'center' },
-  off: { opacity: 0.25 },
   more: { minHeight: 52, alignItems: 'center', justifyContent: 'center' },
   moreText: { fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.strong },
   hint: { ...TYPE.small, color: COLORS.muted, marginTop: SPACING.sm, paddingHorizontal: SPACING.xs },

@@ -102,7 +102,7 @@ export function ShowcaseTiles({
               {t("Avatars en thema's", 'Avatars and themes')}
             </Text>
           ) : null}
-          <Coins amount={overview.coins} />
+          <Coins amount={overview.coins} size={20} />
         </View>
       </Pressable>
     </View>

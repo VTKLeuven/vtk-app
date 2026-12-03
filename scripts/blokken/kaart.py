@@ -42,21 +42,24 @@ def glad(p,s,closed=False):
   f=gaussian_filter1d(np.vstack([2*q[0]-q[1:][::-1],q,2*q[-1]-q[:-1][::-1]]),s,axis=0); return f[m-1:2*m-1]
 
 def ringweg(pos,size):
-  """Een lus om alles heen, met bochten naar binnen waar geen perceel ligt, zoals de R23."""
+  """Een lus om alles heen, zoals een ring op de plaats van de oude stadswallen (de R23, de Antwerpse
+  Leien, de Périphérique): enkele lange, bijna rechte stukken met brede bochten ertussen, ongelijk
+  van lengte, en nergens een deuk naar binnen."""
   pts=np.concatenate([pos+size*np.array(q) for q in((0,0),(0,1),(1,0),(1,1))]).astype(float); h=pts[ConvexHull(pts).vertices]
   mid=(h.min(0)+h.max(0))/2; a=np.linspace(0,2*np.pi,360,endpoint=False); u=np.stack([np.cos(a),np.sin(a)],1)
   r=np.array([((h-mid)@d).max() for d in u])                               # steunfunctie
   hull=np.array([min(r[j]/max(1e-6,u[i]@u[j]) for j in range(360) if u[i]@u[j]>.2) for i in range(360)])
-  hull=gaussian_filter1d(np.maximum(hull,gaussian_filter1d(hull,14,mode='wrap')),9,mode='wrap')+GAP/2+5
-  # Hoeveel plaats er per richting over is, en daar enkele deuken van ongelijke diepte in
+  krap=hull+GAP/2+5; R=krap.mean(); rnd=np.random.default_rng(int(np.abs(pos).sum())+len(pos))
+  # De wal: een veelhoek van vijf tot acht zijden die de stad raakt, elke zijde op een eigen afstand
+  n=int(rnd.integers(5,9)); stap=2*np.pi/n; phi=rnd.uniform(0,stap)+stap*np.arange(n)+rnd.uniform(-.16,.16,n)*stap
+  ver=np.interp(phi%(2*np.pi),a,r,period=2*np.pi)+GAP/2+5+R*rnd.uniform(0,.05,n); nu=np.stack([np.cos(phi),np.sin(phi)],1)
+  wal=np.array([min(ver[j]/c for j,c in enumerate(nu@d) if c>.05) for d in u])
+  wal*=1+sum(rnd.uniform(.012,.025)*np.cos(k*a+rnd.uniform(0,2*np.pi)) for k in(2,3,5))    # geen stuk is helemaal recht
+  # De hoeken worden brede bochten; dichter dan `krap` mag de ring nergens komen
+  z=glad(mid+u*wal[:,None],max(8,R*.3),True)-mid; o=np.arctan2(*z.T[::-1])%(2*np.pi); s=o.argsort()
+  hull=np.maximum(np.interp(a,o[s],np.hypot(*z.T)[s],period=2*np.pi),krap)
   rand=np.concatenate([np.concatenate([[(x+t,y+s*d) for t in range(0,w+1,4) for s in(0,1)],[(x+s*w,y+t) for t in range(0,d+1,4) for s in(0,1)]]) for (x,y),(w,d) in zip(pos,size)]).astype(float)
   d=rand-mid; pw=np.arctan2(*d.T[::-1])%(2*np.pi); pr=np.hypot(*d.T); hoek=lambda b: np.abs((a-b+np.pi)%(2*np.pi)-np.pi)
-  nodig=np.array([pr[np.abs((pw-b+np.pi)%(2*np.pi)-np.pi)<.12].max(initial=0) for b in a])+RING+7
-  over=np.maximum(0,hull-nodig); vrij_=over.copy(); R=hull.mean()
-  for k in range(7):
-    i=int(vrij_.argmax())
-    if vrij_[i]<R*.03: break
-    br=(.2,.27,.23)[k%3]; hull=hull-min(over[i]*.85,R*(.115,.075,.095)[k%3])*np.exp(-(hoek(a[i])/br)**2); vrij_[hoek(a[i])<.62]=0
   for _ in range(90):                                                     # waar een perceel te dicht komt, wijkt de ring uit
     ring=glad(mid+u*hull[:,None],6,True); af=np.hypot(*(rand[:,None]-ring[None]).transpose(2,0,1)).min(1)
     q=ring-mid; w=np.arctan2(*q.T[::-1])%(2*np.pi); o=w.argsort(); r=np.hypot(*q.T)

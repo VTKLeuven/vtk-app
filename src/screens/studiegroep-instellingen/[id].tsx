@@ -1,6 +1,6 @@
 import { useLocalSearchParams } from 'expo-router';
 
-import { LogOut, Share2, UserMinus } from 'lucide-react-native';
+import { LogOut, Share2 } from 'lucide-react-native';
 import { useState } from 'react';
 import {
   Alert,
@@ -11,7 +11,6 @@ import {
   View,
 } from 'react-native';
 
-import type { AppStudyMemberState } from '../../api/contract';
 import {
   fetchStudyOverview,
   leaveStudyGroup,
@@ -19,9 +18,7 @@ import {
 } from '../../api/endpoints';
 import { messageFor, useResource } from '../../api/useResource';
 import { HeadButton, PageHead } from '../../components/PageHead';
-import { MemberAvatar } from '../../components/studies/blokArt';
 import { shareGroupCode } from '../../components/studies/BlokGroep';
-import { buildingName } from '../../blokken/buildings';
 import { Button, Card, ErrorState, Loading, SectionHeading } from '../../components/ui';
 import { formatSpan } from '../../format';
 import { useTabRouter } from '../../navigation';
@@ -31,9 +28,9 @@ import { HeadScroll } from '../../components/HeadScroll';
 import { t } from '../../i18n';
 
 /**
- * De instellingen van een blokgroep: de code, het doel, de leden en eruit stappen.
- * Wie er zit en de ranglijst staan op het scherm van de groep zelf
- * (`studiegroep/[id].tsx`), dat dit opent.
+ * De instellingen van een blokgroep: de code, het doel en eruit stappen. De leden staan
+ * enkel in de ranglijst op het scherm van de groep zelf (`studiegroep/[id].tsx`), dat
+ * dit opent; daar haalt wie de groep maakte iemand eruit met lang drukken.
  */
 
 /** De doelen die je kan kiezen. Een vrij getal invullen levert niets extra op. */
@@ -69,32 +66,6 @@ export default function StudiegroepInstellingenScreen() {
     } finally {
       setBusy(false);
     }
-  };
-
-  const remove = (member: AppStudyMemberState) => {
-    if (!group) return;
-    Alert.alert(
-      t(`${member.name} verwijderen`, `Remove ${member.name}`),
-      t(
-        `${member.name} verdwijnt uit ${group.name} en ziet jullie tijden niet meer. De gestudeerde tijd zelf blijft van ${member.name}.`,
-        `${member.name} is removed from ${group.name} and no longer sees your times. The studied time itself stays with ${member.name}.`,
-      ),
-      [
-        { text: t('Laten staan', 'Keep'), style: 'cancel' },
-        {
-          text: t('Verwijderen', 'Remove'),
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              await leaveStudyGroup(group.id, member.userId);
-              await resource.reload();
-            } catch (error) {
-              Alert.alert(t('Dat lukte niet', 'That did not work'), groupErrorText(error));
-            }
-          },
-        },
-      ],
-    );
   };
 
   const leave = () => {
@@ -260,44 +231,14 @@ export default function StudiegroepInstellingenScreen() {
           </Card>
         </View>
 
-        <View style={styles.part}>
-          <SectionHeading>{t('Leden', 'Members')}</SectionHeading>
-          <Card>
-            {group.members.map((member, index) => (
-              <View key={member.userId} style={[styles.member, index === 0 && styles.memberFirst]}>
-                <MemberAvatar member={member} />
-                <View style={styles.memberText}>
-                  <Text style={styles.memberName} numberOfLines={1}>
-                    {member.isYou ? t(`${member.name} (jij)`, `${member.name} (you)`) : member.name}
-                  </Text>
-                  {member.post ? (
-                    <Text style={styles.memberSub} numberOfLines={1}>
-                      {member.post}
-                    </Text>
-                  ) : null}
-                  <Text style={styles.memberSub}>
-                    {member.studying
-                      ? member.building
-                        ? t(`Bouwt ${buildingName(member.building)}, ${formatSpan(member.liveSeconds ?? 0)}`, `Builds ${buildingName(member.building)}, ${formatSpan(member.liveSeconds ?? 0)}`)
-                        : t(`Nu bezig, ${formatSpan(member.liveSeconds ?? 0)}`, `Studying now, ${formatSpan(member.liveSeconds ?? 0)}`)
-                      : t(`${formatSpan(member.weekSeconds)} deze week`, `${formatSpan(member.weekSeconds)} this week`)}
-                  </Text>
-                </View>
-                {group.isOwner && !member.isYou ? (
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={t(`Verwijderen: ${member.name}`, `Remove: ${member.name}`)}
-                    onPress={() => remove(member)}
-                    hitSlop={8}
-                    style={({ pressed }) => [styles.remove, pressed && styles.pressed]}
-                  >
-                    <UserMinus color={COLORS.muted} size={17} />
-                  </Pressable>
-                ) : null}
-              </View>
-            ))}
-          </Card>
-        </View>
+        {group.isOwner && !praesidium && group.memberCount > 1 ? (
+          <Text style={styles.hint}>
+            {t(
+              'Iemand uit de groep halen? Hou zijn naam lang ingedrukt in de ranglijst van de groep.',
+              'Want to remove someone? Press and hold their name in the group leaderboard.',
+            )}
+          </Text>
+        ) : null}
       </HeadScroll>
     </>
   );
@@ -328,18 +269,5 @@ const styles = StyleSheet.create({
   goalText: { ...TYPE.small, color: COLORS.body },
   goalTextOn: { color: COLORS.onYellow, fontFamily: TYPE.cardTitle.fontFamily },
 
-  member: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.md,
-    paddingVertical: 9,
-    borderTopWidth: 1,
-    borderTopColor: COLORS.line,
-  },
-  memberFirst: { borderTopWidth: 0, paddingTop: 0 },
-  memberText: { flex: 1, minWidth: 0 },
-  memberName: { ...TYPE.body, fontFamily: TYPE.cardTitle.fontFamily, color: COLORS.ink },
-  memberSub: { ...TYPE.small, color: COLORS.muted },
-  remove: { padding: 6 },
   pressed: { opacity: 0.6 },
 });

@@ -1,15 +1,13 @@
 import { useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Check, MessageCircle, ThumbsUp } from 'lucide-react-native';
+import { Alert, Pressable, StyleSheet } from 'react-native';
 
 import { ApiError } from '../../api/client';
 import type { AppStudyGroup, AppStudyMemberState, AppStudyNudgeErrorCode } from '../../api/contract';
 import { sendStudyNudge } from '../../api/endpoints';
 import { messageFor } from '../../api/useResource';
 import { t } from '../../i18n';
-import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../../theme/tokens';
-import { Sheet } from '../planning/PlanningSheets';
-import { CardList } from '../ui';
-import { MemberAvatar } from './blokArt';
+import { COLORS, RADIUS } from '../../theme/tokens';
 
 /** De grenzen staan op de server (`lib/app-api/studyNudges.ts`); hier enkel de zinnen. */
 function nudgeErrorText(error: unknown): string {
@@ -48,12 +46,10 @@ export async function askForBreak(group: AppStudyGroup): Promise<void> {
   }
 }
 
-/** Iedereen in de groep, met één knop: aanmoedigen wie bezig is, porren wie dat niet is. */
-export function NudgeSheet({ group, onClose }: { group: AppStudyGroup; onClose: () => void }) {
+/** Aanmoedigen of porren, per persoon: de knop staat naast elke naam in de ranglijst. */
+export function useNudges(group: AppStudyGroup) {
   const [sent, setSent] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
-  const others = group.members.filter((member) => !member.isYou);
-
   const send = async (member: AppStudyMemberState) => {
     setBusy(true);
     try {
@@ -66,58 +62,36 @@ export function NudgeSheet({ group, onClose }: { group: AppStudyGroup; onClose: 
       setBusy(false);
     }
   };
+  return { sent, busy, send };
+}
 
+/** Het ballonnetje naast een naam. Wie bezig is, moedig je aan; wie dat niet is, por je. Wie pauzeert, laten we met rust. */
+export function NudgeButton({ member, nudges }: { member: AppStudyMemberState; nudges: ReturnType<typeof useNudges> }) {
+  if (member.isYou || member.paused) return null;
+  const done = nudges.sent.includes(member.userId);
+  const label = done
+    ? t(`Verstuurd naar ${member.name}`, `Sent to ${member.name}`)
+    : member.studying
+      ? t(`${member.name} aanmoedigen`, `Cheer on ${member.name}`)
+      : t(`${member.name} porren`, `Nudge ${member.name}`);
+  const Icon = done ? Check : member.studying ? ThumbsUp : MessageCircle;
   return (
-    <Sheet visible title={t('Porren', 'Nudge')} onClose={onClose}>
-      <Text style={styles.hint}>
-        {t(
-          'Wie bezig is, moedig je aan. Wie dat niet is, krijgt "Zou jij niet moeten studeren?". Eén keer per dag per persoon.',
-          'Cheer on whoever is studying. Everyone else gets "Shouldn\'t you be studying?". Once a day per person.',
-        )}
-      </Text>
-      <CardList>
-        {others.map((member) => {
-          const done = sent.includes(member.userId);
-          const label = done ? t('Verstuurd', 'Sent') : member.studying ? t('Aanmoedigen', 'Cheer on') : t('Porren', 'Nudge');
-          return (
-            <View key={member.userId} style={styles.row}>
-              <MemberAvatar member={member} />
-              <Text style={styles.name} numberOfLines={1}>
-                {member.name}
-              </Text>
-              {/* Wie even pauzeert, laten we met rust. */}
-              {member.paused ? (
-                <Text style={styles.hint}>{t('Pauze', 'Break')}</Text>
-              ) : (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={`${label}: ${member.name}`}
-                  disabled={busy || done}
-                  onPress={() => void send(member)}
-                  style={({ pressed }) => [styles.button, (pressed || done) && styles.pressed]}
-                >
-                  <Text style={styles.buttonText}>{label}</Text>
-                </Pressable>
-              )}
-            </View>
-          );
-        })}
-      </CardList>
-    </Sheet>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled: nudges.busy || done }}
+      disabled={nudges.busy || done}
+      hitSlop={6}
+      onPress={() => void nudges.send(member)}
+      style={({ pressed }) => [styles.button, pressed && styles.pressed, done && styles.done]}
+    >
+      <Icon color={COLORS.strong} size={17} />
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  hint: { ...TYPE.small, color: COLORS.muted },
-  row: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, minHeight: 58 },
-  name: { flex: 1, fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.ink },
-  button: {
-    minHeight: 38,
-    justifyContent: 'center',
-    paddingHorizontal: SPACING.md,
-    borderRadius: RADIUS.pill,
-    backgroundColor: COLORS.wash,
-  },
-  buttonText: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.strong },
+  button: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: RADIUS.pill, backgroundColor: COLORS.wash },
   pressed: { opacity: 0.5 },
+  done: { opacity: 0.45 },
 });
