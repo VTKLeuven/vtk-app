@@ -17,6 +17,7 @@ import { UpcomingLessonsList, useUpcomingLessons } from '../components/planning/
 import { Prose } from '../components/Prose';
 import { RewardCoins } from '../components/RewardCoins';
 import { ServiceList } from '../components/ServiceList';
+import { SpelHome } from '../components/spel/SpelHome';
 import { LibraryCard } from '../components/LibraryCard';
 import { MagazineReader } from '../components/MagazineReader';
 import { LinkCard, TaskCard, THEOKOT_CARD_PHOTO, THEOKOT_CARD_POSITION } from '../components/TaskCard';
@@ -58,6 +59,8 @@ const AHEAD_DAYS = 60;
  * - de vier Alma's op campus Arenberg (`AlmaToday`);
  * - "Ook binnenkort": de evenementen vanaf morgen als schuiflijst. Wat de kop
  *   vandaag al toont, staat hier niet nog eens;
+ * - "Spelen": het weetje van de dag, de quiz en de spelletjes (`SpelHome`,
+ *   december 2026);
  * - "Snel naar".
  *
  * Tot dan (voorstel F1) opende Home met een foto over de volle breedte die om de
@@ -292,6 +295,8 @@ export default function HomeScreen() {
             </ScrollView>
           </HomeSection>
         ) : null}
+
+        <SpelHome />
 
         <HomeSection title={t('Snel naar', 'Quick links')}>
           <Shortcuts

@@ -29,7 +29,14 @@ import type {
   AppPage,
   AppPassHolder,
   AppPiano,
+  AppDuel,
   AppFriendCode,
+  AppGameBoard,
+  AppGameKey,
+  AppGameScoreResult,
+  AppQuiz,
+  AppQuizAnswerResult,
+  AppSpel,
   AppFriends,
   AppFriendTimetable,
   AppPlanning,
@@ -720,4 +727,43 @@ export function fetchAlma(locale: AppLocale, datum?: string, all = false): Promi
 /** De bibliotheken van KU Leuven: bezetting, open of niet, en de link naar KURT. */
 export function fetchLibraries(locale: AppLocale): Promise<AppLibraries> {
   return apiFetch<AppLibraries>(appApi('/bib', { locale }), { timeout: 15_000 });
+}
+
+// ── Spelen ──────────────────────────────────────────────────────────────────
+
+/** Het weetje van vandaag, en met een login de quiz, je scores en je uitdagingen. */
+export function fetchSpel(locale: AppLocale): Promise<AppSpel> {
+  return apiFetch<AppSpel>(appApi('/spel', { locale }));
+}
+
+export function fetchQuiz(locale: AppLocale): Promise<AppQuiz> {
+  return apiFetch<AppQuiz>(appApi('/spel/quiz', { locale }));
+}
+
+/** Beginnen: vanaf nu loopt de klok. */
+export function startQuiz(locale: AppLocale): Promise<AppQuiz> {
+  return apiFetch<AppQuiz>(appApi('/spel/quiz', { locale }), { method: 'POST' });
+}
+
+export function answerQuiz(
+  locale: AppLocale,
+  input: { date: string; index: number; choice: number },
+): Promise<AppQuizAnswerResult> {
+  return apiFetch<AppQuizAnswerResult>(appApi('/spel/quiz/antwoord', { locale }), { method: 'POST', body: input });
+}
+
+export function submitGameScore(game: AppGameKey, score: number): Promise<AppGameScoreResult> {
+  return apiFetch<AppGameScoreResult>(appApi('/spel/scores'), { method: 'POST', body: { game, score } });
+}
+
+export function fetchGameBoard(game: AppGameKey): Promise<AppGameBoard> {
+  return apiFetch<AppGameBoard>(appApi(`/spel/scores/${encodeURIComponent(game)}`));
+}
+
+export function createDuel(input: { game: AppGameKey; friendId: string; seed: number; score: number }): Promise<AppDuel> {
+  return apiFetch<AppDuel>(appApi('/spel/duels'), { method: 'POST', body: input });
+}
+
+export function playDuel(id: string, score: number): Promise<AppDuel> {
+  return apiFetch<AppDuel>(appApi(`/spel/duels/${encodeURIComponent(id)}`), { method: 'POST', body: { score } });
 }

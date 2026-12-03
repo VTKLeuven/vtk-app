@@ -76,6 +76,10 @@ const TOPICS: Record<AppNotificationTopic, { label: string; hint: string }> = {
     label: t('Zou jij niet moeten studeren?', "Shouldn't you be studying?"),
     hint: t('Van een groepsgenoot, hoogstens drie keer per dag en niet na 21 uur.', 'From someone in your group, at most three times a day and not after 9 pm.'),
   },
+  'spel.duel': {
+    label: t('Uitdagingen van vrienden', 'Challenges from friends'),
+    hint: t('Als een vriend je uitdaagt in een spelletje, of jouw uitdaging speelde.', 'When a friend challenges you to a game, or played yours.'),
+  },
 };
 
 export default function MeldingenScreen() {

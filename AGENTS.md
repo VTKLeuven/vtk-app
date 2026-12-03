@@ -218,7 +218,8 @@ bij samen blokken en de widget met de teller, met de iOS-extensies in `targets/`
    tegels met het logo van de plek, `ServiceList`; de naam staat er enkel in het
    Engels onder, want een international weet niet dat cudi de course shop is),
    je lessen, "Voor jou", Alma, "Ook binnenkort" (de evenementen vanaf morgen als
-   schuiflijst) en "Snel naar". **Broodjes en shiften staan nooit tussen je
+   schuiflijst), "Spelen" (het weetje, de quiz van de dag en de spelletjes) en
+   "Snel naar". **Broodjes en shiften staan nooit tussen je
    lessen.** **Kalender volgt Home** (november 2026): een geel vlak
    (`YellowHead`) met de bel en de tabbladen als pillen. **Op Kalender, Studies
    en Tickets is de gele kop op elk tabblad even hoog** (eind november 2026):
@@ -434,6 +435,17 @@ bij samen blokken en de widget met de teller, met de iOS-extensies in `targets/`
 - `src/screens/liederboek.tsx`, `src/screens/lied/[id].tsx`, `src/liederboek.ts` -
   Meer › Liederboek: de liedjes van codex.rondgezang.be (met toestemming), in
   de app zelf bewaard (`src/data/liederboek.json`). Zie `docs/liederboek.md`.
+- `src/spel/`, `src/components/spel/`, `src/pixel/`, `src/screens/spelen.tsx`,
+  `quiz.tsx`, `spel/[key].tsx` - Spelen (december 2026): het weetje van de dag,
+  de quiz van de dag (tien vragen, dezelfde voor jou en je vrienden) en zestien
+  spelletjes met een ingenieurskant, als sectie op Home en als scherm. Welke
+  spelletjes er zijn en hoe hun score telt, staat in het contract (`APP_GAMES`);
+  de weetjes, de vragen en wat juist is staan op de site (`lib/spel/`). Een spel
+  krijgt een zaadje (`src/spel/random.ts`) en is daarmee volledig bepaald: zo
+  speelt een vriend bij een uitdaging exact hetzelfde spel. **Gebruik in een spel
+  dus nooit `Math.random`**, enkel de `rng` uit dat zaadje. De tekeningen zijn
+  pixelart als SVG (`src/pixel/`, kleuren in `PIXEL` in `tokens.ts`), in de stijl
+  van de pixelstad, op een eigen pastel tegel zodat ze ook in het donker lezen.
 - `src/screens/wegwijzer.tsx`, `src/floorplan/` - Meer › Wegwijzer: het
   grondplan van de VTK Jobfair, overgenomen uit vtk-floorplan-app (de onderdelen
   in `src/floorplan/` zijn bijna letterlijk die van daar, met `theme.ts` als

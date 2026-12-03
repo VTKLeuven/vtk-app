@@ -33,6 +33,8 @@ const NATIVE_ROUTES: Record<string, string> = {
   // De admin. Het CMS of een aankondiging die naar /admin wijst, komt op Beheer
   // uit; wie er geen rechten voor heeft, krijgt daar de melding van de server.
   '/admin': '/beheer',
+  // Spelen heeft geen pagina op de site; een link in een aankondiging opent het hier.
+  '/spelen': '/spelen',
 };
 
 /**

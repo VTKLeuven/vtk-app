@@ -61,6 +61,11 @@ export const TAB_ROUTES = {
     'bib',
     // De openingsuren van de cursusdienst op Home openen de tijdsloten.
     'cudi-tijdsloten',
+    // Spelen: het weetje, de quiz van de dag en de spelletjes (december 2026).
+    'spelen',
+    'quiz',
+    'spel/[key]',
+    'vrienden',
   ],
   kalender: ['evenement/[id]', 'ticket/[slug]',
     'ticket-bestellen/[slug]', 'mijn-tickets', 'meldingen',
@@ -117,6 +122,11 @@ export const TAB_ROUTES = {
     'lied/[id]',
     // Het grondplan van de jobfair (uit vtk-floorplan-app).
     'wegwijzer',
+    // Spelen, voor een link uit het CMS of een pushbericht dat hier opent.
+    'spelen',
+    'quiz',
+    'spel/[key]',
+    'vrienden',
   ],
 } as const;
 

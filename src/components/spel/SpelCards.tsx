@@ -1,0 +1,233 @@
+import { Lightbulb, Swords } from 'lucide-react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+
+import type { AppBoardRow, AppDuel, AppFact, AppGameSummary, AppQuizSummary } from '../../api/contract';
+import { t } from '../../i18n';
+import { PixelSprite, PixelTileView } from '../../pixel/PixelSprite';
+import { BOARD, TROPHY } from '../../pixel/sprites';
+import { formatScore, gameInfo, type GameInfo } from '../../spel/games';
+import { COLORS, FONTS, PIXEL, RADIUS, SPACING } from '../../theme/tokens';
+import { CARD_SHADOW } from '../HomeSection';
+
+/**
+ * De bouwstenen van Spelen, gedeeld door Home en het scherm Spelen: het weetje,
+ * de quiz, een tegel per spel, een uitdaging en een ranglijst. Witte kaarten met
+ * de zachte schaduw van Home; de pixeltekeningen staan op hun eigen pastel tegel.
+ */
+
+export function FactCard({ fact }: { fact: AppFact }) {
+  return (
+    <View style={styles.card} accessible accessibilityLabel={`${t('Weetje van de dag', 'Fact of the day')}, ${fact.topic}. ${fact.text}`}>
+      <View style={styles.factHead}>
+        <View style={styles.factIcon}>
+          <Lightbulb size={16} color={PIXEL.ink} />
+        </View>
+        <Text style={styles.kicker}>{t('Weetje van de dag', 'Fact of the day')}</Text>
+        <Text style={styles.topic}>{fact.topic}</Text>
+      </View>
+      <Text style={styles.factText}>{fact.text}</Text>
+    </View>
+  );
+}
+
+/** De quiz van vandaag: beginnen, verdergaan, of hoe je het deed tegenover je vrienden. */
+export function QuizCard({ quiz, onPress }: { quiz: AppQuizSummary | null; onPress: () => void }) {
+  const mine = quiz?.mine ?? null;
+  const count = quiz?.questionCount ?? 10;
+  const leader = quiz?.board[0] ?? null;
+  let line: string;
+  let action: string;
+  if (!quiz) {
+    line = t('Log in om mee te spelen', 'Log in to play');
+    action = t('Inloggen', 'Log in');
+  } else if (!mine) {
+    line = t(`${count} vragen, 20 seconden per vraag`, `${count} questions, 20 seconds each`);
+    action = t('Starten', 'Start');
+  } else if (!mine.finished) {
+    line = t(`${mine.answered} van ${count} beantwoord`, `${mine.answered} of ${count} answered`);
+    action = t('Verder', 'Continue');
+  } else {
+    line = t(`Jij had ${mine.correct} van ${count} juist`, `You got ${mine.correct} of ${count} right`);
+    action = t('Bekijken', 'View');
+  }
+  const others = quiz ? quiz.board.filter((row) => !row.me).length : 0;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${t('Quiz van de dag', 'Daily quiz')}. ${line}. ${action}`}
+      onPress={onPress}
+      style={({ pressed }) => [styles.card, styles.quiz, pressed && styles.pressed]}
+    >
+      <PixelTileView sprite={BOARD} tile="yellow" size={56} />
+      <View style={styles.quizText}>
+        <Text style={styles.cardTitle}>{t('Quiz van de dag', 'Daily quiz')}</Text>
+        <Text style={styles.line}>{line}</Text>
+        {leader && mine?.finished ? (
+          <Text style={styles.subtle} numberOfLines={1}>
+            {leader.me
+              ? others > 0
+                ? t('Jij staat eerst bij je vrienden', 'You are top among your friends')
+                : t('Nog niemand van je vrienden speelde', 'None of your friends played yet')
+              : t(`${leader.name} staat eerst met ${leader.score}`, `${leader.name} leads with ${leader.score}`)}
+          </Text>
+        ) : others > 0 ? (
+          <Text style={styles.subtle}>{t(`${others} vrienden speelden al`, `${others} friends played already`)}</Text>
+        ) : null}
+      </View>
+      <View style={styles.pill}>
+        <Text style={styles.pillText}>{action}</Text>
+      </View>
+    </Pressable>
+  );
+}
+
+/** Een tegel voor één spel: de tekening, de naam, en je beste of de leider van de week. */
+export function GameTile({ info, summary, onPress, compact = false }: { info: GameInfo; summary?: AppGameSummary; onPress: () => void; compact?: boolean }) {
+  const best = summary?.best ?? null;
+  const leader = summary?.leader ?? null;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={[info.name, info.tagline, best != null ? t(`je beste: ${formatScore(info, best)}`, `your best: ${formatScore(info, best)}`) : null].filter(Boolean).join(', ')}
+      onPress={onPress}
+      style={({ pressed }) => [styles.card, styles.tile, compact && styles.tileCompact, pressed && styles.pressed]}
+    >
+      <PixelTileView sprite={info.sprite} tile={info.tile} size={compact ? 52 : 60} />
+      <Text style={styles.tileName} numberOfLines={1}>
+        {info.name}
+      </Text>
+      {compact ? null : (
+        <Text style={styles.tileLine} numberOfLines={2}>
+          {info.tagline}
+        </Text>
+      )}
+      <View style={styles.tileFoot}>
+        {best != null ? (
+          <Text style={styles.tileBest} numberOfLines={1}>
+            {formatScore(info, best)}
+          </Text>
+        ) : (
+          <Text style={styles.tileNew}>{t('Nieuw', 'New')}</Text>
+        )}
+        {leader && !leader.me && !compact ? (
+          <View style={styles.leader}>
+            <PixelSprite sprite={TROPHY} size={12} />
+            <Text style={styles.leaderText} numberOfLines={1}>
+              {leader.name.split(' ')[0]}
+            </Text>
+          </View>
+        ) : null}
+      </View>
+    </Pressable>
+  );
+}
+
+/** Een uitdaging in de lijst: tegen wie, welk spel, en wat er nog moet gebeuren. */
+export function DuelRow({ duel, onPlay }: { duel: AppDuel; onPlay: () => void }) {
+  const info = gameInfo(duel.game);
+  if (!info) return null;
+  const toPlay = duel.status === 'open' && duel.role === 'opponent' && duel.myScore == null;
+  let line: string;
+  if (toPlay) line = t(`${duel.friendName} daagt je uit: ${formatScore(info, duel.theirScore)}`, `${duel.friendName} challenges you: ${formatScore(info, duel.theirScore)}`);
+  else if (duel.status === 'open') line = t(`Wachten op ${duel.friendName}`, `Waiting for ${duel.friendName}`);
+  else if (duel.status === 'expired') line = t(`${duel.friendName} speelde niet op tijd`, `${duel.friendName} did not play in time`);
+  else
+    line =
+      duel.outcome === 'won'
+        ? t(`Gewonnen van ${duel.friendName}`, `Beat ${duel.friendName}`)
+        : duel.outcome === 'lost'
+          ? t(`Verloren van ${duel.friendName}`, `Lost to ${duel.friendName}`)
+          : t(`Gelijk tegen ${duel.friendName}`, `Draw with ${duel.friendName}`);
+  const scores =
+    duel.status === 'done' ? `${formatScore(info, duel.myScore)}  ·  ${formatScore(info, duel.theirScore)}` : null;
+  return (
+    <Pressable
+      accessibilityRole={toPlay ? 'button' : undefined}
+      accessibilityLabel={`${info.name}. ${line}${scores ? `. ${scores}` : ''}`}
+      disabled={!toPlay}
+      onPress={onPlay}
+      style={({ pressed }) => [styles.duel, pressed && styles.pressed]}
+    >
+      <PixelTileView sprite={info.sprite} tile={info.tile} size={40} radius={12} />
+      <View style={styles.duelText}>
+        <Text style={styles.duelGame}>{info.name}</Text>
+        <Text style={[styles.duelLine, duel.outcome === 'won' && styles.won, duel.outcome === 'lost' && styles.lost]}>{line}</Text>
+        {scores ? <Text style={styles.subtle}>{t(`Jij ${formatScore(info, duel.myScore)}, ${duel.friendName.split(' ')[0]} ${formatScore(info, duel.theirScore)}`, `You ${formatScore(info, duel.myScore)}, ${duel.friendName.split(' ')[0]} ${formatScore(info, duel.theirScore)}`)}</Text> : null}
+      </View>
+      {toPlay ? (
+        <View style={styles.pill}>
+          <Swords size={14} color={COLORS.onSelectedAccent} />
+          <Text style={styles.pillText}>{t('Spelen', 'Play')}</Text>
+        </View>
+      ) : null}
+    </Pressable>
+  );
+}
+
+/** Een ranglijst: jij en je vrienden, beste eerst. `format` zet een score om. */
+export function Board({ rows, format, empty }: { rows: AppBoardRow[]; format: (row: AppBoardRow) => string; empty: string }) {
+  if (rows.length === 0) return <Text style={[styles.subtle, styles.boardEmpty]}>{empty}</Text>;
+  return (
+    <View style={styles.board}>
+      {rows.map((row, index) => (
+        <View key={`${row.friendId ?? 'ik'}:${index}`} style={[styles.boardRow, row.me && styles.boardMe]}>
+          <Text style={[styles.rank, index === 0 && styles.rankFirst]}>{index + 1}</Text>
+          <Text style={[styles.boardName, row.me && styles.boardNameMe]} numberOfLines={1}>
+            {row.me ? t('Jij', 'You') : row.name}
+          </Text>
+          {index === 0 ? <PixelSprite sprite={TROPHY} size={16} /> : null}
+          <Text style={styles.boardScore}>{format(row)}</Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: { backgroundColor: COLORS.surface, borderRadius: 20, padding: SPACING.lg, ...CARD_SHADOW },
+  pressed: { opacity: 0.85 },
+  factHead: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, marginBottom: SPACING.sm },
+  factIcon: { width: 26, height: 26, borderRadius: 8, backgroundColor: PIXEL.tiles.yellow, alignItems: 'center', justifyContent: 'center' },
+  kicker: { fontFamily: FONTS.semibold, fontSize: 13, color: COLORS.strong, flex: 1 },
+  topic: { fontFamily: FONTS.medium, fontSize: 12, color: COLORS.muted },
+  factText: { fontFamily: FONTS.regular, fontSize: 15, lineHeight: 22, color: COLORS.body },
+  quiz: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
+  quizText: { flex: 1, gap: 2 },
+  cardTitle: { fontFamily: FONTS.bold, fontSize: 17, color: COLORS.strong },
+  line: { fontFamily: FONTS.medium, fontSize: 14, color: COLORS.body },
+  subtle: { fontFamily: FONTS.regular, fontSize: 13, color: COLORS.muted },
+  pill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: COLORS.selected,
+    borderRadius: RADIUS.pill,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+  },
+  pillText: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.onSelectedAccent },
+  tile: { width: '47.5%', padding: SPACING.md, gap: 6 },
+  tileCompact: { width: 128 },
+  tileName: { fontFamily: FONTS.bold, fontSize: 15, color: COLORS.strong, marginTop: 4 },
+  tileLine: { fontFamily: FONTS.regular, fontSize: 12, lineHeight: 16, color: COLORS.muted, minHeight: 32 },
+  tileFoot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6 },
+  tileBest: { fontFamily: FONTS.semibold, fontSize: 13, color: COLORS.body, flexShrink: 1 },
+  tileNew: { fontFamily: FONTS.semibold, fontSize: 12, color: COLORS.muted },
+  leader: { flexDirection: 'row', alignItems: 'center', gap: 3, flexShrink: 1 },
+  leaderText: { fontFamily: FONTS.medium, fontSize: 12, color: COLORS.muted },
+  duel: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, paddingVertical: SPACING.md, paddingHorizontal: SPACING.lg },
+  duelText: { flex: 1, gap: 2 },
+  duelGame: { fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.strong },
+  duelLine: { fontFamily: FONTS.regular, fontSize: 14, color: COLORS.body },
+  won: { color: COLORS.okInk },
+  lost: { color: COLORS.dangerInk },
+  board: { gap: 2 },
+  boardEmpty: { paddingVertical: SPACING.sm },
+  boardRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, paddingVertical: 10, paddingHorizontal: SPACING.sm, borderRadius: 12 },
+  boardMe: { backgroundColor: COLORS.wash },
+  rank: { fontFamily: FONTS.bold, fontSize: 15, color: COLORS.muted, width: 22 },
+  rankFirst: { color: COLORS.strong },
+  boardName: { flex: 1, fontFamily: FONTS.medium, fontSize: 15, color: COLORS.body },
+  boardNameMe: { fontFamily: FONTS.bold, color: COLORS.strong },
+  boardScore: { fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.strong, fontVariant: ['tabular-nums'] },
+});

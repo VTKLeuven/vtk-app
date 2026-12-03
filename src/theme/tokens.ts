@@ -582,3 +582,54 @@ export const FLOORPLAN = {
     14: '#92400E',
   } as Record<number, string>,
 } as const;
+
+/**
+ * Pixelart (Spelen, december 2026). Het palet van de gebouwen van samen blokken
+ * (`scripts/blokken/vox.py`), zodat een tandwiel in een spelletje uit dezelfde
+ * doos komt als de bib op je eiland. Pixelart heeft in elk thema dezelfde
+ * kleuren, net als een QR-code: in het donker staat ze op haar eigen tegel.
+ *
+ * `tiles` zijn de pastelvlakken achter een icoon, zoals bij de avatars.
+ */
+export const PIXEL = {
+  ink: '#1D2742',
+  navy: '#0E1A36',
+  slate: '#46506A',
+  slate2: '#394259',
+  win: '#2B3B62',
+  yellow: '#FFD23F',
+  gold: '#EDBD22',
+  white: '#F4F5F7',
+  white2: '#D9DDE6',
+  steel: '#AEB7C6',
+  steel2: '#919BAE',
+  brick: '#B5533A',
+  brick2: '#A0452F',
+  orange: '#C9653C',
+  red: '#C8372D',
+  cream: '#F0E6CC',
+  stone: '#E3D3AE',
+  wood: '#7A5236',
+  grass: '#7DB35A',
+  leaf: '#4E8F4A',
+  green: '#2F9E6B',
+  water: '#7FB7DA',
+  blue: '#4F7FD0',
+  violet: '#7A5BC7',
+  pink: '#E79AA8',
+  copper: '#C77B3B',
+  tiles: {
+    yellow: '#FBE6A2',
+    mint: '#D4EBD9',
+    lilac: '#E6DDF5',
+    sky: '#CFE3F3',
+    peach: '#F8D8C4',
+    sand: '#EADFD1',
+    sage: '#DCE7CF',
+    fog: '#DCE0E9',
+    rose: '#F1D2CF',
+    periwinkle: '#C9D4F0',
+  },
+} as const;
+
+export type PixelTile = keyof typeof PIXEL.tiles;

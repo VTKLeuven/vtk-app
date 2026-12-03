@@ -1128,3 +1128,19 @@ Na een canvas met vier opties voor elk scherm:
   stuurt geen `coins` en geen `build`; dan toont de app enkel de gewone teller.
 - **Nog niet getest op een toestel.** Kotlin compileert; Swift is getypecheckt tegen
   de Catalyst-SDK, zonder Xcode.
+
+## December 2026: Spelen
+
+- **Op Home**, tussen "Ook binnenkort" en "Snel naar": het weetje van de dag, de
+  quiz van de dag en de spelletjes als schuiflijst. Een uitdaging die op je wacht,
+  schuift vooraan. Alles staat ook op een eigen scherm (`/spelen`).
+- **De quiz**: tien vragen, twintig seconden per vraag, dezelfde voor jou en je
+  vrienden en elke dag andere; daarna de ranglijst van je vrienden.
+- **Zestien spelletjes**: negen snelle (een minuut, vier knoppen: hoofdrekenen,
+  eenheden, kleurcode, logica, binair, elementen, grafieken, tandwielen,
+  hefboom), drie arcade (torenkraan, sorteerband, hoger of lager), een
+  reactietest (relais) en drie puzzels op tijd (leidingen, zekeringkast,
+  magazijn). Een ranglijst per week met je vrienden, en een vriend uitdagen om
+  exact hetzelfde spel te spelen.
+- Wacht op: de site met migratie `20261203130000_spelen`. Zonder de routes onder
+  `/api/app/v1/spel` valt de sectie op Home gewoon weg.
