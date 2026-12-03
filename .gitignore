@@ -42,3 +42,6 @@ yarn-error.*
 
 # Sleutels voor de stores (eas submit); nooit committen
 google-service-account.json
+
+# Python
+__pycache__/
