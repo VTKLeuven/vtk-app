@@ -17,6 +17,12 @@ struct StudyActivityAttributes: ActivityAttributes {
     var countsDown: Bool
     /// Niet leeg: de klok staat stil op deze tijd.
     var frozen: String
+    /// De werf, als pad in de app group (`WidgetArt.swift`); leeg in een build zonder widgets.
+    var art: String?
+    /// De balk loopt van `barStart` tot `barEnd`, of staat vast op `barValue`.
+    var barStart: Date?
+    var barEnd: Date?
+    var barValue: Double?
   }
 }
 

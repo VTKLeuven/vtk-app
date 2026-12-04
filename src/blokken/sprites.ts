@@ -94,6 +94,12 @@ function stageAt(progress: number, from: number[]): number {
 }
 
 /**
+ * Vanaf welke voortgang elk beeld van een gewoon gebouw te zien is: de vier werven, en op 1
+ * het gebouw dat af is. Zo weet de widget wanneer het volgende beeld komt (`widget.ts`).
+ */
+export const BUILDING_STEPS = [0, ...stages.slice(1).map((start, index) => (stages[index] + start) / 2), 1];
+
+/**
  * Een gebouw, of de werf ervan. `progress` is van 0 tot 1; pas op 1 is het af. Een
  * sleutel die deze app niet kent (een nieuwer gebouw), is een werf van het park.
  */

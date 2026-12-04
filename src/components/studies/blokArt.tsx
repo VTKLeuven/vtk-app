@@ -1,9 +1,10 @@
 import { Image } from 'expo-image';
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
-import type { AppStudyBuild, AppStudyLandmark, AppStudyMemberState } from '../../api/contract';
+import type { AppStudyLandmark, AppStudyMemberState } from '../../api/contract';
 import { AVATARS, COIN } from '../../blokken/avatars';
-import { landmarkProgress, minutesOf } from '../../blokken/buildings';
+import { landmarkProgress } from '../../blokken/buildings';
+import type { Plot } from '../../blokken/layout';
 import { buildingSprite, craneSprite, landmarkSprite, type Look, type Sprite } from '../../blokken/sprites';
 import { t } from '../../i18n';
 import { initials } from '../../planning/friends';
@@ -68,16 +69,9 @@ function Picture({ sprite, under, progress, width, label }: { sprite: Sprite; un
   );
 }
 
-export type Plot = { key: string; building: string; progress: number };
+export type { Plot };
 
-/** Hoever een bewaard gebouw staat: af, of de werf waar je stopte. */
-export function buildProgress(build: AppStudyBuild): number {
-  return build.completed ? 1 : Math.min(0.99, build.seconds / (minutesOf(build.building) * 60));
-}
-
-export function plotsOf(builds: AppStudyBuild[]): Plot[] {
-  return builds.map((build) => ({ key: build.id, building: build.building, progress: buildProgress(build) }));
-}
+export { buildProgress, plotsOf } from '../../blokken/layout';
 
 /** Een bedrag in bakstenen, waarmee je in de winkel betaalt. Geen bonnetjes van VTK. */
 export function Coins({ amount, prefix = '', color = COLORS.ink, size = 30 }: { amount: number; prefix?: string; color?: string; size?: number }) {

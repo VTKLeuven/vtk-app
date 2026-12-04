@@ -21,6 +21,7 @@ import { messageFor, useResource } from '../../api/useResource';
 import { buildingName, landmarkLine } from '../../blokken/buildings';
 import { focusWindows, windowsFrom } from '../../blokken/clock';
 import { themeToday } from '../../blokken/kerst';
+import { widgetCity, widgetOverview } from '../../blokken/widget';
 import { YellowHead, YellowHeadButton } from '../../components/YellowHead';
 import { Button, Card, ErrorState, Loading, StaleNotice } from '../../components/ui';
 import { lockApps, lockReport, ownsLock, syncFocus, unlockApps } from '../../focus';
@@ -123,6 +124,14 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
   // Je eiland van deze week, voor de tegel; hetzelfde verzoek als op Mijn Leuven.
   const city = useResource('studeren-stad', () => fetchStudyCity('week', 0), 'week:0', Boolean(viewer));
   const collection = useResource('studeren-verzameling', fetchStudyCollection, '', Boolean(viewer));
+
+  // De widgets op het startscherm en het vergrendelscherm: je stad en je werf (`src/blokken/widget.ts`).
+  useEffect(() => {
+    if (viewer && overview) widgetOverview(viewer.id, overview);
+  }, [viewer, overview]);
+  useEffect(() => {
+    if (viewer && city.data) widgetCity(viewer.id, city.data);
+  }, [viewer, city.data]);
 
   const openGroup = () => {
     if (group) router.push(`/studiegroep/${group.id}`);

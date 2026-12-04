@@ -12,14 +12,10 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import type { AppStudyLandmark, AppStudyVisitorKey } from '../../api/contract';
-import { landmarkProgress } from '../../blokken/buildings';
 import { flightOf, isChristmas, skyFor, sleighPixel } from '../../blokken/kerst';
+import { islandLayout } from '../../blokken/layout';
 import {
-  buildingSprite,
   carSprite,
-  cityPlan,
-  groundSprite,
-  landmarkSprite,
   vanSprite,
   visitorSprite,
   walkerSprite,
@@ -30,7 +26,7 @@ import {
   type StreetSprite,
 } from '../../blokken/sprites';
 import { t } from '../../i18n';
-import type { Plot } from './blokArt';
+import type { Plot } from '../../blokken/layout';
 import { BUBBLE_ROOM, Kerstman, SleighShadow, type Sky } from './Kerstman';
 
 /**
@@ -42,8 +38,6 @@ import { BUBBLE_ROOM, Kerstman, SleighShadow, type Sky } from './Kerstman';
  * één stap opzij op het beeld. Een gebouw ligt op laag `2 * volgorde`, en wie voorbijkomt
  * op de oneven laag erboven, zodat hij achter het volgende gebouw verdwijnt.
  */
-const PLOT = { w: 60, d: 36 };
-const BIG = { w: 120, d: 72 };
 /** Meer verkeer maakt het op een groot eiland enkel druk en traag. */
 const CARS = 8;
 const WALKERS = 7;
@@ -112,35 +106,13 @@ export function Island({
     }, [alive, still, setActive]),
   );
 
-  const big = landmarks.flatMap((landmark) => {
-    const sprite = landmarkSprite(landmark.key, landmarkProgress(landmark), look);
-    return sprite ? [{ key: landmark.key as string, sprite, ...BIG }] : [];
-  });
-  const plan = cityPlan(Math.max(size, plots.length), big.length);
-  const ground = groundSprite(plan, look);
+  const { plan, ground, buildings, headroom: room } = islandLayout(plots, landmarks, look, size);
   const scale = width / ground.w;
   // Op kerstdag vliegt de kerstman over elke stad waar verkeer is (`Kerstman.tsx`), en krijgt ze wat meer lucht.
   const christmas = alive && isChristmas();
   const flight = christmas ? flightOf(plan) : null;
   const grow = Math.min(1.5, Math.max(1, 1 / scale));
-
-  const buildings = [
-    ...big.slice(0, plan.big).map((entry, index) => ({ ...entry, slot: plan.slots[index] })),
-    ...plots.slice(-plan.plots).map((plot, index) => ({
-      key: plot.key,
-      sprite: buildingSprite(plot.building, plot.progress, look),
-      ...PLOT,
-      slot: plan.slots[plan.big + index],
-    })),
-  ].map(({ key, sprite, w, d, slot: [x, y, order] }) => ({
-    key,
-    sprite,
-    order,
-    left: x - y - d + plan.left,
-    top: plan.top - 1 + (x + y + w + d) / 2 - sprite.h,
-  }));
-  // De torens achteraan steken boven de bodem uit, en wie daar wandelt ook een beetje.
-  const headroom = Math.max(14, ...buildings.map(({ top }) => -top), flight ? skyFor(flight, plan, sleighPixel(scale, grow) / scale) + BUBBLE_ROOM / scale : 0);
+  const headroom = Math.max(room, flight ? skyFor(flight, plan, sleighPixel(scale, grow) / scale) + BUBBLE_ROOM / scale : 0);
 
   const moves: Move[] = [];
   const guests: (Move & { visitor: AppStudyVisitorKey })[] = [];

@@ -1,8 +1,8 @@
-# Blokken: de andere apps op slot, de widget en het vergrendelscherm
+# Blokken: de andere apps op slot, de widgets en het vergrendelscherm
 
 Sinds december 2026. Zolang de teller van samen blokken loopt, kunnen de andere
 apps op slot: alles behalve wat je toelaat, zoals Deep Focus in Forest. Op het
-startscherm toont een widget hoelang je al bezig bent.
+startscherm en het vergrendelscherm van een iPhone staan je stad en je werf.
 
 ## Wat waar staat
 
@@ -17,6 +17,9 @@ startscherm toont een widget hoelang je al bezig bent.
 | iOS: de teller op het vergrendelscherm (Live Activity) | `StudyActivity.swift` in de module en `StudyLiveActivity.swift` in `targets/StudyWidget` |
 | Meldingen bij het einde van een ronde of gebouw, ook in Expo Go | `src/blokken/alarms.ts` |
 | iOS: widget, en de twee extensies van het slot | `targets/` (via `@bacons/apple-targets`) |
+| De beelden en de tijdlijn van de widgets | `src/blokken/widget.ts` |
+| iOS: de beelden samenstellen in de app group | `WidgetArt.swift` in de module |
+| iOS: de widgets zelf | `targets/StudyWidget/` (`Shared.swift`, `StudyWidget.swift`, `CityWidget.swift`) |
 
 De module is optioneel geladen, zoals `vtk-wallet`: in Expo Go en in een oudere
 build is er geen slot en geen widget, en werkt Blokken zoals ervoor.
@@ -37,11 +40,47 @@ build is er geen slot en geen widget, en werkt Blokken zoals ervoor.
   server de sessie op dat moment; de rest loopt verder zonder slot.
 - **Enkel het toestel dat het slot zette**, meldt er iets over.
 
+## De widgets op een iPhone
+
+Twee widgets, sinds december 2026 (`targets/StudyWidget/`):
+
+- **Je werf** (soort `StudyWidget`, zoals de eerste widget met enkel de teller, zodat
+  wie die al had hem houdt): het gebouw waaraan je werkt met de kraan erachter, de
+  klok en een balk die vanzelf voller loopt. Klein en middelgroot op het startscherm,
+  en rond, rechthoekig en als regel op het vergrendelscherm. Zonder sessie het laatste
+  gebouw van je week en je uren.
+- **Mijn Leuven** (soort `CityWidget`): je stad van deze week, middelgroot en groot.
+  Terwijl je blokt, staat je werf erin. Maandag om middernacht wordt het eiland leeg.
+
+Een widget draait geen JavaScript en de app is meestal dicht. Daarom **tekent de app
+alles vooraf** (`src/blokken/widget.ts`): de stad en de werf bij elke stap van het
+gebouw, overdag en 's nachts, als PNG in de app group (`art/<set>/`, samengesteld door
+`WidgetArt.swift`). Daarbij hoort een tijdlijn van fasen (`widget.state`): vanaf
+wanneer welk beeld, welke klok, welke balk en welke tekst, al vertaald. De widget speelt
+die af en kiest zelf dag of nacht (`Daylight` in `Shared.swift`, dezelfde formule als
+`daylight.ts`). Zo groeit de werf op het startscherm ook met de app dicht, en gaan de
+lichten aan bij zonsondergang.
+
+- **De widget beslist niets.** Wat een fase is, rekent `clock.ts`; de widget kiest enkel
+  de laatste fase die al begon. Komt er een regel bij, zet ze dan in `widget.ts`.
+- **Tekenen gebeurt enkel als de beelden veranderen**: de naam van de set is een hash
+  van wat erop staat. Bij elke start van de app wordt de set één keer opnieuw getekend,
+  zodat een nieuwe tekening uit `maak.py` er meteen staat.
+- **Houd de beelden klein.** WidgetKit tekent geen beeld dat veel groter is dan de
+  widget, en een Live Activity start niet met een beeld groter dan haar plaats. De stad
+  krijgt één pixel per blokje (hoogstens 700 000 pixels), de werf twee.
+- De widgets en de module kijken bij een EAS Update of ze `drawArt` en `setWidget`
+  hebben (`widgetBridge` in `src/focus.ts`); een oudere build houdt de oude widget.
+- Op het vergrendelscherm en op een getint startscherm maakt iOS de tekening grijs of
+  wit; dat is zo bedoeld (`accentedArt` in `Shared.swift`).
+
 ## Het vergrendelscherm
 
 Op iOS een Live Activity, op Android een vaste melding; allebei ook zonder slot. Het
-systeem laat de klok lopen. De app kan niets bijwerken zolang ze dicht is: is de
-ronde of het gebouw voorbij, dan staat er op een iPhone "Kijk in de app". Een Live
+systeem laat de klok lopen. De Live Activity toont je werf in kleur en de balk uit de
+fase van de widgets. De app kan niets bijwerken zolang ze dicht is: is de ronde of het
+gebouw voorbij, dan staat er op een iPhone "Kijk in de app", en het beeld blijft de stap
+van de laatste keer (de widget op het vergrendelscherm groeit wel mee). Een Live
 Activity starten kan enkel met de app vooraan. `StudyActivityAttributes` staat in
 twee bestanden en moet gelijk blijven.
 

@@ -39,6 +39,14 @@ type VtkFocusModule = {
    * af is (seconden, 0 = stopwatch).
    */
   setTimer(state: TimerState, seconds: number, closesAt: number, title: string, target: number, windows: number[]): void;
+  /**
+   * De beelden van de widgets (`src/blokken/widget.ts`): elk stuk wordt één PNG in de app
+   * group, onder `art/<set>/`. Andere sets dan `set` en `keep` gaan weg. Ontbreekt in een
+   * build van voor december 2026.
+   */
+  drawArt?(set: string, keep: string[], sources: Record<string, string>, pieces: ArtPiece[]): Promise<boolean>;
+  /** Wat de widgets tonen, als JSON; leeg vergeet alles. Ontbreekt in een oudere build. */
+  setWidget?(json: string): void;
   // Alles hieronder bestaat enkel wanneer `canLock()` waar is.
   permissions(): Record<string, boolean>;
   lock(until: number, windows: number[]): Promise<void>;
@@ -57,6 +65,20 @@ type VtkFocusModule = {
 };
 
 export type FocusApp = { id: string; label: string };
+/**
+ * Eén beeld voor de widgets: lagen op elkaar, in blokjes vanaf linksboven. Een tekening is
+ * een PNG van vier pixels per blokje (`maak.py`); `scale` zegt hoeveel pixels per blokje het
+ * beeld krijgt.
+ */
+export type ArtPiece = {
+  name: string;
+  width: number;
+  height: number;
+  scale: number;
+  /** Groter dan zoveel pixels wordt het beeld verkleind; 0 = nooit. */
+  maxPixels: number;
+  layers: { source: string; x: number; y: number; w: number; h: number }[];
+};
 export type FocusPermission = 'screenTime' | 'usage' | 'overlay';
 
 const native = requireOptionalNativeModule<VtkFocusModule>('VtkFocus');
@@ -87,6 +109,12 @@ native?.setLabels({
   'widget.break': t('Pauze', 'Break'),
   'widget.target': t('tot je gebouw af is', 'until your building is finished'),
   'widget.stale': t('Kijk in de app', 'See the app'),
+  'widget.city': t('Mijn Leuven', 'My Leuven'),
+  'widget.empty': t('Open Blokken in de app', 'Open Studying in the app'),
+  'gallery.site': t('Je werf', 'Your building site'),
+  'gallery.siteText': t('Het gebouw dat je nu bouwt, met de tijd tot het af is.', 'The building you are working on, with the time until it is finished.'),
+  'gallery.city': t('Mijn Leuven', 'My Leuven'),
+  'gallery.cityText': t('Je stad van deze week, die groeit terwijl je blokt.', 'Your city this week, growing while you study.'),
   channel: t('Samen blokken', 'Study together'),
   notificationTitle: t('Je bent aan het blokken', 'You are studying'),
   notificationBody: t('Je andere apps staan op slot', 'Your other apps are locked'),
@@ -240,7 +268,7 @@ export function syncFocus(overview: AppStudyOverview, claim = false): void {
 
   if (session) {
     const build = session.build;
-    native.setTimer(
+    lastTimer = [
       session.paused ? 'paused' : 'running',
       build?.seconds ?? session.seconds,
       closesAt,
@@ -248,10 +276,32 @@ export function syncFocus(overview: AppStudyOverview, claim = false): void {
       session.subject ?? (build?.targetSeconds ? buildingName(build.building) : ''),
       build?.targetSeconds ?? 0,
       windows,
-    );
+    ];
   } else {
-    native.setTimer('idle', 0, 0, '', 0, []);
+    lastTimer = ['idle', 0, 0, '', 0, []];
   }
+  native.setTimer(...lastTimer);
+}
+
+/** Wat de teller laatst kreeg, om het vergrendelscherm opnieuw te tekenen wanneer er een beeld bij is. */
+let lastTimer: Parameters<VtkFocusModule['setTimer']> | null = null;
+
+/**
+ * De weg naar de widgets, voor `src/blokken/widget.ts`. `null` in Expo Go en in een build
+ * zonder widgets van de stad; dan blijft de widget wat hij was.
+ */
+export function widgetBridge() {
+  const { drawArt, setWidget } = native ?? {};
+  if (!native || typeof drawArt !== 'function' || typeof setWidget !== 'function') return null;
+  return {
+    drawArt: (set: string, keep: string[], sources: Record<string, string>, pieces: ArtPiece[]) =>
+      drawArt.call(native, set, keep, sources, pieces),
+    setWidget: (json: string) => {
+      setWidget.call(native, json);
+      // De teller op het vergrendelscherm neemt het beeld van de werf mee.
+      if (lastTimer) native.setTimer(...lastTimer);
+    },
+  };
 }
 
 /** Bij uitloggen: niets blijft op slot en de widget vergeet de teller. */
@@ -262,5 +312,7 @@ export function resetFocus(): void {
   unlockApps();
   clearPref(OWNER_PREF);
   clearPref(UNLOCKED_PREF);
+  lastTimer = null;
   native.setTimer('idle', 0, 0, '', 0, []);
+  if (typeof native.setWidget === 'function') native.setWidget('');
 }

@@ -5,7 +5,7 @@ family_controls = ENV['VTK_FAMILY_CONTROLS'] == '1'
 Pod::Spec.new do |s|
   s.name           = 'VtkFocus'
   s.version        = '1.0.0'
-  s.summary        = 'De widget van samen blokken, en de andere apps op slot.'
+  s.summary        = 'De widgets van samen blokken, en de andere apps op slot.'
   s.description    = 'Deelt de teller met de widget en zet met Screen Time de andere apps op slot.'
   s.author         = 'VTK Leuven'
   s.homepage       = 'https://vtk.be'
@@ -16,7 +16,9 @@ Pod::Spec.new do |s|
   s.static_framework = true
 
   s.dependency 'ExpoModulesCore'
-  s.frameworks = family_controls ? ['ActivityKit', 'WidgetKit', 'SwiftUI', 'FamilyControls', 'ManagedSettings', 'DeviceActivity'] : ['ActivityKit', 'WidgetKit']
+  # ImageIO en UniformTypeIdentifiers: de beelden van de widgets (`WidgetArt.swift`).
+  widget = ['ActivityKit', 'WidgetKit', 'ImageIO', 'UniformTypeIdentifiers']
+  s.frameworks = family_controls ? widget + ['SwiftUI', 'FamilyControls', 'ManagedSettings', 'DeviceActivity'] : widget
 
   s.source_files = '**/*.swift'
   s.pod_target_xcconfig = {

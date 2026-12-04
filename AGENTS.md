@@ -101,7 +101,8 @@ opent de pas zoals voordien in de browser. Zo blijft de app in Expo Go werken en
 valt een EAS Update naar een oudere build niet om. Een nieuwe native module hoort
 diezelfde vorm te hebben, met een terugval die werkt zonder.
 `modules/vtk-focus` (december 2026) heeft die vorm ook: het slot op de andere apps
-bij samen blokken en de widget met de teller, met de iOS-extensies in `targets/`
+bij samen blokken en de widgets (je werf en je stad, ook op het vergrendelscherm; de app
+tekent hun beelden vooraf in `src/blokken/widget.ts`), met de iOS-extensies in `targets/`
 (`@bacons/apple-targets`, enkel bij de build). Op iOS zit het slot achter
 `VTK_FAMILY_CONTROLS=1`, want het vraagt een entitlement van Apple. Lees
 `docs/blokken-slot.md` voor je eraan komt.
