@@ -1,12 +1,14 @@
+import { useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { ChevronRight, Crosshair, Navigation } from 'lucide-react-native';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { fetchRooms } from '../api/endpoints';
 import type { AppBuilding, AppCampusMap, AppRoom } from '../api/contract';
 import { messageFor, useResource } from '../api/useResource';
 import { metres, type LatLng } from '../campus/geo';
+import { placeFor, ROOMS_RESOURCE } from '../campus/match';
 import { usePosition, type PositionState } from '../campus/position';
 import { nearestNode, prepare, shortestPathToAny } from '../campus/route';
 import { CampusMap } from '../components/CampusMap';
@@ -59,8 +61,8 @@ function doorsFor(building: AppBuilding, campus: AppCampusMap): LatLng[] {
  * OSM geeft er vijf terug, waaronder beide richtingen van dezelfde halte, en de
  * eerste uit die lijst is geen keuze maar toeval. Genomen wordt de halte die het
  * dichtst bij het midden van het padennet ligt: dat is stabiel, en het is waar
- * de meeste mensen uitstappen. Zodra `expo-location` erin zit (fase 3) vervangt
- * de eigen positie dit hele stuk.
+ * de meeste mensen uitstappen. Wie zijn positie deelt en op de campus staat,
+ * vertrekt van daar en niet van hier.
  */
 function arrivalStop(campus: AppCampusMap): { lat: number; lng: number; name: string | null } | null {
   if (campus.busStops.length === 0) return null;
@@ -95,14 +97,37 @@ function openInMaps(building: AppBuilding): void {
 
 function floorLabel(floor: number | null): string | null {
   if (floor === null) return null;
-  return floor === 0 ? 'gelijkvloers' : `verdieping ${floor}`;
+  return floor === 0 ? t('gelijkvloers', 'ground floor') : t(`verdieping ${floor}`, `floor ${floor}`);
 }
 
 export default function LokalenScreen() {
+  // `waar`: de plaats van een les, zoals het lessenrooster ze schrijft. De
+  // planning stuurt die mee bij "Toon de weg"; zie `src/campus/match.ts`.
+  const { waar } = useLocalSearchParams<{ waar?: string }>();
   const [query, setQuery] = useState('');
   const [picked, setPicked] = useState<string | null>(null);
-  const resource = useResource('lokalen', () => fetchRooms());
+  // Zodra je zelf zoekt of een gebouw aantikt, laat het scherm `waar` los.
+  const [touched, setTouched] = useState(false);
+  const resource = useResource(ROOMS_RESOURCE, () => fetchRooms());
   const data = resource.data;
+
+  /**
+   * Waar je naartoe moet, als je vanuit de planning kwam. Het lokaal komt in het
+   * zoekveld, zodat het in de lijst staat met zijn verdieping; zijn gebouw wordt
+   * gekozen, zodat de route er meteen is. Vindt de app het lokaal niet, dan staat
+   * de tekst van het rooster in het zoekveld en zegt de lijst waarom.
+   */
+  const fromPlanning = !touched && waar ? waar : null;
+  const arrival = useMemo(
+    () => (fromPlanning && data ? placeFor(fromPlanning, data.buildings) : null),
+    [fromPlanning, data],
+  );
+  const shownQuery = fromPlanning
+    ? arrival
+      ? (arrival.room?.label ?? arrival.building.shortCode ?? arrival.building.name)
+      : fromPlanning
+    : query;
+  const shownPicked = fromPlanning ? (arrival?.building.id ?? null) : picked;
 
   const rooms = useMemo(
     () => (data ? data.buildings.flatMap((building) => building.rooms) : []),
@@ -110,7 +135,7 @@ export default function LokalenScreen() {
   );
 
   const results = useMemo(() => {
-    const term = normalise(query);
+    const term = normalise(shownQuery);
     if (!term) return rooms;
     const scored: { room: AppRoom; score: number }[] = [];
     for (const room of rooms) {
@@ -122,7 +147,7 @@ export default function LokalenScreen() {
     return scored
       .sort((a, b) => a.score - b.score || a.room.label.localeCompare(b.room.label, 'nl'))
       .map((entry) => entry.room);
-  }, [rooms, query]);
+  }, [rooms, shownQuery]);
 
   /**
    * Waar de kaart naartoe wijst.
@@ -132,10 +157,10 @@ export default function LokalenScreen() {
    * zien is. Tikken wint wel van zoeken, want dat is de meest recente keuze.
    */
   const focus = useMemo(() => {
-    if (picked) return picked;
+    if (shownPicked) return shownPicked;
     const ids = new Set(results.map((room) => room.buildingId));
     return ids.size === 1 ? [...ids][0] : null;
-  }, [picked, results]);
+  }, [shownPicked, results]);
 
   const graph = useMemo(() => (data ? prepare(data.campus.walk) : null), [data]);
 
@@ -152,11 +177,24 @@ export default function LokalenScreen() {
   const position = usePosition(campusCentre);
 
   /**
+   * Wie vanuit de planning de weg vraagt, wil ze van waar hij staat. Gaf hij die
+   * toestemming al eens, dan vertrekt de route meteen daar; zo niet, dan blijft het
+   * bij de halte en de knop "Vanaf hier", en wordt er bij het openen niets gevraagd.
+   */
+  const locateIfAllowed = position.locateIfAllowed;
+  const autoLocated = useRef(false);
+  useEffect(() => {
+    if (!waar || !campusCentre || autoLocated.current) return;
+    autoLocated.current = true;
+    void locateIfAllowed();
+  }, [waar, campusCentre, locateIfAllowed]);
+
+  /**
    * De route naar het gekozen gebouw.
    *
-   * Vertrek is voorlopig de bushalte: bruikbaar zonder één toestemmingsvraag, en
-   * het is waar de meeste mensen de campus binnenkomen. Zodra `expo-location`
-   * erin zit (fase 3) wordt dat de eigen positie.
+   * Vertrek is je eigen positie wanneer je die deelt en op de campus staat, en
+   * anders de bushalte: bruikbaar zonder één toestemmingsvraag, en het is waar de
+   * meeste mensen de campus binnenkomen.
    */
   const route = useMemo(() => {
     if (!data || !graph) return null;
@@ -218,8 +256,9 @@ export default function LokalenScreen() {
 
             <View style={styles.search}>
               <SearchField
-                value={query}
+                value={shownQuery}
                 onChange={(next) => {
+                  setTouched(true);
                   setQuery(next);
                   // Opnieuw beginnen te typen laat de keuze los; anders blijft de
                   // kaart een gebouw tonen dat niet meer in de lijst staat.
@@ -235,7 +274,11 @@ export default function LokalenScreen() {
                 selectedId={focus}
                 routePoints={route?.points ?? []}
                 here={position.state.kind === 'ok' ? position.state.at : null}
-                onSelect={(id) => setPicked((current) => (current === id ? null : id))}
+                onSelect={(id) => {
+                  setTouched(true);
+                  setQuery(shownQuery);
+                  setPicked(shownPicked === id ? null : id);
+                }}
               />
 
               <View style={styles.legendRow}>
@@ -313,7 +356,7 @@ function positionNote(state: PositionState): string | null {
       return t('Je positie is niet te bepalen, bijvoorbeeld binnen in een gebouw. De route vertrekt bij de bushalte.', 'Your position cannot be determined, for example inside a building. The route starts at the bus stop.');
     case 'away':
       return t(
-        `Je staat ${Math.round(state.metres / 100) / 10} km van de campus. Deze kaart houdt op aan de rand van Celestijnenlaan 200; gebruik t('In kaart-app', 'In maps app') om er te geraken.`,
+        `Je staat ${Math.round(state.metres / 100) / 10} km van de campus. Deze kaart houdt op aan de rand van Celestijnenlaan 200; gebruik "In kaart-app" om er te geraken.`,
         `You are ${Math.round(state.metres / 100) / 10} km from campus. This map stops at the edge of Celestijnenlaan 200; use "In maps app" to get there.`,
       );
     default:

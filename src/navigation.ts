@@ -72,7 +72,9 @@ export const TAB_ROUTES = {
     // Een vak in de planner (Per vak) opent zijn pagina op Burgieclan, en daar een document.
     'vak/[id]', 'pdf',
     // Je vriendencode tonen en die van een ander scannen, vanuit de planning.
-    'vrienden'],
+    'vrienden',
+    // De weg naar het lokaal van een les, vanuit het venster van die les.
+    'lokalen'],
   studies: [
     'studiegroep/[id]',
     'studiegroep/nieuw',

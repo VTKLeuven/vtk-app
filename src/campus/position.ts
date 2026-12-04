@@ -13,9 +13,9 @@ import { metres, type LatLng } from './geo';
  *
  * `expo-location` zit in de Expo SDK en dus in Expo Go. Dat is hier geen detail:
  * een module die daar niet in zit, maakt de app onbereikbaar op iPhone (zie
- * `AGENTS.md`). **Een APK van voor deze wijziging heeft de module niet**,
- * en `runtimeVersion` is voor elke SDK 54-build dezelfde, dus die krijgt deze
- * update ook aangeboden: bouw en verspreid een nieuwe APK voor je publiceert.
+ * `AGENTS.md`). **Een APK van voor deze module heeft ze niet**, en
+ * `runtimeVersion` is voor elke build van dezelfde SDK gelijk, dus die krijgt een
+ * update ook aangeboden: zie "native dependency" in `AGENTS.md`.
  */
 
 export type PositionState =
@@ -71,7 +71,21 @@ export function usePosition(campusCentre: LatLng | null) {
     }
   }, [campusCentre]);
 
+  /**
+   * Zoals `locate`, maar enkel wanneer de toestemming er al is. Zo kan een scherm
+   * waar je met een duidelijke bedoeling naartoe kwam (de weg naar je les) meteen
+   * van je eigen positie vertrekken, zonder dat het bij het openen de vraag stelt.
+   */
+  const locateIfAllowed = useCallback(async () => {
+    try {
+      const { granted } = await Location.getForegroundPermissionsAsync();
+      if (granted) await locate();
+    } catch {
+      // Niets gevraagd, dus ook niets te melden: de knop "Vanaf hier" blijft staan.
+    }
+  }, [locate]);
+
   const forget = useCallback(() => setState({ kind: 'idle' }), []);
 
-  return { state, locate, forget };
+  return { state, locate, locateIfAllowed, forget };
 }

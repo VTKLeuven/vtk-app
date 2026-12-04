@@ -122,6 +122,7 @@ export default function KalenderScreen() {
         onOpenEvent={(id) => router.push(`/evenement/${id}`)}
         onOpenCourse={(id) => router.push(`/vak/${id}`)}
         onOpenFriends={() => router.push('/vrienden')}
+        onOpenRoom={(location) => router.push({ pathname: '/lokalen', params: { waar: location } })}
         onOpenStudies={() => router.push({ pathname: '/studies', params: { tab: 'blokken' } })}
       />
     ) : (

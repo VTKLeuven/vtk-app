@@ -11,6 +11,7 @@ import {
   Flag,
   Link2,
   MapPin,
+  Navigation,
   RefreshCw,
   Repeat,
   ExternalLink,
@@ -20,7 +21,7 @@ import {
   Users,
   X,
 } from 'lucide-react-native';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   Alert,
   Linking,
@@ -34,7 +35,9 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import type { AppPlanning, AppPlanningSession } from '../../api/contract';
+import type { AppPlanning, AppPlanningSession, AppRooms } from '../../api/contract';
+import { cachedResource } from '../../api/useResource';
+import { placeFor, ROOMS_RESOURCE } from '../../campus/match';
 import { mondayOf, shortDay, TYPE_LABELS, type Ref } from '../../planning/grid';
 import type { PlanningHandle } from '../../planning/usePlanning';
 import { COLORS, FONTS, PLANNING, RADIUS, SPACING, TYPE } from '../../theme/tokens';
@@ -168,11 +171,14 @@ export function DetailSheet({
   selection,
   onClose,
   onOpenEvent,
+  onOpenRoom,
 }: {
   handle: PlanningHandle;
   selection: Selection;
   onClose: () => void;
   onOpenEvent: (id: string) => void;
+  /** De lokalenzoeker, met de plaats van een les zoals het rooster ze schrijft. */
+  onOpenRoom: (location: string) => void;
 }) {
   const planning = handle.data;
   // Het laatste wat open stond, blijft staan terwijl het blad wegschuift: zonder
@@ -275,6 +281,7 @@ export function DetailSheet({
       session={ref.session}
       planning={planning}
       onClose={onClose}
+      onOpenRoom={onOpenRoom}
     />
   );
 }
@@ -293,12 +300,14 @@ function SessionSheet({
   session,
   planning,
   onClose,
+  onOpenRoom,
 }: {
   visible: boolean;
   handle: PlanningHandle;
   session: AppPlanningSession;
   planning: AppPlanning;
   onClose: () => void;
+  onOpenRoom: (location: string) => void;
 }) {
   const busy = handle.busy;
   const run = handle.run;
@@ -363,6 +372,14 @@ function SessionSheet({
       </View>
 
       <View style={styles.actions}>
+        <RouteRow
+          location={session.location}
+          onPress={(location) => {
+            onClose();
+            onOpenRoom(location);
+          }}
+        />
+
         {parallel && session.hidden === null ? (
           <ActionRow
             icon={Users}
@@ -432,6 +449,39 @@ function SessionSheet({
         ) : null}
       </View>
     </Sheet>
+  );
+}
+
+/**
+ * De weg naar het lokaal van een les.
+ *
+ * Kijkt in wat de lokalenzoeker laatst ophaalde en haalt zelf niets op: een les
+ * aantikken hoort geen 70 kB over het netwerk te sturen. Staat de plaats in die
+ * lijst, dan noemt de knop het lokaal; staat ze er niet in (een les online, of op
+ * een andere campus), dan is er geen knop, want de kaart toont enkel Arenberg. Is
+ * er nog niets bewaard, dan staat de knop er wel en zoekt de lokalenzoeker het.
+ */
+function RouteRow({ location, onPress }: { location: string | null; onPress: (location: string) => void }) {
+  const place = useMemo(() => {
+    if (!location) return null;
+    const rooms = cachedResource<AppRooms>(ROOMS_RESOURCE);
+    return rooms ? placeFor(location, rooms.buildings) : undefined;
+  }, [location]);
+
+  // null: geen plaats, of een plaats die niet op de kaart staat.
+  if (!location || place === null) return null;
+  const target = place ? (place.room?.label ?? place.building.shortCode ?? place.building.name) : null;
+  return (
+    <ActionRow
+      icon={Navigation}
+      label={target ? t(`Toon de weg naar ${target}`, `Show the way to ${target}`) : t('Toon de weg', 'Show the way')}
+      hint={
+        place
+          ? place.building.name
+          : t('Zoekt het lokaal op de campuskaart.', 'Looks up the room on the campus map.')
+      }
+      onPress={() => onPress(location)}
+    />
   );
 }
 

@@ -139,6 +139,7 @@ export const PlanningView = memo(function PlanningView({
   onOpenCourse,
   onOpenStudies,
   onOpenFriends,
+  onOpenRoom,
   focus,
 }: {
   locale: AppLocale;
@@ -161,6 +162,8 @@ export const PlanningView = memo(function PlanningView({
   onOpenStudies: () => void;
   /** Je vriendencode tonen of scannen (`/vrienden`). */
   onOpenFriends: () => void;
+  /** De weg naar het lokaal van een les (`/lokalen?waar=...`). */
+  onOpenRoom: (location: string) => void;
 }) {
   const handle = usePlanning(locale);
   const { resource, data } = handle;
@@ -260,7 +263,7 @@ export const PlanningView = memo(function PlanningView({
           onClose={() => setPersonal(null)}
         />
       ) : null}
-      <DetailSheet handle={handle} selection={selection} onClose={() => setSelection(null)} onOpenEvent={onOpenEvent} />
+      <DetailSheet handle={handle} selection={selection} onClose={() => setSelection(null)} onOpenEvent={onOpenEvent} onOpenRoom={onOpenRoom} />
       <FriendLessonSheet lesson={friendLesson} planning={data} handle={handle} onClose={() => setFriendLesson(null)} />
       <FriendsSheet
         visible={choosingFriends}

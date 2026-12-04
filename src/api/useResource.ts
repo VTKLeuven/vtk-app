@@ -183,3 +183,12 @@ export function messageFor(error: Error | null): string {
   }
   return error.message;
 }
+
+/**
+ * Wat een ander scherm laatst ophaalde, zonder zelf iets op te halen. Voor een
+ * knop die wil weten of er iets te tonen valt, zonder bij elke tik het netwerk op
+ * te gaan. `null` wanneer dat scherm nog nooit open stond.
+ */
+export function cachedResource<T>(cacheKey: string, deps: string = ''): T | null {
+  return readCache<T>(`${cacheKey}:${deps}`)?.value ?? null;
+}
