@@ -4,7 +4,7 @@
     "slug": "vtk-app",
     "owner": "vtk-it",
     "scheme": "vtk",
-    "version": "1.5.0",
+    "version": "1.6.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",

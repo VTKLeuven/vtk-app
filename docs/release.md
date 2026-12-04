@@ -10,7 +10,9 @@ komen er naast.
   App Store-build voor iOS, op het kanaal `production`. `appVersionSource` staat
   op `remote`: EAS houdt het buildnummer (iOS) en de `versionCode` (Android) bij
   en verhoogt ze bij elke build (`autoIncrement`). Enkel `version` in `app.json`
-  (de versie die gebruikers zien, nu `1.0.0`) zet je zelf.
+  (de versie die gebruikers zien) zet je zelf. Is een versie eenmaal goedgekeurd,
+  dan neemt Apple er geen build meer onder aan, ook niet voor TestFlight
+  (ITMS-90186, "train is closed"): verhoog dan eerst `version`.
 - **`runtimeVersion`** hangt af van de variant (`app.config.ts`): de preview houdt
   `exposdk:58.0.0` voor Expo Go, de stores krijgen de `fingerprint`-policy. Zo
   komt een update in de stores enkel aan bij een build met dezelfde native kant.
