@@ -395,6 +395,11 @@ tekent hun beelden vooraf in `src/blokken/widget.ts`), met de iOS-extensies in `
   site, een half uur in de cache) en geeft ze door via `/api/app/v1/alma`. Wijzigt
   alma.be zijn opmaak, dan valt het menu weg tot `lib/alma/parse.ts` mee is; de
   app praat nooit zelf met alma.be.
+  Een warme maaltijd of een soep krijgt een ster (`src/almaFavorites.ts`, december
+  2026); staat ze later weer op het menu, dan komt er die dag om 10:30 een lokale
+  melding (Meldingen › Alma, standaard aan). Herkend aan de naam in je taal, niet aan
+  de id van alma.be, die maar voor één menu geldt. De broodjes en de drank krijgen
+  geen ster: die staan er elke dag.
 - `src/library.ts`, `src/components/LibraryCard.tsx`, `src/screens/bib.tsx` -
   de bibliotheken van KU Leuven (eind november 2026). Onder "Voor jou" op Home
   staat je favoriete bib (standaard de CBA) met hoe vol ze nu zit; een tik opent

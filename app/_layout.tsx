@@ -57,7 +57,8 @@ export default function RootLayout() {
   /**
    * Een tik op een pushbericht opent het scherm dat erbij hoort.
    *
-   * De server zet dat pad in `data.path` (zie `lib/app-api/push.ts`). Er wordt
+   * De server zet dat pad in `data.path` (zie `lib/app-api/push.ts`), en zo ook
+   * de melding voor je favoriete gerecht (`src/almaFavorites.ts`). Er wordt
    * bewust enkel een pad binnen de app gevolgd en geen URL: een bericht dat een
    * willekeurig adres kan openen, is een open deur.
    */

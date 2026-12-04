@@ -1,12 +1,13 @@
 import { Image } from 'expo-image';
 import { ChevronRight, Soup } from 'lucide-react-native';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { AppAlmaRestaurant } from '../api/contract';
 import { fetchAlma } from '../api/endpoints';
 import { useResource } from '../api/useResource';
 import { almaHighlights, almaStatusLine } from '../alma';
+import { syncAlmaReminders } from '../almaFavorites';
 import { useTabRouter } from '../navigation';
 import { useApp } from '../state/app';
 import { COLORS, FONTS, SPACING, TYPE } from '../theme/tokens';
@@ -36,6 +37,11 @@ export function AlmaToday() {
   const { locale } = useApp();
   const router = useTabRouter();
   const resource = useResource('alma', () => fetchAlma(locale), locale);
+  // De meldingen voor je favoriete gerechten; zonder sterren doet dit niets, en
+  // anders vraagt het de menu's hoogstens om de zes uur (`src/almaFavorites.ts`).
+  useEffect(() => {
+    void syncAlmaReminders();
+  }, []);
   const restaurants = resource.data?.restaurants ?? [];
   const [viewing, setViewing] = useState<ViewerPhoto | null>(null);
   // De eerstvolgende dag met een menu, voor wie vandaag dicht is.

@@ -26,8 +26,17 @@ export function almaStatusLine(restaurant: AppAlmaRestaurant): string {
 }
 
 /** Iets dat gratis bij een gerecht hoort (geraspte kaas), is geen gerecht. */
-function isExtra(dish: AppAlmaDish): boolean {
+export function isExtra(dish: AppAlmaDish): boolean {
   return dish.prices.kuleuven === 0;
+}
+
+/**
+ * Of een deel van het menu elke dag wisselt: de warme maaltijden en de soep, in
+ * het Nederlands en het Engels ("Warm buffet", "Warm", "Soep", "Soup"). De rest
+ * (broodjes, drank, ontbijt) staat er elke dag.
+ */
+export function almaRotates(sectionTitle: string): boolean {
+  return /warm/i.test(sectionTitle) || /^so(e|u)p/i.test(sectionTitle);
 }
 
 /**

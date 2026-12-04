@@ -1,10 +1,11 @@
 import * as Notifications from 'expo-notifications';
-import { Platform } from 'react-native';
 import { useSyncExternalStore } from 'react';
 
 import type { AppLibrary } from './api/contract';
 import { IS_EN, t } from './i18n';
 import { favoriteLibrary, favoriteZone, KURT_URL, kurtPlaceUrl, LIBRARY_ZONES, onLibraryPrefsChange } from './library';
+import { addDays, brusselsInstant } from './brussels';
+import { allowLocalNotifications, cancelLocalNotifications, scheduleLocalNotification } from './localNotifications';
 import { getPref, setPref } from './storage';
 
 /**
@@ -108,24 +109,8 @@ export function updateLibraryReminders(next: Partial<LibraryReminderSettings>): 
   void syncLibraryReminders();
 }
 
-/**
- * Vraagt toestemming voor meldingen, zonder pushtoken. Op Android moet er een
- * kanaal zijn, hetzelfde als voor de pushberichten.
- */
-export async function allowLibraryReminders(): Promise<boolean> {
-  const existing = await Notifications.getPermissionsAsync();
-  const granted = existing.granted || (await Notifications.requestPermissionsAsync()).granted;
-  if (granted && Platform.OS === 'android') {
-    await Notifications.setNotificationChannelAsync('default', {
-      name: 'VTK',
-      // Zie `src/push.ts` voor waarom deze regel uit staat.
-      // eslint-disable-next-line import/namespace
-      importance: Notifications.AndroidImportance.DEFAULT,
-      lightColor: '#FFD23F',
-    });
-  }
-  return granted;
-}
+/** Vraagt toestemming voor meldingen; zie `localNotifications.ts`. */
+export const allowLibraryReminders = allowLocalNotifications;
 
 /** "11:00" */
 export function clockOf(minutes: number): string {
@@ -146,12 +131,7 @@ export async function syncLibraryReminders(libraries?: AppLibrary[]): Promise<vo
   snapshot = readSettings();
   const { place } = snapshot;
   try {
-    const scheduled = await Notifications.getAllScheduledNotificationsAsync();
-    await Promise.all(
-      scheduled
-        .filter((item) => item.identifier.startsWith(ID_PREFIX))
-        .map((item) => Notifications.cancelScheduledNotificationAsync(item.identifier)),
-    );
+    await cancelLocalNotifications(ID_PREFIX);
 
     const settings = snapshot;
     if (!settings.reserve && !settings.checkIn) return;
@@ -210,21 +190,13 @@ onLibraryPrefsChange(() => {
   void syncLibraryReminders();
 });
 
-async function schedule(
+function schedule(
   identifier: string,
   date: Date,
   kind: LibraryReminderKind,
   content: { title: string; body: string },
 ): Promise<void> {
-  await Notifications.scheduleNotificationAsync({
-    identifier,
-    content: { ...content, data: { kind } },
-    trigger: {
-      type: Notifications.SchedulableTriggerInputTypes.DATE,
-      date,
-      channelId: 'default',
-    },
-  });
+  return scheduleLocalNotification(identifier, date, content, { kind });
 }
 
 /** Waar een tik op een bibmelding naartoe gaat, of `null` als het er geen is. */
@@ -261,41 +233,6 @@ const KEY_FORMAT = new Intl.DateTimeFormat('en-CA', {
 
 function brusselsKey(date: Date): string {
   return KEY_FORMAT.format(date);
-}
-
-function addDays(key: string, days: number): string {
-  const noon = new Date(`${key}T12:00:00Z`);
-  noon.setUTCDate(noon.getUTCDate() + days);
-  return noon.toISOString().slice(0, 10);
-}
-
-const PARTS = new Intl.DateTimeFormat('en-GB', {
-  timeZone: 'Europe/Brussels',
-  hourCycle: 'h23',
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-  hour: '2-digit',
-  minute: '2-digit',
-});
-
-/** Hoeveel minuten Brussel voorloopt op UTC op dat moment. */
-function brusselsOffset(instant: Date): number {
-  const parts = Object.fromEntries(PARTS.formatToParts(instant).map((part) => [part.type, part.value]));
-  const wall = Date.UTC(+parts.year, +parts.month - 1, +parts.day, +parts.hour, +parts.minute);
-  return Math.round((wall - instant.getTime()) / 60_000);
-}
-
-/**
- * Een uur op een Brusselse dag als tijdstip, ook op een telefoon in een andere
- * tijdzone. Twee keer bijstellen vangt een zomertijdsprong op.
- */
-function brusselsInstant(day: string, minutes: number): Date {
-  const [year, month, date] = day.split('-').map(Number);
-  const wall = Date.UTC(year, month - 1, date, Math.floor(minutes / 60), minutes % 60);
-  let instant = new Date(wall - brusselsOffset(new Date(wall)) * 60_000);
-  instant = new Date(wall - brusselsOffset(instant) * 60_000);
-  return instant;
 }
 
 const LONG_DATE = new Intl.DateTimeFormat(IS_EN ? 'en-GB' : 'nl-BE', {

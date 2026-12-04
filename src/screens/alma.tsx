@@ -1,9 +1,10 @@
 import { Image } from 'expo-image';
-import { ChevronDown, Clock } from 'lucide-react-native';
+import { ChevronDown, Clock, Star } from 'lucide-react-native';
 import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
+  Alert,
   FlatList,
   Linking,
   PanResponder,
@@ -21,6 +22,8 @@ import type { AppAlma, AppAlmaDish, AppAlmaRestaurant } from '../api/contract';
 import { fetchAlma } from '../api/endpoints';
 import { messageFor, useResource, type Resource } from '../api/useResource';
 import { almaClock, almaPrice, almaStatusLine } from '../alma';
+import { canFavorite, dishKey, toggleAlmaFavorite, useAlmaFavorites, warnedOnce } from '../almaFavorites';
+import { allowLocalNotifications } from '../localNotifications';
 import { CARD_SHADOW } from '../components/HomeSection';
 import { YellowHead } from '../components/YellowHead';
 import { PhotoViewer, type ViewerPhoto } from '../components/PhotoViewer';
@@ -426,6 +429,8 @@ function Menu({ restaurant, date }: { restaurant: AppAlmaRestaurant; date: strin
     const at = photos.findIndex((photo) => photo.id === dish.id);
     if (at >= 0) setViewing(at);
   };
+  const { favorites, notify } = useAlmaFavorites();
+  const starred = useMemo(() => new Set(favorites.map((favorite) => favorite.key)), [favorites]);
 
   if (restaurant.unavailable) {
     return (
@@ -455,6 +460,9 @@ function Menu({ restaurant, date }: { restaurant: AppAlmaRestaurant; date: strin
               if (budget <= 0 || group.dishes.length === 0) return null;
               const dishes = group.dishes.slice(0, budget);
               budget -= dishes.length;
+              // Een kolom voor de ster zodra iets in de groep er een kan krijgen, zodat
+              // de prijzen onder elkaar blijven staan naast de gratis kaas.
+              const stars = group.dishes.some((dish) => canFavorite(section.title, dish));
               return (
                 <View key={`${group.title ?? ''}-${groupIndex}`} style={styles.group}>
                   {group.title ? <Text style={styles.groupTitle}>{group.title.toUpperCase()}</Text> : null}
@@ -465,6 +473,13 @@ function Menu({ restaurant, date }: { restaurant: AppAlmaRestaurant; date: strin
                         dish={dish}
                         thumb={group.dishes.some((candidate) => candidate.imageUrl)}
                         onPress={dish.imageUrl ? () => openPhoto(dish) : undefined}
+                        star={
+                          !stars
+                            ? undefined
+                            : canFavorite(section.title, dish)
+                              ? { on: starred.has(dishKey(dish.name)), onPress: () => starDish(dish, notify) }
+                              : null
+                        }
                       />
                     ))}
                   </CardList>
@@ -489,64 +504,103 @@ function Menu({ restaurant, date }: { restaurant: AppAlmaRestaurant; date: strin
   );
 }
 
+/**
+ * Een ster op een gerecht, of eraf (`src/almaFavorites.ts`). De eerste ster vraagt
+ * toestemming voor meldingen; zegt het toestel nee, dan legt de app dat één keer uit.
+ */
+function starDish(dish: AppAlmaDish, notify: boolean) {
+  const added = toggleAlmaFavorite(dish);
+  if (!added || !notify) return;
+  void allowLocalNotifications().then((granted) => {
+    if (granted || warnedOnce()) return;
+    Alert.alert(
+      t('Meldingen staan uit', 'Notifications are off'),
+      t(
+        'Je ster staat erop, maar je toestel laat geen meldingen toe voor deze app. Dat kan je aanzetten in de instellingen van je telefoon.',
+        'Your star is saved, but your device does not allow notifications for this app. You can turn that on in your phone settings.',
+      ),
+    );
+  });
+}
+
 function Dish({
   dish,
   thumb,
   onPress,
+  star,
 }: {
   dish: AppAlmaDish;
   /** Of er een vakje voor de foto staat: enkel wanneer iets in de groep een foto heeft. */
   thumb: boolean;
   onPress?: () => void;
+  /** De ster: `null` laat de kolom leeg, `undefined` laat ze weg. */
+  star?: { on: boolean; onPress: () => void } | null;
 }) {
   const price = almaPrice(dish.prices.kuleuven);
   const diet = dish.diet ? DIET[dish.diet] : null;
   const meta = dish.protein ?? '';
 
   return (
-    <Pressable
-      style={({ pressed }) => [styles.dish, pressed && onPress ? styles.pressed : null]}
-      onPress={onPress}
-      disabled={!onPress}
-      accessibilityRole={onPress ? 'button' : undefined}
-      accessibilityHint={onPress ? t('Toont de foto in het groot', 'Shows the photo large') : undefined}
-      accessibilityLabel={[dish.name, price, diet, meta].filter(Boolean).join(', ')}
-    >
-      {/* Alma's foto's zijn meestal PNG's met een doorzichtige achtergrond: daar
-          hoort geen grijs vlak achter. Zonder foto blijft het vakje leeg, zodat
-          de namen onder elkaar blijven staan; heeft niets in de groep een foto
-          (drank, broodjes), dan staat er geen vakje en begint de naam links. */}
-      {thumb ? (
-      <View style={[styles.thumb, dish.imageUrl && !/\.png(?:$|\?)/i.test(dish.imageUrl) ? styles.thumbFilled : null]}>
-        {dish.imageUrl ? (
-          <Image cachePolicy="memory-disk"
-            source={{ uri: dish.imageUrl }}
-            style={StyleSheet.absoluteFill}
-            contentFit="contain"
-            transition={120}
-          />
+    <View style={styles.dishRow}>
+      <Pressable
+        style={({ pressed }) => [styles.dish, pressed && onPress ? styles.pressed : null]}
+        onPress={onPress}
+        disabled={!onPress}
+        accessibilityRole={onPress ? 'button' : undefined}
+        accessibilityHint={onPress ? t('Toont de foto in het groot', 'Shows the photo large') : undefined}
+        accessibilityLabel={[dish.name, price, diet, meta].filter(Boolean).join(', ')}
+      >
+        {/* Alma's foto's zijn meestal PNG's met een doorzichtige achtergrond: daar
+            hoort geen grijs vlak achter. Zonder foto blijft het vakje leeg, zodat
+            de namen onder elkaar blijven staan; heeft niets in de groep een foto
+            (drank, broodjes), dan staat er geen vakje en begint de naam links. */}
+        {thumb ? (
+        <View style={[styles.thumb, dish.imageUrl && !/\.png(?:$|\?)/i.test(dish.imageUrl) ? styles.thumbFilled : null]}>
+          {dish.imageUrl ? (
+            <Image cachePolicy="memory-disk"
+              source={{ uri: dish.imageUrl }}
+              style={StyleSheet.absoluteFill}
+              contentFit="contain"
+              transition={120}
+            />
+          ) : null}
+        </View>
         ) : null}
-      </View>
+        <View style={styles.dishText}>
+          <Text style={styles.dishName}>{dish.name}</Text>
+          {diet || meta ? (
+            <View style={styles.metaRow}>
+              {diet ? (
+                <View style={styles.diet}>
+                  <Text style={styles.dietText}>{diet}</Text>
+                </View>
+              ) : null}
+              {meta ? (
+                <Text style={styles.meta} numberOfLines={1}>
+                  {meta}
+                </Text>
+              ) : null}
+            </View>
+          ) : null}
+        </View>
+        {price ? <Text style={styles.price}>{price}</Text> : null}
+      </Pressable>
+      {star ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ selected: star.on }}
+          accessibilityLabel={star.on ? t(`${dish.name}: ster weghalen`, `${dish.name}: remove star`) : t(`${dish.name}: ster zetten`, `${dish.name}: add star`)}
+          accessibilityHint={star.on ? undefined : t('Je krijgt een melding wanneer het weer op het menu staat', 'You get a notification when it is on the menu again')}
+          hitSlop={6}
+          onPress={star.onPress}
+          style={({ pressed }) => [styles.star, pressed && styles.starPressed]}
+        >
+          <Star size={20} color={star.on ? COLORS.yellowDeep : COLORS.muted} fill={star.on ? COLORS.yellow : 'transparent'} />
+        </Pressable>
+      ) : star === null ? (
+        <View style={styles.star} />
       ) : null}
-      <View style={styles.dishText}>
-        <Text style={styles.dishName}>{dish.name}</Text>
-        {diet || meta ? (
-          <View style={styles.metaRow}>
-            {diet ? (
-              <View style={styles.diet}>
-                <Text style={styles.dietText}>{diet}</Text>
-              </View>
-            ) : null}
-            {meta ? (
-              <Text style={styles.meta} numberOfLines={1}>
-                {meta}
-              </Text>
-            ) : null}
-          </View>
-        ) : null}
-      </View>
-      {price ? <Text style={styles.price}>{price}</Text> : null}
-    </Pressable>
+    </View>
   );
 }
 
@@ -729,12 +783,22 @@ const styles = StyleSheet.create({
     paddingTop: SPACING.sm,
     paddingBottom: SPACING.xs,
   },
+  dishRow: { flexDirection: 'row', alignItems: 'stretch' },
   dish: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
     paddingVertical: 12,
   },
+  // Tot in de rand van de kaart, zodat de ster een ruim doel is.
+  star: {
+    width: 44,
+    marginRight: -SPACING.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  starPressed: { opacity: 0.6 },
   // Groot genoeg om te zien wat het is, maar niet zo breed dat de namen ver van
   // de rand beginnen (tot eind november 2026 84 breed).
   thumb: {
