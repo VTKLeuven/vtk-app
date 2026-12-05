@@ -37,6 +37,8 @@ jobs:
       # Het contract met de site vergelijkt enkel lokaal, met vtk-website-new
       # ernaast (scripts/contract.mjs); hier slaat het zichzelf over.
       - run: npm run contract:check
+      # Robotdokter: elke opgave één oplossing, elke afstelling en doe-ronde haalbaar.
+      - run: npm run spel:check
 
   bundle:
     name: Metro bundle

@@ -31,6 +31,7 @@ import {
   ROBOT,
   CARDS,
   STOPWATCH,
+  ROBOTARM,
 } from '../pixel/sprites';
 import type { Sprite } from '../pixel/PixelSprite';
 import type { PixelTile } from '../theme/tokens';
@@ -297,6 +298,17 @@ const INFO: Record<AppGameKey, Omit<GameInfo, 'key' | 'kind'>> = {
     sprite: STOPWATCH,
     tile: 'mint',
     unit: '',
+  },
+  robotica: {
+    name: t('Robotdokter', 'Robot doctor'),
+    tagline: t('Regeltechniek en sensoren, in actie', 'Control and sensors, in action'),
+    howTo: t(
+      'Acht rondes. In drie doet een robot iets mis, zoals een arm die blijft zwaaien of een drone die wegdrijft: kies welke ingreep het oplost en kijk of hij het daarna wel doet. In twee stel je hem zelf af met schuifjes. In drie ben je zelf de robot: zoek uit waar hij staat, breng met een arm een blok naar de bak, en houd een slinger rechtop. Elke geslaagde ronde is 100 punten, met tot 50 extra voor wie snel of strak werkt.',
+      'Eight rounds. In three, a robot misbehaves, like an arm that keeps swinging or a drone that drifts away: pick the fix and watch whether it gets it right. In two, you tune it yourself with sliders. In three, you are the robot: work out where it is, bring a block to the bin with an arm, and keep a pole upright. Each round you pass is 100 points, with up to 50 more for working fast or tight.',
+    ),
+    sprite: ROBOTARM,
+    tile: 'peach',
+    unit: t('punten', 'points'),
   },
 };
 

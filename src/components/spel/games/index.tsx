@@ -10,6 +10,7 @@ import { Magazijn } from './Magazijn';
 import { QuickFire } from './QuickFire';
 import { Relais } from './Relais';
 import { Robot } from './Robot';
+import { Robotica } from './Robotica';
 import { Schatten } from './Schatten';
 import { Si } from './Si';
 import { Sorteerband } from './Sorteerband';
@@ -50,6 +51,8 @@ export function GameView({ game, seed, onDone }: GameProps & { game: AppGameKey 
       return <Si seed={seed} onDone={onDone} />;
     case 'stopwatch':
       return <Stopwatch seed={seed} onDone={onDone} />;
+    case 'robotica':
+      return <Robotica seed={seed} onDone={onDone} />;
     default:
       return null;
   }

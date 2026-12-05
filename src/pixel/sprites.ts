@@ -876,3 +876,26 @@ export const STOPWATCH: Sprite = {
   ],
   colors: { k: P.ink, w: P.white, s: P.steel, r: P.red },
 };
+
+/** Een robotarm met een blokje in zijn grijper, en een vonk: hij doet het weer. */
+export const ROBOTARM: Sprite = {
+  rows: [
+    '..............y.',
+    '.............yyy',
+    '.kkkkk.....kkky.',
+    '.ksssk.....kss..',
+    '.ksyskkkkkkkskkk',
+    '.ksssooooooksbbk',
+    '.kkkkooooooksbbk',
+    '..kookkkkkkkskkk',
+    '..kook.....kss..',
+    '..kook.....kkk..',
+    '..kook..........',
+    '.kkkkkk.........',
+    '.kssssk.........',
+    'kkkkkkkk........',
+    'kddgdddk........',
+    'kkkkkkkk........',
+  ],
+  colors: { k: P.ink, s: P.steel, y: P.yellow, o: P.orange, b: P.blue, d: P.slate, g: P.green },
+};

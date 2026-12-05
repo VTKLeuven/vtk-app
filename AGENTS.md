@@ -52,6 +52,7 @@ npm run routes     # schrijft app/(tabs)/** en app/(oud)/** uit src/navigation.t
 npm run routes:check # loopt dat gelijk, en bestaat elk adres waar de app naartoe duwt
 npm run contract:sync  # haalt src/api/contract.ts uit vtk-website-new
 npm run contract:check # faalt wanneer de twee verschillen
+npm run spel:check     # Robotdokter: per robot precies één oplossing, elke afstelling en doe-ronde haalbaar
 ```
 
 Lokaal testen vraagt HTTPS, want de weblogin doet KU Leuven-SSO. Draai
@@ -469,8 +470,8 @@ tekent hun beelden vooraf in `src/blokken/widget.ts`), met de iOS-extensies in `
   de app zelf bewaard (`src/data/liederboek.json`). Zie `docs/liederboek.md`.
 - `src/spel/`, `src/components/spel/`, `src/pixel/`, `src/screens/spelen.tsx`,
   `quiz.tsx`, `spel/[key].tsx` - Spelen (december 2026): het weetje van de dag,
-  de quiz van de dag (tien vragen, dezelfde voor jou en je vrienden) en dertig
-  spelletjes met een ingenieurskant, als sectie op Home en als scherm. Welke
+  de quiz van de dag (tien vragen, dezelfde voor jou en je vrienden) en
+  eenendertig spelletjes met een ingenieurskant, als sectie op Home en als scherm. Welke
   spelletjes er zijn en hoe hun score telt, staat in het contract (`APP_GAMES`);
   welke er vandaag getoond worden (alles, of een rotatie), stelt het bestuur in
   onder Admin › Website › App › Spelletjes en komt mee als `lineup` (`lineupGames`
@@ -483,6 +484,29 @@ tekent hun beelden vooraf in `src/blokken/widget.ts`), met de iOS-extensies in `
   dus nooit `Math.random`**, enkel de `rng` uit dat zaadje. De tekeningen zijn
   pixelart als SVG (`src/pixel/`, kleuren in `PIXEL` in `tokens.ts`), in de stijl
   van de pixelstad, op een eigen pastel tegel zodat ze ook in het donker lezen.
+  **Robotdokter** (`robotica`, december 2026) is anders dan de rest: een robot doet
+  iets fout, je kiest een van vier ingrepen (PID, anti-windup, Kalmanfilter, IMU,
+  visuele odometrie, encoder, stroommeting, poolplaatsing, bewegingsprofiel,
+  feedforward, ...) en ziet ze uitgevoerd. Of het werkt, beslist een kleine
+  simulatie (`src/spel/roboticaSim.ts`), geen lijst met antwoorden. Er zijn vijftien
+  robots; een spel van acht rondes neemt er drie, met twee rondes waarin je zelf
+  afstelt met schuifjes en het verloop meteen ziet (`src/spel/roboticaTuning.ts`: de
+  PID van een arm, een lijnvolger, een slinger op een kar, en een dubbele slinger met
+  LQR), en drie doe-rondes waarin je zelf de robot bent (`RoboticaPlay.tsx`, de
+  tekeningen en de logica in `RoboticaPlayScenes.tsx`): een robot terugvinden in een
+  gang met een Bayesfilter (`roboticaLocalize.ts`), met een arm met twee scharnieren
+  een blok over een krat en een muur in een bak leggen, waarbij je de elleboog moet
+  omklappen (`roboticaReach.ts`, inverse kinematica, 64 opgaven), en een slinger op
+  een kar zelf rechthouden door windstoten, met daarna een LQR-regelaar als schim
+  over je poging (`roboticaBalance.ts`). De eerste ronde is altijd een opgave, en
+  nooit staan twee rondes van hetzelfde soort na elkaar.
+  Elke keuze geeft een eigen beweging; een onderdeel dat natuurkundig niets
+  verandert, staat in `IDLE` en verschijnt dan als lampje dat nooit gaat branden,
+  want een beweging verzinnen zou liegen. `npm run spel:check` kijkt na dat per
+  robot precies één ingreep slaagt, dat geen twee keuzes hetzelfde bewegen buiten
+  `IDLE`, dat elke afstelling haalbaar is maar niet vanzelf lukt, dat elke opgave
+  voor de arm kan maar enkel met omklappen, en dat de slinger haalbaar is voor een
+  regelaar die 0,25 s te laat reageert. Stel je daar iets bij, draai dat dan.
 - `src/screens/wegwijzer.tsx`, `src/floorplan/` - Meer › Wegwijzer: het
   grondplan van de VTK Jobfair, overgenomen uit vtk-floorplan-app (de onderdelen
   in `src/floorplan/` zijn bijna letterlijk die van daar, met `theme.ts` als
