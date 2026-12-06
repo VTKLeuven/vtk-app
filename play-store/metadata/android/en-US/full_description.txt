@@ -1,0 +1,21 @@
+The official app of VTK, the engineering students' association at KU Leuven.
+
+Home
+This week's VTK events, live opening hours for Theokot, the book service and 't ElixIr, your upcoming classes, library occupancy and today's Alma menus.
+
+Calendar
+All VTK activities as a list or calendar. Connect your KU Leuven timetable to view lectures, deadlines, exams and events in one schedule, synced with Burgieclan.
+
+Tickets
+Buy tickets for cantuses, galas and other activities. Show them at the door directly from the app, even offline, or add them to Google Wallet.
+
+Sandwiches
+Order sandwiches at Theokot and pay at pickup with your student card.
+
+Studies
+Reserve course books and pickup slots at the book service, browse Burgieclan courses and evaluations, and track your study sessions alone or together with friends.
+
+More
+Volunteer shifts, piano bookings, photos, the Songbook with 740 songs, Arenberg campus room finder, student polls, the board and your bar vouchers.
+
+Sign in with your KU Leuven login or your VTK account, just like on vtk.be.

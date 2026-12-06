@@ -1,0 +1,21 @@
+De app van VTK, de studentenkring van de ingenieurs aan de KU Leuven.
+
+Home
+De evenementen van deze week, of het Theokot, de cursusdienst en 't ElixIr open zijn, je volgende lessen, je favoriete bibliotheek en wat er vandaag op het menu staat in de Alma's.
+
+Kalender
+Alle activiteiten van VTK, als lijst of als agenda. Koppel je lessenrooster van de KU Leuven en je ziet je lessen, deadlines, examens en evenementen in één planning, dezelfde als op Burgieclan.
+
+Tickets
+Koop tickets voor cantussen, galabals en andere activiteiten. Aan de deur toon je ze vanuit de app, ook zonder netwerk, of vanuit Google Wallet.
+
+Broodjes
+Bestel je broodje bij het Theokot en betaal bij het afhalen met je studentenkaart.
+
+Studies
+Reserveer je cursussen en een tijdslot bij de cursusdienst, bekijk de vakken en evaluaties van Burgieclan, en bouw gebouwen uit Leuven tijdens het studeren, alleen of samen met je vrienden.
+
+Meer
+Shiften, de piano reserveren, foto's, het Liederboek met 740 liedjes, een lokaal op campus Arenberg zoeken, peilingen van je POC, het praesidium en je bonnetjes voor de fakbar.
+
+Inloggen gaat met je KU Leuven-login of je VTK-account, zoals op vtk.be.

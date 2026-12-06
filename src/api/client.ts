@@ -2,6 +2,7 @@ import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 
 import { installId } from '../installId';
+import { handleDemoRequest, isDemoSession } from '../demo/demo';
 import { clearCache, clearPref, getPref, setPref } from '../storage';
 import { APP_ERROR, type AppErrorBody } from './contract';
 import { t } from '../i18n';
@@ -172,15 +173,7 @@ type RequestOptions = {
   signal?: AbortSignal;
 };
 
-/**
- * Eén aanvraag naar de site.
- *
- * Gooit `NetworkError` wanneer er geen antwoord kwam en `ApiError` wanneer de
- * server wél antwoordde maar met een fout. De schermen behandelen die twee
- * verschillend: bij het eerste tonen ze wat er in de cache staat, bij het tweede
- * de melding van de server.
- */
-export async function apiFetch<T>(path: string, options: RequestOptions = {}): Promise<T> {
+async function liveApiFetch<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), options.timeout ?? 12_000);
   const onAbort = () => controller.abort();
@@ -216,6 +209,24 @@ export async function apiFetch<T>(path: string, options: RequestOptions = {}): P
   }
   if (payload === null) throw new ApiError(t('Leeg antwoord', 'Empty response'), response.status);
   return payload;
+}
+
+/**
+ * Eén aanvraag naar de site.
+ *
+ * Gooit `NetworkError` wanneer er geen antwoord kwam en `ApiError` wanneer de
+ * server wél antwoordde maar met een fout. De schermen behandelen die twee
+ * verschillend: bij het eerste tonen ze wat er in de cache staat, bij het tweede
+ * de melding van de server.
+ */
+export async function apiFetch<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  if (isDemoSession()) {
+    const handled = await handleDemoRequest(path, options, (livePath, timeout) =>
+      liveApiFetch(livePath, { method: 'GET', timeout }),
+    );
+    if (handled !== undefined) return handled as T;
+  }
+  return liveApiFetch<T>(path, options);
 }
 
 /** Het pad van een app-API-endpoint, met de taal erin. Eén plek voor de versie. */

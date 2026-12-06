@@ -1,5 +1,7 @@
 import { apiFetch, ApiError, baseUrl } from '../api/client';
+import { endDemoSession, isDemoSession } from '../demo/demo';
 import { resetFocus } from '../focus';
+import { IS_EN } from '../i18n';
 import { clearManifests } from '../scanner/storage';
 import { clearCache } from '../storage';
 import type { AppViewer } from '../api/contract';
@@ -24,8 +26,11 @@ import type { AppViewer } from '../api/contract';
 /** Waar de WebView na het inloggen op uitkomt. Kort, en van ons. */
 const LOGIN_LANDING = '/account';
 
-export function loginUrl(): string {
-  return `${baseUrl()}/inloggen?next=${encodeURIComponent(LOGIN_LANDING)}`;
+export function loginUrl(options: { passwordFirst?: boolean } = {}): string {
+  const prefix = IS_EN ? '/en' : '';
+  const query = new URLSearchParams({ next: LOGIN_LANDING });
+  if (options.passwordFirst) query.set('wachtwoord', '1');
+  return `${baseUrl()}${prefix}/inloggen?${query.toString()}`;
 }
 
 /**
@@ -43,7 +48,8 @@ export function isLoginDoneUrl(url: string): boolean {
 
 /** Waar de WebView heen moet wanneer er nog een poort openstaat. */
 export function gateUrl(gate: 'onboarding' | 'studie-bevestigen'): string {
-  return `${baseUrl()}/${gate}`;
+  const prefix = IS_EN ? '/en' : '';
+  return `${baseUrl()}${prefix}/${gate}`;
 }
 
 /** Die poort is dicht zodra de website je ergens anders naartoe laat gaan. */
@@ -64,6 +70,12 @@ function pathOf(url: string): string {
  * hoorden. Het slot op de andere apps gaat eraf (`src/focus.ts`). De wachtrij van de scanner blijft staan (zie `scanner/storage.ts`).
  */
 export async function signOut(): Promise<void> {
+  if (isDemoSession()) {
+    endDemoSession();
+    clearManifests();
+    resetFocus();
+    return;
+  }
   try {
     await apiFetch('/api/auth/better/sign-out', { method: 'POST', body: {} });
   } catch (error) {

@@ -1,6 +1,6 @@
 import { useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
-import { ChevronRight, Crosshair, Navigation } from 'lucide-react-native';
+import { ChevronRight, Crosshair, Navigation, RotateCw, Settings } from 'lucide-react-native';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -9,7 +9,12 @@ import type { AppBuilding, AppCampusMap, AppRoom } from '../api/contract';
 import { messageFor, useResource } from '../api/useResource';
 import { metres, type LatLng } from '../campus/geo';
 import { placeFor, ROOMS_RESOURCE } from '../campus/match';
-import { usePosition, type PositionState } from '../campus/position';
+import {
+  openAppSettings,
+  openLocationSettings,
+  usePosition,
+  type PositionState,
+} from '../campus/position';
 import { nearestNode, prepare, shortestPathToAny } from '../campus/route';
 import { CampusMap } from '../components/CampusMap';
 import { PageHead } from '../components/PageHead';
@@ -108,6 +113,8 @@ export default function LokalenScreen() {
   const [picked, setPicked] = useState<string | null>(null);
   // Zodra je zelf zoekt of een gebouw aantikt, laat het scherm `waar` los.
   const [touched, setTouched] = useState(false);
+  // Duidelijke uitleg in de app voor de eerste OS-toestemmingsvraag.
+  const [showDisclosure, setShowDisclosure] = useState(false);
   const resource = useResource(ROOMS_RESOURCE, () => fetchRooms());
   const data = resource.data;
 
@@ -175,6 +182,20 @@ export default function LokalenScreen() {
   }, [data]);
 
   const position = usePosition(campusCentre);
+
+  const handleFromHere = async () => {
+    const check = await position.preflight();
+    if (check === 'services_off') {
+      setShowDisclosure(false);
+      return;
+    }
+    if (check === 'granted') {
+      setShowDisclosure(false);
+      await position.locate();
+      return;
+    }
+    setShowDisclosure(true);
+  };
 
   /**
    * Wie vanuit de planning de weg vraagt, wil ze van waar hij staat. Gaf hij die
@@ -295,9 +316,9 @@ export default function LokalenScreen() {
                   {position.state.kind !== 'ok' ? (
                     <SmallButton
                       icon={<Crosshair color={COLORS.strong} size={14} />}
-                      label={position.state.kind === 'busy' ? t('Zoeken', 'Search') : t('Vanaf hier', 'From here')}
+                      label={position.state.kind === 'busy' ? t('Zoeken', 'Searching') : t('Vanaf hier', 'From here')}
                       disabled={position.state.kind === 'busy'}
-                      onPress={() => void position.locate()}
+                      onPress={() => void handleFromHere()}
                     />
                   ) : (
                     <SmallButton
@@ -315,8 +336,82 @@ export default function LokalenScreen() {
                   ) : null}
                 </View>
 
+                {showDisclosure ? (
+                  <View style={styles.noticeCard}>
+                    <Text style={styles.noticeTitle}>
+                      {t('Locatie voor de wandelroute', 'Location for the walking route')}
+                    </Text>
+                    <Text style={styles.note}>
+                      {t(
+                        'VTK gebruikt je locatie op de voorgrond enkel terwijl dit scherm openstaat om een wandelroute op campus Arenberg vanaf jouw positie te tekenen. Je locatie blijft op je toestel en wordt nooit bewaard of naar een server gestuurd.',
+                        'VTK uses your foreground location only while this screen is open to draw a walking route on Arenberg campus from where you are standing. Your location stays on your device and is never stored or sent to a server.',
+                      )}
+                    </Text>
+                    <View style={styles.actions}>
+                      <SmallButton
+                        icon={<Crosshair color={COLORS.strong} size={14} />}
+                        label={t('Doorgaan', 'Continue')}
+                        flat
+                        onPress={() => {
+                          setShowDisclosure(false);
+                          void position.locate();
+                        }}
+                      />
+                      <SmallButton
+                        label={t('Niet nu', 'Not now')}
+                        flat
+                        onPress={() => setShowDisclosure(false)}
+                      />
+                    </View>
+                  </View>
+                ) : null}
+
                 {positionNote(position.state) ? (
-                  <Text style={styles.note}>{positionNote(position.state)}</Text>
+                  <View style={styles.noticeCard}>
+                    <Text style={styles.note}>{positionNote(position.state)}</Text>
+                    {position.state.kind === 'services_off' ? (
+                      <View style={styles.actions}>
+                        <SmallButton
+                          icon={<Settings color={COLORS.strong} size={14} />}
+                          label={t('Locatie-instellingen', 'Location settings')}
+                          flat
+                          onPress={() => void openLocationSettings()}
+                        />
+                        <SmallButton
+                          icon={<RotateCw color={COLORS.strong} size={14} />}
+                          label={t('Opnieuw proberen', 'Try again')}
+                          flat
+                          onPress={() => void handleFromHere()}
+                        />
+                      </View>
+                    ) : null}
+                    {position.state.kind === 'denied' ? (
+                      <View style={styles.actions}>
+                        <SmallButton
+                          icon={<Settings color={COLORS.strong} size={14} />}
+                          label={t('App-instellingen', 'App settings')}
+                          flat
+                          onPress={() => void openAppSettings()}
+                        />
+                        <SmallButton
+                          icon={<RotateCw color={COLORS.strong} size={14} />}
+                          label={t('Opnieuw proberen', 'Try again')}
+                          flat
+                          onPress={() => void handleFromHere()}
+                        />
+                      </View>
+                    ) : null}
+                    {position.state.kind === 'unavailable' ? (
+                      <View style={styles.actions}>
+                        <SmallButton
+                          icon={<RotateCw color={COLORS.strong} size={14} />}
+                          label={t('Opnieuw proberen', 'Try again')}
+                          flat
+                          onPress={() => void position.locate()}
+                        />
+                      </View>
+                    ) : null}
+                  </View>
                 ) : null}
               </View>
             </View>
@@ -350,10 +445,21 @@ export default function LokalenScreen() {
  */
 function positionNote(state: PositionState): string | null {
   switch (state.kind) {
+    case 'services_off':
+      return t(
+        'Locatie staat uit op je toestel. De route vertrekt intussen bij de bushalte; zet locatie aan in de instellingen als je vanaf hier wil vertrekken.',
+        'Location services are turned off on your device. The route starts from the bus stop instead; turn on Location in settings if you want to route from here.',
+      );
     case 'denied':
-      return t('Zonder locatie vertrekt de route bij de bushalte. Je kan dat aanzetten in de instellingen van je toestel.', 'Without location the route starts at the bus stop. You can turn that on in your device settings.');
+      return t(
+        'Zonder locatietoestemming vertrekt de route bij de bushalte. Je kan dat aanzetten in de instellingen van je toestel.',
+        'Without location permission the route starts at the bus stop. You can turn that on in your device settings.',
+      );
     case 'unavailable':
-      return t('Je positie is niet te bepalen, bijvoorbeeld binnen in een gebouw. De route vertrekt bij de bushalte.', 'Your position cannot be determined, for example inside a building. The route starts at the bus stop.');
+      return t(
+        'Je positie kon nu niet bepaald worden, bijvoorbeeld binnen in een gebouw. De route vertrekt bij de bushalte.',
+        'Your position could not be determined right now, for example inside a building. The route starts at the bus stop.',
+      );
     case 'away':
       return t(
         `Je staat ${Math.round(state.metres / 100) / 10} km van de campus. Deze kaart houdt op aan de rand van Celestijnenlaan 200; gebruik "In kaart-app" om er te geraken.`,
@@ -369,11 +475,13 @@ function SmallButton({
   label,
   onPress,
   disabled = false,
+  flat = false,
 }: {
-  icon: React.ReactNode;
+  icon?: React.ReactNode;
   label: string;
   onPress: () => void;
   disabled?: boolean;
+  flat?: boolean;
 }) {
   return (
     <Pressable
@@ -382,7 +490,12 @@ function SmallButton({
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [styles.small, pressed && styles.rowPressed, disabled && styles.dim]}
+      style={({ pressed }) => [
+        styles.small,
+        flat && styles.smallFlat,
+        pressed && styles.rowPressed,
+        disabled && styles.dim,
+      ]}
     >
       {icon}
       <Text style={styles.smallText}>{label}</Text>
@@ -419,6 +532,14 @@ const styles = StyleSheet.create({
   search: { padding: SPACING.lg, paddingBottom: SPACING.sm, gap: SPACING.md },
   legendRow: { gap: SPACING.sm },
   legend: { ...TYPE.small, color: COLORS.muted },
+  noticeCard: {
+    backgroundColor: COLORS.surface,
+    borderRadius: 16,
+    padding: SPACING.md,
+    gap: SPACING.sm,
+    ...CARD_SHADOW,
+  },
+  noticeTitle: { ...TYPE.small, fontFamily: TYPE.cardTitle.fontFamily, color: COLORS.ink },
   note: { ...TYPE.small, color: COLORS.body },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },
   small: {
@@ -430,6 +551,11 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.pill,
     backgroundColor: COLORS.surface,
     ...CARD_SHADOW,
+  },
+  smallFlat: {
+    backgroundColor: COLORS.paper2,
+    shadowOpacity: 0,
+    elevation: 0,
   },
   smallText: { ...TYPE.small, fontFamily: TYPE.cardTitle.fontFamily, color: COLORS.ink },
   dim: { opacity: 0.5 },

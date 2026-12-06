@@ -1,0 +1,202 @@
+name: Play Store Config-as-Code Sync
+
+on:
+  pull_request:
+    branches: ['main']
+    paths:
+      - 'play-store/**'
+      - 'scripts/play-store-*.mjs'
+      - '.github/workflows/play-store-sync.yml'
+  push:
+    branches: ['main']
+    paths:
+      - 'play-store/**'
+      - 'scripts/play-store-*.mjs'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Validate and preview API sync without writing to Play Console
+        type: boolean
+        default: false
+      sync_listings:
+        description: Sync app-details.json and metadata/android/** (edits API)
+        type: boolean
+        default: true
+      sync_data_safety:
+        description: Sync play-store/data-safety.csv (dataSafety API)
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: play-store-sync-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  PACKAGE_NAME: be.vtk.app
+
+jobs:
+  validate:
+    name: Validate Play Store metadata & compliance
+    runs-on: ubuntu-latest
+    outputs:
+      listings_changed: ${{ steps.changes.outputs.listings_changed }}
+      data_safety_changed: ${{ steps.changes.outputs.data_safety_changed }}
+      console_settings_changed: ${{ steps.changes.outputs.console_settings_changed }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Validate play-store/ limits, image specs, and CSV consistency
+        run: node scripts/play-store-validate.mjs
+
+      - name: Detect changed Play Store sections
+        id: changes
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            echo "listings_changed=true" >> "$GITHUB_OUTPUT"
+            echo "data_safety_changed=true" >> "$GITHUB_OUTPUT"
+            echo "console_settings_changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if [ "$EVENT_NAME" = "pull_request" ] && [ -n "$BASE_SHA" ]; then
+            git fetch --no-tags --depth=1 origin "$BASE_SHA" || true
+            CHANGED="$(git diff --name-only "$BASE_SHA"...HEAD 2>/dev/null || git diff --name-only HEAD~1..HEAD 2>/dev/null || true)"
+          elif [ -n "$BEFORE_SHA" ] && [ "$BEFORE_SHA" != "0000000000000000000000000000000000000000" ]; then
+            CHANGED="$(git diff --name-only "$BEFORE_SHA"..HEAD 2>/dev/null || git diff --name-only HEAD~1..HEAD 2>/dev/null || true)"
+          else
+            CHANGED="$(git diff --name-only HEAD~1..HEAD 2>/dev/null || true)"
+          fi
+
+          echo "Changed files:"
+          echo "$CHANGED"
+
+          if printf '%s\n' "$CHANGED" | grep -qE '^play-store/(app-details\.json|metadata/android/)'; then
+            echo "listings_changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "listings_changed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+          if printf '%s\n' "$CHANGED" | grep -qE '^play-store/data-safety\.csv$'; then
+            echo "data_safety_changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "data_safety_changed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+          if printf '%s\n' "$CHANGED" | grep -qE '^play-store/console-settings\.md$'; then
+            echo "console_settings_changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "console_settings_changed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Remind manual Play Console Web UI updates when console-settings.md changed
+        if: steps.changes.outputs.console_settings_changed == 'true'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const marker = '<!-- play-console-manual-reminder -->';
+            const body = [
+              marker,
+              '### Play Console Web UI update required',
+              '',
+              '`play-store/console-settings.md` was modified in this change. Google Play Developer API v3 does not expose write endpoints for these policy pages, so mirror the updated values manually in Play Console (`be.vtk.app`):',
+              '',
+              '- **Policy and programs > App content > Privacy policy** (`https://vtk.be/privacy`)',
+              '- **Policy and programs > App content > App access** (Demo account: `demo@vtk.be` / `demo`, <= 500-char notes)',
+              '- **Policy and programs > App content > Ads** & **Advertising ID**',
+              '- **Policy and programs > App content > Target audience and content** (18 and over)',
+              '- **Policy and programs > App content > Content rating (IARC)**',
+              '- **Policy and programs > App content > Financial / Health / News / Government declarations**',
+              '- **Policy and programs > App content > Sensitive permissions (Location & Foreground service `specialUse`)**',
+            ].join('\n');
+
+            await core.summary.addRaw(body + '\n').write();
+
+            if (context.eventName === 'pull_request' && context.payload.pull_request) {
+              const issue_number = context.payload.pull_request.number;
+              const { owner, repo } = context.repo;
+              const comments = await github.rest.issues.listComments({ owner, repo, issue_number });
+              const existing = comments.data.find((c) => c.body && c.body.includes(marker));
+              if (existing) {
+                await github.rest.issues.updateComment({ owner, repo, comment_id: existing.id, body });
+              } else {
+                await github.rest.issues.createComment({ owner, repo, issue_number, body });
+              }
+            }
+
+  sync:
+    name: Sync API-supported Play Store config
+    needs: validate
+    runs-on: ubuntu-latest
+    if: |
+      (github.event_name == 'push' && (needs.validate.outputs.listings_changed == 'true' || needs.validate.outputs.data_safety_changed == 'true')) ||
+      github.event_name == 'workflow_dispatch'
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Validate before syncing
+        run: node scripts/play-store-validate.mjs
+
+      - name: Sync listings, details, images, and Data Safety to Play Console
+        env:
+          GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+          EVENT_NAME: ${{ github.event_name }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          INPUT_SYNC_LISTINGS: ${{ inputs.sync_listings }}
+          INPUT_SYNC_DATA_SAFETY: ${{ inputs.sync_data_safety }}
+          LISTINGS_CHANGED: ${{ needs.validate.outputs.listings_changed }}
+          DATA_SAFETY_CHANGED: ${{ needs.validate.outputs.data_safety_changed }}
+        run: |
+          flags=()
+          if [ "$DRY_RUN" = "true" ]; then
+            flags+=(--dry-run)
+          fi
+
+          do_listings="$LISTINGS_CHANGED"
+          do_safety="$DATA_SAFETY_CHANGED"
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            do_listings="$INPUT_SYNC_LISTINGS"
+            do_safety="$INPUT_SYNC_DATA_SAFETY"
+          fi
+
+          if [ "$do_listings" != "true" ]; then
+            flags+=(--skip-listings)
+          fi
+          if [ "$do_safety" != "true" ]; then
+            flags+=(--skip-data-safety)
+          fi
+
+          if [ "$do_listings" != "true" ] && [ "$do_safety" != "true" ]; then
+            echo "Nothing to sync."
+            exit 0
+          fi
+
+          if [ "$DRY_RUN" != "true" ] && [ -z "$GOOGLE_PLAY_SERVICE_ACCOUNT_JSON" ]; then
+            echo "::error::Missing secret GOOGLE_PLAY_SERVICE_ACCOUNT_JSON. Add it in GitHub Settings -> Secrets -> Actions and grant the service account access to be.vtk.app in Play Console."
+            exit 1
+          fi
+
+          node scripts/play-store-sync.mjs "${flags[@]}"

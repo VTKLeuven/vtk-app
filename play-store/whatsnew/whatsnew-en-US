@@ -1,0 +1,1 @@
+Fixed an Android crash when opening login, payment, and document screens. Improved campus room finder handling when device Location is turned off, with clear explanation and bus-stop fallback routing. Also includes the new Study Together tracker with Leuven buildings, daily quiz and mini-games on Home, friend timetables, and favorite Alma dishes.

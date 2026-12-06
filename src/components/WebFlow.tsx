@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { X } from 'lucide-react-native';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { ActivityIndicator, Linking, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView, type WebViewNavigation } from 'react-native-webview';
@@ -154,14 +154,18 @@ export function WebFlow({
   useStatusBar('dark');
   const insets = useSafeAreaInsets();
   const [loading, setLoading] = useState(true);
+  const doneRef = useRef(false);
 
   const handleNavigation = (event: WebViewNavigation) => {
-    if (event.loading) return;
-    if (isDone(event.url)) onDone();
+    if (event.loading || doneRef.current) return;
+    if (isDone(event.url)) {
+      doneRef.current = true;
+      onDone();
+    }
   };
 
   return (
-    <View style={styles.root}>
+    <View style={[styles.root, { paddingBottom: insets.bottom }]}>
       <View style={[styles.bar, { paddingTop: insets.top + SPACING.sm }]}>
         <Text style={styles.title}>{title}</Text>
         <HeadButton accessibilityLabel={t('Sluiten', 'Close')} onPress={onClose ?? (() => router.back())}>
