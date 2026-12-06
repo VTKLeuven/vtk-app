@@ -167,6 +167,23 @@ opnieuw indienen. Dus:
    Stond de vorige versie nog in review of was ze nog niet vrijgegeven, trek ze
    dan eerst terug of hernoem ze naar het nieuwe nummer.
 
+## Bouwen zonder EAS
+
+EAS bouwt maar 15 keer per platform per maand. Daarom kan het ook zonder, op de
+runners van GitHub Actions, die voor een publieke repo gratis zijn:
+
+- **Android**: `.github/workflows/android-release.yml` bouwt en ondertekent de
+  `.aab` en zet ze op een track in de Play Console.
+- **iOS**: `.github/workflows/ios-release.yml` bouwt op macOS, ondertekent en
+  laadt op naar TestFlight. Wat er eenmalig voor nodig is, staat in
+  `scripts/ios-release/README.md`.
+
+Starten doe je op vtk.be onder **Admin › App › App releases** (recht
+`app.release`), of in GitHub onder Actions. Het buildnummer en de `versionCode`
+houdt EAS daar niet bij: iOS neemt het hoogste in App Store Connect plus één,
+Android `ANDROID_BASE_VERSION_CODE` plus het runnummer. `eas build` blijft werken
+naast deze twee; beide zetten het kanaal `production` in de build.
+
 ## Na de release
 
 **JavaScript-wijzigingen** blijven over de lucht gaan, maar naar de stores pas
