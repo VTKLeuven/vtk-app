@@ -33,7 +33,8 @@ struct StudyLiveActivity: Widget {
         bar: bar(context),
         showsBar: context.state.barStart != nil || context.state.barValue != nil
       )
-      .padding(16)
+      // Het geel ook zelf eronder: de tint alleen liet de foto erdoor, en dan werd het modderig.
+      .background(Palette.yellow)
       .activityBackgroundTint(Palette.yellow)
       .activitySystemActionForegroundColor(Palette.navy)
       .widgetURL(Shared.blokken)
@@ -106,7 +107,9 @@ struct StudyLiveActivity: Widget {
   }
 }
 
-/// Wat op het vergrendelscherm staat: je werf, wat je doet, de klok en hoever het staat.
+/// Wat op het vergrendelscherm staat (voorstel F6, december 2026): links de naam, de klok groot,
+/// wat ze telt en de balk; rechts de hele werf, kraan en grond inbegrepen. De kaart wordt
+/// daardoor ongeveer 152 pt hoog; een Live Activity mag er 160.
 struct ActivityCard<Bar: View>: View {
   let title: String
   let hint: String
@@ -117,35 +120,34 @@ struct ActivityCard<Bar: View>: View {
   var showsBar = true
 
   var body: some View {
-    HStack(alignment: .center, spacing: 14) {
-      if let art {
-        PixelImage(image: art)
-          .frame(width: 64, height: 74)
-      }
-      VStack(alignment: .leading, spacing: 6) {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-          VStack(alignment: .leading, spacing: 2) {
-            Text(title).font(.system(size: 16, weight: .bold)).lineLimit(1)
-            Text(hint).font(.system(size: 13)).lineLimit(2)
-          }
-          Spacer(minLength: 6)
-          clock
-            .font(.system(size: 30, weight: .bold, design: .rounded))
-            .monospacedDigit()
-            .multilineTextAlignment(.trailing)
-            .lineLimit(1)
-            .frame(maxWidth: 140, alignment: .trailing)
-        }
+    HStack(alignment: .center, spacing: 8) {
+      VStack(alignment: .leading, spacing: 0) {
+        Text(title).font(.system(size: 15, weight: .bold)).lineLimit(1)
+        clock
+          .font(.system(size: 46, weight: .heavy, design: .rounded))
+          .monospacedDigit()
+          .multilineTextAlignment(.leading)
+          .lineLimit(1)
+          .minimumScaleFactor(0.6)
+          .padding(.top, 2)
+        Text(hint).font(.system(size: 13)).lineLimit(2)
         if showsBar {
           bar
             .tint(Palette.navy)
             .scaleEffect(x: 1, y: 1.5, anchor: .center)
             .frame(height: 6)
-            .background(Capsule().fill(Palette.wash))
+            .background(Capsule().fill(Palette.navy.opacity(0.16)))
             .clipShape(Capsule())
+            .padding(.top, 12)
         }
       }
+      .frame(maxWidth: .infinity, alignment: .leading)
+      if let art {
+        PixelImage(image: art)
+          .frame(width: 114, height: 132)
+      }
     }
+    .padding(EdgeInsets(top: 10, leading: 18, bottom: 10, trailing: 12))
     .foregroundColor(Palette.navy)
   }
 }
