@@ -429,7 +429,9 @@ tekent hun beelden vooraf in `src/blokken/widget.ts`), met de iOS-extensies in `
   (`BlokSessies.tsx`, `lib/app-api/studySittings.ts` op de site). Een groepsgenoot ziet een deel
   ervan met een tik op je naam in de ranglijst (`studiegenoot/[id]`, zoals in YeolPumTa), met de
   apps die je openliet bij het slot (`allowedAppsReport` in `src/focus.ts`; op een iPhone enkel
-  hoeveel). De ranglijst van een groep opent op vandaag (december 2026). De avatars per
+  hoeveel). De ranglijst van een groep opent op vandaag en is per persoon een raster van vier
+  per rij (december 2026, optie A uit https://claude.ai/artifact/9tbi1QQ8AxArFrvbrv5avN): wie
+  dezelfde voornaam heeft, krijgt de eerste letter van de achternaam erbij (`shortNames`). De avatars per
   studierichting tekent `scripts/blokken/richtingen.py`; ze staan op de plank Burgie.
   Angela, de camionette van VTK (`scripts/blokken/angela.py`, `vanSprite`), rijdt mee op de
   ring, even snel als de eerste auto en een halve baan erachter; de auto's zelf blijven wat ze

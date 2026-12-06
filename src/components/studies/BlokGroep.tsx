@@ -1,6 +1,6 @@
 import { Check, ChevronDown, ChevronRight, LockKeyhole } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { Pressable, Share, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, Share, StyleSheet, Text, View } from 'react-native';
 
 import type { AppStudyGroup, AppStudyMemberState, AppStudyPeriod } from '../../api/contract';
 import { fetchStudyGroupBoard } from '../../api/endpoints';
@@ -191,8 +191,35 @@ function MoreButton({ all, count, onPress }: { all: boolean; count: number; onPr
 
 // ── De ranglijst ────────────────────────────────────────────────────────────
 
-/** Tot zoveel leden staat iedereen in de lijst; daarboven de top drie en jijzelf. */
+/** Tot zoveel posten staat iedereen in de lijst; daarboven de top drie en de jouwe. */
 const SMALL_GROUP = 8;
+/** Zoveel mensen toont het raster eerst (vier rijen), en jezelf; de rest achter "Toon alle". */
+const GRID_PREVIEW = 16;
+
+/**
+ * Korte namen voor het raster: de voornaam, en wie dezelfde voornaam heeft als iemand
+ * anders in de groep, krijgt de eerste letter van de achternaam erbij ("Jarne P", "Jarne N").
+ * Is dat nog niet genoeg, dan komen er letters bij.
+ */
+export function shortNames(members: { userId: string; name: string }[]): Map<string, string> {
+  const parts = members.map((member) => {
+    const words = member.name.trim().split(/\s+/);
+    return { id: member.userId, first: words[0] ?? member.name, last: words.slice(1).join(' ') };
+  });
+  const result = new Map<string, string>();
+  for (const person of parts) {
+    const same = parts.filter((other) => other.first.toLowerCase() === person.first.toLowerCase());
+    if (same.length === 1 || !person.last) {
+      result.set(person.id, person.first);
+      continue;
+    }
+    let length = 1;
+    const prefix = (last: string) => last.slice(0, length).toLowerCase();
+    while (length < person.last.length && same.some((other) => other.id !== person.id && prefix(other.last) === prefix(person.last))) length += 1;
+    result.set(person.id, `${person.first} ${person.last.slice(0, length)}`);
+  }
+  return result;
+}
 
 type Row = { key: string; name: string; sub: string | null; mine: boolean; seconds: number; member?: AppStudyMemberState };
 type Scope = 'dag' | 'week' | 'maand' | 'period';
@@ -255,6 +282,7 @@ export function GroupBoard({
     const theirs = group.members.filter((member) => (member.post ?? '').split(' · ').includes(post.name));
     return theirs.length === 0 ? 0 : Math.round(theirs.reduce((sum, member) => sum + member.todaySeconds, 0) / theirs.length);
   };
+  const short = shortNames(group.members);
   const rows: Row[] = perPost
     ? posts.map((post) => ({
         key: post.slug,
@@ -271,7 +299,7 @@ export function GroupBoard({
       }))
     : group.members.map((member) => ({
         key: member.userId,
-        name: member.isYou ? t('Jij', 'You') : member.name,
+        name: member.isYou ? t('Jij', 'You') : (short.get(member.userId) ?? member.name),
         sub: member.post ?? null,
         mine: member.isYou,
         seconds: today
@@ -286,8 +314,9 @@ export function GroupBoard({
   const ranked = rows
     .sort((a, b) => b.seconds - a.seconds || a.name.localeCompare(b.name, 'nl'))
     .map((row, index) => ({ ...row, place: index + 1 }));
-  const long = ranked.length > SMALL_GROUP;
-  const shown = long && !all ? ranked.filter((row) => row.place <= 3 || row.mine) : ranked;
+  // Per post een lijst, met de top drie en de jouwe; per persoon een raster van vier rijen.
+  const long = ranked.length > (perPost ? SMALL_GROUP : GRID_PREVIEW);
+  const shown = long && !all ? ranked.filter((row) => (perPost ? row.place <= 3 : row.place <= GRID_PREVIEW) || row.mine) : ranked;
 
   const big = group.memberCount > SMALL_GROUP;
   const total = today
@@ -356,7 +385,29 @@ export function GroupBoard({
           </View>
         ) : null}
 
-        {ready ? (
+        {ready && !perPost ? (
+          <Card style={styles.gridCard}>
+            <View style={styles.grid}>
+              {shown.map((row) =>
+                row.member ? (
+                  <MemberTile
+                    key={row.key}
+                    member={row.member}
+                    name={row.name}
+                    place={row.place}
+                    seconds={row.seconds}
+                    now={back === 0}
+                    onOpen={onOpen}
+                    onNudge={others && !row.member.isYou && !row.member.paused ? () => nudges.press(row.member!) : undefined}
+                    nudged={nudges.sent.includes(row.member.userId)}
+                    onRemove={onRemove && !row.member.isYou ? () => onRemove(row.member!) : undefined}
+                  />
+                ) : null,
+              )}
+            </View>
+            {long ? <MoreButton key="alles" all={all} count={ranked.length} onPress={() => setAll((current) => !current)} /> : null}
+          </Card>
+        ) : ready ? (
           <CardList>
             {shown.map((row) => (
               <Pressable
@@ -402,8 +453,8 @@ export function GroupBoard({
         {ready && others && !perPost ? (
           <Text style={styles.hint}>
             {t(
-              'Met het ballonnetje moedig je aan wie bezig is, en por je wie dat niet is. Een keer per dag per persoon.',
-              'With the speech bubble you cheer on whoever is studying, and nudge everyone else. Once a day per person.',
+              'Groen randje: nu bezig. Slotje: andere apps op slot. Tik op iemand voor de cijfers; lang drukken om aan te moedigen wie bezig is, of te porren wie dat niet is. Een keer per dag per persoon.',
+              'Green border: studying now. Lock: other apps locked. Tap someone for their statistics; long press to cheer on whoever is studying, or nudge everyone else. Once a day per person.',
             )}
           </Text>
         ) : null}
@@ -432,6 +483,88 @@ export function GroupBoard({
     </>
   );
 }
+
+/**
+ * Eén persoon in het raster (december 2026, zoals YeolPumTa): de avatar met een groen
+ * randje wie nu bezig is, een slotje wie zijn andere apps op slot heeft, de rang bij de
+ * top drie, en de tijd. Een tik opent de cijfers; lang drukken moedigt aan of port, en
+ * laat wie de groep maakte iemand verwijderen.
+ */
+function MemberTile({
+  member,
+  name,
+  place,
+  seconds,
+  now,
+  onOpen,
+  onNudge,
+  nudged,
+  onRemove,
+}: {
+  member: AppStudyMemberState;
+  name: string;
+  place: number;
+  seconds: number;
+  /** De lopende periode: dan telt wat iemand nu doet. */
+  now: boolean;
+  onOpen?: (member: AppStudyMemberState) => void;
+  onNudge?: () => void;
+  nudged: boolean;
+  onRemove?: () => void;
+}) {
+  const live = now && member.studying;
+  const paused = now && member.paused;
+  const nudge = onNudge && !nudged ? (member.studying ? t('Aanmoedigen', 'Cheer on') : t('Porren', 'Nudge')) : null;
+  const more = () => {
+    if (!nudge && !onRemove) return;
+    Alert.alert(member.name, undefined, [
+      ...(nudge && onNudge ? [{ text: nudge, onPress: onNudge }] : []),
+      ...(onRemove ? [{ text: t('Uit de groep verwijderen', 'Remove from the group'), style: 'destructive' as const, onPress: onRemove }] : []),
+      { text: t('Annuleren', 'Cancel'), style: 'cancel' as const },
+    ]);
+  };
+  const state = live ? t('nu bezig', 'studying now') : paused ? t('pauze', 'on a break') : null;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={[`${place}. ${member.isYou ? t('Jij', 'You') : member.name}`, formatSpan(seconds), state, live && member.locked ? t('apps op slot', 'apps locked') : null]
+        .filter(Boolean)
+        .join(', ')}
+      accessibilityHint={t('Toont de cijfers', 'Shows the statistics')}
+      accessibilityActions={[
+        ...(nudge ? [{ name: 'nudge', label: nudge }] : []),
+        ...(onRemove ? [{ name: 'remove', label: t('Uit de groep verwijderen', 'Remove from the group') }] : []),
+      ]}
+      onAccessibilityAction={(event) => {
+        if (event.nativeEvent.actionName === 'nudge') onNudge?.();
+        if (event.nativeEvent.actionName === 'remove') onRemove?.();
+      }}
+      onPress={() => onOpen?.(member)}
+      onLongPress={more}
+      style={({ pressed }) => [styles.tile, pressed && styles.pressed]}
+    >
+      <View style={[styles.tileAvatar, live && styles.tileLive, paused && styles.tilePaused]}>
+        <MemberAvatar member={member} size={TILE_AVATAR} ring={false} />
+        {place <= 3 ? (
+          <View style={[styles.badge, styles.badgeRank]}>
+            <Text style={styles.badgeText}>{place}</Text>
+          </View>
+        ) : null}
+        {live && member.locked ? (
+          <View style={[styles.badge, styles.badgeLock]}>
+            <LockKeyhole color={COLORS.surface} size={10} />
+          </View>
+        ) : null}
+      </View>
+      <Text style={[styles.tileName, member.isYou && styles.mine]} numberOfLines={1}>
+        {name}
+      </Text>
+      <Text style={[styles.tileTime, live && styles.live]}>{formatSpan(seconds)}</Text>
+    </Pressable>
+  );
+}
+
+const TILE_AVATAR = 52;
 
 /** Een keuze als tekst met een pijltje, die een blad opent. */
 function Picker({ label, onPress }: { label: string; onPress: () => void }) {
@@ -490,4 +623,25 @@ const styles = StyleSheet.create({
   more: { minHeight: 52, alignItems: 'center', justifyContent: 'center' },
   moreText: { fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.strong },
   hint: { ...TYPE.small, color: COLORS.muted, marginTop: SPACING.sm, paddingHorizontal: SPACING.xs },
+  gridCard: { paddingHorizontal: SPACING.xs, paddingBottom: SPACING.xs },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: SPACING.lg },
+  tile: { width: '25%', alignItems: 'center', gap: 4, paddingHorizontal: 2 },
+  tileAvatar: { padding: 3, borderRadius: 20, borderWidth: 3, borderColor: 'transparent' },
+  tileLive: { borderColor: COLORS.okInk },
+  tilePaused: { borderColor: COLORS.muted, borderStyle: 'dashed', opacity: 0.6 },
+  badge: {
+    position: 'absolute',
+    minWidth: 20,
+    height: 20,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 2,
+    borderColor: COLORS.surface,
+  },
+  badgeRank: { left: -6, top: -6, backgroundColor: COLORS.yellow },
+  badgeLock: { right: -6, bottom: -6, backgroundColor: COLORS.okInk },
+  badgeText: { fontFamily: FONTS.bold, fontSize: 11, color: COLORS.onYellow },
+  tileName: { maxWidth: '100%', fontFamily: FONTS.semibold, fontSize: 13, color: COLORS.ink },
+  tileTime: { fontFamily: FONTS.bold, fontSize: 13, color: COLORS.strong, fontVariant: ['tabular-nums'] },
 });
