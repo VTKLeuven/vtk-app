@@ -11,6 +11,7 @@ import { Empty } from '../components/ui';
 import { useTabBarSpace } from '../components/TabBar';
 import { COLORS } from '../theme/tokens';
 import { t } from '../i18n';
+import { WEBVIEW_DECELERATION } from '../webView';
 
 /**
  * Een pdf in de app zelf, voor de documenten van Burgieclan (november 2026). Tot
@@ -108,7 +109,7 @@ export default function PdfScreen() {
           originWhitelist={['*']}
           style={styles.web}
           // Gewoon vloeiend scrollen, zonder af te remmen naar een pagina.
-          decelerationRate="normal"
+          decelerationRate={WEBVIEW_DECELERATION}
           onLoadEnd={() => void sendToPdfJs()}
           onMessage={(event) => {
             if (event.nativeEvent.data === 'ok') setRendered(true);

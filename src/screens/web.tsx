@@ -12,6 +12,7 @@ import { Empty } from '../components/ui';
 import { useTabBarSpace } from '../components/TabBar';
 import { COLORS } from '../theme/tokens';
 import { t } from '../i18n';
+import { WEBVIEW_DECELERATION } from '../webView';
 
 /**
  * Een pagina van vtk.be of cudi in de app, onder een gewone kop met terugknop.
@@ -85,9 +86,8 @@ export default function WebScreen() {
         }
       />
       <WebView
-        // Zonder dit krijgt de WebView op iOS een vertraging van 0 mee en stopt
-        // scrollen meteen, alsof het vastklikt.
-        decelerationRate="normal"
+        // Vloeiend afremmen; een getal, want 'normal' laat Android omvallen.
+        decelerationRate={WEBVIEW_DECELERATION}
         key={nonce}
         source={{ uri: target }}
         originWhitelist={['*']}
