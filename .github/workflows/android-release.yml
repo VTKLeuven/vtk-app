@@ -1,5 +1,7 @@
 name: Android Release (Google Play)
 
+run-name: Android ${{ inputs.version_name || 'versie uit app.json' }}${{ inputs.upload_to_play && format(' naar {0} ({1})', inputs.track || 'internal', inputs.release_status || 'draft') || '' }}
+
 on:
   release:
     types: [published]
@@ -50,6 +52,7 @@ concurrency:
 env:
   APP_VARIANT: production
   EXPO_PUBLIC_VTK_URL: https://vtk.be
+  UPDATES_CHANNEL: production
   PACKAGE_NAME: be.vtk.app
   RELEASE_TRACK: internal
   RELEASE_STATUS: draft
@@ -185,7 +188,7 @@ jobs:
           // het zelf, anders vraagt de app nooit om een update van `production`.
           appJson.expo.updates = {
             ...appJson.expo.updates,
-            requestHeaders: { ...appJson.expo.updates?.requestHeaders, 'expo-channel-name': 'production' },
+            requestHeaders: { ...appJson.expo.updates?.requestHeaders, 'expo-channel-name': process.env.UPDATES_CHANNEL || 'production' },
           };
           fs.writeFileSync('app.json', JSON.stringify(appJson, null, 2) + '\n');
 
