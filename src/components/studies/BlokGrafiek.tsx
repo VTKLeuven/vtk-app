@@ -12,7 +12,16 @@ import { Card } from '../ui';
 export type Bar = { key: string; title: string; label?: string; seconds: number };
 
 /** Staande balken. Een tik toont de waarde; tot dan staat de hoogste er. */
-export function BarCard({ title, bars }: { title: string; bars: Bar[] }) {
+export function BarCard({
+  title,
+  bars,
+  format = formatSpan,
+}: {
+  title: string;
+  bars: Bar[];
+  /** Hoe een waarde gelezen wordt; standaard een duur. */
+  format?: (value: number) => string;
+}) {
   const [picked, setPicked] = useState<string | null>(null);
   const best = bars.reduce((top, bar) => (bar.seconds > top.seconds ? bar : top), bars[0]);
   if (!best || best.seconds === 0) return null;
@@ -22,7 +31,7 @@ export function BarCard({ title, bars }: { title: string; bars: Bar[] }) {
       <View style={styles.head}>
         <Text style={styles.title}>{title}</Text>
         <Text style={styles.value} numberOfLines={1}>
-          {shown.title}, <Text style={styles.strong}>{formatSpan(shown.seconds)}</Text>
+          {shown.title}, <Text style={styles.strong}>{format(shown.seconds)}</Text>
         </Text>
       </View>
       <View style={[styles.bars, { gap: bars.length > 14 ? 2 : SPACING.sm }]}>
@@ -30,7 +39,7 @@ export function BarCard({ title, bars }: { title: string; bars: Bar[] }) {
           <Pressable
             key={bar.key}
             accessibilityRole="button"
-            accessibilityLabel={`${bar.title}, ${formatSpan(bar.seconds)}`}
+            accessibilityLabel={`${bar.title}, ${format(bar.seconds)}`}
             accessibilityState={{ selected: bar.key === shown.key }}
             onPress={() => setPicked(bar.key)}
             style={styles.column}

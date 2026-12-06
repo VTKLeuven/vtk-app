@@ -164,6 +164,41 @@ export function pickAllowedOnIos(): Promise<number> {
   return native?.pickAllowed(t('Toegelaten apps', 'Allowed apps'), t('Bewaren', 'Save')) ?? Promise.resolve(0);
 }
 
+const LABELS_PREF = 'focus.allowedLabels';
+
+function savedLabels(): Record<string, string> {
+  try {
+    const parsed: unknown = JSON.parse(getPref(LABELS_PREF) ?? '{}');
+    return parsed && typeof parsed === 'object' ? (parsed as Record<string, string>) : {};
+  } catch {
+    return {};
+  }
+}
+
+/** De namen van de apps die je toeliet, zodat ze niet telkens opnieuw opgezocht moeten worden. */
+export function rememberAppLabels(apps: FocusApp[]): void {
+  const labels = savedLabels();
+  for (const app of apps) labels[app.id] = app.label;
+  setPref(LABELS_PREF, JSON.stringify(labels));
+}
+
+/**
+ * Welke apps open blijven met het slot erop, voor je groepsgenoten (december 2026). Op
+ * Android de namen, op een iPhone enkel hoeveel: Apple geeft de app geen namen.
+ */
+export async function allowedAppsReport(): Promise<{ allowedApps?: string[]; allowedAppCount?: number }> {
+  if (!native || !CAN_LOCK) return {};
+  if (Platform.OS === 'ios') return { allowedAppCount: native.allowedCount() };
+  const ids = native.getAllowed();
+  let labels = savedLabels();
+  if (ids.some((id) => !labels[id])) {
+    rememberAppLabels(await listApps().catch(() => []));
+    labels = savedLabels();
+  }
+  const names = ids.map((id) => labels[id]).filter((label): label is string => Boolean(label));
+  return { allowedApps: names.slice(0, 40), allowedAppCount: ids.length };
+}
+
 /** Wat je koos bij het beginnen: met slot, zonder, of nog niets. */
 export type FocusChoice = 'on' | 'off' | null;
 

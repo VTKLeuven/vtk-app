@@ -24,7 +24,7 @@ import { themeToday } from '../../blokken/kerst';
 import { widgetCity, widgetOverview } from '../../blokken/widget';
 import { YellowHead, YellowHeadButton } from '../../components/YellowHead';
 import { Button, Card, ErrorState, Loading, StaleNotice } from '../../components/ui';
-import { lockApps, lockReport, ownsLock, syncFocus, unlockApps } from '../../focus';
+import { allowedAppsReport, lockApps, lockReport, ownsLock, syncFocus, unlockApps } from '../../focus';
 import { formatSpan } from '../../format';
 import { t } from '../../i18n';
 import { useTabRouter } from '../../navigation';
@@ -176,7 +176,7 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
       const now = Date.now();
       const locked = withLock && (await lockApps(null, cycle ? (until) => windowsFrom(now, cycle, now, until) : undefined));
       try {
-        return await startStudySession({ ...input, locked });
+        return await startStudySession({ ...input, locked, ...(locked ? await allowedAppsReport() : {}) });
       } catch (error) {
         if (locked) unlockApps();
         throw error;
@@ -193,7 +193,7 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
       const locked = await lockApps(session?.closesAt, windows);
       if (!locked) throw new Error(t('Het slot kon niet aan.', 'The lock could not be turned on.'));
       try {
-        return await updateStudySession({ action: 'heartbeat', locked: true });
+        return await updateStudySession({ action: 'heartbeat', locked: true, ...(await allowedAppsReport()) });
       } catch (error) {
         unlockApps();
         throw error;

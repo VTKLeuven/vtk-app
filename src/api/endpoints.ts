@@ -58,6 +58,8 @@ import type {
   AppStudyCityPeriod,
   AppStudyCollection,
   AppStudyGroupBoard,
+  AppStudyMemberStats,
+  AppStudySittingChange,
   AppStudyLandmarkKey,
   AppStudyMode,
   AppStudyNudgeKind,
@@ -400,6 +402,9 @@ export function fetchStudyOverview(): Promise<AppStudyOverview> {
   return apiFetch<AppStudyOverview>(appApi('/studeren'));
 }
 
+/** De apps die open blijven met het slot erop, voor je groepsgenoten (`allowedAppsReport` in `src/focus.ts`). */
+type AllowedApps = { allowedApps?: string[]; allowedAppCount?: number };
+
 export function startStudySession(input: {
   subject?: string;
   subjectHidden?: boolean;
@@ -410,7 +415,7 @@ export function startStudySession(input: {
   /** De index in `STUDY_POMODOROS`. */
   pomodoro?: number;
   tasks?: AppStudyTask[];
-}): Promise<AppStudyOverview> {
+} & AllowedApps): Promise<AppStudyOverview> {
   return apiFetch(appApi('/studeren/sessie'), { method: 'POST', body: input });
 }
 
@@ -428,7 +433,7 @@ export function updateStudySession(input: {
   /** Enkel van het toestel dat het slot zette (`lockReport` in `src/focus.ts`). */
   locked?: boolean;
   lockLostAt?: string;
-}): Promise<AppStudyOverview> {
+} & AllowedApps): Promise<AppStudyOverview> {
   return apiFetch(appApi('/studeren/sessie'), { method: 'PATCH', body: input });
 }
 
@@ -548,9 +553,31 @@ export function fetchStudyStats(period: AppStudyCityPeriod, back: number): Promi
   return apiFetch(appApi(`/studeren/statistieken?periode=${period}&terug=${back}`));
 }
 
-/** De ranglijst van een groep in een week of maand; `back` 1 is de vorige. */
+/** De ranglijst van een groep over een dag, week of maand; `back` 1 is de vorige. */
 export function fetchStudyGroupBoard(groupId: string, period: AppStudyGroupBoard['period'], back: number): Promise<AppStudyGroupBoard> {
   return apiFetch(appApi(`/studeren/groepen/${encodeURIComponent(groupId)}/stand?periode=${period}&terug=${back}`));
+}
+
+/** De cijfers van een groepsgenoot, zoals in YeolPumTa. */
+export function fetchStudyMemberStats(
+  groupId: string,
+  userId: string,
+  period: AppStudyMemberStats['period'],
+  back: number,
+): Promise<AppStudyMemberStats> {
+  return apiFetch(
+    appApi(`/studeren/groepen/${encodeURIComponent(groupId)}/leden/${encodeURIComponent(userId)}?periode=${period}&terug=${back}`),
+  );
+}
+
+/** Een vorige keer zitten inkorten, nooit langer dan ze was. */
+export function shortenStudySitting(id: string, seconds: number): Promise<AppStudySittingChange> {
+  return apiFetch(appApi(`/studeren/sessies/${encodeURIComponent(id)}`), { method: 'PATCH', body: { seconds } });
+}
+
+/** Een vorige keer zitten weggooien. */
+export function deleteStudySitting(id: string): Promise<AppStudySittingChange> {
+  return apiFetch(appApi(`/studeren/sessies/${encodeURIComponent(id)}`), { method: 'DELETE' });
 }
 
 export function fetchStudyCollection(): Promise<AppStudyCollection> {

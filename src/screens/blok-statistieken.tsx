@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { RefreshControl, StyleSheet, Text, View } from 'react-native';
 
-import type { AppStudyCityPeriod, AppStudyStats } from '../api/contract';
+import { STUDY_SITTING_BUCKETS, type AppStudyCityPeriod, type AppStudyMode, type AppStudyStats } from '../api/contract';
 import { fetchStudyStats } from '../api/endpoints';
 import { messageFor, useResource } from '../api/useResource';
 import { HeadScroll } from '../components/HeadScroll';
@@ -9,6 +9,7 @@ import { YellowHead } from '../components/YellowHead';
 import { BarCard, RowsCard, YearCard, type Bar } from '../components/studies/BlokGrafiek';
 import { PERIODS, PeriodStepper, rangeText } from '../components/studies/BlokPeriode';
 import { Segments } from '../components/studies/blokArt';
+import { SittingList, Timeline, clockText } from '../components/studies/BlokSessies';
 import { Card, ErrorState, Loading, StaleNotice } from '../components/ui';
 import { formatSpan } from '../format';
 import { IS_EN, t } from '../i18n';
@@ -35,8 +36,9 @@ const PREVIOUS: Record<AppStudyCityPeriod, string> = {
 };
 
 /**
- * Statistieken: je studeertijd in detail (december 2026), vanaf Mijn Leuven. Enkel voor
- * jou; een groep ziet je totaal en niets van dit scherm.
+ * Statistieken: je studeertijd in detail (december 2026), vanaf Mijn Leuven: je ritme,
+ * een tijdlijn, hoelang je zit, en elke keer apart, die je kan inkorten of weggooien.
+ * Een groepsgenoot ziet een deel hiervan (`studiegenoot/[id]`), zoals in YeolPumTa.
  */
 export default function BlokStatistiekenScreen() {
   const [period, setPeriod] = useState<AppStudyCityPeriod>('week');
@@ -68,7 +70,7 @@ export default function BlokStatistiekenScreen() {
           {stats.seconds === 0 ? (
             <Text style={styles.hint}>{t('In deze periode studeerde je nog niet.', 'You have not studied in this period.')}</Text>
           ) : (
-            <Details key={`${period}:${back}`} stats={stats} />
+            <Details key={`${period}:${back}`} stats={stats} onChanged={() => void resource.refresh()} />
           )}
           <AllTime stats={stats} />
         </>
@@ -81,7 +83,29 @@ export default function BlokStatistiekenScreen() {
   );
 }
 
-function Details({ stats }: { stats: AppStudyStats }) {
+const MODES: Record<AppStudyMode, string> = {
+  timer: 'Timer',
+  stopwatch: t('Stopwatch', 'Stopwatch'),
+  pomodoro: 'Pomodoro',
+};
+
+/** Ochtend, middag, avond en nacht, in uren van de dag. */
+const DAYPARTS: { label: string; from: number; to: number }[] = [
+  { label: t('Ochtend (6 tot 12 uur)', 'Morning (6 to 12)'), from: 6, to: 12 },
+  { label: t('Namiddag (12 tot 18 uur)', 'Afternoon (12 to 18)'), from: 12, to: 18 },
+  { label: t('Avond (18 tot 24 uur)', 'Evening (18 to 24)'), from: 18, to: 24 },
+  { label: t('Nacht (0 tot 6 uur)', 'Night (0 to 6)'), from: 0, to: 6 },
+];
+
+const lengthLabel = (index: number) => {
+  const edges = [0, ...STUDY_SITTING_BUCKETS];
+  const span = (minutes: number) => (minutes % 60 === 0 ? t(`${minutes / 60}u`, `${minutes / 60}h`) : `${minutes}m`);
+  if (index === 0) return `< ${span(edges[1])}`;
+  if (index >= STUDY_SITTING_BUCKETS.length) return `${span(edges[index])}+`;
+  return `${span(edges[index])}-${span(edges[index + 1])}`;
+};
+
+function Details({ stats, onChanged }: { stats: AppStudyStats; onChanged: () => void }) {
   const studied = stats.days.filter((day) => day.seconds > 0);
   const best = studied.reduce((top, day) => (day.seconds > top.seconds ? day : top), studied[0]);
   const goals = stats.days.filter((day) => day.goalMet).length;
@@ -106,8 +130,49 @@ function Details({ stats }: { stats: AppStudyStats }) {
           <Fact label={t('Gemiddeld per keer', 'Average per session')} value={formatSpan(stats.seconds / Math.max(1, stats.sessions))} />
           <Fact label={t('Langste keer', 'Longest session')} value={formatSpan(stats.longestSeconds)} />
           <Fact label={t('Met je apps op slot', 'With your apps locked')} value={`${Math.round((stats.lockedSeconds / stats.seconds) * 100)}%`} />
+          {stats.pausedSeconds !== undefined ? (
+            <>
+              <Fact label={t('Pauze genomen', 'Breaks taken')} value={formatSpan(stats.pausedSeconds)} />
+              <Fact
+                label={t('Gefocust, van je zittijd', 'Focused, of your sitting time')}
+                value={`${Math.round((stats.seconds / Math.max(1, stats.seconds + stats.pausedSeconds)) * 100)}%`}
+              />
+            </>
+          ) : null}
+          {stats.builds ? (
+            <>
+              <Fact label={t('Gebouwen af', 'Buildings finished')} value={String(stats.builds.completed)} />
+              <Fact label={t('Werven blijven staan', 'Sites left unfinished')} value={String(stats.builds.unfinished)} />
+              <Fact label={t('Bakstenen verdiend', 'Bricks earned')} value={String(stats.builds.coins)} />
+            </>
+          ) : null}
         </View>
       </Card>
+
+      {stats.rhythm ? (
+        <Card>
+          <Text style={styles.cardTitle}>{t('Je ritme', 'Your rhythm')}</Text>
+          <View style={styles.grid}>
+            {oneDay ? (
+              <>
+                <Fact label={t('Begonnen om', 'Started at')} value={clockText(stats.rhythm.earliestStart)} />
+                <Fact label={t('Gestopt om', 'Stopped at')} value={clockText(stats.rhythm.latestEnd)} />
+              </>
+            ) : (
+              <>
+                <Fact label={t('Gemiddeld begonnen om', 'Average start')} value={clockText(stats.rhythm.averageStart)} />
+                <Fact label={t('Gemiddeld gestopt om', 'Average finish')} value={clockText(stats.rhythm.averageEnd)} />
+                <Fact label={t('Vroegste begin', 'Earliest start')} value={clockText(stats.rhythm.earliestStart)} />
+                <Fact label={t('Laatste einde', 'Latest finish')} value={clockText(stats.rhythm.latestEnd)} />
+              </>
+            )}
+          </View>
+        </Card>
+      ) : null}
+
+      {stats.sittings && (oneDay || stats.period === 'week') ? (
+        <Timeline title={t('Wanneer je studeerde', 'When you studied')} days={stats.days.map((day) => day.date)} sittings={stats.sittings} />
+      ) : null}
 
       {stats.period === 'jaar' ? (
         <>
@@ -138,9 +203,27 @@ function Details({ stats }: { stats: AppStudyStats }) {
         />
       ) : null}
       <RowsCard
+        title={t('Per dagdeel', 'Per part of the day')}
+        rows={DAYPARTS.map((part) => ({
+          label: part.label,
+          seconds: stats.hours.slice(part.from, part.to).reduce((sum, value) => sum + value, 0),
+        })).filter((row) => row.seconds > 0)}
+      />
+      {stats.lengths ? (
+        <BarCard
+          title={t('Hoelang je zat', 'How long you sat')}
+          format={(value) => count(value, t('keer', 'time'), t('keer', 'times'))}
+          bars={stats.lengths.map((value, index) => ({ key: String(index), title: lengthLabel(index), label: lengthLabel(index), seconds: value }))}
+        />
+      ) : null}
+      <RowsCard
         title={t('Per vak', 'Per course')}
         rows={stats.subjects.map((subject) => ({ label: subject.name ?? t('Zonder vak', 'No course'), seconds: subject.seconds }))}
       />
+      {stats.modes && stats.modes.length > 1 ? (
+        <RowsCard title={t('Per manier', 'Per mode')} rows={stats.modes.map((entry) => ({ label: MODES[entry.mode], seconds: entry.seconds }))} />
+      ) : null}
+      {stats.sittings && stats.period !== 'maand' ? <SittingList sittings={stats.sittings} onChanged={onChanged} /> : null}
     </>
   );
 }
@@ -179,6 +262,19 @@ function AllTime({ stats }: { stats: AppStudyStats }) {
         <Fact label={t('Gestudeerd op', 'Studied on')} value={days(allTime.days)} />
         <Fact label={t('Dagdoel op rij, nu', 'Goal streak, now')} value={days(allTime.streak)} />
         <Fact label={t('Langste reeks', 'Longest streak')} value={days(allTime.longestStreak)} />
+        {allTime.sessions !== undefined ? (
+          <Fact label={t('Gaan zitten', 'Sat down')} value={t(`${allTime.sessions} keer`, count(allTime.sessions, 'time', 'times'))} />
+        ) : null}
+        {allTime.longestSeconds ? <Fact label={t('Langste keer ooit', 'Longest session ever')} value={formatSpan(allTime.longestSeconds)} /> : null}
+        {allTime.bestDay ? (
+          <Fact label={t(`Beste dag, ${shortDay(allTime.bestDay.date)}`, `Best day, ${shortDay(allTime.bestDay.date)}`)} value={formatSpan(allTime.bestDay.seconds)} />
+        ) : null}
+        {allTime.bestWeek ? (
+          <Fact
+            label={t(`Beste week, vanaf ${shortDay(allTime.bestWeek.from)}`, `Best week, from ${shortDay(allTime.bestWeek.from)}`)}
+            value={formatSpan(allTime.bestWeek.seconds)}
+          />
+        ) : null}
       </View>
     </Card>
   );

@@ -1,0 +1,252 @@
+import { useLocalSearchParams } from 'expo-router';
+import { LockKeyhole } from 'lucide-react-native';
+import { useState } from 'react';
+import { RefreshControl, StyleSheet, Text, View } from 'react-native';
+
+import type { AppStudyMemberStats } from '../../api/contract';
+import { fetchStudyMemberStats, fetchStudyOverview } from '../../api/endpoints';
+import { messageFor, useResource } from '../../api/useResource';
+import { HeadScroll } from '../../components/HeadScroll';
+import { YellowHead } from '../../components/YellowHead';
+import { MemberAvatar, Segments } from '../../components/studies/blokArt';
+import { BarCard, RowsCard } from '../../components/studies/BlokGrafiek';
+import { PeriodStepper, rangeText } from '../../components/studies/BlokPeriode';
+import { Timeline, brussels, clockText } from '../../components/studies/BlokSessies';
+import { Card, CardList, ErrorState, Loading, StaleNotice } from '../../components/ui';
+import { formatSpan, formatTime } from '../../format';
+import { IS_EN, LANG, t } from '../../i18n';
+import { shortDay } from '../../planning/grid';
+import { COLORS, FONTS, SPACING, TYPE } from '../../theme/tokens';
+
+type Period = AppStudyMemberStats['period'];
+
+const PERIODS: { value: Period; label: string }[] = [
+  { value: 'dag', label: t('Dag', 'Day') },
+  { value: 'week', label: t('Week', 'Week') },
+  { value: 'maand', label: t('Maand', 'Month') },
+];
+const WEEKDAY = new Intl.DateTimeFormat(IS_EN ? 'en-GB' : 'nl-BE', { timeZone: 'UTC', weekday: 'short' });
+const count = (value: number, one: string, many: string) => `${value} ${value === 1 ? one : many}`;
+
+/**
+ * De cijfers van een groepsgenoot (december 2026), zoals je die van een vriend in
+ * YeolPumTa ziet: wanneer begonnen en gestopt, de langste keer, elke keer apart, en
+ * welke apps open bleven met het slot erop. De server toont enkel wat ook in de
+ * ranglijst van de groep telt, en een verborgen vak blijft verborgen.
+ */
+export default function StudiegenootScreen() {
+  const params = useLocalSearchParams<{ id: string; groep?: string }>();
+  const userId = params.id;
+  const groupId = params.groep ?? '';
+  const [period, setPeriod] = useState<Period>('dag');
+  const [back, setBack] = useState(0);
+  const overview = useResource('studeren', () => fetchStudyOverview(), 'detail').data;
+  const member = overview?.groups.find((group) => group.id === groupId)?.members.find((entry) => entry.userId === userId) ?? null;
+  const resource = useResource(
+    'studiegenoot',
+    () => fetchStudyMemberStats(groupId, userId, period, back),
+    `${groupId}:${userId}:${period}:${back}`,
+  );
+  const stats = resource.data;
+  const name = member?.name ?? t('Groepsgenoot', 'Group member');
+
+  return (
+    <HeadScroll
+      head={<YellowHead title={name} back />}
+      style={styles.root}
+      contentContainerStyle={styles.content}
+      refreshControl={
+        <RefreshControl refreshing={resource.refreshing} tintColor={COLORS.strong} onRefresh={() => void resource.refresh()} />
+      }
+    >
+      {member ? (
+        <View style={styles.who}>
+          <MemberAvatar member={member} size={52} />
+          <View style={styles.flex}>
+            <Text style={styles.name} numberOfLines={1}>
+              {member.name}
+            </Text>
+            <Text style={[styles.hint, member.studying && styles.live]} numberOfLines={2}>
+              {member.paused
+                ? t('Neemt pauze', 'On a break')
+                : member.studying
+                  ? [t('Nu bezig', 'Studying now'), member.subject, member.liveSeconds ? formatSpan(member.liveSeconds) : null]
+                      .filter(Boolean)
+                      .join(', ')
+                  : (member.post ?? t('Nu niet bezig', 'Not studying now'))}
+            </Text>
+          </View>
+        </View>
+      ) : null}
+
+      <Segments
+        value={period}
+        options={PERIODS}
+        onChange={(next) => {
+          setPeriod(next);
+          setBack(0);
+        }}
+      />
+      {resource.stale ? <StaleNotice onRetry={() => void resource.refresh()} /> : null}
+      {stats ? (
+        <>
+          <PeriodStepper title={formatSpan(stats.seconds)} line={rangeText(stats)} hasOlder={stats.hasOlder} back={back} onBack={setBack} />
+          {stats.seconds === 0 ? (
+            <Text style={styles.hint}>{t('In deze periode nog niets gestudeerd.', 'Nothing studied in this period yet.')}</Text>
+          ) : (
+            <Details key={`${period}:${back}`} stats={stats} />
+          )}
+          <AllowedApps stats={stats} />
+        </>
+      ) : resource.error ? (
+        <ErrorState message={messageFor(resource.error)} onRetry={() => void resource.refresh()} />
+      ) : (
+        <Loading label={t('Cijfers ophalen', 'Loading statistics')} />
+      )}
+    </HeadScroll>
+  );
+}
+
+function Details({ stats }: { stats: AppStudyMemberStats }) {
+  const oneDay = stats.period === 'dag';
+  const studied = stats.days.filter((day) => day.seconds > 0);
+  return (
+    <>
+      <Card>
+        <View style={styles.grid}>
+          <Fact label={t('Begonnen om', 'Started at')} value={stats.firstStart ? formatTime(stats.firstStart, LANG) : '-'} />
+          <Fact
+            label={t('Gestopt om', 'Stopped at')}
+            value={stats.lastEnd ? stopText(stats.firstStart, stats.lastEnd) : stats.studying ? t('Nog bezig', 'Still going') : '-'}
+          />
+          <Fact label={t('Langste keer', 'Longest session')} value={formatSpan(stats.longestSeconds)} />
+          <Fact label={t('Gaan zitten', 'Sat down')} value={t(`${stats.sessions} keer`, count(stats.sessions, 'time', 'times'))} />
+          <Fact label={t('Gemiddeld per keer', 'Average per session')} value={formatSpan(stats.seconds / Math.max(1, stats.sessions))} />
+          <Fact label={t('Met de apps op slot', 'With apps locked')} value={`${Math.round((stats.lockedSeconds / Math.max(1, stats.seconds)) * 100)}%`} />
+          {oneDay ? null : (
+            <>
+              <Fact label={t('Gestudeerd op', 'Studied on')} value={count(studied.length, t('dag', 'day'), t('dagen', 'days'))} />
+              <Fact label={t('Gemiddeld per studeerdag', 'Average per study day')} value={formatSpan(stats.seconds / Math.max(1, studied.length))} />
+            </>
+          )}
+        </View>
+      </Card>
+
+      {oneDay || stats.period === 'week' ? (
+        <Timeline title={t('Wanneer', 'When')} days={stats.days.map((day) => day.date)} sittings={stats.sittings} />
+      ) : null}
+      {oneDay ? null : (
+        <BarCard
+          title={t('Per dag', 'Per day')}
+          bars={stats.days.map((day) => {
+            const number = Number(day.date.slice(8));
+            return {
+              key: day.date,
+              title: shortDay(day.date),
+              label:
+                stats.period === 'week'
+                  ? WEEKDAY.format(new Date(`${day.date}T12:00:00Z`)).replace('.', '').slice(0, IS_EN ? 3 : 2)
+                  : number === 1 || number % 7 === 1
+                    ? String(number)
+                    : undefined,
+              seconds: day.seconds,
+            };
+          })}
+        />
+      )}
+      <BarCard
+        title={t('Per uur', 'Per hour')}
+        bars={stats.hours.map((seconds, hour) => ({
+          key: String(hour),
+          title: t(`${hour} tot ${hour + 1} uur`, `${hour}:00 to ${hour + 1}:00`),
+          label: hour % 6 === 0 ? t(`${hour}u`, `${hour}h`) : undefined,
+          seconds,
+        }))}
+      />
+      <RowsCard
+        title={t('Per vak', 'Per course')}
+        rows={stats.subjects.map((subject) => ({ label: subject.name ?? t('Zonder of verborgen vak', 'No or hidden course'), seconds: subject.seconds }))}
+      />
+      {oneDay ? (
+        <CardList>
+          {[...stats.sittings].reverse().map((sitting) => (
+            <View key={sitting.startedAt} style={styles.row}>
+              <View style={styles.flex}>
+                <Text style={styles.rowTitle}>
+                  {sitting.endedAt
+                    ? `${formatTime(sitting.startedAt, LANG)} - ${formatTime(sitting.endedAt, LANG)}`
+                    : t(`Sinds ${formatTime(sitting.startedAt, LANG)}`, `Since ${formatTime(sitting.startedAt, LANG)}`)}
+                </Text>
+                {sitting.subject ? (
+                  <Text style={styles.hint} numberOfLines={1}>
+                    {sitting.subject}
+                  </Text>
+                ) : null}
+              </View>
+              {sitting.locked ? <LockKeyhole color={COLORS.okInk} size={14} accessibilityLabel={t('Met slot', 'Locked')} /> : null}
+              <Text style={styles.time}>{formatSpan(sitting.seconds)}</Text>
+            </View>
+          ))}
+        </CardList>
+      ) : null}
+    </>
+  );
+}
+
+/** Het einde, met "+1" wanneer het na middernacht van de begindag viel. */
+function stopText(start: string | null, end: string): string {
+  if (!start) return formatTime(end, LANG);
+  const from = brussels(start);
+  const to = brussels(end);
+  if (to.date === from.date) return formatTime(end, LANG);
+  const days = Math.round((Date.parse(`${to.date}T12:00:00Z`) - Date.parse(`${from.date}T12:00:00Z`)) / 86_400_000);
+  return clockText(to.minutes + days * 1440);
+}
+
+function AllowedApps({ stats }: { stats: AppStudyMemberStats }) {
+  const apps = stats.allowedApps;
+  return (
+    <Card>
+      <Text style={styles.cardTitle}>{t('Toegelaten apps', 'Allowed apps')}</Text>
+      <Text style={styles.body}>
+        {!apps
+          ? t('Nog nooit met de andere apps op slot gestudeerd.', 'Has never studied with the other apps locked.')
+          : apps.count === 0
+            ? t('Geen: alles staat op slot.', 'None: everything is locked.')
+            : apps.names.length > 0
+              ? apps.names.join(', ')
+              : t(`${apps.count} ${apps.count === 1 ? 'app' : 'apps'}. Een iPhone zegt niet welke.`, `${count(apps.count, 'app', 'apps')}. An iPhone does not say which.`)}
+      </Text>
+      <Text style={styles.hint}>{t('Zoals de laatste keer dat het slot aanging.', 'As the last time the lock was turned on.')}</Text>
+    </Card>
+  );
+}
+
+function Fact({ label, value }: { label: string; value: string }) {
+  return (
+    <View style={styles.fact} accessible accessibilityLabel={`${label}: ${value}`}>
+      <Text style={styles.factValue} numberOfLines={1} adjustsFontSizeToFit>
+        {value}
+      </Text>
+      <Text style={styles.hint}>{label}</Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: COLORS.paper },
+  content: { padding: SPACING.lg, gap: SPACING.lg },
+  flex: { flex: 1, minWidth: 0 },
+  who: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
+  name: { fontFamily: FONTS.bold, fontSize: 18, color: COLORS.ink },
+  live: { color: COLORS.okInk },
+  cardTitle: { ...TYPE.cardTitle, color: COLORS.ink, marginBottom: SPACING.sm },
+  body: { ...TYPE.body, color: COLORS.body },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: SPACING.lg },
+  fact: { width: '50%', paddingRight: SPACING.sm },
+  factValue: { fontFamily: FONTS.bold, fontSize: 20, letterSpacing: -0.5, color: COLORS.strong },
+  hint: { ...TYPE.small, color: COLORS.muted },
+  row: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, minHeight: 56 },
+  rowTitle: { fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.ink, fontVariant: ['tabular-nums'] },
+  time: { fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.strong, fontVariant: ['tabular-nums'] },
+});

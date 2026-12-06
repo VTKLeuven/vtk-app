@@ -7,6 +7,7 @@ import {
   askPermission,
   getAllowed,
   listApps,
+  rememberAppLabels,
   missingPermissions,
   pickAllowedOnIos,
   setAllowed,
@@ -156,6 +157,7 @@ function AppPicker({ onChange }: { onChange: (count: number) => void }) {
     if (!next.delete(id)) next.add(id);
     setLocal(next);
     setAllowed([...next]);
+    rememberAppLabels((apps ?? []).filter((app) => next.has(app.id)));
     onChange(next.size);
   };
 

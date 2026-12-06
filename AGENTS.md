@@ -424,7 +424,13 @@ tekent hun beelden vooraf in `src/blokken/widget.ts`), met de iOS-extensies in `
   Het eiland zelf is `BlokEiland.tsx`: een stad met een ring, kromme straten en de Dijle
   (de plannen komen uit `kaart.py`, in `src/blokken/plans.json`), met verkeer en easter eggs die je kan
   aantikken (`src/blokken/visitors.ts`; enkel nagekeken feiten, want het zijn deels mensen
-  die nog leven). `blok-statistieken.tsx` is enkel voor jezelf.
+  die nog leven). `blok-statistieken.tsx` is van jezelf: je ritme, een tijdlijn, hoelang je zit,
+  en elke keer apart, die je daar korter maakt (nooit langer) of weggooit, met de bakstenen erbij
+  (`BlokSessies.tsx`, `lib/app-api/studySittings.ts` op de site). Een groepsgenoot ziet een deel
+  ervan met een tik op je naam in de ranglijst (`studiegenoot/[id]`, zoals in YeolPumTa), met de
+  apps die je openliet bij het slot (`allowedAppsReport` in `src/focus.ts`; op een iPhone enkel
+  hoeveel). De ranglijst van een groep opent op vandaag (december 2026). De avatars per
+  studierichting tekent `scripts/blokken/richtingen.py`; ze staan op de plank Burgie.
   Angela, de camionette van VTK (`scripts/blokken/angela.py`, `vanSprite`), rijdt mee op de
   ring, even snel als de eerste auto en een halve baan erachter; de auto's zelf blijven wat ze
   waren. Werktuigkunde (`wtk`, Celestijnenlaan 300) is sinds december 2026 een gebouw van 2u45.

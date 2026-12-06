@@ -80,6 +80,8 @@ export const TAB_ROUTES = {
     'studiegroep/nieuw',
     // De code, het doel, de leden en eruit stappen, achter de ronde knop van de groep.
     'studiegroep-instellingen/[id]',
+    // De cijfers van een groepsgenoot, met een tik op een naam in de ranglijst.
+    'studiegenoot/[id]',
     // Samen blokken: je eiland, je gebouwen en prestaties, en de winkel.
     'leuven',
     'blok-statistieken',

@@ -32,6 +32,24 @@ export const AVATARS: Record<string, { name: string; image: number }> = {
   robot: { name: 'Robot', image: require('../../assets/blokken/avatar-robot.png') },
   spook: { name: t('Spook', 'Ghost'), image: require('../../assets/blokken/avatar-spook.png') },
   draak: { name: t('Draak', 'Dragon'), image: require('../../assets/blokken/avatar-draak.png') },
+  // Per studierichting (december 2026), getekend door `scripts/blokken/richtingen.py`.
+  architectuur: { name: t('Architectuur', 'Architecture'), image: require('../../assets/blokken/avatar-architectuur.png') },
+  biomedisch: { name: t('Biomedische technologie', 'Biomedical engineering'), image: require('../../assets/blokken/avatar-biomedisch.png') },
+  bouwkunde: { name: t('Bouwkunde', 'Civil engineering'), image: require('../../assets/blokken/avatar-bouwkunde.png') },
+  chemie: { name: t('Chemische technologie', 'Chemical engineering'), image: require('../../assets/blokken/avatar-chemie.png') },
+  computer: { name: t('Computerwetenschappen', 'Computer science'), image: require('../../assets/blokken/avatar-computer.png') },
+  cyber: { name: 'Cybersecurity', image: require('../../assets/blokken/avatar-cyber.png') },
+  humanities: { name: 'Digital Humanities', image: require('../../assets/blokken/avatar-humanities.png') },
+  elektro: { name: t('Elektrotechniek', 'Electrical engineering'), image: require('../../assets/blokken/avatar-elektro.png') },
+  energie: { name: t('Energie', 'Energy'), image: require('../../assets/blokken/avatar-energie.png') },
+  ai: { name: t('Artificiële intelligentie', 'Artificial intelligence'), image: require('../../assets/blokken/avatar-ai.png') },
+  materialen: { name: t('Materiaalkunde', 'Materials engineering'), image: require('../../assets/blokken/avatar-materialen.png') },
+  mobiliteit: { name: 'Mobility & Supply Chain', image: require('../../assets/blokken/avatar-mobiliteit.png') },
+  nano: { name: t('Nanowetenschappen', 'Nanoscience'), image: require('../../assets/blokken/avatar-nano.png') },
+  urbanisme: { name: 'Urbanism & Planning', image: require('../../assets/blokken/avatar-urbanisme.png') },
+  wiskunde: { name: t('Wiskundige ingenieurstechnieken', 'Mathematical engineering'), image: require('../../assets/blokken/avatar-wiskunde.png') },
+  werktuigkunde: { name: t('Werktuigkunde', 'Mechanical engineering'), image: require('../../assets/blokken/avatar-werktuigkunde.png') },
+  dna: { name: 'DNA', image: require('../../assets/blokken/avatar-dna.png') },
 };
 
 export const COIN: number = require('../../assets/blokken/munt.png');

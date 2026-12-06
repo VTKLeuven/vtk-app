@@ -195,28 +195,33 @@ function MoreButton({ all, count, onPress }: { all: boolean; count: number; onPr
 const SMALL_GROUP = 8;
 
 type Row = { key: string; name: string; sub: string | null; mine: boolean; seconds: number; member?: AppStudyMemberState };
-type Scope = 'week' | 'maand' | 'period';
+type Scope = 'dag' | 'week' | 'maand' | 'period';
 
 /**
  * De kop van je groep en de ranglijst (december 2026, naar de mockups "Je groep" en
  * "Grote groep"). Een grote groep opent met wie er zit. Daaronder, zoals op Mijn Leuven,
- * week, maand of het semester (de blok) als witte balk, en het totaal met een pijl terug
+ * dag, week, maand of het semester (de blok) als witte balk, en het totaal met een pijl terug
  * en een vooruit. Per persoon, en in de praesidiumgroep ook per post. Naast elke naam
  * staat het ballonnetje om iemand te porren of aan te moedigen; wie de groep maakte,
- * houdt een naam lang ingedrukt om iemand te verwijderen. De lopende week komt uit het
+ * houdt een naam lang ingedrukt om iemand te verwijderen, en een tik opent de cijfers
+ * van die persoon (`studiegenoot/[id]`). De lopende week komt uit het
  * overzicht, want dat ververst vanzelf; de rest vraagt ze apart op.
  */
 export function GroupBoard({
   group,
   period,
   onRemove,
+  onOpen,
 }: {
   group: AppStudyGroup;
   period: AppStudyPeriod | null;
   /** Enkel voor wie de groep maakte. */
   onRemove?: (member: AppStudyMemberState) => void;
+  /** Een tik op een naam: de cijfers van die persoon. */
+  onOpen?: (member: AppStudyMemberState) => void;
 }) {
-  const [scope, setScope] = useState<Scope>('week');
+  // Zoals in YeolPumTa opent de ranglijst op vandaag (december 2026).
+  const [scope, setScope] = useState<Scope>('dag');
   const [back, setBack] = useState(0);
   const [by, setBy] = useState<'person' | 'post'>('person');
   const [all, setAll] = useState(false);
@@ -231,7 +236,8 @@ export function GroupBoard({
     scope !== 'period',
   );
   const board = resource.data;
-  const live = scope === 'week' && back === 0;
+  const today = scope === 'dag' && back === 0;
+  const live = (scope === 'week' || today) && back === 0;
   // De lopende maand loopt mee met de week, die het overzicht elke minuut ververst.
   const { reload } = resource;
   const running = scope === 'maand' && back === 0;
@@ -244,20 +250,37 @@ export function GroupBoard({
   const perPost = by === 'post' && posts.length > 0;
   const myPosts = new Set(group.members.filter((member) => member.isYou).flatMap((member) => (member.post ?? '').split(' · ')));
 
+  /** Het gemiddelde van vandaag per post: het overzicht geeft enkel dat van de week en de periode. */
+  const todayOf = (post: (typeof posts)[number]) => {
+    const theirs = group.members.filter((member) => (member.post ?? '').split(' · ').includes(post.name));
+    return theirs.length === 0 ? 0 : Math.round(theirs.reduce((sum, member) => sum + member.todaySeconds, 0) / theirs.length);
+  };
   const rows: Row[] = perPost
     ? posts.map((post) => ({
         key: post.slug,
         name: post.name,
         sub: `${post.memberCount} ${post.memberCount === 1 ? t('lid', 'member') : t('leden', 'members')}`,
         mine: myPosts.has(post.name),
-        seconds: live ? post.weekAverageSeconds : scope === 'period' ? post.periodAverageSeconds : (averageOf.get(post.slug) ?? 0),
+        seconds: today
+          ? todayOf(post)
+          : live
+            ? post.weekAverageSeconds
+            : scope === 'period'
+              ? post.periodAverageSeconds
+              : (averageOf.get(post.slug) ?? 0),
       }))
     : group.members.map((member) => ({
         key: member.userId,
         name: member.isYou ? t('Jij', 'You') : member.name,
         sub: member.post ?? null,
         mine: member.isYou,
-        seconds: live ? member.weekSeconds : scope === 'period' ? (member.periodSeconds ?? 0) : (secondsOf.get(member.userId) ?? 0),
+        seconds: today
+          ? member.todaySeconds
+          : live
+            ? member.weekSeconds
+            : scope === 'period'
+              ? (member.periodSeconds ?? 0)
+              : (secondsOf.get(member.userId) ?? 0),
         member,
       }));
   const ranked = rows
@@ -267,7 +290,9 @@ export function GroupBoard({
   const shown = long && !all ? ranked.filter((row) => row.place <= 3 || row.mine) : ranked;
 
   const big = group.memberCount > SMALL_GROUP;
-  const total = live
+  const total = today
+    ? group.members.reduce((sum, member) => sum + member.todaySeconds, 0)
+    : live
     ? group.weekSeconds
     : scope === 'period'
       ? group.members.reduce((sum, member) => sum + (member.periodSeconds ?? 0), 0)
@@ -275,6 +300,7 @@ export function GroupBoard({
   const goal = scope === 'week' ? (group.weeklyGoalMinutes ?? 0) * 60 : 0;
   const periodName = period?.kind === 'blok' ? t('Blok', 'Exams') : t('Semester', 'Semester');
   const scopes: { value: Scope; label: string }[] = [
+    { value: 'dag', label: t('Dag', 'Day') },
     { value: 'week', label: t('Week', 'Week') },
     { value: 'maand', label: t('Maand', 'Month') },
     ...(period ? [{ value: 'period' as const, label: periodName }] : []),
@@ -287,9 +313,11 @@ export function GroupBoard({
       : board
         ? rangeText(board)
         : back === 0
-          ? scope === 'week'
-            ? t('Deze week', 'This week')
-            : t('Deze maand', 'This month')
+          ? scope === 'dag'
+            ? t('Vandaag', 'Today')
+            : scope === 'week'
+              ? t('Deze week', 'This week')
+              : t('Deze maand', 'This month')
           : '...';
   const others = group.members.some((member) => !member.isYou && !member.paused);
 
@@ -333,11 +361,14 @@ export function GroupBoard({
             {shown.map((row) => (
               <Pressable
                 key={row.key}
-                disabled={!onRemove || !row.member || row.member.isYou}
-                onLongPress={() => row.member && onRemove?.(row.member)}
+                disabled={!row.member || (!onOpen && (!onRemove || row.member.isYou))}
+                accessibilityRole={row.member && onOpen ? 'button' : undefined}
+                accessibilityHint={row.member && onOpen ? t('Toont de cijfers', 'Shows the statistics') : undefined}
+                onPress={() => row.member && onOpen?.(row.member)}
+                onLongPress={() => row.member && !row.member.isYou && onRemove?.(row.member)}
                 accessibilityActions={onRemove && row.member && !row.member.isYou ? [{ name: 'remove', label: t('Uit de groep verwijderen', 'Remove from the group') }] : undefined}
                 onAccessibilityAction={() => row.member && onRemove?.(row.member)}
-                style={styles.rank}
+                style={({ pressed }) => [styles.rank, pressed && styles.pressed]}
               >
                 <Text style={styles.place}>{row.place}</Text>
                 {row.member ? <MemberAvatar member={row.member} size={40} ring={false} /> : null}

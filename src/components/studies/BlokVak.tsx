@@ -32,10 +32,10 @@ const SECTION_TITLES: Record<SubjectSection['key'], string> = {
 };
 
 /**
- * Waaraan je werkt: je vakken, een vrij veld voor wat er niet tussen staat, en je
- * taken voor deze sessie. Alles telt meteen; Klaar sluit enkel.
+ * Waaraan je werkt: een vrij veld voor wat er niet tussen staat, je vakken, en je
+ * taken voor deze sessie. Alles telt meteen; een vak aantikken sluit het blad, Klaar ook.
  *
- * Bovenaan staan je favorieten (de ster, bewaard op dit toestel), en daaronder de
+ * Bovenaan staat het vrije veld, dan je favorieten (de ster, bewaard op dit toestel), en daaronder de
  * rest per semester, met het lopende open (`subjectSections`).
  */
 export function SubjectPicker({
@@ -85,6 +85,8 @@ export function SubjectPicker({
           onPress={() => {
             setTyped('');
             onChange(item);
+            // Een vak kiezen is meestal alles; de taken vul je eerst in, of later.
+            onDone();
           }}
           style={({ pressed }) => [styles.optionMain, pressed && styles.disabled]}
         >
@@ -112,6 +114,22 @@ export function SubjectPicker({
 
   return (
     <>
+      <TextInput
+        value={typed}
+        onChangeText={(text) => {
+          setTyped(text);
+          onChange(text);
+        }}
+        placeholder={t('Iets anders', 'Something else')}
+        placeholderTextColor={COLORS.muted}
+        accessibilityLabel={t('Iets anders', 'Something else')}
+        style={styles.subjectInput}
+        maxLength={60}
+        returnKeyType="done"
+        onSubmitEditing={() => {
+          if (typed.trim()) onDone();
+        }}
+      />
       <CardList>{[...all.filter(isFavorite), ''].map(row)}</CardList>
       {sections.map((section) => {
         const rest = section.subjects.filter((item) => !isFavorite(item));
@@ -135,19 +153,6 @@ export function SubjectPicker({
           </CardList>
         );
       })}
-      <TextInput
-        value={typed}
-        onChangeText={(text) => {
-          setTyped(text);
-          onChange(text);
-        }}
-        placeholder={t('Iets anders', 'Something else')}
-        placeholderTextColor={COLORS.muted}
-        accessibilityLabel={t('Iets anders', 'Something else')}
-        style={styles.subjectInput}
-        maxLength={60}
-        returnKeyType="done"
-      />
       <Text style={styles.heading}>{t('Wat wil je afwerken?', 'What do you want to finish?')}</Text>
       <TaskInputs tasks={tasks} onChange={onTasks} />
       <Button label={t('Klaar', 'Done')} onPress={onDone} />

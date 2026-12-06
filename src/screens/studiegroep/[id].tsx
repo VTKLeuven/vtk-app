@@ -123,6 +123,9 @@ export default function StudiegroepScreen() {
           group={group}
           period={overview.period ?? null}
           onRemove={group.isOwner && group.kind !== 'praesidium' ? (member) => removeMember(group, member, reload) : undefined}
+          onOpen={(member) =>
+            router.push(member.isYou ? '/blok-statistieken' : `/studiegenoot/${member.userId}?groep=${encodeURIComponent(group.id)}`)
+          }
         />
         {lockRequired(overview) ? (
           <Text style={styles.hint}>
