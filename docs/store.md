@@ -16,6 +16,26 @@ niet opnieuw moet beginnen. Pas het hier aan wanneer je het daar aanpast.
 
 **What's New in This Version** (per versie, verplicht vanaf de tweede):
 
+- **1.6.1** (6 december 2026; alles sinds 1.5.0, want 1.6.0 ging niet naar de
+  gebruikers):
+
+  ```
+  Blokken is rustiger: één gebouw waar je door veegt, je vak en Beginnen. Je groep en Mijn Leuven hebben elk een eigen scherm. Je stad lijkt nu echt op Leuven, met een ring zoals de oude stadswallen, de Dijle, elf nieuwe gebouwen zoals Werktuigkunde en KBC, en zes grote bouwwerken, van de Oude Markt tot Gasthuisberg. Angela, de camionette van VTK, rijdt mee op de ring, en op kerstdag ligt je stad in de sneeuw.
+
+  Je stad en je werf staan nu als widget op je beginscherm en je vergrendelscherm, en de Live Activity toont het gebouw waaraan je werkt.
+
+  Bij je statistieken zie je je ritme, een tijdlijn en hoelang je zit, en een sessie kan je inkorten of weggooien. De ranglijst van je groep is een raster, nu ook per dag; tik op iemand voor diens cijfers. En er zijn avatars per studierichting.
+
+  Spelen: eenendertig spelletjes, met nieuw Robotdokter. Herstel een robot met een PID-regelaar of een Kalmanfilter, stel zelf af met schuifjes, of houd een slinger recht door windstoten.
+
+  En verder: zet een ster op een gerecht in de Alma en krijg een melding wanneer het weer op het menu staat, knijp om in en uit te zoomen in de week van je planning, en tik bij een les op de weg naar haar lokaal.
+  ```
+
+  Voor Google (481; zonder de widgets, die er enkel op iOS zijn):
+
+  ```
+  Blokken is rustiger, met je groep en Mijn Leuven als eigen schermen. Je stad lijkt nu op Leuven: een ring, de Dijle, elf nieuwe gebouwen en zes grote bouwwerken. Bekijk je ritme en kort een sessie in. De ranglijst van je groep is een raster, ook per dag. Eenendertig spelletjes, met Robotdokter: herstel een robot met PID of een Kalmanfilter. Een ster op een Alma-gerecht meldt wanneer het terugkomt, knijp om in te zoomen in je planning, en vind de weg naar het lokaal van je les.
+  ```
 - **1.5.0** (3 december 2026):
 
   ```
