@@ -4,6 +4,7 @@ import {
   APP_NOTIFICATION_TOPICS,
   STUDY_BUILDINGS,
   STUDY_LANDMARKS,
+  STUDY_POMODOROS,
   type AppAbilities,
   type AppBootstrap,
   type AppBurgieclanCourse,
@@ -45,6 +46,7 @@ import {
   type AppStudyShop,
   type AppStudyStats,
   type AppStudyStopResult,
+  type AppStudyTask,
   type AppTheokot,
   type AppTheokotOrderInput,
   type AppToday,
@@ -142,6 +144,7 @@ type DemoMutableState = {
   notificationTopics: Record<string, boolean>;
   followedCategories: Set<string>;
   studySession: AppStudySession | null;
+  studySessionTickAt: number | null;
   studyTodaySeconds: number;
   studySubjects: string[];
   studyCoins: number;
@@ -175,6 +178,7 @@ function createInitialState(): DemoMutableState {
     notificationTopics: topics,
     followedCategories: new Set(['ontspanning', 'cultuur']),
     studySession: null,
+    studySessionTickAt: null,
     studyTodaySeconds: 5_400,
     studySubjects: ['Lineaire Algebra', 'Thermodynamica', 'Elektrische Netwerken'],
     studyCoins: 185,
@@ -890,7 +894,34 @@ function buildPlanning(locale: AppLocale): AppPlanning {
   };
 }
 
+let lastDemoNowMs = 0;
+
+function nextDemoNowMs(): number {
+  const now = Date.now();
+  lastDemoNowMs = now > lastDemoNowMs ? now : lastDemoNowMs + 1;
+  return lastDemoNowMs;
+}
+
+function advanceDemoStudySession(nowMs: number): void {
+  const sess = state.studySession;
+  if (!sess || sess.paused || state.studySessionTickAt === null) {
+    state.studySessionTickAt = sess && !sess.paused ? nowMs : null;
+    return;
+  }
+  const delta = Math.max(0, Math.floor((nowMs - state.studySessionTickAt) / 1000));
+  if (delta <= 0) return;
+  state.studySessionTickAt = nowMs;
+  const nextSeconds = sess.seconds + delta;
+  state.studySession = {
+    ...sess,
+    seconds: nextSeconds,
+    build: sess.build ? { ...sess.build, seconds: sess.build.seconds + delta } : null,
+  };
+}
+
 function buildStudyOverview(): AppStudyOverview {
+  const nowMs = nextDemoNowMs();
+  advanceDemoStudySession(nowMs);
   const days = [-6, -5, -4, -3, -2, -1, 0].map((offset) => {
     const seconds = offset === 0 ? state.studyTodaySeconds : offset % 2 === 0 ? 7_200 : 5_400;
     return {
@@ -902,7 +933,7 @@ function buildStudyOverview(): AppStudyOverview {
   const weekSeconds = days.reduce((sum, day) => sum + day.seconds, 0);
 
   return {
-    now: new Date().toISOString(),
+    now: new Date(nowMs).toISOString(),
     session: state.studySession,
     todaySeconds: state.studyTodaySeconds,
     weekSeconds,
@@ -1763,14 +1794,20 @@ export async function handleDemoRequest(
       const body = (options.body ?? {}) as {
         subject?: string;
         subjectHidden?: boolean;
+        locked?: boolean;
         mode?: 'timer' | 'stopwatch' | 'pomodoro';
         building?: string;
+        pomodoro?: number;
+        tasks?: AppStudyTask[];
       };
       const buildingKey = body.building ?? 'cba';
       const target = STUDY_BUILDINGS.find((b) => b.key === buildingKey)?.minutes ?? 45;
-      const nowIso = new Date().toISOString();
+      const nowMs = nextDemoNowMs();
+      const nowIso = new Date(nowMs).toISOString();
+      const pomo = STUDY_POMODOROS[body.pomodoro ?? 0] ?? STUDY_POMODOROS[0];
+      state.studySessionTickAt = nowMs;
       state.studySession = {
-        id: `demo-sess-${Date.now()}`,
+        id: `demo-sess-${nowMs}`,
         subject: body.subject ?? state.studySubjects[0] ?? null,
         subjectHidden: Boolean(body.subjectHidden),
         startedAt: nowIso,
@@ -1778,41 +1815,59 @@ export async function handleDemoRequest(
         paused: false,
         pausedAt: null,
         maxSeconds: 14_400,
-        locked: false,
-        closesAt: new Date(Date.now() + 14_400_000).toISOString(),
+        locked: Boolean(body.locked),
+        closesAt: new Date(nowMs + 14_400_000).toISOString(),
         build: {
-          id: `demo-build-${Date.now()}`,
+          id: `demo-build-${nowMs}`,
           mode: body.mode ?? 'timer',
           building: buildingKey,
           startedAt: nowIso,
           seconds: 0,
           targetSeconds: body.mode === 'stopwatch' ? null : target * 60,
-          tasks: [],
-          pomodoro: body.mode === 'pomodoro' ? { focusSeconds: 1500, restSeconds: 300, position: 0 } : null,
+          tasks: Array.isArray(body.tasks) ? body.tasks : [],
+          pomodoro:
+            body.mode === 'pomodoro'
+              ? { focusSeconds: pomo.focus * 60, restSeconds: pomo.rest * 60, position: 0 }
+              : null,
         },
       };
       return buildStudyOverview();
     }
     if (method === 'PATCH') {
-      const body = (options.body ?? {}) as { action?: string };
+      const body = (options.body ?? {}) as {
+        action?: string;
+        subject?: string;
+        subjectHidden?: boolean;
+        locked?: boolean;
+      };
       if (state.studySession) {
-        const elapsed = Math.max(0, Math.round((Date.now() - new Date(state.studySession.startedAt).getTime()) / 1000));
+        const nowMs = nextDemoNowMs();
+        advanceDemoStudySession(nowMs);
+        const current = state.studySession;
+        const pausing = body.action === 'pause';
+        const resuming = body.action === 'resume';
+        const nextPaused = pausing ? true : resuming ? false : current.paused;
+        state.studySessionTickAt = nextPaused ? null : nowMs;
         state.studySession = {
-          ...state.studySession,
-          seconds: elapsed,
-          paused: body.action === 'pause' ? true : body.action === 'resume' ? false : state.studySession.paused,
-          pausedAt: body.action === 'pause' ? new Date().toISOString() : null,
+          ...current,
+          subject: body.subject !== undefined ? body.subject : current.subject,
+          subjectHidden: body.subjectHidden !== undefined ? Boolean(body.subjectHidden) : current.subjectHidden,
+          locked: typeof body.locked === 'boolean' ? body.locked : current.locked,
+          paused: nextPaused,
+          pausedAt: pausing ? new Date(nowMs).toISOString() : resuming ? null : current.pausedAt,
+          closesAt: nextPaused ? current.closesAt : new Date(nowMs + 14_400_000).toISOString(),
         };
       }
       return buildStudyOverview();
     }
     if (method === 'DELETE') {
-      const finished = state.studySession
-        ? Math.max(60, Math.round((Date.now() - new Date(state.studySession.startedAt).getTime()) / 1000))
-        : 0;
+      const nowMs = nextDemoNowMs();
+      advanceDemoStudySession(nowMs);
+      const finished = state.studySession ? Math.max(60, state.studySession.seconds) : 0;
       const subject = state.studySession?.subject ?? null;
       state.studyTodaySeconds += finished;
       state.studySession = null;
+      state.studySessionTickAt = null;
       const result: AppStudyStopResult = {
         finishedSeconds: finished,
         subject,
@@ -1822,6 +1877,16 @@ export async function handleDemoRequest(
       };
       return result;
     }
+  }
+  if (pathname === '/api/app/v1/studeren/taken' && method === 'PUT') {
+    const body = (options.body ?? {}) as { buildId?: string; tasks?: AppStudyTask[] };
+    if (state.studySession?.build && state.studySession.build.id === body.buildId && Array.isArray(body.tasks)) {
+      state.studySession = {
+        ...state.studySession,
+        build: { ...state.studySession.build, tasks: body.tasks },
+      };
+    }
+    return buildStudyOverview();
   }
   if (pathname === '/api/app/v1/studeren/stad') {
     const period = (params.get('periode') as AppStudyCityPeriod | null) ?? 'week';

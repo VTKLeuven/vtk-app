@@ -91,6 +91,7 @@ This opens an isolated sandbox with sample timetable, tickets, sandwiches, study
 
 - **Manifest permissions**: `ACCESS_FINE_LOCATION` and `ACCESS_COARSE_LOCATION` only (`ACCESS_BACKGROUND_LOCATION` is explicitly stripped via `tools:node="remove"` / `android.blockedPermissions`; no `android.hardware.location*` required feature).
 - **Play Console path**: `App content > Sensitive permissions and APIs > Location permissions`
+  - **Precise location (`ACCESS_FINE_LOCATION`) feature**: **Navigation** (on-campus pedestrian walking routes in `Lokalen` from "From here" to densely packed KU Leuven Arenberg Campus buildings 20 to 150 m apart, computed 100% on-device against a cached campus footpath graph; `ACCESS_COARSE_LOCATION`'s 1 to 3 km radius is larger than the entire campus).
   - **Background location**: Not declared and not required.
   - **Prominent disclosure & just-in-time request**: Location is never requested at launch or login. In **Rooms** (`Lokalen`), tapping *"From here"* checks device Location services first, displays a plain-language in-app disclosure explaining that foreground location is used solely on-device to draw a walking route on Arenberg campus and is never stored or sent to a server, and only then requests OS foreground permission.
   - **Graceful degradation when Location is OFF or denied**: Shows a non-blocking inline notice with a shortcut to Android Location Settings (`ACTION_LOCATION_SOURCE_SETTINGS`) and a Retry button, while keeping the bus-stop walking route and external Maps handoff fully usable.
@@ -101,12 +102,13 @@ This opens an isolated sandbox with sample timetable, tickets, sandwiches, study
 
 - **Play Console path**: `App content > Foreground service permissions`
 - **Declared type**: `specialUse` (`android.permission.FOREGROUND_SERVICE_SPECIAL_USE`)
+- **Task selection**: **Other**
 - **Subtype property in manifest**: `Study timer started by the user: keeps other apps locked until the user pauses or stops the timer.`
 - **Explanation for Play Console**:
   - Used strictly when a student opts into the focus lock during an active Study Together (`Blokken`) timer session.
-  - Keeps a persistent notification visible showing the running study timer and stops automatically when the user pauses/stops the timer or when `closesAt` is reached.
+  - Keeps a persistent notification visible showing the running study timer, checks foreground app every 1 s (5 s screen off) via `UsageStatsManager` to show the focus shield overlay immediately on blocked apps (WorkManager/JobScheduler 15-minute deferrable jobs cannot enforce a live app lock), and stops automatically when the user pauses/stops the timer or when `closesAt` is reached.
   - Uses `PACKAGE_USAGE_STATS` and `SYSTEM_ALERT_WINDOW` (both explicitly granted by the user in Android Settings); does **not** use AccessibilityService and does **not** declare `QUERY_ALL_PACKAGES`.
-  - If Google Play asks for a short demo video of the foreground service, record starting a Study Together session with focus lock enabled, seeing the timer notification and overlay shield, and stopping the timer to dismiss the service.
+  - **Demo video**: Required by Play Console for `FOREGROUND_SERVICE_SPECIAL_USE`; record starting a Study Together session with App Lock enabled, pulling down the shade to show the persistent notification, opening a blocked app to trigger the VTK shield overlay, returning to VTK, and stopping the timer to dismiss the service.
 
 ---
 
