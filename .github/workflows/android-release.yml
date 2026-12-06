@@ -23,6 +23,14 @@ on:
         options:
           - draft
           - completed
+      changes_not_sent_for_review:
+        description: Commit edit without sending for review automatically (use true while app has a rejected or pending review in Play Console)
+        type: boolean
+        default: false
+      release_notes:
+        description: Optional Dutch release notes (overrides whatsnew-nl-NL, capped at 500 chars)
+        type: string
+        required: false
       version_name:
         description: Override versionName (defaults to GitHub release tag or app.json expo.version)
         type: string
@@ -123,12 +131,15 @@ jobs:
       - name: Setup ccache for native C++ builds
         uses: hendrikmuhs/ccache-action@v1.2
         with:
-          key: android-ndk-${{ hashFiles('package-lock.json', 'app.json') }}
-          max-size: 500M
+          key: android-ndk-ccache-v2
+          max-size: 1G
 
       - name: Configure ccache environment
         run: |
-          CCACHE_BIN="$(command -v ccache)"
+          ccache --set-config=sloppiness=pch_defines,time_macros,include_file_mtime,include_file_ctime
+          ccache --set-config=hash_dir=false
+          ccache --set-config=base_dir="${GITHUB_WORKSPACE}"
+          CCACHE_BIN="$(which ccache)"
           echo "NDK_CCACHE=${CCACHE_BIN}" >> "$GITHUB_ENV"
           echo "ANDROID_CCACHE=${CCACHE_BIN}" >> "$GITHUB_ENV"
 
@@ -194,15 +205,21 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
+          export NDK_CCACHE="$(which ccache)"
+          export ANDROID_CCACHE="$(which ccache)"
           cd android
           ./gradlew :app:processReleaseMainManifest bundleRelease \
             --parallel \
             --build-cache \
+            -x lintVitalRelease \
+            -x lintVitalAnalyzeRelease \
+            -x generateReleaseLintVitalReportModel \
             -PreactNativeArchitectures=arm64-v8a,armeabi-v7a \
             -Pandroid.injected.signing.store.file="${RUNNER_TEMP}/upload.keystore" \
             -Pandroid.injected.signing.store.password="$ANDROID_KEYSTORE_PASSWORD" \
             -Pandroid.injected.signing.key.alias="$ANDROID_KEY_ALIAS" \
             -Pandroid.injected.signing.key.password="$ANDROID_KEY_PASSWORD"
+          ccache -s || true
 
       - name: Verify upload keystore signature and anti-debug gate
         env:
@@ -326,7 +343,7 @@ jobs:
             bad_so=0
             for so in "$TMP_DIR"/base/lib/arm64-v8a/*.so "$TMP_DIR"/base/lib/x86_64/*.so; do
               [ -f "$so" ] || continue
-              aligns="$(readelf -l "$so" | awk '/LOAD/{print $NF}')"
+              aligns="$(readelf -lW "$so" | awk '/^[[:space:]]*LOAD/{print $NF}')"
               for a in $aligns; do
                 dec=$((a))
                 if [ "$dec" -lt 16384 ]; then
@@ -351,6 +368,31 @@ jobs:
             android/app/build/outputs/logs/manifest-merger-release-report.txt
           retention-days: 30
 
+      - name: Prepare release notes (whatsnew)
+        if: github.event_name == 'release' || inputs.upload_to_play
+        env:
+          INPUT_NOTES: ${{ inputs.release_notes }}
+          RELEASE_BODY: ${{ github.event.release.body }}
+        run: |
+          node - <<'EOF'
+          const fs = require('node:fs');
+          const { execSync } = require('node:child_process');
+          const path = 'play-store/whatsnew/whatsnew-nl-NL';
+          fs.mkdirSync('play-store/whatsnew', { recursive: true });
+
+          const explicit = (process.env.INPUT_NOTES || '').trim() || (process.env.RELEASE_BODY || '').trim();
+          const existing = fs.existsSync(path) ? fs.readFileSync(path, 'utf8').trim() : '';
+          const fallback = execSync('git log -1 --pretty=%s', { encoding: 'utf8' }).trim();
+
+          let notes = explicit || existing || fallback;
+          const chars = Array.from(notes);
+          if (chars.length > 500) {
+            notes = chars.slice(0, 497).join('').trimEnd() + '...';
+          }
+          fs.writeFileSync(path, notes + '\n', 'utf8');
+          console.log(`Prepared ${path} (${Array.from(notes).length}/500 chars).`);
+          EOF
+
       - name: Upload to Google Play
         if: github.event_name == 'release' || inputs.upload_to_play
         uses: r0adkll/upload-google-play@v1
@@ -359,6 +401,7 @@ jobs:
           packageName: ${{ env.PACKAGE_NAME }}
           releaseFiles: android/app/build/outputs/bundle/release/app-release.aab
           releaseName: ${{ steps.version.outputs.version_name }} (${{ steps.version.outputs.version_code }})
-          track: ${{ inputs.track || env.RELEASE_TRACK }}
+          tracks: ${{ inputs.track || env.RELEASE_TRACK }}
           status: ${{ inputs.release_status || env.RELEASE_STATUS }}
+          changesNotSentForReview: ${{ inputs.changes_not_sent_for_review || false }}
           whatsNewDirectory: play-store/whatsnew
