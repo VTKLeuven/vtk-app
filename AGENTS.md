@@ -420,6 +420,11 @@ tekent hun beelden vooraf in `src/blokken/widget.ts`), met de iOS-extensies in `
   tekeningen worden gemaakt, niet getekend**: `python3 scripts/blokken/maak.py`
   schrijft `src/blokken/sprites.json`, `src/blokken/plans.json` en `assets/blokken/`. De bakstenen (`coins` in het contract) zijn geen
   bonnetjes van VTK en zijn niet te koop; houd namen en teksten nuchter.
+  **Burgieclan toont dit ook** (tab Blokken, december 2026, `frontend/src/components/blokken/`
+  daar): een port van deze schermen op dezelfde routes van de site, met een kopie van
+  het contract, `sprites.json`, `plans.json` en de avatars. Maak je hier nieuwe
+  tekeningen of een avatar, draai dan daar `npm run blokken:sync`; een nieuw scherm
+  of een nieuwe regel moet daar met de hand mee.
   Vijf grote bouwwerken (`STUDY_LANDMARKS`) bouw je met uren en niet met een timer.
   Het eiland zelf is `BlokEiland.tsx`: een stad met een ring, kromme straten en de Dijle
   (de plannen komen uit `kaart.py`, in `src/blokken/plans.json`), met verkeer en easter eggs die je kan
