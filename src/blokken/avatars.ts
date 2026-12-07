@@ -50,6 +50,7 @@ export const AVATARS: Record<string, { name: string; image: number }> = {
   wiskunde: { name: t('Wiskundige ingenieurstechnieken', 'Mathematical engineering'), image: require('../../assets/blokken/avatar-wiskunde.png') },
   werktuigkunde: { name: t('Werktuigkunde', 'Mechanical engineering'), image: require('../../assets/blokken/avatar-werktuigkunde.png') },
   dna: { name: 'DNA', image: require('../../assets/blokken/avatar-dna.png') },
+  heftruck: { name: t('Heftruck', 'Forklift'), image: require('../../assets/blokken/avatar-heftruck.png') },
 };
 
 export const COIN: number = require('../../assets/blokken/munt.png');

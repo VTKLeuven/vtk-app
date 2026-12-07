@@ -1,4 +1,4 @@
-"""De avatars per studierichting (december 2026), en het DNA: `python3 scripts/blokken/richtingen.py`.
+"""De avatars per studierichting (december 2026), het DNA en de heftruck: `python3 scripts/blokken/richtingen.py`.
 
 Schrijft beeldjes van 20 pixels naar `avatars/`, in de stijl van de andere daar: een
 pastel vlak en een eenvoudig voorwerp met een donkere rand. `maak.py` vergroot ze daarna,
@@ -509,9 +509,40 @@ def dna():
   return d
 
 
+def heftruck():
+  # Van opzij, met een krat op de vorken en een zwaailicht op het dak.
+  d = Doek('#c9d8f5')
+  d.ascii([
+    '....................',
+    '......oo....kkk.....',
+    '..kkkkkkkkk.ksk.....',
+    '..kBBBBBBBk.ksk.....',
+    '..kkkkkkkkk.ksk.....',
+    '...k.....k..ksk.....',
+    '...k.....k..ksk.....',
+    '...k.....k..kskkkkk.',
+    '...kss...k..ksktttk.',
+    '.kkkkkkkkkk.ksknnnk.',
+    '.ksyyyyyyyk.ksktttk.',
+    '.ksyyyyyyyk.kskkkkk.',
+    '.ksyyyyyyykkkskkkkk.',
+    '.ksyyyyyyyyyksk.....',
+    '.kkkkkkkkkkkkkk.....',
+    '....................',
+    '....................',
+    '....................',
+    '....................',
+    '....................',
+  ])
+  for cx in (4.5, 10.5):
+    d.vorm(lambda x, y, cx=cx: math.hypot(x - cx, y - 15.5) < 1.9, 's')
+    d.vorm(lambda x, y, cx=cx: math.hypot(x - cx, y - 15.5) < .8, 'c', None)
+  return d
+
 ALLE = dict(architectuur=architectuur, biomedisch=biomedisch, bouwkunde=bouwkunde, chemie=chemie, computer=computer,
             cyber=cyber, humanities=humanities, elektro=elektro, energie=energie, ai=ai, materialen=materialen,
-            mobiliteit=mobiliteit, nano=nano, urbanisme=urbanisme, wiskunde=wiskunde, werktuigkunde=werktuigkunde, dna=dna)
+            mobiliteit=mobiliteit, nano=nano, urbanisme=urbanisme, wiskunde=wiskunde, werktuigkunde=werktuigkunde, dna=dna,
+            heftruck=heftruck)
 
 if __name__ == '__main__':
   for naam, teken in ALLE.items():
