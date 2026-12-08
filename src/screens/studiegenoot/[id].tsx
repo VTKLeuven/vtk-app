@@ -12,9 +12,10 @@ import { MemberAvatar, Segments } from '../../components/studies/blokArt';
 import { BarCard, RowsCard } from '../../components/studies/BlokGrafiek';
 import { PeriodStepper, rangeText } from '../../components/studies/BlokPeriode';
 import { Timeline, brussels, clockText } from '../../components/studies/BlokSessies';
-import { Card, CardList, ErrorState, Loading, StaleNotice } from '../../components/ui';
+import { Button, Card, CardList, ErrorState, Loading, StaleNotice } from '../../components/ui';
 import { formatSpan, formatTime } from '../../format';
 import { IS_EN, LANG, t } from '../../i18n';
+import { useTabRouter } from '../../navigation';
 import { shortDay } from '../../planning/grid';
 import { COLORS, FONTS, SPACING, TYPE } from '../../theme/tokens';
 
@@ -41,7 +42,9 @@ export default function StudiegenootScreen() {
   const [period, setPeriod] = useState<Period>('dag');
   const [back, setBack] = useState(0);
   const overview = useResource('studeren', () => fetchStudyOverview(), 'detail').data;
-  const member = overview?.groups.find((group) => group.id === groupId)?.members.find((entry) => entry.userId === userId) ?? null;
+  const router = useTabRouter();
+  const group = overview?.groups.find((entry) => entry.id === groupId) ?? null;
+  const member = group?.members.find((entry) => entry.userId === userId) ?? null;
   const resource = useResource(
     'studiegenoot',
     () => fetchStudyMemberStats(groupId, userId, period, back),
@@ -77,6 +80,10 @@ export default function StudiegenootScreen() {
             </Text>
           </View>
         </View>
+      ) : null}
+
+      {member && !member.isYou && group && group.kind !== 'praesidium' ? (
+        <Button label={t('Op bezoek', 'Visit')} variant="ghost" onPress={() => router.push(`/bezoek/${userId}?groep=${encodeURIComponent(groupId)}`)} />
       ) : null}
 
       <Segments

@@ -16,17 +16,19 @@ import { flightOf, isChristmas, skyFor, sleighPixel } from '../../blokken/kerst'
 import { islandLayout } from '../../blokken/layout';
 import {
   carSprite,
+  figureSprite,
   vanSprite,
   visitorSprite,
   walkerSprite,
   type CarHeading,
+  type FigureKey,
   type Heading,
   type Lane,
   type Look,
   type StreetSprite,
 } from '../../blokken/sprites';
 import { t } from '../../i18n';
-import type { Plot } from '../../blokken/layout';
+import type { Placed, Plot } from '../../blokken/layout';
 import { BUBBLE_ROOM, Kerstman, SleighShadow, type Sky } from './Kerstman';
 
 /**
@@ -69,6 +71,16 @@ type Move = {
   walks: boolean;
 };
 
+/**
+ * Iets dat bij een gebouw staat (december 2026): de haan of de uil op het dak, of wat een
+ * groepsgenoot achterliet voor de deur. `plot` is de sleutel van het perceel; staat dat er
+ * niet (meer), dan valt het weg. `slot` zet er een paar naast elkaar op de stoep.
+ */
+export type IslandFigure = { key: string; plot: string; figure: FigureKey; spot: 'roof' | 'front'; slot?: number };
+
+/** Waar op de stoep voor een perceel van 60 bij 36: een deel van de rand van de voorste hoek naar de linkse. */
+const FRONT_SLOTS = [0.22, 0.42, 0.62, 0.8];
+
 /** Elk gebouw op zijn perceel, het oudste in het midden. `alive` zet er verkeer op, en `visitors` wie je kan aantikken. */
 export function Island({
   plots,
@@ -80,6 +92,7 @@ export function Island({
   alive = false,
   visitors = [],
   onVisitor,
+  figures = [],
 }: {
   plots: Plot[];
   landmarks?: AppStudyLandmark[];
@@ -91,6 +104,7 @@ export function Island({
   alive?: boolean;
   visitors?: AppStudyVisitorKey[];
   onVisitor?: (key: AppStudyVisitorKey) => void;
+  figures?: IslandFigure[];
 }) {
   const clock = useSharedValue(0);
   const still = useReducedMotion();
@@ -112,7 +126,12 @@ export function Island({
   const christmas = alive && isChristmas();
   const flight = christmas ? flightOf(plan) : null;
   const grow = Math.min(1.5, Math.max(1, 1 / scale));
-  const headroom = Math.max(room, flight ? skyFor(flight, plan, sleighPixel(scale, grow) / scale) + BUBBLE_ROOM / scale : 0);
+  const placed = placeFigures(figures, buildings, look, grow);
+  const headroom = Math.max(
+    room,
+    ...placed.map((figure) => -figure.top),
+    flight ? skyFor(flight, plan, sleighPixel(scale, grow) / scale) + BUBBLE_ROOM / scale : 0,
+  );
 
   const moves: Move[] = [];
   const guests: (Move & { visitor: AppStudyVisitorKey })[] = [];
@@ -201,6 +220,23 @@ export function Island({
             ]}
           />
         ))}
+        {placed.map((figure) => (
+          <Image
+            key={figure.key}
+            source={{ uri: figure.sprite.uri }}
+            contentFit="fill"
+            style={[
+              styles.still,
+              {
+                left: figure.left * scale,
+                top: (figure.top + headroom) * scale,
+                width: figure.sprite.w * scale * grow,
+                height: figure.sprite.h * scale * grow,
+                zIndex: figure.order * 2 + 1,
+              },
+            ]}
+          />
+        ))}
         {[...moves, ...guests].map((move) => (
           <Mover key={move.key} move={move} stage={stage} />
         ))}
@@ -212,6 +248,39 @@ export function Island({
         : null}
     </View>
   );
+}
+
+/**
+ * Elke figuur met haar linkerbovenhoek in blokjes, zoals de gebouwen. Het midden van haar voeten
+ * (het midden van haar grondvlak, `x` bij `y` blokjes) komt op het dak of op de stoep, en ze
+ * wordt even veel groter als wie op straat loopt.
+ */
+function placeFigures(figures: IslandFigure[], buildings: Placed[], look: Look, grow: number) {
+  return figures.flatMap((figure) => {
+    const building = buildings.find((entry) => entry.key === figure.plot);
+    if (!building) return [];
+    let anchor: { x: number; y: number };
+    if (figure.spot === 'roof') {
+      if (!building.roof) return [];
+      anchor = { x: building.left + building.roof.x, y: building.top + building.roof.y };
+    } else {
+      // De voorste hoek staat 60 blokjes rechts van de linkerkant, onderaan; de linkse hoek 30 hoger, helemaal links.
+      const along = FRONT_SLOTS[(figure.slot ?? 0) % FRONT_SLOTS.length];
+      const bottom = building.top + building.sprite.h;
+      anchor = { x: building.left + 60 * (1 - along), y: bottom - 30 * along - 3 };
+    }
+    const sprite = figureSprite(figure.figure, look);
+    const foot = (sprite.x + sprite.y) / 2;
+    return [
+      {
+        key: figure.key,
+        sprite,
+        order: building.order,
+        left: anchor.x - foot * grow,
+        top: anchor.y - (sprite.h - foot / 2) * grow,
+      },
+    ];
+  });
 }
 
 type Stage = { clock: SharedValue<number>; scale: number; left: number; top: number };

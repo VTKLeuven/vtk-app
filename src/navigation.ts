@@ -82,6 +82,8 @@ export const TAB_ROUTES = {
     'studiegroep-instellingen/[id]',
     // De cijfers van een groepsgenoot, met een tik op een naam in de ranglijst.
     'studiegenoot/[id]',
+    // Op bezoek op het eiland van een groepsgenoot, en iets achterlaten (december 2026).
+    'bezoek/[id]',
     // Samen blokken: je eiland, je gebouwen en prestaties, en de winkel.
     'leuven',
     'blok-statistieken',

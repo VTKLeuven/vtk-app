@@ -1,0 +1,218 @@
+import { useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
+import { Alert, Pressable, RefreshControl, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+
+import { STUDY_NOTE_KINDS, STUDY_NOTE_MAX_TEXT, type AppStudyNoteKind } from '../../api/contract';
+import { fetchStudyMemberIsland, leaveStudyNote } from '../../api/endpoints';
+import { messageFor, useResource } from '../../api/useResource';
+import { buildingName } from '../../blokken/buildings';
+import { isNight } from '../../blokken/daylight';
+import { isChristmas, themeToday } from '../../blokken/kerst';
+import { HeadScroll } from '../../components/HeadScroll';
+import { YellowHead } from '../../components/YellowHead';
+import { FigureTile, NOTE_NAMES, NOTE_TILES, NoteRow, noteFigures } from '../../components/studies/BlokBezoek';
+import { Island } from '../../components/studies/BlokEiland';
+import { Button, Card, CardList, ErrorState, Loading, SectionHeading, StaleNotice } from '../../components/ui';
+import { t } from '../../i18n';
+import { IS_DARK } from '../../theme/mode';
+import { COLORS, FONTS, PIXEL, RADIUS, SPACING, TYPE } from '../../theme/tokens';
+
+/** Een werf toont de app als een gebouw dat over de helft is; hoever precies, zie je op bezoek niet. */
+const WERF = 0.6;
+
+/**
+ * Op bezoek bij een groepsgenoot (december 2026): zijn eiland, wat er al ligt, en zelf iets
+ * achterlaten. Een bloem, een tekening op een muurtje of een briefje aan de deur, één per dag.
+ * Enkel via een gewone groep die jullie delen; de server beslist (`lib/app-api/studyNotes.ts`).
+ */
+export default function BezoekScreen() {
+  const params = useLocalSearchParams<{ id: string; groep?: string }>();
+  const userId = params.id;
+  const groupId = params.groep ?? '';
+  const { width } = useWindowDimensions();
+  const [kind, setKind] = useState<AppStudyNoteKind>('briefje');
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const resource = useResource('studeren-bezoek', () => fetchStudyMemberIsland(groupId, userId), `${groupId}:${userId}`);
+  const island = resource.data;
+  const night = isNight();
+  const name = island?.name ?? t('je groepsgenoot', 'your group member');
+
+  const leave = () => {
+    if (kind === 'briefje' && !text.trim()) {
+      Alert.alert(t('Nog leeg', 'Still empty'), t('Schrijf eerst iets op je briefje.', 'Write something on your note first.'));
+      return;
+    }
+    setBusy(true);
+    leaveStudyNote(groupId, userId, kind === 'briefje' ? { kind, text: text.trim() } : { kind })
+      .then(() => {
+        setText('');
+        return resource.reload();
+      })
+      .catch((error: unknown) => {
+        const code = error instanceof Error ? error.message : '';
+        Alert.alert(
+          t('Dat lukte niet', 'That did not work'),
+          code.includes('ALREADY_TODAY')
+            ? t(`Je liet vandaag al iets achter bij ${name}. Morgen kan het weer.`, `You already left something for ${name} today. Try again tomorrow.`)
+            : messageFor(error instanceof Error ? error : null),
+        );
+      })
+      .finally(() => setBusy(false));
+  };
+
+  return (
+    <HeadScroll
+      head={<YellowHead title={t(`Bij ${name}`, `At ${name}'s`)} back />}
+      style={styles.root}
+      contentContainerStyle={styles.content}
+      refreshControl={<RefreshControl refreshing={resource.refreshing} tintColor={COLORS.strong} onRefresh={() => void resource.refresh()} />}
+    >
+      {resource.stale ? <StaleNotice onRetry={() => void resource.refresh()} /> : null}
+      {!island ? (
+        resource.error ? (
+          <ErrorState message={messageFor(resource.error)} onRetry={() => void resource.refresh()} />
+        ) : (
+          <Loading label={t('Eiland ophalen', 'Loading island')} />
+        )
+      ) : (
+        <>
+          <View style={[styles.island, night && styles.islandNight, !night && !IS_DARK && isChristmas() && styles.islandChristmas]}>
+            <Island
+              plots={island.builds.map((build) => ({ key: build.id, building: build.building, progress: build.completed ? 1 : WERF }))}
+              landmarks={island.landmarks}
+              look={{ theme: themeToday(island.theme), night }}
+              size={6}
+              width={Math.min(width - SPACING.lg * 2 - SPACING.md * 2, 520)}
+              alive
+              figures={noteFigures(
+                island.notes,
+                island.builds.map((build) => build.id),
+              )}
+              label={t(`Het eiland van ${island.name}`, `${island.name}'s island`)}
+            />
+          </View>
+          {island.builds.length === 0 ? (
+            <Text style={styles.hint}>{t(`${island.name} bouwde nog niets.`, `${island.name} has not built anything yet.`)}</Text>
+          ) : null}
+
+          <Card>
+            <View style={styles.form}>
+              <Text style={styles.title}>{t('Laat iets achter', 'Leave something')}</Text>
+              {island.leftToday ? (
+                <Text style={styles.body}>
+                  {t(`Je liet vandaag al iets achter bij ${island.name}. Morgen kan het weer.`, `You already left something for ${island.name} today. Try again tomorrow.`)}
+                </Text>
+              ) : (
+                <>
+                  <Text style={styles.body}>
+                    {t(
+                      `Eén ding per dag. ${island.name} ziet het de volgende keer op Mijn Leuven.`,
+                      `One thing a day. ${island.name} sees it next time on My Leuven.`,
+                    )}
+                  </Text>
+                  <View style={styles.options}>
+                    {STUDY_NOTE_KINDS.map((option) => (
+                      <Pressable
+                        key={option}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: kind === option }}
+                        onPress={() => setKind(option)}
+                        style={({ pressed }) => [
+                          styles.option,
+                          { backgroundColor: NOTE_TILES[option] },
+                          kind === option && styles.optionOn,
+                          pressed && styles.pressed,
+                        ]}
+                      >
+                        <FigureTile figure={option} tile={NOTE_TILES[option]} size={44} />
+                        <Text style={styles.optionText}>{NOTE_NAMES[option]}</Text>
+                      </Pressable>
+                    ))}
+                  </View>
+                  {kind === 'briefje' ? (
+                    <TextInput
+                      value={text}
+                      onChangeText={setText}
+                      placeholder={t('Succes morgen!', 'Good luck tomorrow!')}
+                      placeholderTextColor={COLORS.muted}
+                      maxLength={STUDY_NOTE_MAX_TEXT}
+                      accessibilityLabel={t('Je briefje', 'Your note')}
+                      returnKeyType="done"
+                      style={styles.input}
+                    />
+                  ) : (
+                    <Text style={styles.hint}>
+                      {kind === 'bloem'
+                        ? t('De bloem staat drie dagen bij het nieuwste gebouw.', 'The flower stays by the newest building for three days.')
+                        : t('Het muurtje met je tekening staat een week bij het nieuwste gebouw.', 'The little wall with your drawing stays by the newest building for a week.')}
+                    </Text>
+                  )}
+                  <Button
+                    label={
+                      kind === 'bloem'
+                        ? t('Bloem neerzetten', 'Leave a flower')
+                        : kind === 'tekening'
+                          ? t('Tekening maken', 'Leave a drawing')
+                          : t('Briefje ophangen', 'Leave the note')
+                    }
+                    busy={busy}
+                    onPress={leave}
+                  />
+                </>
+              )}
+            </View>
+          </Card>
+
+          {island.notes.length > 0 ? (
+            <>
+              <SectionHeading>{t('Wat er al ligt', 'Already here')}</SectionHeading>
+              <CardList>
+                {island.notes.map((note) => {
+                  const built = island.builds.find((build) => build.id === note.buildId);
+                  return <NoteRow key={note.id} note={note} building={built ? buildingName(built.building) : null} />;
+                })}
+              </CardList>
+            </>
+          ) : null}
+        </>
+      )}
+    </HeadScroll>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: COLORS.paper },
+  content: { padding: SPACING.lg, gap: SPACING.lg },
+  island: { alignItems: 'center', padding: SPACING.md, borderRadius: 26, backgroundColor: COLORS.paper2 },
+  islandNight: { backgroundColor: COLORS.band },
+  /** Op kerstdag een winterlucht, waar de sneeuw tegen te zien is. */
+  islandChristmas: { backgroundColor: PIXEL.tiles.sky },
+  form: { gap: SPACING.md },
+  title: { ...TYPE.cardTitle, color: COLORS.ink },
+  body: { ...TYPE.body, color: COLORS.body },
+  hint: { ...TYPE.small, color: COLORS.muted },
+  options: { flexDirection: 'row', gap: SPACING.sm },
+  option: {
+    flex: 1,
+    alignItems: 'center',
+    gap: 4,
+    paddingVertical: SPACING.sm,
+    borderRadius: 16,
+    borderWidth: 2,
+    borderColor: 'transparent',
+  },
+  optionOn: { borderColor: COLORS.onYellow },
+  optionText: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.onYellow },
+  input: {
+    ...TYPE.body,
+    color: COLORS.ink,
+    backgroundColor: COLORS.paper2,
+    borderWidth: 1,
+    borderColor: COLORS.controlBorder,
+    borderRadius: RADIUS.sm,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: 11,
+  },
+  pressed: { opacity: 0.6 },
+});

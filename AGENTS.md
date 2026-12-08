@@ -450,6 +450,12 @@ tekent hun beelden vooraf in `src/blokken/widget.ts`), met de iOS-extensies in `
   (`blok-winkel.tsx`) toont elk thema zoals het is, dus gebruik daar geen `themeToday`. Testen
   doe je door de datum van het toestel op 25 december te zetten.
   Berichten tussen groepsgenoten hebben grenzen op de server (`studyNudges.ts`).
+  **Op bezoek en de haan en de uil** (december 2026): een groepsgenoot laat op je eiland een
+  bloem, tekening of briefje achter (`bezoek/[id]`, `BlokBezoek.tsx`, `studyNotes.ts` op de site),
+  en wie vandaag als eerste begon en gisteren als laatste stopte, krijgt de haan of de uil
+  (`BlokVogels.tsx`, `studyBirds.ts`). Een studiedag loopt daar van 4:00 tot 4:00: het einde van
+  een sessie die voor 4:00 begon, telt voor de avond ervoor. De figuren tekent
+  `scripts/blokken/bezoek.py`; hun plek op een dak staat als `roofs` in `sprites.json`.
 - `src/focus.ts`, `src/components/studies/FocusSheet.tsx` - de andere apps op slot
   zolang de teller van samen blokken loopt, en de widget. Het slot gaat altijd
   vanzelf open op `session.closesAt`, en stoppen haalt het eraf ook zonder netwerk;

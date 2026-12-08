@@ -77,9 +77,16 @@ const TOPICS: Record<AppNotificationTopic, { label: string; hint: string }> = {
     label: t('Zou jij niet moeten studeren?', "Shouldn't you be studying?"),
     hint: t('Van een groepsgenoot, hoogstens drie keer per dag en niet na 21 uur.', 'From someone in your group, at most three times a day and not after 9 pm.'),
   },
+  'study.visit': {
+    label: t('Iemand was op bezoek', 'Someone came by'),
+    hint: t('Als een groepsgenoot een bloem, tekening of briefje bij je gebouw achterliet.', 'When someone in your group left a flower, drawing or note by your building.'),
+  },
   'study.praesidium': {
     label: t('Ook uit de praesidiumgroep', 'Also from the praesidium group'),
-    hint: t('Staat uit tot je het aanzet. Dan gelden de drie hierboven ook voor die groep.', 'Off until you turn it on. Then the three above also apply to that group.'),
+    hint: t(
+      'Staat uit tot je het aanzet. Dan gelden pauze, aanmoedigen en porren ook voor die groep.',
+      'Off until you turn it on. Then breaks, cheers and nudges also apply to that group.',
+    ),
   },
   'spel.duel': {
     label: t('Uitdagingen van vrienden', 'Challenges from friends'),

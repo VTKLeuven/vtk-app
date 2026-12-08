@@ -19,7 +19,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 from groot import *
 from groot import bol
 from straat import *
-import maten, kaart, campus, angela, kerst
+import maten, kaart, campus, angela, kerst, bezoek
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
 SCALE = 4
@@ -116,6 +116,20 @@ def iso_index(v):
   im=iso_raw(v); rows=np.nonzero((im>=0).any(axis=1))[0]
   return im[rows[0]:v.Z+(v.X+v.Y-2)//2+2]                                 # onderaan altijd de voorste hoek van het perceel
 
+def dak(v):
+  """Waar een vogel op het dak staat, in de blokjes van het beeld: het hoogste stuk dak waar minstens
+  zes kolommen even hoog zijn, de kolom die het dichtst bij het midden daarvan ligt. Zo landt de haan
+  op een plat dak en niet op de punt van een toren (`AppStudyBirds`, `BlokEiland.tsx`)."""
+  occ=v.a[...,3]>0; cols=occ.any(axis=2)
+  if not cols.any(): return [0,0]
+  top=np.where(cols,v.Z-1-np.argmax(occ[...,::-1],axis=2),-1)
+  hoogtes,aantal=np.unique(top[cols],return_counts=True)
+  plat=[h for h,n in zip(hoogtes,aantal) if n>=6]
+  h=max(plat) if plat else top.max()
+  xs,ys=np.nonzero(top==h); mx,my=xs.mean(),ys.mean(); i=int(np.argmin((xs-mx)**2+(ys-my)**2)); x,y=int(xs[i]),int(ys[i])
+  rows=np.nonzero((iso_raw(v)>=0).any(axis=1))[0]
+  return [int(x-y+v.Y+1),int((x+y)//2-h+v.Z-rows[0])]                    # het midden van het bovenvlak, na het bijsnijden van iso_index
+
 def chunk(t,d): return struct.pack('>I',len(d))+t+d+struct.pack('>I',zlib.crc32(t+d))
 def encode(im,SCALE=SCALE):
   used=sorted(set(im.flatten())-{-1}); assert len(used)<256,len(used)
@@ -184,9 +198,11 @@ if __name__=='__main__':
   straat['van']={k:vol(w) for k,w in acht(angela.angela()).items()}                                          # Angela, de camionette van VTK
   straat['slee']=[{k:vol(w) for k,w in richtingen(kerst.slee(f%2,f//2)).items()} for f in range(4)]          # de kerstman, op kerstdag
   straat['cadeaus']=[vol(c) for c in kerst.cadeaus()]
+  straat['bezoek']={k:vol(f()) for k,f in bezoek.FIGUREN.items()}
+  daken={name:[dak(werf(v,q)) for q in STAGES]+[dak(v)] for name,v in list(ALL.items())+[('wtk',pad(MODELS['wtk']()))]}   # waar de haan en de uil staan                                # haan, uil, en wat een vriend achterlaat
   palettes={f'{t}-{"nacht" if k else "dag"}':''.join('%02x%02x%02x'%color(t,k,c,s) for c,s in KEYS) for t in('gewoon','herfst','lente','winter') for k in(0,1)}
   out=os.path.join(ROOT,'src','blokken','sprites.json'); os.makedirs(os.path.dirname(out),exist_ok=True)
-  json.dump(dict(stages=STAGES,bigStages=GROOT_STAGES,palettes=palettes,crane=crane,bigCrane=big,buildings=sprites,landmarks=groot,street=straat),open(out,'w'),separators=(',',':'))
+  json.dump(dict(stages=STAGES,bigStages=GROOT_STAGES,palettes=palettes,crane=crane,bigCrane=big,buildings=sprites,landmarks=groot,street=straat,roofs=daken),open(out,'w'),separators=(',',':'))
   kaartje=os.path.join(ROOT,'src','blokken','plans.json'); json.dump(plannen,open(kaartje,'w'),separators=(',',':')); print('plans.json',os.path.getsize(kaartje)//1024,'kB')
   print('sprites.json',os.path.getsize(out)//1024,'kB,',len(KEYS),'kleuren')
   os.makedirs(os.path.join(ROOT,'assets','blokken'),exist_ok=True)

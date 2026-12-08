@@ -1,6 +1,6 @@
 import type { AppStudyBuild, AppStudyLandmark } from '../api/contract';
 import { landmarkProgress, minutesOf } from './buildings';
-import { buildingSprite, cityPlan, groundSprite, landmarkSprite, type Look, type Plan, type Sprite } from './sprites';
+import { buildingSprite, cityPlan, groundSprite, landmarkSprite, roofOf, type Look, type Plan, type Sprite } from './sprites';
 
 /**
  * Waar elk gebouw op het eiland staat, zonder React. Het eiland in de app
@@ -24,8 +24,11 @@ export function plotsOf(builds: AppStudyBuild[]): Plot[] {
   return builds.map((build) => ({ key: build.id, building: build.building, progress: buildProgress(build) }));
 }
 
-/** Een gebouw op zijn perceel: `left` en `top` in blokjes vanaf de bovenkant van de bodem. */
-export type Placed = { key: string; sprite: Sprite; order: number; left: number; top: number };
+/**
+ * Een gebouw op zijn perceel: `left` en `top` in blokjes vanaf de bovenkant van de bodem.
+ * `roof` is waar een vogel op het dak staat, in de blokjes van het beeld; `null` bij een groot bouwwerk.
+ */
+export type Placed = { key: string; sprite: Sprite; order: number; left: number; top: number; roof: { x: number; y: number } | null };
 
 export type IslandLayout = {
   plan: Plan;
@@ -46,16 +49,18 @@ export function islandLayout(plots: Plot[], landmarks: AppStudyLandmark[], look:
   const ground = groundSprite(plan, look);
 
   const buildings = [
-    ...big.slice(0, plan.big).map((entry, index) => ({ ...entry, slot: plan.slots[index] })),
+    ...big.slice(0, plan.big).map((entry, index) => ({ ...entry, roof: null, slot: plan.slots[index] })),
     ...plots.slice(-plan.plots).map((plot, index) => ({
       key: plot.key,
       sprite: buildingSprite(plot.building, plot.progress, look),
+      roof: roofOf(plot.building, plot.progress),
       ...PLOT,
       slot: plan.slots[plan.big + index],
     })),
-  ].map(({ key, sprite, w, d, slot: [x, y, order] }) => ({
+  ].map(({ key, sprite, roof, w, d, slot: [x, y, order] }) => ({
     key,
     sprite,
+    roof,
     order,
     left: x - y - d + plan.left,
     top: plan.top - 1 + (x + y + w + d) / 2 - sprite.h,

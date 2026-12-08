@@ -3,8 +3,8 @@ import { ChevronRight } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
 import { Alert, Pressable, RefreshControl, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
-import { STUDY_VISITORS, type AppStudyCity, type AppStudyCityPeriod, type AppStudyOverview, type AppStudyVisitorFind, type AppStudyVisitorKey } from '../api/contract';
-import { fetchStudyCity, fetchStudyCollection, fetchStudyOverview, findStudyVisitor } from '../api/endpoints';
+import { STUDY_VISITORS, type AppStudyCity, type AppStudyCityPeriod, type AppStudyNote, type AppStudyOverview, type AppStudyVisitorFind, type AppStudyVisitorKey } from '../api/contract';
+import { fetchStudyCity, fetchStudyCollection, fetchStudyOverview, findStudyVisitor, removeStudyNote } from '../api/endpoints';
 import { ApiError } from '../api/client';
 import { messageFor, useResource } from '../api/useResource';
 import { buildingName } from '../blokken/buildings';
@@ -14,10 +14,12 @@ import { HeadScroll } from '../components/HeadScroll';
 import { YellowHead } from '../components/YellowHead';
 import { VisitorSheet } from '../components/studies/BlokBezoeker';
 import { BlokDoelen } from '../components/studies/BlokDoelen';
-import { Island } from '../components/studies/BlokEiland';
+import { NoteRow, noteFigures, sharedGroupId } from '../components/studies/BlokBezoek';
+import { Island, type IslandFigure } from '../components/studies/BlokEiland';
 import { LandmarkCard } from '../components/studies/BlokGroot';
 import { PERIODS, PeriodStepper, rangeText } from '../components/studies/BlokPeriode';
 import { ShowcaseTiles } from '../components/studies/BlokTegels';
+import { MyBirdsCard, myBirds } from '../components/studies/BlokVogels';
 import { buildProgress, BuildingImage, Coins, plotsOf, ProgressBar, Segments } from '../components/studies/blokArt';
 import { Card, CardList, ErrorState, Loading, SectionHeading, StaleNotice } from '../components/ui';
 import { formatSpan } from '../format';
@@ -144,6 +146,7 @@ export default function LeuvenScreen() {
               alive
               visitors={(city.visitors ?? []).map((visitor) => visitor.key).filter((key) => STUDY_VISITORS.includes(key))}
               onVisitor={meet}
+              figures={islandFigures(city, back === 0 ? overview : null)}
               label={t(`Je eiland met ${city.builds.length} gebouwen`, `Your island with ${city.builds.length} buildings`)}
             />
           </View>
@@ -151,6 +154,27 @@ export default function LeuvenScreen() {
             <Text style={styles.hint}>{t('Hier staat nog niets. Werk in Blokken een gebouw af.', 'Nothing here yet. Finish a building under Studying.')}</Text>
           ) : city.builds.length > MAX_PLOTS ? (
             <Text style={styles.hint}>{t(`Je laatste ${MAX_PLOTS} gebouwen staan erop.`, `Your last ${MAX_PLOTS} buildings are shown.`)}</Text>
+          ) : null}
+          {back === 0 && overview ? <MyBirdsCard overview={overview} /> : null}
+          {city.notes && city.notes.length > 0 ? (
+            <>
+              <SectionHeading>{t('Op bezoek geweest', 'Visitors')}</SectionHeading>
+              <CardList>
+                {city.notes.map((note) => {
+                  const groupId = sharedGroupId(overview, note.from.userId);
+                  const built = city.builds.find((build) => build.id === note.buildId);
+                  return (
+                    <NoteRow
+                      key={note.id}
+                      note={note}
+                      building={built ? buildingName(built.building) : null}
+                      onVisit={groupId ? () => router.push(`/bezoek/${note.from.userId}?groep=${encodeURIComponent(groupId)}`) : undefined}
+                      onRemove={note.removable ? () => removeNote(note, () => void resource.reload()) : undefined}
+                    />
+                  );
+                })}
+              </CardList>
+            </>
           ) : null}
         </>
       )}
@@ -178,6 +202,41 @@ export default function LeuvenScreen() {
 
       {find ? <VisitorSheet find={find} onClose={() => setFind(null)} /> : null}
     </HeadScroll>
+  );
+}
+
+/**
+ * Wat er bij je gebouwen staat: wat groepsgenoten achterlieten, en de haan of de uil op je
+ * nieuwste gebouw als jij die in een groep bent. Enkel in de lopende periode.
+ */
+function islandFigures(city: AppStudyCity, overview: AppStudyOverview | null): IslandFigure[] {
+  const keys = plotsOf(city.builds.slice(-MAX_PLOTS)).map((plot) => plot.key);
+  const newest = keys[keys.length - 1];
+  const birds: IslandFigure[] =
+    overview && newest
+      ? myBirds(overview)
+          .slice(0, 1)
+          .map(({ bird }) => ({ key: bird, plot: newest, figure: bird, spot: 'roof' }))
+      : [];
+  return [...noteFigures(city.notes ?? [], keys), ...birds];
+}
+
+function removeNote(note: AppStudyNote, done: () => void) {
+  Alert.alert(
+    t('Weghalen', 'Remove'),
+    t(`${note.from.name} ziet niet dat je het weghaalde.`, `${note.from.name} won't see that you removed it.`),
+    [
+      { text: t('Laten staan', 'Keep'), style: 'cancel' },
+      {
+        text: t('Weghalen', 'Remove'),
+        style: 'destructive',
+        onPress: () => {
+          removeStudyNote(note.id)
+            .then(done)
+            .catch((error: unknown) => Alert.alert(t('Dat lukte niet', 'That did not work'), messageFor(error instanceof Error ? error : null)));
+        },
+      },
+    ],
   );
 }
 

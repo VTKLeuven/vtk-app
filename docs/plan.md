@@ -1234,3 +1234,30 @@ Na een canvas met vier opties voor elk scherm:
   met de tijd samen, een grote met wie er zit. "Per persoon" en "Deze week" openen een blad,
   en met de pijltjes blader je terug. Het eiland, de code en de instellingen staan eronder.
 - Nog niet op een toestel gezien: enkel gerenderd via react-native-web buiten de repo.
+
+## December 2026: op bezoek, en de haan en de uil
+
+Uit de mockup https://claude.ai/artifact/LurVWnMc1qKQRfMePtadGo (ideeën 4 en 7). De
+stad-upgrades en de kat staan er ook in, maar zijn nog niet gebouwd.
+
+- **Op bezoek** (`src/screens/bezoek/[id].tsx`, knop "Op bezoek" bij een groepsgenoot): je ziet
+  het eiland van iemand uit een gewone groep die jullie delen, niet uit de praesidiumgroep, en je
+  laat er één ding per dag achter: een bloem (drie dagen), een tekening op een muurtje of een
+  briefje van hoogstens 80 tekens (een week). Het komt voor zijn nieuwste gebouw op de stoep. Wie
+  het krijgt, ziet het op Mijn Leuven onder "Op bezoek geweest", kan het weghalen en gaat met
+  "Terug op bezoek" naar het eiland van de ander. De tekst van een briefje ziet enkel wie het
+  schreef en wie het kreeg. Melding: `study.visit` (standaard aan). Op de site:
+  `lib/app-api/studyNotes.ts`, model `StudyNote`.
+- **De haan en de uil** (`BlokVogels.tsx`, `lib/app-api/studyBirds.ts` op de site): de haan is van
+  wie vandaag vanaf 6:00 als eerste begon, de uil van wie gisteren als laatste stopte. Een
+  studiedag loopt van 4:00 tot 4:00, dus wie om 2:00 nog begint en om 4:50 stopt, is met 4:50 de
+  uil van de avond ervoor. Een sessie die het slot in stukken knipte, telt als één keer zitten,
+  en een kwartier is het minimum. Enkel in een groep met meer dan één lid en met wat in de
+  ranglijst telt. Ze staan in een kaart op het groepsscherm, als badge in het raster en op het dak
+  van wie ze draagt; op Mijn Leuven staat de haan of de uil op je nieuwste gebouw met een kaart
+  erbij ("Je begon vandaag om 7:42, als eerste van ...").
+- **Figuren op het eiland**: `Island` kreeg `figures` (op het dak of op de stoep). De plek op het
+  dak rekent `maak.py` per gebouw en per fase vooraf uit (`roofs` in `sprites.json`), want de app
+  kan niet in de pixels kijken. De tekeningen staan in `scripts/blokken/bezoek.py`; hun kleuren
+  beginnen met `bz_` zodat geen palet van een ander model verschuift.
+- Burgieclan toont dit nog niet: daar moet `npm run blokken:sync` en een port van de schermen.

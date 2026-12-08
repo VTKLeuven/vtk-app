@@ -6,15 +6,17 @@ import type { AppStudyGroup, AppStudyMemberState, AppStudyPeriod } from '../../a
 import { fetchStudyGroupBoard } from '../../api/endpoints';
 import { messageFor, useResource } from '../../api/useResource';
 import { buildingName } from '../../blokken/buildings';
+import type { FigureKey } from '../../blokken/sprites';
 import { formatSpan } from '../../format';
 import { t } from '../../i18n';
 import { getPref, setPref } from '../../storage';
-import { COLORS, FONTS, SPACING, TYPE } from '../../theme/tokens';
+import { COLORS, FONTS, PIXEL, SPACING, TYPE } from '../../theme/tokens';
 import { Sheet } from '../planning/PlanningSheets';
 import { Button, Card, CardList } from '../ui';
 import { MemberAvatar, ProgressBar, Segments } from './blokArt';
 import { NudgeButton, useNudges } from './BlokBerichten';
 import { PeriodStepper, rangeText } from './BlokPeriode';
+import { BirdImage, birdOf } from './BlokVogels';
 
 /** De bouwstenen van je blokgroep: de tegel op Blokken en het scherm van de groep. */
 
@@ -397,6 +399,7 @@ export function GroupBoard({
                     place={row.place}
                     seconds={row.seconds}
                     now={back === 0}
+                    bird={back === 0 ? birdOf(group, row.member.userId) : null}
                     onOpen={onOpen}
                     onNudge={others && !row.member.isYou && !row.member.paused ? () => nudges.press(row.member!) : undefined}
                     nudged={nudges.sent.includes(row.member.userId)}
@@ -496,6 +499,7 @@ function MemberTile({
   place,
   seconds,
   now,
+  bird = null,
   onOpen,
   onNudge,
   nudged,
@@ -507,6 +511,8 @@ function MemberTile({
   seconds: number;
   /** De lopende periode: dan telt wat iemand nu doet. */
   now: boolean;
+  /** De haan of de uil van de groep (`BlokVogels.tsx`). */
+  bird?: FigureKey | null;
   onOpen?: (member: AppStudyMemberState) => void;
   onNudge?: () => void;
   nudged: boolean;
@@ -524,10 +530,11 @@ function MemberTile({
     ]);
   };
   const state = live ? t('nu bezig', 'studying now') : paused ? t('pauze', 'on a break') : null;
+  const birdLabel = bird === 'haan' ? t('vroege vogel', 'early bird') : bird === 'uil' ? t('nachtuil', 'night owl') : null;
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={[`${place}. ${member.isYou ? t('Jij', 'You') : member.name}`, formatSpan(seconds), state, live && member.locked ? t('apps op slot', 'apps locked') : null]
+      accessibilityLabel={[`${place}. ${member.isYou ? t('Jij', 'You') : member.name}`, formatSpan(seconds), state, live && member.locked ? t('apps op slot', 'apps locked') : null, birdLabel]
         .filter(Boolean)
         .join(', ')}
       accessibilityHint={t('Toont de cijfers', 'Shows the statistics')}
@@ -548,6 +555,11 @@ function MemberTile({
         {place <= 3 ? (
           <View style={[styles.badge, styles.badgeRank]}>
             <Text style={styles.badgeText}>{place}</Text>
+          </View>
+        ) : null}
+        {bird ? (
+          <View style={[styles.badge, styles.badgeBird]}>
+            <BirdImage bird={bird} size={16} />
           </View>
         ) : null}
         {live && member.locked ? (
@@ -641,6 +653,7 @@ const styles = StyleSheet.create({
   },
   badgeRank: { left: -6, top: -6, backgroundColor: COLORS.yellow },
   badgeLock: { right: -6, bottom: -6, backgroundColor: COLORS.okInk },
+  badgeBird: { right: -8, top: -8, width: 26, height: 26, borderRadius: 13, backgroundColor: PIXEL.tiles.yellow },
   badgeText: { fontFamily: FONTS.bold, fontSize: 11, color: COLORS.onYellow },
   tileName: { maxWidth: '100%', fontFamily: FONTS.semibold, fontSize: 13, color: COLORS.ink },
   tileTime: { fontFamily: FONTS.bold, fontSize: 13, color: COLORS.strong, fontVariant: ['tabular-nums'] },

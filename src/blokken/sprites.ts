@@ -36,9 +36,16 @@ type Data = {
     slee: Record<Heading, StreetRaw>[];
     /** De cadeautjes die hij laat vallen. */
     cadeaus: StreetRaw[];
+    /** De haan, de uil, en wat een groepsgenoot achterlaat (`scripts/blokken/bezoek.py`). */
+    bezoek: Record<FigureKey, StreetRaw>;
   };
+  /** Per gebouw en per beeld (de vier werven en dan af): waar een vogel op het dak staat. */
+  roofs: Record<string, number[][]>;
 };
-const { stages, bigStages, palettes, crane, bigCrane, buildings, landmarks, street } = data as Data;
+const { stages, bigStages, palettes, crane, bigCrane, buildings, landmarks, street, roofs } = data as Data;
+
+/** Wat er op een eiland van een groep of van een vriend kan staan. */
+export type FigureKey = 'haan' | 'uil' | 'bloem' | 'briefje' | 'tekening';
 
 /** Een beeld in blokjes: `w` bij `h`, onderaan staat altijd de voorste hoek van het perceel. */
 export type Sprite = { uri: string; w: number; h: number };
@@ -110,6 +117,17 @@ export function buildingSprite(key: string, progress: number, look: Look): Sprit
   return paint(`${key}:${stage}`, images[stage], look);
 }
 
+/**
+ * Waar een vogel op dit gebouw staat, in de blokjes van zijn beeld (`dak` in `maak.py`): het
+ * midden van het hoogste platte stuk dak, van het beeld dat `buildingSprite` kiest.
+ */
+export function roofOf(key: string, progress: number): { x: number; y: number } {
+  const known = roofs[key];
+  const stage = known || progress < 1 ? stageAt(progress, stages) : 0;
+  const [x, y] = (known ?? roofs.bos)[stage];
+  return { x, y };
+}
+
 /** Een groot bouwwerk, op twee bij twee percelen. `null` voor een sleutel die deze app niet kent. */
 export function landmarkSprite(key: string, progress: number, look: Look): Sprite | null {
   const images = landmarks[key];
@@ -160,6 +178,11 @@ export const SLEIGH_SIZE = {
 export function presentSprite(index: number, look: Look): StreetSprite {
   const at = index % street.cadeaus.length;
   return onStreet(`cadeau:${at}`, street.cadeaus[at], look);
+}
+
+/** De haan, de uil, een bloem, een briefje of een tekening; kijkt naar `x+`. */
+export function figureSprite(key: FigureKey, look: Look): StreetSprite {
+  return onStreet(`figuur:${key}`, street.bezoek[key], look);
 }
 
 /** Een easter egg; die kijkt altijd naar `x+`. */

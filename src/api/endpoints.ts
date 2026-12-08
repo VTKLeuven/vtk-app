@@ -62,6 +62,8 @@ import type {
   AppStudySittingChange,
   AppStudyLandmarkKey,
   AppStudyMode,
+  AppStudyMemberIsland,
+  AppStudyNoteKind,
   AppStudyNudgeKind,
   AppStudyNudgeResult,
   AppStudyShop,
@@ -617,6 +619,28 @@ export function sendStudyNudge(
   input: { kind: 'pause' } | { kind: Exclude<AppStudyNudgeKind, 'pause'>; userId: string },
 ): Promise<AppStudyNudgeResult> {
   return apiFetch(appApi(`/studeren/groepen/${encodeURIComponent(groupId)}/bericht`), { method: 'POST', body: input });
+}
+
+/** Het eiland van een groepsgenoot, zoals je het op bezoek ziet. */
+export function fetchStudyMemberIsland(groupId: string, userId: string): Promise<AppStudyMemberIsland> {
+  return apiFetch(appApi(`/studeren/groepen/${encodeURIComponent(groupId)}/leden/${encodeURIComponent(userId)}/eiland`));
+}
+
+/** Een bloem, een tekening of een briefje achterlaten; één per dag per persoon. */
+export function leaveStudyNote(
+  groupId: string,
+  userId: string,
+  input: { kind: AppStudyNoteKind; text?: string },
+): Promise<{ id: string }> {
+  return apiFetch(appApi(`/studeren/groepen/${encodeURIComponent(groupId)}/leden/${encodeURIComponent(userId)}/bezoek`), {
+    method: 'POST',
+    body: input,
+  });
+}
+
+/** Iets weghalen dat een ander op je eiland achterliet. */
+export function removeStudyNote(id: string): Promise<{ ok: true }> {
+  return apiFetch(appApi(`/studeren/bezoek/${encodeURIComponent(id)}`), { method: 'DELETE' });
 }
 
 // ── Vrienden (elkaars lessenrooster) ────────────────────────────────────────

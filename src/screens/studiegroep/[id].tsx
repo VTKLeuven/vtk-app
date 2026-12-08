@@ -12,8 +12,9 @@ import { isChristmas, themeToday } from '../../blokken/kerst';
 import { HeadScroll } from '../../components/HeadScroll';
 import { CARD_SHADOW } from '../../components/HomeSection';
 import { YellowHead, YellowHeadButton } from '../../components/YellowHead';
-import { Island } from '../../components/studies/BlokEiland';
+import { Island, type IslandFigure } from '../../components/studies/BlokEiland';
 import { askForBreak } from '../../components/studies/BlokBerichten';
+import { BIRDS_HINT, BirdsCard } from '../../components/studies/BlokVogels';
 import { GroupBoard, GroupSheet, rememberGroup, shareGroupCode } from '../../components/studies/BlokGroep';
 import { lockRequired } from '../../components/studies/BlokSlot';
 import { CardList, ErrorState, Loading, SectionHeading, StaleNotice } from '../../components/ui';
@@ -133,6 +134,13 @@ export default function StudiegroepScreen() {
           </Text>
         ) : null}
 
+        {group.birds && (group.birds.early || group.birds.late) ? (
+          <View style={styles.birds}>
+            <BirdsCard group={group} />
+            <Text style={styles.hint}>{BIRDS_HINT}</Text>
+          </View>
+        ) : null}
+
         {group.memberCount > 1 && overview.session && !overview.session.paused ? (
           <Action
             label={t('Vraag pauze', 'Suggest a break')}
@@ -156,6 +164,7 @@ export default function StudiegroepScreen() {
             size={Math.min(group.memberCount, 6)}
             width={Math.min(width - SPACING.lg * 4, 320)}
             alive
+            figures={islandBirds(group)}
             label={t(`${group.liveCount} van de ${group.memberCount} leden bouwen nu`, `${group.liveCount} of ${group.memberCount} members are building now`)}
           />
         </View>
@@ -205,6 +214,18 @@ export default function StudiegroepScreen() {
       ) : null}
     </>
   );
+}
+
+/** De haan en de uil op het dak van wie ze draagt, als die nu bouwt; anders staan ze enkel in de kaart. */
+function islandBirds(group: AppStudyGroup): IslandFigure[] {
+  const birds = group.birds;
+  if (!birds) return [];
+  return [
+    ...(birds.early ? [{ key: 'haan', plot: birds.early.userId, figure: 'haan' as const, spot: 'roof' as const }] : []),
+    ...(birds.late && birds.late.userId !== birds.early?.userId
+      ? [{ key: 'uil', plot: birds.late.userId, figure: 'uil' as const, spot: 'roof' as const }]
+      : []),
+  ];
 }
 
 /** Iemand uit de groep halen: lang drukken op een naam in de ranglijst, enkel voor wie de groep maakte. */
@@ -279,6 +300,7 @@ const styles = StyleSheet.create({
   actionText: { fontFamily: FONTS.semibold, fontSize: 16, color: COLORS.strong },
   pressed: { opacity: 0.6 },
   hint: { ...TYPE.small, color: COLORS.muted, marginTop: SPACING.xs },
+  birds: { gap: SPACING.xs },
   island: { alignItems: 'center', padding: SPACING.lg, borderRadius: 26, backgroundColor: COLORS.paper2 },
   islandNight: { backgroundColor: COLORS.band },
   /** Op kerstdag een winterlucht, waar de sneeuw tegen te zien is. */
