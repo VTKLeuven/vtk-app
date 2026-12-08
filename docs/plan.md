@@ -1285,3 +1285,18 @@ Uit idee 5, met de mockup https://claude.ai/artifact/Pgx5mTKoBWjqrZG66px5ck.
 - Op een toestel nog niet gezien; de tekeningen en het verkeer zijn getest in de mockup.
 - Burgieclan toont dit nog niet: daar moeten `feest.json`, `feest.ts` en de wijziging aan het eiland mee.
 
+## December 2026: de widget met je lessen
+
+Voorstellen A (lijst), C (tijdlijn) en D (vergrendelscherm) uit
+https://claude.ai/artifact/85uQSc2drRK41cZCuFX8Mr; B en E niet.
+
+- iOS: `LessonsWidget` (klein, middel, groot, en rond, rechthoekig en als regel op het
+  vergrendelscherm) en `DayWidget` (middel en groot), in `targets/StudyWidget/LessonsWidget.swift`.
+- Android: dezelfde twee op het startscherm. Geen vergrendelscherm en geen aftellen in minuten.
+- De app zet de fasen klaar (`src/lessonsWidget.ts`) telkens Home de planning ophaalt, en
+  vergeet ze bij uitloggen.
+- **Vraagt een nieuwe build** (iOS en Android): `setLessons` is native. Een EAS Update alleen
+  doet niets, en valt ook niet om op een oudere build.
+- Nog op geen toestel gezien. De Swift is getypecheckt tegen de macOS-SDK (zonder de stukken die
+  enkel op iOS bestaan); de Kotlin is niet gecompileerd, want hier is geen Android-SDK.
+

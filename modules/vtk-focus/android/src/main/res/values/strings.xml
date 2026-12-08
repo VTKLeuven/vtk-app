@@ -1,4 +1,8 @@
 <resources>
   <string name="vtk_focus_widget_name">Samen blokken</string>
   <string name="vtk_focus_widget_description">Hoelang je al aan het studeren bent</string>
+  <string name="vtk_lessons_widget_name">Je lessen</string>
+  <string name="vtk_lessons_widget_description">Je volgende lessen, met het lokaal</string>
+  <string name="vtk_day_widget_name">Je dag</string>
+  <string name="vtk_day_widget_description">Je lessen van vandaag als strook</string>
 </resources>

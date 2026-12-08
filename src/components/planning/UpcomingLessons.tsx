@@ -6,6 +6,7 @@ import { fetchPlanning } from '../../api/endpoints';
 import { useResource, type Resource } from '../../api/useResource';
 import { addDays, lessonsOf, shortDay, toneOf, TYPE_LABELS } from '../../planning/grid';
 import { nowInLeuven } from '../../planning/now';
+import { useLessonsWidget } from '../../lessonsWidget';
 import { COLORS, FONTS, PLANNING, RADIUS, SPACING, TYPE } from '../../theme/tokens';
 import { CARD_SHADOW, HomeSection } from '../HomeSection';
 import { t } from '../../i18n';
@@ -43,6 +44,8 @@ export type UpcomingLessons = {
  */
 export function useUpcomingLessons(locale: AppLocale, enabled: boolean): UpcomingLessons {
   const resource = useResource('planning', () => fetchPlanning(locale), locale, enabled);
+  // De widget met je lessen krijgt dezelfde planning (`src/lessonsWidget.ts`).
+  useLessonsWidget(resource.data, enabled);
   const { date: today, minutes: now } = nowInLeuven();
   const planning = resource.data;
   if (!enabled || !planning?.available || !planning.subscribed) {

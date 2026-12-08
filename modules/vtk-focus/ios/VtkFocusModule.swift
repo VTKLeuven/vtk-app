@@ -62,6 +62,17 @@ public class VtkFocusModule: Module {
       WidgetCenter.shared.reloadTimelines(ofKind: "CityWidget")
     }
 
+    /// De widget met je lessen, als JSON (`src/lessonsWidget.ts`). Leeg vergeet ze.
+    Function("setLessons") { (json: String) in
+      if json.isEmpty {
+        self.defaults?.removeObject(forKey: "lessons.state")
+      } else {
+        self.defaults?.set(json, forKey: "lessons.state")
+      }
+      WidgetCenter.shared.reloadTimelines(ofKind: "LessonsWidget")
+      WidgetCenter.shared.reloadTimelines(ofKind: "DayWidget")
+    }
+
     #if VTK_FAMILY_CONTROLS
     Function("permissions") { () -> [String: Bool] in
       ["screenTime": FocusLock.isAuthorized]

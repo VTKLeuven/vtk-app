@@ -478,6 +478,11 @@ tekent hun beelden vooraf in `src/blokken/widget.ts`), met de iOS-extensies in `
   `scripts/blokken/feest.py` in een eigen `feest.json` met een eigen kleurentabel; `src/blokken/feest.ts`
   zet ze neer en `BlokFeest.tsx` tekent de lasers, de confetti en de lampen. Enkel op Mijn Leuven,
   de groep en op bezoek, niet in de winkel.
+- `src/lessonsWidget.ts` - de widget met je lessen (december 2026): je volgende drie
+  lessen als lijst, je dag als strook, en op een iPhone ook op het vergrendelscherm. De app
+  zet een week aan fasen klaar uit de planning van Home; de widget beslist niets. Native in
+  `targets/StudyWidget/LessonsWidget.swift` en `modules/vtk-focus/android`
+  (`LessonsWidgetProvider.kt`, `DayWidgetProvider.kt`); zie `docs/blokken-slot.md`.
 - `src/focus.ts`, `src/components/studies/FocusSheet.tsx` - de andere apps op slot
   zolang de teller van samen blokken loopt, en de widget. Het slot gaat altijd
   vanzelf open op `session.closesAt`, en stoppen haalt het eraf ook zonder netwerk;

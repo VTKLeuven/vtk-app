@@ -55,6 +55,12 @@ class VtkFocusModule : Module() {
 
     Function("setLabels") { labels: Map<String, String> -> FocusStore(context).setLabels(labels) }
 
+    /** De widgets met je lessen, als JSON (`src/lessonsWidget.ts`). Leeg vergeet ze. */
+    Function("setLessons") { json: String ->
+      LessonsStore(context).json = json
+      LessonsStore.refreshAll(context)
+    }
+
     AsyncFunction("lock") { until: Double, windows: List<Double> ->
       if (!FocusService.hasUsageAccess(context) || !Settings.canDrawOverlays(context)) {
         throw IllegalStateException("PERMISSION")

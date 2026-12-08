@@ -1,4 +1,8 @@
 <resources>
   <string name="vtk_focus_widget_name">Study together</string>
   <string name="vtk_focus_widget_description">How long you have been studying</string>
+  <string name="vtk_lessons_widget_name">Your classes</string>
+  <string name="vtk_lessons_widget_description">Your next classes, with the room</string>
+  <string name="vtk_day_widget_name">Your day</string>
+  <string name="vtk_day_widget_description">Today\'s classes as a strip</string>
 </resources>

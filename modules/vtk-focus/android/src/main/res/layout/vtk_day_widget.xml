@@ -1,0 +1,111 @@
+<!-- Je dag als strook (`DayWidgetProvider.kt`): je lessen als blokken, een rode lijn voor nu, en je volgende drie lessen eronder. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+  android:id="@+id/vtk_day_root"
+  android:layout_width="match_parent"
+  android:layout_height="match_parent"
+  android:background="@drawable/vtk_lessons_widget_background"
+  android:orientation="vertical"
+  android:padding="12dp">
+
+  <LinearLayout
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="horizontal">
+
+    <TextView
+      android:id="@+id/vtk_day_title"
+      android:layout_width="0dp"
+      android:layout_height="wrap_content"
+      android:layout_weight="1"
+      android:ellipsize="end"
+      android:maxLines="1"
+      android:textColor="#0E1A36"
+      android:textSize="13sp"
+      android:textStyle="bold" />
+
+    <TextView
+      android:id="@+id/vtk_day_free"
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:textColor="#5C667F"
+      android:textSize="11sp"
+      android:textStyle="bold" />
+  </LinearLayout>
+
+  <ImageView
+    android:id="@+id/vtk_day_bar"
+    android:layout_width="match_parent"
+    android:layout_height="38dp"
+    android:layout_marginTop="6dp"
+    android:importantForAccessibility="no"
+    android:scaleType="fitXY" />
+
+  <LinearLayout
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="horizontal">
+
+    <TextView
+      android:id="@+id/vtk_day_hour1"
+      android:layout_width="0dp"
+      android:layout_height="wrap_content"
+      android:layout_weight="1"
+      android:gravity="start"
+      android:textColor="#5C667F"
+      android:textSize="10sp" />
+
+    <TextView
+      android:id="@+id/vtk_day_hour2"
+      android:layout_width="0dp"
+      android:layout_height="wrap_content"
+      android:layout_weight="1"
+      android:gravity="center"
+      android:textColor="#5C667F"
+      android:textSize="10sp" />
+
+    <TextView
+      android:id="@+id/vtk_day_hour3"
+      android:layout_width="0dp"
+      android:layout_height="wrap_content"
+      android:layout_weight="1"
+      android:gravity="end"
+      android:textColor="#5C667F"
+      android:textSize="10sp" />
+  </LinearLayout>
+
+  <LinearLayout
+    android:layout_width="match_parent"
+    android:layout_height="0dp"
+    android:layout_weight="1"
+    android:gravity="bottom"
+    android:orientation="vertical">
+
+  <TextView
+    android:id="@+id/vtk_day_line1"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:ellipsize="end"
+    android:maxLines="1"
+    android:textColor="#0E1A36"
+    android:textSize="12sp" />
+
+  <TextView
+    android:id="@+id/vtk_day_line2"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:ellipsize="end"
+    android:maxLines="1"
+    android:textColor="#0E1A36"
+    android:textSize="12sp" />
+
+  <TextView
+    android:id="@+id/vtk_day_line3"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:ellipsize="end"
+    android:maxLines="1"
+    android:textColor="#0E1A36"
+    android:textSize="12sp" />
+
+  </LinearLayout>
+</LinearLayout>

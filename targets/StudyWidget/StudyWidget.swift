@@ -8,6 +8,8 @@ struct StudyWidgets: WidgetBundle {
   var body: some Widget {
     SiteWidget()
     CityWidget()
+    LessonsWidget()
+    DayWidget()
     StudyLiveActivity()
   }
 }

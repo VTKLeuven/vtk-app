@@ -47,6 +47,8 @@ type VtkFocusModule = {
   drawArt?(set: string, keep: string[], sources: Record<string, string>, pieces: ArtPiece[]): Promise<boolean>;
   /** Wat de widgets tonen, als JSON; leeg vergeet alles. Ontbreekt in een oudere build. */
   setWidget?(json: string): void;
+  /** De widget met je lessen (`src/lessonsWidget.ts`), als JSON; leeg vergeet ze. Sinds december 2026. */
+  setLessons?(json: string): void;
   // Alles hieronder bestaat enkel wanneer `canLock()` waar is.
   permissions(): Record<string, boolean>;
   lock(until: number, windows: number[]): Promise<void>;
@@ -115,6 +117,12 @@ native?.setLabels({
   'gallery.siteText': t('Het gebouw dat je nu bouwt, met de tijd tot het af is.', 'The building you are working on, with the time until it is finished.'),
   'gallery.city': t('Mijn Leuven', 'My Leuven'),
   'gallery.cityText': t('Je stad van deze week, die groeit terwijl je blokt.', 'Your city this week, growing while you study.'),
+  'gallery.lessons': t('Je lessen', 'Your classes'),
+  'gallery.lessonsText': t('Je volgende lessen, met het lokaal en hoelang nog.', 'Your next classes, with the room and how long until they start.'),
+  'gallery.day': t('Je dag', 'Your day'),
+  'gallery.dayText': t('Je lessen van vandaag als strook, met je gaten ertussen.', 'Today\'s classes as a strip, with the gaps in between.'),
+  'lessons.empty': t('Geen lessen', 'No classes'),
+  'lessons.emptyHint': t('Open je planning in de app.', 'Open your planning in the app.'),
   channel: t('Samen blokken', 'Study together'),
   notificationTitle: t('Je bent aan het blokken', 'You are studying'),
   notificationBody: t('Je andere apps staan op slot', 'Your other apps are locked'),
@@ -339,6 +347,13 @@ export function widgetBridge() {
   };
 }
 
+/** De weg naar de widget met je lessen. `null` in Expo Go en in een build van voor die widget. */
+export function lessonsWidgetBridge() {
+  const setLessons = native?.setLessons;
+  if (!native || typeof setLessons !== 'function') return null;
+  return { setLessons: (json: string) => setLessons.call(native, json) };
+}
+
 /** Bij uitloggen: niets blijft op slot en de widget vergeet de teller. */
 export function resetFocus(): void {
   syncAlarms(null, 0);
@@ -350,4 +365,5 @@ export function resetFocus(): void {
   lastTimer = null;
   native.setTimer('idle', 0, 0, '', 0, []);
   if (typeof native.setWidget === 'function') native.setWidget('');
+  if (typeof native.setLessons === 'function') native.setLessons('');
 }

@@ -1,0 +1,210 @@
+<!-- De widget met je lessen (`LessonsWidgetProvider.kt`): je volgende drie lessen, met het uur, het vak en het lokaal. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+  android:id="@+id/vtk_lessons_root"
+  android:layout_width="match_parent"
+  android:layout_height="match_parent"
+  android:background="@drawable/vtk_lessons_widget_background"
+  android:orientation="vertical"
+  android:padding="12dp">
+
+  <TextView
+    android:id="@+id/vtk_lessons_title"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:ellipsize="end"
+    android:maxLines="1"
+    android:textAllCaps="true"
+    android:textColor="#5C667F"
+    android:textSize="11sp"
+    android:textStyle="bold" />
+
+  <LinearLayout
+    android:id="@+id/vtk_lessons_row1"
+    android:layout_width="match_parent"
+    android:layout_height="0dp"
+    android:layout_weight="1"
+    android:gravity="center_vertical"
+    android:orientation="horizontal">
+
+    <TextView
+      android:id="@+id/vtk_lessons_time1"
+      android:layout_width="46dp"
+      android:layout_height="wrap_content"
+      android:textColor="#0E1A36"
+      android:textSize="13sp"
+      android:textStyle="bold" />
+
+    <LinearLayout
+      android:layout_width="0dp"
+      android:layout_height="wrap_content"
+      android:layout_weight="1"
+      android:orientation="vertical">
+
+      <TextView
+        android:id="@+id/vtk_lessons_course1"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:textColor="#0E1A36"
+        android:textSize="13sp"
+        android:textStyle="bold" />
+
+      <TextView
+        android:id="@+id/vtk_lessons_place1"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:textColor="#5C667F"
+        android:textSize="11sp" />
+    </LinearLayout>
+
+    <TextView
+      android:id="@+id/vtk_lessons_pill1"
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:background="@drawable/vtk_lessons_pill"
+      android:paddingStart="7dp"
+      android:paddingEnd="7dp"
+      android:paddingTop="2dp"
+      android:paddingBottom="2dp"
+      android:textColor="#0E1A36"
+      android:textSize="11sp"
+      android:textStyle="bold"
+      android:visibility="gone" />
+  </LinearLayout>
+
+  <LinearLayout
+    android:id="@+id/vtk_lessons_row2"
+    android:layout_width="match_parent"
+    android:layout_height="0dp"
+    android:layout_weight="1"
+    android:gravity="center_vertical"
+    android:orientation="horizontal">
+
+    <TextView
+      android:id="@+id/vtk_lessons_time2"
+      android:layout_width="46dp"
+      android:layout_height="wrap_content"
+      android:textColor="#0E1A36"
+      android:textSize="13sp"
+      android:textStyle="bold" />
+
+    <LinearLayout
+      android:layout_width="0dp"
+      android:layout_height="wrap_content"
+      android:layout_weight="1"
+      android:orientation="vertical">
+
+      <TextView
+        android:id="@+id/vtk_lessons_course2"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:textColor="#0E1A36"
+        android:textSize="13sp"
+        android:textStyle="bold" />
+
+      <TextView
+        android:id="@+id/vtk_lessons_place2"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:textColor="#5C667F"
+        android:textSize="11sp" />
+    </LinearLayout>
+
+    <TextView
+      android:id="@+id/vtk_lessons_pill2"
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:background="@drawable/vtk_lessons_pill"
+      android:paddingStart="7dp"
+      android:paddingEnd="7dp"
+      android:paddingTop="2dp"
+      android:paddingBottom="2dp"
+      android:textColor="#0E1A36"
+      android:textSize="11sp"
+      android:textStyle="bold"
+      android:visibility="gone" />
+  </LinearLayout>
+
+  <LinearLayout
+    android:id="@+id/vtk_lessons_row3"
+    android:layout_width="match_parent"
+    android:layout_height="0dp"
+    android:layout_weight="1"
+    android:gravity="center_vertical"
+    android:orientation="horizontal">
+
+    <TextView
+      android:id="@+id/vtk_lessons_time3"
+      android:layout_width="46dp"
+      android:layout_height="wrap_content"
+      android:textColor="#0E1A36"
+      android:textSize="13sp"
+      android:textStyle="bold" />
+
+    <LinearLayout
+      android:layout_width="0dp"
+      android:layout_height="wrap_content"
+      android:layout_weight="1"
+      android:orientation="vertical">
+
+      <TextView
+        android:id="@+id/vtk_lessons_course3"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:textColor="#0E1A36"
+        android:textSize="13sp"
+        android:textStyle="bold" />
+
+      <TextView
+        android:id="@+id/vtk_lessons_place3"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:textColor="#5C667F"
+        android:textSize="11sp" />
+    </LinearLayout>
+
+    <TextView
+      android:id="@+id/vtk_lessons_pill3"
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:background="@drawable/vtk_lessons_pill"
+      android:paddingStart="7dp"
+      android:paddingEnd="7dp"
+      android:paddingTop="2dp"
+      android:paddingBottom="2dp"
+      android:textColor="#0E1A36"
+      android:textSize="11sp"
+      android:textStyle="bold"
+      android:visibility="gone" />
+  </LinearLayout>
+
+  <TextView
+    android:id="@+id/vtk_lessons_empty"
+    android:layout_width="match_parent"
+    android:layout_height="0dp"
+    android:layout_weight="1"
+    android:gravity="center_vertical"
+    android:textColor="#0E1A36"
+    android:textSize="13sp"
+    android:visibility="gone" />
+
+  <TextView
+    android:id="@+id/vtk_lessons_rest"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:ellipsize="end"
+    android:maxLines="1"
+    android:textColor="#5C667F"
+    android:textSize="12sp" />
+</LinearLayout>

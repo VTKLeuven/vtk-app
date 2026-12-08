@@ -74,6 +74,31 @@ lichten aan bij zonsondergang.
 - Op het vergrendelscherm en op een getint startscherm maakt iOS de tekening grijs of
   wit; dat is zo bedoeld (`accentedArt` in `Shared.swift`).
 
+## De widget met je lessen
+
+Sinds december 2026, voorstellen A, C en D uit
+https://claude.ai/artifact/85uQSc2drRK41cZCuFX8Mr. Geen deel van samen blokken, maar
+hij woont in dezelfde module en extensie, omdat die er al waren.
+
+- **Je lessen** (soort `LessonsWidget`): je volgende drie lessen met het uur, het vak en
+  het lokaal. Klein, middel en groot op het startscherm; op het vergrendelscherm een regel
+  boven de klok ("Nog 3 lessen, vrij om 17:30"), een ring die vol loopt in het laatste uur
+  voor je les, en je drie lessen als rechthoek.
+- **Je dag** (soort `DayWidget`): je dag als strook met een rode lijn voor nu, middel en groot.
+- Op Android allebei op het startscherm (`LessonsWidgetProvider.kt`, `DayWidgetProvider.kt`).
+  Android heeft geen widgets op het vergrendelscherm, en telt de minuten tot je les niet af:
+  dat vraagt elke minuut een alarm. Het uur staat er wel, en "Nu" bij wat bezig is.
+
+Zoals de werf beslist de widget niets: `src/lessonsWidget.ts` zet een week aan fasen klaar
+(middernacht, en het begin en einde van elke les), al vertaald, met `setLessons`. De widget
+toont de laatste fase die al begon; enkel de minuten tot je les en de plek van de lijn rekent
+hij uit de klok. De lessen zijn die van Home (`useUpcomingLessons`): wat de app ophaalt,
+gaat meteen naar de widget. Verschuift een les in je rooster, dan ziet de widget dat pas als
+je de app weer opent; na een week zonder openen is hij leeg.
+
+`setLessons` bestaat pas vanaf de build van december 2026 (`lessonsWidgetBridge` in
+`src/focus.ts`). Een oudere build en Expo Go slaan het over.
+
 ## Het vergrendelscherm
 
 Op iOS een Live Activity, op Android een vaste melding; allebei ook zonder slot. Het
