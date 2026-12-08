@@ -162,7 +162,7 @@ def cava():  # bedrijvenrelaties: enkel een cavafles met goudfolie en etiket
   return v
 
 
-def fluovest():  # communicatie: het fluovestje, gedragen over een donkere trui zoals op de foto's
+def fluovest():  # communicatie: het fluovestje
   # Geen bies: een grote bleke ster met de bovenste punt in de V-hals, groen
   # linksboven, lichtblauw rechtsboven, roze tussen de onderste punten, oranje opzij.
   vest = [  # van boven (z = 16) naar onder (z = 1), 16 breed; de kleuren lopen tot aan de rand
@@ -184,22 +184,13 @@ def fluovest():  # communicatie: het fluovestje, gedragen over een donkere trui 
     'o***pppppppp***o',
   ]
   kleur = {'o': 'po_fluo', '*': 'po_ster', 'g': 'po_vgroen', 'b': 'po_vblauw', 'p': 'po_vroze'}
-  X0, W, F = 1, 16, 6
-  v = V(X0 + W + 1, F + 1, 19)
-  # De romp in een donkere trui, met afgeronde schouders en een halsje
-  for z in range(0, 17):
-    inset = 0 if z < 14 else (1 if z < 16 else 3)
-    v.box(X0 + inset, 2, z, X0 + W - inset, F, z + 1, 'po_hoed', 'po_hoed2')
-  v.box(X0 + 6, 3, 17, X0 + W - 6, 5, 18, 'po_hoed')
+  # Enkel het vest zelf, één laag dik: geen romp, geen schouders, geen rug.
+  v = V(16, 1, 17)
   for r, row in enumerate(vest):
     for u, ch in enumerate(row):
       if ch in kleur:
         c = 'white' if ch == '*' and (u + r) % 5 == 0 else kleur[ch]
-        v.p(X0 + u, F, 16 - r, c)
-  # De zijkant van het vest, oranje, tot onder het armsgat
-  for y in range(2, F + 1):
-    for z in range(1, 11):
-      v.p(X0 + W, y, z, 'po_fluo')
+        v.p(u, 0, 16 - r, c)
   return v
 
 
