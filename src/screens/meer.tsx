@@ -83,8 +83,8 @@ export default function MeerScreen() {
     { label: 'Media', onPress: () => router.push('/media') },
     { label: 'Piano', onPress: () => router.push('/piano') },
     { label: t('Liederboek', 'Songbook'), onPress: () => router.push('/liederboek') },
-    // De treinkaart op Home: je station, week om week, en wanneer ze verschijnt.
-    { label: t('Naar huis', 'Going home'), hint: t('De treinen op Home', 'The trains on Home'), onPress: () => router.push('/naar-huis') },
+    // Elke rit plannen, en onderaan de treinkaart op Home (je station, wanneer ze verschijnt).
+    { label: t('Treinen', 'Trains'), hint: t('Plan een rit, en naar huis op Home', 'Plan a journey, and going home on Home'), onPress: () => router.push('/treinen') },
     // Wegwijzer (`/wegwijzer`) staat er tijdelijk niet bij: zolang Career het
     // grondplan niet publiek zet, is er niets te zien.
     // Enkel voor wie iets te scannen heeft; de rest heeft hier niets aan.

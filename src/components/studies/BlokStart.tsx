@@ -77,6 +77,8 @@ export function BlokStart({
   busy,
   settingsOpen,
   onCloseSettings,
+  landmarkOpen = false,
+  onCloseLandmark,
   onStart,
   onSaveSubjects,
   onOverview,
@@ -86,6 +88,9 @@ export function BlokStart({
   busy: boolean;
   settingsOpen: boolean;
   onCloseSettings: () => void;
+  /** Het blad met de grote bouwwerken, geopend van onder de tegels. */
+  landmarkOpen?: boolean;
+  onCloseLandmark?: () => void;
   onStart: (input: StartInput, withLock: boolean) => void;
   onSaveSubjects: (subjects: string[]) => Promise<void>;
   /** Je koos een ander groot bouwwerk. */
@@ -99,7 +104,7 @@ export function BlokStart({
   const [tasks, setTasks] = useState<string[]>([]);
   const [choice, setChoice] = useState(focusChoice);
   const [sheet, setSheet] = useState<Open | null>(null);
-  const open: Open | null = sheet ?? (settingsOpen ? 'settings' : null);
+  const open: Open | null = sheet ?? (settingsOpen ? 'settings' : landmarkOpen ? 'landmark' : null);
   const required = lockRequired(overview);
   const landmark = currentLandmark(overview);
 
@@ -113,6 +118,7 @@ export function BlokStart({
   const close = () => {
     setSheet(null);
     onCloseSettings();
+    onCloseLandmark?.();
   };
 
   // Een gebouw dat het bestuur vergrendelde (Admin › Website › App › Gebouwen), met zijn prijs.
@@ -268,27 +274,8 @@ export function BlokStart({
         )}
       </Pressable>
 
-      {/* Het grote bouwwerk waar elke sessie aan meetelt: kiezen kan hier, niet enkel via de lijst met gebouwen. */}
-      {landmark || canChooseLandmark(overview) ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={
-            landmark
-              ? t(`Groot bouwwerk: ${buildingName(landmark.key)}, ${landmarkLine(landmark)}. Tik om te wijzigen`, `Landmark: ${buildingName(landmark.key)}, ${landmarkLine(landmark)}. Tap to change`)
-              : t('Kies een groot bouwwerk', 'Choose a landmark')
-          }
-          onPress={() => setSheet('landmark')}
-          style={({ pressed }) => [styles.landmarkLine, pressed && styles.pressed]}
-        >
-          {landmark ? <LandmarkImage landmark={landmark} width={30} /> : null}
-          <Text style={styles.landmarkText} numberOfLines={1}>
-            {landmark
-              ? t(`${buildingName(landmark.key)}, ${landmarkLine(landmark)}`, `${buildingName(landmark.key)}, ${landmarkLine(landmark)}`)
-              : t('Kies een groot bouwwerk om naartoe te studeren', 'Choose a landmark to study towards')}
-          </Text>
-          <ChevronRight color={COLORS.muted} size={16} />
-        </Pressable>
-      ) : null}
+      {/* Nog geen groot bouwwerk: hier, zodat je ziet dat het kan. Wie er een bouwt, ziet het onder de tegels (`BlokkenView`). */}
+      {!landmark && canChooseLandmark(overview) ? <LandmarkPill landmark={null} onPress={() => setSheet('landmark')} /> : null}
 
       {/* Enkel wanneer het gevolgen heeft voor de ranglijst; de rest staat in Instellingen. */}
       {required && !CAN_LOCK ? <Text style={styles.warning}>{CANNOT_LOCK}</Text> : null}
@@ -547,6 +534,30 @@ function BuildingGrid({ value, locked, onPick }: { value: string; locked: Readon
         );
       })}
     </View>
+  );
+}
+
+/** Het grote bouwwerk als pil: wat je bouwt en hoever, of de vraag om er een te kiezen. */
+export function LandmarkPill({ landmark, onPress }: { landmark: ReturnType<typeof currentLandmark>; onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={
+        landmark
+          ? t(`Groot bouwwerk: ${buildingName(landmark.key)}, ${landmarkLine(landmark)}. Tik om te wijzigen`, `Landmark: ${buildingName(landmark.key)}, ${landmarkLine(landmark)}. Tap to change`)
+          : t('Kies een groot bouwwerk', 'Choose a landmark')
+      }
+      onPress={onPress}
+      style={({ pressed }) => [styles.landmarkLine, pressed && styles.pressed]}
+    >
+      {landmark ? <LandmarkImage landmark={landmark} width={30} /> : null}
+      <Text style={styles.landmarkText} numberOfLines={1}>
+        {landmark
+          ? `${buildingName(landmark.key)}, ${landmarkLine(landmark)}`
+          : t('Kies een groot bouwwerk om naartoe te studeren', 'Choose a landmark to study towards')}
+      </Text>
+      <ChevronRight color={COLORS.muted} size={16} />
+    </Pressable>
   );
 }
 

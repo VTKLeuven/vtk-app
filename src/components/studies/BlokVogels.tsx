@@ -7,6 +7,7 @@ import { formatSpan, formatTime } from '../../format';
 import { LANG, t } from '../../i18n';
 import { COLORS, FONTS, PIXEL, SPACING, TYPE } from '../../theme/tokens';
 import { CardList } from '../ui';
+import { InfoButton } from './InfoButton';
 
 /**
  * De vogels van een blokgroep (december 2026): de haan voor wie vandaag als eerste begon (vanaf
@@ -78,6 +79,7 @@ export function BirdsCard({ group }: { group: AppStudyGroup }) {
         <Row
           bird="haan"
           tile={TILES.haan}
+          info={BIRD_HINTS.haan}
           label={t('Vroege vogel, vandaag', 'Early bird, today')}
           value={t(`${nameOf(birds.early.userId)}, om ${at(birds.early.at)}`, `${nameOf(birds.early.userId)}, at ${at(birds.early.at)}`)}
         />
@@ -86,6 +88,7 @@ export function BirdsCard({ group }: { group: AppStudyGroup }) {
         <Row
           bird="zwaluw"
           tile={TILES.zwaluw}
+          info={BIRD_HINTS.zwaluw}
           label={t('Eerst aan het dagdoel, vandaag', 'First to the daily goal, today')}
           value={t(`${nameOf(birds.goal.userId)}, om ${at(birds.goal.at)}`, `${nameOf(birds.goal.userId)}, at ${at(birds.goal.at)}`)}
         />
@@ -94,6 +97,7 @@ export function BirdsCard({ group }: { group: AppStudyGroup }) {
         <Row
           bird="specht"
           tile={TILES.specht}
+          info={BIRD_HINTS.specht}
           label={t('Langst aan één stuk, vandaag', 'Longest in one go, today')}
           value={`${nameOf(birds.long.userId)}, ${formatSpan(birds.long.seconds)}`}
         />
@@ -102,6 +106,7 @@ export function BirdsCard({ group }: { group: AppStudyGroup }) {
         <Row
           bird="uil"
           tile={TILES.uil}
+          info={BIRD_HINTS.uil}
           label={t('Nachtuil, gisteren', 'Night owl, yesterday')}
           value={t(`${nameOf(birds.late.userId)}, tot ${at(birds.late.at)}`, `${nameOf(birds.late.userId)}, until ${at(birds.late.at)}`)}
         />
@@ -111,16 +116,34 @@ export function BirdsCard({ group }: { group: AppStudyGroup }) {
 }
 
 /** `large`: de titel groot en de uitleg eronder, zoals op Mijn Leuven; anders een klein label boven een naam. */
-function Row({ bird, tile, label, value, large = false }: { bird: FigureKey; tile: string; label: string; value: string; large?: boolean }) {
+function Row({
+  bird,
+  tile,
+  label,
+  value,
+  large = false,
+  info,
+}: {
+  bird: FigureKey;
+  tile: string;
+  label: string;
+  value: string;
+  large?: boolean;
+  /** De uitleg van deze vogel, achter een info-icoon rechts. */
+  info?: { title: string; text: string };
+}) {
   return (
-    <View style={styles.row} accessible accessibilityLabel={`${label}: ${value}`}>
-      <View style={[styles.tile, { backgroundColor: tile }]}>
-        <BirdImage bird={bird} size={30} />
+    <View style={styles.row}>
+      <View style={styles.main} accessible accessibilityLabel={`${label}: ${value}`}>
+        <View style={[styles.tile, { backgroundColor: tile }]}>
+          <BirdImage bird={bird} size={30} />
+        </View>
+        <View style={styles.text}>
+          <Text style={large ? styles.value : styles.label}>{label}</Text>
+          <Text style={large ? styles.line : styles.value}>{value}</Text>
+        </View>
       </View>
-      <View style={styles.text}>
-        <Text style={large ? styles.value : styles.label}>{label}</Text>
-        <Text style={large ? styles.line : styles.value}>{value}</Text>
-      </View>
+      {info ? <InfoButton title={info.title} text={info.text} /> : null}
     </View>
   );
 }
@@ -185,13 +208,49 @@ export function MyBirdsCard({ overview }: { overview: AppStudyOverview }) {
 }
 
 /** De uitleg onder de kaart, één keer: wanneer je haan of uil wordt. */
-export const BIRDS_HINT = t(
-  'De haan gaat naar wie vanaf 6:00 als eerste begint, de uil naar wie als laatste stopt, de specht naar wie het langst aan één stuk zit en de zwaluw naar wie als eerste zijn eigen dagdoel haalt. Wie voor 4:00 nog begint, telt met zijn einde op de avond ervoor. Een kwartier zitten is genoeg.',
-  'The rooster goes to whoever starts first from 6:00, the owl to whoever stops last, the woodpecker to whoever studies longest in one go and the swallow to whoever reaches their own daily goal first. Starting before 4:00 still counts for the evening before, with the time you stop. A quarter of an hour is enough.',
+/** De uitleg per vogel, achter het info-icoon naast zijn rij. */
+const COMMON = t(
+  ' Een studiedag loopt van 4:00 tot 4:00.',
+  ' A study day runs from 4:00 to 4:00.',
 );
+export const BIRD_HINTS: Record<Bird, { title: string; text: string }> = {
+  haan: {
+    title: t('Vroege vogel', 'Early bird'),
+    text:
+      t(
+        'De haan gaat naar wie vandaag vanaf 6:00 als eerste begint te studeren, voor minstens een kwartier. Wie tussen 4:00 en 6:00 begint, telt niet mee: vroeg opstaan is iets anders dan doorgaan.',
+        'The rooster goes to whoever starts studying first today from 6:00, for at least a quarter of an hour. Starting between 4:00 and 6:00 does not count: getting up early is not the same as carrying on.',
+      ) + COMMON,
+  },
+  zwaluw: {
+    title: t('Zwaluw', 'Swallow'),
+    text:
+      t(
+        'De zwaluw gaat naar wie vandaag als eerste zijn eigen dagdoel haalt. Iedereen heeft zijn eigen doel, en daarvoor telt elke minuut, ook een korte keer.',
+        'The swallow goes to whoever reaches their own daily goal first today. Everyone has their own goal, and every minute counts towards it, even a short sitting.',
+      ) + COMMON,
+  },
+  specht: {
+    title: t('Specht', 'Woodpecker'),
+    text:
+      t(
+        'De specht gaat naar wie vandaag het langst aan één stuk studeert, zonder te stoppen.',
+        'The woodpecker goes to whoever studies longest today in one go, without stopping.',
+      ) + COMMON,
+  },
+  uil: {
+    title: t('Nachtuil', 'Night owl'),
+    text:
+      t(
+        'De uil gaat naar wie gisteren als laatste stopte, na minstens een kwartier. Wie na middernacht nog begint maar voor 4:00, telt met zijn einde op de avond ervoor.',
+        'The owl goes to whoever stopped last yesterday, after at least a quarter of an hour. Starting after midnight but before 4:00 counts, with the time you stop, for the evening before.',
+      ) + COMMON,
+  },
+};
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, minHeight: 64, paddingVertical: SPACING.xs },
+  row: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, minHeight: 64, paddingVertical: SPACING.xs },
+  main: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
   tile: { width: 48, height: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   text: { flex: 1, gap: 2 },
   label: { ...TYPE.small, fontFamily: FONTS.semibold, color: COLORS.muted },

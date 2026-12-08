@@ -8,7 +8,6 @@ import { useTabRouter } from '../navigation';
 import { useApp } from '../state/app';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../theme/tokens';
 import {
-  chooseOnce,
   currentTrip,
   fetchStations,
   fetchTrains,
@@ -95,59 +94,36 @@ export function TrainCard() {
   // kaart om 6:00 en gaat ze om 22:00 weg.
   const trip = currentTrip(prefs);
   const full = trip && trip.home ? (trip as Trip) : null;
-  // Je station volgens je regeling, zonder "enkel dit weekend".
-  const regular = full ? currentTrip({ ...prefs, once: null }) : null;
   const trains = useTrains(full, tick);
 
   if (!prefs.show || !trip) return null;
 
   const title = trip.direction === 'out' ? t('Naar huis', 'Going home') : t('Terug naar Leuven', 'Back to Leuven');
-  const suggestions = [prefs.home, prefs.mode === 'alternate' ? prefs.second : null].filter(
-    (s): s is Station => s !== null,
-  );
 
+  // Enkel zonder station: dan is dit je station. Een ander station voor een weekend kies je onder Wijzig.
   const sheet = (
     <StationSheet
       visible={picking}
-      title={full ? t('Dit weekend een ander station', 'Another station this weekend') : t('Je station', 'Your station')}
-      suggestions={full ? suggestions : []}
-      current={full?.home ?? null}
+      title={t('Je station', 'Your station')}
       onPick={(station) => {
         setPicking(false);
-        // Zonder station is dit je station; met, enkel voor dit weekend.
-        if (!full) updateTrainPrefs({ home: station });
-        else if (regular?.home && station.id === regular.home.id) chooseOnce(null);
-        else chooseOnce(station);
+        updateTrainPrefs({ home: station });
       }}
       onClose={() => setPicking(false)}
       footer={
-        <View style={styles.sheetFooter}>
-          {full?.once ? (
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => {
-                chooseOnce(null);
-                setPicking(false);
-              }}
-              style={({ pressed }) => [styles.sheetLink, pressed && styles.pressed]}
-            >
-              <Text style={styles.sheetLinkText}>{t('Terug naar je gewone station', 'Back to your usual station')}</Text>
-            </Pressable>
-          ) : null}
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => {
-              setPicking(false);
-              router.push('/naar-huis');
-            }}
-            style={({ pressed }) => [styles.sheetLink, pressed && styles.pressed]}
-          >
-            <Text style={styles.sheetLinkText}>
-              {t('Je stations, week om week, en wanneer dit verschijnt', 'Your stations, alternating weeks, and when this shows')}
-            </Text>
-            <ChevronRight color={COLORS.muted} size={16} />
-          </Pressable>
-        </View>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => {
+            setPicking(false);
+            router.push('/naar-huis');
+          }}
+          style={({ pressed }) => [styles.sheetLink, pressed && styles.pressed]}
+        >
+          <Text style={styles.sheetLinkText}>
+            {t('Je stations, week om week, en wanneer dit verschijnt', 'Your stations, alternating weeks, and when this shows')}
+          </Text>
+          <ChevronRight color={COLORS.muted} size={16} />
+        </Pressable>
       }
     />
   );
@@ -210,8 +186,8 @@ export function TrainCard() {
         </View>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={t(`Ander station dan ${full.home.name}`, `Station other than ${full.home.name}`)}
-          onPress={() => setPicking(true)}
+          accessibilityLabel={t('Instellingen van naar huis', 'Going home settings')}
+          onPress={() => router.push('/naar-huis')}
           hitSlop={6}
           style={({ pressed }) => [styles.change, pressed && styles.pressed]}
         >
@@ -219,11 +195,7 @@ export function TrainCard() {
         </Pressable>
       </View>
 
-      <View style={[styles.grid, styles.gridHead]}>
-        <Text style={[styles.colHead, styles.colTime]}>{t('VERTREK', 'DEPARTS')}</Text>
-        <Text style={[styles.colHead, styles.colTrain]}>{t('TREIN', 'TRAIN')}</Text>
-        <Text style={styles.colHead}>{t('SPOOR', 'TRACK')}</Text>
-      </View>
+      <TrainHeader />
 
       {list === null ? (
         <View style={styles.status}>
@@ -249,13 +221,33 @@ export function TrainCard() {
           />
         ))
       )}
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => router.push('/treinen')}
+        style={({ pressed }) => [styles.more, pressed && styles.pressed]}
+      >
+        <Text style={styles.moreText}>{t('Andere rit plannen', 'Plan another journey')}</Text>
+        <ChevronRight color={COLORS.muted} size={16} />
+      </Pressable>
       {sheet}
       {opened ? <TrainDetail train={opened} locale={locale} onClose={() => setOpened(null)} /> : null}
     </View>
   );
 }
 
-function TrainRow({
+/** De kolommen boven een lijst treinen. */
+export function TrainHeader() {
+  return (
+    <View style={[styles.grid, styles.gridHead]}>
+      <Text style={[styles.colHead, styles.colTime]}>{t('VERTREK', 'DEPARTS')}</Text>
+      <Text style={[styles.colHead, styles.colTrain]}>{t('TREIN', 'TRAIN')}</Text>
+      <Text style={styles.colHead}>{t('SPOOR', 'TRACK')}</Text>
+    </View>
+  );
+}
+
+/** Eén trein in een lijst: vertrek, soort en reistijd, aankomst en spoor. Een tik opent de details. */
+export function TrainRow({
   train,
   first,
   direction,
@@ -264,7 +256,8 @@ function TrainRow({
 }: {
   train: Train;
   first: boolean;
-  direction: 'out' | 'back';
+  /** `out` en `back` zeggen "thuis om" en "in Leuven om"; `plain` enkel "aankomst". */
+  direction: 'out' | 'back' | 'plain';
   locale: 'nl' | 'en';
   onOpen: () => void;
 }) {
@@ -280,7 +273,12 @@ function TrainRow({
         : t(`${train.transfers} overstappen`, `${train.transfers} changes`);
   const what = [train.kind || null, transfers, span].filter(Boolean).join(' · ');
   const arrival = at(train.arrives + train.arrivalDelay * 1000);
-  const where = direction === 'out' ? t(`thuis om ${arrival}`, `home at ${arrival}`) : t(`in Leuven om ${arrival}`, `in Leuven at ${arrival}`);
+  const where =
+    direction === 'out'
+      ? t(`thuis om ${arrival}`, `home at ${arrival}`)
+      : direction === 'back'
+        ? t(`in Leuven om ${arrival}`, `in Leuven at ${arrival}`)
+        : t(`aankomst ${arrival}`, `arrives ${arrival}`);
 
   return (
     <Pressable
@@ -527,7 +525,16 @@ const styles = StyleSheet.create({
   resultLine: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: COLORS.line },
   resultPressed: { backgroundColor: COLORS.paper2 },
   resultText: { fontFamily: FONTS.medium, fontSize: 15, color: COLORS.ink },
-  sheetFooter: { gap: 2 },
+  more: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: COLORS.line,
+  },
+  moreText: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.strong },
   sheetLink: {
     flexDirection: 'row',
     alignItems: 'center',

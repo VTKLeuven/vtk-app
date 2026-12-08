@@ -350,20 +350,65 @@ function legsOf(c: IRailConnection): TrainLeg[] {
   return starts.map((start, index) => legOf(start, ends[index]));
 }
 
+const brussels = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Europe/Brussels',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+});
+
+/** Een tijdstip (ms) als dag en minuten in Brussel. */
+export function brusselsMoment(ms: number): { date: string; minutes: number } {
+  const parts = brussels.formatToParts(new Date(ms));
+  const part = (type: string) => parts.find((p) => p.type === type)?.value ?? '00';
+  return { date: `${part('year')}-${part('month')}-${part('day')}`, minutes: Number(part('hour')) * 60 + Number(part('minute')) };
+}
+
+const LAST_KEY = 'treinen-rit';
+
+/** De laatste rit in de planner, om er de volgende keer mee te openen. */
+export function lastJourney(): { from: Station; to: Station | null } | null {
+  const raw = getPref(LAST_KEY);
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw) as { from: Station; to: Station | null };
+  } catch {
+    return null;
+  }
+}
+
+export function rememberJourney(from: Station, to: Station | null): void {
+  setPref(LAST_KEY, JSON.stringify({ from, to }));
+}
+
+/** Een moment om te plannen: een dag (`YYYY-MM-DD`) en minuten sinds middernacht, in Brussel. */
+export type TrainWhen = { date: string; minutes: number; by: 'departure' | 'arrival' };
+
 /**
- * De volgende treinen van `from` naar `to`, vanaf nu. iRail geeft ritten met
- * overstap ook; een trein die al vertrokken is (vertraging inbegrepen), valt weg.
+ * De volgende treinen van `from` naar `to`, vanaf nu of vanaf `when`. iRail geeft
+ * ritten met overstap ook. Zonder `when` valt een trein die al vertrokken is
+ * (vertraging inbegrepen) weg.
  */
-export async function fetchTrains(from: Station, to: Station, count = 4): Promise<Train[]> {
+export async function fetchTrains(from: Station, to: Station, count = 4, when?: TrainWhen): Promise<Train[]> {
+  const extra: Record<string, string> = {};
+  if (when) {
+    const [y, m, d] = when.date.split('-');
+    extra.date = `${d}${m}${y.slice(2)}`;
+    extra.time = `${String(Math.floor(when.minutes / 60)).padStart(2, '0')}${String(when.minutes % 60).padStart(2, '0')}`;
+  }
   // Met de hand en niet met `URLSearchParams`: dat is in React Native maar half gebouwd.
   const params = Object.entries({
     from: from.id,
     to: to.id,
     format: 'json',
     lang: IS_EN ? 'en' : 'nl',
-    timesel: 'departure',
+    timesel: when?.by ?? 'departure',
     results: String(count + 2),
     alerts: 'false',
+    ...extra,
   })
     .map(([key, value]) => `${key}=${encodeURIComponent(value)}`)
     .join('&');
@@ -371,7 +416,7 @@ export async function fetchTrains(from: Station, to: Station, count = 4): Promis
   if (!response.ok) throw new Error(`iRail ${response.status}`);
   const body = (await response.json()) as { connection?: IRailConnection[] };
   const now = Date.now();
-  return (body.connection ?? [])
+  const list = (body.connection ?? [])
     .map((c): Train => {
       const dep = c.departure;
       return {
@@ -389,8 +434,9 @@ export async function fetchTrains(from: Station, to: Station, count = 4): Promis
         legs: legsOf(c),
       };
     })
-    .filter((train) => train.departs + train.delay * 1000 > now - 60_000)
-    .slice(0, count);
+    .filter((train) => Boolean(when) || train.departs + train.delay * 1000 > now - 60_000);
+  // Op aankomst geeft iRail de ritten van vroeg naar laat; de laatste komen het dichtst bij je uur.
+  return when?.by === 'arrival' ? list.slice(-count) : list.slice(0, count);
 }
 
 /** Wat iRail weet over de rijtuigen van een trein, samengevat voor één blik. */

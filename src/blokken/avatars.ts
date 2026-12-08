@@ -54,8 +54,8 @@ export const AVATARS: Record<string, { name: string; image: number }> = {
   // Meer dieren (december 2026), getekend door `scripts/blokken/dieren.py`.
   bij: { name: t('Bij', 'Bee'), image: require('../../assets/blokken/avatar-bij.png') },
   schildpad: { name: t('Schildpad', 'Turtle'), image: require('../../assets/blokken/avatar-schildpad.png') },
-  woerd: { name: t('Wilde eend (woerd)', 'Mallard drake'), image: require('../../assets/blokken/avatar-woerd.png') },
-  eendvrouw: { name: t('Wilde eend (vrouwtje)', 'Mallard hen'), image: require('../../assets/blokken/avatar-eendvrouw.png') },
+  woerd: { name: t('Wilde eend (man)', 'Mallard (male)'), image: require('../../assets/blokken/avatar-woerd.png') },
+  eendvrouw: { name: t('Wilde eend (vrouw)', 'Mallard (female)'), image: require('../../assets/blokken/avatar-eendvrouw.png') },
   panda: { name: 'Panda', image: require('../../assets/blokken/avatar-panda.png') },
   // Verdiend en niet te koop (december 2026), getekend door `scripts/blokken/verdiend.py`.
   bibliothecaris: { name: t('Bibliothecaris', 'Librarian'), image: require('../../assets/blokken/avatar-bibliothecaris.png') },

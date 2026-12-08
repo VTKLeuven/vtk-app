@@ -320,8 +320,9 @@ tekent hun beelden vooraf in `src/blokken/widget.ts`), met de iOS-extensies in `
   eigen gele kop (`YellowHead`, zoals Kalender) tekent met dezelfde pillen.
   **Blokken doet één ding: beginnen** (december 2026): een gebouw waar je door
   veegt, de tijd, je vak, de knop, en twee tegels. Timer, stopwatch of pomodoro staat
-  sinds december 2026 bovenaan als keuze, en het grote bouwwerk als pil onder de knop:
-  dat waren de twee dingen die niemand vond. Na een stopwatch kies je zelf welk gebouw
+  sinds december 2026 bovenaan als keuze, en het grote bouwwerk als pil: onder de knop
+  zolang je er geen koos, onder de vier tegels zodra je er een bouwt (`LandmarkPill`).
+  Dat waren de twee dingen die niemand vond. Na een stopwatch kies je zelf welk gebouw
   je tijd werd (`BlokKlaar.tsx`, `PATCH /studeren/sessies/:id` met `{ building }`). De
   rest van de instellingen (slot, lengte van een pomodoro) zit achter de ronde knop,
   vak en taken achter de pil. De ene tegel is je groep
@@ -409,13 +410,17 @@ tekent hun beelden vooraf in `src/blokken/widget.ts`), met de iOS-extensies in `
   melding (Meldingen › Alma, standaard aan). Herkend aan de naam in je taal, niet aan
   de id van alma.be, die maar voor één menu geldt. De broodjes en de drank krijgen
   geen ster: die staan er elke dag.
-- `src/trains.ts`, `src/components/TrainCard.tsx`, `src/screens/naar-huis.tsx` -
+- `src/trains.ts`, `src/components/TrainCard.tsx`, `src/screens/naar-huis.tsx`, `treinen.tsx` -
   naar huis met de trein (december 2026, voorstel A uit het canvas hierboven): bovenaan
   "Voor jou" de volgende vier treinen van Leuven naar je station, enkel binnen je
   vensters (standaard vrijdag 6:00 tot 22:00, en terug van zaterdag 6:00 tot zondag
   22:00). Eén station of twee om de week (een terugrit op maandag hoort bij het weekend
-  ervoor), en op de kaart een ander station voor één weekend. Alles op het toestel;
-  instellen onder Meer › Naar huis, waar je de kaart ook terug aanzet. De treinen komen
+  ervoor), en een ander station voor één weekend. Alles op het toestel. "Wijzig" op de
+  kaart opent meteen alle instellingen (`naar-huis`, ook het station voor één weekend);
+  "Andere rit plannen" opent Treinen (`treinen.tsx`, ook onder Meer): elke rit, van en naar
+  waar je wil, vandaag of tot een week vooruit, op vertrek of aankomst, met latere
+  treinen erbij. Daar staan onderaan de instellingen van de kaart, zodat je ze terug
+  aanzet als je ze verborg. De treinen komen
   rechtstreeks van iRail (api.irail.be, open data van de NMBS), niet via vtk.be. Een tik
   op een trein opent de reisdetails (`TrainDetail.tsx`): per trein het nummer en de
   richting, de tussenstops, de overstaptijd en de samenstelling (`/composition` van iRail,

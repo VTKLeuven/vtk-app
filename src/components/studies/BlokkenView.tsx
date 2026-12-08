@@ -38,7 +38,7 @@ import { canChooseLandmark, currentLandmark } from './BlokGroot';
 import { BlokBezig } from './BlokBezig';
 import { AvatarStack, currentGroup, GroupSheet, liveLine, presentMembers } from './BlokGroep';
 import { BlokKlaar } from './BlokKlaar';
-import { BlokStart, type StartInput } from './BlokStart';
+import { BlokStart, LandmarkPill, type StartInput } from './BlokStart';
 import { ShowcaseTiles } from './BlokTegels';
 import type { StudiesTabs } from './tabs';
 
@@ -96,6 +96,7 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
   const [overview, setOverview] = useState<AppStudyOverview | null>(null);
   const [pickingGroup, setPickingGroup] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [landmarkOpen, setLandmarkOpen] = useState(false);
   const [finished, setFinished] = useState<AppStudyStopResult | null>(null);
   /** Of wat er net stopte een stopwatch was: dan kies je daarna zelf het gebouw. */
   const [finishedStopwatch, setFinishedStopwatch] = useState(false);
@@ -405,6 +406,8 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
             busy={busy}
             settingsOpen={settingsOpen}
             onCloseSettings={() => setSettingsOpen(false)}
+            landmarkOpen={landmarkOpen}
+            onCloseLandmark={() => setLandmarkOpen(false)}
             onStart={(input, withLock) => void start(input, withLock)}
             onSaveSubjects={(subjects) => call(() => setStudySubjects(subjects))}
             onOverview={applyOverview}
@@ -449,6 +452,8 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
           </View>
         )}
         {session ? null : <ShowcaseTiles overview={overview} collection={collection.data} />}
+        {/* Wie al een groot bouwwerk bouwt, ziet het hier, onder de tegels; zonder staat de vraag boven (in `BlokStart`). */}
+        {!session && landmark ? <LandmarkPill landmark={landmark} onPress={() => setLandmarkOpen(true)} /> : null}
       </View>
 
       {pickingGroup ? (

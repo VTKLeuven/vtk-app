@@ -25,15 +25,16 @@ import {
 } from '../trains';
 import { t } from '../i18n';
 
-type Picking = 'home' | 'second' | null;
+type Picking = 'home' | 'second' | 'once' | null;
 
 /**
  * Naar huis: de instellingen van de treinkaart op Home (december 2026). Of je
  * ze wil, je station of twee stations om de week, en wanneer ze verschijnt.
  * Alles staat op het toestel.
  *
- * Te openen vanaf de kaart zelf ("Wijzig") en onder Meer, want wie de kaart
- * verborg, moet ze ergens terug kunnen aanzetten.
+ * Te openen vanaf de kaart zelf ("Wijzig", alles meteen, ook een ander station
+ * voor één weekend) en onder Meer › Treinen, want wie de kaart verborg, moet ze
+ * ergens terug kunnen aanzetten.
  */
 export default function NaarHuisScreen() {
   const prefs = useTrainPrefs();
@@ -46,6 +47,7 @@ export default function NaarHuisScreen() {
 
   const pick = (station: Station) => {
     if (picking === 'home') updateTrainPrefs({ home: station });
+    if (picking === 'once') chooseOnce(thisWeekend && station.id === thisWeekend.id ? null : station);
     if (picking === 'second') {
       // Het eerste station gaat standaard dit weekend; je kiest het hieronder anders.
       updateTrainPrefs({ second: station, anchor: prefs.anchor ?? weekend });
@@ -163,12 +165,19 @@ export default function NaarHuisScreen() {
               <Text style={styles.smallButtonText}>{t('Wissen', 'Clear')}</Text>
             </Pressable>
           </View>
+        ) : prefs.home ? (
+          <StationRow
+            label={t('Dit weekend een ander station', 'Another station this weekend')}
+            station={null}
+            empty={t('Enkel voor dit weekend, daarna weer je gewone', 'Just this weekend, then back to your usual one')}
+            onPress={() => setPicking('once')}
+          />
         ) : null}
       </View>
       <Text style={styles.note}>
         {t(
-          `De treinen vertrekken in ${LEUVEN.name}. Een ander station voor één weekend kies je op de kaart zelf, met Wijzig.`,
-          `Trains leave from ${LEUVEN.name}. Pick another station for a single weekend on the card itself, with Change.`,
+          `De treinen vertrekken in ${LEUVEN.name}. Een andere rit, van en naar waar je wil, plan je onder Meer › Treinen.`,
+          `Trains leave from ${LEUVEN.name}. Plan any other journey under More › Trains.`,
         )}
       </Text>
 
@@ -201,8 +210,15 @@ export default function NaarHuisScreen() {
 
       <StationSheet
         visible={picking !== null}
-        title={picking === 'second' ? t('Station 2', 'Station 2') : t('Je station', 'Your station')}
-        current={picking === 'second' ? prefs.second : prefs.home}
+        title={
+          picking === 'second'
+            ? t('Station 2', 'Station 2')
+            : picking === 'once'
+              ? t('Dit weekend een ander station', 'Another station this weekend')
+              : t('Je station', 'Your station')
+        }
+        suggestions={picking === 'once' ? [prefs.home, alternate ? prefs.second : null].filter((x): x is Station => x !== null) : []}
+        current={picking === 'second' ? prefs.second : picking === 'once' ? (once?.station ?? thisWeekend) : prefs.home}
         onPick={pick}
         onClose={() => setPicking(null)}
       />
@@ -210,17 +226,30 @@ export default function NaarHuisScreen() {
   );
 }
 
-function StationRow({ label, station, onPress }: { label: string; station: Station | null; onPress: () => void }) {
+function StationRow({
+  label,
+  station,
+  empty,
+  onPress,
+}: {
+  label: string;
+  station: Station | null;
+  /** Wat er staat zonder station. */
+  empty?: string;
+  onPress: () => void;
+}) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${label}: ${station?.name ?? t('nog niet gekozen', 'not chosen yet')}`}
+      accessibilityLabel={`${label}: ${station?.name ?? empty ?? t('nog niet gekozen', 'not chosen yet')}`}
       onPress={onPress}
       style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
     >
       <View style={styles.text}>
         <Text style={styles.label}>{label}</Text>
-        <Text style={[styles.hint, !station && styles.hintEmpty]}>{station?.name ?? t('Kies een station', 'Pick a station')}</Text>
+        <Text style={[styles.hint, !station && !empty && styles.hintEmpty]}>
+          {station?.name ?? empty ?? t('Kies een station', 'Pick a station')}
+        </Text>
       </View>
       <ChevronRight color={COLORS.muted} size={18} />
     </Pressable>

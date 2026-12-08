@@ -15,8 +15,7 @@ import { CARD_SHADOW } from '../../components/HomeSection';
 import { YellowHead, YellowHeadButton } from '../../components/YellowHead';
 import { Island, type IslandFigure } from '../../components/studies/BlokEiland';
 import { askForBreak, NudgeSheet } from '../../components/studies/BlokBerichten';
-import { BIRDS_HINT, BirdsCard, birdsOf } from '../../components/studies/BlokVogels';
-import { InfoButton } from '../../components/studies/InfoButton';
+import { BirdsCard, birdsOf } from '../../components/studies/BlokVogels';
 import { EilandViewer } from '../../components/studies/EilandViewer';
 import { MemberAvatar } from '../../components/studies/blokArt';
 import { buildingName } from '../../blokken/buildings';
@@ -159,12 +158,7 @@ export default function StudiegroepScreen() {
         ) : null}
 
         {hasBirds ? (
-          <View style={styles.birds}>
-            <BirdsCard group={group} />
-            <View style={styles.birdsInfo}>
-              <InfoButton title={t('Vogels', 'Birds')} text={BIRDS_HINT} />
-            </View>
-          </View>
+          <BirdsCard group={group} />
         ) : null}
 
         {group.memberCount > 1 ? (
@@ -366,8 +360,6 @@ const styles = StyleSheet.create({
   buttons: { flexDirection: 'row', gap: SPACING.sm },
   pressed: { opacity: 0.6 },
   hint: { ...TYPE.small, color: COLORS.muted, marginTop: SPACING.xs },
-  birds: { gap: SPACING.xs, position: 'relative' },
-  birdsInfo: { position: 'absolute', top: 6, right: 6 },
   island: { alignItems: 'center', padding: SPACING.lg, borderRadius: 26, backgroundColor: COLORS.paper2 },
   islandNight: { backgroundColor: COLORS.band },
   zoomBadge: {
