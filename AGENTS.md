@@ -425,11 +425,12 @@ tekent hun beelden vooraf in `src/blokken/widget.ts`), met de iOS-extensies in `
   op een trein opent de reisdetails (`TrainDetail.tsx`): per trein het nummer en de
   richting, de tussenstops, de overstaptijd en de samenstelling (`/composition` van iRail,
   pas opgehaald bij het openklappen). De samenstelling is een pixeltekening zoals de stad
-  (`src/pixel/trains.ts`): elk rijtuig in het silhouet van zijn reeks, met de naam eronder
-  (de Desiro met zijn lange zwarte neus, de Break hoekig met een voorruit in twee delen, de
-  Duikbril met één grote ruit, M6 en M7 als dubbeldekker met een verlaagd midden,
-  locomotieven HLE in het grijs), eerste klas als gele lijn. Een onbekende reeks wordt een
-  gewoon rijtuig. In een lijst treinen staan vertrek en aankomst samen links ("11:34 → 13:24");
+  (`src/pixel/trains.ts`): elk rijtuig naar foto's van zijn reeks getekend, met de naam
+  eronder. Vooral de kop maakt ze herkenbaar (een vaste tekening per reeks, `*_CAB`): de
+  Desiro geel met een zwarte ruit en een grijze boog, de AM96 met de zwarte balg, de Break
+  met een gele schuine neus, de Duikbril geel rondom met één grote ruit, M6 en M7 als
+  dubbeldekker met een verlaagd midden, de HLE18 met een blauwe band en de HLE13 met
+  roosters. Eerste klas is een gele lijn. Een onbekende reeks wordt een gewoon rijtuig. In een lijst treinen staan vertrek en aankomst samen links ("11:34 → 13:24");
   het uur in Treinen kies je met draaiwielen (`Wheel.tsx`, een `ScrollView` die vastklikt).
 - `src/library.ts`, `src/components/LibraryCard.tsx`, `src/screens/bib.tsx` -
   de bibliotheken van KU Leuven (eind november 2026). Onder "Voor jou" op Home
