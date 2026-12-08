@@ -632,4 +632,18 @@ export const PIXEL = {
   },
 } as const;
 
+/**
+ * Het licht bij een zaal op een VTK-dag op het eiland (`BlokFeest.tsx`): als `r,g,b`, want het
+ * wordt met een eigen doorzichtigheid getekend. Zoals `PIXEL` hoort het bij de tekening, niet bij
+ * het thema: een laser is in het donkere thema even blauw.
+ */
+export const FEEST = {
+  lamp: '255,214,120',
+  slinger: '255,230,150',
+  spot: '255,150,70',
+  ring: '255,220,150',
+  lasers: ['61,139,255', '168,85,247', '255,45,85'],
+  confetti: ['#F2C94C', '#FFF1C2'],
+} as const;
+
 export type PixelTile = keyof typeof PIXEL.tiles;

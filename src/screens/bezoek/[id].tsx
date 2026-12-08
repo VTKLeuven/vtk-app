@@ -1,3 +1,4 @@
+import { useFestivity } from '../../blokken/feest';
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Pressable, RefreshControl, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
@@ -36,6 +37,7 @@ export default function BezoekScreen() {
   const resource = useResource('studeren-bezoek', () => fetchStudyMemberIsland(groupId, userId), `${groupId}:${userId}`);
   const island = resource.data;
   const night = isNight();
+  const festivity = useFestivity();
   const name = island?.name ?? t('je groepsgenoot', 'your group member');
 
   const leave = () => {
@@ -85,6 +87,7 @@ export default function BezoekScreen() {
               size={6}
               width={Math.min(width - SPACING.lg * 2 - SPACING.md * 2, 520)}
               alive
+              festivity={festivity}
               figures={noteFigures(
                 island.notes,
                 island.builds.map((build) => build.id),

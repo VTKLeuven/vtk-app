@@ -1261,3 +1261,27 @@ stad-upgrades en de kat staan er ook in, maar zijn nog niet gebouwd.
   kan niet in de pixels kijken. De tekeningen staan in `scripts/blokken/bezoek.py`; hun kleuren
   beginnen met `bz_` zodat geen palet van een ander model verschuift.
 - Burgieclan toont dit nog niet: daar moet `npm run blokken:sync` en een port van de schermen.
+
+## December 2026: VTK-dagen op het eiland
+
+Uit idee 5, met de mockup https://claude.ai/artifact/Pgx5mTKoBWjqrZG66px5ck.
+
+- **Wat**: op de dag van de jobfair, de 24 urenloop of het galabal staat dat evenement als zaal in
+  elke stad (Mijn Leuven, de groep, op bezoek), op het voorste vrije perceel. De jobfair is een hal
+  zonder dak met standen en de blauwe loper, de urenloop een tribune met een zeil en ballonnen, het
+  galabal een zaal met de spaceshuttle op het podium en trussringen. Op straat: bij de urenloop
+  lopen vier lopers per ring in plaats van de auto's (de eerste in het fluogeel van VTK), en de helft
+  van wie wandelt is een supporter, iemand in pak met een draagtas of een gast in gala. 's Nachts
+  branden de lampen van de tribune en draaien de lasers boven de dansvloer; om de negen seconden
+  valt er goud confetti. Een tik op de zaal opent het evenement.
+- **Wie beslist**: de server. Een evenement heeft `islandScene` (`jobfair`, `urenloop`, `galabal`),
+  te kiezen in de admin onder Locatie door wie alle evenementen beheert, want het staat bij
+  iedereen. `GET /api/app/v1/studeren/feest` (zonder login, `lib/app-api/studyFestivity.ts`) geeft
+  het gepubliceerde evenement dat nu loopt, van middernacht in Brussel op zijn eerste dag tot zijn
+  einde. Een scène die de app niet kent, slaat ze over.
+- **Tekeningen**: `python3 scripts/blokken/feest.py` schrijft `src/blokken/feest.json`, met een eigen
+  kleurentabel en een palet `binnen` waarin de zaal van het galabal 's nachts verlicht blijft.
+  `sprites.json` verandert er niet door.
+- Op een toestel nog niet gezien; de tekeningen en het verkeer zijn getest in de mockup.
+- Burgieclan toont dit nog niet: daar moeten `feest.json`, `feest.ts` en de wijziging aan het eiland mee.
+

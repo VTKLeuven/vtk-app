@@ -1,3 +1,4 @@
+import { useFestivity } from '../../blokken/feest';
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 
 import { ChevronRight, Coffee, Settings2 } from 'lucide-react-native';
@@ -39,6 +40,7 @@ const MAX_PLOTS = 24;
  */
 export default function StudiegroepScreen() {
   const router = useTabRouter();
+  const festivity = useFestivity();
   const params = useLocalSearchParams<{ id: string }>();
   const { width } = useWindowDimensions();
   const [id, setId] = useState(params.id);
@@ -164,6 +166,7 @@ export default function StudiegroepScreen() {
             size={Math.min(group.memberCount, 6)}
             width={Math.min(width - SPACING.lg * 4, 320)}
             alive
+            festivity={festivity}
             figures={islandBirds(group)}
             label={t(`${group.liveCount} van de ${group.memberCount} leden bouwen nu`, `${group.liveCount} of ${group.memberCount} members are building now`)}
           />

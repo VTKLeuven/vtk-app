@@ -1,5 +1,6 @@
 import { apiFetch, appApi } from './client';
 import type {
+  AppStudyFestivityResponse,
   AppLibraries,
   AppAdminDashboard,
   AppAlma,
@@ -798,6 +799,11 @@ export function cudiCheckout(locale: AppLocale, orderId: string): Promise<{ chec
  */
 export function fetchAlma(locale: AppLocale, datum?: string, all = false): Promise<AppAlma> {
   return apiFetch<AppAlma>(appApi('/alma', { locale, datum, alle: all ? '1' : undefined }), { timeout: 15_000 });
+}
+
+/** Wat er vandaag op het eiland van samen blokken staat: de jobfair, de 24 urenloop of het galabal. Zonder login. */
+export function fetchFestivity(locale: AppLocale): Promise<AppStudyFestivityResponse> {
+  return apiFetch<AppStudyFestivityResponse>(appApi('/studeren/feest', { locale }), { timeout: 15_000 });
 }
 
 /** De bibliotheken van KU Leuven: bezetting, open of niet, en de link naar KURT. */

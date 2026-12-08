@@ -1,3 +1,4 @@
+import { useFestivity } from '../blokken/feest';
 import { useFocusEffect } from 'expo-router';
 import { ChevronRight } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
@@ -53,6 +54,7 @@ const WHEN = new Intl.DateTimeFormat(IS_EN ? 'en-GB' : 'nl-BE', {
  */
 export default function LeuvenScreen() {
   const router = useTabRouter();
+  const festivity = useFestivity();
   const { width } = useWindowDimensions();
   const [period, setPeriod] = useState<AppStudyCityPeriod>('week');
   const [back, setBack] = useState(0);
@@ -144,6 +146,7 @@ export default function LeuvenScreen() {
               size={period === 'dag' ? 4 : 6}
               width={Math.min(width - SPACING.lg * 2 - SPACING.md * 2, 520)}
               alive
+              festivity={festivity}
               visitors={(city.visitors ?? []).map((visitor) => visitor.key).filter((key) => STUDY_VISITORS.includes(key))}
               onVisitor={meet}
               figures={islandFigures(city, back === 0 ? overview : null)}

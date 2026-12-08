@@ -12,9 +12,9 @@ import data from './sprites.json';
  * te plakken.
  */
 
-type Raw = { w: number; h: number; head: string; colors: number[]; tail: string };
+export type Raw = { w: number; h: number; head: string; colors: number[]; tail: string };
 /** Een beeld van de straat, met zijn maat in blokjes: `x` naar rechtsonder, `y` naar linksonder. */
-type StreetRaw = Raw & { x: number; y: number };
+export type StreetRaw = Raw & { x: number; y: number };
 /** Waar iets naartoe kijkt. Wie rijdt, kan ook schuin. */
 export type Heading = 'x+' | 'x-' | 'y+' | 'y-';
 export type CarHeading = Heading | 'x+y+' | 'x-y+' | 'x-y-' | 'x+y-';
@@ -70,8 +70,15 @@ const cache = new Map<string, Sprite>();
 
 function paint(id: string, raw: Raw, look: Look): Sprite {
   const night = look.night ? 'nacht' : 'dag';
-  const palette = palettes[`${look.theme}-${night}`] ?? palettes[`gewoon-${night}`];
-  const key = `${id}:${look.theme}:${night}`;
+  return paintWith(id, raw, palettes[`${look.theme}-${night}`] ?? palettes[`gewoon-${night}`], `${look.theme}:${night}`);
+}
+
+/**
+ * Een beeld met een eigen kleurentabel, zoals `feest.json` (`src/blokken/feest.ts`). `variant`
+ * hoort bij de sleutel van de cache: hetzelfde beeld in een ander palet is een ander beeld.
+ */
+export function paintWith(id: string, raw: Raw, palette: string, variant: string): Sprite {
+  const key = `${id}:${variant}`;
   const known = cache.get(key);
   if (known) return known;
 

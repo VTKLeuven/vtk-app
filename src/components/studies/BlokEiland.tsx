@@ -11,7 +11,8 @@ import Animated, {
   type SharedValue,
 } from 'react-native-reanimated';
 
-import type { AppStudyLandmark, AppStudyVisitorKey } from '../../api/contract';
+import type { AppStudyFestivity, AppStudyLandmark, AppStudyVisitorKey } from '../../api/contract';
+import { guestSprites, placeVenue, runnerSprites, RUNNER_KINDS } from '../../blokken/feest';
 import { flightOf, isChristmas, skyFor, sleighPixel } from '../../blokken/kerst';
 import { islandLayout } from '../../blokken/layout';
 import {
@@ -28,7 +29,9 @@ import {
   type StreetSprite,
 } from '../../blokken/sprites';
 import { t } from '../../i18n';
+import { useTabRouter } from '../../navigation';
 import type { Placed, Plot } from '../../blokken/layout';
+import { BlokFeest } from './BlokFeest';
 import { BUBBLE_ROOM, Kerstman, SleighShadow, type Sky } from './Kerstman';
 
 /**
@@ -43,6 +46,8 @@ import { BUBBLE_ROOM, Kerstman, SleighShadow, type Sky } from './Kerstman';
 /** Meer verkeer maakt het op een groot eiland enkel druk en traag. */
 const CARS = 8;
 const WALKERS = 7;
+/** Op de dag van de 24 urenloop lopen er zoveel lopers op elke ring, in plaats van de auto's. */
+const RUNNERS = 4;
 /** Hoe hoog de straat en de stoep liggen (`LAND` in `kaart.py`). */
 const ROAD = 3;
 const PAVEMENT = 4;
@@ -69,6 +74,8 @@ type Move = {
   start: number;
   ground: number;
   walks: boolean;
+  /** Twee beelden per richting, om beurten: eerst de ene `HEADINGS`, dan de andere. Voor wie loopt. */
+  steps?: boolean;
 };
 
 /**
@@ -81,7 +88,10 @@ export type IslandFigure = { key: string; plot: string; figure: FigureKey; spot:
 /** Waar op de stoep voor een perceel van 60 bij 36: een deel van de rand van de voorste hoek naar de linkse. */
 const FRONT_SLOTS = [0.22, 0.42, 0.62, 0.8];
 
-/** Elk gebouw op zijn perceel, het oudste in het midden. `alive` zet er verkeer op, en `visitors` wie je kan aantikken. */
+/**
+ * Elk gebouw op zijn perceel, het oudste in het midden. `alive` zet er verkeer op, en `visitors` wie je kan aantikken.
+ * `festivity` zet de zaal van een VTK-dag op het voorste vrije perceel (`src/blokken/feest.ts`), met wie erbij hoort op straat.
+ */
 export function Island({
   plots,
   landmarks = [],
@@ -93,6 +103,7 @@ export function Island({
   visitors = [],
   onVisitor,
   figures = [],
+  festivity = null,
 }: {
   plots: Plot[];
   landmarks?: AppStudyLandmark[];
@@ -105,7 +116,9 @@ export function Island({
   visitors?: AppStudyVisitorKey[];
   onVisitor?: (key: AppStudyVisitorKey) => void;
   figures?: IslandFigure[];
+  festivity?: AppStudyFestivity | null;
 }) {
+  const router = useTabRouter();
   const clock = useSharedValue(0);
   const still = useReducedMotion();
   const { setActive } = useFrameCallback((frame) => {
@@ -120,7 +133,12 @@ export function Island({
     }, [alive, still, setActive]),
   );
 
-  const { plan, ground, buildings, headroom: room } = islandLayout(plots, landmarks, look, size);
+  // Op een VTK-dag krijgt de zaal een perceel; is er geen vrij, dan wordt de stad er een groter.
+  let layout = islandLayout(plots, landmarks, look, size);
+  if (festivity && layout.plan.plots <= plots.length) layout = islandLayout(plots, landmarks, look, plots.length + 1);
+  const { plan, ground, buildings, headroom: room } = layout;
+  const venue = festivity ? placeVenue(layout, plots.length, festivity.scene, look) : null;
+  const scene = venue?.scene ?? null;
   const scale = width / ground.w;
   // Op kerstdag vliegt de kerstman over elke stad waar verkeer is (`Kerstman.tsx`), en krijgt ze wat meer lucht.
   const christmas = alive && isChristmas();
@@ -130,13 +148,33 @@ export function Island({
   const headroom = Math.max(
     room,
     ...placed.map((figure) => -figure.top),
+    venue ? -venue.top : 0,
     flight ? skyFor(flight, plan, sleighPixel(scale, grow) / scale) + BUBBLE_ROOM / scale : 0,
   );
 
   const moves: Move[] = [];
   const guests: (Move & { visitor: AppStudyVisitorKey })[] = [];
   if (alive) {
+    // De 24 urenloop loopt op de ring: daar rijden die dag geen auto's, maar lopers.
+    const race = scene === 'urenloop' ? plan.drives.slice(0, 2).filter((lane) => lane.loop) : [];
+    race.forEach((lane, ring) => {
+      for (let index = 0; index < RUNNERS; index += 1) {
+        const seed = ring * 31 + index * 13 + 101;
+        moves.push({
+          key: `loper-${ring}-${index}`,
+          lane,
+          // De eerste op elke ring is van VTK, in het fluogeel.
+          sprites: runnerSprites(index === 0 ? 0 : (1 + Math.floor(chance(seed) * (RUNNER_KINDS - 1))) / RUNNER_KINDS, look),
+          speed: 9 + chance(seed + 1) * 4,
+          start: (index / RUNNERS + chance(seed + 2) * 0.1) % 1,
+          ground: ROAD,
+          walks: true,
+          steps: true,
+        });
+      }
+    });
     plan.drives.slice(0, CARS).forEach((lane, index) => {
+      if (race.includes(lane)) return;
       const pick = chance(index * 7 + 4);
       moves.push({
         key: `wagen-${index}`,
@@ -149,7 +187,7 @@ export function Island({
       });
     });
     // Angela, de camionette van VTK, rijdt even snel als de eerste auto en een halve baan erachter: zo haalt ze hem nooit in.
-    const lead = moves.find((move) => move.key === 'wagen-0');
+    const lead = moves.find((move) => move.key.startsWith('wagen-'));
     if (lead) {
       moves.push({
         ...lead,
@@ -160,10 +198,12 @@ export function Island({
     }
     plan.walks.slice(0, WALKERS).forEach((lane, index) => {
       const pick = chance(index * 11 + 51);
+      // Op een VTK-dag is de helft van wie wandelt er voor het evenement: supporters, pakken of gala.
+      const festive = scene !== null && index % 2 === 0;
       moves.push({
         key: `mens-${index}`,
         lane,
-        sprites: HEADINGS.map((heading) => walkerSprite(pick, heading, look)),
+        sprites: festive ? guestSprites(scene, pick, look) : HEADINGS.map((heading) => walkerSprite(pick, heading, look)),
         speed: 4 + chance(index * 11 + 52) * 2,
         start: chance(index * 11 + 53),
         ground: PAVEMENT,
@@ -195,7 +235,13 @@ export function Island({
         style={StyleSheet.absoluteFill}
         accessible
         accessibilityRole="image"
-        accessibilityLabel={flight ? `${label} ${t('De kerstman vliegt erover.', 'Santa is flying over it.')}` : label}
+        accessibilityLabel={[
+          label,
+          flight ? t('De kerstman vliegt erover.', 'Santa is flying over it.') : null,
+          festivity && venue ? t(`Vandaag staat ${festivity.title} in de stad.`, `${festivity.title} is in town today.`) : null,
+        ]
+          .filter(Boolean)
+          .join(' ')}
       >
         <Image
           source={{ uri: ground.uri }}
@@ -220,6 +266,25 @@ export function Island({
             ]}
           />
         ))}
+        {venue ? (
+          <Image
+            source={{ uri: venue.sprite.uri }}
+            contentFit="fill"
+            style={[
+              styles.still,
+              {
+                left: venue.left * scale,
+                top: (venue.top + headroom) * scale,
+                width: venue.sprite.w * scale,
+                height: venue.sprite.h * scale,
+                zIndex: venue.order * 2,
+              },
+            ]}
+          />
+        ) : null}
+        {venue && alive ? (
+          <BlokFeest venue={venue} stage={{ clock, scale, headroom }} night={look.night} still={still} />
+        ) : null}
         {placed.map((figure) => (
           <Image
             key={figure.key}
@@ -242,7 +307,23 @@ export function Island({
         ))}
         {flight && sky ? <Kerstman flight={flight} sky={sky} look={look} still={still} /> : null}
       </View>
-      {/* Bovenop alles, want een gebouw ervoor zou de tik opvangen. */}
+      {/* Bovenop alles, want een gebouw ervoor zou de tik opvangen. Een tik op de zaal opent het evenement. */}
+      {festivity && venue && alive ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t(`${festivity.title} openen`, `Open ${festivity.title}`)}
+          onPress={() => router.push(`/evenement/${festivity.eventId}`)}
+          style={[
+            styles.still,
+            {
+              left: (venue.left + 6) * scale,
+              top: (venue.top + headroom + venue.sprite.h * 0.25) * scale,
+              width: (venue.sprite.w - 12) * scale,
+              height: venue.sprite.h * 0.7 * scale,
+            },
+          ]}
+        />
+      ) : null}
       {onVisitor
         ? guests.map((move) => <Mover key={move.key} move={move} stage={stage} onPress={() => onVisitor(move.visitor)} />)
         : null}
@@ -308,12 +389,13 @@ function measure({ points, loop }: Lane, directions: number) {
 
 /** Iets dat over straat gaat, of (met `onPress`) het onzichtbare raakvlak dat het volgt. */
 function Mover({ move, stage, onPress }: { move: Move; stage: Stage; onPress?: () => void }) {
-  const { lane, sprites, speed, start, walks } = move;
+  const { lane, sprites, speed, start, walks, steps = false } = move;
   const { clock, scale } = stage;
   const { points, loop } = lane;
-  const { count, parts, length, facing } = useMemo(() => measure(lane, sprites.length), [lane, sprites.length]);
+  const directions = steps ? sprites.length / 2 : sprites.length;
+  const { count, parts, length, facing } = useMemo(() => measure(lane, directions), [lane, directions]);
   // Op een groot eiland is een mens anders maar een paar punten hoog. Een wagen moet op zijn rijstrook blijven.
-  const grow = Math.min(sprites.length > 4 ? 1.2 : 1.5, Math.max(1, 1 / scale));
+  const grow = Math.min(directions > 4 ? 1.2 : 1.5, Math.max(1, 1 / scale));
   // Het midden van de voeten staat in de oorsprong; de rest is de verschuiving hieronder.
   const tall = Math.max(...sprites.map((sprite) => sprite.h)) * scale * grow;
   const left = stage.left * scale;
@@ -321,6 +403,8 @@ function Mover({ move, stage, onPress }: { move: Move; stage: Stage; onPress?: (
 
   const part = useDerivedValue(() => Math.floor((((start * length + speed * clock.value) % length) / length) * parts) % parts);
   const heading = useDerivedValue(() => facing[part.value]);
+  // Welk been voor staat, bij wie loopt.
+  const step = useDerivedValue(() => (steps ? Math.floor(clock.value * 8 + start * 10) % 2 : 0));
   const order = useDerivedValue(() => points[part.value * 3 + 2] * 2 + 1);
 
   const place = useAnimatedStyle(() => {
@@ -357,15 +441,37 @@ function Mover({ move, stage, onPress }: { move: Move; stage: Stage; onPress?: (
   return (
     <Animated.View style={[styles.still, { left, top, width: 0, height: 0 }, place, layer]}>
       {sprites.map((sprite, index) => (
-        <Facing key={index} sprite={sprite} scale={scale * grow} heading={heading} index={sprites.length > 1 ? index : null} />
+        <Facing
+          key={index}
+          sprite={sprite}
+          scale={scale * grow}
+          heading={heading}
+          step={step}
+          index={sprites.length > 1 ? index % directions : null}
+          frame={Math.floor(index / directions)}
+        />
       ))}
     </Animated.View>
   );
 }
 
 /** Eén kant van een figuur; enkel die waar hij naartoe gaat, is te zien. */
-function Facing({ sprite, scale, heading, index }: { sprite: StreetSprite; scale: number; heading: SharedValue<number>; index: number | null }) {
-  const shown = useAnimatedStyle(() => ({ opacity: index === null || heading.value === index ? 1 : 0 }));
+function Facing({
+  sprite,
+  scale,
+  heading,
+  step,
+  index,
+  frame,
+}: {
+  sprite: StreetSprite;
+  scale: number;
+  heading: SharedValue<number>;
+  step: SharedValue<number>;
+  index: number | null;
+  frame: number;
+}) {
+  const shown = useAnimatedStyle(() => ({ opacity: (index === null || heading.value === index) && step.value === frame ? 1 : 0 }));
   const width = sprite.w * scale;
   const height = sprite.h * scale;
   return (

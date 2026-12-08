@@ -98,6 +98,11 @@ export const TAB_ROUTES = {
     'web',
     // Een document van Burgieclan, in de app zelf.
     'pdf',
+    // Op een VTK-dag staat het evenement op het eiland, en een tik opent het (met zijn tickets).
+    'evenement/[id]',
+    'ticket/[slug]',
+    'ticket-bestellen/[slug]',
+    'mijn-tickets',
   ],
   tickets: ['ticket/[slug]',
     'ticket-bestellen/[slug]', 'mijn-tickets', 'scannen', 'deur'],

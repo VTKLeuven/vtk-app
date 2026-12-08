@@ -468,6 +468,16 @@ tekent hun beelden vooraf in `src/blokken/widget.ts`), met de iOS-extensies in `
   (`BlokVogels.tsx`, `studyBirds.ts`). Een studiedag loopt daar van 4:00 tot 4:00: het einde van
   een sessie die voor 4:00 begon, telt voor de avond ervoor. De figuren tekent
   `scripts/blokken/bezoek.py`; hun plek op een dak staat als `roofs` in `sprites.json`.
+  **VTK-dagen op het eiland** (december 2026, https://claude.ai/artifact/Pgx5mTKoBWjqrZG66px5ck):
+  op de dag van de jobfair, de 24 urenloop of het galabal staat dat evenement in elke stad, op het
+  voorste vrije perceel (is er geen, dan wordt de stad een perceel groter), met wie erbij hoort op
+  straat: lopers op de ring in plaats van auto's, supporters, pakken met een draagtas, gala. Welk
+  evenement en wanneer, beslist de server: het bestuur kiest het in de admin bij het evenement
+  (`islandScene`, enkel wie alle evenementen beheert), en `/studeren/feest` geeft het van middernacht
+  op de eerste dag tot het einde. Een tik op de zaal opent het evenement. De tekeningen maakt
+  `scripts/blokken/feest.py` in een eigen `feest.json` met een eigen kleurentabel; `src/blokken/feest.ts`
+  zet ze neer en `BlokFeest.tsx` tekent de lasers, de confetti en de lampen. Enkel op Mijn Leuven,
+  de groep en op bezoek, niet in de winkel.
 - `src/focus.ts`, `src/components/studies/FocusSheet.tsx` - de andere apps op slot
   zolang de teller van samen blokken loopt, en de widget. Het slot gaat altijd
   vanzelf open op `session.closesAt`, en stoppen haalt het eraf ook zonder netwerk;
