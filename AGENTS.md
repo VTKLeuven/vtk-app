@@ -216,7 +216,11 @@ tekent hun beelden vooraf in `src/blokken/widget.ts`), met de iOS-extensies in `
    2026): het opent met een geel vlak (`WeekHero`) met het logo en je naam, je
    bonnetjes als muntjes, "Deze week bij VTK", een strook met de komende zeven
    dagen (vierkante dagjes) en de evenementen van de gekozen dag als kaarten die
-   je opzij veegt. De volgorde daaronder ligt vast: openingsuren (drie witte
+   je opzij veegt. **Is er de komende zeven dagen niets van VTK en is het blok**,
+   dan staan daar je examens als lijn (`ExamLine`, december 2026, voorstel D uit
+   https://claude.ai/artifact/XfeHPrGnrnwffTkWG4wf5V): de haltes uit je blokkalender,
+   "JIJ" waar je staat, VTK als eindhalte, en "Volgende examen" als kaart; zonder
+   examens een knop naar Kalender › Planning › Blok. De volgorde daaronder ligt vast: openingsuren (drie witte
    tegels met het logo van de plek, `ServiceList`; de naam staat er enkel in het
    Engels onder, want een international weet niet dat cudi de course shop is),
    je lessen, "Voor jou", Alma, "Ook binnenkort" (de evenementen vanaf morgen als
@@ -401,6 +405,14 @@ tekent hun beelden vooraf in `src/blokken/widget.ts`), met de iOS-extensies in `
   melding (Meldingen › Alma, standaard aan). Herkend aan de naam in je taal, niet aan
   de id van alma.be, die maar voor één menu geldt. De broodjes en de drank krijgen
   geen ster: die staan er elke dag.
+- `src/trains.ts`, `src/components/TrainCard.tsx`, `src/screens/naar-huis.tsx` -
+  naar huis met de trein (december 2026, voorstel A uit het canvas hierboven): bovenaan
+  "Voor jou" de volgende vier treinen van Leuven naar je station, enkel binnen je
+  vensters (standaard vrijdag 6:00 tot 22:00, en terug van zaterdag 6:00 tot zondag
+  22:00). Eén station of twee om de week (een terugrit op maandag hoort bij het weekend
+  ervoor), en op de kaart een ander station voor één weekend. Alles op het toestel;
+  instellen onder Meer › Naar huis, waar je de kaart ook terug aanzet. De treinen komen
+  rechtstreeks van iRail (api.irail.be, open data van de NMBS), niet via vtk.be.
 - `src/library.ts`, `src/components/LibraryCard.tsx`, `src/screens/bib.tsx` -
   de bibliotheken van KU Leuven (eind november 2026). Onder "Voor jou" op Home
   staat je favoriete bib (standaard de CBA) met hoe vol ze nu zit; een tik opent

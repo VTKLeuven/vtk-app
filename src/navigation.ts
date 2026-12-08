@@ -59,6 +59,8 @@ export const TAB_ROUTES = {
     'alma',
     // Alle bibliotheken met hun bezetting, vanaf de bibkaart onder "Voor jou".
     'bib',
+    // De instellingen van de treinkaart onder "Voor jou" (december 2026).
+    'naar-huis',
     // De openingsuren van de cursusdienst op Home openen de tijdsloten.
     'cudi-tijdsloten',
     // Spelen: het weetje, de quiz van de dag en de spelletjes (december 2026).
@@ -131,6 +133,8 @@ export const TAB_ROUTES = {
     'lied/[id]',
     // Het grondplan van de jobfair (uit vtk-floorplan-app).
     'wegwijzer',
+    // De treinkaart op Home: hier zet je ze terug aan als je ze verborg.
+    'naar-huis',
     // Spelen, voor een link uit het CMS of een pushbericht dat hier opent.
     'spelen',
     'quiz',

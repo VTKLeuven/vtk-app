@@ -1,0 +1,363 @@
+import { useSyncExternalStore } from 'react';
+
+import { addDays, daysBetween, mondayOf, weekdayOf } from './planning/grid';
+import { nowInLeuven } from './planning/now';
+import { getPref, readCache, setPref, writeCache } from './storage';
+import { IS_EN } from './i18n';
+
+/**
+ * Naar huis met de trein (december 2026, voorstel A uit
+ * https://claude.ai/artifact/XfeHPrGnrnwffTkWG4wf5V): onder "Voor jou" op Home
+ * de volgende vier treinen van Leuven naar huis, en in het weekend terug.
+ *
+ * Alles staat op het toestel: of je de kaart wil, je station (of twee, week om
+ * week), wanneer ze verschijnt, en een ander station voor één weekend. De
+ * dienstregeling komt van iRail (api.irail.be), de open API op de gegevens van
+ * de NMBS, met de vertragingen erin.
+ */
+
+export type Station = { id: string; name: string };
+
+export const LEUVEN: Station = { id: 'BE.NMBS.008833001', name: 'Leuven' };
+
+/** Een venster in de week: van een dag en een uur tot een dag en een uur. Dag 0 is maandag. */
+export type TripWindow = { on: boolean; fromDay: number; fromHour: number; toDay: number; toHour: number };
+
+export type TrainPrefs = {
+  /** De kaart op Home. */
+  show: boolean;
+  /** Eén station, of twee om de week (bijvoorbeeld bij gescheiden ouders). */
+  mode: 'one' | 'alternate';
+  /** Je station; bij week om week het eerste. */
+  home: Station | null;
+  /** Het tweede station bij week om week. */
+  second: Station | null;
+  /** Week om week: de maandag van een week waarin je naar `home` gaat. */
+  anchor: string | null;
+  /** Leuven naar huis. */
+  out: TripWindow;
+  /** Van huis terug naar Leuven. */
+  back: TripWindow;
+  /** Een ander station voor één weekend, tot `until` (ms). */
+  once: { station: Station; until: number } | null;
+};
+
+export const DEFAULT_PREFS: TrainPrefs = {
+  show: true,
+  mode: 'one',
+  home: null,
+  second: null,
+  anchor: null,
+  out: { on: true, fromDay: 4, fromHour: 6, toDay: 4, toHour: 22 },
+  back: { on: true, fromDay: 5, fromHour: 6, toDay: 6, toHour: 22 },
+  once: null,
+};
+
+const KEY = 'naar-huis';
+const WEEK = 7 * 1440;
+
+const listeners = new Set<() => void>();
+let cached: { raw: string | null; value: TrainPrefs } | null = null;
+
+function read(): TrainPrefs {
+  const raw = getPref(KEY);
+  if (cached && cached.raw === raw) return cached.value;
+  let value = DEFAULT_PREFS;
+  if (raw) {
+    try {
+      const parsed = JSON.parse(raw) as Partial<TrainPrefs>;
+      value = {
+        ...DEFAULT_PREFS,
+        ...parsed,
+        out: { ...DEFAULT_PREFS.out, ...parsed.out },
+        back: { ...DEFAULT_PREFS.back, ...parsed.back },
+      };
+    } catch {
+      value = DEFAULT_PREFS;
+    }
+  }
+  cached = { raw, value };
+  return value;
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+export function useTrainPrefs(): TrainPrefs {
+  return useSyncExternalStore(subscribe, read);
+}
+
+export function updateTrainPrefs(change: Partial<TrainPrefs>): void {
+  setPref(KEY, JSON.stringify({ ...read(), ...change }));
+  listeners.forEach((listener) => listener());
+}
+
+/** Het moment in de week, in minuten sinds maandag 00:00 in Brussel. */
+type Moment = { date: string; minutes: number; ms: number };
+
+export function momentNow(): Moment {
+  const { date, minutes } = nowInLeuven();
+  return { date, minutes, ms: Date.now() };
+}
+
+const weekMinute = (m: Moment) => weekdayOf(m.date) * 1440 + m.minutes;
+const startOf = (w: TripWindow) => w.fromDay * 1440 + w.fromHour * 60;
+const endOf = (w: TripWindow) => w.toDay * 1440 + w.toHour * 60;
+
+/** Of `now` in het venster valt. Een venster mag over het weekend heen lopen (zo 18:00 tot ma 9:00). */
+function inWindow(w: TripWindow, now: Moment): boolean {
+  const from = startOf(w);
+  const to = endOf(w);
+  const at = weekMinute(now);
+  if (from === to) return false;
+  return from < to ? at >= from && at < to : at >= from || at < to;
+}
+
+/** De dag waarop het venster het laatst begon, op of voor `now`. */
+function lastStartDate(w: TripWindow, now: Moment): string {
+  const since = (weekMinute(now) - startOf(w) + WEEK) % WEEK;
+  return addDays(now.date, Math.floor((now.minutes - since) / 1440));
+}
+
+/** De dag waarop het venster het eerst begint, na `now`. */
+function nextStartDate(w: TripWindow, now: Moment): string {
+  const until = (startOf(w) - weekMinute(now) + WEEK) % WEEK || WEEK;
+  return addDays(now.date, Math.floor((now.minutes + until) / 1440));
+}
+
+/** Minuten tot het venster weer sluit. */
+function minutesUntilEnd(w: TripWindow, now: Moment): number {
+  return (endOf(w) - weekMinute(now) + WEEK) % WEEK || WEEK;
+}
+
+/**
+ * Bij welk weekend dit hoort, als de maandag van die week: dat van de rit naar
+ * huis. Een terugrit op maandagochtend hoort zo nog bij het weekend ervoor, en
+ * niet bij de week waarin hij valt.
+ */
+function weekendOf(prefs: TrainPrefs, now: Moment, direction: 'out' | 'back' | null): string {
+  if (direction === 'out') return mondayOf(lastStartDate(prefs.out, now));
+  if (direction === 'back') {
+    const backStart = lastStartDate(prefs.back, now);
+    const at: Moment = { date: backStart, minutes: prefs.back.fromHour * 60, ms: now.ms };
+    return mondayOf(lastStartDate(prefs.out, at));
+  }
+  return mondayOf(nextStartDate(prefs.out, now));
+}
+
+/** Het station van het weekend `monday`, volgens je regeling (zonder "enkel deze keer"). */
+export function stationForWeek(prefs: TrainPrefs, monday: string): Station | null {
+  if (prefs.mode !== 'alternate' || !prefs.second || !prefs.home) return prefs.home;
+  const anchor = prefs.anchor ?? monday;
+  const weeks = Math.round(daysBetween(mondayOf(anchor), monday) / 7);
+  return Math.abs(weeks) % 2 === 0 ? prefs.home : prefs.second;
+}
+
+/**
+ * Het weekend waar het nu om gaat: dat van het venster waarin je zit, en
+ * anders het volgende. Voor de instellingen ("dit weekend naar Hasselt").
+ */
+export function currentWeekend(prefs: TrainPrefs, now: Moment = momentNow()): string {
+  if (prefs.out.on && inWindow(prefs.out, now)) return weekendOf(prefs, now, 'out');
+  if (prefs.back.on && inWindow(prefs.back, now)) return weekendOf(prefs, now, 'back');
+  return weekendOf(prefs, now, null);
+}
+
+/** Zet de regeling zo dat je in het weekend `monday` naar `station` gaat. */
+export function anchorFor(monday: string, station: 'home' | 'second'): string {
+  return station === 'home' ? monday : addDays(monday, 7);
+}
+
+export type Trip = {
+  direction: 'out' | 'back';
+  from: Station;
+  to: Station;
+  /** Je station dit weekend. */
+  home: Station;
+  /** Of `home` enkel voor dit weekend gekozen is. */
+  once: boolean;
+};
+
+/**
+ * De rit die de kaart nu toont, of `null` buiten de vensters. Zonder station
+ * geeft dit een rit zonder `home`: dan vraagt de kaart er een.
+ */
+export function currentTrip(prefs: TrainPrefs, now: Moment = momentNow()): Trip | { direction: 'out' | 'back'; home: null } | null {
+  const direction = prefs.out.on && inWindow(prefs.out, now) ? 'out' : prefs.back.on && inWindow(prefs.back, now) ? 'back' : null;
+  if (!direction) return null;
+  const once = activeOnce(prefs, now)?.station ?? null;
+  const home = once ?? stationForWeek(prefs, weekendOf(prefs, now, direction));
+  if (!home) return { direction, home: null };
+  return {
+    direction,
+    home,
+    once: once !== null,
+    from: direction === 'out' ? LEUVEN : home,
+    to: direction === 'out' ? home : LEUVEN,
+  };
+}
+
+/** Het station dat je voor dit weekend koos, zolang dat weekend loopt. */
+export function activeOnce(prefs: TrainPrefs, now: Moment = momentNow()): TrainPrefs['once'] {
+  return prefs.once && prefs.once.until > now.ms ? prefs.once : null;
+}
+
+/**
+ * Een ander station voor dit ene weekend: tot het terugvenster dicht is (zit je
+ * nog in het venster naar huis, dan het eerstvolgende).
+ */
+export function chooseOnce(station: Station | null, now: Moment = momentNow()): void {
+  const prefs = read();
+  if (!station) {
+    updateTrainPrefs({ once: null });
+    return;
+  }
+  const minutes = prefs.back.on || !prefs.out.on ? minutesUntilEnd(prefs.back, now) : minutesUntilEnd(prefs.out, now);
+  updateTrainPrefs({ once: { station, until: now.ms + minutes * 60_000 } });
+}
+
+/* ---------- iRail ---------- */
+
+const IRAIL = 'https://api.irail.be/v1';
+// iRail vraagt een User-Agent met wie er vraagt; niets over de gebruiker zelf.
+const HEADERS = { Accept: 'application/json', 'User-Agent': 'VTK Leuven app (https://vtk.be)' };
+
+export type Train = {
+  key: string;
+  /** Het geplande vertrek, in ms. */
+  departs: number;
+  /** Vertraging in seconden. */
+  delay: number;
+  arrives: number;
+  arrivalDelay: number;
+  /** "IC", "L", "S"... */
+  kind: string;
+  platform: string | null;
+  /** Of het spoor anders is dan gepland. */
+  platformChanged: boolean;
+  canceled: boolean;
+  transfers: number;
+  /** Reistijd in seconden. */
+  duration: number;
+};
+
+type IRailStop = {
+  time: string;
+  delay: string;
+  platform?: string;
+  platforminfo?: { name: string; normal: string };
+  canceled?: string;
+  vehicleinfo?: { type?: string; shortname?: string };
+};
+type IRailConnection = {
+  id: string;
+  departure: IRailStop;
+  arrival: IRailStop;
+  duration: string;
+  vias?: { number: string };
+};
+
+/**
+ * De volgende treinen van `from` naar `to`, vanaf nu. iRail geeft ritten met
+ * overstap ook; een trein die al vertrokken is (vertraging inbegrepen), valt weg.
+ */
+export async function fetchTrains(from: Station, to: Station, count = 4): Promise<Train[]> {
+  // Met de hand en niet met `URLSearchParams`: dat is in React Native maar half gebouwd.
+  const params = Object.entries({
+    from: from.id,
+    to: to.id,
+    format: 'json',
+    lang: IS_EN ? 'en' : 'nl',
+    timesel: 'departure',
+    results: String(count + 2),
+    alerts: 'false',
+  })
+    .map(([key, value]) => `${key}=${encodeURIComponent(value)}`)
+    .join('&');
+  const response = await fetch(`${IRAIL}/connections/?${params}`, { headers: HEADERS });
+  if (!response.ok) throw new Error(`iRail ${response.status}`);
+  const body = (await response.json()) as { connection?: IRailConnection[] };
+  const now = Date.now();
+  return (body.connection ?? [])
+    .map((c): Train => {
+      const dep = c.departure;
+      return {
+        key: `${dep.time}-${dep.vehicleinfo?.shortname ?? c.id}`,
+        departs: Number(dep.time) * 1000,
+        delay: Number(dep.delay) || 0,
+        arrives: Number(c.arrival.time) * 1000,
+        arrivalDelay: Number(c.arrival.delay) || 0,
+        kind: dep.vehicleinfo?.type ?? '',
+        platform: dep.platform && dep.platform !== '?' ? dep.platform : null,
+        platformChanged: dep.platforminfo?.normal === '0',
+        canceled: dep.canceled === '1',
+        transfers: Number(c.vias?.number ?? 0) || 0,
+        duration: Number(c.duration) || 0,
+      };
+    })
+    .filter((train) => train.departs + train.delay * 1000 > now - 60_000)
+    .slice(0, count);
+}
+
+const STATIONS_KEY = 'irail-stations';
+/** De stations veranderen bijna nooit; een maand is ruim. */
+const STATIONS_MAX_AGE = 30 * 24 * 3600 * 1000;
+
+/**
+ * De Belgische stations (id's die met 0088 beginnen), alfabetisch. Eén keer
+ * opgehaald en een maand bewaard.
+ */
+export async function fetchStations(): Promise<Station[]> {
+  const stored = readCache<{ at: number; stations: Station[] }>(STATIONS_KEY);
+  if (stored && Date.now() - stored.value.at < STATIONS_MAX_AGE && stored.value.stations.length > 0) {
+    return stored.value.stations;
+  }
+  try {
+    const response = await fetch(`${IRAIL}/stations/?format=json&lang=${IS_EN ? 'en' : 'nl'}`, { headers: HEADERS });
+    if (!response.ok) throw new Error(`iRail ${response.status}`);
+    const body = (await response.json()) as { station?: { id: string; name: string }[] };
+    const stations = (body.station ?? [])
+      .filter((s) => s.id.startsWith('BE.NMBS.0088'))
+      .map((s) => ({ id: s.id, name: s.name }))
+      .sort((a, b) => a.name.localeCompare(b.name, 'nl'));
+    writeCache(STATIONS_KEY, { at: Date.now(), stations });
+    return stations;
+  } catch (error) {
+    if (stored) return stored.value.stations;
+    throw error;
+  }
+}
+
+/** Zonder hoofdletters en accenten, voor het zoeken: "liege" vindt Liège. */
+export function searchKey(text: string): string {
+  return text
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
+
+/** De dagen in twee letters, maandag eerst. */
+export const DAY_NAMES = IS_EN
+  ? ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+  : ['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo'];
+
+export const DAY_NAMES_LONG = IS_EN
+  ? ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
+  : ['maandag', 'dinsdag', 'woensdag', 'donderdag', 'vrijdag', 'zaterdag', 'zondag'];
+
+/** "vr 6:00 tot vr 22:00", of "vrijdag van 6:00 tot 22:00" op één dag. */
+export function windowLabel(w: TripWindow): string {
+  const clock = (hour: number) => `${hour}:00`;
+  if (w.fromDay === w.toDay && w.fromHour < w.toHour) {
+    return IS_EN
+      ? `${DAY_NAMES_LONG[w.fromDay]} from ${clock(w.fromHour)} to ${clock(w.toHour)}`
+      : `${DAY_NAMES_LONG[w.fromDay]} van ${clock(w.fromHour)} tot ${clock(w.toHour)}`;
+  }
+  return IS_EN
+    ? `${DAY_NAMES[w.fromDay]} ${clock(w.fromHour)} to ${DAY_NAMES[w.toDay]} ${clock(w.toHour)}`
+    : `${DAY_NAMES[w.fromDay]} ${clock(w.fromHour)} tot ${DAY_NAMES[w.toDay]} ${clock(w.toHour)}`;
+}

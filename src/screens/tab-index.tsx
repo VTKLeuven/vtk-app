@@ -3,7 +3,16 @@ import { Image } from 'expo-image';
 import { ExternalLink, Sandwich } from 'lucide-react-native';
 import * as WebBrowser from 'expo-web-browser';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
+import {
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+  type ScrollViewInstance,
+} from 'react-native';
 
 import type { AppCalendarEvent, AppLocale, AppPublication, AppTheokotSession } from '../api/contract';
 import { mediaUrl } from '../api/client';
@@ -11,6 +20,7 @@ import { fetchCalendar, fetchMedia, fetchTheokot, fetchToday } from '../api/endp
 import { messageFor, useResource } from '../api/useResource';
 import { AlmaToday } from '../components/AlmaToday';
 import { CroppedPhoto } from '../components/CroppedPhoto';
+import { ExamLine, examLineOf } from '../components/ExamLine';
 import { HomeShortcut } from '../components/HomeShortcut';
 import { CARD_SHADOW, HomeSection } from '../components/HomeSection';
 import { UpcomingLessonsList, useUpcomingLessons } from '../components/planning/UpcomingLessons';
@@ -22,10 +32,11 @@ import { LibraryCard } from '../components/LibraryCard';
 import { MagazineReader } from '../components/MagazineReader';
 import { LinkCard, TaskCard, THEOKOT_CARD_PHOTO, THEOKOT_CARD_POSITION } from '../components/TaskCard';
 import { Button, Card, ErrorState, Loading, StaleNotice } from '../components/ui';
-import { WEEK_DAYS, WeekHero } from '../components/WeekHero';
+import { HERO_SIDE, WEEK_DAYS, WeekHero } from '../components/WeekHero';
+import { TrainCard } from '../components/TrainCard';
 import { formatDayShort, formatTime, formatVouchers } from '../format';
 import { dayKeyOf, todayKey } from '../monthGrid';
-import { displayStart } from '../moments';
+import { displayStart, eventDayKeys } from '../moments';
 import { addDays } from '../planning/grid';
 import { askPushOnce } from '../push';
 import { useApp } from '../state/app';
@@ -74,7 +85,9 @@ export default function HomeScreen() {
   const router = useTabRouter();
   const { locale, viewer, bootstrap, refresh: refreshApp } = useApp();
   const resource = useResource('vandaag', () => fetchToday(locale), locale);
-  const upcoming = useUpcomingLessons(locale, Boolean(viewer) && bootstrap?.abilities?.planning === true);
+  const planningOn = Boolean(viewer) && bootstrap?.abilities?.planning === true;
+  const upcoming = useUpcomingLessons(locale, planningOn);
+  const { width } = useWindowDimensions();
 
   // Vandaag op de klok van de server: een telefoon die op de verkeerde dag staat,
   // zou anders een andere week tonen.
@@ -118,6 +131,15 @@ export default function HomeScreen() {
         .slice(0, MAX_LATER),
     [week.data, resource.data, day],
   );
+
+  // In de blok: je examens als lijn in de kop, wanneer er die week niets van VTK
+  // is (`WeekHero` beslist dat). De eindhalte is de eerste dag dat VTK weer iets doet.
+  const planning = planningOn ? upcoming.resource.data : null;
+  const examLine = useMemo(() => {
+    if (!planning?.available) return null;
+    const eventDays = (week.data?.events ?? []).flatMap((event) => eventDayKeys(event));
+    return examLineOf(planning.block?.exams, day, eventDays);
+  }, [planning, week.data, day]);
 
   if (resource.loading) return <Loading label={t('VTK openen', 'Open VTK')} />;
   if (!resource.data) {
@@ -183,6 +205,17 @@ export default function HomeScreen() {
           locale={locale}
           greeting={greeting}
           actions={actions}
+          quiet={
+            examLine ? (
+              <ExamLine
+                data={examLine}
+                width={width - HERO_SIDE * 2}
+                onOpenBlok={() =>
+                  router.push({ pathname: '/kalender', params: { tab: 'planning', blok: '1', n: String(Date.now()) } })
+                }
+              />
+            ) : undefined
+          }
           onOpen={(id) => router.push(`/evenement/${id}`)}
         />
 
@@ -211,7 +244,10 @@ export default function HomeScreen() {
             komt "wat moet ik nog doen". Onderaan altijd je bib, voor een plaats in KURT. */}
         <HomeSection title={t('Voor jou', 'For you')}>
           <View style={styles.stack}>
-            {/* Eén kaart voor het Theokot, bovenaan: een bestelling die klaarligt,
+            {/* Op vrijdag naar huis en in het weekend terug: de volgende vier
+                treinen, bovenaan omdat ze over het volgende uur gaan. */}
+            <TrainCard />
+            {/* Eén kaart voor het Theokot: een bestelling die klaarligt,
                 een voor morgen en een verkoopdag die open staat, wezen alle drie
                 naar hetzelfde scherm. Wat je besteld hebt, staat daar. */}
             <LinkCard

@@ -1,0 +1,390 @@
+import { ChevronLeft, ChevronRight, Minus, Plus } from 'lucide-react-native';
+import { useState } from 'react';
+import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+
+import { HeadScroll } from '../components/HeadScroll';
+import { CARD_SHADOW } from '../components/HomeSection';
+import { PageHead } from '../components/PageHead';
+import { StationSheet } from '../components/TrainCard';
+import { addDays, shortDay } from '../planning/grid';
+import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../theme/tokens';
+import {
+  activeOnce,
+  anchorFor,
+  chooseOnce,
+  currentWeekend,
+  DAY_NAMES,
+  DEFAULT_PREFS,
+  LEUVEN,
+  stationForWeek,
+  updateTrainPrefs,
+  useTrainPrefs,
+  windowLabel,
+  type Station,
+  type TripWindow,
+} from '../trains';
+import { t } from '../i18n';
+
+type Picking = 'home' | 'second' | null;
+
+/**
+ * Naar huis: de instellingen van de treinkaart op Home (december 2026). Of je
+ * ze wil, je station of twee stations om de week, en wanneer ze verschijnt.
+ * Alles staat op het toestel.
+ *
+ * Te openen vanaf de kaart zelf ("Wijzig") en onder Meer, want wie de kaart
+ * verborg, moet ze ergens terug kunnen aanzetten.
+ */
+export default function NaarHuisScreen() {
+  const prefs = useTrainPrefs();
+  const [picking, setPicking] = useState<Picking>(null);
+  const weekend = currentWeekend(prefs);
+  const thisWeekend = stationForWeek(prefs, weekend);
+  const nextWeekend = stationForWeek(prefs, addDays(weekend, 7));
+  const alternate = prefs.mode === 'alternate';
+  const once = activeOnce(prefs);
+
+  const pick = (station: Station) => {
+    if (picking === 'home') updateTrainPrefs({ home: station });
+    if (picking === 'second') {
+      // Het eerste station gaat standaard dit weekend; je kiest het hieronder anders.
+      updateTrainPrefs({ second: station, anchor: prefs.anchor ?? weekend });
+    }
+    setPicking(null);
+  };
+
+  return (
+    <HeadScroll
+      head={<PageHead title={t('Naar huis', 'Going home')} subtitle={t('De treinen op Home', 'The trains on Home')} />}
+      contentContainerStyle={styles.content}
+      style={styles.root}
+    >
+      <View style={styles.list}>
+        <View style={styles.row}>
+          <View style={styles.text}>
+            <Text style={styles.label}>{t('Toon op Home', 'Show on Home')}</Text>
+            <Text style={styles.hint}>
+              {t(
+                'Onder Voor jou, met de volgende vier treinen. Enkel op de momenten hieronder.',
+                'Under For you, with the next four trains. Only at the times below.',
+              )}
+            </Text>
+          </View>
+          <Switch
+            value={prefs.show}
+            onValueChange={(show) => updateTrainPrefs({ show })}
+            trackColor={{ true: COLORS.yellow, false: COLORS.line2 }}
+            thumbColor={COLORS.plate}
+          />
+        </View>
+      </View>
+
+      <Text style={styles.sectionTitle}>{t('Je station', 'Your station')}</Text>
+      <View style={styles.list}>
+        <View style={[styles.row, styles.first]}>
+          <View style={styles.segment}>
+            {(['one', 'alternate'] as const).map((mode) => {
+              const active = prefs.mode === mode;
+              return (
+                <Pressable
+                  key={mode}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: active }}
+                  onPress={() =>
+                    updateTrainPrefs(mode === 'alternate' ? { mode, anchor: prefs.anchor ?? weekend } : { mode })
+                  }
+                  style={[styles.segmentItem, active && styles.segmentActive]}
+                >
+                  <Text style={[styles.segmentText, active && styles.segmentTextActive]}>
+                    {mode === 'one' ? t('Eén station', 'One station') : t('Week om week', 'Alternating weeks')}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+
+        <StationRow
+          label={alternate ? t('Station 1', 'Station 1') : t('Je station', 'Your station')}
+          station={prefs.home}
+          onPress={() => setPicking('home')}
+        />
+        {alternate ? (
+          <StationRow label={t('Station 2', 'Station 2')} station={prefs.second} onPress={() => setPicking('second')} />
+        ) : null}
+
+        {alternate && prefs.home && prefs.second ? (
+          <View style={styles.row}>
+            <View style={styles.text}>
+              <Text style={styles.label}>
+                {t(`Weekend van ${shortDay(addDays(weekend, 4))}`, `Weekend of ${shortDay(addDays(weekend, 4))}`)}
+              </Text>
+              <Text style={styles.hint}>
+                {t(
+                  `Daarna wisselt het elke week vanzelf. Het weekend erna: ${nextWeekend?.name ?? ''}.`,
+                  `After that it switches every week. The weekend after: ${nextWeekend?.name ?? ''}.`,
+                )}
+              </Text>
+              <View style={[styles.chips, styles.chipsBelow]}>
+                {(['home', 'second'] as const).map((which) => {
+                  const station = which === 'home' ? prefs.home : prefs.second;
+                  const active = thisWeekend?.id === station?.id;
+                  return (
+                    <Pressable
+                      key={which}
+                      accessibilityRole="radio"
+                      accessibilityState={{ selected: active }}
+                      onPress={() => updateTrainPrefs({ anchor: anchorFor(weekend, which) })}
+                      style={({ pressed }) => [styles.chip, active && styles.chipActive, pressed && styles.pressed]}
+                    >
+                      <Text style={[styles.chipLabel, active && styles.chipLabelActive]}>{station?.name}</Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+          </View>
+        ) : null}
+
+        {once ? (
+          <View style={styles.row}>
+            <View style={styles.text}>
+              <Text style={styles.label}>{t(`Dit weekend: ${once.station.name}`, `This weekend: ${once.station.name}`)}</Text>
+              <Text style={styles.hint}>
+                {t('Gekozen op de kaart, enkel voor dit weekend.', 'Chosen on the card, only for this weekend.')}
+              </Text>
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => chooseOnce(null)}
+              hitSlop={6}
+              style={({ pressed }) => [styles.smallButton, pressed && styles.pressed]}
+            >
+              <Text style={styles.smallButtonText}>{t('Wissen', 'Clear')}</Text>
+            </Pressable>
+          </View>
+        ) : null}
+      </View>
+      <Text style={styles.note}>
+        {t(
+          `De treinen vertrekken in ${LEUVEN.name}. Een ander station voor één weekend kies je op de kaart zelf, met Wijzig.`,
+          `Trains leave from ${LEUVEN.name}. Pick another station for a single weekend on the card itself, with Change.`,
+        )}
+      </Text>
+
+      <Text style={styles.sectionTitle}>{t('Wanneer', 'When')}</Text>
+      <WindowEditor
+        title={t('Naar huis', 'Going home')}
+        route={t(`${LEUVEN.name} naar je station`, `${LEUVEN.name} to your station`)}
+        value={prefs.out}
+        onChange={(out) => updateTrainPrefs({ out })}
+      />
+      <WindowEditor
+        title={t('Terug naar Leuven', 'Back to Leuven')}
+        route={t(`Je station naar ${LEUVEN.name}`, `Your station to ${LEUVEN.name}`)}
+        value={prefs.back}
+        onChange={(back) => updateTrainPrefs({ back })}
+      />
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => updateTrainPrefs({ out: DEFAULT_PREFS.out, back: DEFAULT_PREFS.back })}
+        style={({ pressed }) => [styles.reset, pressed && styles.pressed]}
+      >
+        <Text style={styles.resetText}>{t('Standaard herstellen', 'Restore defaults')}</Text>
+      </Pressable>
+      <Text style={styles.note}>
+        {t(
+          'De dienstregeling en de vertragingen komen van iRail, op de gegevens van de NMBS.',
+          'Timetables and delays come from iRail, based on NMBS/SNCB data.',
+        )}
+      </Text>
+
+      <StationSheet
+        visible={picking !== null}
+        title={picking === 'second' ? t('Station 2', 'Station 2') : t('Je station', 'Your station')}
+        current={picking === 'second' ? prefs.second : prefs.home}
+        onPick={pick}
+        onClose={() => setPicking(null)}
+      />
+    </HeadScroll>
+  );
+}
+
+function StationRow({ label, station, onPress }: { label: string; station: Station | null; onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${label}: ${station?.name ?? t('nog niet gekozen', 'not chosen yet')}`}
+      onPress={onPress}
+      style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+    >
+      <View style={styles.text}>
+        <Text style={styles.label}>{label}</Text>
+        <Text style={[styles.hint, !station && styles.hintEmpty]}>{station?.name ?? t('Kies een station', 'Pick a station')}</Text>
+      </View>
+      <ChevronRight color={COLORS.muted} size={18} />
+    </Pressable>
+  );
+}
+
+/** Een venster: aan of uit, en van wanneer tot wanneer, per dag en per uur. */
+function WindowEditor({
+  title,
+  route,
+  value,
+  onChange,
+}: {
+  title: string;
+  route: string;
+  value: TripWindow;
+  onChange: (next: TripWindow) => void;
+}) {
+  const set = (change: Partial<TripWindow>) => onChange({ ...value, ...change });
+  return (
+    <View style={styles.list}>
+      <View style={[styles.row, styles.first]}>
+        <View style={styles.text}>
+          <Text style={styles.label}>{title}</Text>
+          <Text style={styles.hint}>{value.on ? `${route}, ${windowLabel(value)}` : route}</Text>
+        </View>
+        <Switch
+          value={value.on}
+          onValueChange={(on) => set({ on })}
+          trackColor={{ true: COLORS.yellow, false: COLORS.line2 }}
+          thumbColor={COLORS.plate}
+        />
+      </View>
+      {value.on ? (
+        <>
+          <Moment
+            label={t('Van', 'From')}
+            day={value.fromDay}
+            hour={value.fromHour}
+            onChange={(fromDay, fromHour) => set({ fromDay, fromHour })}
+          />
+          <Moment
+            label={t('Tot', 'Until')}
+            day={value.toDay}
+            hour={value.toHour}
+            onChange={(toDay, toHour) => set({ toDay, toHour })}
+          />
+        </>
+      ) : null}
+    </View>
+  );
+}
+
+function Moment({
+  label,
+  day,
+  hour,
+  onChange,
+}: {
+  label: string;
+  day: number;
+  hour: number;
+  onChange: (day: number, hour: number) => void;
+}) {
+  // Het uur loopt over middernacht naar de volgende of vorige dag.
+  const shiftHour = (delta: number) => {
+    const total = (day * 24 + hour + delta + 7 * 24) % (7 * 24);
+    onChange(Math.floor(total / 24), total % 24);
+  };
+  return (
+    <View style={styles.row}>
+      <Text style={[styles.label, styles.momentLabel]}>{label}</Text>
+      <View style={styles.stepper}>
+        <StepButton icon="left" label={t(`${label}: een dag vroeger`, `${label}: a day earlier`)} onPress={() => onChange((day + 6) % 7, hour)} />
+        <Text style={styles.value} accessibilityLiveRegion="polite">
+          {DAY_NAMES[day]}
+        </Text>
+        <StepButton icon="right" label={t(`${label}: een dag later`, `${label}: a day later`)} onPress={() => onChange((day + 1) % 7, hour)} />
+      </View>
+      <View style={styles.stepper}>
+        <StepButton icon="minus" label={t(`${label}: een uur vroeger`, `${label}: an hour earlier`)} onPress={() => shiftHour(-1)} />
+        <Text style={[styles.value, styles.clock]} accessibilityLiveRegion="polite">
+          {`${hour}:00`}
+        </Text>
+        <StepButton icon="plus" label={t(`${label}: een uur later`, `${label}: an hour later`)} onPress={() => shiftHour(1)} />
+      </View>
+    </View>
+  );
+}
+
+function StepButton({ icon, label, onPress }: { icon: 'left' | 'right' | 'minus' | 'plus'; label: string; onPress: () => void }) {
+  const Icon = icon === 'left' ? ChevronLeft : icon === 'right' ? ChevronRight : icon === 'minus' ? Minus : Plus;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      hitSlop={4}
+      onPress={onPress}
+      style={({ pressed }) => [styles.step, pressed && styles.pressed]}
+    >
+      <Icon color={COLORS.strong} size={16} />
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: COLORS.paper },
+  content: { padding: SPACING.lg, gap: SPACING.md, paddingBottom: SPACING.xxl },
+  sectionTitle: { ...TYPE.sectionTitle, color: COLORS.ink, marginTop: SPACING.md },
+  note: { ...TYPE.small, color: COLORS.muted, paddingHorizontal: SPACING.xs },
+  pressed: { opacity: 0.6 },
+
+  list: { backgroundColor: COLORS.surface, borderRadius: 20, overflow: 'hidden', ...CARD_SHADOW },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.md,
+    paddingHorizontal: SPACING.lg,
+    paddingVertical: SPACING.md,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: COLORS.line,
+  },
+  first: { borderTopWidth: 0 },
+  rowPressed: { backgroundColor: COLORS.paper2 },
+  text: { flex: 1, gap: 2 },
+  label: { ...TYPE.body, fontFamily: TYPE.cardTitle.fontFamily, color: COLORS.ink },
+  hint: { ...TYPE.small, color: COLORS.muted },
+  hintEmpty: { color: COLORS.strong, fontFamily: FONTS.semibold },
+
+  segment: { flex: 1, flexDirection: 'row', padding: 3, borderRadius: RADIUS.pill, backgroundColor: COLORS.wash },
+  segmentItem: { flex: 1, height: 38, borderRadius: RADIUS.pill, alignItems: 'center', justifyContent: 'center' },
+  segmentActive: { backgroundColor: COLORS.selected },
+  segmentText: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.body },
+  segmentTextActive: { color: COLORS.onSelected },
+
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  chipsBelow: { marginTop: SPACING.sm },
+  chip: {
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderRadius: RADIUS.pill,
+    borderWidth: 1,
+    borderColor: COLORS.controlBorder,
+  },
+  chipActive: { backgroundColor: COLORS.selected, borderColor: COLORS.selected },
+  chipLabel: { fontFamily: FONTS.medium, fontSize: 14, color: COLORS.body },
+  chipLabelActive: { fontFamily: FONTS.semibold, color: COLORS.onSelected },
+
+  smallButton: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: RADIUS.pill, backgroundColor: COLORS.wash },
+  smallButtonText: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.strong },
+
+  momentLabel: { flex: 1 },
+  stepper: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  step: {
+    width: 32,
+    height: 32,
+    borderRadius: RADIUS.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: COLORS.wash,
+  },
+  value: { fontFamily: FONTS.bold, fontSize: 15, color: COLORS.ink, minWidth: 30, textAlign: 'center' },
+  clock: { minWidth: 46, fontVariant: ['tabular-nums'] },
+
+  reset: { alignSelf: 'flex-start', paddingVertical: SPACING.sm, paddingHorizontal: SPACING.xs },
+  resetText: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.strong },
+});
