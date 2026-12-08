@@ -21,6 +21,7 @@ import {
 } from '../trains';
 import { CARD_SHADOW } from './HomeSection';
 import { Sheet } from './planning/PlanningSheets';
+import { TrainDetail } from './TrainDetail';
 import { SearchField } from './SearchField';
 import { t } from '../i18n';
 
@@ -88,6 +89,8 @@ export function TrainCard() {
   const prefs = useTrainPrefs();
   const tick = useMinuteTick();
   const [picking, setPicking] = useState(false);
+  /** De rit waarvan de details openstaan. */
+  const [opened, setOpened] = useState<Train | null>(null);
   // Opnieuw bij elke render, en de tik rendert elke minuut: zo verschijnt de
   // kaart om 6:00 en gaat ze om 22:00 weg.
   const trip = currentTrip(prefs);
@@ -242,10 +245,12 @@ export function TrainCard() {
             first={train === firstOk}
             direction={full.direction}
             locale={locale}
+            onOpen={() => setOpened(train)}
           />
         ))
       )}
       {sheet}
+      {opened ? <TrainDetail train={opened} locale={locale} onClose={() => setOpened(null)} /> : null}
     </View>
   );
 }
@@ -255,11 +260,13 @@ function TrainRow({
   first,
   direction,
   locale,
+  onOpen,
 }: {
   train: Train;
   first: boolean;
   direction: 'out' | 'back';
   locale: 'nl' | 'en';
+  onOpen: () => void;
 }) {
   const at = (ms: number) => formatTime(new Date(ms).toISOString(), locale);
   const delayMin = Math.round(train.delay / 60);
@@ -276,8 +283,10 @@ function TrainRow({
   const where = direction === 'out' ? t(`thuis om ${arrival}`, `home at ${arrival}`) : t(`in Leuven om ${arrival}`, `in Leuven at ${arrival}`);
 
   return (
-    <View
-      accessible
+    <Pressable
+      accessibilityRole="button"
+      accessibilityHint={t('Toont de reisdetails: overstappen, tussenstops en de trein', 'Shows the journey details: changes, stops and the train')}
+      onPress={onOpen}
       accessibilityLabel={[
         at(train.departs),
         delayMin > 0 ? t(`${delayMin} minuten vertraging`, `${delayMin} minutes late`) : null,
@@ -288,7 +297,7 @@ function TrainRow({
       ]
         .filter(Boolean)
         .join(', ')}
-      style={[styles.grid, styles.row, train.canceled && styles.rowCanceled]}
+      style={({ pressed }) => [styles.grid, styles.row, train.canceled && styles.rowCanceled, pressed && styles.pressed]}
     >
       <View style={styles.colTime}>
         <Text style={[styles.time, train.canceled && styles.struck]}>{at(train.departs)}</Text>
@@ -319,7 +328,7 @@ function TrainRow({
           {train.platform ?? '?'}
         </Text>
       </View>
-    </View>
+    </Pressable>
   );
 }
 

@@ -224,6 +224,34 @@ const IRAIL = 'https://api.irail.be/v1';
 // iRail vraagt een User-Agent met wie er vraagt; niets over de gebruiker zelf.
 const HEADERS = { Accept: 'application/json', 'User-Agent': 'VTK Leuven app (https://vtk.be)' };
 
+/** Een halte van een rit: waar, wanneer gepland, en hoeveel later. */
+export type TrainStop = {
+  station: string;
+  /** Gepland, in ms. */
+  time: number;
+  /** Vertraging in seconden. */
+  delay: number;
+  platform: string | null;
+  platformChanged: boolean;
+  canceled: boolean;
+};
+
+/** Een stuk van een rit in één trein, van instappen tot uitstappen. */
+export type TrainLeg = {
+  /** Het nummer zoals iRail het voor de samenstelling vraagt: `IC4136`. */
+  vehicle: string;
+  /** Zoals op het bord: `IC 4136`. */
+  name: string;
+  /** De eindbestemming van die trein. */
+  direction: string;
+  from: TrainStop;
+  to: TrainStop;
+  /** De tussenstops, zonder het in- en uitstappen. */
+  stops: TrainStop[];
+  /** Hoe vol de NMBS de trein verwacht. */
+  occupancy: 'low' | 'medium' | 'high' | null;
+};
+
 export type Train = {
   key: string;
   /** Het geplande vertrek, in ms. */
@@ -241,23 +269,86 @@ export type Train = {
   transfers: number;
   /** Reistijd in seconden. */
   duration: number;
+  /** De rit in stukken, één per trein; tussen twee stukken stap je over. */
+  legs: TrainLeg[];
 };
 
-type IRailStop = {
+type IRailStation = { station: string; stationinfo?: { name?: string } };
+type IRailStop = IRailStation & {
   time: string;
   delay: string;
   platform?: string;
   platforminfo?: { name: string; normal: string };
   canceled?: string;
-  vehicleinfo?: { type?: string; shortname?: string };
+  vehicle?: string;
+  vehicleinfo?: { type?: string; shortname?: string; name?: string };
+  direction?: { name?: string };
+  occupancy?: { name?: string };
+  stops?: { stop?: IRailIntermediate[] };
 };
+type IRailIntermediate = IRailStation & {
+  scheduledArrivalTime?: string;
+  scheduledDepartureTime?: string;
+  arrivalDelay?: string;
+  departureDelay?: string;
+  arrivalCanceled?: string;
+  platform?: string;
+  platforminfo?: { normal?: string };
+};
+type IRailVia = IRailStation & { arrival: IRailStop; departure: IRailStop };
 type IRailConnection = {
   id: string;
   departure: IRailStop;
   arrival: IRailStop;
   duration: string;
-  vias?: { number: string };
+  vias?: { number: string; via?: IRailVia[] };
 };
+
+const platformOf = (value?: string) => (value && value !== '?' ? value : null);
+
+function stopOf(stop: IRailStop): TrainStop {
+  return {
+    station: stop.station,
+    time: Number(stop.time) * 1000,
+    delay: Number(stop.delay) || 0,
+    platform: platformOf(stop.platform),
+    platformChanged: stop.platforminfo?.normal === '0',
+    canceled: stop.canceled === '1',
+  };
+}
+
+function intermediateOf(stop: IRailIntermediate): TrainStop {
+  return {
+    station: stop.station,
+    time: Number(stop.scheduledArrivalTime ?? stop.scheduledDepartureTime ?? 0) * 1000,
+    delay: Number(stop.arrivalDelay ?? stop.departureDelay ?? 0) || 0,
+    platform: platformOf(stop.platform),
+    platformChanged: stop.platforminfo?.normal === '0',
+    canceled: stop.arrivalCanceled === '1',
+  };
+}
+
+function legOf(start: IRailStop, end: IRailStop): TrainLeg {
+  const id = start.vehicle ?? start.vehicleinfo?.name ?? '';
+  const occupancy = start.occupancy?.name;
+  return {
+    vehicle: id.replace(/^BE\.NMBS\./, ''),
+    name: start.vehicleinfo?.shortname ?? id,
+    direction: start.direction?.name ?? '',
+    from: stopOf(start),
+    to: stopOf(end),
+    stops: (start.stops?.stop ?? []).map(intermediateOf),
+    occupancy: occupancy === 'low' || occupancy === 'medium' || occupancy === 'high' ? occupancy : null,
+  };
+}
+
+/** Van vertrek over elke overstap naar aankomst: in, uit, in, uit. */
+function legsOf(c: IRailConnection): TrainLeg[] {
+  const vias = c.vias?.via ?? [];
+  const starts = [c.departure, ...vias.map((via) => via.departure)];
+  const ends = [...vias.map((via) => via.arrival), c.arrival];
+  return starts.map((start, index) => legOf(start, ends[index]));
+}
 
 /**
  * De volgende treinen van `from` naar `to`, vanaf nu. iRail geeft ritten met
@@ -295,10 +386,68 @@ export async function fetchTrains(from: Station, to: Station, count = 4): Promis
         canceled: dep.canceled === '1',
         transfers: Number(c.vias?.number ?? 0) || 0,
         duration: Number(c.duration) || 0,
+        legs: legsOf(c),
       };
     })
     .filter((train) => train.departs + train.delay * 1000 > now - 60_000)
     .slice(0, count);
+}
+
+/** Wat iRail weet over de rijtuigen van een trein, samengevat voor één blik. */
+export type TrainComposition = {
+  /** Per rijtuig: of er eerste klas in zit, voor het strookje. */
+  units: { first: boolean; bikes: boolean; toilet: boolean }[];
+  /** Het materieel, zoals `AM80M` of `M6`. */
+  materials: string[];
+  seats: number;
+  toilets: boolean;
+  bikes: boolean;
+  airco: boolean;
+  outlets: boolean;
+  accessible: boolean;
+};
+
+type IRailUnit = {
+  materialType?: { parent_type?: string };
+  hasToilets?: string;
+  hasPrmToilets?: string;
+  hasBikeSection?: string;
+  hasAirco?: string;
+  hasSecondClassOutlets?: string;
+  hasFirstClassOutlets?: string;
+  hasPrmSection?: string;
+  seatsFirstClass?: string;
+  seatsSecondClass?: string;
+};
+
+/**
+ * De samenstelling van een trein (`IC4136`), of `null` wanneer de NMBS ze niet kent: dat
+ * is vaak zo voor een trein die nog niet vertrok of een L-trein op een kleine lijn.
+ */
+export async function fetchComposition(vehicle: string, from: string): Promise<TrainComposition | null> {
+  const response = await fetch(`${IRAIL}/composition/?format=json&id=${encodeURIComponent(vehicle)}&lang=${IS_EN ? 'en' : 'nl'}`, {
+    headers: HEADERS,
+  });
+  if (!response.ok) return null;
+  const body = (await response.json()) as {
+    composition?: { segments?: { segment?: { origin?: { name?: string }; composition?: { units?: { unit?: IRailUnit[] } } }[] } };
+  };
+  const segments = body.composition?.segments?.segment ?? [];
+  // Een trein die onderweg splitst, heeft meer stukken; neem dat van waar je instapt.
+  const segment = segments.find((entry) => entry.origin?.name === from) ?? segments[0];
+  const units = (segment?.composition?.units?.unit ?? []).filter((unit) => Number(unit.seatsFirstClass ?? 0) + Number(unit.seatsSecondClass ?? 0) > 0);
+  if (units.length === 0) return null;
+  const yes = (value?: string) => value === '1';
+  return {
+    units: units.map((unit) => ({ first: Number(unit.seatsFirstClass ?? 0) > 0, bikes: yes(unit.hasBikeSection), toilet: yes(unit.hasToilets) })),
+    materials: [...new Set(units.map((unit) => unit.materialType?.parent_type).filter((type): type is string => Boolean(type)))],
+    seats: units.reduce((total, unit) => total + Number(unit.seatsFirstClass ?? 0) + Number(unit.seatsSecondClass ?? 0), 0),
+    toilets: units.some((unit) => yes(unit.hasToilets)),
+    bikes: units.some((unit) => yes(unit.hasBikeSection)),
+    airco: units.some((unit) => yes(unit.hasAirco)),
+    outlets: units.some((unit) => yes(unit.hasSecondClassOutlets) || yes(unit.hasFirstClassOutlets)),
+    accessible: units.some((unit) => yes(unit.hasPrmSection)),
+  };
 }
 
 const STATIONS_KEY = 'irail-stations';
