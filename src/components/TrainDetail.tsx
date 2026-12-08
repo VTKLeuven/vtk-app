@@ -1,11 +1,13 @@
 import { Accessibility, Bike, ChevronDown, ChevronUp, Plug, Snowflake, Toilet, TrainFront, Users } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { formatTime } from '../format';
 import { t } from '../i18n';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../theme/tokens';
-import { fetchComposition, type Train, type TrainComposition, type TrainLeg, type TrainStop } from '../trains';
+import { fetchComposition, type Train, type TrainComposition, type TrainLeg, type TrainStop, type TrainUnit } from '../trains';
+import { PixelSprite } from '../pixel/PixelSprite';
+import { unitSprite } from '../pixel/trains';
 import { Sheet } from './planning/PlanningSheets';
 
 /**
@@ -227,6 +229,7 @@ function Composition({ leg }: { leg: TrainLeg }) {
       </Text>
     );
   }
+  const coaches = data.units.filter((unit) => !unit.loco).length;
   type Fact = { key: string; icon: React.ReactElement; label: string };
   const facts: Fact[] = [
     data.toilets ? { key: 'wc', icon: <Toilet color={COLORS.strong} size={15} />, label: t('Toilet', 'Toilet') } : null,
@@ -238,15 +241,9 @@ function Composition({ leg }: { leg: TrainLeg }) {
 
   return (
     <View style={styles.composition}>
-      <View style={styles.strip} accessible accessibilityLabel={t(`${data.units.length} rijtuigen`, `${data.units.length} carriages`)}>
-        {data.units.map((unit, index) => (
-          <View key={index} style={[styles.coach, index === 0 && styles.coachFront, unit.first && styles.coachFirst]}>
-            {unit.first ? <Text style={styles.coachClass}>1</Text> : null}
-          </View>
-        ))}
-      </View>
+      <Consist units={data.units} />
       <View style={styles.chips}>
-        <Text style={styles.chip}>{data.units.length === 1 ? t('1 rijtuig', '1 carriage') : t(`${data.units.length} rijtuigen`, `${data.units.length} carriages`)}</Text>
+        <Text style={styles.chip}>{coaches === 1 ? t('1 rijtuig', '1 carriage') : t(`${coaches} rijtuigen`, `${coaches} carriages`)}</Text>
         {data.materials.length > 0 ? <Text style={styles.chip}>{t(`Materieel ${data.materials.join(', ')}`, `Rolling stock ${data.materials.join(', ')}`)}</Text> : null}
         {data.seats > 0 ? <Text style={styles.chip}>{t(`${data.seats} zitplaatsen`, `${data.seats} seats`)}</Text> : null}
       </View>
@@ -260,8 +257,55 @@ function Composition({ leg }: { leg: TrainLeg }) {
           ))}
         </View>
       ) : null}
-      {data.units.some((unit) => unit.first) ? <Text style={styles.small}>{t('Met 1: eerste klas.', 'Marked 1: first class.')}</Text> : null}
+      {data.units.some((unit) => unit.first) ? (
+        <Text style={styles.small}>{t('De gele lijn boven de ramen is eerste klas, zoals op de trein zelf.', 'The yellow line above the windows is first class, as on the train itself.')}</Text>
+      ) : null}
     </View>
+  );
+}
+
+/** Een pixel van de tekening, in punten: een rijtuig van 26 meter is zo 156 breed. */
+const PX = 3;
+
+/**
+ * De trein zoals hij aan het perron staat (december 2026), in pixels zoals de stad:
+ * elk rijtuig in de vorm van zijn reeks, met de gele lijn van eerste klas, en eronder
+ * het nummer, de klasse en of er een toilet of fietsruimte is. Veeg opzij voor de rest.
+ */
+function Consist({ units }: { units: TrainUnit[] }) {
+  // Enkel de rijtuigen tellen: een locomotief krijgt geen nummer.
+  const labelled = units.map((unit, index) => ({ unit, number: units.slice(0, index + 1).filter((other) => !other.loco).length }));
+  return (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.consist}>
+      {labelled.map(({ unit, number: n }, index) => {
+        const sprite = unitSprite(unit);
+        const width = sprite.rows[0].length * PX;
+        const what = unit.loco
+          ? t(`Locomotief ${unit.type}`, `Locomotive ${unit.type}`)
+          : unit.first
+            ? t(`Rijtuig ${n}, eerste klas`, `Carriage ${n}, first class`)
+            : t(`Rijtuig ${n}, tweede klas`, `Carriage ${n}, second class`);
+        const extras = [unit.toilet ? t('toilet', 'toilet') : null, unit.bikes ? t('fietsen', 'bikes') : null].filter(Boolean);
+        return (
+          <View
+            key={index}
+            style={[styles.unit, { width }]}
+            accessible
+            accessibilityLabel={[what, ...extras].join(', ')}
+          >
+            <View style={styles.unitIcons}>
+              {unit.toilet ? <Toilet color={COLORS.muted} size={13} /> : null}
+              {unit.bikes ? <Bike color={COLORS.muted} size={13} /> : null}
+            </View>
+            <PixelSprite sprite={sprite} size={width} />
+            <View style={styles.track} />
+            <Text style={[styles.unitLabel, unit.first && styles.unitFirst]} numberOfLines={1}>
+              {unit.loco ? unit.type : unit.first ? t(`${n} · 1e klas`, `${n} · 1st class`) : t(`${n} · 2e klas`, `${n} · 2nd class`)}
+            </Text>
+          </View>
+        );
+      })}
+    </ScrollView>
   );
 }
 
@@ -304,11 +348,12 @@ const styles = StyleSheet.create({
   transfer: { flex: 1, justifyContent: 'center', gap: 2, paddingVertical: SPACING.md },
   transferText: { ...TYPE.body, fontSize: 15, color: COLORS.ink },
   composition: { gap: SPACING.sm, paddingBottom: SPACING.xs },
-  strip: { flexDirection: 'row', gap: 3 },
-  coach: { flex: 1, maxWidth: 46, height: 18, borderRadius: 4, backgroundColor: COLORS.wash, alignItems: 'center', justifyContent: 'center' },
-  coachFront: { borderTopLeftRadius: 10 },
-  coachFirst: { backgroundColor: COLORS.yellow },
-  coachClass: { fontFamily: FONTS.bold, fontSize: 11, color: COLORS.onYellow },
+  consist: { gap: PX, paddingVertical: SPACING.xs },
+  unit: { alignItems: 'center', gap: 4 },
+  unitIcons: { flexDirection: 'row', gap: 4, height: 14 },
+  track: { alignSelf: 'stretch', height: 2, marginTop: -4, marginHorizontal: -PX, backgroundColor: COLORS.line2 },
+  unitLabel: { ...TYPE.small, fontFamily: FONTS.semibold, color: COLORS.body },
+  unitFirst: { color: COLORS.strong },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   chip: {
     ...TYPE.small,

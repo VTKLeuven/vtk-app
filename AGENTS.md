@@ -424,7 +424,10 @@ tekent hun beelden vooraf in `src/blokken/widget.ts`), met de iOS-extensies in `
   rechtstreeks van iRail (api.irail.be, open data van de NMBS), niet via vtk.be. Een tik
   op een trein opent de reisdetails (`TrainDetail.tsx`): per trein het nummer en de
   richting, de tussenstops, de overstaptijd en de samenstelling (`/composition` van iRail,
-  pas opgehaald bij het openklappen).
+  pas opgehaald bij het openklappen). De samenstelling is een pixeltekening zoals de stad
+  (`src/pixel/trains.ts`): elk rijtuig in de vorm van zijn reeks (dubbeldekker M6 en M7,
+  treinstellen AM en AR met een kop aan elk uiteinde, locomotieven HLE), eerste klas als
+  gele lijn, in het huidige kleed van de NMBS. Een onbekende reeks wordt een gewoon rijtuig.
 - `src/library.ts`, `src/components/LibraryCard.tsx`, `src/screens/bib.tsx` -
   de bibliotheken van KU Leuven (eind november 2026). Onder "Voor jou" op Home
   staat je favoriete bib (standaard de CBA) met hoe vol ze nu zit; een tik opent

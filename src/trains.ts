@@ -439,10 +439,27 @@ export async function fetchTrains(from: Station, to: Station, count = 4, when?: 
   return when?.by === 'arrival' ? list.slice(-count) : list.slice(0, count);
 }
 
+/** Eén rijtuig of locomotief, zoals de pixeltekening het nodig heeft (`src/pixel/trains.ts`). */
+export type TrainUnit = {
+  /** De reeks: `AM08P`, `M7`, `HLE18`. */
+  type: string;
+  /** Het soort rijtuig binnen de reeks: `a`, `BUH`, `BXCT`. */
+  sub: string;
+  length: number;
+  first: boolean;
+  bikes: boolean;
+  toilet: boolean;
+  accessible: boolean;
+  /** Een locomotief: geen zitplaatsen, geen nummer. */
+  loco: boolean;
+  cab: 'left' | 'right' | 'both' | null;
+  panto: boolean;
+};
+
 /** Wat iRail weet over de rijtuigen van een trein, samengevat voor één blik. */
 export type TrainComposition = {
-  /** Per rijtuig: of er eerste klas in zit, voor het strookje. */
-  units: { first: boolean; bikes: boolean; toilet: boolean }[];
+  /** De rijtuigen en locomotieven in volgorde. */
+  units: TrainUnit[];
   /** Het materieel, zoals `AM80M` of `M6`. */
   materials: string[];
   seats: number;
@@ -454,7 +471,7 @@ export type TrainComposition = {
 };
 
 type IRailUnit = {
-  materialType?: { parent_type?: string };
+  materialType?: { parent_type?: string; sub_type?: string; orientation?: string };
   hasToilets?: string;
   hasPrmToilets?: string;
   hasBikeSection?: string;
@@ -464,7 +481,63 @@ type IRailUnit = {
   hasPrmSection?: string;
   seatsFirstClass?: string;
   seatsSecondClass?: string;
+  lengthInMeter?: string;
+  tractionType?: string;
 };
+
+/** Een treinstel (AM, AR, MS): de rijtuigen horen bij elkaar van `a` tot het volgende `a`. */
+const isSet = (type: string) => /^(AM|AR|MS)/i.test(type);
+
+/** Waar de stuurposten zitten en welk rijtuig een stroomafnemer draagt. */
+function unitsOf(raw: IRailUnit[]): TrainUnit[] {
+  const yes = (value?: string) => value === '1';
+  const typeOf = (unit?: IRailUnit) => unit?.materialType?.parent_type ?? '';
+  const subOf = (unit?: IRailUnit) => (unit?.materialType?.sub_type ?? '').trim();
+  // De treinstellen eerst afbakenen: van een `a` (of een andere reeks) tot vlak voor de volgende.
+  const setStart: number[] = [];
+  raw.forEach((unit, index) => {
+    const type = typeOf(unit);
+    const startsNew = index === 0 || typeOf(raw[index - 1]) !== type || subOf(unit).toLowerCase() === 'a';
+    setStart.push(startsNew ? index : setStart[index - 1]);
+  });
+  return raw.map((unit, index) => {
+    const type = typeOf(unit);
+    const sub = subOf(unit);
+    const loco = /^HL[ED]/i.test(type) || unit.tractionType === 'HLE' || unit.tractionType === 'HLD';
+    const seats1 = Number(unit.seatsFirstClass ?? 0);
+    let cab: TrainUnit['cab'] = null;
+    let panto = false;
+    if (loco) {
+      cab = 'both';
+      panto = !/^HLD/i.test(type);
+    } else if (isSet(type)) {
+      const start = setStart[index];
+      let end = index;
+      while (end + 1 < raw.length && setStart[end + 1] === start) end += 1;
+      const first = index === start;
+      const last = index === end;
+      cab = first && last ? 'both' : first ? 'left' : last ? 'right' : null;
+      // Een stroomafnemer op het middelste rijtuig, of op het tweede van een stel van twee.
+      panto = index === start + Math.floor((end - start + 1) / 2);
+    } else if (/X/.test(sub)) {
+      // Een stuurstand (BX, BDX, BMX): de kop zit aan de kant van zijn oriëntatie.
+      cab = unit.materialType?.orientation === 'RIGHT' ? 'right' : 'left';
+      panto = /^M7/i.test(type) && /M/.test(sub);
+    }
+    return {
+      type,
+      sub,
+      length: Number(unit.lengthInMeter ?? 0) || 0,
+      first: seats1 > 0,
+      bikes: yes(unit.hasBikeSection),
+      toilet: yes(unit.hasToilets),
+      accessible: yes(unit.hasPrmSection),
+      loco,
+      cab,
+      panto,
+    };
+  });
+}
 
 /**
  * De samenstelling van een trein (`IC4136`), of `null` wanneer de NMBS ze niet kent: dat
@@ -481,18 +554,20 @@ export async function fetchComposition(vehicle: string, from: string): Promise<T
   const segments = body.composition?.segments?.segment ?? [];
   // Een trein die onderweg splitst, heeft meer stukken; neem dat van waar je instapt.
   const segment = segments.find((entry) => entry.origin?.name === from) ?? segments[0];
-  const units = (segment?.composition?.units?.unit ?? []).filter((unit) => Number(unit.seatsFirstClass ?? 0) + Number(unit.seatsSecondClass ?? 0) > 0);
-  if (units.length === 0) return null;
+  const raw = segment?.composition?.units?.unit ?? [];
+  const units = unitsOf(raw);
+  const coaches = raw.filter((unit) => Number(unit.seatsFirstClass ?? 0) + Number(unit.seatsSecondClass ?? 0) > 0);
+  if (coaches.length === 0) return null;
   const yes = (value?: string) => value === '1';
   return {
-    units: units.map((unit) => ({ first: Number(unit.seatsFirstClass ?? 0) > 0, bikes: yes(unit.hasBikeSection), toilet: yes(unit.hasToilets) })),
-    materials: [...new Set(units.map((unit) => unit.materialType?.parent_type).filter((type): type is string => Boolean(type)))],
-    seats: units.reduce((total, unit) => total + Number(unit.seatsFirstClass ?? 0) + Number(unit.seatsSecondClass ?? 0), 0),
-    toilets: units.some((unit) => yes(unit.hasToilets)),
-    bikes: units.some((unit) => yes(unit.hasBikeSection)),
-    airco: units.some((unit) => yes(unit.hasAirco)),
-    outlets: units.some((unit) => yes(unit.hasSecondClassOutlets) || yes(unit.hasFirstClassOutlets)),
-    accessible: units.some((unit) => yes(unit.hasPrmSection)),
+    units,
+    materials: [...new Set(units.map((unit) => unit.type).filter(Boolean))],
+    seats: coaches.reduce((total, unit) => total + Number(unit.seatsFirstClass ?? 0) + Number(unit.seatsSecondClass ?? 0), 0),
+    toilets: coaches.some((unit) => yes(unit.hasToilets)),
+    bikes: coaches.some((unit) => yes(unit.hasBikeSection)),
+    airco: coaches.some((unit) => yes(unit.hasAirco)),
+    outlets: coaches.some((unit) => yes(unit.hasSecondClassOutlets) || yes(unit.hasFirstClassOutlets)),
+    accessible: coaches.some((unit) => yes(unit.hasPrmSection)),
   };
 }
 
