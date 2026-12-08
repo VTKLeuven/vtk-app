@@ -73,46 +73,61 @@ def vaandel():  # groep-5: de vlag van VTK
   return v
 
 
-def feesthoed():  # activiteiten: een duidelijk feesthoedje met een witte rand, stippen op de voorkant en een grote pompon
-  v = V(14, 14, 24)
-  # Witte en zachtgele rand onderaan (stekt af tegen zowel goud als zilver/brons)
-  for z in (0, 1, 2):
-    r_rim = 5.9 if z < 2 else 5.4
-    for x in range(14):
-      for y in range(14):
-        d = math.hypot(x - 6.5, y - 6.5)
-        if 3.0 <= d <= r_rim:
-          v.p(x, y, z, 'po_wit' if z != 1 else 'po_rood')
-  # Koningsblauwe kegel (z=2..17)
-  for z in range(2, 18):
-    r = 4.9 * (1 - (z - 2) / 16.0) + 0.5
-    for x in range(14):
-      for y in range(14):
-        if (x - 6.5) ** 2 + (y - 6.5) ** 2 <= r * r:
-          v.p(x, y, z, 'po_feest' if (x + y + z) % 5 else 'po_feest2')
-  # Felle stippen langs de voorkant (hoeken rond +x,+y zodat ze in isometrie goed zichtbaar zijn)
-  for z, ang, c in (
-    (5, 0.15, 'po_geel'), (5, 0.85, 'po_wit'), (5, 1.55, 'po_vroze'),
-    (9, 0.45, 'po_rood'), (9, 1.25, 'po_geel'),
-    (13, 0.8, 'po_wit'),
-    (6, 2.4, 'po_geel'), (7, -0.7, 'po_rood'),
-  ):
-    r = 4.9 * (1 - (z - 2) / 16.0) + 0.5
-    px = int(round(6.5 + r * math.cos(ang)))
-    py = int(round(6.5 + r * math.sin(ang)))
-    for dx in (-1, 0, 1):
-      for dy in (-1, 0, 1):
-        for dz in (0, 1):
-          xx, yy, zz = px + dx, py + dy, z + dz
-          if 0 <= xx < 14 and 0 <= yy < 14 and 3 <= zz < 17 and v.a[xx, yy, zz, 3] > 0:
-            if abs(dx) + abs(dy) <= 1:
-              v.p(xx, yy, zz, c)
-  # Grote witte pompon op de top
-  for x in range(14):
-    for y in range(14):
-      for z in range(17, 23):
-        if (x - 6.5) ** 2 + (y - 6.5) ** 2 + (z - 19.5) ** 2 <= 6.2:
-          v.p(x, y, z, 'po_wit' if (x + y + z) % 3 else 'po_feest3')
+def panda():  # activiteiten: de knuffelpanda, zittend, met zwarte oren, ogen, armen en benen
+  N = 18
+  v = V(N, N, 26)
+  S2 = math.sqrt(2)
+
+  def bol(cx, cy, cz, rx, ry, rz, kleur):
+    for x in range(N):
+      for y in range(N):
+        for z in range(26):
+          if ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 + ((z - cz) / rz) ** 2 <= 1:
+            c = kleur(x, y, z) if callable(kleur) else kleur
+            if c:
+              v.p(x, y, z, c)
+
+  zacht = lambda a, b: lambda x, y, z: a if (x * 2 + y + z) % 5 else b
+  wit = zacht('po_bal', 'po_bal2')
+  zwart = zacht('po_hoed', 'po_hoed2')
+  # Buik en rug, wit, met zwarte schouders achteraan
+  bol(8, 8, 7, 5.6, 5.6, 6.6, lambda x, y, z: ('po_hoed' if (x + y) < 13 and z > 7 else wit(x, y, z)))
+  # Benen: zwart, naar voren gestoken
+  for ox, oy in ((13.2, 7.0), (7.0, 13.2)):
+    bol(ox, oy, 2.4, 2.6, 2.6, 2.4, zwart)
+  # Armen: zwart, langs de zij naar voren
+  for ox, oy in ((12.6, 3.4), (3.4, 12.6)):
+    bol(ox, oy, 8.5, 2.3, 2.3, 3.6, zwart)
+  # Kop
+  hx, hy, hz, R = 8.6, 8.6, 17.5, 5.4
+  ogen = [(-0.38, 0.04), (0.38, 0.04)]
+
+  def kop(x, y, z):
+    dx, dy, dz = x - hx, y - hy, z - hz
+    d = math.sqrt(dx * dx + dy * dy + dz * dz) or 1
+    # De kijker kijkt langs (1, 1, 1): dat is vooraan; rechts en omhoog zoals op het scherm.
+    voor = (dx + dy + dz) / math.sqrt(3) / d
+    u = (dx - dy) / S2 / d
+    w = (2 * dz - dx - dy) / math.sqrt(6) / d
+    if voor > 0.45:
+      if u * u * 0.6 + (w + 0.3) ** 2 < 0.014:
+        return 'po_hoed'  # neus
+      for eu, ew in ogen:
+        a, b = u - eu, w - ew
+        # schuine vlek, naar buiten en naar onder gekanteld zoals bij een panda
+        k = 1 if eu > 0 else -1
+        p1 = (a * 0.94 - b * 0.34 * k)
+        p2 = (a * 0.34 * k + b * 0.94)
+        if (p1 / 0.19) ** 2 + (p2 / 0.26) ** 2 <= 1:
+          return 'dark' if (p1 ** 2 + (p2 - 0.03) ** 2) < 0.004 else 'po_hoed'
+    return wit(x, y, z)
+
+  bol(hx, hy, hz, R, R, R * 0.92, kop)
+  # Oren: zwart, bovenaan links en rechts
+  for su in (-1, 1):
+    ox = hx + su * 3.6 / S2 - 0.6
+    oy = hy - su * 3.6 / S2 - 0.6
+    bol(ox, oy, hz + 4.2, 1.9, 1.9, 1.7, zwart)
   return v
 
 
@@ -147,55 +162,44 @@ def cava():  # bedrijvenrelaties: enkel een cavafles met goudfolie en etiket
   return v
 
 
-def fluovest():  # communicatie: oranje bies helemaal rondom, gele ster, groen linksboven, blauw rechtsboven, roze onderaan, oranje opzij
-  W, D, H = 18, 2, 22
-  v = V(W, D, H)
-  cx = 8.5
-  cz = 7.2
-
-  def inside(x, z):
-    if z <= 9:
-      return 1 <= x <= 16
-    if z <= 14:
-      # Armgaten aan de zijkant en de V-hals hoog genoeg zodat de bovenste sterpunt vrij blijft
-      arm = 1 + (z - 9) * 0.6
-      neck = (z - 11.8) * 0.85 if z >= 12 else 0
-      return (arm <= x <= 16 - arm) and abs(x - cx) >= neck
-    if z <= 18:
-      return (3 <= x <= 6) or (11 <= x <= 14)
-    return False
-
-  def ster(x, z, R=4.6, r=1.8):
-    a = math.atan2(z - cz, x - cx)
-    d = math.hypot(x - cx, z - cz)
-    k = (a - math.pi / 2) % (2 * math.pi / 5)
-    t = abs(k - math.pi / 5) / (math.pi / 5)
-    return d <= r + (R - r) * t
-
-  for x in range(W):
-    for z in range(H):
-      if not inside(x, z):
-        continue
-      border = not (inside(x - 1, z) and inside(x + 1, z) and inside(x, z - 1) and inside(x, z + 1))
-      if border:
-        c = 'po_fluo'
-      elif ster(x, z):
-        c = 'po_ster' if (x + z) % 5 else 'white'
-      elif z > cz + 0.1:
-        # Boven de zijarmen van de ster: links groen, rechts lichtblauw
-        c = 'po_vgroen' if x < cx else 'po_vblauw'
-      else:
-        # Onder de zijarmen van de ster: midden (tussen de twee benen van de ster) roze, opzij oranje!
-        dx = abs(x - cx)
-        leg_limit = 0.6 + (cz - z) * 0.52
-        c = 'po_vroze' if dx <= leg_limit else ('po_fluo' if (x + z) % 4 else 'po_fluo2')
-      for y in range(D):
-        v.p(x, y, z + 1, c)
-  # Het haakje bovenaan
-  for x in (5, 12):
-    v.p(x, 0, 19, 'steel')
-    v.p(x, 1, 19, 'steel')
-  v.box(5, 0, 20, 13, 2, 21, 'steel')
+def fluovest():  # communicatie: het fluovestje, gedragen over een donkere trui zoals op de foto's
+  # Oranje bies rondom, een grote bleke ster met de bovenste punt in de V-hals, groen
+  # linksboven, lichtblauw rechtsboven, roze tussen de onderste punten, oranje opzij.
+  vest = [  # van boven (z = 16) naar onder (z = 1), 16 breed
+    '..OOOO....OOOO..',
+    '..OggO....ObbO..',
+    '.OgggO....ObbbO.',
+    '.OgggO....ObbbO.',
+    'OggggOO..OObbbbO',
+    'OgggggO**ObbbbbO',
+    'Oggggg****bbbbbO',
+    'Ogggg******bbbbO',
+    'O**************O',
+    'Oo************oO',
+    'Ooo**********ooO',
+    'Oooo********oooO',
+    'Oooo***pp***oooO',
+    'Ooo***pppp***ooO',
+    'Oo***pppppp***oO',
+    'OOOOOOOOOOOOOOOO',
+  ]
+  kleur = {'O': 'po_fluo2', 'o': 'po_fluo', '*': 'po_ster', 'g': 'po_vgroen', 'b': 'po_vblauw', 'p': 'po_vroze'}
+  X0, W, F = 1, 16, 6
+  v = V(X0 + W + 1, F + 1, 19)
+  # De romp in een donkere trui, met afgeronde schouders en een halsje
+  for z in range(0, 17):
+    inset = 0 if z < 14 else (1 if z < 16 else 3)
+    v.box(X0 + inset, 2, z, X0 + W - inset, F, z + 1, 'po_hoed', 'po_hoed2')
+  v.box(X0 + 6, 3, 17, X0 + W - 6, 5, 18, 'po_hoed')
+  for r, row in enumerate(vest):
+    for u, ch in enumerate(row):
+      if ch in kleur:
+        c = 'white' if ch == '*' and (u + r) % 5 == 0 else kleur[ch]
+        v.p(X0 + u, F, 16 - r, c)
+  # De zijkant van het vest, oranje, tot onder het armsgat
+  for y in range(2, F + 1):
+    for z in range(1, 11):
+      v.p(X0 + W, y, z, 'po_fluo2' if z in (1, 10) or y == F else 'po_fluo')
   return v
 
 
@@ -251,7 +255,7 @@ def boeken():  # cursusdienst: een stapel cursussen
 
 
 def lamp():  # development: een gloeilamp die brandt
-  v = V(14, 14, 24)
+  v = V(14, 14, 22)
   for x in range(14):
     for y in range(14):
       for z in range(0, 22):
@@ -276,48 +280,49 @@ def lamp():  # development: een gloeilamp die brandt
           elif x + y > 16:
             c = 'po_lamp2'
         v.p(x, y, z, c)
-  for x, y, z in ((12, 7, 15), (11, 8, 11), (6, 12, 15)):
-    v.p(x, y, z, 'po_kwast')
-  for x, y, z in ((13, 13, 20), (13, 0, 22), (0, 13, 22), (13, 6, 23), (6, 13, 23)):
-    v.p(x, y, z, 'po_geel')
   return v
 
 
-def elixir():  # fakbar: het logo van 't ElixIr (zwarte sikkel links en over de top met wit 't, en ElixIr ernaast op een bord)
-  W, D, H = 26, 2, 16
-  v = V(W, D, H)
-  # Donker lijstje rond het witte uithangbord, op een smal voetstuk
-  v.box(8, 0, 0, 18, D, 1, 'po_hoed')
-  v.box(0, 0, 1, W, D, H, 'po_hoed', 'po_hoed2')
-  v.box(1, 0, 2, W - 1, D, H - 1, 'po_wit', 'po_wit2')
-  f = D - 1
-  # De sikkel: links rond, onderaan spits bij x=6 z=3, en de bovenste boog hoog genoeg boven ElixIr
-  for x in range(2, 25):
-    for z in range(3, 14):
-      out_e = ((x - 14.0) / 12.0) ** 2 + ((z - 7.8) / 5.7) ** 2 <= 1.0
-      in_e = ((x - 16.8) / 9.8) ** 2 + ((z - 6.7) / 4.7) ** 2 <= 1.0
-      if out_e and not in_e and (z >= 10 or x <= 7):
-        v.p(x, f, z, 'po_hoed')
-  # Wit 't binnenin het dikke linkerdeel van de sikkel
-  for x, z in ((3, 8), (3, 7), (4, 8), (4, 7), (4, 6), (4, 5), (4, 4), (5, 7), (5, 4)):
-    v.p(x, f, z, 'po_wit')
-  # 'ElixIr' in zwarte letters (z=3..7, x=8..24) onder de boog
-  glyphs = {
-    'E': ['###', '#..', '##.', '#..', '###'],
-    'l': ['#', '#', '#', '#', '#'],
-    'i': ['#', '.', '#', '#', '#'],
-    'x': ['...', '#.#', '.#.', '#.#', '#.#'],
-    'I': ['###', '.#.', '.#.', '.#.', '###'],
-    'r': ['...', '##.', '#..', '#..', '#..'],
-  }
-  x0 = 8
-  for ch in 'ElixIr':
-    rows = glyphs[ch]
-    for r, row in enumerate(rows):
-      for i, q in enumerate(row):
-        if q == '#':
-          v.p(x0 + i, f, 7 - r, 'po_hoed')
-    x0 += len(rows[0]) + 1
+def kelk():  # fakbar: een groot bierglas op een voet (kelk), met schuimkraag en rood etiket
+  N = 16
+  v = V(N, N, 30)
+  cx = cy = 7.5
+
+  def straal(z):
+    if z <= 1:
+      return 4.4 if z == 0 else 2.4  # de voet, plat
+    if z <= 9:
+      return 2.1 if z in (5, 6) else 1.5  # de steel met zijn knop
+    if z <= 13:
+      return (2.2, 3.5, 4.5, 5.2)[z - 10]  # de ronde onderkant van de kelk
+    if z <= 25:
+      return 5.5 + 0.45 * math.sin((z - 13) / 13 * math.pi)  # bol, en bovenaan weer iets smaller
+    return 5.4
+
+  for z in range(0, 28):
+    r = straal(z)
+    for x in range(N):
+      for y in range(N):
+        dx, dy = x - cx, y - cy
+        d = math.hypot(dx, dy)
+        if d > r:
+          continue
+        voor = (dx + dy) / math.sqrt(2) / max(d, 0.01)  # 1 vooraan, -1 achteraan
+        rechts = (dx - dy) / math.sqrt(2) / max(r, 0.01)  # -1 links, 1 rechts op het scherm
+        if z <= 9:
+          c = 'po_kraag2' if rechts > 0.45 else ('po_kraag' if rechts > -0.1 else 'po_glas')
+        elif z >= 25:
+          c = 'po_bal' if (x * 3 + y + z) % 5 else 'po_bal2'  # schuim
+        else:
+          c = 'po_kaas' if rechts < -0.4 else 'po_folie'
+          if rechts > 0.6:
+            c = 'po_folie2'
+          if z <= 12 and rechts > -0.4:
+            c = 'po_folie2' if z == 10 else 'po_folie'
+          # rood etiket met een gouden rand, vooraan
+          if 15 <= z <= 21 and voor > 0.55 and abs(rechts) < 0.55:
+            c = 'po_kwast' if z in (15, 21) else ('po_wit' if z == 18 and abs(rechts) < 0.4 else 'po_rood')
+        v.p(x, y, z, c)
   return v
 
 
@@ -349,9 +354,10 @@ def scherm():  # IT
 
 
 def bestelwagen():  # logistiek: de kar, de bestelwagen van VTK
-  v = V(24, 10, 16)
+  v = V(24, 10, 17)
   Y = 10
-  v.box(0, 0, 2, 19, Y, 15, 'po_wit', 'po_wit2')
+  v.box(0, 0, 2, 19, Y, 16, 'po_wit', 'po_wit2')
+  v.box(0, Y - 1, 5, 19, Y, 16, 'po_wit')  # de zijkant effen, zodat het schild erop leest
   v.box(19, 0, 2, 23, Y, 10, 'po_wit', 'po_wit2')
   for z in range(10, 14):
     v.box(19, 0, z, 22 - (z - 10), Y, z + 1, 'po_wit')
@@ -369,24 +375,25 @@ def bestelwagen():  # logistiek: de kar, de bestelwagen van VTK
       v.box(wx, y, 0, wx + 4, y + 1, 3, 'dark')
       v.p(wx + 1, y, 1, 'steel')
       v.p(wx + 2, y, 1, 'steel')
+  # Het schild van VTK op de zijkant, zoals op de echte kar: links passer en hamer onder
+  # een dwarslijn, rechts de leeuw, en het geheel in een schild dat onderaan smaller wordt.
   f = Y - 1
-  for z in range(8, 14):
-    v.p(5, f, z, 'po_vtk')
-    v.p(16, f, z, 'po_vtk')
-  for x in range(5, 17):
-    v.p(x, f, 14, 'po_vtk')
-  for i in range(6):
-    v.p(5 + i, f, 7 - i // 2, 'po_vtk')
-    v.p(16 - i, f, 7 - i // 2, 'po_vtk')
-  lion = ['.##..', '####.', '.###.', '.####', '.#..#']
-  for j, row in enumerate(lion):
+  schild = [
+    '###############',
+    '#......#......#',
+    '#...#..#.##...#',
+    '#..#.#.#####..#',
+    '#..###.#.###..#',
+    '#.#...##.####.#',
+    '#.#...##..###.#',
+    '.#.....#.#..#.#',
+    '..#....#.....#.',
+    '...####.#####..',
+  ]
+  for r, row in enumerate(schild):
     for i, ch in enumerate(row):
       if ch == '#':
-        v.p(10 + i, f, 12 - j, 'po_vtk')
-  for x, z in ((7, 13), (8, 12), (7, 11)):
-    v.p(x, f, z, 'po_vtk')
-  for x, z in ((19, 6), (20, 6), (21, 6), (20, 7), (19, 7), (21, 5)):
-    v.p(x, f, z, 'po_vtk')
+        v.p(2 + i, f, 14 - r, 'po_vtk')
   return v
 
 
@@ -467,34 +474,34 @@ def voetbal():  # sport: een voetbal met twaalf gelijke zwarte vlakken op de hoe
 
 
 def broodje():  # theokot: een belegd broodje
-  v = V(16, 8, 10)
+  v = V(16, 8, 9)
   v.box(1, 1, 0, 15, 7, 1, 'white2')
   for x in range(16):
     for y in range(8):
       for z in range(1, 9):
         if ((x - 7.5) / 7) ** 2 + ((y - 3.5) / 3) ** 2 <= 1:
-          if z <= 3:
-            v.p(x, y, z, 'po_brood')
-          elif z == 4:
+          if z <= 2:  # de onderkant, dunner dan de bovenkant
+            v.p(x, y, z, 'po_brood2' if z == 1 else 'po_brood')
+          elif z == 3:
             v.p(x, y, z, 'po_sla')
-          elif z == 5:
+          elif z == 4:
             v.p(x, y, z, 'po_kaas' if x % 3 else 'po_ham')
-          elif z == 6:
+          elif z == 5:
             v.p(x, y, z, 'po_ham')
-          elif ((x - 7.5) / 7) ** 2 + ((y - 3.5) / 3) ** 2 <= 1 - (z - 6) * 0.28:
+          elif ((x - 7.5) / 7) ** 2 + ((y - 3.5) / 3) ** 2 <= 1 - (z - 5) * 0.28:
             v.p(x, y, z, 'po_brood2' if (x + y) % 4 == 0 else 'po_brood')
   return v
 
 
 POSTEN = {
   'groep-5': vaandel,
-  'activiteiten': feesthoed,
+  'activiteiten': panda,
   'bedrijvenrelaties': cava,
   'communicatie': fluovest,
   'cultuur': blahaj,
   'cursusdienst': boeken,
   'development': lamp,
-  'fakbar': elixir,
+  'fakbar': kelk,
   'internationaal': wereldbol,
   'it': scherm,
   'logistiek': bestelwagen,
