@@ -17,7 +17,9 @@ import { t } from '../i18n';
 
 /** Zoveel dagen toont de strook, vandaag inbegrepen. */
 export const WEEK_DAYS = 7;
-const SIDE = SPACING.xl - 4;
+/** De marge links en rechts in de kop; wat in `quiet` staat, is zo veel smaller dan het scherm. */
+export const HERO_SIDE = SPACING.xl - 4;
+const SIDE = HERO_SIDE;
 const GAP = 10;
 /** Zoveel van de volgende kaart blijft zichtbaar, zodat je ziet dat er te vegen valt. */
 const PEEK = 38;
@@ -44,6 +46,7 @@ export function WeekHero({
   locale,
   greeting,
   actions,
+  quiet,
   onOpen,
 }: {
   /** De evenementen van deze week; per dag wordt hier gekozen. */
@@ -53,6 +56,11 @@ export function WeekHero({
   locale: AppLocale;
   greeting: string;
   actions?: React.ReactNode;
+  /**
+   * Wat er staat in plaats van de week wanneer er de komende zeven dagen niets
+   * van VTK is: in de blok de examenlijn (`ExamLine`). Zonder blijft de lege week.
+   */
+  quiet?: React.ReactNode;
   onOpen: (id: string) => void;
 }) {
   const insets = useSafeAreaInsets();
@@ -109,79 +117,85 @@ export function WeekHero({
         {actions}
       </View>
 
-      <Text accessibilityRole="header" style={styles.title}>
-        {t('Deze week bij VTK', 'This week at VTK')}
-      </Text>
-
-      <View style={styles.strip}>
-        {days.map((key) => {
-          const count = byDay.get(key)?.length ?? 0;
-          const active = key === day;
-          return (
-            <Pressable
-              key={key}
-              accessibilityRole="button"
-              accessibilityState={{ selected: active }}
-              accessibilityLabel={`${dayTitle(key, today, locale)}, ${countLabel(count)}`}
-              onPress={() => setSelected(key)}
-              style={({ pressed }) => [
-                styles.day,
-                count > 0 && styles.dayBusy,
-                active && styles.dayActive,
-                pressed && styles.pressed,
-              ]}
-            >
-              <Text style={[styles.dayName, count === 0 && styles.dayQuiet, active && styles.dayNameActive]}>
-                {weekdayShort(key, locale)}
-              </Text>
-              <Text style={[styles.dayNumber, count === 0 && styles.dayQuiet, active && styles.dayNumberActive]}>
-                {Number(key.slice(8))}
-              </Text>
-              <View style={styles.dots}>
-                {Array.from({ length: Math.min(count, 3) }, (_, i) => (
-                  <View key={i} style={[styles.dot, active && styles.dotActive]} />
-                ))}
-              </View>
-            </Pressable>
-          );
-        })}
-      </View>
-
-      {/* Geen enkel evenement in de komende zeven dagen: dan staat hier niets,
-          ook geen "niets gepland". */}
-      {day ? (
-        <View style={styles.dayHead}>
-          <Text style={styles.dayTitle}>{dayTitle(day, today, locale)}</Text>
-          <Text style={styles.dayCount}>{countLabel(items.length)}</Text>
-        </View>
-      ) : null}
-
-      {!day ? null : items.length === 0 ? (
-        <View style={styles.empty}>
-          <Text style={styles.emptyText}>{t('Niets gepland op deze dag.', 'Nothing planned on this day.')}</Text>
-        </View>
+      {firstBusy === null && quiet ? (
+        quiet
       ) : (
-        <ScrollView
-          // Een nieuwe dag begint weer bij de eerste kaart.
-          key={day}
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          snapToInterval={cardWidth + GAP}
-          decelerationRate="fast"
-          scrollEnabled={!single}
-          style={styles.pager}
-          contentContainerStyle={styles.pagerContent}
-        >
-          {items.map((item) => (
-            <EventCard
-              key={`${item.event.id}-${item.moment?.start ?? ''}`}
-              item={item}
-              width={cardWidth}
-              locale={locale}
-              onPress={() => onOpen(item.event.id)}
-            />
-          ))}
-        </ScrollView>
+        <>
+          <Text accessibilityRole="header" style={styles.title}>
+            {t('Deze week bij VTK', 'This week at VTK')}
+          </Text>
+
+          <View style={styles.strip}>
+            {days.map((key) => {
+              const count = byDay.get(key)?.length ?? 0;
+              const active = key === day;
+              return (
+                <Pressable
+                  key={key}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: active }}
+                  accessibilityLabel={`${dayTitle(key, today, locale)}, ${countLabel(count)}`}
+                  onPress={() => setSelected(key)}
+                  style={({ pressed }) => [
+                    styles.day,
+                    count > 0 && styles.dayBusy,
+                    active && styles.dayActive,
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <Text style={[styles.dayName, count === 0 && styles.dayQuiet, active && styles.dayNameActive]}>
+                    {weekdayShort(key, locale)}
+                  </Text>
+                  <Text style={[styles.dayNumber, count === 0 && styles.dayQuiet, active && styles.dayNumberActive]}>
+                    {Number(key.slice(8))}
+                  </Text>
+                  <View style={styles.dots}>
+                    {Array.from({ length: Math.min(count, 3) }, (_, i) => (
+                      <View key={i} style={[styles.dot, active && styles.dotActive]} />
+                    ))}
+                  </View>
+                </Pressable>
+              );
+            })}
+          </View>
+
+          {/* Geen enkel evenement in de komende zeven dagen: dan staat hier niets,
+              ook geen "niets gepland". */}
+          {day ? (
+            <View style={styles.dayHead}>
+              <Text style={styles.dayTitle}>{dayTitle(day, today, locale)}</Text>
+              <Text style={styles.dayCount}>{countLabel(items.length)}</Text>
+            </View>
+          ) : null}
+
+          {!day ? null : items.length === 0 ? (
+            <View style={styles.empty}>
+              <Text style={styles.emptyText}>{t('Niets gepland op deze dag.', 'Nothing planned on this day.')}</Text>
+            </View>
+          ) : (
+            <ScrollView
+              // Een nieuwe dag begint weer bij de eerste kaart.
+              key={day}
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              snapToInterval={cardWidth + GAP}
+              decelerationRate="fast"
+              scrollEnabled={!single}
+              style={styles.pager}
+              contentContainerStyle={styles.pagerContent}
+            >
+              {items.map((item) => (
+                <EventCard
+                  key={`${item.event.id}-${item.moment?.start ?? ''}`}
+                  item={item}
+                  width={cardWidth}
+                  locale={locale}
+                  onPress={() => onOpen(item.event.id)}
+                />
+              ))}
+            </ScrollView>
+          )}
+        </>
       )}
     </View>
   );
