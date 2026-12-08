@@ -264,6 +264,12 @@ export default function HomeScreen() {
             />
             {today.tasks
               .filter((task) => task.kind !== 'theokot-order' && task.kind !== 'theokot-pickup')
+              // Eén kaart per evenement, ook met meerdere tickets: een oudere site stuurde er een per ticket.
+              .filter(
+                (task, index, all) =>
+                  task.kind !== 'ticket' ||
+                  all.findIndex((other) => other.kind === 'ticket' && other.title === task.title && other.at === task.at) === index,
+              )
               .map((task, index) => (
                 <TaskCard key={`${task.kind}-${task.at ?? index}`} task={task} />
               ))}

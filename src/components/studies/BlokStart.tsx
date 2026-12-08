@@ -2,6 +2,7 @@ import { ChevronDown, ChevronRight, Lock } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -13,6 +14,7 @@ import {
 } from 'react-native';
 
 import { STUDY_BUILDINGS, STUDY_POMODOROS, type AppPlanning, type AppStudyMode, type AppStudyOverview, type AppStudyTask } from '../../api/contract';
+import { fetchStudyOverview, updateStudyShop } from '../../api/endpoints';
 import { buildingName, landmarkLine, minutesOf } from '../../blokken/buildings';
 import { CAN_LOCK, allowedCount, focusChoice, missingPermissions, setFocusChoice } from '../../focus';
 import { formatSpan } from '../../format';
@@ -22,7 +24,8 @@ import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../../theme/tokens';
 import { usePagerLock } from '../TabPager';
 import { Sheet, SHEET_SIDE } from '../planning/PlanningSheets';
 import { Button, CardList } from '../ui';
-import { BuildingImage, Choices, LandmarkImage, Segments } from './blokArt';
+import { BuildingImage, Choices, Coins, LandmarkImage, Segments } from './blokArt';
+import { shopErrorText } from './BlokDoelen';
 import { LANDMARK_TITLE, LandmarkPicker, canChooseLandmark, currentLandmark } from './BlokGroot';
 import { CANNOT_LOCK, LockLine, lockRequired } from './BlokSlot';
 import { SubjectPicker, SubjectsEditor } from './BlokVak';
@@ -112,8 +115,40 @@ export function BlokStart({
     onCloseSettings();
   };
 
+  // Een gebouw dat het bestuur vergrendelde (Admin › Website › App › Gebouwen), met zijn prijs.
+  const lockedBuildings = new Map((overview.lockedBuildings ?? []).map((entry) => [entry.key, entry.price]));
+  const price = mode === 'stopwatch' ? undefined : lockedBuildings.get(building);
+
+  /** Eerst ontgrendelen; daarna kies je opnieuw om te beginnen. */
+  const unlock = (cost: number) =>
+    Alert.alert(
+      t(`${buildingName(building)} is nog dicht`, `${buildingName(building)} is still locked`),
+      overview.coins !== undefined && overview.coins < cost
+        ? t(
+            `Ontgrendelen kost ${cost} bakstenen, en je hebt er ${overview.coins}. Kies intussen een ander gebouw.`,
+            `Unlocking costs ${cost} bricks, and you have ${overview.coins}. Choose another building in the meantime.`,
+          )
+        : t(`Ontgrendelen kost ${cost} bakstenen. Daarna bouw je het zo vaak je wil.`, `Unlocking costs ${cost} bricks. After that, build it as often as you like.`),
+      overview.coins !== undefined && overview.coins < cost
+        ? [{ text: t('Oké', 'OK') }]
+        : [
+            { text: t('Annuleren', 'Cancel'), style: 'cancel' },
+            {
+              text: t(`Ontgrendelen voor ${cost}`, `Unlock for ${cost}`),
+              onPress: () => {
+                updateStudyShop({ buy: `building:${building}` })
+                  .then(() => fetchStudyOverview())
+                  .then(onOverview)
+                  .catch((error: unknown) => Alert.alert(t('Dat lukte niet', 'That did not work'), shopErrorText(error)));
+              },
+            },
+          ],
+    );
+
   const begin = (locked: boolean) =>
-    onStart(
+    price !== undefined
+      ? unlock(price)
+      : onStart(
       {
         subject: subject.trim() || undefined,
         mode,
@@ -152,7 +187,7 @@ export function BlokStart({
           <BuildingImage building="bos" progress={0} width={image} />
         </View>
       ) : (
-        <BuildingPager value={building} image={image} onChange={pickBuilding} onOpen={() => setSheet('buildings')} />
+        <BuildingPager value={building} image={image} locked={lockedBuildings} onChange={pickBuilding} onOpen={() => setSheet('buildings')} />
       )}
 
       <View style={styles.time}>
@@ -336,6 +371,7 @@ export function BlokStart({
               ) : null}
               <BuildingGrid
                 value={building}
+                locked={lockedBuildings}
                 onPick={(key) => {
                   pickBuilding(key);
                   close();
@@ -356,11 +392,13 @@ export function BlokStart({
 function BuildingPager({
   value,
   image,
+  locked,
   onChange,
   onOpen,
 }: {
   value: string;
   image: number;
+  locked: ReadonlyMap<string, number>;
   onChange: (key: string) => void;
   onOpen: () => void;
 }) {
@@ -423,7 +461,9 @@ function BuildingPager({
             key={entry.key}
             accessibilityRole="button"
             accessibilityState={{ selected: active }}
-            accessibilityLabel={`${buildingName(entry.key)}, ${formatSpan(entry.minutes * 60)}`}
+            accessibilityLabel={`${buildingName(entry.key)}, ${formatSpan(entry.minutes * 60)}${
+              locked.has(entry.key) ? t(`, dicht, ${locked.get(entry.key)} bakstenen`, `, locked, ${locked.get(entry.key)} bricks`) : ''
+            }`}
             accessibilityHint={active ? t('Toont alle gebouwen', 'Shows all buildings') : undefined}
             onPress={() => {
               if (active) return onOpen();
@@ -432,7 +472,10 @@ function BuildingPager({
             }}
             style={[styles.page, !active && styles.neighbour]}
           >
-            <BuildingImage building={entry.key} width={image} />
+            <View style={locked.has(entry.key) && styles.closed}>
+              <BuildingImage building={entry.key} width={image} />
+            </View>
+            {locked.has(entry.key) ? <LockBadge price={locked.get(entry.key) ?? 0} /> : null}
           </Pressable>
         );
       })}
@@ -440,7 +483,17 @@ function BuildingPager({
   );
 }
 
-function BuildingGrid({ value, onPick }: { value: string; onPick: (key: string) => void }) {
+/** Op een gebouw dat nog dicht is: een slotje en wat ontgrendelen kost. */
+function LockBadge({ price }: { price: number }) {
+  return (
+    <View style={styles.lockBadge} pointerEvents="none">
+      <Lock color={COLORS.strong} size={14} />
+      <Coins amount={price} size={18} />
+    </View>
+  );
+}
+
+function BuildingGrid({ value, locked, onPick }: { value: string; locked: ReadonlyMap<string, number>; onPick: (key: string) => void }) {
   const { width } = useWindowDimensions();
   const tile = Math.floor((Math.min(width, 560) - SHEET_SIDE * 2 - SPACING.sm * 2) / 3);
   return (
@@ -453,11 +506,14 @@ function BuildingGrid({ value, onPick }: { value: string; onPick: (key: string) 
             key={key}
             accessibilityRole="radio"
             accessibilityState={{ checked: active }}
-            accessibilityLabel={`${buildingName(key)}, ${time}`}
+            accessibilityLabel={`${buildingName(key)}, ${time}${locked.has(key) ? t(`, dicht, ${locked.get(key)} bakstenen`, `, locked, ${locked.get(key)} bricks`) : ''}`}
             onPress={() => onPick(key)}
             style={({ pressed }) => [styles.tile, { width: tile }, active && styles.tileOn, pressed && styles.pressed]}
           >
-            <BuildingImage building={key} width={tile - 18} />
+            <View style={locked.has(key) && styles.closed}>
+              <BuildingImage building={key} width={tile - 18} />
+            </View>
+            {locked.has(key) ? <LockBadge price={locked.get(key) ?? 0} /> : null}
             <Text style={styles.tileName} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
               {buildingName(key)}
             </Text>
@@ -471,6 +527,19 @@ function BuildingGrid({ value, onPick }: { value: string; onPick: (key: string) 
 
 const styles = StyleSheet.create({
   root: { gap: SPACING.md + 2 },
+  closed: { opacity: 0.4 },
+  lockBadge: {
+    position: 'absolute',
+    top: SPACING.xs,
+    right: SPACING.xs,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: RADIUS.pill,
+    backgroundColor: COLORS.surface,
+  },
   // Tot tegen de rand van het scherm, zodat de buren eruit steken.
   pager: { marginHorizontal: -SPACING.lg, flexGrow: 0 },
   page: { width: STEP, alignItems: 'center', justifyContent: 'flex-end' },

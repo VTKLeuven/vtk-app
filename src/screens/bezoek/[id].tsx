@@ -6,13 +6,14 @@ import { Alert, Pressable, RefreshControl, StyleSheet, Text, TextInput, useWindo
 import { STUDY_NOTE_KINDS, STUDY_NOTE_MAX_TEXT, type AppStudyNoteKind } from '../../api/contract';
 import { fetchStudyMemberIsland, leaveStudyNote } from '../../api/endpoints';
 import { messageFor, useResource } from '../../api/useResource';
-import { buildingName } from '../../blokken/buildings';
+import { buildingName, landmarkLine, landmarkProgress } from '../../blokken/buildings';
 import { isNight } from '../../blokken/daylight';
 import { isChristmas, themeToday } from '../../blokken/kerst';
 import { HeadScroll } from '../../components/HeadScroll';
 import { YellowHead } from '../../components/YellowHead';
 import { FigureTile, NOTE_NAMES, NOTE_TILES, NoteRow, noteFigures } from '../../components/studies/BlokBezoek';
 import { Island } from '../../components/studies/BlokEiland';
+import { LandmarkImage, ProgressBar } from '../../components/studies/blokArt';
 import { Button, Card, CardList, ErrorState, Loading, SectionHeading, StaleNotice } from '../../components/ui';
 import { t } from '../../i18n';
 import { IS_DARK } from '../../theme/mode';
@@ -98,6 +99,23 @@ export default function BezoekScreen() {
           {island.builds.length === 0 ? (
             <Text style={styles.hint}>{t(`${island.name} bouwde nog niets.`, `${island.name} has not built anything yet.`)}</Text>
           ) : null}
+
+          {/* Het grote bouwwerk waar die persoon nu naartoe studeert, en hoever het staat. */}
+          {(() => {
+            const landmark = island.landmark ? island.landmarks.find((entry) => entry.key === island.landmark) : null;
+            if (!landmark) return null;
+            return (
+              <Card style={styles.landmark}>
+                <LandmarkImage landmark={landmark} look={{ theme: themeToday(island.theme), night: false }} width={84} crane />
+                <View style={styles.landmarkText}>
+                  <Text style={styles.hint}>{t(`${island.name} bouwt aan`, `${island.name} is building`)}</Text>
+                  <Text style={styles.title}>{buildingName(landmark.key)}</Text>
+                  <Text style={styles.body}>{landmarkLine(landmark)}</Text>
+                  <ProgressBar share={landmarkProgress(landmark)} />
+                </View>
+              </Card>
+            );
+          })()}
 
           <Card>
             <View style={styles.form}>
@@ -185,6 +203,8 @@ export default function BezoekScreen() {
 }
 
 const styles = StyleSheet.create({
+  landmark: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
+  landmarkText: { flex: 1, gap: 4 },
   root: { flex: 1, backgroundColor: COLORS.paper },
   content: { padding: SPACING.lg, gap: SPACING.lg },
   island: { alignItems: 'center', padding: SPACING.md, borderRadius: 26, backgroundColor: COLORS.paper2 },

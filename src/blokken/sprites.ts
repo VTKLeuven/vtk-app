@@ -36,7 +36,7 @@ type Data = {
     slee: Record<Heading, StreetRaw>[];
     /** De cadeautjes die hij laat vallen. */
     cadeaus: StreetRaw[];
-    /** De haan, de uil, en wat een groepsgenoot achterlaat (`scripts/blokken/bezoek.py`). */
+    /** De vogels (haan, uil, specht, zwaluw), en wat een groepsgenoot achterlaat (`scripts/blokken/bezoek.py`). */
     bezoek: Record<FigureKey, StreetRaw>;
   };
   /** Per gebouw en per beeld (de vier werven en dan af): waar een vogel op het dak staat. */
@@ -45,7 +45,7 @@ type Data = {
 const { stages, bigStages, palettes, crane, bigCrane, buildings, landmarks, street, roofs } = data as Data;
 
 /** Wat er op een eiland van een groep of van een vriend kan staan. */
-export type FigureKey = 'haan' | 'uil' | 'bloem' | 'briefje' | 'tekening';
+export type FigureKey = 'haan' | 'uil' | 'specht' | 'zwaluw' | 'bloem' | 'briefje' | 'tekening';
 
 /** Een beeld in blokjes: `w` bij `h`, onderaan staat altijd de voorste hoek van het perceel. */
 export type Sprite = { uri: string; w: number; h: number };

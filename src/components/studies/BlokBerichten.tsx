@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Check, MessageCircle, ThumbsUp } from 'lucide-react-native';
-import { Alert, Pressable, StyleSheet } from 'react-native';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { ApiError } from '../../api/client';
 import type { AppStudyGroup, AppStudyMemberState, AppStudyNudgeErrorCode } from '../../api/contract';
@@ -8,7 +8,10 @@ import { sendStudyNudge } from '../../api/endpoints';
 import { messageFor } from '../../api/useResource';
 import { t } from '../../i18n';
 import { getPref, setPref } from '../../storage';
-import { COLORS, RADIUS } from '../../theme/tokens';
+import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../../theme/tokens';
+import { Sheet } from '../planning/PlanningSheets';
+import { CardList } from '../ui';
+import { MemberAvatar } from './blokArt';
 
 /** De grenzen staan op de server (`lib/app-api/studyNudges.ts`); hier enkel de zinnen. */
 function nudgeErrorText(error: unknown): string {
@@ -118,7 +121,67 @@ export function NudgeButton({ member, nudges }: { member: AppStudyMemberState; n
   );
 }
 
+/**
+ * Iedereen in de groep met één knop: aanmoedigen wie bezig is, porren wie dat niet is
+ * (december 2026: terug als knop onder de ranglijst, want lang drukken in het raster vond
+ * niemand). Wie bezig is, staat bovenaan; wie pauzeert, laten we met rust.
+ */
+export function NudgeSheet({ group, onClose }: { group: AppStudyGroup; onClose: () => void }) {
+  const nudges = useNudges(group);
+  const others = group.members
+    .filter((member) => !member.isYou)
+    .sort((a, b) => Number(b.studying) - Number(a.studying) || a.name.localeCompare(b.name, 'nl'));
+  return (
+    <Sheet visible title={t('Porren en aanmoedigen', 'Nudge and cheer on')} onClose={onClose}>
+      <Text style={styles.hint}>
+        {t(
+          'Wie bezig is, moedig je aan. Wie dat niet is, krijgt de vraag of het geen tijd is om te studeren. Een keer per dag per persoon.',
+          'Cheer on whoever is studying. Everyone else gets asked whether it is time to study. Once a day per person.',
+        )}
+      </Text>
+      <CardList>
+        {others.map((member) => {
+          const done = nudges.sent.includes(member.userId);
+          const label = done ? t('Verstuurd', 'Sent') : member.studying ? t('Aanmoedigen', 'Cheer on') : t('Porren', 'Nudge');
+          return (
+            <View key={member.userId} style={styles.row}>
+              <MemberAvatar member={member} size={40} ring={false} />
+              <View style={styles.flex}>
+                <Text style={styles.name} numberOfLines={1}>
+                  {member.name}
+                </Text>
+                {member.studying || member.paused ? (
+                  <Text style={[styles.hint, member.studying && styles.live]}>{member.paused ? t('pauze', 'on a break') : t('nu bezig', 'studying now')}</Text>
+                ) : null}
+              </View>
+              {member.paused ? null : (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`${label}: ${member.name}`}
+                  accessibilityState={{ disabled: nudges.busy || done }}
+                  disabled={nudges.busy || done}
+                  onPress={() => nudges.press(member)}
+                  style={({ pressed }) => [styles.pill, (pressed || done) && styles.pressed]}
+                >
+                  <Text style={styles.pillText}>{label}</Text>
+                </Pressable>
+              )}
+            </View>
+          );
+        })}
+      </CardList>
+    </Sheet>
+  );
+}
+
 const styles = StyleSheet.create({
+  flex: { flex: 1, minWidth: 0 },
+  hint: { ...TYPE.small, color: COLORS.muted },
+  live: { color: COLORS.okInk },
+  row: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, minHeight: 60 },
+  name: { fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.ink },
+  pill: { minHeight: 38, justifyContent: 'center', paddingHorizontal: SPACING.md, borderRadius: RADIUS.pill, backgroundColor: COLORS.wash },
+  pillText: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.strong },
   button: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: RADIUS.pill, backgroundColor: COLORS.wash },
   pressed: { opacity: 0.5 },
   done: { opacity: 0.45 },

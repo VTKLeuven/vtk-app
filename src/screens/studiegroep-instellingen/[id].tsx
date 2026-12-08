@@ -8,6 +8,7 @@ import {
   RefreshControl,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from 'react-native';
 
@@ -33,19 +34,28 @@ import { t } from '../../i18n';
  * dit opent; daar haalt wie de groep maakte iemand eruit met lang drukken.
  */
 
-/** De doelen die je kan kiezen. Een vrij getal invullen levert niets extra op. */
-const GOALS: { label: string; minutes: number | null }[] = [
-  { label: t('Geen doel', 'No goal'), minutes: null },
-  { label: '20u', minutes: 20 * 60 },
-  { label: '40u', minutes: 40 * 60 },
-  { label: '60u', minutes: 60 * 60 },
-  { label: '100u', minutes: 100 * 60 },
-];
+/** Zoveel uur per lid per week geven de voorstellen; de groep kiest er een, of vult zelf een getal in. */
+const PER_MEMBER = [5, 10, 20];
+/** Dezelfde grens als op de site (`appStudyGroupUpdateSchema`). */
+const MAX_GOAL_HOURS = Math.floor(1_000_000 / 60);
+
+/**
+ * De voorstellen groeien mee met de groep (december 2026): 100 uur was voor de
+ * praesidiumgroep van 79 mensen geen doel. Afgerond op 10 uur, en minstens 10.
+ */
+function goalOptions(memberCount: number, current: number | null): { label: string; minutes: number | null }[] {
+  const hours = [...new Set(PER_MEMBER.map((each) => Math.max(10, Math.round((each * Math.max(1, memberCount)) / 10) * 10)))];
+  const options = [{ label: t('Geen doel', 'No goal'), minutes: null as number | null }, ...hours.map((hour) => ({ label: `${hour}u`, minutes: hour * 60 }))];
+  // Een doel dat iemand zelf invulde, blijft als pil staan.
+  if (current && !options.some((option) => option.minutes === current)) options.push({ label: formatSpan(current * 60), minutes: current });
+  return options;
+}
 
 export default function StudiegroepInstellingenScreen() {
   const router = useTabRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   const [busy, setBusy] = useState(false);
+  const [custom, setCustom] = useState<string | null>(null);
 
   const resource = useResource('studeren', () => fetchStudyOverview(), 'detail');
   const group = resource.data?.groups.find((item) => item.id === id) ?? null;
@@ -203,7 +213,7 @@ export default function StudiegroepInstellingenScreen() {
                   {t('Een doel voor de hele groep samen. Ook wie onderaan staat, telt mee.', 'A goal for the whole group together. Everyone counts, also at the bottom.')}
                 </Text>
                 <View style={styles.goals}>
-                  {GOALS.map((goal) => {
+                  {goalOptions(group.memberCount, group.weeklyGoalMinutes ?? null).map((goal) => {
                     const active = (group.weeklyGoalMinutes ?? null) === goal.minutes;
                     return (
                       <Pressable
@@ -221,7 +231,41 @@ export default function StudiegroepInstellingenScreen() {
                       </Pressable>
                     );
                   })}
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityState={{ expanded: custom !== null }}
+                    disabled={busy}
+                    onPress={() => setCustom((current) => (current === null ? '' : null))}
+                    style={[styles.goal, custom !== null && styles.goalOn]}
+                  >
+                    <Text style={[styles.goalText, custom !== null && styles.goalTextOn]}>{t('Zelf kiezen', 'Custom')}</Text>
+                  </Pressable>
                 </View>
+                {custom !== null ? (
+                  <View style={styles.customRow}>
+                    <TextInput
+                      value={custom}
+                      onChangeText={(value) => setCustom(value.replace(/[^0-9]/g, ''))}
+                      placeholder={t('Aantal uur', 'Number of hours')}
+                      placeholderTextColor={COLORS.muted}
+                      keyboardType="number-pad"
+                      maxLength={5}
+                      accessibilityLabel={t('Groepsdoel in uren per week', 'Group goal in hours a week')}
+                      style={styles.input}
+                    />
+                    <Text style={styles.unit}>{t('uur per week', 'hours a week')}</Text>
+                    <Button
+                      label={t('Bewaren', 'Save')}
+                      busy={busy}
+                      variant={Number(custom) > 0 ? 'primary' : 'ghost'}
+                      onPress={() => {
+                        const hours = Math.min(MAX_GOAL_HOURS, Number(custom));
+                        if (!hours) return;
+                        void setGoal(hours * 60).then(() => setCustom(null));
+                      }}
+                    />
+                  </View>
+                ) : null}
               </>
             ) : praesidium ? null : (
               <Text style={styles.hint}>
@@ -265,6 +309,19 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: COLORS.line2,
   },
+  customRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, marginTop: SPACING.md },
+  input: {
+    ...TYPE.body,
+    width: 96,
+    color: COLORS.ink,
+    backgroundColor: COLORS.paper2,
+    borderWidth: 1,
+    borderColor: COLORS.line,
+    borderRadius: RADIUS.sm,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: 11,
+  },
+  unit: { ...TYPE.body, flex: 1, color: COLORS.body },
   goalOn: { backgroundColor: COLORS.yellow, borderColor: COLORS.yellow },
   goalText: { ...TYPE.small, color: COLORS.body },
   goalTextOn: { color: COLORS.onYellow, fontFamily: TYPE.cardTitle.fontFamily },

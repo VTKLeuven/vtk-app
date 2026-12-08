@@ -15,6 +15,7 @@ import { useTabRouter } from '../navigation';
 import { PixelSprite, PixelTileView } from '../pixel/PixelSprite';
 import { BOARD, TROPHY } from '../pixel/sprites';
 import { useApp } from '../state/app';
+import { usePauseWhilePlaying } from '../blokken/gamePause';
 import { COLORS, FONTS, PIXEL, RADIUS, SPACING } from '../theme/tokens';
 
 /**
@@ -26,6 +27,8 @@ import { COLORS, FONTS, PIXEL, RADIUS, SPACING } from '../theme/tokens';
 export default function QuizScreen() {
   const router = useTabRouter();
   const { locale, viewer } = useApp();
+  // Ook de quiz is geen studeren: de teller van Blokken staat zolang op pauze.
+  usePauseWhilePlaying(Boolean(viewer));
   const resource = useResource('spel-quiz', () => fetchQuiz(locale), `${locale}:${viewer?.id ?? ''}`, Boolean(viewer));
   const [quiz, setQuiz] = useState<AppQuiz | null>(null);
   const [busy, setBusy] = useState(false);

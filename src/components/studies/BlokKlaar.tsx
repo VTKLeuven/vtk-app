@@ -3,14 +3,16 @@ import { Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { AppStudyStopResult, AppStudyTask } from '../../api/contract';
-import { ACHIEVEMENT_TEXT, buildingFact, buildingName, landmarkLine, landmarkProgress, minutesOf } from '../../blokken/buildings';
+import { AVATARS, EARNED_HOW } from '../../blokken/avatars';
+import { ACHIEVEMENT_IN_TIME, ACHIEVEMENT_TEXT, TIER_NAMES, buildingFact, buildingName, landmarkLine, landmarkProgress, minutesOf } from '../../blokken/buildings';
 import { isNight } from '../../blokken/daylight';
 import { formatSpan } from '../../format';
 import { t } from '../../i18n';
 import { IS_DARK } from '../../theme/mode';
 import { COLORS, FONTS, SPACING, TYPE } from '../../theme/tokens';
 import { Button, Card } from '../ui';
-import { BuildingImage, Coins, LandmarkImage, ProgressBar } from './blokArt';
+import { AvatarImage, BuildingImage, Coins, LandmarkImage, ProgressBar } from './blokArt';
+import { Instorting } from './BlokInstorting';
 import { TaskList } from './BlokTaken';
 
 /**
@@ -55,7 +57,7 @@ export function BlokKlaar({
       >
         <View style={styles.head}>
           <Text accessibilityRole="header" style={styles.title}>
-            {build.completed ? t(`Klaar: ${name}`, `Finished: ${name}`) : t('De werf blijft staan', 'The site stays')}
+            {build.completed ? t(`Klaar: ${name}`, `Finished: ${name}`) : t('De werf stort in', 'The site collapses')}
           </Text>
           <Text style={styles.sub}>
             {build.completed
@@ -68,15 +70,30 @@ export function BlokKlaar({
         </View>
 
         <View style={styles.center}>
-          <BuildingImage
-            building={build.building}
-            progress={build.completed ? 1 : build.seconds / (minutesOf(build.building) * 60)}
-            look={{ theme, night: isNight() }}
-            width={270}
-            crane={!build.completed}
-            label={name}
-          />
+          {build.completed ? (
+            <BuildingImage building={build.building} progress={1} look={{ theme, night: isNight() }} width={270} label={name} />
+          ) : (
+            // Te vroeg gestopt: de werf schudt en de bovenste stukken vallen eraf (`BlokInstorting.tsx`).
+            <Instorting width={270} progress={build.seconds / (minutesOf(build.building) * 60)}>
+              <BuildingImage
+                building={build.building}
+                progress={build.seconds / (minutesOf(build.building) * 60)}
+                look={{ theme, night: isNight() }}
+                width={270}
+                crane
+                label={t(`De werf van ${name} stort in`, `The site of ${name} collapses`)}
+              />
+            </Instorting>
+          )}
         </View>
+        {build.completed ? null : (
+          <Text style={styles.note}>
+            {t(
+              'Je stopte voor het einde. Wat er stond, blijft in je stad, en je tijd telt. Werk een gebouw af voor het hele gebouw en de bakstenen voor het einde.',
+              'You stopped before the end. What was standing stays in your city, and your time counts. Finish a building for the whole building and the bricks for finishing.',
+            )}
+          </Text>
+        )}
 
         {fact ? <Text style={styles.fact}>{fact}</Text> : null}
 
@@ -129,8 +146,33 @@ export function BlokKlaar({
             <Card key={key} style={styles.achievement}>
               <BuildingImage building={ACHIEVEMENT_TEXT[key].building} width={64} />
               <View style={styles.flex}>
-                <Text style={styles.small}>{t('Prestatie gehaald', 'Achievement unlocked')}</Text>
+                <Text style={styles.small}>{t('Prestatie gehaald, brons', 'Achievement unlocked, bronze')}</Text>
                 <Text style={styles.cardTitle}>{ACHIEVEMENT_TEXT[key].name}</Text>
+              </View>
+            </Card>
+          ) : null,
+        )}
+        {(result.tiers ?? []).map(({ key, tier, target }) =>
+          ACHIEVEMENT_TEXT[key] ? (
+            <Card key={`${key}:${tier}`} style={styles.achievement}>
+              <BuildingImage building={ACHIEVEMENT_TEXT[key].building} width={64} />
+              <View style={styles.flex}>
+                <Text style={styles.small}>{t(`Prestatie gehaald, ${TIER_NAMES[tier].toLowerCase()}`, `Achievement unlocked, ${TIER_NAMES[tier].toLowerCase()}`)}</Text>
+                <Text style={styles.cardTitle}>
+                  {ACHIEVEMENT_TEXT[key].named(ACHIEVEMENT_IN_TIME.has(key) ? Math.round(target / 3600) : target, tier)}
+                </Text>
+              </View>
+            </Card>
+          ) : null,
+        )}
+        {(result.earned ?? []).map((key) =>
+          AVATARS[key] ? (
+            <Card key={`avatar:${key}`} style={styles.achievement}>
+              <AvatarImage avatar={key} size={64} />
+              <View style={styles.flex}>
+                <Text style={styles.small}>{t('Nieuwe avatar verdiend', 'New avatar earned')}</Text>
+                <Text style={styles.cardTitle}>{AVATARS[key].name}</Text>
+                <Text style={styles.small}>{EARNED_HOW[key] ?? ''}</Text>
               </View>
             </Card>
           ) : null,

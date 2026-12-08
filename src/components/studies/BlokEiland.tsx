@@ -14,7 +14,7 @@ import Animated, {
 import type { AppStudyFestivity, AppStudyLandmark, AppStudyVisitorKey } from '../../api/contract';
 import { guestSprites, placeVenue, runnerSprites, RUNNER_KINDS } from '../../blokken/feest';
 import { flightOf, isChristmas, skyFor, sleighPixel } from '../../blokken/kerst';
-import { islandLayout } from '../../blokken/layout';
+import { islandLayout, placedAt } from '../../blokken/layout';
 import {
   carSprite,
   figureSprite,
@@ -28,8 +28,11 @@ import {
   type Look,
   type StreetSprite,
 } from '../../blokken/sprites';
+import { AVATARS } from '../../blokken/avatars';
+import { buildingName } from '../../blokken/buildings';
 import { t } from '../../i18n';
 import { useTabRouter } from '../../navigation';
+import { PIXEL } from '../../theme/tokens';
 import type { Placed, Plot } from '../../blokken/layout';
 import { BlokFeest } from './BlokFeest';
 import { BUBBLE_ROOM, Kerstman, SleighShadow, type Sky } from './Kerstman';
@@ -76,7 +79,29 @@ type Move = {
   walks: boolean;
   /** Twee beelden per richting, om beurten: eerst de ene `HEADINGS`, dan de andere. Voor wie loopt. */
   steps?: boolean;
+  /** Een avatar als vlaggetje boven het hoofd, in de parade. */
+  badge?: number;
 };
+
+/** Zoveel avatars lopen er hoogstens mee in de parade; meer wordt een file. */
+const PARADE_AVATARS = 12;
+/** Zoveel blokjes buiten het perceel loopt de parade, op de stoep eromheen. */
+const PARADE_MARGIN = 4;
+
+/**
+ * Een rondje rond een groot bouwwerk. Achter het gebouw (langs de kanten met `x` of `y` op
+ * hun kleinst) loopt de stoet op een laag onder het gebouw, ervoor op een laag erboven.
+ */
+function paradeLane(building: Placed): Lane {
+  const m = PARADE_MARGIN;
+  const { x, y, w, d, order } = building;
+  const back = order - 1;
+  const front = order + 0.5;
+  return {
+    loop: true,
+    points: [x - m, y - m, back, x + w + m, y - m, front, x + w + m, y + d + m, front, x - m, y + d + m, back],
+  };
+}
 
 /**
  * Iets dat bij een gebouw staat (december 2026): de haan of de uil op het dak, of wat een
@@ -104,6 +129,8 @@ export function Island({
   onVisitor,
   figures = [],
   festivity = null,
+  onPlot,
+  parade = null,
 }: {
   plots: Plot[];
   landmarks?: AppStudyLandmark[];
@@ -117,6 +144,10 @@ export function Island({
   onVisitor?: (key: AppStudyVisitorKey) => void;
   figures?: IslandFigure[];
   festivity?: AppStudyFestivity | null;
+  /** Een tik op een gebouw, met de sleutel van zijn perceel (het id van de bouw, of het grote bouwwerk). */
+  onPlot?: (key: string) => void;
+  /** Een groot bouwwerk dat net af is: je avatars en bezoekers lopen er een dag rond (`AppStudyCity.parade`). */
+  parade?: { landmark: string; avatars: string[]; visitors: AppStudyVisitorKey[] } | null;
 }) {
   const router = useTabRouter();
   const clock = useSharedValue(0);
@@ -224,6 +255,31 @@ export function Island({
       });
     });
   }
+  // De parade: wie meeloopt, op gelijke afstand en even snel, zodat niemand elkaar inhaalt.
+  const plaza = alive && parade ? buildings.find((building) => building.key === parade.landmark) : undefined;
+  if (plaza && parade) {
+    const lane = paradeLane(plaza);
+    const marchers = [
+      ...parade.visitors.filter((visitor) => !visitors.includes(visitor)).map((visitor) => ({ visitor, avatar: null })),
+      ...parade.avatars
+        .filter((avatar) => AVATARS[avatar])
+        .slice(0, PARADE_AVATARS)
+        .map((avatar) => ({ visitor: null, avatar })),
+    ];
+    marchers.forEach(({ visitor, avatar }, index) => {
+      const pick = chance(index * 13 + 71);
+      moves.push({
+        key: `parade-${visitor ?? avatar}`,
+        lane,
+        sprites: visitor ? [visitorSprite(visitor, look)] : HEADINGS.map((heading) => walkerSprite(pick, heading, look)),
+        speed: 3.5,
+        start: index / marchers.length,
+        ground: PAVEMENT,
+        walks: visitor !== 'frietkot' && visitor !== 'merckx',
+        badge: avatar ? AVATARS[avatar].image : undefined,
+      });
+    });
+  }
   const stage: Stage = { clock, scale, left: plan.left, top: plan.top + headroom };
   const sky: Sky | null = flight
     ? { clock, scale, grow, left: plan.left, top: plan.top + headroom, width, height: (headroom + ground.h) * scale }
@@ -237,6 +293,7 @@ export function Island({
         accessibilityRole="image"
         accessibilityLabel={[
           label,
+          plaza ? t(`Er loopt een parade rond ${buildingName(plaza.key)}.`, `There is a parade around ${buildingName(plaza.key)}.`) : null,
           flight ? t('De kerstman vliegt erover.', 'Santa is flying over it.') : null,
           festivity && venue ? t(`Vandaag staat ${festivity.title} in de stad.`, `${festivity.title} is in town today.`) : null,
         ]
@@ -307,6 +364,16 @@ export function Island({
         ))}
         {flight && sky ? <Kerstman flight={flight} sky={sky} look={look} still={still} /> : null}
       </View>
+      {onPlot ? (
+        <Pressable
+          accessible={false}
+          style={StyleSheet.absoluteFill}
+          onPress={(event) => {
+            const hit = placedAt(buildings, event.nativeEvent.locationX / scale, event.nativeEvent.locationY / scale - headroom);
+            if (hit) onPlot(hit.key);
+          }}
+        />
+      ) : null}
       {/* Bovenop alles, want een gebouw ervoor zou de tik opvangen. Een tik op de zaal opent het evenement. */}
       {festivity && venue && alive ? (
         <Pressable
@@ -324,6 +391,7 @@ export function Island({
           ]}
         />
       ) : null}
+      {/* Bovenop alles, want een gebouw ervoor zou de tik opvangen. */}
       {onVisitor
         ? guests.map((move) => <Mover key={move.key} move={move} stage={stage} onPress={() => onVisitor(move.visitor)} />)
         : null}
@@ -451,7 +519,25 @@ function Mover({ move, stage, onPress }: { move: Move; stage: Stage; onPress?: (
           frame={Math.floor(index / directions)}
         />
       ))}
+      {move.badge !== undefined ? <Badge image={move.badge} sprite={sprites[0]} scale={scale * grow} /> : null}
     </Animated.View>
+  );
+}
+
+/** Een avatar op een stokje boven wie in de parade loopt. */
+function Badge({ image, sprite, scale }: { image: number; sprite: StreetSprite; scale: number }) {
+  const size = 9 * scale;
+  const head = ((sprite.x + sprite.y) / 4) * scale - sprite.h * scale;
+  const stick = 3 * scale;
+  return (
+    <>
+      <View style={[styles.still, styles.stick, { left: -scale / 4, top: head - stick, width: Math.max(1, scale / 2), height: stick }]} />
+      <Image
+        source={image}
+        contentFit="fill"
+        style={[styles.still, styles.badge, { left: -size / 2, top: head - stick - size, width: size, height: size, borderRadius: size * 0.22 }]}
+      />
+    </>
   );
 }
 
@@ -486,4 +572,7 @@ function Facing({
 const styles = StyleSheet.create({
   still: { position: 'absolute' },
   fill: { flex: 1 },
+  // Het stokje en de rand van het vlaggetje zijn hout, zoals een paaltje in `bezoek.py`.
+  stick: { backgroundColor: PIXEL.wood },
+  badge: { borderWidth: 1, borderColor: PIXEL.wood },
 });

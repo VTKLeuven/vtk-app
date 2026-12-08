@@ -19,6 +19,7 @@ import { clampScore, formatScore, gameInfo, type GameInfo } from '../../spel/gam
 import { newSeed } from '../../spel/random';
 import { useSpel } from '../../spel/useSpel';
 import { useApp } from '../../state/app';
+import { usePauseWhilePlaying } from '../../blokken/gamePause';
 import { COLORS, FONTS, RADIUS, SPACING } from '../../theme/tokens';
 
 type Phase =
@@ -50,6 +51,8 @@ export default function SpelScreen() {
 function Game({ info, duelId }: { info: GameInfo; duelId: string | null }) {
   const router = useTabRouter();
   const { viewer } = useApp();
+  // Spelen is geen studeren: de teller van Blokken staat zolang op pauze.
+  usePauseWhilePlaying(Boolean(viewer));
   const spel = useSpel();
   const board = useResource(`spel-bord:${info.key}`, () => fetchGameBoard(info.key), `${info.key}:${viewer?.id ?? ''}`, Boolean(viewer));
   const duel = duelId ? (spel.data?.duels.find((candidate) => candidate.id === duelId) ?? null) : null;

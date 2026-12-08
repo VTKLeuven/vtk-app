@@ -1,14 +1,14 @@
 import { useFestivity } from '../blokken/feest';
 import { useFocusEffect } from 'expo-router';
-import { ChevronRight } from 'lucide-react-native';
+import { ChevronRight, Maximize2, X } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
 import { Alert, Pressable, RefreshControl, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
-import { STUDY_VISITORS, type AppStudyCity, type AppStudyCityPeriod, type AppStudyNote, type AppStudyOverview, type AppStudyVisitorFind, type AppStudyVisitorKey } from '../api/contract';
+import { STUDY_VISITORS, type AppStudyBuild, type AppStudyCity, type AppStudyLandmark, type AppStudyCityPeriod, type AppStudyNote, type AppStudyOverview, type AppStudyVisitorFind, type AppStudyVisitorKey } from '../api/contract';
 import { fetchStudyCity, fetchStudyCollection, fetchStudyOverview, findStudyVisitor, removeStudyNote } from '../api/endpoints';
 import { ApiError } from '../api/client';
 import { messageFor, useResource } from '../api/useResource';
-import { buildingName } from '../blokken/buildings';
+import { buildingName, landmarkLine, landmarkProgress } from '../blokken/buildings';
 import { isNight } from '../blokken/daylight';
 import { isChristmas, themeToday } from '../blokken/kerst';
 import { HeadScroll } from '../components/HeadScroll';
@@ -18,10 +18,11 @@ import { BlokDoelen } from '../components/studies/BlokDoelen';
 import { NoteRow, noteFigures, sharedGroupId } from '../components/studies/BlokBezoek';
 import { Island, type IslandFigure } from '../components/studies/BlokEiland';
 import { LandmarkCard } from '../components/studies/BlokGroot';
+import { EilandViewer } from '../components/studies/EilandViewer';
 import { PERIODS, PeriodStepper, rangeText } from '../components/studies/BlokPeriode';
 import { ShowcaseTiles } from '../components/studies/BlokTegels';
 import { MyBirdsCard, myBirds } from '../components/studies/BlokVogels';
-import { buildProgress, BuildingImage, Coins, plotsOf, ProgressBar, Segments } from '../components/studies/blokArt';
+import { buildProgress, BuildingImage, Coins, LandmarkImage, plotsOf, ProgressBar, Segments } from '../components/studies/blokArt';
 import { Card, CardList, ErrorState, Loading, SectionHeading, StaleNotice } from '../components/ui';
 import { formatSpan } from '../format';
 import { IS_EN, t } from '../i18n';
@@ -60,6 +61,9 @@ export default function LeuvenScreen() {
   const [back, setBack] = useState(0);
   const [allBuilds, setAllBuilds] = useState(false);
   const [find, setFind] = useState<AppStudyVisitorFind | null>(null);
+  // Het eiland over het hele scherm, en het gebouw dat je daar aantikte.
+  const [zoomed, setZoomed] = useState(false);
+  const [picked, setPicked] = useState<string | null>(null);
   const collection = useResource('studeren-verzameling', fetchStudyCollection);
   const resource = useResource('studeren-stad', () => fetchStudyCity(period, back), `${period}:${back}`);
   const you = useResource<AppStudyOverview>('studeren', fetchStudyOverview, 'detail');
@@ -94,6 +98,28 @@ export default function LeuvenScreen() {
         );
       });
   };
+
+  /** Het eiland, op Mijn Leuven en over het hele scherm; daar tik je ook op een gebouw. */
+  const renderIsland = (islandWidth: number, onPlot?: (key: string) => void) =>
+    city ? (
+      <Island
+        plots={plotsOf(city.builds.slice(-MAX_PLOTS))}
+        landmarks={city.landmarks}
+        look={{ theme: themeToday(overview?.theme), night }}
+        size={period === 'dag' ? 4 : 6}
+        width={islandWidth}
+        alive
+        festivity={festivity}
+        parade={city.parade}
+        visitors={(city.visitors ?? []).map((visitor) => visitor.key).filter((key) => STUDY_VISITORS.includes(key))}
+        onVisitor={meet}
+        figures={islandFigures(city, back === 0 ? overview : null)}
+        onPlot={onPlot}
+        label={t(`Je eiland met ${city.builds.length} gebouwen`, `Your island with ${city.builds.length} buildings`)}
+      />
+    ) : null;
+  const pickedBuild = city?.builds.find((build) => build.id === picked) ?? null;
+  const pickedLandmark = city?.landmarks?.find((landmark) => landmark.key === picked) ?? null;
 
   return (
     <HeadScroll
@@ -138,21 +164,18 @@ export default function LeuvenScreen() {
             back={back}
             onBack={setBack}
           />
-          <View style={[styles.island, night && styles.islandNight, !night && !IS_DARK && isChristmas() && styles.islandChristmas]}>
-            <Island
-              plots={plotsOf(city.builds.slice(-MAX_PLOTS))}
-              landmarks={city.landmarks}
-              look={{ theme: themeToday(overview?.theme), night }}
-              size={period === 'dag' ? 4 : 6}
-              width={Math.min(width - SPACING.lg * 2 - SPACING.md * 2, 520)}
-              alive
-              festivity={festivity}
-              visitors={(city.visitors ?? []).map((visitor) => visitor.key).filter((key) => STUDY_VISITORS.includes(key))}
-              onVisitor={meet}
-              figures={islandFigures(city, back === 0 ? overview : null)}
-              label={t(`Je eiland met ${city.builds.length} gebouwen`, `Your island with ${city.builds.length} buildings`)}
-            />
-          </View>
+          {/* Een tik op het eiland opent het over het hele scherm, om in te zoomen en gebouwen aan te tikken. */}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityHint={t('Opent je eiland over het hele scherm', 'Opens your island full screen')}
+            onPress={() => setZoomed(true)}
+            style={[styles.island, night && styles.islandNight, !night && !IS_DARK && isChristmas() && styles.islandChristmas]}
+          >
+            {renderIsland(Math.min(width - SPACING.lg * 2 - SPACING.md * 2, 520))}
+            <View style={styles.zoomBadge} pointerEvents="none">
+              <Maximize2 color={COLORS.strong} size={16} />
+            </View>
+          </Pressable>
           {city.builds.length === 0 && !city.landmarks?.length ? (
             <Text style={styles.hint}>{t('Hier staat nog niets. Werk in Blokken een gebouw af.', 'Nothing here yet. Finish a building under Studying.')}</Text>
           ) : city.builds.length > MAX_PLOTS ? (
@@ -204,6 +227,27 @@ export default function LeuvenScreen() {
       ) : null}
 
       {find ? <VisitorSheet find={find} onClose={() => setFind(null)} /> : null}
+      {zoomed && city ? (
+        <EilandViewer
+          title={t('Mijn Leuven', 'My Leuven')}
+          night={night}
+          island={(islandWidth) => renderIsland(islandWidth, setPicked)}
+          footer={
+            pickedBuild || pickedLandmark ? (
+              <PlotCard
+                build={pickedBuild}
+                landmark={pickedLandmark}
+                theme={themeToday(overview?.theme)}
+                onClose={() => setPicked(null)}
+              />
+            ) : null
+          }
+          onClose={() => {
+            setZoomed(false);
+            setPicked(null);
+          }}
+        />
+      ) : null}
     </HeadScroll>
   );
 }
@@ -335,6 +379,56 @@ function Goal({ label, seconds, minutes }: { label: string; seconds: number; min
 }
 
 /** Je laatste gebouwen van deze periode, nieuwste eerst: vier, en op vraag de laatste twintig. */
+/**
+ * Wat je aantikte op je eiland (december 2026): wanneer je het bouwde, aan welk vak en
+ * hoelang die keer duurde. Zo is je stad ook je blokdagboek.
+ */
+function PlotCard({
+  build,
+  landmark,
+  theme,
+  onClose,
+}: {
+  build: AppStudyBuild | null;
+  landmark: AppStudyLandmark | null;
+  theme: string;
+  onClose: () => void;
+}) {
+  return (
+    <Card style={styles.plotCard}>
+      {build ? (
+        <BuildingImage building={build.building} progress={buildProgress(build)} look={{ theme, night: false }} width={64} />
+      ) : landmark ? (
+        <LandmarkImage landmark={landmark} look={{ theme, night: false }} width={64} />
+      ) : null}
+      <View style={styles.flex}>
+        {build ? (
+          <>
+            <Text style={styles.buildName}>
+              {buildingName(build.building)}
+              {build.completed ? '' : t(', werf', ', site')}
+            </Text>
+            <Text style={styles.hint}>{WHEN.format(new Date(build.startedAt))}</Text>
+            <Text style={styles.plotLine}>
+              {build.subject ? t(`${formatSpan(build.seconds)} aan ${build.subject}`, `${formatSpan(build.seconds)} on ${build.subject}`) : formatSpan(build.seconds)}
+            </Text>
+            {build.coins > 0 ? <Coins amount={build.coins} prefix="+" color={COLORS.body} size={22} /> : null}
+          </>
+        ) : landmark ? (
+          <>
+            <Text style={styles.buildName}>{buildingName(landmark.key)}</Text>
+            <Text style={styles.hint}>{landmark.completed ? t('Af', 'Finished') : landmarkLine(landmark)}</Text>
+            {landmark.completed ? null : <ProgressBar share={landmarkProgress(landmark)} />}
+          </>
+        ) : null}
+      </View>
+      <Pressable accessibilityRole="button" accessibilityLabel={t('Sluiten', 'Close')} onPress={onClose} hitSlop={10}>
+        <X color={COLORS.muted} size={20} />
+      </Pressable>
+    </Card>
+  );
+}
+
 function Builds({ city, theme, all, onToggle }: { city: AppStudyCity; theme: string; all: boolean; onToggle: () => void }) {
   const total = Math.min(city.builds.length, MAX_BUILDS);
   return (
@@ -428,6 +522,19 @@ const styles = StyleSheet.create({
   rowTitle: { flex: 1, fontFamily: FONTS.semibold, fontSize: 16, color: COLORS.ink },
   pressed: { opacity: 0.6 },
   island: { alignItems: 'center', padding: SPACING.md, borderRadius: 26, backgroundColor: COLORS.paper2 },
+  zoomBadge: {
+    position: 'absolute',
+    top: SPACING.sm,
+    right: SPACING.sm,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: COLORS.surface,
+  },
+  plotCard: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
+  plotLine: { ...TYPE.body, color: COLORS.ink },
   islandNight: { backgroundColor: COLORS.band },
   /** Op kerstdag een winterlucht, waar de sneeuw tegen te zien is. */
   islandChristmas: { backgroundColor: PIXEL.tiles.sky },

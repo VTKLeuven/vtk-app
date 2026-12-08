@@ -1,20 +1,21 @@
 import { useState } from 'react';
 import { RefreshControl, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
-import { STUDY_BUILDINGS, STUDY_VISITORS_PER_DAY, type AppStudyCollection } from '../api/contract';
+import { STUDY_BUILDINGS, STUDY_VISITORS_PER_DAY, type AppStudyCollection, type AppStudyTier } from '../api/contract';
 import { fetchStudyCollection } from '../api/endpoints';
 import { messageFor, useResource } from '../api/useResource';
-import { ACHIEVEMENT_TEXT, buildingFact, buildingName, landmarkLine, minutesOf } from '../blokken/buildings';
+import { AVATARS, EARNED_HOW } from '../blokken/avatars';
+import { ACHIEVEMENT_IN_TIME, ACHIEVEMENT_TEXT, TIER_NAMES, buildingFact, buildingName, landmarkLine, minutesOf } from '../blokken/buildings';
 import { VISITORS } from '../blokken/visitors';
 import { HeadScroll } from '../components/HeadScroll';
 import { CARD_SHADOW } from '../components/HomeSection';
 import { YellowHead } from '../components/YellowHead';
 import { VisitorImage } from '../components/studies/BlokBezoeker';
-import { BuildingImage, LandmarkImage, ProgressBar, Segments } from '../components/studies/blokArt';
+import { AvatarImage, BuildingImage, LandmarkImage, ProgressBar, Segments } from '../components/studies/blokArt';
 import { Card, ErrorState, Loading, SectionHeading, StaleNotice } from '../components/ui';
 import { formatShortDate, formatSpan } from '../format';
 import { LANG, t } from '../i18n';
-import { COLORS, FONTS, SPACING, TYPE } from '../theme/tokens';
+import { COLORS, FONTS, PIXEL, SPACING, TYPE } from '../theme/tokens';
 
 type Tab = 'gebouwen' | 'figuren' | 'prestaties';
 
@@ -141,44 +142,101 @@ function Characters({ data }: { data: AppStudyCollection }) {
           </View>
         ))}
       </View>
+      <Earned data={data} />
     </>
   );
 }
 
+const MEDAL: Record<AppStudyTier, string> = { brons: PIXEL.copper, zilver: PIXEL.steel, goud: PIXEL.gold };
+
+/**
+ * Je prestaties, elk in drie niveaus (december 2026): brons, zilver en goud. De kaart toont
+ * het volgende niveau dat je nog niet haalde, of goud als alles binnen is.
+ */
 function Achievements({ data }: { data: AppStudyCollection }) {
-  const done = data.achievements.filter((entry) => entry.achievedAt).length;
+  const known = data.achievements.filter((entry) => ACHIEVEMENT_TEXT[entry.key]);
+  const tiersOf = (entry: AppStudyCollection['achievements'][number]) =>
+    entry.tiers ?? [{ tier: 'brons' as const, progress: entry.progress, target: entry.target, achievedAt: entry.achievedAt }];
+  const total = known.reduce((sum, entry) => sum + tiersOf(entry).length, 0);
+  const done = known.reduce((sum, entry) => sum + tiersOf(entry).filter((tier) => tier.achievedAt).length, 0);
   return (
     <>
-      <Text style={styles.lead}>
-        {t(`${done} van de ${data.achievements.length} gehaald`, `${done} of ${data.achievements.length} unlocked`)}
-      </Text>
-      {data.achievements.map((entry) => {
+      <Text style={styles.lead}>{t(`${done} van de ${total} gehaald`, `${done} of ${total} unlocked`)}</Text>
+      {known.map((entry) => {
         const text = ACHIEVEMENT_TEXT[entry.key];
-        // Een prestatie die deze app nog niet kent.
-        if (!text) return null;
-        const amount = (value: number) => (entry.key === 'week25' ? formatSpan(value) : String(value));
+        const tiers = tiersOf(entry);
+        const next = tiers.find((tier) => !tier.achievedAt) ?? null;
+        const last = [...tiers].reverse().find((tier) => tier.achievedAt) ?? null;
+        const shown = next ?? tiers[tiers.length - 1];
+        const time = ACHIEVEMENT_IN_TIME.has(entry.key);
+        const amount = (value: number) => (time ? formatSpan(value) : String(value));
         return (
           <Card key={entry.key} style={styles.achievement}>
             <BuildingImage building={text.building} width={72} />
             <View style={styles.flex}>
-              <Text style={styles.name}>{text.name}</Text>
+              <Text style={styles.name}>{text.named(time ? Math.round(shown.target / 3600) : shown.target, shown.tier)}</Text>
+              <View style={styles.medals} accessible accessibilityLabel={tiers.map((tier) => `${TIER_NAMES[tier.tier]}${tier.achievedAt ? t(', gehaald', ', unlocked') : ''}`).join('. ')}>
+                {tiers.map((tier) => (
+                  <View key={tier.tier} style={[styles.medal, tier.achievedAt ? { backgroundColor: MEDAL[tier.tier] } : styles.medalOpen]}>
+                    <Text style={[styles.medalText, !tier.achievedAt && styles.medalTextOpen]}>{TIER_NAMES[tier.tier]}</Text>
+                  </View>
+                ))}
+              </View>
               <Text style={styles.small}>
-                {entry.achievedAt
-                  ? t(`Gehaald op ${formatShortDate(entry.achievedAt, LANG, true)}`, `Unlocked on ${formatShortDate(entry.achievedAt, LANG, true)}`)
+                {last
+                  ? t(
+                      `${TIER_NAMES[last.tier]} op ${formatShortDate(last.achievedAt as string, LANG, true)}`,
+                      `${TIER_NAMES[last.tier]} on ${formatShortDate(last.achievedAt as string, LANG, true)}`,
+                    )
                   : text.hint}
               </Text>
-              {entry.achievedAt ? null : (
+              {next ? (
                 <>
-                  <ProgressBar share={entry.progress / entry.target} />
+                  <ProgressBar share={Math.min(1, next.progress / next.target)} />
                   <Text style={styles.small}>
-                    {t(`${amount(entry.progress)} van ${amount(entry.target)}`, `${amount(entry.progress)} of ${amount(entry.target)}`)}
+                    {t(
+                      `${amount(Math.min(next.progress, next.target))} van ${amount(next.target)} voor ${TIER_NAMES[next.tier].toLowerCase()}`,
+                      `${amount(Math.min(next.progress, next.target))} of ${amount(next.target)} for ${TIER_NAMES[next.tier].toLowerCase()}`,
+                    )}
                   </Text>
                 </>
-              )}
+              ) : null}
             </View>
           </Card>
         );
       })}
+    </>
+  );
+}
+
+/** De avatars die je niet koopt maar verdient. Een verborgen staat er pas als je hem hebt. */
+function Earned({ data }: { data: AppStudyCollection }) {
+  const earned = (data.earned ?? []).filter((entry) => AVATARS[entry.key]);
+  if (earned.length === 0) return null;
+  return (
+    <>
+      <SectionHeading>{t('Verdiende avatars', 'Earned avatars')}</SectionHeading>
+      <Text style={styles.small}>
+        {t(
+          'Die koop je niet: je krijgt ze voor een groot bouwwerk, en een paar voor hoe je studeert. Je draagt ze via de winkel.',
+          'You can not buy these: you get them for a landmark, and a few for how you study. Wear them from the shop.',
+        )}
+      </Text>
+      <View style={styles.grid}>
+        {earned.map((entry) => (
+          <View key={entry.key} style={styles.tile}>
+            <View style={!entry.achievedAt && styles.missing}>
+              <AvatarImage avatar={entry.key} size={84} />
+            </View>
+            <Text style={styles.name}>{AVATARS[entry.key].name}</Text>
+            <Text style={styles.small}>
+              {entry.achievedAt
+                ? t(`Verdiend op ${formatShortDate(entry.achievedAt, LANG, true)}`, `Earned on ${formatShortDate(entry.achievedAt, LANG, true)}`)
+                : (EARNED_HOW[entry.key] ?? '')}
+            </Text>
+          </View>
+        ))}
+      </View>
     </>
   );
 }
@@ -204,5 +262,11 @@ const styles = StyleSheet.create({
   small: { ...TYPE.small, color: COLORS.muted },
   fact: { ...TYPE.small, color: COLORS.body, textAlign: 'center', marginTop: 2 },
   achievement: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
+  medals: { flexDirection: 'row', gap: 6 },
+  medal: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999 },
+  medalOpen: { borderWidth: 1, borderColor: COLORS.controlBorder },
+  // Op de kleur van een medaille altijd donker, ook in het donkere thema.
+  medalText: { ...TYPE.small, fontFamily: FONTS.semibold, color: PIXEL.navy },
+  medalTextOpen: { color: COLORS.muted },
   flex: { flex: 1, gap: 4 },
 });

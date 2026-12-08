@@ -47,7 +47,7 @@ const TOPICS: Record<AppNotificationTopic, { label: string; hint: string }> = {
   },
   'theokot.pickup': {
     label: t('Je broodje ligt klaar', 'Your sandwich is ready'),
-    hint: t('Op het moment dat de afhaal begint.', 'When pickup starts.'),
+    hint: t('Een kwartier nadat de afhaal begint.', 'A quarter of an hour after pickup starts.'),
   },
   'shift.reminder': {
     label: t('Je shift begint', 'Your shift starts'),

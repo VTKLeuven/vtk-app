@@ -11,12 +11,13 @@ import { formatSpan } from '../../format';
 import { t } from '../../i18n';
 import { getPref, setPref } from '../../storage';
 import { COLORS, FONTS, PIXEL, SPACING, TYPE } from '../../theme/tokens';
+import { MarqueeText } from '../MarqueeText';
 import { Sheet } from '../planning/PlanningSheets';
 import { Button, Card, CardList } from '../ui';
 import { MemberAvatar, ProgressBar, Segments } from './blokArt';
 import { NudgeButton, useNudges } from './BlokBerichten';
 import { PeriodStepper, rangeText } from './BlokPeriode';
-import { BirdImage, birdOf } from './BlokVogels';
+import { BirdImage, birdLabel, birdOf } from './BlokVogels';
 
 /** De bouwstenen van je blokgroep: de tegel op Blokken en het scherm van de groep. */
 
@@ -64,10 +65,10 @@ function Status({ member, timed = false }: { member: AppStudyMemberState; timed?
   return (
     <View style={styles.status}>
       {live && member.locked ? <LockKeyhole color={COLORS.okInk} size={12} accessibilityLabel={t('Apps op slot', 'Apps locked')} /> : null}
-      <Text style={[styles.sub, styles.statusText, live && styles.live]} numberOfLines={1}>
-        {line}
-        {timed && member.liveSeconds ? `, ${formatSpan(member.liveSeconds)}` : ''}
-      </Text>
+      {/* Te lang ("bouwt KBC, het paleis, aan Elektrotechniek") schuift de regel heen en weer. */}
+      <MarqueeText style={[styles.sub, live && styles.live]}>
+        {`${line}${timed && member.liveSeconds ? `, ${formatSpan(member.liveSeconds)}` : ''}`}
+      </MarqueeText>
     </View>
   );
 }
@@ -511,7 +512,7 @@ function MemberTile({
   seconds: number;
   /** De lopende periode: dan telt wat iemand nu doet. */
   now: boolean;
-  /** De haan of de uil van de groep (`BlokVogels.tsx`). */
+  /** De vogel van de groep die deze persoon draagt (`BlokVogels.tsx`). */
   bird?: FigureKey | null;
   onOpen?: (member: AppStudyMemberState) => void;
   onNudge?: () => void;
@@ -530,11 +531,11 @@ function MemberTile({
     ]);
   };
   const state = live ? t('nu bezig', 'studying now') : paused ? t('pauze', 'on a break') : null;
-  const birdLabel = bird === 'haan' ? t('vroege vogel', 'early bird') : bird === 'uil' ? t('nachtuil', 'night owl') : null;
+  const birdName = birdLabel(bird);
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={[`${place}. ${member.isYou ? t('Jij', 'You') : member.name}`, formatSpan(seconds), state, live && member.locked ? t('apps op slot', 'apps locked') : null, birdLabel]
+      accessibilityLabel={[`${place}. ${member.isYou ? t('Jij', 'You') : member.name}`, formatSpan(seconds), state, live && member.locked ? t('apps op slot', 'apps locked') : null, birdName]
         .filter(Boolean)
         .join(', ')}
       accessibilityHint={t('Toont de cijfers', 'Shows the statistics')}
@@ -621,8 +622,7 @@ const styles = StyleSheet.create({
   time: { fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.strong, fontVariant: ['tabular-nums'] },
   dim: { color: COLORS.muted },
   body: { ...TYPE.body, color: COLORS.body },
-  status: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  statusText: { flexShrink: 1 },
+  status: { flexDirection: 'row', alignItems: 'center', gap: 4, minWidth: 0 },
   live: { color: COLORS.okInk },
   present: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, minHeight: 48 },
   presentText: { flex: 1, fontFamily: FONTS.semibold, fontSize: 17, color: COLORS.strong },

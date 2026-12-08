@@ -1,22 +1,36 @@
 import { useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
-import { STUDY_AVATARS, STUDY_COIN_MINUTES, STUDY_THEMES, type AppStudyShop } from '../api/contract';
+import { STUDY_AVATARS, STUDY_COIN_MINUTES, STUDY_EARNED_AVATARS, STUDY_THEMES, type AppStudyShop } from '../api/contract';
 import { fetchStudyShop, updateStudyShop } from '../api/endpoints';
 import { messageFor, useResource } from '../api/useResource';
-import { AVATARS } from '../blokken/avatars';
-import { THEME_NAMES } from '../blokken/buildings';
+import { AVATARS, EARNED_HOW } from '../blokken/avatars';
+import { THEME_NAMES, buildingName, minutesOf } from '../blokken/buildings';
 import { HeadScroll } from '../components/HeadScroll';
 import { CARD_SHADOW } from '../components/HomeSection';
 import { YellowHead } from '../components/YellowHead';
-import { AvatarImage, Coins, Segments } from '../components/studies/blokArt';
+import { AvatarImage, BuildingImage, Coins, Segments } from '../components/studies/blokArt';
 import { Island } from '../components/studies/BlokEiland';
 import { shopErrorText } from '../components/studies/BlokDoelen';
 import { Button, Card, ErrorState, Loading } from '../components/ui';
+import { formatSpan } from '../format';
 import { t } from '../i18n';
 import { COLORS, FONTS, SPACING, TYPE } from '../theme/tokens';
 
-type Tab = 'burgie' | 'dieren' | 'themas';
+type Tab = 'burgie' | 'dieren' | 'verdiend' | 'themas';
+
+/**
+ * Alle avatars in de winkel: wat je koopt, en wat je verdient (december 2026). Een verdiende
+ * koop je niet; een verborgen staat er pas als je hem hebt.
+ */
+type ShopAvatar = { key: string; shelf: string; price: number; earned: boolean };
+const BOUGHT: ShopAvatar[] = STUDY_AVATARS.map((entry) => ({ ...entry, earned: false }));
+function shelfOf(shop: AppStudyShop): ShopAvatar[] {
+  const earned = STUDY_EARNED_AVATARS.filter(
+    (entry) => !('hidden' in entry) || shop.owned.includes(`avatar:${entry.key}`),
+  ).map((entry) => ({ key: entry.key, shelf: 'verdiend', price: 0, earned: true }));
+  return [...BOUGHT, ...earned];
+}
 
 /** Wat er in de winkel op een thema-kaart staat: een stukje eiland in dat thema. */
 const PREVIEW = ['park', 'kasteel', 'bos', 'alma3'].map((building) => ({ key: building, building, progress: 1 }));
@@ -59,8 +73,9 @@ export default function BlokWinkelScreen() {
     }
   };
 
+  const all = shelfOf(shop);
   const avatar = picked ?? shop.avatar ?? STUDY_AVATARS[0].key;
-  const item = STUDY_AVATARS.find((entry) => entry.key === avatar) ?? STUDY_AVATARS[0];
+  const item = all.find((entry) => entry.key === avatar) ?? all[0];
   const owned = shop.owned.includes(`avatar:${item.key}`);
   const wearing = shop.avatar === item.key;
   const tile = Math.floor((Math.min(width, 560) - SPACING.lg * 2 - 10 * 3) / 4);
@@ -80,14 +95,52 @@ export default function BlokWinkelScreen() {
         value={tab}
         options={[
           { value: 'burgie', label: 'Burgie' },
-          { value: 'dieren', label: t('Dieren en co', 'Animals & co') },
-          { value: 'themas', label: t("Thema's", 'Themes') },
+          { value: 'dieren', label: t('Dieren', 'Animals') },
+          { value: 'verdiend', label: t('Verdiend', 'Earned') },
+          { value: 'themas', label: t('Eiland', 'Island') },
         ]}
         onChange={setTab}
       />
 
       {tab === 'themas' ? (
-        STUDY_THEMES.map((theme) => {
+        <>
+        {(shop.buildings ?? []).length > 0 ? (
+          <>
+            <Text style={styles.section}>{t('Gebouwen', 'Buildings')}</Text>
+            <Text style={styles.hint}>
+              {t(
+                'Deze gebouwen ontgrendel je eerst; daarna bouw je ze zo vaak je wil.',
+                'Unlock these buildings first; after that, build them as often as you like.',
+              )}
+            </Text>
+            {(shop.buildings ?? []).map((building) => {
+              const has = shop.owned.includes(`building:${building.key}`);
+              return (
+                <Card key={building.key} style={styles.theme}>
+                  <BuildingImage building={building.key} width={96} />
+                  <View style={[styles.flex, styles.themeText]}>
+                    <Text style={styles.name}>{buildingName(building.key)}</Text>
+                    <Text style={styles.hint}>{formatSpan(minutesOf(building.key) * 60)}</Text>
+                    <Button
+                      label={
+                        has
+                          ? t('Ontgrendeld', 'Unlocked')
+                          : shop.coins < building.price
+                            ? t(`Nog ${building.price - shop.coins} bakstenen te gaan`, `${building.price - shop.coins} bricks to go`)
+                            : t(`Ontgrendelen voor ${building.price} bakstenen`, `Unlock for ${building.price} bricks`)
+                      }
+                      variant={has ? 'ghost' : 'primary'}
+                      disabled={busy || has || shop.coins < building.price}
+                      onPress={() => void run([{ buy: `building:${building.key}` }])}
+                    />
+                  </View>
+                </Card>
+              );
+            })}
+            <Text style={styles.section}>{t("Thema's", 'Themes')}</Text>
+          </>
+        ) : null}
+        {STUDY_THEMES.map((theme) => {
           const has = shop.owned.includes(`theme:${theme.key}`);
           const active = shop.theme === theme.key;
           return (
@@ -109,7 +162,8 @@ export default function BlokWinkelScreen() {
               </View>
             </Card>
           );
-        })
+        })}
+        </>
       ) : (
         <>
           <Card>
@@ -123,8 +177,12 @@ export default function BlokWinkelScreen() {
               </View>
             </View>
             <Button
-              label={buyLabel(shop.coins, item.price, owned, wearing, t('Aandoen', 'Use'), t('Mijn foto terugzetten', 'Use my photo again'))}
-              disabled={!owned && shop.coins < item.price}
+              label={
+                item.earned && !owned
+                  ? (EARNED_HOW[item.key] ?? t('Nog niet verdiend', 'Not earned yet'))
+                  : buyLabel(shop.coins, item.price, owned, wearing, t('Aandoen', 'Use'), t('Mijn foto terugzetten', 'Use my photo again'))
+              }
+              disabled={item.earned ? !owned : !owned && shop.coins < item.price}
               busy={busy}
               onPress={() =>
                 void run(
@@ -138,7 +196,7 @@ export default function BlokWinkelScreen() {
             />
           </Card>
           <View style={styles.grid}>
-            {STUDY_AVATARS.filter((entry) => entry.shelf === tab).map((entry) => {
+            {all.filter((entry) => entry.shelf === tab).map((entry) => {
               const has = shop.owned.includes(`avatar:${entry.key}`);
               return (
                 <Pressable
@@ -146,14 +204,18 @@ export default function BlokWinkelScreen() {
                   accessibilityRole="radio"
                   accessibilityState={{ checked: entry.key === item.key }}
                   accessibilityLabel={`${AVATARS[entry.key]?.name ?? entry.key}, ${
-                    has ? t('van jou', 'yours') : t(`${entry.price} bakstenen`, `${entry.price} bricks`)
+                    has ? t('van jou', 'yours') : entry.earned ? t('nog niet verdiend', 'not earned yet') : t(`${entry.price} bakstenen`, `${entry.price} bricks`)
                   }`}
                   onPress={() => setPicked(entry.key)}
                   style={[styles.tile, { width: tile }, entry.key === item.key && styles.tileOn]}
                 >
-                  <AvatarImage avatar={entry.key} size={Math.min(60, tile - 18)} />
+                  <View style={entry.earned && !has && styles.notYet}>
+                    <AvatarImage avatar={entry.key} size={Math.min(60, tile - 18)} />
+                  </View>
                   {has ? (
                     <Text style={styles.price}>{shop.avatar === entry.key ? t('Aan', 'In use') : t('Van jou', 'Yours')}</Text>
+                  ) : entry.earned ? (
+                    <Text style={styles.price}>{t('Verdienen', 'Earn it')}</Text>
                   ) : (
                     <Coins amount={entry.price} size={22} />
                   )}
@@ -197,5 +259,7 @@ const styles = StyleSheet.create({
   tileOn: { borderColor: COLORS.selected },
   price: { fontFamily: FONTS.semibold, fontSize: 13, color: COLORS.body },
   theme: { flexDirection: 'row', alignItems: 'center', gap: SPACING.lg },
+  notYet: { opacity: 0.3 },
+  section: { fontFamily: FONTS.bold, fontSize: 17, color: COLORS.strong },
   themeText: { gap: SPACING.sm },
 });

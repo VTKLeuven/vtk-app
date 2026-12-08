@@ -51,6 +51,27 @@ export const AVATARS: Record<string, { name: string; image: number }> = {
   werktuigkunde: { name: t('Werktuigkunde', 'Mechanical engineering'), image: require('../../assets/blokken/avatar-werktuigkunde.png') },
   dna: { name: 'DNA', image: require('../../assets/blokken/avatar-dna.png') },
   heftruck: { name: t('Heftruck', 'Forklift'), image: require('../../assets/blokken/avatar-heftruck.png') },
+  // Verdiend en niet te koop (december 2026), getekend door `scripts/blokken/verdiend.py`.
+  bibliothecaris: { name: t('Bibliothecaris', 'Librarian'), image: require('../../assets/blokken/avatar-bibliothecaris.png') },
+  chipingenieur: { name: t('Chipingenieur', 'Chip engineer'), image: require('../../assets/blokken/avatar-chipingenieur.png') },
+  arts: { name: t('Arts', 'Doctor'), image: require('../../assets/blokken/avatar-arts.png') },
+  cafebaas: { name: t('Cafébaas', 'Landlord'), image: require('../../assets/blokken/avatar-cafebaas.png') },
+  kasteelheer: { name: t('Kasteelheer', 'Lord of the castle'), image: require('../../assets/blokken/avatar-kasteelheer.png') },
+  burgemeester: { name: t('Burgemeester', 'Mayor'), image: require('../../assets/blokken/avatar-burgemeester.png') },
+  vleermuis: { name: t('Vleermuis', 'Bat'), image: require('../../assets/blokken/avatar-vleermuis.png') },
+  egel: { name: t('Egel', 'Hedgehog'), image: require('../../assets/blokken/avatar-egel.png') },
+};
+
+/** Hoe je een verdiende avatar krijgt; een verborgen staat pas in de app als je hem hebt. */
+export const EARNED_HOW: Record<string, string> = {
+  bibliothecaris: t('Werk de Universiteitsbibliotheek af', 'Finish the University Library'),
+  chipingenieur: t('Werk imec af', 'Finish imec'),
+  arts: t('Werk Gasthuisberg af', 'Finish Gasthuisberg'),
+  cafebaas: t('Werk de Oude Markt af', 'Finish the Oude Markt'),
+  kasteelheer: t('Werk het Kasteel van Arenberg af', 'Finish Arenberg Castle'),
+  burgemeester: t('Werk het Stadhuis af', 'Finish the Town Hall'),
+  vleermuis: t('Vijf keer begonnen na middernacht', 'Started after midnight five times'),
+  egel: t('Op een zondag begonnen voor half negen', 'Started on a Sunday before 8:30'),
 };
 
 export const COIN: number = require('../../assets/blokken/munt.png');

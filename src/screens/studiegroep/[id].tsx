@@ -1,7 +1,7 @@
 import { useFestivity } from '../../blokken/feest';
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 
-import { ChevronRight, Coffee, Settings2 } from 'lucide-react-native';
+import { ChevronRight, Coffee, MessageCircle, Settings2 } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, AppState, Pressable, RefreshControl, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
@@ -14,8 +14,8 @@ import { HeadScroll } from '../../components/HeadScroll';
 import { CARD_SHADOW } from '../../components/HomeSection';
 import { YellowHead, YellowHeadButton } from '../../components/YellowHead';
 import { Island, type IslandFigure } from '../../components/studies/BlokEiland';
-import { askForBreak } from '../../components/studies/BlokBerichten';
-import { BIRDS_HINT, BirdsCard } from '../../components/studies/BlokVogels';
+import { askForBreak, NudgeSheet } from '../../components/studies/BlokBerichten';
+import { BIRDS_HINT, BirdsCard, birdOf } from '../../components/studies/BlokVogels';
 import { GroupBoard, GroupSheet, rememberGroup, shareGroupCode } from '../../components/studies/BlokGroep';
 import { lockRequired } from '../../components/studies/BlokSlot';
 import { CardList, ErrorState, Loading, SectionHeading, StaleNotice } from '../../components/ui';
@@ -45,7 +45,7 @@ export default function StudiegroepScreen() {
   const { width } = useWindowDimensions();
   const [id, setId] = useState(params.id);
   const [asking, setAsking] = useState(false);
-  const [sheet, setSheet] = useState<'groups' | null>(null);
+  const [sheet, setSheet] = useState<'groups' | 'nudge' | null>(null);
 
   const resource = useResource('studeren', () => fetchStudyOverview(), 'detail');
   const { reload } = resource;
@@ -143,16 +143,22 @@ export default function StudiegroepScreen() {
           </View>
         ) : null}
 
-        {group.memberCount > 1 && overview.session && !overview.session.paused ? (
-          <Action
-            label={t('Vraag pauze', 'Suggest a break')}
-            icon={<Coffee color={COLORS.strong} size={19} />}
-            disabled={asking}
-            onPress={() => {
-              setAsking(true);
-              void askForBreak(group).finally(() => setAsking(false));
-            }}
-          />
+        {group.memberCount > 1 ? (
+          <View style={styles.buttons}>
+            {/* Pauze vragen aan zestig mensen die zich niet opgaven, kan niet in de praesidiumgroep (ook niet op de server). */}
+            {group.kind !== 'praesidium' && overview.session && !overview.session.paused ? (
+              <Action
+                label={t('Vraag pauze', 'Suggest a break')}
+                icon={<Coffee color={COLORS.strong} size={19} />}
+                disabled={asking}
+                onPress={() => {
+                  setAsking(true);
+                  void askForBreak(group).finally(() => setAsking(false));
+                }}
+              />
+            ) : null}
+            <Action label={t('Porren', 'Nudge')} icon={<MessageCircle color={COLORS.strong} size={19} />} onPress={() => setSheet('nudge')} />
+          </View>
         ) : null}
 
         <SectionHeading>{t('Wat jullie nu bouwen', 'What you are building now')}</SectionHeading>
@@ -215,20 +221,20 @@ export default function StudiegroepScreen() {
           onClose={() => setSheet(null)}
         />
       ) : null}
+      {sheet === 'nudge' ? <NudgeSheet group={group} onClose={() => setSheet(null)} /> : null}
     </>
   );
 }
 
-/** De haan en de uil op het dak van wie ze draagt, als die nu bouwt; anders staan ze enkel in de kaart. */
+/** De vogels op het dak van wie ze draagt, als die nu bouwt; één per dak, anders staan ze enkel in de kaart. */
 function islandBirds(group: AppStudyGroup): IslandFigure[] {
-  const birds = group.birds;
-  if (!birds) return [];
-  return [
-    ...(birds.early ? [{ key: 'haan', plot: birds.early.userId, figure: 'haan' as const, spot: 'roof' as const }] : []),
-    ...(birds.late && birds.late.userId !== birds.early?.userId
-      ? [{ key: 'uil', plot: birds.late.userId, figure: 'uil' as const, spot: 'roof' as const }]
-      : []),
-  ];
+  const seen = new Set<string>();
+  return group.members.flatMap((member) => {
+    const bird = birdOf(group, member.userId);
+    if (!bird || seen.has(member.userId)) return [];
+    seen.add(member.userId);
+    return [{ key: bird, plot: member.userId, figure: bird, spot: 'roof' as const }];
+  });
 }
 
 /** Iemand uit de groep halen: lang drukken op een naam in de ranglijst, enkel voor wie de groep maakte. */
@@ -301,6 +307,7 @@ const styles = StyleSheet.create({
     ...CARD_SHADOW,
   },
   actionText: { fontFamily: FONTS.semibold, fontSize: 16, color: COLORS.strong },
+  buttons: { flexDirection: 'row', gap: SPACING.sm },
   pressed: { opacity: 0.6 },
   hint: { ...TYPE.small, color: COLORS.muted, marginTop: SPACING.xs },
   birds: { gap: SPACING.xs },

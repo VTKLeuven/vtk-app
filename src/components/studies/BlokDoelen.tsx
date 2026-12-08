@@ -27,6 +27,8 @@ export function shopErrorText(error: unknown): string {
       return t('Je hebt die week al een vrije dag.', 'You already have a day off that week.');
     case 'DAY_NOT_ALLOWED':
       return t('Die dag kan niet meer, of is nog te ver weg.', 'That day is no longer possible, or still too far away.');
+    case 'LOCKED':
+      return t('Dat gebouw moet je eerst ontgrendelen in de winkel.', 'You have to unlock that building in the shop first.');
     case 'NOT_OWNED':
     case 'UNKNOWN_ITEM':
       return t('Dat kan je hier niet kiezen.', 'You cannot choose that here.');
