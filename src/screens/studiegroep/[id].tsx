@@ -16,6 +16,7 @@ import { YellowHead, YellowHeadButton } from '../../components/YellowHead';
 import { Island, type IslandFigure } from '../../components/studies/BlokEiland';
 import { askForBreak, NudgeSheet } from '../../components/studies/BlokBerichten';
 import { BIRDS_HINT, BirdsCard, birdOf } from '../../components/studies/BlokVogels';
+import { InfoButton } from '../../components/studies/InfoButton';
 import { GroupBoard, GroupSheet, rememberGroup, shareGroupCode } from '../../components/studies/BlokGroep';
 import { lockRequired } from '../../components/studies/BlokSlot';
 import { CardList, ErrorState, Loading, SectionHeading, StaleNotice } from '../../components/ui';
@@ -139,7 +140,9 @@ export default function StudiegroepScreen() {
         {group.birds && (group.birds.early || group.birds.late) ? (
           <View style={styles.birds}>
             <BirdsCard group={group} />
-            <Text style={styles.hint}>{BIRDS_HINT}</Text>
+            <View style={styles.birdsInfo}>
+              <InfoButton title={t('Vogels', 'Birds')} text={BIRDS_HINT} />
+            </View>
           </View>
         ) : null}
 
@@ -310,7 +313,8 @@ const styles = StyleSheet.create({
   buttons: { flexDirection: 'row', gap: SPACING.sm },
   pressed: { opacity: 0.6 },
   hint: { ...TYPE.small, color: COLORS.muted, marginTop: SPACING.xs },
-  birds: { gap: SPACING.xs },
+  birds: { gap: SPACING.xs, position: 'relative' },
+  birdsInfo: { position: 'absolute', top: 6, right: 6 },
   island: { alignItems: 'center', padding: SPACING.lg, borderRadius: 26, backgroundColor: COLORS.paper2 },
   islandNight: { backgroundColor: COLORS.band },
   /** Op kerstdag een winterlucht, waar de sneeuw tegen te zien is. */

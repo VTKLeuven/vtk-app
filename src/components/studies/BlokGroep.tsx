@@ -17,6 +17,7 @@ import { Button, Card, CardList } from '../ui';
 import { MemberAvatar, ProgressBar, Segments } from './blokArt';
 import { NudgeButton, useNudges } from './BlokBerichten';
 import { PeriodStepper, rangeText } from './BlokPeriode';
+import { InfoButton } from './InfoButton';
 import { PostEmblem, PostPodium, type PostStanding } from './BlokPodium';
 import { BirdImage, birdLabel, birdOf } from './BlokVogels';
 
@@ -405,9 +406,27 @@ export function GroupBoard({
       </View>
 
       <View>
-        {posts.length > 0 ? (
+        {posts.length > 0 || (ready && others) ? (
           <View style={styles.pickers}>
-            <Picker label={perPost ? t('Per post', 'Per post') : t('Per persoon', 'Per person')} onPress={() => setPicking(true)} />
+            {posts.length > 0 ? (
+              <Picker label={perPost ? t('Per post', 'Per post') : t('Per persoon', 'Per person')} onPress={() => setPicking(true)} />
+            ) : (
+              <View />
+            )}
+            {perPost ? (
+              <InfoButton
+                title={t('Per post', 'Per post')}
+                text={t('Gemiddeld per lid, zodat elke post evenveel kans heeft.', 'Average per member, so every post has the same chance.')}
+              />
+            ) : ready && others ? (
+              <InfoButton
+                title={t('Ranglijst', 'Leaderboard')}
+                text={t(
+                  'Groen randje: nu bezig. Slotje: andere apps op slot. Tik op iemand voor de cijfers; lang drukken om aan te moedigen wie bezig is, of te porren wie dat niet is. Een keer per dag per persoon.',
+                  'Green border: studying now. Lock: other apps locked. Tap someone for their statistics; long press to cheer on whoever is studying, or nudge everyone else. Once a day per person.',
+                )}
+              />
+            ) : null}
           </View>
         ) : null}
 
@@ -467,17 +486,6 @@ export function GroupBoard({
             <Text style={styles.body}>{resource.error ? messageFor(resource.error) : t('Ranglijst ophalen...', 'Loading leaderboard...')}</Text>
           </Card>
         )}
-        {ready && others && !perPost ? (
-          <Text style={styles.hint}>
-            {t(
-              'Groen randje: nu bezig. Slotje: andere apps op slot. Tik op iemand voor de cijfers; lang drukken om aan te moedigen wie bezig is, of te porren wie dat niet is. Een keer per dag per persoon.',
-              'Green border: studying now. Lock: other apps locked. Tap someone for their statistics; long press to cheer on whoever is studying, or nudge everyone else. Once a day per person.',
-            )}
-          </Text>
-        ) : null}
-        {perPost ? (
-          <Text style={styles.hint}>{t('Gemiddeld per lid, zodat elke post evenveel kans heeft.', 'Average per member, so every post has the same chance.')}</Text>
-        ) : null}
       </View>
 
       {pickedPost ? (
