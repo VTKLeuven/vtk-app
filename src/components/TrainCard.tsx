@@ -239,7 +239,7 @@ export function TrainCard() {
 export function TrainHeader() {
   return (
     <View style={[styles.grid, styles.gridHead]}>
-      <Text style={[styles.colHead, styles.colTime]}>{t('VERTREK', 'DEPARTS')}</Text>
+      <Text style={[styles.colHead, styles.colTime]}>{t('TIJD', 'TIME')}</Text>
       <Text style={[styles.colHead, styles.colTrain]}>{t('TREIN', 'TRAIN')}</Text>
       <Text style={styles.colHead}>{t('SPOOR', 'TRACK')}</Text>
     </View>
@@ -256,7 +256,7 @@ export function TrainRow({
 }: {
   train: Train;
   first: boolean;
-  /** `out` en `back` zeggen "thuis om" en "in Leuven om"; `plain` enkel "aankomst". */
+  /** `out` en `back` zeggen voor de schermlezer "thuis om" en "in Leuven om"; `plain` "aankomst om". */
   direction: 'out' | 'back' | 'plain';
   locale: 'nl' | 'en';
   onOpen: () => void;
@@ -278,7 +278,10 @@ export function TrainRow({
       ? t(`thuis om ${arrival}`, `home at ${arrival}`)
       : direction === 'back'
         ? t(`in Leuven om ${arrival}`, `in Leuven at ${arrival}`)
-        : t(`aankomst ${arrival}`, `arrives ${arrival}`);
+        : t(`aankomst om ${arrival}`, `arrives at ${arrival}`);
+  // Vertrek en aankomst staan samen links; hier de richting van de eerste trein.
+  const heading = train.legs[0]?.direction;
+  const towards = heading ? t(`richting ${heading}`, `towards ${heading}`) : null;
 
   return (
     <Pressable
@@ -298,16 +301,22 @@ export function TrainRow({
       style={({ pressed }) => [styles.grid, styles.row, train.canceled && styles.rowCanceled, pressed && styles.pressed]}
     >
       <View style={styles.colTime}>
-        <Text style={[styles.time, train.canceled && styles.struck]}>{at(train.departs)}</Text>
+        <Text style={[styles.time, train.canceled && styles.struck]} numberOfLines={1}>
+          {at(train.departs)}
+          <Text style={styles.arrow}>{' → '}</Text>
+          <Text style={styles.arrive}>{arrival}</Text>
+        </Text>
         {delayMin > 0 && !train.canceled ? <Text style={styles.delay}>{`+${delayMin} min`}</Text> : null}
       </View>
       <View style={styles.colTrain}>
         <Text style={styles.what} numberOfLines={1}>
           {what}
         </Text>
-        <Text style={[styles.where, first && styles.whereFirst, train.canceled && styles.canceled]} numberOfLines={1}>
-          {train.canceled ? t('afgeschaft', 'cancelled') : where}
-        </Text>
+        {train.canceled || towards ? (
+          <Text style={[styles.where, first && styles.whereFirst, train.canceled && styles.canceled]} numberOfLines={1}>
+            {train.canceled ? t('afgeschaft', 'cancelled') : towards}
+          </Text>
+        ) : null}
       </View>
       <View
         style={[
@@ -459,11 +468,13 @@ const styles = StyleSheet.create({
   grid: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, paddingHorizontal: 14 },
   gridHead: { paddingVertical: 6 },
   colHead: { fontFamily: FONTS.bold, fontSize: 11, letterSpacing: 1, color: COLORS.muted },
-  colTime: { width: 64 },
+  colTime: { width: 122 },
   colTrain: { flex: 1 },
   row: { paddingVertical: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: COLORS.line },
   rowCanceled: { opacity: 0.7 },
-  time: { fontFamily: FONTS.bold, fontSize: 20, letterSpacing: -0.5, color: COLORS.ink, fontVariant: ['tabular-nums'] },
+  time: { fontFamily: FONTS.bold, fontSize: 17, letterSpacing: -0.4, color: COLORS.ink, fontVariant: ['tabular-nums'] },
+  arrow: { fontFamily: FONTS.regular, color: COLORS.muted },
+  arrive: { fontFamily: FONTS.semibold, color: COLORS.body },
   struck: { textDecorationLine: 'line-through' },
   delay: { fontFamily: FONTS.bold, fontSize: 12, color: COLORS.dangerInk },
   what: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.ink },

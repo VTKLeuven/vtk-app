@@ -7,7 +7,7 @@ import { t } from '../i18n';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../theme/tokens';
 import { fetchComposition, type Train, type TrainComposition, type TrainLeg, type TrainStop, type TrainUnit } from '../trains';
 import { PixelSprite } from '../pixel/PixelSprite';
-import { unitSprite } from '../pixel/trains';
+import { seriesName, unitSprite } from '../pixel/trains';
 import { Sheet } from './planning/PlanningSheets';
 
 /**
@@ -244,7 +244,7 @@ function Composition({ leg }: { leg: TrainLeg }) {
       <Consist units={data.units} />
       <View style={styles.chips}>
         <Text style={styles.chip}>{coaches === 1 ? t('1 rijtuig', '1 carriage') : t(`${coaches} rijtuigen`, `${coaches} carriages`)}</Text>
-        {data.materials.length > 0 ? <Text style={styles.chip}>{t(`Materieel ${data.materials.join(', ')}`, `Rolling stock ${data.materials.join(', ')}`)}</Text> : null}
+        {data.materials.length > 0 ? <Text style={styles.chip}>{t(`Materieel ${[...new Set(data.materials.map(seriesName))].join(', ')}`, `Rolling stock ${[...new Set(data.materials.map(seriesName))].join(', ')}`)}</Text> : null}
         {data.seats > 0 ? <Text style={styles.chip}>{t(`${data.seats} zitplaatsen`, `${data.seats} seats`)}</Text> : null}
       </View>
       {facts.length > 0 ? (
@@ -281,7 +281,7 @@ function Consist({ units }: { units: TrainUnit[] }) {
         const sprite = unitSprite(unit);
         const width = sprite.rows[0].length * PX;
         const what = unit.loco
-          ? t(`Locomotief ${unit.type}`, `Locomotive ${unit.type}`)
+          ? t(`Locomotief ${seriesName(unit.type)}`, `Locomotive ${seriesName(unit.type)}`)
           : unit.first
             ? t(`Rijtuig ${n}, eerste klas`, `Carriage ${n}, first class`)
             : t(`Rijtuig ${n}, tweede klas`, `Carriage ${n}, second class`);
@@ -291,7 +291,7 @@ function Consist({ units }: { units: TrainUnit[] }) {
             key={index}
             style={[styles.unit, { width }]}
             accessible
-            accessibilityLabel={[what, ...extras].join(', ')}
+            accessibilityLabel={[what, unit.loco ? null : seriesName(unit.type), ...extras].filter(Boolean).join(', ')}
           >
             <View style={styles.unitIcons}>
               {unit.toilet ? <Toilet color={COLORS.muted} size={13} /> : null}
@@ -300,7 +300,10 @@ function Consist({ units }: { units: TrainUnit[] }) {
             <PixelSprite sprite={sprite} size={width} />
             <View style={styles.track} />
             <Text style={[styles.unitLabel, unit.first && styles.unitFirst]} numberOfLines={1}>
-              {unit.loco ? unit.type : unit.first ? t(`${n} · 1e klas`, `${n} · 1st class`) : t(`${n} · 2e klas`, `${n} · 2nd class`)}
+              {unit.loco ? t('Locomotief', 'Locomotive') : unit.first ? t(`${n} · 1e klas`, `${n} · 1st class`) : t(`${n} · 2e klas`, `${n} · 2nd class`)}
+            </Text>
+            <Text style={styles.unitSeries} numberOfLines={1}>
+              {seriesName(unit.type)}
             </Text>
           </View>
         );
@@ -354,6 +357,7 @@ const styles = StyleSheet.create({
   track: { alignSelf: 'stretch', height: 2, marginTop: -4, marginHorizontal: -PX, backgroundColor: COLORS.line2 },
   unitLabel: { ...TYPE.small, fontFamily: FONTS.semibold, color: COLORS.body },
   unitFirst: { color: COLORS.strong },
+  unitSeries: { ...TYPE.small, fontSize: 12, marginTop: -4, color: COLORS.muted },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   chip: {
     ...TYPE.small,

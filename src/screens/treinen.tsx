@@ -1,4 +1,4 @@
-import { ArrowUpDown, ChevronRight, Minus, Plus } from 'lucide-react-native';
+import { ArrowUpDown, ChevronRight } from 'lucide-react-native';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
@@ -7,6 +7,7 @@ import { CARD_SHADOW } from '../components/HomeSection';
 import { PageHead } from '../components/PageHead';
 import { StationSheet, TrainHeader, TrainRow } from '../components/TrainCard';
 import { TrainDetail } from '../components/TrainDetail';
+import { Wheel } from '../components/Wheel';
 import { t } from '../i18n';
 import { useTabRouter } from '../navigation';
 import { addDays, shortDay } from '../planning/grid';
@@ -29,8 +30,8 @@ import {
 const PAGE = 6;
 /** Zoveel dagen vooruit kan je kiezen, vandaag inbegrepen. */
 const DAYS = 8;
-/** Een tik op plus of min verzet het uur met zoveel minuten. */
-const STEP = 15;
+const HOURS = Array.from({ length: 24 }, (_, hour) => hour);
+const MINUTES = Array.from({ length: 60 }, (_, minute) => minute);
 
 type Picking = 'from' | 'to' | null;
 
@@ -64,6 +65,8 @@ export default function TreinenScreen() {
   const [opened, setOpened] = useState<Train | null>(null);
 
   const { from, to } = journey;
+  /** Wat de wielen tonen: het gekozen uur, of nu. */
+  const shownMinutes = moment?.minutes ?? nowInLeuven().minutes;
   const key = `${from.id}>${to?.id ?? ''}@${moment ? `${moment.date} ${moment.minutes}` : 'nu'}/${by}`;
 
   useEffect(() => {
@@ -160,25 +163,30 @@ export default function TreinenScreen() {
           </View>
           <DayChips
             value={moment?.date ?? null}
-            onChange={(date) => setMoment(date === null ? null : { date, minutes: moment?.minutes ?? roundedNow() })}
+            onChange={(date) => setMoment(date === null ? null : { date, minutes: moment?.minutes ?? nowInLeuven().minutes })}
           />
           <View style={styles.timeRow}>
-            <Text style={styles.timeLabel}>{by === 'departure' ? t('Vertrek om', 'Leave at') : t('Aankomst voor', 'Arrive by')}</Text>
-            <View style={styles.stepper}>
-              <StepButton
-                icon="minus"
-                label={t(`${STEP} minuten vroeger`, `${STEP} minutes earlier`)}
-                onPress={() => setMoment(shift(moment, -STEP))}
-              />
-              <Text style={styles.clock} accessibilityLiveRegion="polite">
-                {moment ? clock(moment.minutes) : t('nu', 'now')}
-              </Text>
-              <StepButton
-                icon="plus"
-                label={t(`${STEP} minuten later`, `${STEP} minutes later`)}
-                onPress={() => setMoment(shift(moment, STEP))}
-              />
+            <View style={styles.timeText}>
+              <Text style={styles.timeLabel}>{by === 'departure' ? t('Vertrek om', 'Leave at') : t('Aankomst voor', 'Arrive by')}</Text>
+              {moment ? null : <Text style={styles.timeHint}>{t('Nu; draai om een ander uur te kiezen', 'Now; turn to pick another time')}</Text>}
             </View>
+            <Wheel
+              label={t('Uur', 'Hour')}
+              values={HOURS}
+              value={Math.floor(shownMinutes / 60)}
+              format={(hour) => String(hour)}
+              onChange={(hour) => setMoment({ date: moment?.date ?? nowInLeuven().date, minutes: hour * 60 + (shownMinutes % 60) })}
+              width={56}
+            />
+            <Text style={styles.colon}>:</Text>
+            <Wheel
+              label={t('Minuten', 'Minutes')}
+              values={MINUTES}
+              value={shownMinutes % 60}
+              format={(minute) => String(minute).padStart(2, '0')}
+              onChange={(minute) => setMoment({ date: moment?.date ?? nowInLeuven().date, minutes: Math.floor(shownMinutes / 60) * 60 + minute })}
+              width={56}
+            />
           </View>
         </View>
       </View>
@@ -265,31 +273,6 @@ export default function TreinenScreen() {
   );
 }
 
-const clock = (minutes: number) => `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`;
-
-/** Nu, naar boven afgerond op het kwartier: daar begint plus en min. */
-function roundedNow(): number {
-  return Math.ceil(nowInLeuven().minutes / STEP) * STEP;
-}
-
-/** Een kwartier vroeger of later, over middernacht naar de dag ervoor of erna. */
-function shift(moment: { date: string; minutes: number } | null, delta: number): { date: string; minutes: number } {
-  const start = moment ?? { date: nowInLeuven().date, minutes: roundedNow() - (delta > 0 ? delta : 0) };
-  let minutes = start.minutes + delta;
-  let date = start.date;
-  if (minutes < 0) {
-    minutes += 1440;
-    date = addDays(date, -1);
-  } else if (minutes >= 1440) {
-    minutes -= 1440;
-    date = addDays(date, 1);
-  }
-  // Niet verder terug dan vandaag.
-  const today = nowInLeuven().date;
-  if (date < today) return { date: today, minutes: 0 };
-  return { date, minutes };
-}
-
 function StationLine({ label, station, onPress }: { label: string; station: Station | null; onPress: () => void }) {
   return (
     <Pressable
@@ -331,21 +314,6 @@ function Chip({ active, label, onPress }: { active: boolean; label: string; onPr
       style={({ pressed }) => [styles.chip, active && styles.chipActive, pressed && styles.pressed]}
     >
       <Text style={[styles.chipLabel, active && styles.chipLabelActive]}>{label}</Text>
-    </Pressable>
-  );
-}
-
-function StepButton({ icon, label, onPress }: { icon: 'minus' | 'plus'; label: string; onPress: () => void }) {
-  const Icon = icon === 'minus' ? Minus : Plus;
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      hitSlop={4}
-      onPress={onPress}
-      style={({ pressed }) => [styles.step, pressed && styles.pressed]}
-    >
-      <Icon color={COLORS.strong} size={18} />
     </Pressable>
   );
 }
@@ -393,18 +361,11 @@ const styles = StyleSheet.create({
   chipActive: { backgroundColor: COLORS.selected, borderColor: COLORS.selected },
   chipLabel: { fontFamily: FONTS.medium, fontSize: 14, color: COLORS.body },
   chipLabelActive: { fontFamily: FONTS.semibold, color: COLORS.onSelected },
-  timeRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
-  timeLabel: { flex: 1, ...TYPE.body, fontFamily: FONTS.semibold, color: COLORS.ink },
-  stepper: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
-  step: {
-    width: 40,
-    height: 40,
-    borderRadius: RADIUS.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: COLORS.wash,
-  },
-  clock: { minWidth: 56, textAlign: 'center', fontFamily: FONTS.bold, fontSize: 18, color: COLORS.ink, fontVariant: ['tabular-nums'] },
+  timeRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs },
+  timeText: { flex: 1, gap: 2 },
+  timeLabel: { ...TYPE.body, fontFamily: FONTS.semibold, color: COLORS.ink },
+  timeHint: { ...TYPE.small, color: COLORS.muted },
+  colon: { fontFamily: FONTS.bold, fontSize: 22, color: COLORS.ink },
 
   resultHead: { paddingHorizontal: 14, paddingTop: 14, paddingBottom: 4 },
   route: { fontFamily: FONTS.semibold, fontSize: 16, color: COLORS.ink },
