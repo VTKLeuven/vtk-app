@@ -17,6 +17,7 @@ import { Button, Card, CardList } from '../ui';
 import { MemberAvatar, ProgressBar, Segments } from './blokArt';
 import { NudgeButton, useNudges } from './BlokBerichten';
 import { PeriodStepper, rangeText } from './BlokPeriode';
+import { PostEmblem, PostPodium, type PostStanding } from './BlokPodium';
 import { BirdImage, birdLabel, birdOf } from './BlokVogels';
 
 /** De bouwstenen van je blokgroep: de tegel op Blokken en het scherm van de groep. */
@@ -194,8 +195,8 @@ function MoreButton({ all, count, onPress }: { all: boolean; count: number; onPr
 
 // ── De ranglijst ────────────────────────────────────────────────────────────
 
-/** Tot zoveel posten staat iedereen in de lijst; daarboven de top drie en de jouwe. */
-const SMALL_GROUP = 8;
+/** Tot zoveel posten toont de lijst onder het podium meteen alles (3 op podium + 2 eronder). */
+const POST_PREVIEW = 5;
 /** Zoveel mensen toont het raster eerst (vier rijen), en jezelf; de rest achter "Toon alle". */
 const GRID_PREVIEW = 16;
 
@@ -224,7 +225,15 @@ export function shortNames(members: { userId: string; name: string }[]): Map<str
   return result;
 }
 
-type Row = { key: string; name: string; sub: string | null; mine: boolean; seconds: number; member?: AppStudyMemberState };
+type Row = {
+  key: string;
+  name: string;
+  sub: string | null;
+  mine: boolean;
+  seconds: number;
+  memberCount?: number;
+  member?: AppStudyMemberState;
+};
 type Scope = 'dag' | 'week' | 'maand' | 'period';
 
 /**
@@ -256,6 +265,7 @@ export function GroupBoard({
   const [by, setBy] = useState<'person' | 'post'>('person');
   const [all, setAll] = useState(false);
   const [picking, setPicking] = useState(false);
+  const [pickedPost, setPickedPost] = useState<PostStanding | null>(null);
   const nudges = useNudges(group);
   const posts = group.posts ?? [];
   const asked = scope === 'period' ? 'week' : scope;
@@ -286,12 +296,21 @@ export function GroupBoard({
     return theirs.length === 0 ? 0 : Math.round(theirs.reduce((sum, member) => sum + member.todaySeconds, 0) / theirs.length);
   };
   const short = shortNames(group.members);
+  const memberSeconds = (member: AppStudyMemberState) =>
+    today
+      ? member.todaySeconds
+      : live
+        ? member.weekSeconds
+        : scope === 'period'
+          ? (member.periodSeconds ?? 0)
+          : (secondsOf.get(member.userId) ?? 0);
   const rows: Row[] = perPost
     ? posts.map((post) => ({
         key: post.slug,
         name: post.name,
         sub: `${post.memberCount} ${post.memberCount === 1 ? t('lid', 'member') : t('leden', 'members')}`,
         mine: myPosts.has(post.name),
+        memberCount: post.memberCount,
         seconds: today
           ? todayOf(post)
           : live
@@ -305,23 +324,27 @@ export function GroupBoard({
         name: member.isYou ? t('Jij', 'You') : (short.get(member.userId) ?? member.name),
         sub: member.post ?? null,
         mine: member.isYou,
-        seconds: today
-          ? member.todaySeconds
-          : live
-            ? member.weekSeconds
-            : scope === 'period'
-              ? (member.periodSeconds ?? 0)
-              : (secondsOf.get(member.userId) ?? 0),
+        seconds: memberSeconds(member),
         member,
       }));
   const ranked = rows
     .sort((a, b) => b.seconds - a.seconds || a.name.localeCompare(b.name, 'nl'))
     .map((row, index) => ({ ...row, place: index + 1 }));
-  // Per post een lijst, met de top drie en de jouwe; per persoon een raster van vier rijen.
-  const long = ranked.length > (perPost ? SMALL_GROUP : GRID_PREVIEW);
-  const shown = long && !all ? ranked.filter((row) => (perPost ? row.place <= 3 : row.place <= GRID_PREVIEW) || row.mine) : ranked;
+  // Per post: top 3 op het podium, plaatsen 4-5 en de jouwe eronder; per persoon een raster van vier rijen.
+  const long = ranked.length > (perPost ? POST_PREVIEW : GRID_PREVIEW);
+  const shown = long && !all ? ranked.filter((row) => (perPost ? row.place <= POST_PREVIEW : row.place <= GRID_PREVIEW) || row.mine) : ranked;
+  const toStanding = (row: (typeof ranked)[number]): PostStanding => ({
+    key: row.key,
+    name: row.name,
+    memberCount: row.memberCount ?? 0,
+    mine: row.mine,
+    seconds: row.seconds,
+    place: row.place,
+  });
+  const podiumTop = perPost ? ranked.slice(0, 3).map(toStanding) : [];
+  const podiumRest = perPost ? shown.filter((row) => row.place > 3) : [];
 
-  const big = group.memberCount > SMALL_GROUP;
+  const big = group.memberCount > 8;
   const total = today
     ? group.members.reduce((sum, member) => sum + member.todaySeconds, 0)
     : live
@@ -413,38 +436,28 @@ export function GroupBoard({
           </Card>
         ) : ready ? (
           <CardList>
-            {shown.map((row) => (
+            {podiumTop.length > 0 ? <PostPodium key="podium" top={podiumTop} onOpen={setPickedPost} /> : null}
+            {podiumRest.map((row) => (
               <Pressable
                 key={row.key}
-                disabled={!row.member || (!onOpen && (!onRemove || row.member.isYou))}
-                accessibilityRole={row.member && onOpen ? 'button' : undefined}
-                accessibilityHint={row.member && onOpen ? t('Toont de cijfers', 'Shows the statistics') : undefined}
-                onPress={() => row.member && onOpen?.(row.member)}
-                onLongPress={() => row.member && !row.member.isYou && onRemove?.(row.member)}
-                accessibilityActions={onRemove && row.member && !row.member.isYou ? [{ name: 'remove', label: t('Uit de groep verwijderen', 'Remove from the group') }] : undefined}
-                onAccessibilityAction={() => row.member && onRemove?.(row.member)}
+                accessibilityRole="button"
+                accessibilityHint={t('Toont wie er op deze post staat', 'Shows who is in this post')}
+                onPress={() => setPickedPost(toStanding(row))}
                 style={({ pressed }) => [styles.rank, pressed && styles.pressed]}
               >
                 <Text style={styles.place}>{row.place}</Text>
-                {row.member ? <MemberAvatar member={row.member} size={40} ring={false} /> : null}
+                <PostEmblem slug={row.key} size={34} />
                 <View style={styles.flex}>
                   <Text style={[styles.name, row.mine && styles.mine]} numberOfLines={1}>
                     {row.name}
                   </Text>
                   {row.sub ? (
                     <Text style={styles.sub} numberOfLines={1}>
-                      {row.sub}
+                      {row.mine ? `${row.sub}, ${t('jouw post', 'your post')}` : row.sub}
                     </Text>
                   ) : null}
-                  {/* Wat iemand nu doet, hoort niet bij een vorige week. */}
-                  {row.member && back === 0 ? <Status member={row.member} timed /> : null}
                 </View>
                 <Text style={styles.time}>{formatSpan(row.seconds)}</Text>
-                {row.member && others ? (
-                  <View style={styles.nudge}>
-                    <NudgeButton member={row.member} nudges={nudges} />
-                  </View>
-                ) : null}
               </Pressable>
             ))}
             {long ? <MoreButton key="alles" all={all} count={ranked.length} onPress={() => setAll((current) => !current)} /> : null}
@@ -466,6 +479,52 @@ export function GroupBoard({
           <Text style={styles.hint}>{t('Gemiddeld per lid, zodat elke post evenveel kans heeft.', 'Average per member, so every post has the same chance.')}</Text>
         ) : null}
       </View>
+
+      {pickedPost ? (
+        <Sheet visible title={pickedPost.name} onClose={() => setPickedPost(null)}>
+          <View style={styles.postSheetHead}>
+            <PostEmblem slug={pickedPost.key} size={42} />
+            <View style={styles.flex}>
+              <Text style={styles.name}>{t(`Plaats ${pickedPost.place}, gemiddeld ${formatSpan(pickedPost.seconds)}`, `Place ${pickedPost.place}, average ${formatSpan(pickedPost.seconds)}`)}</Text>
+              <Text style={styles.sub}>
+                {`${pickedPost.memberCount} ${pickedPost.memberCount === 1 ? t('lid', 'member') : t('leden', 'members')}`}
+              </Text>
+            </View>
+          </View>
+          <CardList>
+            {group.members
+              .filter((member) => (member.post ?? '').split(' · ').includes(pickedPost.name))
+              .sort((a, b) => memberSeconds(b) - memberSeconds(a) || a.name.localeCompare(b.name, 'nl'))
+              .map((member) => (
+                <Pressable
+                  key={member.userId}
+                  disabled={!onOpen}
+                  accessibilityRole={onOpen ? 'button' : undefined}
+                  accessibilityHint={onOpen ? t('Toont de cijfers', 'Shows the statistics') : undefined}
+                  onPress={() => {
+                    setPickedPost(null);
+                    onOpen?.(member);
+                  }}
+                  style={({ pressed }) => [styles.rank, pressed && styles.pressed]}
+                >
+                  <MemberAvatar member={member} size={40} ring={false} />
+                  <View style={styles.flex}>
+                    <Text style={[styles.name, member.isYou && styles.mine]} numberOfLines={1}>
+                      {member.isYou ? t('Jij', 'You') : member.name}
+                    </Text>
+                    {back === 0 ? <Status member={member} timed /> : null}
+                  </View>
+                  <Text style={styles.time}>{formatSpan(memberSeconds(member))}</Text>
+                  {others && !member.isYou && !member.paused ? (
+                    <View style={styles.nudge}>
+                      <NudgeButton member={member} nudges={nudges} />
+                    </View>
+                  ) : null}
+                </Pressable>
+              ))}
+          </CardList>
+        </Sheet>
+      ) : null}
 
       {picking ? (
         <Sheet visible title={t('Ranglijst', 'Leaderboard')} onClose={() => setPicking(false)}>
@@ -630,6 +689,7 @@ const styles = StyleSheet.create({
   goal: { gap: SPACING.xs },
   nudge: { marginLeft: -SPACING.xs },
   pickers: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.sm, minHeight: 44, marginBottom: 4 },
+  postSheetHead: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, marginBottom: SPACING.sm },
   picker: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 44, flexShrink: 1 },
   pickerText: { flexShrink: 1, fontFamily: FONTS.semibold, fontSize: 16, color: COLORS.strong },
   more: { minHeight: 52, alignItems: 'center', justifyContent: 'center' },
