@@ -16,6 +16,21 @@ niet opnieuw moet beginnen. Pas het hier aan wanneer je het daar aanpast.
 
 **What's New in This Version** (per versie, verplicht vanaf de tweede):
 
+- **1.6.2** (8 december 2026):
+
+  ```
+  Ga op bezoek bij iemand uit je groep, ook in het praesidium, en laat een bloem, een tekening of een briefje achter. Wie als eerste begint, het langst zit, als laatste stopt of als eerste zijn dagdoel haalt, krijgt een vogel op zijn dak. Tik op een eiland om het over het hele scherm te bekijken en in te zoomen.
+
+  Timer, stopwatch en pomodoro staan nu bovenaan in Blokken, en na een stopwatch kies je zelf welk gebouw je tijd werd. Kies daar ook rechtstreeks je grote bouwwerk. In het praesidium staat een podium per post, en er zijn nieuwe dieren in de winkel, met een echte wilde eend.
+
+  Naar huis met de trein: op vrijdag de volgende treinen naar je station, en met een tik je overstappen, tussenstops en de samenstelling van de trein. Je lessen staan als widget op je beginscherm, en tijdens de blok staan je examens als lijn op Home.
+  ```
+
+  Voor Google (443; ook in `play-store/whatsnew/`):
+
+  ```
+  Ga op bezoek bij je groep, ook in het praesidium, en laat iets achter. Vogels op je dak voor wie vroeg begint of lang zit. Tik op een eiland om in te zoomen. Timer, stopwatch en pomodoro staan bovenaan in Blokken; na een stopwatch kies je zelf je gebouw. Podium per post en nieuwe dieren, met een wilde eend. Naar huis met de trein, met overstappen, tussenstops en de samenstelling. Je lessen als widget, en je examens op Home tijdens de blok.
+  ```
 - **1.6.1** (6 december 2026; alles sinds 1.5.0, want 1.6.0 ging niet naar de
   gebruikers):
 
