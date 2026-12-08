@@ -163,27 +163,27 @@ def cava():  # bedrijvenrelaties: enkel een cavafles met goudfolie en etiket
 
 
 def fluovest():  # communicatie: het fluovestje, gedragen over een donkere trui zoals op de foto's
-  # Oranje bies rondom, een grote bleke ster met de bovenste punt in de V-hals, groen
+  # Geen bies: een grote bleke ster met de bovenste punt in de V-hals, groen
   # linksboven, lichtblauw rechtsboven, roze tussen de onderste punten, oranje opzij.
-  vest = [  # van boven (z = 16) naar onder (z = 1), 16 breed
-    '..OOOO....OOOO..',
-    '..OggO....ObbO..',
-    '.OgggO....ObbbO.',
-    '.OgggO....ObbbO.',
-    'OggggOO..OObbbbO',
-    'OgggggO**ObbbbbO',
-    'Oggggg****bbbbbO',
-    'Ogggg******bbbbO',
-    'O**************O',
-    'Oo************oO',
-    'Ooo**********ooO',
-    'Oooo********oooO',
-    'Oooo***pp***oooO',
-    'Ooo***pppp***ooO',
-    'Oo***pppppp***oO',
-    'OOOOOOOOOOOOOOOO',
+  vest = [  # van boven (z = 16) naar onder (z = 1), 16 breed; de kleuren lopen tot aan de rand
+    '..gggg....bbbb..',
+    '..gggg....bbbb..',
+    '.ggggg....bbbbb.',
+    '.ggggg....bbbbb.',
+    'ggggggg..bbbbbbb',
+    'ggggggg**bbbbbbb',
+    'gggggg****bbbbbb',
+    'ggggg******bbbbb',
+    '****************',
+    'oo************oo',
+    'ooo**********ooo',
+    'oooo********oooo',
+    'oooo***pp***oooo',
+    'ooo***pppp***ooo',
+    'oo***pppppp***oo',
+    'o***pppppppp***o',
   ]
-  kleur = {'O': 'po_fluo2', 'o': 'po_fluo', '*': 'po_ster', 'g': 'po_vgroen', 'b': 'po_vblauw', 'p': 'po_vroze'}
+  kleur = {'o': 'po_fluo', '*': 'po_ster', 'g': 'po_vgroen', 'b': 'po_vblauw', 'p': 'po_vroze'}
   X0, W, F = 1, 16, 6
   v = V(X0 + W + 1, F + 1, 19)
   # De romp in een donkere trui, met afgeronde schouders en een halsje
@@ -199,7 +199,7 @@ def fluovest():  # communicatie: het fluovestje, gedragen over een donkere trui 
   # De zijkant van het vest, oranje, tot onder het armsgat
   for y in range(2, F + 1):
     for z in range(1, 11):
-      v.p(X0 + W, y, z, 'po_fluo2' if z in (1, 10) or y == F else 'po_fluo')
+      v.p(X0 + W, y, z, 'po_fluo')
   return v
 
 
