@@ -155,7 +155,7 @@ export function TrainCard() {
           </Pressable>
           <Pressable
             accessibilityRole="button"
-            accessibilityHint={t('Je zet hem terug aan onder Meer, Naar huis', 'Turn it back on under More, Going home')}
+            accessibilityHint={t('Je zet hem terug aan onder Meer, Treinen', 'Turn it back on under More, Trains')}
             onPress={() => updateTrainPrefs({ show: false })}
             hitSlop={8}
             style={({ pressed }) => [styles.askLater, pressed && styles.pressed]}
