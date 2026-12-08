@@ -404,6 +404,14 @@ export function Island({
  * (het midden van haar grondvlak, `x` bij `y` blokjes) komt op het dak of op de stoep, en ze
  * wordt even veel groter als wie op straat loopt.
  */
+/** Waar de tweede, derde en vierde vogel op een dak staan, in blokjes naast de eerste. */
+const ROOF_SLOTS: [number, number][] = [
+  [0, 0],
+  [10, -2],
+  [-10, -2],
+  [0, -6],
+];
+
 function placeFigures(figures: IslandFigure[], buildings: Placed[], look: Look, grow: number) {
   return figures.flatMap((figure) => {
     const building = buildings.find((entry) => entry.key === figure.plot);
@@ -411,7 +419,9 @@ function placeFigures(figures: IslandFigure[], buildings: Placed[], look: Look, 
     let anchor: { x: number; y: number };
     if (figure.spot === 'roof') {
       if (!building.roof) return [];
-      anchor = { x: building.left + building.roof.x, y: building.top + building.roof.y };
+      // Wie meer dan een vogel heeft, krijgt ze naast elkaar op hetzelfde dak.
+      const [dx, dy] = ROOF_SLOTS[(figure.slot ?? 0) % ROOF_SLOTS.length];
+      anchor = { x: building.left + building.roof.x + dx, y: building.top + building.roof.y + dy };
     } else {
       // De voorste hoek staat 60 blokjes rechts van de linkerkant, onderaan; de linkse hoek 30 hoger, helemaal links.
       const along = FRONT_SLOTS[(figure.slot ?? 0) % FRONT_SLOTS.length];

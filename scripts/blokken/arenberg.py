@@ -179,7 +179,7 @@ def wtk():
   """Werktuigkunde, Celestijnenlaan 300: een betonnen blok van vijf verdiepingen met dubbele ramen
   tussen betonnen stijlen en banden, de kop met het FabLab op het gelijkvloers, een bakstenen
   trappentoren die erboven uitsteekt, ervoor de lage aula's in baksteen met een lint donkere ramen,
-  achteraan de witte uitbreiding met haar grijze toren, en op het gras voor de kop de lier op
+  achteraan de witte uitbreiding met haar grijze toren, en op het gras voor de kop het tandwiel op
   twee stapels dwarsliggers."""
   C.update(wtkbr='#B9705A',wtkbr2='#AA634E')
   v=V(60,36,42); ground(v,'grass','grass2')
@@ -245,7 +245,7 @@ def wtk():
     v.box(x,ay1-1,G+6,x+4,ay1,G+10,'w1'); v.box(x+1,ay1-1,G+7,x+3,ay1,G+9,'zwart')
   v.box(12,17,AT,20,23,AT+2,'steel','steel2')
 
-  # ── op het gras voor de kop: de lier, rechtop naar de straat gekeerd
+  # ── op het gras voor de kop: het tandwiel, rechtop naar de straat gekeerd
   def wiel(x,cy,cz,r,tanden,spaken=0):
     for a in range(-r-1,r+2):
       for b in range(-r-1,r+2):

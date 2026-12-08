@@ -97,6 +97,8 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
   const [pickingGroup, setPickingGroup] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [finished, setFinished] = useState<AppStudyStopResult | null>(null);
+  /** Of wat er net stopte een stopwatch was: dan kies je daarna zelf het gebouw. */
+  const [finishedStopwatch, setFinishedStopwatch] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -222,8 +224,10 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
       const report = lockReport(session);
       if (ownsLock(session)) unlockApps();
       if (report.locked === false) await updateStudySession({ action: 'heartbeat', ...report });
+      const wasStopwatch = session?.build?.mode === 'stopwatch';
       const result = await stopStudySession();
       if (result.build) {
+        setFinishedStopwatch(wasStopwatch);
         setFinished(result);
         void city.reload();
         void collection.reload();
@@ -469,6 +473,8 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
       {finished ? (
         <BlokKlaar
           result={finished}
+          stopwatch={finishedStopwatch}
+          locked={(overview.lockedBuildings ?? []).map((entry) => entry.key)}
           theme={themeToday(overview.theme)}
           onTasks={saveTasks}
           onCity={() => {

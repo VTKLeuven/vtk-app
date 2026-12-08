@@ -1,5 +1,4 @@
 import { X } from 'lucide-react-native';
-import { useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
@@ -25,6 +24,7 @@ export function EilandViewer({
   night,
   island,
   footer,
+  tappable = true,
   onClose,
 }: {
   title: string;
@@ -33,6 +33,8 @@ export function EilandViewer({
   island: (width: number) => React.ReactNode;
   /** Wat onderaan over het eiland ligt, zoals het gebouw dat je aantikte. */
   footer?: React.ReactNode;
+  /** Of een tik op een gebouw iets doet; anders zegt de uitleg bovenaan dat niet. */
+  tappable?: boolean;
   onClose: () => void;
 }) {
   return (
@@ -40,7 +42,7 @@ export function EilandViewer({
       {/* Een modal is een eigen venster: zonder een eigen root komen de gebaren er niet aan (`PhotoViewer.tsx`). */}
       <GestureHandlerRootView style={[styles.root, night && styles.rootNight]}>
         <Stage island={island} />
-        <Chrome title={title} night={night} footer={footer} onClose={onClose} />
+        <Chrome title={title} night={night} footer={footer} tappable={tappable} onClose={onClose} />
       </GestureHandlerRootView>
     </Modal>
   );
@@ -50,16 +52,23 @@ function Stage({ island }: { island: (width: number) => React.ReactNode }) {
   const { width, height } = useWindowDimensions();
   const fit = 1 / RENDER;
   const big = width * RENDER;
-  const [content, setContent] = useState(0);
+  // Enkel voor hoever je mag schuiven; het eiland zelf staat met flex in het midden, zodat
+  // het niet verspringt wanneer de hoogte binnenkomt.
+  const content = useSharedValue(height * RENDER);
 
   const scale = useSharedValue(fit);
-  const savedScale = useSharedValue(fit);
   const x = useSharedValue(0);
   const y = useSharedValue(0);
-  const savedX = useSharedValue(0);
-  const savedY = useSharedValue(0);
+  // Waar een gebaar begon. Knijpen en slepen schrijven nooit tegelijk: wie de vingers
+  // heeft, beslist, en wie overneemt, begint van waar het eiland nu staat.
+  const startScale = useSharedValue(fit);
+  const startX = useSharedValue(0);
+  const startY = useSharedValue(0);
   const focusX = useSharedValue(0);
   const focusY = useSharedValue(0);
+  const pointers = useSharedValue(0);
+  const pinching = useSharedValue(false);
+  const rebase = useSharedValue(false);
 
   /** Hoever het eiland bij deze schaal mag schuiven: tot zijn rand, met wat lucht. */
   const limit = (s: number, size: number, screen: number) => {
@@ -73,44 +82,69 @@ function Stage({ island }: { island: (width: number) => React.ReactNode }) {
   const settle = () => {
     'worklet';
     const s = Math.min(fit * MAX_ZOOM, Math.max(fit, scale.value));
-    const nx = clamp(x.value, limit(s, big, width));
-    const ny = clamp(y.value, limit(s, content, height));
     scale.value = withSpring(s, SPRING);
-    x.value = withSpring(nx, SPRING);
-    y.value = withSpring(ny, SPRING);
-    savedScale.value = s;
-    savedX.value = nx;
-    savedY.value = ny;
+    x.value = withSpring(clamp(x.value, limit(s, big, width)), SPRING);
+    y.value = withSpring(clamp(y.value, limit(s, content.value, height)), SPRING);
   };
 
   const pinch = Gesture.Pinch()
     .onStart((event) => {
+      pinching.value = true;
+      pointers.value = event.numberOfPointers;
+      startScale.value = scale.value;
+      startX.value = x.value;
+      startY.value = y.value;
       focusX.value = event.focalX - width / 2;
       focusY.value = event.focalY - height / 2;
     })
     .onUpdate((event) => {
-      const next = Math.min(fit * MAX_ZOOM * 1.3, Math.max(fit * 0.7, savedScale.value * event.scale));
-      const ratio = next / savedScale.value;
-      // Het punt tussen je vingers blijft waar het was.
+      const fx = event.focalX - width / 2;
+      const fy = event.focalY - height / 2;
+      // Een vinger erbij of eraf verplaatst het midden tussen je vingers in één keer:
+      // dan van hier opnieuw beginnen in plaats van mee te springen.
+      if (event.numberOfPointers !== pointers.value) {
+        pointers.value = event.numberOfPointers;
+        startScale.value = scale.value / event.scale;
+        startX.value = x.value;
+        startY.value = y.value;
+        focusX.value = fx;
+        focusY.value = fy;
+        return;
+      }
+      const next = Math.min(fit * MAX_ZOOM * 1.3, Math.max(fit * 0.7, startScale.value * event.scale));
+      const ratio = next / startScale.value;
+      // Het punt onder je vingers blijft onder je vingers, ook als je ze verschuift.
       scale.value = next;
-      x.value = focusX.value - (focusX.value - savedX.value) * ratio;
-      y.value = focusY.value - (focusY.value - savedY.value) * ratio;
+      x.value = fx - (focusX.value - startX.value) * ratio;
+      y.value = fy - (focusY.value - startY.value) * ratio;
     })
     .onEnd(() => {
-      savedX.value = x.value;
-      savedY.value = y.value;
+      pinching.value = false;
+      rebase.value = true;
       settle();
     });
+
   const pan = Gesture.Pan()
-    .averageTouches(true)
+    .maxPointers(1)
+    .onStart(() => {
+      startX.value = x.value;
+      startY.value = y.value;
+      rebase.value = false;
+    })
     .onUpdate((event) => {
-      x.value = savedX.value + event.translationX;
-      y.value = savedY.value + event.translationY;
+      if (pinching.value) return;
+      if (rebase.value) {
+        // Na het knijpen bleef er een vinger liggen: verder vanaf waar het eiland nu staat.
+        rebase.value = false;
+        startX.value = x.value - event.translationX;
+        startY.value = y.value - event.translationY;
+        return;
+      }
+      x.value = startX.value + event.translationX;
+      y.value = startY.value + event.translationY;
     })
     .onEnd(() => {
-      savedX.value = x.value;
-      savedY.value = y.value;
-      settle();
+      if (!pinching.value) settle();
     });
 
   const moved = useAnimatedStyle(() => ({
@@ -121,8 +155,10 @@ function Stage({ island }: { island: (width: number) => React.ReactNode }) {
     <GestureDetector gesture={Gesture.Simultaneous(pinch, pan)}>
       <View style={styles.stage} collapsable={false}>
         <Animated.View
-          style={[styles.content, { width: big, left: (width - big) / 2, top: (height - content) / 2 }, moved]}
-          onLayout={(event) => setContent(event.nativeEvent.layout.height)}
+          style={[styles.content, { width: big }, moved]}
+          onLayout={(event) => {
+            content.value = event.nativeEvent.layout.height;
+          }}
         >
           {island(big)}
         </Animated.View>
@@ -131,14 +167,26 @@ function Stage({ island }: { island: (width: number) => React.ReactNode }) {
   );
 }
 
-function Chrome({ title, night, footer, onClose }: { title: string; night: boolean; footer?: React.ReactNode; onClose: () => void }) {
+function Chrome({
+  title,
+  night,
+  footer,
+  tappable,
+  onClose,
+}: {
+  title: string;
+  night: boolean;
+  footer?: React.ReactNode;
+  tappable: boolean;
+  onClose: () => void;
+}) {
   const insets = useSafeAreaInsets();
   return (
     <>
       <View style={[styles.bar, { top: insets.top + SPACING.sm }]} pointerEvents="box-none">
         <View style={styles.titles} pointerEvents="none">
           <Text style={[styles.title, night && styles.light]}>{title}</Text>
-          <Text style={[styles.hint, night && styles.light]}>{t('Knijp om te zoomen, tik op een gebouw.', 'Pinch to zoom, tap a building.')}</Text>
+          <Text style={[styles.hint, night && styles.light]}>{tappable ? t('Knijp om te zoomen, tik op een gebouw.', 'Pinch to zoom, tap a building.') : t('Knijp om te zoomen, sleep om rond te kijken.', 'Pinch to zoom, drag to look around.')}</Text>
         </View>
         <Pressable accessibilityRole="button" accessibilityLabel={t('Sluiten', 'Close')} onPress={onClose} hitSlop={10} style={styles.close}>
           <X color={COLORS.strong} size={22} />
@@ -152,8 +200,8 @@ function Chrome({ title, night, footer, onClose }: { title: string; night: boole
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: PIXEL.tiles.sky },
   rootNight: { backgroundColor: COLORS.band },
-  stage: { flex: 1, overflow: 'hidden' },
-  content: { position: 'absolute', alignItems: 'center' },
+  stage: { flex: 1, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  content: { alignItems: 'center' },
   bar: { position: 'absolute', left: SPACING.lg, right: SPACING.lg, flexDirection: 'row', alignItems: 'flex-start', gap: SPACING.md },
   titles: { flex: 1, gap: 2 },
   // Op de pastel lucht altijd donker, ook in het donkere thema.

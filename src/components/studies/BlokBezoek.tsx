@@ -55,12 +55,13 @@ export function noteFigures(notes: AppStudyNote[], plotKeys: string[]): IslandFi
   });
 }
 
-/** Een gewone groep waar jij en deze persoon allebei in zitten; daarlangs ga je op bezoek. */
+/**
+ * Een groep waar jij en deze persoon allebei in zitten; daarlangs ga je op bezoek. Een
+ * gewone groep eerst, en anders de praesidiumgroep (sinds december 2026).
+ */
 export function sharedGroupId(overview: AppStudyOverview | null | undefined, userId: string): string | null {
-  const group = overview?.groups.find(
-    (entry) => entry.kind !== 'praesidium' && entry.members.some((member) => member.userId === userId),
-  );
-  return group?.id ?? null;
+  const shared = (overview?.groups ?? []).filter((entry) => entry.members.some((member) => member.userId === userId));
+  return (shared.find((entry) => entry.kind !== 'praesidium') ?? shared[0])?.id ?? null;
 }
 
 function what(note: AppStudyNote, building: string | null): string {

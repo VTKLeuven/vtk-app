@@ -258,13 +258,14 @@ export default function LeuvenScreen() {
  */
 function islandFigures(city: AppStudyCity, overview: AppStudyOverview | null): IslandFigure[] {
   const keys = plotsOf(city.builds.slice(-MAX_PLOTS)).map((plot) => plot.key);
-  const newest = keys[keys.length - 1];
-  const birds: IslandFigure[] =
-    overview && newest
-      ? myBirds(overview)
-          .slice(0, 1)
-          .map(({ bird }) => ({ key: bird, plot: newest, figure: bird, spot: 'roof' }))
-      : [];
+  // Elke vogel op een eigen dak, van je nieuwste gebouw naar achter: wie de haan en de
+  // specht is, ziet ze allebei. Zijn er meer vogels dan daken, dan valt de laatste weg.
+  const birds: IslandFigure[] = overview
+    ? myBirds(overview).flatMap(({ bird }, index) => {
+        const plot = keys[keys.length - 1 - index];
+        return plot ? [{ key: bird, plot, figure: bird, spot: 'roof' as const }] : [];
+      })
+    : [];
   return [...noteFigures(city.notes ?? [], keys), ...birds];
 }
 

@@ -319,8 +319,12 @@ tekent hun beelden vooraf in `src/blokken/widget.ts`), met de iOS-extensies in `
   Burgieclan. Elk tabblad is een weergave in `src/components/studies/` die zijn
   eigen gele kop (`YellowHead`, zoals Kalender) tekent met dezelfde pillen.
   **Blokken doet één ding: beginnen** (december 2026): een gebouw waar je door
-  veegt, de tijd, je vak, de knop, en twee tegels. Instellingen (timer, slot) zitten
-  achter de ronde knop, vak en taken achter de pil. De ene tegel is je groep
+  veegt, de tijd, je vak, de knop, en twee tegels. Timer, stopwatch of pomodoro staat
+  sinds december 2026 bovenaan als keuze, en het grote bouwwerk als pil onder de knop:
+  dat waren de twee dingen die niemand vond. Na een stopwatch kies je zelf welk gebouw
+  je tijd werd (`BlokKlaar.tsx`, `PATCH /studeren/sessies/:id` met `{ building }`). De
+  rest van de instellingen (slot, lengte van een pomodoro) zit achter de ronde knop,
+  vak en taken achter de pil. De ene tegel is je groep
   (`studiegroep/[id]`, met `studiegroep-instellingen/[id]` voor de code en de leden),
   de andere Mijn Leuven (`leuven`: alles over jou, met doelen, verzameling en winkel).
   Onder "Waaraan werk je?" staan je favorieten (ster, op het toestel) boven de vakken
@@ -412,7 +416,10 @@ tekent hun beelden vooraf in `src/blokken/widget.ts`), met de iOS-extensies in `
   22:00). Eén station of twee om de week (een terugrit op maandag hoort bij het weekend
   ervoor), en op de kaart een ander station voor één weekend. Alles op het toestel;
   instellen onder Meer › Naar huis, waar je de kaart ook terug aanzet. De treinen komen
-  rechtstreeks van iRail (api.irail.be, open data van de NMBS), niet via vtk.be.
+  rechtstreeks van iRail (api.irail.be, open data van de NMBS), niet via vtk.be. Een tik
+  op een trein opent de reisdetails (`TrainDetail.tsx`): per trein het nummer en de
+  richting, de tussenstops, de overstaptijd en de samenstelling (`/composition` van iRail,
+  pas opgehaald bij het openklappen).
 - `src/library.ts`, `src/components/LibraryCard.tsx`, `src/screens/bib.tsx` -
   de bibliotheken van KU Leuven (eind november 2026). Onder "Voor jou" op Home
   staat je favoriete bib (standaard de CBA) met hoe vol ze nu zit; een tik opent
@@ -468,6 +475,10 @@ tekent hun beelden vooraf in `src/blokken/widget.ts`), met de iOS-extensies in `
   (`BlokVogels.tsx`, `studyBirds.ts`). Een studiedag loopt daar van 4:00 tot 4:00: het einde van
   een sessie die voor 4:00 begon, telt voor de avond ervoor. De figuren tekent
   `scripts/blokken/bezoek.py`; hun plek op een dak staat als `roofs` in `sprites.json`.
+  Op bezoek gaan kan ook in de praesidiumgroep (december 2026); een melding komt er dan
+  enkel voor wie `study.praesidium` aanzette. Wie meer dan een vogel heeft, draagt ze
+  naast elkaar op hetzelfde dak, en op Mijn Leuven elk op een eigen dak. Het eiland van
+  de groep en dat op bezoek openen met een tik over het hele scherm (`EilandViewer.tsx`).
   **VTK-dagen op het eiland** (december 2026, https://claude.ai/artifact/Pgx5mTKoBWjqrZG66px5ck):
   op de dag van de jobfair, de 24 urenloop of het galabal staat dat evenement in elke stad, op het
   voorste vrije perceel (is er geen, dan wordt de stad een perceel groter), met wie erbij hoort op

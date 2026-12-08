@@ -1,15 +1,17 @@
 import { useState } from 'react';
-import { Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import type { AppStudyStopResult, AppStudyTask } from '../../api/contract';
+import { STUDY_BUILDINGS, type AppStudyStopResult, type AppStudyTask } from '../../api/contract';
+import { chooseStopwatchBuilding } from '../../api/endpoints';
+import { messageFor } from '../../api/useResource';
 import { AVATARS, EARNED_HOW } from '../../blokken/avatars';
 import { ACHIEVEMENT_IN_TIME, ACHIEVEMENT_TEXT, TIER_NAMES, buildingFact, buildingName, landmarkLine, landmarkProgress, minutesOf } from '../../blokken/buildings';
 import { isNight } from '../../blokken/daylight';
 import { formatSpan } from '../../format';
 import { t } from '../../i18n';
 import { IS_DARK } from '../../theme/mode';
-import { COLORS, FONTS, SPACING, TYPE } from '../../theme/tokens';
+import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../../theme/tokens';
 import { Button, Card } from '../ui';
 import { AvatarImage, BuildingImage, Coins, LandmarkImage, ProgressBar } from './blokArt';
 import { Instorting } from './BlokInstorting';
@@ -21,12 +23,18 @@ import { TaskList } from './BlokTaken';
  */
 export function BlokKlaar({
   result,
+  stopwatch = false,
+  locked = [],
   theme,
   onTasks,
   onCity,
   onClose,
 }: {
   result: AppStudyStopResult;
+  /** Na een stopwatch kies je zelf welk gebouw je tijd werd. */
+  stopwatch?: boolean;
+  /** Gebouwen die het bestuur dichtzette: die kan je ook hier niet kiezen. */
+  locked?: string[];
   theme: string;
   onTasks: (buildId: string, tasks: AppStudyTask[]) => void;
   onCity: () => void;
@@ -34,8 +42,28 @@ export function BlokKlaar({
 }) {
   const insets = useSafeAreaInsets();
   const [tasks, setTasks] = useState(result.tasks ?? []);
-  const build = result.build;
-  if (!build) return null;
+  const [chosen, setChosen] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  if (!result.build) return null;
+  const build = chosen ? { ...result.build, building: chosen, completed: true } : result.build;
+  // Na een stopwatch: alles wat niet langer duurt dan je zat, het grootste eerst.
+  const reachable = stopwatch
+    ? STUDY_BUILDINGS.filter((entry) => entry.minutes * 60 <= build.seconds + 10 && !locked.includes(entry.key))
+        .map((entry) => entry.key)
+        .reverse()
+    : [];
+  const choose = (key: string) => {
+    if (key === build.building || saving) return;
+    const previous = chosen;
+    setChosen(key);
+    setSaving(true);
+    chooseStopwatchBuilding(build.id, key)
+      .catch((error: unknown) => {
+        setChosen(previous);
+        Alert.alert(t('Dat lukte niet', 'That did not work'), messageFor(error instanceof Error ? error : null));
+      })
+      .finally(() => setSaving(false));
+  };
 
   const name = buildingName(build.building);
   const reward = result.reward;
@@ -94,6 +122,39 @@ export function BlokKlaar({
             )}
           </Text>
         )}
+
+        {reachable.length > 1 ? (
+          <View style={styles.choose}>
+            <Text style={styles.chooseTitle}>{t('Kies je gebouw', 'Choose your building')}</Text>
+            <Text style={styles.note}>
+              {t(
+                `Met een stopwatch kies je zelf wat ${formatSpan(build.seconds)} wordt: alles wat niet langer duurt. Je bakstenen blijven gelijk.`,
+                `With a stopwatch you choose what ${formatSpan(build.seconds)} becomes: anything that takes no longer. Your bricks stay the same.`,
+              )}
+            </Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chooseRow}>
+              {reachable.map((key) => {
+                const active = key === build.building;
+                return (
+                  <Pressable
+                    key={key}
+                    accessibilityRole="radio"
+                    accessibilityState={{ checked: active, disabled: saving }}
+                    accessibilityLabel={`${buildingName(key)}, ${formatSpan(minutesOf(key) * 60)}`}
+                    onPress={() => choose(key)}
+                    style={({ pressed }) => [styles.chooseTile, active && styles.chooseTileOn, pressed && styles.pressed]}
+                  >
+                    <BuildingImage building={key} width={72} look={{ theme, night: false }} />
+                    <Text style={styles.chooseName} numberOfLines={1}>
+                      {buildingName(key)}
+                    </Text>
+                    <Text style={styles.small}>{formatSpan(minutesOf(key) * 60)}</Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          </View>
+        ) : null}
 
         {fact ? <Text style={styles.fact}>{fact}</Text> : null}
 
@@ -234,4 +295,20 @@ const styles = StyleSheet.create({
   small: { ...TYPE.small, color: COLORS.muted },
   cardTitle: { ...TYPE.cardTitle, color: COLORS.ink },
   buttons: { gap: SPACING.sm, marginTop: 'auto' },
+  choose: { gap: SPACING.sm },
+  chooseTitle: { ...TYPE.cardTitle, textAlign: 'center', color: IS_DARK ? COLORS.ink : COLORS.onYellow },
+  chooseRow: { gap: SPACING.sm, paddingHorizontal: 2 },
+  chooseTile: {
+    width: 104,
+    alignItems: 'center',
+    gap: 2,
+    padding: SPACING.sm,
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.surface,
+    borderWidth: 2,
+    borderColor: 'transparent',
+  },
+  chooseTileOn: { borderColor: COLORS.strong },
+  chooseName: { fontFamily: FONTS.semibold, fontSize: 13, color: COLORS.ink },
+  pressed: { opacity: 0.6 },
 });

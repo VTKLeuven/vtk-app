@@ -1,5 +1,6 @@
 import { useFestivity } from '../../blokken/feest';
 import { useLocalSearchParams } from 'expo-router';
+import { Maximize2 } from 'lucide-react-native';
 import { useState } from 'react';
 import { Alert, Pressable, RefreshControl, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 
@@ -13,6 +14,7 @@ import { HeadScroll } from '../../components/HeadScroll';
 import { YellowHead } from '../../components/YellowHead';
 import { FigureTile, NOTE_NAMES, NOTE_TILES, NoteRow, noteFigures } from '../../components/studies/BlokBezoek';
 import { Island } from '../../components/studies/BlokEiland';
+import { EilandViewer } from '../../components/studies/EilandViewer';
 import { LandmarkImage, ProgressBar } from '../../components/studies/blokArt';
 import { Button, Card, CardList, ErrorState, Loading, SectionHeading, StaleNotice } from '../../components/ui';
 import { t } from '../../i18n';
@@ -25,7 +27,7 @@ const WERF = 0.6;
 /**
  * Op bezoek bij een groepsgenoot (december 2026): zijn eiland, wat er al ligt, en zelf iets
  * achterlaten. Een bloem, een tekening op een muurtje of een briefje aan de deur, één per dag.
- * Enkel via een gewone groep die jullie delen; de server beslist (`lib/app-api/studyNotes.ts`).
+ * Via een groep die jullie delen, ook de praesidiumgroep; de server beslist (`lib/app-api/studyNotes.ts`).
  */
 export default function BezoekScreen() {
   const params = useLocalSearchParams<{ id: string; groep?: string }>();
@@ -35,6 +37,7 @@ export default function BezoekScreen() {
   const [kind, setKind] = useState<AppStudyNoteKind>('briefje');
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
+  const [zoomed, setZoomed] = useState(false);
   const resource = useResource('studeren-bezoek', () => fetchStudyMemberIsland(groupId, userId), `${groupId}:${userId}`);
   const island = resource.data;
   const night = isNight();
@@ -64,6 +67,24 @@ export default function BezoekScreen() {
       .finally(() => setBusy(false));
   };
 
+  const renderIsland = (islandWidth: number) =>
+    island ? (
+      <Island
+        plots={island.builds.map((build) => ({ key: build.id, building: build.building, progress: build.completed ? 1 : WERF }))}
+        landmarks={island.landmarks}
+        look={{ theme: themeToday(island.theme), night }}
+        size={6}
+        width={islandWidth}
+        alive
+        festivity={festivity}
+        figures={noteFigures(
+          island.notes,
+          island.builds.map((build) => build.id),
+        )}
+        label={t(`Het eiland van ${island.name}`, `${island.name}'s island`)}
+      />
+    ) : null;
+
   return (
     <HeadScroll
       head={<YellowHead title={t(`Bij ${name}`, `At ${name}'s`)} back />}
@@ -80,22 +101,18 @@ export default function BezoekScreen() {
         )
       ) : (
         <>
-          <View style={[styles.island, night && styles.islandNight, !night && !IS_DARK && isChristmas() && styles.islandChristmas]}>
-            <Island
-              plots={island.builds.map((build) => ({ key: build.id, building: build.building, progress: build.completed ? 1 : WERF }))}
-              landmarks={island.landmarks}
-              look={{ theme: themeToday(island.theme), night }}
-              size={6}
-              width={Math.min(width - SPACING.lg * 2 - SPACING.md * 2, 520)}
-              alive
-              festivity={festivity}
-              figures={noteFigures(
-                island.notes,
-                island.builds.map((build) => build.id),
-              )}
-              label={t(`Het eiland van ${island.name}`, `${island.name}'s island`)}
-            />
-          </View>
+          {/* Een tik opent het eiland over het hele scherm, om in te zoomen en rond te kijken, zoals op Mijn Leuven. */}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityHint={t('Opent het eiland over het hele scherm', 'Opens the island full screen')}
+            onPress={() => setZoomed(true)}
+            style={[styles.island, night && styles.islandNight, !night && !IS_DARK && isChristmas() && styles.islandChristmas]}
+          >
+            {renderIsland(Math.min(width - SPACING.lg * 2 - SPACING.md * 2, 520))}
+            <View style={styles.zoomBadge} pointerEvents="none">
+              <Maximize2 color={COLORS.strong} size={16} />
+            </View>
+          </Pressable>
           {island.builds.length === 0 ? (
             <Text style={styles.hint}>{t(`${island.name} bouwde nog niets.`, `${island.name} has not built anything yet.`)}</Text>
           ) : null}
@@ -198,6 +215,9 @@ export default function BezoekScreen() {
           ) : null}
         </>
       )}
+      {zoomed && island ? (
+        <EilandViewer title={t(`Bij ${island.name}`, `At ${island.name}'s`)} night={night} island={renderIsland} tappable={false} onClose={() => setZoomed(false)} />
+      ) : null}
     </HeadScroll>
   );
 }
@@ -209,6 +229,17 @@ const styles = StyleSheet.create({
   content: { padding: SPACING.lg, gap: SPACING.lg },
   island: { alignItems: 'center', padding: SPACING.md, borderRadius: 26, backgroundColor: COLORS.paper2 },
   islandNight: { backgroundColor: COLORS.band },
+  zoomBadge: {
+    position: 'absolute',
+    top: SPACING.sm,
+    right: SPACING.sm,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: COLORS.surface,
+  },
   /** Op kerstdag een winterlucht, waar de sneeuw tegen te zien is. */
   islandChristmas: { backgroundColor: PIXEL.tiles.sky },
   form: { gap: SPACING.md },

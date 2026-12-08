@@ -113,7 +113,7 @@ export default function BlokWinkelScreen() {
                 'Unlock these buildings first; after that, build them as often as you like.',
               )}
             </Text>
-            {(shop.buildings ?? []).map((building) => {
+            {byPrice(shop.buildings ?? []).map((building) => {
               const has = shop.owned.includes(`building:${building.key}`);
               return (
                 <Card key={building.key} style={styles.theme}>
@@ -140,7 +140,7 @@ export default function BlokWinkelScreen() {
             <Text style={styles.section}>{t("Thema's", 'Themes')}</Text>
           </>
         ) : null}
-        {STUDY_THEMES.map((theme) => {
+        {byPrice(STUDY_THEMES).map((theme) => {
           const has = shop.owned.includes(`theme:${theme.key}`);
           const active = shop.theme === theme.key;
           return (
@@ -196,7 +196,7 @@ export default function BlokWinkelScreen() {
             />
           </Card>
           <View style={styles.grid}>
-            {all.filter((entry) => entry.shelf === tab).map((entry) => {
+            {byPrice(all.filter((entry) => entry.shelf === tab)).map((entry) => {
               const has = shop.owned.includes(`avatar:${entry.key}`);
               return (
                 <Pressable
@@ -227,6 +227,11 @@ export default function BlokWinkelScreen() {
       )}
     </HeadScroll>
   );
+}
+
+/** Van goedkoop naar duur; wat evenveel kost, blijft in de volgorde van het contract. */
+function byPrice<T extends { price: number }>(items: readonly T[]): T[] {
+  return [...items].sort((a, b) => a.price - b.price);
 }
 
 function buyLabel(coins: number, price: number, owned: boolean, active: boolean, use: string, inUse: string): string {

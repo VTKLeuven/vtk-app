@@ -82,7 +82,7 @@ export default function StudiegenootScreen() {
         </View>
       ) : null}
 
-      {member && !member.isYou && group && group.kind !== 'praesidium' ? (
+      {member && !member.isYou && group ? (
         <Button label={t('Op bezoek', 'Visit')} variant="ghost" onPress={() => router.push(`/bezoek/${userId}?groep=${encodeURIComponent(groupId)}`)} />
       ) : null}
 

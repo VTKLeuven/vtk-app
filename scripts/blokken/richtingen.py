@@ -379,25 +379,27 @@ def materialen():
 
 
 def mobiliteit():
+  # Een vrachtwagen met oplegger van opzij: een gele container met ribben, een rode cabine
+  # met een raam, en kleine wielen zodat hij niet op een speelgoedauto lijkt.
   d = Doek('#d6e6c8')
   d.ascii([
     '....................',
     '....................',
     '....................',
     '....................',
-    '.kkkkkkkkkkk........',
-    '.kyyyyyyyyyk........',
-    '.kyyyyyyyyykkkkk....',
-    '.kyyyyyyyyykllwk....',
-    '.kyyyyyyyyykllwwk...',
-    '.kyyyyyyyyykrrrrrk..',
-    '.kyyyyyyyyykrrrrrk..',
-    '.kyyyyyyyyykrrrrrk..',
-    '.kkkkkkkkkkkkkkkkk..',
-    '..kkkk......kkkk....',
-    '.kkcckk....kkcckk...',
-    '.kkcckk....kkcckk...',
-    '..kkkk......kkkk....',
+    '....................',
+    'kkkkkkkkkkkkk.......',
+    'kyoyyoyyoyyok.......',
+    'kyoyyoyyoyyokkkkk...',
+    'kyoyyoyyoyyoklllkk..',
+    'kyoyyoyyoyyoklllwk..',
+    'kyoyyoyyoyyokrrrrrk.',
+    'kyoyyoyyoyyokrrrrrk.',
+    'kkkkkkkkkkkkkrrrRrk.',
+    '.kssssssssssskkkkkk.',
+    '..kcck.kcck....kcck.',
+    '..kcck.kcck....kcck.',
+    '...kk...kk......kk..',
     '....................',
     '....................',
     '....................',

@@ -51,6 +51,12 @@ export const AVATARS: Record<string, { name: string; image: number }> = {
   werktuigkunde: { name: t('Werktuigkunde', 'Mechanical engineering'), image: require('../../assets/blokken/avatar-werktuigkunde.png') },
   dna: { name: 'DNA', image: require('../../assets/blokken/avatar-dna.png') },
   heftruck: { name: t('Heftruck', 'Forklift'), image: require('../../assets/blokken/avatar-heftruck.png') },
+  // Meer dieren (december 2026), getekend door `scripts/blokken/dieren.py`.
+  bij: { name: t('Bij', 'Bee'), image: require('../../assets/blokken/avatar-bij.png') },
+  schildpad: { name: t('Schildpad', 'Turtle'), image: require('../../assets/blokken/avatar-schildpad.png') },
+  woerd: { name: t('Wilde eend (woerd)', 'Mallard drake'), image: require('../../assets/blokken/avatar-woerd.png') },
+  eendvrouw: { name: t('Wilde eend (vrouwtje)', 'Mallard hen'), image: require('../../assets/blokken/avatar-eendvrouw.png') },
+  panda: { name: 'Panda', image: require('../../assets/blokken/avatar-panda.png') },
   // Verdiend en niet te koop (december 2026), getekend door `scripts/blokken/verdiend.py`.
   bibliothecaris: { name: t('Bibliothecaris', 'Librarian'), image: require('../../assets/blokken/avatar-bibliothecaris.png') },
   chipingenieur: { name: t('Chipingenieur', 'Chip engineer'), image: require('../../assets/blokken/avatar-chipingenieur.png') },

@@ -1,7 +1,7 @@
 import { useFestivity } from '../../blokken/feest';
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 
-import { ChevronRight, Coffee, MessageCircle, Settings2 } from 'lucide-react-native';
+import { ChevronRight, Coffee, Maximize2, MessageCircle, Settings2, X } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, AppState, Pressable, RefreshControl, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
@@ -15,11 +15,14 @@ import { CARD_SHADOW } from '../../components/HomeSection';
 import { YellowHead, YellowHeadButton } from '../../components/YellowHead';
 import { Island, type IslandFigure } from '../../components/studies/BlokEiland';
 import { askForBreak, NudgeSheet } from '../../components/studies/BlokBerichten';
-import { BIRDS_HINT, BirdsCard, birdOf } from '../../components/studies/BlokVogels';
+import { BIRDS_HINT, BirdsCard, birdsOf } from '../../components/studies/BlokVogels';
 import { InfoButton } from '../../components/studies/InfoButton';
+import { EilandViewer } from '../../components/studies/EilandViewer';
+import { MemberAvatar } from '../../components/studies/blokArt';
+import { buildingName } from '../../blokken/buildings';
 import { GroupBoard, GroupSheet, rememberGroup, shareGroupCode } from '../../components/studies/BlokGroep';
 import { lockRequired } from '../../components/studies/BlokSlot';
-import { CardList, ErrorState, Loading, SectionHeading, StaleNotice } from '../../components/ui';
+import { Card, CardList, ErrorState, Loading, SectionHeading, StaleNotice } from '../../components/ui';
 import { formatSpan } from '../../format';
 import { t } from '../../i18n';
 import { useTabRouter } from '../../navigation';
@@ -47,6 +50,8 @@ export default function StudiegroepScreen() {
   const [id, setId] = useState(params.id);
   const [asking, setAsking] = useState(false);
   const [sheet, setSheet] = useState<'groups' | 'nudge' | null>(null);
+  const [zoomed, setZoomed] = useState(false);
+  const [picked, setPicked] = useState<string | null>(null);
 
   const resource = useResource('studeren', () => fetchStudyOverview(), 'detail');
   const { reload } = resource;
@@ -95,6 +100,22 @@ export default function StudiegroepScreen() {
 
   const night = isNight();
   const goal = (group.weeklyGoalMinutes ?? 0) * 60;
+  const builders = group.members.filter((member) => member.building).slice(0, MAX_PLOTS);
+  const renderIsland = (islandWidth: number, onPlot?: (key: string) => void) => (
+    <Island
+      plots={builders.map((member) => ({ key: member.userId, building: member.building!, progress: 0.6 }))}
+      look={{ theme: themeToday(overview.theme), night }}
+      size={Math.min(group.memberCount, 6)}
+      width={islandWidth}
+      alive
+      festivity={festivity}
+      figures={islandBirds(group)}
+      onPlot={onPlot}
+      label={t(`${group.liveCount} van de ${group.memberCount} leden bouwen nu`, `${group.liveCount} of ${group.memberCount} members are building now`)}
+    />
+  );
+  const pickedMember = builders.find((member) => member.userId === picked) ?? null;
+  const hasBirds = Boolean(group.birds && (group.birds.early || group.birds.late || group.birds.long || group.birds.goal));
 
   return (
     <>
@@ -137,7 +158,7 @@ export default function StudiegroepScreen() {
           </Text>
         ) : null}
 
-        {group.birds && (group.birds.early || group.birds.late) ? (
+        {hasBirds ? (
           <View style={styles.birds}>
             <BirdsCard group={group} />
             <View style={styles.birdsInfo}>
@@ -165,21 +186,18 @@ export default function StudiegroepScreen() {
         ) : null}
 
         <SectionHeading>{t('Wat jullie nu bouwen', 'What you are building now')}</SectionHeading>
-        <View style={[styles.island, night && styles.islandNight, !night && !IS_DARK && isChristmas() && styles.islandChristmas]}>
-          <Island
-            plots={group.members
-              .filter((member) => member.building)
-              .slice(0, MAX_PLOTS)
-              .map((member) => ({ key: member.userId, building: member.building!, progress: 0.6 }))}
-            look={{ theme: themeToday(overview.theme), night }}
-            size={Math.min(group.memberCount, 6)}
-            width={Math.min(width - SPACING.lg * 4, 320)}
-            alive
-            festivity={festivity}
-            figures={islandBirds(group)}
-            label={t(`${group.liveCount} van de ${group.memberCount} leden bouwen nu`, `${group.liveCount} of ${group.memberCount} members are building now`)}
-          />
-        </View>
+        {/* Een tik opent het eiland over het hele scherm, om in te zoomen en rond te kijken, zoals op Mijn Leuven. */}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityHint={t('Opent het eiland over het hele scherm', 'Opens the island full screen')}
+          onPress={() => setZoomed(true)}
+          style={[styles.island, night && styles.islandNight, !night && !IS_DARK && isChristmas() && styles.islandChristmas]}
+        >
+          {renderIsland(Math.min(width - SPACING.lg * 4, 320))}
+          <View style={styles.zoomBadge} pointerEvents="none">
+            <Maximize2 color={COLORS.strong} size={16} />
+          </View>
+        </Pressable>
 
         {group.kind === 'praesidium' && !group.isOwner ? null : (
         <CardList>
@@ -225,19 +243,54 @@ export default function StudiegroepScreen() {
         />
       ) : null}
       {sheet === 'nudge' ? <NudgeSheet group={group} onClose={() => setSheet(null)} /> : null}
+      {zoomed ? (
+        <EilandViewer
+          title={group.name}
+          night={night}
+          island={(islandWidth) => renderIsland(islandWidth, setPicked)}
+          footer={
+            pickedMember?.building ? (
+              <Card style={styles.plotCard}>
+                <MemberAvatar member={pickedMember} size={44} ring={false} />
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityHint={t('Toont de cijfers', 'Shows the statistics')}
+                  style={styles.flex}
+                  onPress={() => {
+                    setZoomed(false);
+                    setPicked(null);
+                    router.push(
+                      pickedMember.isYou ? '/blok-statistieken' : `/studiegenoot/${pickedMember.userId}?groep=${encodeURIComponent(group.id)}`,
+                    );
+                  }}
+                >
+                  <Text style={styles.rowTitle} numberOfLines={1}>
+                    {pickedMember.isYou ? t('Jij', 'You') : pickedMember.name}
+                  </Text>
+                  <Text style={styles.hint}>{buildingName(pickedMember.building)}</Text>
+                </Pressable>
+                <Pressable accessibilityRole="button" accessibilityLabel={t('Sluiten', 'Close')} onPress={() => setPicked(null)} hitSlop={10}>
+                  <X color={COLORS.muted} size={20} />
+                </Pressable>
+              </Card>
+            ) : null
+          }
+          onClose={() => {
+            setZoomed(false);
+            setPicked(null);
+          }}
+        />
+      ) : null}
     </>
   );
 }
 
-/** De vogels op het dak van wie ze draagt, als die nu bouwt; één per dak, anders staan ze enkel in de kaart. */
+/** De vogels op het dak van wie ze draagt, als die nu bouwt; wie er meer heeft, krijgt ze naast elkaar. */
 function islandBirds(group: AppStudyGroup): IslandFigure[] {
-  const seen = new Set<string>();
-  return group.members.flatMap((member) => {
-    const bird = birdOf(group, member.userId);
-    if (!bird || seen.has(member.userId)) return [];
-    seen.add(member.userId);
-    return [{ key: bird, plot: member.userId, figure: bird, spot: 'roof' as const }];
-  });
+  // Wie de haan en de specht is, draagt ze allebei, naast elkaar op zijn dak.
+  return group.members.flatMap((member) =>
+    birdsOf(group, member.userId).map((bird, slot) => ({ key: `${bird}-${member.userId}`, plot: member.userId, figure: bird, spot: 'roof' as const, slot })),
+  );
 }
 
 /** Iemand uit de groep halen: lang drukken op een naam in de ranglijst, enkel voor wie de groep maakte. */
@@ -317,6 +370,19 @@ const styles = StyleSheet.create({
   birdsInfo: { position: 'absolute', top: 6, right: 6 },
   island: { alignItems: 'center', padding: SPACING.lg, borderRadius: 26, backgroundColor: COLORS.paper2 },
   islandNight: { backgroundColor: COLORS.band },
+  zoomBadge: {
+    position: 'absolute',
+    top: SPACING.sm,
+    right: SPACING.sm,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: COLORS.surface,
+  },
+  plotCard: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
+  flex: { flex: 1, minWidth: 0 },
   /** Op kerstdag een winterlucht, waar de sneeuw tegen te zien is. */
   islandChristmas: { backgroundColor: PIXEL.tiles.sky },
 });

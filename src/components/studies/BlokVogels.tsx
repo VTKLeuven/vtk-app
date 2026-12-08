@@ -35,6 +35,11 @@ export function birdOf(group: AppStudyGroup, userId: string): FigureKey | null {
   return BIRDS.find((bird) => holderOf(group.birds, bird)?.userId === userId) ?? null;
 }
 
+/** Alle vogels die iemand nu draagt, in de volgorde van `BIRDS`. */
+export function birdsOf(group: AppStudyGroup, userId: string): FigureKey[] {
+  return BIRDS.filter((bird) => holderOf(group.birds, bird)?.userId === userId);
+}
+
 /** De naam van de vogel, voor naast een naam in de ranglijst. */
 export function birdLabel(bird: FigureKey | null | undefined): string | null {
   if (bird === 'haan') return t('vroege vogel', 'early bird');

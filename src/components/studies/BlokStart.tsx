@@ -180,8 +180,32 @@ export function BlokStart({
     landmark: LANDMARK_TITLE,
   };
 
+  const chooseMode = (next: AppStudyMode) => {
+    setMode(next);
+    setPref(MODE_PREF, next);
+  };
+
   return (
     <View style={styles.root}>
+      {/* Drie manieren van studeren, zichtbaar en niet weggestopt in Instellingen (december 2026). */}
+      <View style={styles.modes}>
+        <Segments
+          value={mode}
+          options={[
+            { value: 'timer', label: 'Timer' },
+            { value: 'stopwatch', label: 'Stopwatch' },
+            { value: 'pomodoro', label: 'Pomodoro' },
+          ]}
+          onChange={chooseMode}
+        />
+        <Text style={styles.modeLine}>
+          {mode === 'stopwatch'
+            ? t('Zolang je wil. Op het einde kies je zelf het gebouw.', 'As long as you like. At the end you choose the building.')
+            : mode === 'pomodoro'
+              ? t(`Rondes van ${cycle.focus} min met ${cycle.rest} min pauze.`, `Rounds of ${cycle.focus} min with ${cycle.rest} min breaks.`)
+              : t('Het gebouw bepaalt de tijd. Veeg voor een ander.', 'The building sets the time. Swipe for another.')}
+        </Text>
+      </View>
       {mode === 'stopwatch' ? (
         <View style={[styles.growing, { height: image * 1.12 }]}>
           <BuildingImage building="bos" progress={0} width={image} />
@@ -244,6 +268,28 @@ export function BlokStart({
         )}
       </Pressable>
 
+      {/* Het grote bouwwerk waar elke sessie aan meetelt: kiezen kan hier, niet enkel via de lijst met gebouwen. */}
+      {landmark || canChooseLandmark(overview) ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={
+            landmark
+              ? t(`Groot bouwwerk: ${buildingName(landmark.key)}, ${landmarkLine(landmark)}. Tik om te wijzigen`, `Landmark: ${buildingName(landmark.key)}, ${landmarkLine(landmark)}. Tap to change`)
+              : t('Kies een groot bouwwerk', 'Choose a landmark')
+          }
+          onPress={() => setSheet('landmark')}
+          style={({ pressed }) => [styles.landmarkLine, pressed && styles.pressed]}
+        >
+          {landmark ? <LandmarkImage landmark={landmark} width={30} /> : null}
+          <Text style={styles.landmarkText} numberOfLines={1}>
+            {landmark
+              ? t(`${buildingName(landmark.key)}, ${landmarkLine(landmark)}`, `${buildingName(landmark.key)}, ${landmarkLine(landmark)}`)
+              : t('Kies een groot bouwwerk om naartoe te studeren', 'Choose a landmark to study towards')}
+          </Text>
+          <ChevronRight color={COLORS.muted} size={16} />
+        </Pressable>
+      ) : null}
+
       {/* Enkel wanneer het gevolgen heeft voor de ranglijst; de rest staat in Instellingen. */}
       {required && !CAN_LOCK ? <Text style={styles.warning}>{CANNOT_LOCK}</Text> : null}
       {required && CAN_LOCK && !withLock ? (
@@ -258,28 +304,7 @@ export function BlokStart({
         <Sheet visible title={titles[open]} onClose={close}>
           {open === 'settings' ? (
             <>
-              <Segments
-                value={mode}
-                options={[
-                  { value: 'timer', label: 'Timer' },
-                  { value: 'stopwatch', label: 'Stopwatch' },
-                  { value: 'pomodoro', label: 'Pomodoro' },
-                ]}
-                onChange={(next) => {
-                  setMode(next);
-                  setPref(MODE_PREF, next);
-                }}
-              />
-              <Text style={styles.explain}>
-                {mode === 'stopwatch'
-                  ? t('Je kiest niets. Hoe langer je blijft, hoe groter het gebouw.', 'You choose nothing. The longer you stay, the bigger the building.')
-                  : mode === 'pomodoro'
-                    ? t(
-                        `Rondes van ${cycle.focus} minuten met ${cycle.rest} minuten pauze. In de pauze zijn je apps open.`,
-                        `Rounds of ${cycle.focus} minutes with ${cycle.rest}-minute breaks. Your apps are open during breaks.`,
-                      )
-                    : t('Je kiest een gebouw, en dat bepaalt de tijd.', 'You choose a building, and it sets the time.')}
-              </Text>
+              {/* Timer, stopwatch of pomodoro staat sinds december 2026 op Blokken zelf; hier enkel de lengte van een pomodoro. */}
               {mode === 'pomodoro' ? (
                 <Choices
                   value={pomodoro}
@@ -587,6 +612,20 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.7 },
 
   explain: { ...TYPE.small, fontSize: 14, color: COLORS.body },
+  modes: { gap: 6 },
+  modeLine: { ...TYPE.small, color: COLORS.muted, textAlign: 'center' },
+  landmarkLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'center',
+    gap: SPACING.sm,
+    maxWidth: '100%',
+    minHeight: 40,
+    paddingHorizontal: 14,
+    borderRadius: RADIUS.pill,
+    backgroundColor: COLORS.surface,
+  },
+  landmarkText: { flexShrink: 1, fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.strong },
   row: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, minHeight: 60 },
   flex: { flex: 1 },
   rowTitle: { fontFamily: FONTS.semibold, fontSize: 16, color: COLORS.ink },

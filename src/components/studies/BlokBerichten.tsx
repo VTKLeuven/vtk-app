@@ -7,6 +7,7 @@ import type { AppStudyGroup, AppStudyMemberState, AppStudyNudgeErrorCode } from 
 import { sendStudyNudge } from '../../api/endpoints';
 import { messageFor } from '../../api/useResource';
 import { t } from '../../i18n';
+import { todayKey } from '../../monthGrid';
 import { getPref, setPref } from '../../storage';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../../theme/tokens';
 import { Sheet } from '../planning/PlanningSheets';
@@ -25,6 +26,8 @@ function nudgeErrorText(error: unknown): string {
       return t('Intussen is die persoon al bezig.', 'That person is already studying.');
     case 'QUIET_HOURS':
       return t('Dit bericht kan enkel tussen 9 en 21 uur.', 'This message can only be sent between 9 am and 9 pm.');
+    case 'ENOUGH_TODAY':
+      return t('Die persoon werd vandaag al drie keer gepord. Morgen kan het weer.', 'That person was already nudged three times today. Try again tomorrow.');
     case 'NOT_FOUND':
       return t('Die persoon zit niet meer in deze groep.', 'That person is no longer in this group.');
     default:
@@ -50,17 +53,43 @@ export async function askForBreak(group: AppStudyGroup): Promise<void> {
   }
 }
 
+/**
+ * Wie je vandaag al aanmoedigde of porde, per groep en op het toestel. De server laat het
+ * maar een keer per dag toe; zonder dit stond de knop na het herladen of in het blad
+ * terug klaar, en antwoordde een tik dan met een fout.
+ */
+function sentKey(groupId: string): string {
+  return `blokken.porren.${groupId}`;
+}
+
+function readSent(groupId: string): string[] {
+  try {
+    const stored = JSON.parse(getPref(sentKey(groupId)) ?? 'null') as { day?: string; ids?: string[] } | null;
+    return stored?.day === todayKey() && Array.isArray(stored.ids) ? stored.ids : [];
+  } catch {
+    return [];
+  }
+}
+
+function rememberSent(groupId: string, userId: string): string[] {
+  const ids = [...new Set([...readSent(groupId), userId])];
+  setPref(sentKey(groupId), JSON.stringify({ day: todayKey(), ids }));
+  return ids;
+}
+
 /** Aanmoedigen of porren, per persoon: de knop staat naast elke naam in de ranglijst. */
 export function useNudges(group: AppStudyGroup) {
-  const [sent, setSent] = useState<string[]>([]);
+  const [sent, setSent] = useState<string[]>(() => readSent(group.id));
   const [busy, setBusy] = useState(false);
   const send = async (member: AppStudyMemberState) => {
     setBusy(true);
     try {
       const result = await sendStudyNudge(group.id, { kind: member.studying ? 'cheer' : 'nudge', userId: member.userId });
-      setSent((current) => [...current, member.userId]);
+      setSent(rememberSent(group.id, member.userId));
       if (result.sent === 0) Alert.alert(t('Niet aangekomen', 'Not delivered'), NOBODY);
     } catch (error) {
+      // Vandaag al verstuurd (van een ander toestel, of voor dit bijhield): dan staat de knop ook hier op verstuurd.
+      if (error instanceof ApiError && error.code === 'TOO_SOON') setSent(rememberSent(group.id, member.userId));
       Alert.alert(t('Dat lukte niet', 'That did not work'), nudgeErrorText(error));
     } finally {
       setBusy(false);

@@ -117,7 +117,7 @@ const INFO: Record<string, Info> = {
   wijk: {
     name: t('Studentenwijk Arenberg', 'Arenberg residences'),
     fact: t(
-      'De residenties heten naar bergen, zoals de Eiger, de K2 en de Annapurna.',
+      'De residenties zijn vernoemd naar bergen, zoals de Eiger, de K2 en de Annapurna.',
       'The residences are named after mountains, such as the Eiger, K2 and Annapurna.',
     ),
   },
@@ -138,8 +138,8 @@ const INFO: Record<string, Info> = {
   quadrivium: {
     name: 'Quadrivium',
     fact: t(
-      'In de grote aula kunnen 600 studenten zitten.',
-      'The large lecture hall seats 600 students.',
+      'In Aula Rosalind Franklin kunnen 600 studenten zitten.',
+      'Aula Rosalind Franklin seats 600 students.',
     ),
   },
   landbouw: {
@@ -203,8 +203,8 @@ const INFO: Record<string, Info> = {
   wtk: {
     name: t('Werktuigkunde', 'Mechanical Engineering'),
     fact: t(
-      'Werktuigkunde ligt op Celestijnenlaan 300. Je herkent het gebouw aan de lier voor de deur.',
-      'Mechanical Engineering is at Celestijnenlaan 300. You can spot the building by the winch in front of it.',
+      'Werktuigkunde ligt op Celestijnenlaan 300. Je herkent het gebouw aan het tandwiel voor de deur.',
+      'Mechanical Engineering is at Celestijnenlaan 300. You can spot the building by the gear in front of it.',
     ),
   },
 };

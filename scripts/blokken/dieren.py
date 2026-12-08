@@ -1,0 +1,146 @@
+"""Nieuwe dieren voor de winkel (december 2026): `python3 scripts/blokken/dieren.py`.
+
+Een wilde eend (woerd en vrouwtje) naast de badeend, een panda, een bij en een schildpad.
+Zelfde stijl als de andere dieren in `avatars/`: 20 pixels, een pastel vlak, vlakke kleuren
+en enkel een donkere lijn waar dat de vorm leesbaar maakt. `maak.py` vergroot ze daarna.
+"""
+import math, os, sys
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.dirname(__file__))
+from richtingen import Doek, INK
+
+INK.update({
+  'e': '#1f6b47', 'E': '#3aa874', 'Y': '#d9c23f', 'C': '#e4e6ec', 'q': '#8d8178', 'Q': '#6e625a',
+  'h': '#c9a77c', 'H': '#9c7a52', 'j': '#5b3d26', 'O': '#ef7d2a', 'v': '#7fb069', 'V': '#557f42',
+  'z': '#f4f4f2', 'Z': '#d8d8d4', 'x': '#24242c',
+})
+
+
+def ellips(cx, cy, rx, ry):
+  return lambda x, y: ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1
+
+
+def poten(d):
+  # Oranje poten met zwemvliezen, onder het lijf
+  for x in (8, 11):
+    d.zet(x, 16, 'O'); d.zet(x, 17, 'O')
+    d.zet(x - 1, 18, 'O'); d.zet(x, 18, 'O'); d.zet(x + 1, 18, 'O')
+
+
+def woerd():
+  # Van opzij, naar rechts: groene kop, witte halsring, bruine borst, grijs lijf, zwarte krul
+  d = Doek('#cfe6f2')
+  poten(d)
+  d.vorm(ellips(9, 12.4, 6.6, 3.4), 'C', None)
+  d.vorm(ellips(8.2, 11.6, 4.8, 1.9), 'q', None)  # de vleugel
+  for x in range(5, 8):
+    d.zet(x, 12, 'b')  # de blauwe spiegel
+  d.vorm(ellips(14.2, 11.8, 2.6, 2.8), 'n', None)  # de bruine borst
+  d.vorm(ellips(2.6, 11.0, 1.6, 1.4), 'k', None)  # de staart
+  d.zet(1, 9, 'k'); d.zet(2, 9, 'k')  # het krulletje
+  d.zet(3, 13, 'w'); d.zet(2, 12, 'w')
+  d.rect(11, 6, 14, 9, 'e')  # de hals
+  for x in range(11, 15):
+    d.zet(x, 9, 'w')  # de witte halsring
+  d.vorm(ellips(13.6, 5.0, 2.7, 2.4), 'e', None)  # de kop
+  d.zet(12, 4, 'E'); d.zet(13, 3, 'E'); d.zet(12, 5, 'E')  # de glans op de kop
+  d.zet(14, 4, 'k')  # het oog
+  for x in range(16, 19):
+    d.zet(x, 6, 'Y')
+  d.zet(16, 5, 'Y'); d.zet(17, 5, 'Y')
+  d.zet(18, 5, 'k')  # de nagel van de snavel
+  return d
+
+
+def eendvrouw():
+  # Hetzelfde silhouet, gespikkeld bruin, met een oranje snavel en een donkere oogstreep
+  d = Doek('#f3e3c6')
+  poten(d)
+  vol = d.vorm(ellips(9, 12.4, 6.6, 3.4), 'h', None)
+  for x, y in vol:
+    if (x + 2 * y) % 4 == 0:
+      d.zet(x, y, 'H')  # de spikkels
+  for x, y in vol:
+    if ((x - 8.2) / 4.8) ** 2 + ((y + .5 - 11.6) / 1.9) ** 2 <= 1:
+      d.zet(x, y, 'H' if (x + y) % 3 else 'j')  # de vleugel, donkerder geschubd
+  for x in range(5, 8):
+    d.zet(x, 12, 'b')
+  d.vorm(ellips(2.6, 11.4, 1.6, 1.3), 'H', None)
+  d.rect(11, 6, 14, 9, 'h')
+  for y in range(6, 10):
+    d.zet(12 + (y % 2), y, 'H')
+  d.vorm(ellips(13.6, 5.0, 2.7, 2.4), 'h', None)
+  d.zet(12, 3, 'H'); d.zet(13, 3, 'H'); d.zet(14, 3, 'H')  # de kruin
+  for x in range(12, 17):
+    d.zet(x, 5, 'H')  # de oogstreep
+  d.zet(14, 4, 'k')
+  for x in range(16, 19):
+    d.zet(x, 6, 'O')
+  d.zet(16, 5, 'O'); d.zet(17, 5, 'j')  # oranje snavel met een donker zadel
+  d.zet(18, 5, 'O')
+  return d
+
+
+def panda():
+  # Van voren, de kop: wit met zwarte oren, oogvlekken die naar buiten zakken, en een neus
+  d = Doek('#d6ecd2')
+  for cx in (4.5, 15.5):
+    d.vorm(ellips(cx, 4.5, 2.6, 2.6), 'x', None)
+  d.vorm(ellips(10, 11, 8, 7), 'z', None)
+  for y in range(14, 18):
+    for x in range(3, 17):
+      if ((x - 10) / 8) ** 2 + ((y - 11) / 7) ** 2 <= 1 and y > 15:
+        d.zet(x, y, 'Z')  # de schaduw onder de kin
+  for k in (-1, 1):
+    cx = 10 + k * 3.6
+    d.vorm(lambda x, y, cx=cx, k=k: (((x - cx) * 0.9 + (y - 10.5) * 0.45 * k) / 1.9) ** 2
+           + ((-(x - cx) * 0.45 * k + (y - 10.5) * 0.9) / 2.8) ** 2 <= 1, 'x', None)
+    d.zet(int(cx + 0.5 * -k + (0 if k > 0 else -1)) + (1 if k > 0 else 1), 9, 'w')  # het glimlicht
+  d.rect(9, 13, 10, 13, 'x')
+  d.zet(8, 13, 'x'); d.zet(11, 13, 'x')
+  d.zet(9, 14, 'x'); d.zet(10, 14, 'x')
+  d.zet(8, 15, 'x'); d.zet(11, 15, 'x')  # de mond
+  return d
+
+
+def bij():
+  # Van boven: gestreept lijf, twee vleugels, voelsprieten
+  d = Doek('#fff1b8')
+  for cx in (6.0, 14.0):
+    d.vorm(ellips(cx, 7.5, 3.6, 2.6), 'l', 'b')
+  d.vorm(ellips(10, 12, 4.2, 5.4), 'y', 'k')
+  for y in (10, 13, 16):
+    for x in range(5, 16):
+      if ((x + .5 - 10) / 4.2) ** 2 + ((y + .5 - 12) / 5.4) ** 2 <= 1:
+        d.zet(x, y, 'k')
+  d.vorm(ellips(10, 5.6, 2.4, 2.0), 'k', None)  # de kop
+  d.zet(9, 5, 'w'); d.zet(11, 5, 'w')
+  d.lijn(9, 4, 7, 1, 'k'); d.lijn(11, 4, 13, 1, 'k')
+  d.zet(10, 18, 'k')  # de angel
+  return d
+
+
+def schildpad():
+  # Van opzij, naar rechts: een bolle schaal met zeshoeken, kop en pootjes
+  d = Doek('#d9eef0')
+  for x in (5, 8, 12, 15):
+    d.rect(x, 14, x + 1, 16, 'v')
+    d.zet(x, 16, 'V')
+  d.vorm(ellips(17, 12, 2.2, 1.8), 'v', None)  # de kop
+  d.zet(17, 11, 'k')
+  d.zet(19, 12, 'V')
+  d.vorm(lambda x, y: ((x - 10) / 7.5) ** 2 + ((y - 14) / 7.5) ** 2 <= 1 and y < 14.2, 'n', 'j')
+  for x, y in ((7, 9), (10, 8), (13, 9), (8, 12), (12, 12), (5, 12), (15, 12)):
+    for dx, dy in ((0, 0), (1, 0), (0, 1), (1, 1)):
+      d.zet(x + dx, y + dy, 't')  # de platen van de schaal
+  for x in range(3, 18):
+    d.zet(x, 14, 'j')  # de rand van de schaal
+  return d
+
+
+ALLE = dict(woerd=woerd, eendvrouw=eendvrouw, panda=panda, bij=bij, schildpad=schildpad)
+
+if __name__ == '__main__':
+  for naam, teken in ALLE.items():
+    teken().bewaar(naam)
+  print(len(ALLE), 'dieren in', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'avatars'))

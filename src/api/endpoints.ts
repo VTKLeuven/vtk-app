@@ -578,6 +578,11 @@ export function shortenStudySitting(id: string, seconds: number): Promise<AppStu
   return apiFetch(appApi(`/studeren/sessies/${encodeURIComponent(id)}`), { method: 'PATCH', body: { seconds } });
 }
 
+/** Na een stopwatch zelf het gebouw kiezen, uit wat niet langer duurt dan je zat. */
+export function chooseStopwatchBuilding(id: string, building: string): Promise<AppStudySittingChange> {
+  return apiFetch(appApi(`/studeren/sessies/${encodeURIComponent(id)}`), { method: 'PATCH', body: { building } });
+}
+
 /** Een vorige keer zitten weggooien. */
 export function deleteStudySitting(id: string): Promise<AppStudySittingChange> {
   return apiFetch(appApi(`/studeren/sessies/${encodeURIComponent(id)}`), { method: 'DELETE' });

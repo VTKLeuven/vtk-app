@@ -73,61 +73,58 @@ def vaandel():  # groep-5: de vlag van VTK
   return v
 
 
-def panda():  # activiteiten: de knuffelpanda, zittend, met zwarte oren, ogen, armen en benen
-  N = 18
-  v = V(N, N, 26)
+def panda():  # activiteiten: de knuffelpanda, zittend, met een grote ronde kop, zwarte oren, oogvlekken, armen en benen
+  N, H = 24, 32
+  v = V(N, N, H)
   S2 = math.sqrt(2)
+  mid = (N - 1) / 2
 
-  def bol(cx, cy, cz, rx, ry, rz, kleur):
+  def lokaal(x, y):
+    # rechts op het scherm en naar de kijker toe
+    return (x - mid - (y - mid)) / S2, (x - mid + (y - mid)) / S2
+
+  def bol(cr, cf, cz, rr, rf, rz, kleur):
     for x in range(N):
       for y in range(N):
-        for z in range(26):
-          if ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 + ((z - cz) / rz) ** 2 <= 1:
-            c = kleur(x, y, z) if callable(kleur) else kleur
+        r, f = lokaal(x, y)
+        for z in range(H):
+          if ((r - cr) / rr) ** 2 + ((f - cf) / rf) ** 2 + ((z - cz) / rz) ** 2 <= 1:
+            c = kleur(r, f, z) if callable(kleur) else kleur
             if c:
               v.p(x, y, z, c)
 
-  zacht = lambda a, b: lambda x, y, z: a if (x * 2 + y + z) % 5 else b
-  wit = zacht('po_bal', 'po_bal2')
-  zwart = zacht('po_hoed', 'po_hoed2')
-  # Buik en rug, wit, met zwarte schouders achteraan
-  bol(8, 8, 7, 5.6, 5.6, 6.6, lambda x, y, z: ('po_hoed' if (x + y) < 13 and z > 7 else wit(x, y, z)))
-  # Benen: zwart, naar voren gestoken
-  for ox, oy in ((13.2, 7.0), (7.0, 13.2)):
-    bol(ox, oy, 2.4, 2.6, 2.6, 2.4, zwart)
-  # Armen: zwart, langs de zij naar voren
-  for ox, oy in ((12.6, 3.4), (3.4, 12.6)):
-    bol(ox, oy, 8.5, 2.3, 2.3, 3.6, zwart)
-  # Kop
-  hx, hy, hz, R = 8.6, 8.6, 17.5, 5.4
-  ogen = [(-0.38, 0.04), (0.38, 0.04)]
+  zwart = lambda r, f, z: 'po_hoed2' if f < -1.5 else 'po_hoed'
+  # Het lijf: wit en peervormig, bovenaan in de schaduw van de kop
+  bol(0, 0, 8.0, 4.9, 4.4, 6.6, lambda r, f, z: 'po_wit2' if z > 13.5 else 'po_bal')
+  # De benen: zwart, gestrekt naar voren, met een lichte zool
+  for sr in (-1, 1):
+    bol(sr * 3.0, 3.4, 2.4, 2.4, 3.4, 2.4, 'po_hoed')
+  # De armen: zwart, van de schouder langs de zij naar voren
+  for sr in (-1, 1):
+    bol(sr * 4.6, 1.0, 9.0, 2.2, 2.4, 4.4, zwart)
+  # De kop: groot en rond, zoals bij een knuffel
+  hz, R = 20.5, 7.4
 
-  def kop(x, y, z):
-    dx, dy, dz = x - hx, y - hy, z - hz
-    d = math.sqrt(dx * dx + dy * dy + dz * dz) or 1
-    # De kijker kijkt langs (1, 1, 1): dat is vooraan; rechts en omhoog zoals op het scherm.
-    voor = (dx + dy + dz) / math.sqrt(3) / d
-    u = (dx - dy) / S2 / d
-    w = (2 * dz - dx - dy) / math.sqrt(6) / d
-    if voor > 0.45:
-      if u * u * 0.6 + (w + 0.3) ** 2 < 0.014:
-        return 'po_hoed'  # neus
-      for eu, ew in ogen:
-        a, b = u - eu, w - ew
-        # schuine vlek, naar buiten en naar onder gekanteld zoals bij een panda
-        k = 1 if eu > 0 else -1
-        p1 = (a * 0.94 - b * 0.34 * k)
-        p2 = (a * 0.34 * k + b * 0.94)
-        if (p1 / 0.19) ** 2 + (p2 / 0.26) ** 2 <= 1:
-          return 'dark' if (p1 ** 2 + (p2 - 0.03) ** 2) < 0.004 else 'po_hoed'
-    return wit(x, y, z)
+  def kop(r, f, z):
+    dr, df, dz = r, f - 0.4, (z - hz) / 0.9
+    d = math.sqrt(dr * dr + df * df + dz * dz) or 1
+    u, w, voor = dr / d, dz / d, df / d
+    if voor > 0.2:
+      for k in (-1, 1):
+        # oogvlek: een schuine druppel die naar buiten toe zakt
+        a, b = u - k * 0.33, w - 0.52
+        p1 = a * 0.94 + b * 0.34 * k
+        p2 = -a * 0.34 * k + b * 0.94
+        if (p1 / 0.2) ** 2 + (p2 / 0.3) ** 2 <= 1:
+          return 'po_hoed'
+    return 'po_bal'
 
-  bol(hx, hy, hz, R, R, R * 0.92, kop)
-  # Oren: zwart, bovenaan links en rechts
-  for su in (-1, 1):
-    ox = hx + su * 3.6 / S2 - 0.6
-    oy = hy - su * 3.6 / S2 - 0.6
-    bol(ox, oy, hz + 4.2, 1.9, 1.9, 1.7, zwart)
+  bol(0, 0.4, hz, R, R * 0.95, R * 0.9, kop)
+  # De snuit: een wit bolletje vooraan, met een zwarte neus erop
+  bol(0, 6.4, hz - 0.6, 2.4, 1.7, 1.8, lambda r, f, z: 'po_hoed' if z > hz - 0.2 and abs(r) < 1.3 else 'po_bal')
+  # De oren: zwart, bovenaan opzij en een beetje naar achter
+  for sr in (-1, 1):
+    bol(sr * 5.2, -0.8, hz + 5.4, 2.4, 1.8, 2.3, zwart)
   return v
 
 
@@ -274,23 +271,23 @@ def lamp():  # development: een gloeilamp die brandt
   return v
 
 
-def kelk():  # fakbar: een groot bierglas op een voet (kelk), met schuimkraag en rood etiket
-  N = 16
-  v = V(N, N, 30)
-  cx = cy = 7.5
+def kelk():  # fakbar: de kelk van de toog, een bierglas op een voet met schuimkraag, gouden boord en rood etiket
+  N, H = 14, 33
+  v = V(N, N, H)
+  cx = cy = (N - 1) / 2
 
   def straal(z):
     if z <= 1:
-      return 4.4 if z == 0 else 2.4  # de voet, plat
-    if z <= 9:
-      return 2.1 if z in (5, 6) else 1.5  # de steel met zijn knop
-    if z <= 13:
-      return (2.2, 3.5, 4.5, 5.2)[z - 10]  # de ronde onderkant van de kelk
-    if z <= 25:
-      return 5.5 + 0.45 * math.sin((z - 13) / 13 * math.pi)  # bol, en bovenaan weer iets smaller
-    return 5.4
+      return (3.9, 3.0)[z]  # de voet, breed en plat
+    if z <= 11:
+      return 1.6 if z in (6, 7) else 0.9  # de dunne steel met zijn geslepen knop
+    if z <= 15:
+      return (2.2, 3.3, 4.0, 4.5)[z - 12]  # de ronde onderkant van de kelk
+    if z <= 30:
+      return 4.6 + 0.8 * (z - 16) / 14  # de kelk wijkt naar boven toe open
+    return 4.2  # de kop van het schuim, net boven de rand
 
-  for z in range(0, 28):
+  for z in range(0, 32):
     r = straal(z)
     for x in range(N):
       for y in range(N):
@@ -300,19 +297,25 @@ def kelk():  # fakbar: een groot bierglas op een voet (kelk), met schuimkraag en
           continue
         voor = (dx + dy) / math.sqrt(2) / max(d, 0.01)  # 1 vooraan, -1 achteraan
         rechts = (dx - dy) / math.sqrt(2) / max(r, 0.01)  # -1 links, 1 rechts op het scherm
-        if z <= 9:
+        schuim = 'po_bal' if (x * 3 + y + z) % 5 else 'po_bal2'
+        if z <= 11:
           c = 'po_kraag2' if rechts > 0.45 else ('po_kraag' if rechts > -0.1 else 'po_glas')
-        elif z >= 25:
-          c = 'po_bal' if (x * 3 + y + z) % 5 else 'po_bal2'  # schuim
+        elif z >= 26:
+          # schuim, met de gouden boord rond de rand van het glas
+          c = 'po_kwast' if z == 30 and d > r - 1.0 and voor > 0.2 else schuim
         else:
-          c = 'po_kaas' if rechts < -0.4 else 'po_folie'
-          if rechts > 0.6:
-            c = 'po_folie2'
-          if z <= 12 and rechts > -0.4:
-            c = 'po_folie2' if z == 10 else 'po_folie'
-          # rood etiket met een gouden rand, vooraan
-          if 15 <= z <= 21 and voor > 0.55 and abs(rechts) < 0.55:
-            c = 'po_kwast' if z in (15, 21) else ('po_wit' if z == 18 and abs(rechts) < 0.4 else 'po_rood')
+          c = 'po_kaas' if rechts < -0.35 else ('po_folie2' if rechts > 0.55 else 'po_folie')
+          # het rode etiket vooraan, met een gouden rand en een witte naam
+          if 17 <= z <= 23 and voor > 0.5 and abs(rechts) < 0.62:
+            if z in (17, 23) or abs(rechts) >= 0.48:
+              c = 'po_kwast'
+            elif z == 20 and abs(rechts) < 0.36:
+              c = 'po_wit'
+            else:
+              c = 'po_rood'
+          # het sterretje boven het etiket
+          if z == 25 and voor > 0.8 and abs(rechts) < 0.12:
+            c = 'po_rood'
         v.p(x, y, z, c)
   return v
 
