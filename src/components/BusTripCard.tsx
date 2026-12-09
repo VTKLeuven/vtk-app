@@ -1,12 +1,14 @@
-import { ArrowRightLeft, ChevronDown, Ellipsis, Footprints, House, Pin, RotateCw, Search, TrainFront } from 'lucide-react-native';
+import { ArrowRightLeft, BusFront, ChevronDown, Ellipsis, Footprints, House, Pin, RotateCw, Search, TrainFront } from 'lucide-react-native';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { AppBusRide } from '../api/contract';
 import {
   alarmAt,
+  busOff,
   currentTime,
   pinTrip,
+  setBusOff,
   planTrip,
   shortPlace,
   syncBusAlarm,
@@ -27,7 +29,7 @@ import { formatTime } from '../format';
 import { t } from '../i18n';
 import { useTabRouter } from '../navigation';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../theme/tokens';
-import { placeLabel, useTrainPrefs, type Train, type Trip } from '../trains';
+import { placeLabel, useTrainPrefs, windowEndsAt, type Train, type Trip } from '../trains';
 import { CARD_SHADOW } from './HomeSection';
 import { AlarmButton, JourneySheet, LineBadge } from './JourneySheet';
 import { TrainHeader, TrainRow, WeekendSheet } from './TrainCard';
@@ -133,6 +135,10 @@ export function BusTripCard({
   const label = placeLabel(trainPrefs, trip.home);
   // "Thuis · Hasselt"; een station voor één weekend heet al zoals het station.
   const pill = label === trip.home.name ? label : `${label} · ${trip.home.name}`;
+  // Het busje in de kop: de bus even uit voor deze rit, tot het venster sluit. Zonder adres,
+  // of met de bus aan beide kanten altijd uit, is er niets om uit te zetten.
+  const busToggle = [legs.first, legs.last].some((leg) => leg && leg.skip !== 'always');
+  const busIsOff = busOff(prefs);
   const busDown = Boolean((legs.first && !firstSpec && !busLoading) || (legs.last && !lastSpec && !busLoading));
 
   if (pinnedHere) return <PinnedCard pinned={pinnedHere} plan={livePinned ?? pinnedHere.plan} now={now} locale={locale} />;
@@ -150,10 +156,28 @@ export function BusTripCard({
           accessibilityHint={t('Opent Treinen, om elke rit te plannen', 'Opens Trains, to plan any journey')}
           onPress={() => router.push({ pathname: '/treinen', params: { kies: '1' } })}
           hitSlop={4}
-          style={({ pressed }) => [styles.search, pressed && styles.pressed]}
+          style={({ pressed }) => [styles.round, styles.search, pressed && styles.pressed]}
         >
           <Search color={COLORS.strong} size={17} />
         </Pressable>
+        {busToggle ? (
+          <Pressable
+            accessibilityRole="switch"
+            accessibilityLabel={t('Met de bus', 'By bus')}
+            accessibilityState={{ checked: !busIsOff }}
+            accessibilityHint={
+              busIsOff
+                ? t('Zet de bus weer aan', 'Turns the bus back on')
+                : t('Zonder bus naar en van het station, tot deze rit voorbij is', 'No bus to and from the station, until this trip is over')
+            }
+            onPress={() => setBusOff(busIsOff ? null : windowEndsAt(trainPrefs, trip.direction))}
+            hitSlop={4}
+            style={({ pressed }) => [styles.round, busIsOff ? styles.busOff : styles.busOn, pressed && styles.pressed]}
+          >
+            <BusFront color={busIsOff ? COLORS.muted : COLORS.onSelected} size={17} />
+            {busIsOff ? <View style={styles.busSlash} /> : null}
+          </Pressable>
+        ) : null}
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={
@@ -493,6 +517,8 @@ const styles = StyleSheet.create({
   title: { flexShrink: 1, fontFamily: FONTS.semibold, fontSize: 16, color: COLORS.ink },
   search: {
     marginLeft: 'auto',
+  },
+  round: {
     width: 34,
     height: 34,
     borderRadius: 17,
@@ -500,6 +526,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: COLORS.wash,
   },
+  busOn: { backgroundColor: COLORS.selected },
+  busOff: { backgroundColor: 'transparent', borderWidth: 1.5, borderColor: COLORS.controlBorder },
+  busSlash: { position: 'absolute', width: 24, height: 2, borderRadius: 1, backgroundColor: COLORS.muted, transform: [{ rotate: '-45deg' }] },
   place: {
     flexShrink: 1,
     flexDirection: 'row',

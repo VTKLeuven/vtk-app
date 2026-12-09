@@ -54,9 +54,14 @@ export type BusPrefs = {
   /**
    * Nooit de bus aan die kant (december 2026): in Leuven tussen je kot en het station,
    * thuis tussen het station en thuis. Het adres blijft, voor de wandeltijd en voor als
-   * je de bus later weer aanzet. Eén keer overslaan is een keuze per trein (`chooseBus`).
+   * je de bus later weer aanzet. Even zonder bus is `offUntil`.
    */
   skip: { leuven: boolean; home: boolean };
+  /**
+   * De bus even uit, met het busje in de kop van de kaart (december 2026): tot dit
+   * moment (ms), het einde van het venster van die rit. `null` is de bus aan.
+   */
+  offUntil: number | null;
 };
 
 export const DEFAULT_BUS: BusPrefs = {
@@ -67,6 +72,7 @@ export const DEFAULT_BUS: BusPrefs = {
   transfer: 4,
   fromHere: false,
   skip: { leuven: false, home: false },
+  offUntil: null,
 };
 export const TRANSFER_MIN = 0;
 export const TRANSFER_MAX = 20;
@@ -129,6 +135,16 @@ export function updateBusPrefs(change: Partial<BusPrefs>): void {
   prefsStore.write({ ...prefsStore.read(), ...change });
 }
 
+/** Of de bus nu uit staat met het busje op de kaart. */
+export function busOff(prefs: BusPrefs, now: number = Date.now()): boolean {
+  return prefs.offUntil !== null && prefs.offUntil > now;
+}
+
+/** Het busje op de kaart: de bus uit tot `until`, of weer aan (`null`). */
+export function setBusOff(until: number | null): void {
+  updateBusPrefs({ offUntil: until });
+}
+
 /** Je adres thuis bij een station, of `null`. */
 export function homePlaceFor(prefs: BusPrefs, station: Station | null): BusPlace | null {
   return station ? (prefs.home[station.id] ?? null) : null;
@@ -180,18 +196,14 @@ export function shortPlace(place: BusPlace): string {
   return place.name.split(',')[0].trim() || place.name;
 }
 
-/**
- * Je keuze per trein en per kant: `${train.key}|first` naar de id van een rit, of
- * `SKIP` voor "deze keer zonder bus".
- */
+/** Je keuze per trein en per kant: `${train.key}|first` naar de id van een rit. */
 type Choices = Record<string, { ride: string; at: number }>;
-const SKIP = 'zonder-bus';
 const choiceStore = store<Choices>('naar-huis-bus-keuze', {}, (raw) => JSON.parse(raw) as Choices);
 
 export const useBusChoices = choiceStore.use;
 
-/** Een bus voor deze trein, `'skip'` voor deze keer zonder bus, of `null` voor de aanbevolen. */
-export function chooseBus(train: Train, side: Side, ride: AppBusRide | 'skip' | null): void {
+/** Een bus voor deze trein, of `null` voor de aanbevolen. */
+export function chooseBus(train: Train, side: Side, ride: AppBusRide | null): void {
   const now = Date.now();
   const next: Choices = {};
   // Wat ouder is dan twee dagen, is voorbij; zo groeit dit niet.
@@ -199,7 +211,7 @@ export function chooseBus(train: Train, side: Side, ride: AppBusRide | 'skip' | 
     if (now - value.at < 2 * 24 * 3600 * 1000) next[key] = value;
   }
   const key = `${train.key}|${side}`;
-  if (ride) next[key] = { ride: ride === 'skip' ? SKIP : ride.id, at: now };
+  if (ride) next[key] = { ride: ride.id, at: now };
   else delete next[key];
   choiceStore.write(next);
 }
@@ -219,8 +231,12 @@ export type BusLegSpec = {
   station: Station;
   /** Aan welke kant van de rit: in Leuven of thuis. */
   where: 'leuven' | 'home';
-  /** Nooit de bus aan deze kant (`BusPrefs.skip`): de bussen worden dan niet opgehaald. */
-  skip: boolean;
+  /**
+   * Zonder bus aan deze kant: `always` met de schakelaar in de instellingen
+   * (`BusPrefs.skip`), `trip` met het busje op de kaart (`offUntil`). De bussen
+   * worden dan niet opgehaald.
+   */
+  skip: 'always' | 'trip' | null;
   /** Minuten stappen tussen het adres en het station, in vogelvlucht; `null` als dat te ver is. */
   walk: number | null;
 };
@@ -253,6 +269,7 @@ export function busLegs(
   here: BusPlace | null = null,
 ): { first: BusLegSpec | null; last: BusLegSpec | null } {
   if (!prefs.on) return { first: null, last: null };
+  const off = busOff(prefs);
   const homePlace = homePlaceFor(prefs, trip.home);
   const leuven = stationParam(LEUVEN);
   const there = stationParam(home);
@@ -267,7 +284,7 @@ export function busLegs(
       van: toStation ? own : param,
       naar: toStation ? param : own,
       where,
-      skip: prefs.skip[where],
+      skip: prefs.skip[where] ? 'always' : off ? 'trip' : null,
       walk: walkBetween(place, station),
     };
   };
@@ -332,10 +349,10 @@ export type LegPlan = {
   /** Of `chosen` je eigen keuze is. */
   picked: boolean;
   /**
-   * Zonder bus: altijd (`spec.skip`) of deze keer. `chosen` is dan `null`, en je stapt
+   * Zonder bus: altijd, of deze rit (`spec.skip`). `chosen` is dan `null`, en je stapt
    * (`spec.walk`) of je rit begint en eindigt aan het station.
    */
-  skipped: 'always' | 'once' | null;
+  skipped: 'always' | 'trip' | null;
 };
 
 export type TripPlan = {
@@ -402,9 +419,7 @@ function legPlan(
   const own = choices[`${train.key}|${spec.side}`]?.ride;
   const mine = own ? all.find((ride) => ride.id === own && !ride.cancelled) ?? null : null;
   const options = all.filter((ride) => at(ride.departs) >= now - 60_000 || ride === recommended || ride === mine);
-  // Altijd zonder bus, tenzij je voor deze trein toch een bus koos; of deze keer zonder.
-  const skipped = spec.skip && !mine ? 'always' : own === SKIP ? 'once' : null;
-  if (skipped) return { spec, options, chosen: null, recommended, picked: false, skipped };
+  if (spec.skip) return { spec, options, chosen: null, recommended, picked: false, skipped: spec.skip };
   return { spec, options, chosen: mine ?? recommended, recommended, picked: mine !== null && mine !== recommended, skipped: null };
 }
 

@@ -243,8 +243,8 @@ export default function NaarHuisScreen() {
           </View>
           <Text style={styles.note}>
             {t(
-              'Eén keer zonder bus kies je in de reis zelf, met Zonder bus.',
-              'To skip the bus just once, tap No bus in the journey itself.',
+              'Eén keer zonder bus: tik op het busje op de kaart. Het gaat vanzelf weer aan na die rit.',
+              'To skip the bus just once, tap the bus on the card. It turns back on after that trip.',
             )}
           </Text>
         </>

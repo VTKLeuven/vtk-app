@@ -432,8 +432,8 @@ dat laat laden is daar verplicht; in een oudere build toont Treinen de wielen te
   uur van de trein eronder, en een trein waarvoor je de bus al mist, valt weg. Naast het uur
   staat een lijntje zoals bij je lessen (`TRAIN_KIND` in de tokens): lichtblauw een L,
   donkerblauw een IC of P, geel een S. In de kop staan een treintje naast de titel, een rond
-  vergrootglas naar Treinen links van de pil (dat was "Ergens anders naartoe?" onderaan), de
-  pil en de drie puntjes. Lukt het ophalen niet, dan staat er een knop Opnieuw, en tot dan
+  vergrootglas naar Treinen (dat was "Ergens anders naartoe?" onderaan), het busje (zie
+  Zonder bus hieronder), de pil en de drie puntjes. Lukt het ophalen niet, dan staat er een knop Opnieuw, en tot dan
   de treinen die het laatst op het toestel bewaard werden (`cachedTrains`). **Een tik opent
   de hele reis in één scherm** (`JourneySheet.tsx`, 9 december 2026): tot dan waren "Je reis"
   en "Reisdetails" twee bladen, en de gebruiker vond dat raar. Nu staat alles daar in de
@@ -493,8 +493,10 @@ dat laat laden is daar verplicht; in een oudere build toont Treinen de wielen te
   die marge aan het station bent, thuis die waarmee je het vroegst binnen bent. "Melding"
   is een lokale melding vijf minuten voor je weg moet en schuift mee met je keuze en met de
   realtime. **Zonder bus** (9 december 2026) kan per kant (in Leuven en thuis): altijd, met
-  de schakelaars onder De bus in `naar-huis` (`BusPrefs.skip`; het adres blijft), of één
-  keer, met Zonder bus in de reis (een keuze per trein, zoals een andere bus). Je stapt dan
+  de schakelaars onder De bus in `naar-huis` (`BusPrefs.skip`; het adres blijft), of voor
+  deze rit, met het busje naast het vergrootglas in de kop van de kaart (`offUntil`: standaard
+  aan, een tik zet de bus uit tot het venster sluit). Dat was eerst een keuze per trein in de
+  reis zelf; de gebruiker wilde het liever zichtbaar op de kaart. Je stapt dan
   (in vogelvlucht, zoals de site rekent, met je overstaptijd als marge), of is het verder
   dan `WALK_WITHOUT_BUS` minuten, dan begint of eindigt de reis aan het station: dan word je
   opgehaald of fiets je. Elke rit draagt de kleuren van zijn lijn (`color`, van De Lijn,

@@ -211,6 +211,11 @@ export function currentTrip(prefs: TrainPrefs, now: Moment = momentNow()): Trip 
   };
 }
 
+/** Wanneer het venster van deze richting sluit (ms); daarna staat de kaart weer zoals gewoonlijk. */
+export function windowEndsAt(prefs: TrainPrefs, direction: 'out' | 'back', now: Moment = momentNow()): number {
+  return now.ms + minutesUntilEnd(prefs[direction], now) * 60_000;
+}
+
 /** Het station dat je voor dit weekend koos, zolang dat weekend loopt. */
 export function activeOnce(prefs: TrainPrefs, now: Moment = momentNow()): TrainPrefs['once'] {
   return prefs.once && prefs.once.until > now.ms ? prefs.once : null;

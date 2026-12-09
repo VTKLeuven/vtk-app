@@ -10,6 +10,7 @@ import {
   homeAfter,
   leaveFor,
   setBusAlarm,
+  setBusOff,
   shortPlace,
   trainArrives,
   trainDeparts,
@@ -101,7 +102,7 @@ export function JourneySheet({
             now={now}
             locale={locale}
             onPick={(ride) => {
-              chooseBus(train, legPlan.spec.side, ride === 'skip' ? 'skip' : ride === legPlan.recommended ? null : ride);
+              chooseBus(train, legPlan.spec.side, ride === legPlan.recommended ? null : ride);
               setPicking(null);
             }}
           />
@@ -316,7 +317,7 @@ function FirstPart({ plan, leg, transfer, locale, onPick }: { plan: TripPlan; le
               ? t(`Zonder bus: ${leg.spec.walk} min stappen naar het station`, `No bus: ${leg.spec.walk} min walk to the station`)
               : t('Zonder bus naar het station', 'To the station without the bus')}
           </Text>
-          <SkipNote leg={leg} onUndo={() => chooseBus(plan.train, 'first', null)} />
+          <SkipNote leg={leg} />
         </Row>
       </>
     );
@@ -327,7 +328,6 @@ function FirstPart({ plan, leg, transfer, locale, onPick }: { plan: TripPlan; le
         <Text style={timeline.station}>{place}</Text>
         <Text style={timeline.small}>{t('Geen bus die op tijd aan het station is.', 'No bus reaches the station in time.')}</Text>
         {leg.options.length > 0 ? <Link label={t('Kies een bus', 'Pick a bus')} onPress={onPick} /> : null}
-        <Link label={t('Zonder bus, deze keer', 'Without the bus, this time')} onPress={() => chooseBus(plan.train, 'first', 'skip')} />
       </Row>
     );
   }
@@ -339,10 +339,7 @@ function FirstPart({ plan, leg, transfer, locale, onPick }: { plan: TripPlan; le
         <Text style={timeline.small}>{t(`${bus.walk} min stappen naar de halte`, `${bus.walk} min walk to the stop`)}</Text>
       </Row>
       <BusBoard ride={bus} locale={locale}>
-        <View style={styles.links}>
-          <Link label={t('Andere bus', 'Other bus')} onPress={onPick} />
-          <Link label={t('Zonder bus', 'No bus')} hint={t('Enkel voor deze trein', 'Only for this train')} onPress={() => chooseBus(plan.train, 'first', 'skip')} />
-        </View>
+        <Link label={t('Andere bus', 'Other bus')} onPress={onPick} />
       </BusBoard>
       <Row time={clockOf(ms(bus.arrives), locale)} mark={<View style={timeline.dot} />} line={null}>
         <Text style={timeline.station}>{bus.to}</Text>
@@ -372,7 +369,7 @@ function LastPart({ plan, leg, transfer, locale, onPick }: { plan: TripPlan; leg
               ? t(`Zonder bus: ${leg.spec.walk} min stappen`, `No bus: ${leg.spec.walk} min walk`)
               : t('Zonder bus', 'No bus')}
           </Text>
-          <SkipNote leg={leg} onUndo={() => chooseBus(plan.train, 'last', null)} />
+          <SkipNote leg={leg} />
         </Between>
         {leg.spec.walk !== null ? (
           <Row time={clockOf(plan.endAt, locale)} strongTime mark={<HomeMark />} line={null}>
@@ -387,7 +384,6 @@ function LastPart({ plan, leg, transfer, locale, onPick }: { plan: TripPlan; leg
       <Between>
         <Text style={timeline.transferText}>{t('Geen bus meer die aansluit.', 'No connecting bus.')}</Text>
         {leg.options.length > 0 ? <Link label={t('Kies een bus', 'Pick a bus')} onPress={onPick} /> : null}
-        <Link label={t('Zonder bus, deze keer', 'Without the bus, this time')} onPress={() => chooseBus(plan.train, 'last', 'skip')} />
       </Between>
     );
   }
@@ -400,10 +396,7 @@ function LastPart({ plan, leg, transfer, locale, onPick }: { plan: TripPlan; leg
         </Text>
       </Between>
       <BusBoard ride={bus} locale={locale}>
-        <View style={styles.links}>
-          <Link label={t('Andere bus', 'Other bus')} onPress={onPick} />
-          <Link label={t('Zonder bus', 'No bus')} hint={t('Enkel voor deze trein', 'Only for this train')} onPress={() => chooseBus(plan.train, 'last', 'skip')} />
-        </View>
+        <Link label={t('Andere bus', 'Other bus')} onPress={onPick} />
       </BusBoard>
       <Row time={clockOf(ms(bus.arrives), locale)} mark={<View style={timeline.dot} />} line="walk">
         <Text style={timeline.station}>{bus.to}</Text>
@@ -417,7 +410,7 @@ function LastPart({ plan, leg, transfer, locale, onPick }: { plan: TripPlan; leg
 }
 
 /** Onder een stuk zonder bus: waarom, en de weg terug naar de bus. */
-function SkipNote({ leg, onUndo }: { leg: LegPlan; onUndo: () => void }) {
+function SkipNote({ leg }: { leg: LegPlan }) {
   if (leg.skipped === 'always') {
     return (
       <Text style={timeline.small}>
@@ -425,7 +418,7 @@ function SkipNote({ leg, onUndo }: { leg: LegPlan; onUndo: () => void }) {
       </Text>
     );
   }
-  return <Link label={t('Toch met de bus', 'Take the bus after all')} onPress={onUndo} />;
+  return <Link label={t('Bus weer aan', 'Bus back on')} onPress={() => setBusOff(null)} />;
 }
 
 /** Een trein zonder stukken (gegevens van voor december 2026): één regel. */
@@ -531,7 +524,7 @@ function BusOptions({
   transfer: number;
   now: number;
   locale: Locale;
-  onPick: (ride: AppBusRide | 'skip') => void;
+  onPick: (ride: AppBusRide) => void;
 }) {
   const first = leg.spec.side === 'first';
   return (
@@ -547,27 +540,6 @@ function BusOptions({
           : t(`Je trein komt aan om ${clockOf(trainArrives(plan.train), locale)}`, `Your train arrives at ${clockOf(trainArrives(plan.train), locale)}`)}
       </Text>
       <View style={styles.boardCard}>
-        {!leg.spec.skip ? (
-          <Pressable
-            accessibilityRole="radio"
-            accessibilityState={{ selected: leg.skipped === 'once' }}
-            onPress={() => onPick('skip')}
-            style={({ pressed }) => [styles.option, leg.skipped === 'once' && styles.optionChosen, pressed && styles.pressed]}
-          >
-            <View style={styles.walkBadge}>
-              <Footprints color={COLORS.strong} size={16} />
-            </View>
-            <View style={styles.optionBody}>
-              <Text style={styles.optionTime}>{t('Zonder bus, deze keer', 'Without the bus, this time')}</Text>
-              <Text style={styles.optionSub}>
-                {leg.spec.walk !== null
-                  ? t(`${leg.spec.walk} min stappen`, `${leg.spec.walk} min walk`)
-                  : t('Je wordt opgehaald of je fietst', 'Someone picks you up, or you cycle')}
-              </Text>
-            </View>
-            {leg.skipped === 'once' ? <Check color={COLORS.strong} size={20} /> : null}
-          </Pressable>
-        ) : null}
         {leg.options.length === 0 ? (
           <Text style={[styles.optionSub, styles.noOptions]}>{t('Geen bussen voor deze trein.', 'No buses for this train.')}</Text>
         ) : null}
@@ -585,7 +557,7 @@ function BusOptions({
               accessibilityState={{ selected: chosen, disabled }}
               disabled={disabled}
               onPress={() => onPick(ride)}
-              style={({ pressed }) => [styles.option, (index > 0 || !leg.spec.skip) && styles.optionLine, chosen && styles.optionChosen, disabled && styles.rowGone, pressed && styles.pressed]}
+              style={({ pressed }) => [styles.option, index > 0 && styles.optionLine, chosen && styles.optionChosen, disabled && styles.rowGone, pressed && styles.pressed]}
             >
               <LineBadge ride={ride} />
               <View style={styles.optionBody}>
