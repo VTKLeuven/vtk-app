@@ -8,6 +8,7 @@ import {
   homePlaceFor,
   moveHomePlace,
   setHomePlace,
+  setFromHere,
   setLeuvenPlace,
   TRANSFER_MAX,
   TRANSFER_MIN,
@@ -21,6 +22,7 @@ import { HomePlaceSheet } from '../components/HomePlaceSheet';
 import { CARD_SHADOW } from '../components/HomeSection';
 import { PageHead } from '../components/PageHead';
 import { Sheet } from '../components/planning/PlanningSheets';
+import { alertHereDenied, askHere } from '../here';
 import { t } from '../i18n';
 import { addDays, shortDay } from '../planning/grid';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../theme/tokens';
@@ -110,7 +112,7 @@ export default function NaarHuisScreen() {
 
   return (
     <HeadScroll
-      head={<PageHead title={t('Naar huis', 'Going home')} subtitle={t('De treinen op Home', 'The trains on Home')} />}
+      head={<PageHead title={t('Naar huis', 'Going home')} />}
       contentContainerStyle={styles.content}
       style={styles.root}
     >
@@ -141,9 +143,13 @@ export default function NaarHuisScreen() {
         <Row
           label={t('In Leuven', 'In Leuven')}
           hint={
-            bus.leave
-              ? t(`${bus.leave.name} · met de bus`, `${bus.leave.name} · by bus`)
-              : t('Je stapt naar het station', 'You walk to the station')
+            bus.fromHere
+              ? bus.leave
+                ? t(`Waar je dan bent; terug naar ${bus.leave.name.split(',')[0]}`, `Wherever you are; back to ${bus.leave.name.split(',')[0]}`)
+                : t('Waar je dan bent', 'Wherever you are then')
+              : bus.leave
+                ? t(`${bus.leave.name} · met de bus`, `${bus.leave.name} · by bus`)
+                : t('Je stapt naar het station', 'You walk to the station')
           }
           onPress={() => setEditing('leuven')}
         />
@@ -228,20 +234,23 @@ export default function NaarHuisScreen() {
       </View>
       <Text style={styles.note}>
         {t(
-          'Geen dag aangeduid: dan komt die rit niet op Home. Buiten die dagen staat er één regel om een andere rit te plannen.',
-          'No day picked: that trip does not show on Home. On other days there is one line to plan another journey.',
+          'Op die dagen en uren staan je treinen op de startpagina. Op andere momenten staat daar één regel om een rit te zoeken.',
+          'On those days and hours your trains show on the home screen. At other times there is one line to search a journey.',
         )}
       </Text>
 
       <View style={[styles.list, styles.spaced]}>
         <View style={[styles.row, styles.first]}>
-          <Text style={[styles.label, styles.text]}>{t('Kaart op Home', 'Card on Home')}</Text>
+          <View style={styles.text}>
+            <Text style={styles.label}>{t('Toon Naar huis op de startpagina', 'Show Going home on the home screen')}</Text>
+            <Text style={styles.hint}>{t('Je volgende treinen, bovenaan bij Voor jou', 'Your next trains, at the top of For you')}</Text>
+          </View>
           <Switch
             value={prefs.show}
             onValueChange={(show) => updateTrainPrefs({ show })}
             trackColor={{ true: COLORS.yellow, false: COLORS.line2 }}
             thumbColor={COLORS.plate}
-            accessibilityLabel={t('Kaart op Home', 'Card on Home')}
+            accessibilityLabel={t('Toon Naar huis op de startpagina', 'Show Going home on the home screen')}
           />
         </View>
       </View>
@@ -337,6 +346,16 @@ export default function NaarHuisScreen() {
         suggestions={[CAMPUS_ARENBERG]}
         allowNone
         noneLabel={t('Ik stap naar het station', 'I walk to the station')}
+        here={{
+          active: bus.fromHere,
+          onPick: () => {
+            void askHere().then((ok) => {
+              if (!ok) return alertHereDenied();
+              setFromHere(true);
+              close();
+            });
+          },
+        }}
         onPick={(place) => {
           setLeuvenPlace(place);
           close();
@@ -502,7 +521,7 @@ function WindowEditor({ title, value, onChange }: { title: string; value: TripWi
       <View style={[styles.row, styles.first]}>
         <View style={styles.text}>
           <Text style={styles.label}>{title}</Text>
-          <Text style={styles.hint}>{value.on ? windowLabel(value) : t('Niet op Home', 'Not on Home')}</Text>
+          <Text style={styles.hint}>{value.on ? windowLabel(value) : t('Uit', 'Off')}</Text>
         </View>
         <Switch
           value={value.on}

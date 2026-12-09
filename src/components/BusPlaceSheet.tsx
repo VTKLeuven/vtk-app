@@ -1,4 +1,4 @@
-import { Check, MapPin } from 'lucide-react-native';
+import { Check, LocateFixed, MapPin } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -22,6 +22,7 @@ export function BusPlaceSheet({
   allowNone = false,
   noneLabel,
   footer,
+  here,
   onPick,
   onClose,
 }: {
@@ -34,6 +35,8 @@ export function BusPlaceSheet({
   noneLabel?: string;
   /** Onder de resultaten, bijvoorbeeld "Kies liever een station". */
   footer?: React.ReactNode;
+  /** "Waar ik dan ben": vertrekken vanaf je locatie op dat moment. */
+  here?: { active: boolean; onPick: () => void };
   onPick: (place: BusPlace | null) => void;
   onClose: () => void;
 }) {
@@ -53,10 +56,24 @@ export function BusPlaceSheet({
 
   return (
     <Sheet visible={visible} title={title} onClose={onClose}>
-      {chips.length > 0 || allowNone ? (
+      {chips.length > 0 || allowNone || here ? (
         <View style={styles.chips}>
+          {here ? (
+            <Pressable
+              accessibilityRole="radio"
+              accessibilityState={{ selected: here.active }}
+              onPress={() => {
+                setQuery('');
+                here.onPick();
+              }}
+              style={({ pressed }) => [styles.chip, here.active && styles.chipActive, pressed && styles.pressed]}
+            >
+              {here.active ? <Check color={COLORS.onSelected} size={14} /> : <LocateFixed color={COLORS.body} size={14} />}
+              <Text style={[styles.chipLabel, here.active && styles.chipLabelActive]}>{t('Waar ik dan ben', 'Wherever I am then')}</Text>
+            </Pressable>
+          ) : null}
           {chips.map((place) => {
-            const active = current?.name === place.name;
+            const active = !here?.active && current?.name === place.name;
             return (
               <Pressable
                 key={place.name}
@@ -73,12 +90,12 @@ export function BusPlaceSheet({
           {allowNone ? (
             <Pressable
               accessibilityRole="radio"
-              accessibilityState={{ selected: current === null }}
+              accessibilityState={{ selected: current === null && !here?.active }}
               onPress={() => pick(null)}
-              style={({ pressed }) => [styles.chip, current === null && styles.chipActive, pressed && styles.pressed]}
+              style={({ pressed }) => [styles.chip, current === null && !here?.active && styles.chipActive, pressed && styles.pressed]}
             >
-              {current === null ? <Check color={COLORS.onSelected} size={14} /> : null}
-              <Text style={[styles.chipLabel, current === null && styles.chipLabelActive]}>{noneLabel ?? t('Geen bus', 'No bus')}</Text>
+              {current === null && !here?.active ? <Check color={COLORS.onSelected} size={14} /> : null}
+              <Text style={[styles.chipLabel, current === null && !here?.active && styles.chipLabelActive]}>{noneLabel ?? t('Geen bus', 'No bus')}</Text>
             </Pressable>
           ) : null}
         </View>
@@ -117,8 +134,8 @@ export function BusPlaceSheet({
       {footer}
       <Text style={styles.note}>
         {t(
-          'Elke halte tot een kwartier stappen telt mee; de app kiest de bus die het best uitkomt. Je adres blijft op je toestel; vtk.be krijgt enkel de plek om de haltes te zoeken.',
-          'Every stop up to a fifteen-minute walk counts; the app picks the bus that suits you best. Your address stays on your device; vtk.be only gets the location to find the stops.',
+          'Elke halte tot twintig minuten stappen telt mee; de app kiest de bus die het best uitkomt. Je adres blijft op je toestel; vtk.be krijgt enkel de plek om de haltes te zoeken.',
+          'Every stop up to a twenty-minute walk counts; the app picks the bus that suits you best. Your address stays on your device; vtk.be only gets the location to find the stops.',
         )}
       </Text>
     </Sheet>

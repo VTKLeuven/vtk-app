@@ -3,7 +3,6 @@ import {
   Pin,
   Bell,
   BellRing,
-  Bus,
   Check,
   ChevronDown,
   ChevronLeft,
@@ -98,11 +97,8 @@ export function BusTripCard({
   const alarm = useBusAlarm();
   const first = useBusRides(legs.first, tick);
   const last = useBusRides(legs.last, tick);
-  /** De rij die openstaat; tot je er een aantikt, zijn ze alle vier even groot. */
-  const [openKey, setOpenKey] = useState<string | null>(null);
-  /** De reis als lijn, waar je een andere bus kiest. */
+  /** De reis die openstaat: een tik op een trein toont meteen de hele reis. */
   const [journeyKey, setJourneyKey] = useState<string | null>(null);
-  const [busBoard, setBusBoard] = useState(false);
   const [weekend, setWeekend] = useState(false);
   const [detail, setDetail] = useState<Train | null>(null);
 
@@ -113,7 +109,6 @@ export function BusTripCard({
   const busLoading =
     (legs.first && first.rides === null && !first.failed && !first.unavailable) ||
     (legs.last && last.rides === null && !last.failed && !last.unavailable);
-  const hasBus = firstSpec !== null || lastSpec !== null;
   const plans = useMemo(
     () =>
       (trains ?? []).map((train) =>
@@ -209,40 +204,21 @@ export function BusTripCard({
       ) : shownPlans.length === 0 ? (
         <Status text={t('Geen treinen meer die je nog haalt.', 'No more trains you can still make.')} />
       ) : (
-        shownPlans.map((plan) => {
-          const open = openKey === plan.train.key;
-          return (
-            <View key={plan.train.key}>
-              <TrainRow
-                train={plan.train}
-                first={plan === firstReachable}
-                direction={trip.direction}
-                locale={locale}
-                door={
-                  plan.first || plan.last
-                    ? { leaveAt: plan.leaveAt, endAt: plan.endAt, line: plan.first?.chosen?.line ?? plan.last?.chosen?.line ?? null }
-                    : null
-                }
-                expanded={open}
-                onOpen={() => setOpenKey(open ? null : plan.train.key)}
-              />
-              {open ? (
-                <PlanDetail
-                  plan={plan}
-                  trip={trip}
-                  alarmActive={alarmPlan === plan}
-                  now={now}
-                  locale={locale}
-                  onJourney={() => (plan.first || plan.last ? setJourneyKey(plan.train.key) : setDetail(plan.train))}
-                  onPin={() => {
-                    pinTrip(plan, trip, title);
-                    setOpenKey(null);
-                  }}
-                />
-              ) : null}
-            </View>
-          );
-        })
+        shownPlans.map((plan) => (
+          <TrainRow
+            key={plan.train.key}
+            train={plan.train}
+            first={plan === firstReachable}
+            direction={trip.direction}
+            locale={locale}
+            door={
+              plan.first || plan.last
+                ? { leaveAt: plan.leaveAt, endAt: plan.endAt, line: plan.first?.chosen?.line ?? plan.last?.chosen?.line ?? null }
+                : null
+            }
+            onOpen={() => setJourneyKey(plan.train.key)}
+          />
+        ))
       )}
       {busLoading && trains && trains.length > 0 ? <Status text={t('Bussen ophalen', 'Loading buses')} /> : null}
       {busDown ? (
@@ -264,17 +240,6 @@ export function BusTripCard({
           <Search color={COLORS.muted} size={18} />
           <Text style={styles.elsewhereText}>{t('Ergens anders naartoe?', 'Going somewhere else?')}</Text>
         </Pressable>
-        {hasBus ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityHint={t('Alle bussen, en welke trein je met elk haalt', 'All buses, and which train each one makes')}
-            onPress={() => setBusBoard(true)}
-            style={({ pressed }) => [styles.whole, pressed && styles.pressed]}
-          >
-            <Bus color={COLORS.strong} size={18} />
-            <Text style={styles.wholeText}>{t('Bussen', 'Buses')}</Text>
-          </Pressable>
-        ) : null}
       </View>
 
       {journey ? (
@@ -288,22 +253,11 @@ export function BusTripCard({
             setJourneyKey(null);
             setDetail(journey.train);
           }}
-          onClose={() => setJourneyKey(null)}
-        />
-      ) : null}
-      {busBoard ? (
-        <BusBoard
-          plans={plans}
-          legs={{ first: firstSpec, last: lastSpec }}
-          first={first.rides}
-          last={last.rides}
-          now={now}
-          locale={locale}
-          onPicked={(key) => {
-            setBusBoard(false);
-            setOpenKey(key);
+          onPin={() => {
+            pinTrip(journey, trip, title);
+            setJourneyKey(null);
           }}
-          onClose={() => setBusBoard(false)}
+          onClose={() => setJourneyKey(null)}
         />
       ) : null}
       <WeekendSheet visible={weekend} current={trip.home} direction={trip.direction} onClose={() => setWeekend(false)} />
@@ -324,55 +278,6 @@ function LineBadge({ line, small = false }: { line: string; small?: boolean }) {
   return (
     <View style={[styles.badge, small && styles.badgeSmall]}>
       <Text style={[styles.badgeText, small && styles.badgeTextSmall]}>{line}</Text>
-    </View>
-  );
-}
-
-/* ---------- Een rij die openstaat: weg, de rit, het seintje ---------- */
-
-function PlanDetail({
-  plan,
-  trip,
-  alarmActive,
-  now,
-  locale,
-  onJourney,
-  onPin,
-}: {
-  plan: TripPlan;
-  trip: Trip;
-  alarmActive: boolean;
-  now: number;
-  locale: Locale;
-  onJourney: () => void;
-  onPin: () => void;
-}) {
-  return (
-    <View style={styles.detail}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityHint={t('Toont de hele reis, waar je ook een andere bus kiest', 'Shows the full journey, where you can also pick another bus')}
-        onPress={onJourney}
-        style={({ pressed }) => [pressed && styles.pressed]}
-      >
-        <Steps plan={plan} trip={trip} locale={locale} />
-        <View style={styles.wholeLink}>
-          <Text style={styles.wholeLinkText}>{t('Hele reis', 'Full journey')}</Text>
-          <ChevronRight color={COLORS.strong} size={16} />
-        </View>
-      </Pressable>
-      <View style={styles.detailActions}>
-        <AlarmButton plan={plan} active={alarmActive} now={now} locale={locale} />
-        <Pressable
-          accessibilityRole="button"
-          accessibilityHint={t('Zet deze rit vast bovenaan Voor jou, tot je aankomt', 'Pins this journey at the top of For you until you arrive')}
-          onPress={onPin}
-          style={({ pressed }) => [styles.whole, pressed && styles.pressed]}
-        >
-          <Pin color={COLORS.strong} size={16} />
-          <Text style={styles.wholeText}>{t('Ik neem deze', 'I’ll take this')}</Text>
-        </Pressable>
-      </View>
     </View>
   );
 }
@@ -418,7 +323,6 @@ export function PinnedCard({ pinned, plan, now, locale }: { pinned: PinnedTrip; 
   const alarm = useBusAlarm();
   const [journey, setJourney] = useState(false);
   const [detail, setDetail] = useState(false);
-  const hasBus = plan.first !== null || plan.last !== null;
   const alarmActive = alarm?.key === plan.train.key;
   return (
     <View style={styles.card}>
@@ -444,15 +348,11 @@ export function PinnedCard({ pinned, plan, now, locale }: { pinned: PinnedTrip; 
       <View style={styles.detail}>
         <Pressable
           accessibilityRole="button"
-          accessibilityHint={t('Toont de hele reis', 'Shows the full journey')}
-          onPress={() => (hasBus ? setJourney(true) : setDetail(true))}
+          accessibilityHint={t('Toont de hele reis, met de sporen en de bussen', 'Shows the full journey, with tracks and buses')}
+          onPress={() => setJourney(true)}
           style={({ pressed }) => [pressed && styles.pressed]}
         >
           <Steps plan={plan} trip={pinned.trip} locale={locale} now={now} />
-          <View style={styles.wholeLink}>
-            <Text style={styles.wholeLinkText}>{t('Hele reis', 'Full journey')}</Text>
-            <ChevronRight color={COLORS.strong} size={16} />
-          </View>
         </Pressable>
         {alarmActive || alarmAt(plan) > now ? (
           <View style={styles.detailActions}>
@@ -718,6 +618,7 @@ function TripSheet({
   now,
   alarmActive,
   onTrain,
+  onPin,
   onClose,
 }: {
   plan: TripPlan;
@@ -726,6 +627,8 @@ function TripSheet({
   now: number;
   alarmActive: boolean;
   onTrain: () => void;
+  /** "Ik neem deze": enkel waar de rit nog niet vaststaat. */
+  onPin?: () => void;
   onClose: () => void;
 }) {
   const prefs = useBusPrefs();
@@ -779,8 +682,19 @@ function TripSheet({
         {`${clockOf(plan.leaveAt, locale)} → ${clockOf(plan.endAt, locale)} · ${span(total)}`}
       </Text>
       {plan.reachable ? (
-        <View style={styles.sheetAlarm}>
-          <AlarmButton plan={plan} active={alarmActive} now={now} locale={locale} />
+        <View style={[styles.detailActions, styles.sheetActions]}>
+          {alarmActive || alarmAt(plan) > now ? <AlarmButton plan={plan} active={alarmActive} now={now} locale={locale} /> : null}
+          {onPin ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityHint={t('Zet deze rit vast bovenaan Voor jou, tot je aankomt', 'Pins this journey at the top of For you until you arrive')}
+              onPress={onPin}
+              style={({ pressed }) => [styles.whole, styles.flex, pressed && styles.pressed]}
+            >
+              <Pin color={COLORS.strong} size={16} />
+              <Text style={styles.wholeText}>{t('Ik neem deze', 'I’ll take this')}</Text>
+            </Pressable>
+          ) : null}
         </View>
       ) : (
         <Text style={styles.gone}>{t('Deze rit haal je niet meer.', 'You can no longer make this journey.')}</Text>
@@ -1065,146 +979,6 @@ function BusOptions({
 
 /* ---------- Alle bussen ---------- */
 
-/**
- * Alle bussen, zoals een haltebord maar dan voor jou: per bus wanneer je vertrekt
- * en wanneer je aan het station bent (of thuis), waar je opstapt, en welke trein
- * je ermee haalt, met de overstaptijd. Een tik neemt die bus voor die trein.
- */
-function BusBoard({
-  plans,
-  legs,
-  first,
-  last,
-  now,
-  locale,
-  onPicked,
-  onClose,
-}: {
-  plans: TripPlan[];
-  legs: { first: BusLegSpec | null; last: BusLegSpec | null };
-  first: AppBusRide[] | null;
-  last: AppBusRide[] | null;
-  now: number;
-  locale: Locale;
-  /** Een bus gekozen voor deze trein. */
-  onPicked: (trainKey: string) => void;
-  onClose: () => void;
-}) {
-  const prefs = useBusPrefs();
-  const [side, setSide] = useState<Side>(legs.first ? 'first' : 'last');
-  const spec = side === 'first' ? legs.first : legs.last;
-  const rides = ((side === 'first' ? first : last) ?? [])
-    .filter((ride) => (side === 'first' ? leaveFor(ride) : ms(ride.departs)) >= now - 60_000)
-    .slice(0, 14);
-  const clock = (value: number) => clockOf(value, locale);
-
-  /** De trein bij deze bus: de eerste die je ermee haalt, of de laatste waarna hij rijdt. */
-  const planFor = (ride: AppBusRide): TripPlan | null =>
-    side === 'first'
-      ? (plans.find((plan) => trainDeparts(plan.train) >= ms(ride.arrives)) ?? null)
-      : ([...plans].reverse().find((plan) => trainArrives(plan.train) <= ms(ride.departs)) ?? null);
-
-  return (
-    <Sheet visible title={t('Bussen', 'Buses')} onClose={onClose}>
-      {legs.first && legs.last ? (
-        <View style={styles.segment}>
-          {(['first', 'last'] as const).map((item) => {
-            const active = side === item;
-            const label = item === 'first' ? t('Naar het station', 'To the station') : t('Van het station', 'From the station');
-            return (
-              <Pressable
-                key={item}
-                accessibilityRole="radio"
-                accessibilityState={{ selected: active }}
-                onPress={() => setSide(item)}
-                style={[styles.segmentItem, active && styles.segmentActive]}
-              >
-                <Text style={[styles.segmentText, active && styles.segmentTextActive]}>{label}</Text>
-              </Pressable>
-            );
-          })}
-        </View>
-      ) : null}
-      {spec ? (
-        <Text style={styles.sheetLead}>
-          {side === 'first' ? `${shortPlace(spec.place)} → ${spec.station.name}` : `${spec.station.name} → ${shortPlace(spec.place)}`}
-        </Text>
-      ) : null}
-      {rides.length === 0 ? (
-        <Text style={styles.statusText}>{t('Geen bussen meer gevonden.', 'No more buses found.')}</Text>
-      ) : (
-        <View style={styles.boardCard}>
-          {rides.map((ride, index) => {
-            const plan = planFor(ride);
-            const leg = plan ? (side === 'first' ? plan.first : plan.last) : null;
-            const chosen = leg?.chosen?.id === ride.id;
-            const change = plan ? transferMinutes(plan, side, ride) : null;
-            const tight = change !== null && change < prefs.transfer;
-            const start = side === 'first' ? leaveFor(ride) : ms(ride.departs);
-            const end = side === 'first' ? ms(ride.arrives) : homeAfter(ride);
-            const where =
-              side === 'first'
-                ? t(`${ride.from} om ${clock(ms(ride.departs))} · ${ride.walk} min stappen`, `${ride.from} at ${clock(ms(ride.departs))} · ${ride.walk} min walk`)
-                : t(`${ride.from}, tot ${ride.to} · ${ride.walk} min stappen`, `${ride.from}, to ${ride.to} · ${ride.walk} min walk`);
-            const pick = () => {
-              if (!plan || !leg || ride.cancelled) return;
-              chooseBus(plan.train, side, ride.id === leg.recommended?.id ? null : ride);
-              onPicked(plan.train.key);
-            };
-            return (
-              <Pressable
-                key={ride.id}
-                accessibilityRole="button"
-                accessibilityState={{ selected: chosen, disabled: !plan || ride.cancelled }}
-                accessibilityHint={plan ? t('Neemt deze bus voor die trein', 'Takes this bus for that train') : undefined}
-                disabled={!plan || ride.cancelled}
-                onPress={pick}
-                style={({ pressed }) => [
-                  styles.option,
-                  index > 0 && styles.optionLine,
-                  chosen && styles.optionChosen,
-                  ride.cancelled && styles.rowGone,
-                  pressed && styles.pressed,
-                ]}
-              >
-                <View style={styles.optionBody}>
-                  <Text style={[styles.boardSpan, ride.cancelled && styles.struck]}>
-                    {`${clock(start)} → ${clock(end)}`}
-                    {busDelay(ride) ? <Text style={styles.late}>{`  ${busDelay(ride)}`}</Text> : null}
-                  </Text>
-                  <View style={styles.inline}>
-                    <LineBadge line={ride.line} small />
-                    <Text style={styles.optionSub} numberOfLines={1}>
-                      {ride.cancelled ? t('rijdt niet', 'cancelled') : where}
-                    </Text>
-                  </View>
-                </View>
-                {plan ? (
-                  <View style={styles.boardTime}>
-                    <View style={styles.inline}>
-                      {chosen ? <Check color={COLORS.okInk} size={14} /> : null}
-                      <Text style={styles.boardTrain}>
-                        {side === 'first'
-                          ? t(`trein ${clock(trainDeparts(plan.train))}`, `train ${clock(trainDeparts(plan.train))}`)
-                          : t(`na ${clock(trainArrives(plan.train))}`, `after ${clock(trainArrives(plan.train))}`)}
-                      </Text>
-                    </View>
-                    {change !== null ? (
-                      <Text style={[styles.optionSub, tight && styles.tight]}>
-                        {tight ? t(`krap, ${change} min`, `tight, ${change} min`) : t(`${change} min overstap`, `${change} min to change`)}
-                      </Text>
-                    ) : null}
-                  </View>
-                ) : null}
-              </Pressable>
-            );
-          })}
-        </View>
-      )}
-    </Sheet>
-  );
-}
-
 const styles = StyleSheet.create({
   card: { backgroundColor: COLORS.surface, borderRadius: 20, overflow: 'hidden', ...CARD_SHADOW },
   pressed: { opacity: 0.6 },
@@ -1229,12 +1003,8 @@ const styles = StyleSheet.create({
   struck: { textDecorationLine: 'line-through' },
 
   steps: { gap: 6 },
-  boardSpan: { fontFamily: FONTS.bold, fontSize: 16, color: COLORS.ink, fontVariant: ['tabular-nums'] },
-  boardTrain: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.ink, fontVariant: ['tabular-nums'] },
   stepDone: { opacity: 0.45 },
   stepNow: { fontFamily: FONTS.bold, color: COLORS.strong },
-  wholeLink: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-end', gap: 2, paddingTop: SPACING.sm },
-  wholeLinkText: { fontFamily: FONTS.semibold, fontSize: 13, color: COLORS.strong },
   pinHead: { paddingHorizontal: 14, paddingBottom: SPACING.sm, gap: 2 },
   pinStatus: { fontFamily: FONTS.bold, fontSize: 22, letterSpacing: -0.4, color: COLORS.ink },
   pinSpan: { fontFamily: FONTS.medium, fontSize: 14, color: COLORS.muted, fontVariant: ['tabular-nums'] },
@@ -1308,7 +1078,7 @@ const styles = StyleSheet.create({
   badgeTextSmall: { fontSize: 11 },
 
   sheetLead: { ...TYPE.small, color: COLORS.body, marginBottom: SPACING.md },
-  sheetAlarm: { flexDirection: 'row', marginBottom: SPACING.lg },
+  sheetActions: { marginBottom: SPACING.lg },
   gone: { ...TYPE.small, fontFamily: FONTS.semibold, color: COLORS.dangerInk, marginBottom: SPACING.md },
   line: { marginBottom: SPACING.md },
   stop: { flexDirection: 'row', gap: SPACING.sm, minHeight: 52 },
@@ -1353,11 +1123,5 @@ const styles = StyleSheet.create({
   optionSub: { fontFamily: FONTS.regular, fontSize: 12, lineHeight: 16, color: COLORS.muted },
   pill: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: RADIUS.pill, backgroundColor: COLORS.okBg },
   pillText: { fontFamily: FONTS.semibold, fontSize: 11, color: COLORS.okInk },
-  boardTime: { alignItems: 'flex-end' },
 
-  segment: { flexDirection: 'row', padding: 3, borderRadius: RADIUS.pill, backgroundColor: COLORS.wash, marginBottom: SPACING.md },
-  segmentItem: { flex: 1, height: 38, borderRadius: RADIUS.pill, alignItems: 'center', justifyContent: 'center' },
-  segmentActive: { backgroundColor: COLORS.selected },
-  segmentText: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.body },
-  segmentTextActive: { color: COLORS.onSelected },
 });

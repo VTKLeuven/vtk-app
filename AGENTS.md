@@ -460,7 +460,7 @@ tekent hun beelden vooraf in `src/blokken/widget.ts`), met de iOS-extensies in `
   om te vertrekken en om naar terug te gaan; zonder adres stap je), dan wordt de treinkaart
   deur tot deur. Een
   adres en geen halte (9 december 2026): rond een kot liggen er vaak zes, dus elke halte tot
-  een kwartier stappen telt mee (`WALK_REACH`), en per bus kiest de site de halte die het best
+  twintig minuten stappen telt mee (een verre halte enkel met een lijn die geen dichtere heeft) (`WALK_REACH`), en per bus kiest de site de halte die het best
   uitkomt. **Hoever je wil stappen is geen instelling** (de gebruiker vond dat dom: 's avonds
   rijden er minder bussen en is verder stappen wel oké). In het advies weegt een minuut
   stappen dubbel (`WALK_WEIGHT`), zoals in een reisplanner. Adressen zoekt vtk.be bij Geopunt (`lib/delijn/addresses.ts`). De kaart toont per

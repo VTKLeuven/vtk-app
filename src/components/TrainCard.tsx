@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { formatTime } from '../format';
+import { alertHereDenied, askHere, useHere } from '../here';
 import { useTabRouter } from '../navigation';
 import { addDays } from '../planning/grid';
 import { useApp } from '../state/app';
@@ -36,6 +37,7 @@ import {
   homePlaceFor,
   moveHomePlace,
   setHomePlace,
+  setFromHere,
   setLeuvenPlace,
   updateBusPrefs,
   useBusPrefs,
@@ -128,6 +130,8 @@ export function TrainCard() {
   // De bus naar en van het station (`src/bus.ts`): het station thuis heeft daarvoor zijn coördinaten nodig.
   const busPrefs = useBusPrefs();
   const homeStation = useStationWithCoords(full?.home ?? null);
+  // Naar huis vanaf waar je bent, als je dat koos; enkel op de heenweg.
+  const here = useHere(busPrefs.fromHere && full?.direction === 'out', tick);
   // De trein die je neemt, blijft staan: ook buiten je vensters, na het vertrek, en ook
   // een rit uit Treinen. Valt ze samen met de rit van de kaart, dan toont die kaart haar.
   const now = currentTime();
@@ -139,7 +143,7 @@ export function TrainCard() {
   if (asking || (trip && !prefs.home)) return <SetupCard onAsked={() => setAsking(true)} onDone={() => setAsking(false)} />;
   if (!full) return <TrainSearchRow prefs={prefs} onPress={() => router.push({ pathname: '/treinen', params: { kies: '1' } })} />;
 
-  const legs = busLegs(full, busPrefs, homeStation ?? full.home);
+  const legs = busLegs(full, busPrefs, homeStation ?? full.home, here);
   return <BusTripCard trip={full} legs={legs} trains={trains.trains} trainsFailed={trains.failed} tick={tick} locale={locale} />;
 }
 
@@ -203,9 +207,22 @@ function SetupCard({ onAsked, onDone }: { onAsked: () => void; onDone: () => voi
 
   const chips: { key: string; label: string; active: boolean; onPress: () => void }[] = [
     {
+      key: 'here',
+      label: t('Waar ik dan ben', 'Wherever I am then'),
+      active: bus.fromHere,
+      onPress: () => {
+        void askHere().then((ok) => {
+          if (ok) {
+            setWalk(false);
+            setFromHere(true);
+          } else alertHereDenied();
+        });
+      },
+    },
+    {
       key: 'campus',
       label: t('Campus Arenberg', 'Campus Arenberg'),
-      active: leuven?.name === CAMPUS_ARENBERG.name,
+      active: !bus.fromHere && leuven?.name === CAMPUS_ARENBERG.name,
       onPress: () => {
         setWalk(false);
         setLeuvenPlace(CAMPUS_ARENBERG);
@@ -214,7 +231,7 @@ function SetupCard({ onAsked, onDone }: { onAsked: () => void; onDone: () => voi
     {
       key: 'walk',
       label: t('Ik stap naar het station', 'I walk to the station'),
-      active: walk && !leuven,
+      active: !bus.fromHere && walk && !leuven,
       onPress: () => {
         setWalk(true);
         setLeuvenPlace(null);
@@ -265,12 +282,12 @@ function SetupCard({ onAsked, onDone }: { onAsked: () => void; onDone: () => voi
 
       {home ? (
         <View style={styles.step}>
-          <StepMark done={leuven !== null || walk} number={2} />
+          <StepMark done={leuven !== null || walk || bus.fromHere} number={2} />
           <View style={styles.stepBody}>
             <Text style={styles.stepQuestion}>{t('Van waar vertrek je in Leuven?', 'Where do you leave from in Leuven?')}</Text>
             <FieldButton
               label={ownLeuven ? ownLeuven.name : t('Je kot, bv. Naamsestraat 80', 'Your room, e.g. Naamsestraat 80')}
-              filled={ownLeuven !== null}
+              filled={ownLeuven !== null && !bus.fromHere}
               onPress={() => setPicking('leuven')}
             />
             <View style={styles.chipsInline}>
@@ -519,7 +536,6 @@ export function TrainRow({
   locale,
   onOpen,
   door = null,
-  expanded,
 }: {
   train: Train;
   first: boolean;
@@ -532,8 +548,6 @@ export function TrainRow({
    * aankomt, en het uur van de trein staat eronder.
    */
   door?: { leaveAt: number; endAt: number; line: string | null } | null;
-  /** Op de kaart van Home klapt een rij open; `undefined` is een rij die de details opent. */
-  expanded?: boolean;
 }) {
   const at = (ms: number) => formatTime(new Date(ms).toISOString(), locale);
   const delayMin = Math.round(train.delay / 60);
@@ -567,12 +581,7 @@ export function TrainRow({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityHint={
-        expanded === undefined
-          ? t('Toont de reisdetails: overstappen, tussenstops en de trein', 'Shows the journey details: changes, stops and the train')
-          : t('Toont wanneer je weg moet en de rit', 'Shows when to leave and the journey')
-      }
-      accessibilityState={expanded === undefined ? undefined : { expanded }}
+      accessibilityHint={t('Toont de hele reis: overstappen, sporen en de bus', 'Shows the full journey: changes, tracks and the bus')}
       onPress={onOpen}
       accessibilityLabel={[
         door ? t(`vertrekken om ${start}`, `leave at ${start}`) : start,
@@ -585,7 +594,7 @@ export function TrainRow({
       ]
         .filter(Boolean)
         .join(', ')}
-      style={({ pressed }) => [styles.grid, styles.row, expanded && styles.rowOpen, train.canceled && styles.rowCanceled, pressed && styles.pressed]}
+      style={({ pressed }) => [styles.grid, styles.row, train.canceled && styles.rowCanceled, pressed && styles.pressed]}
     >
       <View style={styles.colTime}>
         <Text style={[styles.time, train.canceled && styles.struck]} numberOfLines={1}>
@@ -682,7 +691,6 @@ const styles = StyleSheet.create({
   colTrain: { flex: 1 },
   row: { paddingVertical: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: COLORS.line },
   rowCanceled: { opacity: 0.7 },
-  rowOpen: { backgroundColor: COLORS.paper2 },
   time: { fontFamily: FONTS.bold, fontSize: 17, letterSpacing: -0.4, color: COLORS.ink, fontVariant: ['tabular-nums'] },
   arrow: { fontFamily: FONTS.regular, color: COLORS.muted },
   arrive: { fontFamily: FONTS.semibold, color: COLORS.body },

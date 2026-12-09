@@ -15,7 +15,7 @@ import { brusselsMoment, fetchStations, LEUVEN, nearestStation, type Station, ty
  *
  * - **Je adressen** staan op het toestel: van waar je op vrijdag vertrekt (campus of
  *   je kot), waar je op zondag naartoe gaat, en thuis. Geen halte: rond een kot liggen
- *   er vaak zes die allemaal kunnen. Elke halte tot een kwartier stappen telt mee
+ *   er vaak zes die allemaal kunnen. Elke halte tot twintig minuten stappen telt mee
  *   (`WALK_REACH`), en elke bus draagt hoelang je naar zijn halte stapt. Geen
  *   instelling voor hoever je wil stappen: dat hangt af van het uur (december 2026).
  * - **De aanbevolen bus** is in Leuven die waarmee je het laatst weg moet en toch nog
@@ -46,13 +46,22 @@ export type BusPrefs = {
   home: Record<string, BusPlace | null>;
   /** Minuten die je minstens wil tussen bus en trein. */
   transfer: number;
+  /**
+   * Naar huis vanaf waar je op dat moment bent, in plaats van vanaf `leave` (december
+   * 2026). Zonder locatie, of verder dan `HERE_RANGE` van Leuven, telt `leave` weer.
+   */
+  fromHere: boolean;
 };
 
-export const DEFAULT_BUS: BusPrefs = { on: true, leave: null, arrive: null, home: {}, transfer: 4 };
+export const DEFAULT_BUS: BusPrefs = { on: true, leave: null, arrive: null, home: {}, transfer: 4, fromHere: false };
 export const TRANSFER_MIN = 0;
 export const TRANSFER_MAX = 20;
-/** Zo ver zoeken we haltes: zoveel laat de site toe (`WALK_LIMIT` in `lib/delijn`). */
-export const WALK_REACH = 15;
+/**
+ * Zo ver zoeken we haltes: zoveel laat de site toe (`WALK_LIMIT` in `lib/delijn`).
+ * 's Avonds rijden er minder bussen en is een verdere halte vaak de enige die past;
+ * de site laat een verre halte enkel meetellen als er een eigen lijn stopt.
+ */
+export const WALK_REACH = 20;
 /**
  * Hoeveel zwaarder een minuut stappen weegt dan een minuut later vertrekken of
  * vroeger thuis zijn. Twee is wat reisplanners gewoonlijk nemen.
@@ -115,7 +124,7 @@ export function setHomePlace(station: Station, place: BusPlace | null): void {
 
 /**
  * Waar de meeste ingenieursstudenten in Leuven vertrekken: een pil bij "Van waar
- * vertrek je in Leuven?". Het kasteel; elke halte tot een kwartier stappen telt mee.
+ * vertrek je in Leuven?". Het kasteel; elke halte tot twintig minuten stappen telt mee.
  */
 export const CAMPUS_ARENBERG: BusPlace = { name: 'Campus Arenberg, 3001 Heverlee', lat: 50.8637, lon: 4.6787 };
 
@@ -124,7 +133,12 @@ export const CAMPUS_ARENBERG: BusPlace = { name: 'Campus Arenberg, 3001 Heverlee
  * (december 2026: één plek in plaats van twee). `null` is stappen naar het station.
  */
 export function setLeuvenPlace(place: BusPlace | null): void {
-  updateBusPrefs({ on: true, leave: place, arrive: place });
+  updateBusPrefs({ on: true, leave: place, arrive: place, fromHere: false });
+}
+
+/** Naar huis vanaf waar je dan bent; je plek in Leuven blijft voor de terugweg en als terugval. */
+export function setFromHere(fromHere: boolean): void {
+  updateBusPrefs({ on: true, fromHere });
 }
 
 /** Je adres thuis verhuist mee wanneer je een ander station kiest voor die thuis. */
@@ -191,7 +205,13 @@ const placeParam = (place: BusPlace) => `adres:${place.lat.toFixed(5)},${place.l
  * De bus voor en na de trein van een rit. Naar huis: je adres in Leuven naar het
  * station, en thuis van het station naar je adres daar. Terug omgekeerd.
  */
-export function busLegs(trip: Trip, prefs: BusPrefs, home: Station): { first: BusLegSpec | null; last: BusLegSpec | null } {
+export function busLegs(
+  trip: Trip,
+  prefs: BusPrefs,
+  home: Station,
+  /** Waar je nu bent, als je vanaf daar vertrekt (`useHere`). */
+  here: BusPlace | null = null,
+): { first: BusLegSpec | null; last: BusLegSpec | null } {
   if (!prefs.on) return { first: null, last: null };
   const homePlace = homePlaceFor(prefs, trip.home);
   const leuven = stationParam(LEUVEN);
@@ -202,7 +222,7 @@ export function busLegs(trip: Trip, prefs: BusPrefs, home: Station): { first: Bu
     return { side, place, station, van: toStation ? own : param, naar: toStation ? param : own };
   };
   return trip.direction === 'out'
-    ? { first: leg('first', prefs.leave, LEUVEN, leuven, true), last: leg('last', homePlace, home, there, false) }
+    ? { first: leg('first', (prefs.fromHere && here) || prefs.leave, LEUVEN, leuven, true), last: leg('last', homePlace, home, there, false) }
     : { first: leg('first', homePlace, home, there, true), last: leg('last', prefs.arrive, LEUVEN, leuven, false) };
 }
 

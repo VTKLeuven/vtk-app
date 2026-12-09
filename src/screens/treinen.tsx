@@ -179,8 +179,8 @@ export default function TreinenScreen() {
           <Pin color={COLORS.strong} size={16} />
           <Text style={styles.pinnedText} numberOfLines={2}>
             {t(
-              `Vast op Home: ${pinned.title}, trein van ${formatTime(new Date(trainDeparts(pinned.plan.train)).toISOString(), locale)}`,
-              `Pinned on Home: ${pinned.title}, the ${formatTime(new Date(trainDeparts(pinned.plan.train)).toISOString(), locale)} train`,
+              `Vastgezet bij Voor jou: ${pinned.title}, trein van ${formatTime(new Date(trainDeparts(pinned.plan.train)).toISOString(), locale)}`,
+              `Pinned in For you: ${pinned.title}, the ${formatTime(new Date(trainDeparts(pinned.plan.train)).toISOString(), locale)} train`,
             )}
           </Text>
           <Pressable accessibilityRole="button" onPress={unpinTrip} hitSlop={8} style={({ pressed }) => [pressed && styles.pressed]}>
@@ -390,8 +390,8 @@ export default function TreinenScreen() {
           style={({ pressed }) => [styles.link, pressed && styles.rowPressed]}
         >
           <View style={styles.linkText}>
-            <Text style={styles.linkTitle}>{t('Naar huis op Home', 'Going home on Home')}</Text>
-            <Text style={styles.linkHint}>{t('Je plekken en wanneer de kaart verschijnt', 'Your places and when the card shows')}</Text>
+            <Text style={styles.linkTitle}>{t('Naar huis instellen', 'Set up Going home')}</Text>
+            <Text style={styles.linkHint}>{t('Je plekken, en wanneer je treinen op de startpagina staan', 'Your places, and when your trains show on the home screen')}</Text>
           </View>
           <ChevronRight color={COLORS.muted} size={18} />
         </Pressable>
