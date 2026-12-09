@@ -88,6 +88,7 @@ export default function BlokWinkelScreen() {
   const avatar = picked ?? shop.avatar ?? STUDY_AVATARS[0].key;
   const item = all.find((entry) => entry.key === avatar) ?? all[0];
   const owned = shop.owned.includes(`avatar:${item.key}`);
+  const drawnOwned = shop.owned.includes(`avatar:${STUDY_AVATAR_DRAWN}`);
   const wearing = shop.avatar === item.key;
   const tile = Math.floor((Math.min(width, 560) - SPACING.lg * 2 - 10 * 3) / 4);
 
@@ -121,31 +122,6 @@ export default function BlokWinkelScreen() {
               ? t('Kapsel, kleren en wat bij je richting hoort.', 'Hair, clothes and what fits your programme.')
               : t('Maak jezelf als blokjesfiguur, voor je groep en de groepsfoto.', 'Make yourself as a block figure, for your group and the group photo.')}
           </Text>
-        </View>
-        <ChevronRight color={COLORS.muted} size={20} />
-      </Pressable>
-      <Pressable
-        accessibilityRole="button"
-        onPress={() => router.push('/tekenen')}
-        style={({ pressed }) => [styles.figure, pressed && styles.pressed]}
-      >
-        {shownDrawing(shop) ? (
-          <DrawingImage drawing={shownDrawing(shop)!} size={56} />
-        ) : (
-          <View style={styles.figureEmpty}>
-            <Pencil color={COLORS.strong} size={24} />
-          </View>
-        )}
-        <View style={styles.flex}>
-          <Text style={styles.name}>{t('Teken je avatar', 'Draw your avatar')}</Text>
-          {shop.owned.includes(`avatar:${STUDY_AVATAR_DRAWN}`) ? (
-            <Text style={styles.hint}>{t('Van jou. Teken zo vaak je wil.', 'Yours. Redraw as often as you like.')}</Text>
-          ) : (
-            <View style={styles.drawPrice}>
-              <Coins amount={STUDY_DRAWING_PRICE} size={18} />
-              <Text style={styles.hint}>{t('om te dragen, tekenen is gratis', 'to wear, drawing is free')}</Text>
-            </View>
-          )}
         </View>
         <ChevronRight color={COLORS.muted} size={20} />
       </Pressable>
@@ -280,6 +256,30 @@ export default function BlokWinkelScreen() {
                 </Pressable>
               );
             })}
+            {tab === 'burgie' ? (
+              // Je eigen tekening, als duurste van de rij; tekenen opent meteen het blad.
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`${t('Teken je avatar', 'Draw your avatar')}, ${
+                  drawnOwned ? t('van jou', 'yours') : t(`${STUDY_DRAWING_PRICE} bakstenen`, `${STUDY_DRAWING_PRICE} bricks`)
+                }`}
+                onPress={() => router.push('/tekenen')}
+                style={[styles.tile, { width: tile }]}
+              >
+                {shownDrawing(shop) ? (
+                  <DrawingImage drawing={shownDrawing(shop)!} size={Math.min(60, tile - 18)} />
+                ) : (
+                  <View style={[styles.drawEmpty, { width: Math.min(60, tile - 18), height: Math.min(60, tile - 18) }]}>
+                    <Pencil color={COLORS.strong} size={24} />
+                  </View>
+                )}
+                {drawnOwned ? (
+                  <Text style={styles.price}>{shop.avatar === STUDY_AVATAR_DRAWN ? t('Aan', 'In use') : t('Van jou', 'Yours')}</Text>
+                ) : (
+                  <Coins amount={STUDY_DRAWING_PRICE} size={22} />
+                )}
+              </Pressable>
+            ) : null}
           </View>
         </>
       )}
@@ -315,7 +315,7 @@ const styles = StyleSheet.create({
   },
   figureEmpty: { width: 56, height: 56, borderRadius: 16, backgroundColor: PIXEL.tiles.sky, alignItems: 'center', justifyContent: 'center' },
   pressed: { opacity: 0.85 },
-  drawPrice: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs, flexWrap: 'wrap' },
+  drawEmpty: { borderRadius: 17, backgroundColor: PIXEL.tiles.sky, alignItems: 'center', justifyContent: 'center' },
   hint: { ...TYPE.small, color: COLORS.muted },
   preview: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, marginBottom: SPACING.md },
   name: { fontFamily: FONTS.bold, fontSize: 19, letterSpacing: -0.4, color: COLORS.ink },

@@ -436,7 +436,7 @@ const Row = memo(function Row({ cells, size }: { cells: string; size: number }) 
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: COLORS.paper },
-  content: { paddingHorizontal: SPACING.lg, gap: SPACING.lg },
+  content: { paddingHorizontal: SPACING.lg, paddingTop: SPACING.lg, gap: SPACING.lg },
   flex: { flex: 1 },
   pressed: { opacity: 0.8 },
   body: { ...TYPE.body, color: COLORS.ink },

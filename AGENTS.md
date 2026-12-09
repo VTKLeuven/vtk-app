@@ -586,12 +586,15 @@ dat laat laden is daar verplicht; in een oudere build toont Treinen de wielen te
   `render.ts` doet dat in een wachtrij die de app laat ademen en alles bewaart. Hermes heeft
   geen JIT: een figuur kost er zo'n 20 ms, dus teken nooit tientallen tegelijk buiten die
   wachtrij. Elke groep heeft onder "Wat jullie nu bouwen" een **groepsfoto** van iedereen met
-  een figuur voor het kasteel van Arenberg (`GroupPhotoCard` in `Figuur.tsx`), om in te zoomen;
+  een figuur voor het kasteel van Arenberg (`GroupPhotoCard` in `Figuur.tsx`, het kasteel getekend
+  naar de foto in `castle` in `render.ts`), om in te zoomen. Vanaf `WIDE_FROM` (19) mensen is ze een
+  panorama in twee of drie rijen waar je in de kaart door veegt: het praesidium is met tachtig, en
+  verkleind tot de kaart was niemand nog te herkennen;
   in de praesidiumgroep ook per post, in het blad van die post. Burgieclan toont de figuren
   nog niet: daar staat een oude kopie van het contract.
   **Je avatar tekenen** (`src/screens/tekenen.tsx`, `src/avatar/drawing.ts`, 9 december 2026):
   20 bij 20 pixels zoals de andere avatars, in de kleuren van `STUDY_DRAWING_PALETTE`, op drie
-  plaatsen naast elkaar. Tekenen en bewaren is gratis, zodat je al tekent terwijl je spaart;
+  plaatsen naast elkaar, als laatste tegel van Burgie in de winkel. Tekenen en bewaren is gratis, zodat je al tekent terwijl je spaart;
   een ervan dragen (`avatar: "tekening"` met `slot`) vraagt het tekenblad van 500 bakstenen.
   De server bewaart enkel kleurnummers, de app maakt er een PNG van (`DrawingImage`).
 - `src/lessonsWidget.ts` - de widget met je lessen (december 2026): je volgende drie

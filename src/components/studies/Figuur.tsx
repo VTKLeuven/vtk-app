@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { Maximize2, UserRound } from 'lucide-react-native';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import type { AppStudyLook } from '../../api/contract';
 import { useFigureImage, useGroupPhoto, type GroupPhoto } from '../../avatar/render';
@@ -43,6 +43,8 @@ function withFigure(members: PhotoMember[]) {
 /** Hoe scherp de foto getekend wordt: in de lijst, en over het hele scherm om in te zoomen. */
 const INLINE_SCALE = 3;
 const zoomScale = (count: number) => (count > 30 ? 4 : 6);
+/** Hoeveel punten per pixel een panorama krijgt in de kaart: een hoofd zo'n 25 punten breed. */
+const WIDE_FACTOR = 1.75;
 
 function Photo({ photo, width, onPick }: { photo: GroupPhoto; width: number; onPick?: (id: string) => void }) {
   const factor = width / photo.w;
@@ -120,7 +122,11 @@ export function GroupPhotoCard({
         style={({ pressed }) => [styles.card, pressed && styles.pressed]}
       >
         <View style={[styles.frame, { width: inner }]}>
-          {photo ? (
+          {photo?.wide ? (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ width: inner }}>
+              <Photo photo={photo} width={photo.w * WIDE_FACTOR} />
+            </ScrollView>
+          ) : photo ? (
             <Photo photo={photo} width={inner} />
           ) : (
             <View style={[styles.waiting, { height: inner * 0.55 }]}>
@@ -135,6 +141,7 @@ export function GroupPhotoCard({
           {people.length === total
             ? t('Iedereen staat erop.', 'Everyone is in the photo.')
             : t(`${people.length} van de ${total} hebben een figuur.`, `${people.length} of ${total} have a figure.`)}
+          {photo?.wide ? t(' Veeg om iedereen te zien.', ' Swipe to see everyone.') : ''}
         </Text>
         {onMake ? (
           <Pressable accessibilityRole="button" onPress={onMake} hitSlop={8}>
