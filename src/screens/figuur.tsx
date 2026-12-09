@@ -308,7 +308,7 @@ function Stage({ look }: { look: AppStudyLook }) {
     size = { width: image.w * fit, height: image.h * fit };
   }
   return (
-    <View style={[styles.stage, { height: tall + 56 }]}>
+    <View style={styles.stage}>
       <View style={[styles.stageImage, { height: tall }]}>
         {image ? <Image source={{ uri: image.uri }} contentFit="fill" style={size} accessibilityLabel={t('Je figuur', 'Your figure')} /> : null}
       </View>
