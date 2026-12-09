@@ -4,6 +4,7 @@ import { LogOut, Share2 } from 'lucide-react-native';
 import { useState } from 'react';
 import {
   Alert,
+  Keyboard,
   Pressable,
   RefreshControl,
   StyleSheet,
@@ -29,7 +30,7 @@ import { HeadScroll } from '../../components/HeadScroll';
 import { t } from '../../i18n';
 
 /**
- * De instellingen van een blokgroep: de code, het doel en eruit stappen. De leden staan
+ * De instellingen van een blokgroep: de code, de naam, het doel en eruit stappen. De leden staan
  * enkel in de ranglijst op het scherm van de groep zelf (`studiegroep/[id].tsx`), dat
  * dit opent; daar haalt wie de groep maakte iemand eruit met lang drukken.
  */
@@ -56,13 +57,36 @@ export default function StudiegroepInstellingenScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const [busy, setBusy] = useState(false);
   const [custom, setCustom] = useState<string | null>(null);
+  const [savingName, setSavingName] = useState(false);
 
   const resource = useResource('studeren', () => fetchStudyOverview(), 'detail');
   const group = resource.data?.groups.find((item) => item.id === id) ?? null;
+  const [draftName, setDraftName] = useState<string | null>(null);
+  const name = draftName ?? group?.name ?? '';
+
+  const trimmedName = name.trim().replace(/\s+/g, ' ');
+  const canSaveName = Boolean(group) && !busy && trimmedName.length >= 2 && trimmedName !== group?.name;
 
   const share = async () => {
     if (!group) return;
     await shareGroupCode(group);
+  };
+
+  const saveName = async () => {
+    if (!group || !canSaveName) return;
+    Keyboard.dismiss();
+    setBusy(true);
+    setSavingName(true);
+    try {
+      await updateStudyGroup(group.id, { name: trimmedName });
+      await resource.reload();
+      setDraftName(null);
+    } catch (error) {
+      Alert.alert(t('Dat lukte niet', 'That did not work'), groupErrorText(error));
+    } finally {
+      setSavingName(false);
+      setBusy(false);
+    }
   };
 
   const setGoal = async (minutes: number | null) => {
@@ -168,6 +192,7 @@ export default function StudiegroepInstellingenScreen() {
       />}
         style={styles.root}
         contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
         refreshControl={
           <RefreshControl
             refreshing={resource.refreshing}
@@ -199,6 +224,33 @@ export default function StudiegroepInstellingenScreen() {
             </Card>
           </View>
         )}
+
+        {group.isOwner && !praesidium ? (
+          <View style={styles.part}>
+            <SectionHeading>{t('Naam', 'Name')}</SectionHeading>
+            <Card>
+              <TextInput
+                value={name}
+                onChangeText={setDraftName}
+                placeholder={t('Blokgroep Arenberg', 'Study group Arenberg')}
+                placeholderTextColor={COLORS.muted}
+                accessibilityLabel={t('Naam van de groep', 'Group name')}
+                maxLength={40}
+                returnKeyType="done"
+                onSubmitEditing={() => void saveName()}
+                editable={!busy}
+                style={styles.input}
+              />
+              <Button
+                label={t('Naam opslaan', 'Save name')}
+                busy={savingName}
+                disabled={!canSaveName}
+                variant={canSaveName ? 'primary' : 'ghost'}
+                onPress={() => void saveName()}
+              />
+            </Card>
+          </View>
+        ) : null}
 
         <View style={styles.part}>
           <SectionHeading>{t('Samen deze week', 'Together this week')}</SectionHeading>
@@ -251,7 +303,7 @@ export default function StudiegroepInstellingenScreen() {
                       keyboardType="number-pad"
                       maxLength={5}
                       accessibilityLabel={t('Groepsdoel in uren per week', 'Group goal in hours a week')}
-                      style={styles.input}
+                      style={[styles.input, styles.goalInput]}
                     />
                     <Text style={styles.unit}>{t('uur per week', 'hours a week')}</Text>
                     <Button
@@ -300,6 +352,16 @@ const styles = StyleSheet.create({
     letterSpacing: 6,
     marginBottom: SPACING.sm,
   },
+  input: {
+    ...TYPE.body,
+    color: COLORS.ink,
+    backgroundColor: COLORS.paper2,
+    borderWidth: 1,
+    borderColor: COLORS.line,
+    borderRadius: RADIUS.sm,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: 11,
+  },
 
   goals: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm, marginTop: SPACING.md },
   goal: {
@@ -310,17 +372,7 @@ const styles = StyleSheet.create({
     borderColor: COLORS.line2,
   },
   customRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, marginTop: SPACING.md },
-  input: {
-    ...TYPE.body,
-    width: 96,
-    color: COLORS.ink,
-    backgroundColor: COLORS.paper2,
-    borderWidth: 1,
-    borderColor: COLORS.line,
-    borderRadius: RADIUS.sm,
-    paddingHorizontal: SPACING.md,
-    paddingVertical: 11,
-  },
+  goalInput: { width: 96 },
   unit: { ...TYPE.body, flex: 1, color: COLORS.body },
   goalOn: { backgroundColor: COLORS.yellow, borderColor: COLORS.yellow },
   goalText: { ...TYPE.small, color: COLORS.body },
