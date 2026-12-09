@@ -121,22 +121,29 @@ def bij():
 
 
 def schildpad():
-  # Van opzij, naar rechts: een bolle schaal met zeshoeken, kop en pootjes
+  # Van opzij, naar rechts (opnieuw getekend, december 2026): een bolle groene schaal met
+  # donkere naden tussen de platen, een gele rand, een kop met een oog, pootjes en een staartje.
   d = Doek('#d9eef0')
-  for x in (5, 8, 12, 15):
-    d.rect(x, 14, x + 1, 16, 'v')
-    d.zet(x, 16, 'V')
-  d.vorm(ellips(17, 12, 2.2, 1.8), 'v', None)  # de kop
-  d.zet(17, 11, 'k')
-  d.zet(19, 12, 'V')
-  d.vorm(lambda x, y: ((x - 10) / 7.5) ** 2 + ((y - 14) / 7.5) ** 2 <= 1 and y < 14.2, 'n', 'j')
-  for x, y in ((7, 9), (10, 8), (13, 9), (8, 12), (12, 12), (5, 12), (15, 12)):
-    for dx, dy in ((0, 0), (1, 0), (0, 1), (1, 1)):
-      d.zet(x + dx, y + dy, 't')  # de platen van de schaal
-  for x in range(3, 18):
-    d.zet(x, 14, 'j')  # de rand van de schaal
+  for x in (4, 12):
+    d.rect(x, 14, x + 2, 16, 'v')
+    d.rect(x - 1, 16, x + 2, 16, 'V')
+  d.vorm(ellips(1.8, 13.2, 1.4, .8), 'v', None)  # het staartje
+  d.rect(15, 11, 16, 13, 'v')  # de hals
+  d.vorm(ellips(17.2, 10.6, 2.3, 1.9), 'v')  # de kop
+  d.zet(17, 10, 'k')
+  d.zet(18, 11, 'V')
+  schaal = d.vorm(lambda x, y: ((x - 9) / 7.4) ** 2 + ((y - 13) / 8.2) ** 2 <= 1 and y < 13, 'E')
+  for x, y in schaal:
+    rij = 0 if y < 8 else 1 if y < 11 else 2
+    if y in (8, 11) or (x + (2 if rij == 1 else 0)) % 4 == 0:
+      d.zet(x, y, 'e')
+  d.rect(2, 13, 16, 13, 'Y')
+  d.zet(1, 13, 'k'); d.zet(17, 13, 'k')
+  d.rect(2, 14, 16, 14, 'k')
+  for x in (4, 5, 6, 12, 13, 14):
+    d.zet(x, 14, 'v')
+  d.centreer()
   return d
-
 
 ALLE = dict(woerd=woerd, eendvrouw=eendvrouw, panda=panda, bij=bij, schildpad=schildpad)
 

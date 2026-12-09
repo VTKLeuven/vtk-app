@@ -51,6 +51,8 @@ export const AVATARS: Record<string, { name: string; image: number }> = {
   werktuigkunde: { name: t('Werktuigkunde', 'Mechanical engineering'), image: require('../../assets/blokken/avatar-werktuigkunde.png') },
   dna: { name: 'DNA', image: require('../../assets/blokken/avatar-dna.png') },
   heftruck: { name: t('Heftruck', 'Forklift'), image: require('../../assets/blokken/avatar-heftruck.png') },
+  kernenergie: { name: t('Kernenergie', 'Nuclear energy'), image: require('../../assets/blokken/avatar-kernenergie.png') },
+  fusie: { name: t('Kernfusie', 'Nuclear fusion'), image: require('../../assets/blokken/avatar-fusie.png') },
   // Meer dieren (december 2026), getekend door `scripts/blokken/dieren.py`.
   bij: { name: t('Bij', 'Bee'), image: require('../../assets/blokken/avatar-bij.png') },
   schildpad: { name: t('Schildpad', 'Turtle'), image: require('../../assets/blokken/avatar-schildpad.png') },

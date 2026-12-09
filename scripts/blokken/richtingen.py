@@ -1,4 +1,4 @@
-"""De avatars per studierichting (december 2026), het DNA en de heftruck: `python3 scripts/blokken/richtingen.py`.
+"""De avatars per studierichting (december 2026), het DNA, de heftruck, het kristal, kernenergie en kernfusie: `python3 scripts/blokken/richtingen.py`.
 
 Schrijft beeldjes van 20 pixels naar `avatars/`, in de stijl van de andere daar: een
 pastel vlak en een eenvoudig voorwerp met een donkere rand. `maak.py` vergroot ze daarna,
@@ -65,6 +65,17 @@ class Doek:
           if q not in vol and 0 <= q[0] < N and 0 <= q[1] < N:
             self.zet(q[0], q[1], rand)
     return vol
+
+  def centreer(self):
+    """Schuift de tekening zodat ze in het midden staat, op een hele pixel na."""
+    vol = [(x, y) for y in range(N) for x in range(N) if self.px[y][x]]
+    xs, ys = [x for x, _ in vol], [y for _, y in vol]
+    dx = (N - 1 - max(xs) - min(xs)) // 2
+    dy = (N - 1 - max(ys) - min(ys)) // 2
+    oud = self.px
+    self.px = [[None] * N for _ in range(N)]
+    for x, y in vol:
+      self.zet(x + dx, y + dy, oud[y][x])
 
   def bewaar(self, naam):
     im = Image.new('RGB', (N, N), self.bg)
@@ -238,27 +249,29 @@ def computer():
 
 
 def cyber():
+  # Een hacker in een hoodie (december 2026; het schild met een slot vond niemand iets):
+  # in de kap enkel twee groen gloeiende ogen, en voor hem een laptop met groene code.
   d = Doek('#cbebd3')
   d.ascii([
     '....................',
-    '....................',
-    '...kkkkkkkkkkkkkk...',
-    '...kBBBBBBBBBBBBk...',
-    '...kBBBBccccBBBBk...',
-    '...kBBBcBBBBcBBBk...',
-    '...kBBBcBBBBcBBBk...',
-    '...kBByyyyyyyyBBk...',
-    '...kBByyykkyyyBBk...',
-    '...kBByyykkyyyBBk...',
-    '...kBByyykkyyyBBk...',
-    '...kBByyyyyyyyBBk...',
+    '.......kkkkkk.......',
+    '.....kkBBBBBBkk.....',
     '....kBBBBBBBBBBk....',
-    '....kBBBBBBBBBBk....',
-    '.....kBBBBBBBBk.....',
-    '......kBBBBBBk......',
-    '.......kBBBBk.......',
-    '........kkkk........',
-    '....................',
+    '...kBBBBkkkkBBBBk...',
+    '...kBBkkkkkkkkBBk...',
+    '..kBBkkkkkkkkkkBBk..',
+    '..kBBkkgGkkgGkkBBk..',
+    '..kBBkkGgkkGgkkBBk..',
+    '..kBBkkkkkkkkkkBBk..',
+    '..kBBBkkkkkkkkBBBk..',
+    '...kBBBkkkkkkBBBk...',
+    '..kBBBBBBkkBBBBBBk..',
+    '.kBBBBBBwBBwBBBBBBk.',
+    '.kBBBBkkkkkkkkkBBBk.',
+    'kBBBBkssssssssskBBBk',
+    'kBBBBksgsGgsgssk BBk'.replace(' ', 'B'),
+    'kBBBBksGgsgGsgsk BBk'.replace(' ', 'B'),
+    'kkkkkkkkkkkkkkkkkkkk',
     '....................',
   ])
   return d
@@ -303,39 +316,29 @@ def elektro():
         inside = not inside
     return inside
   d.vorm(binnen, 'y')
+  d.centreer()
   return d
-
 
 def energie():
-  d = Doek('#ffe48a')
-  d.vorm(lambda x, y: math.hypot(x - 5, y - 5) < 2.7, 'o', None)
-  for a in range(8):
-    ang = a * math.pi / 4
-    d.zet(round(5 + 4.2 * math.cos(ang) - .5), round(5 + 4.2 * math.sin(ang) - .5), 'o')
-  d.ascii([
-    '....................',
-    '....................',
-    '....................',
-    '....................',
-    '....................',
-    '....................',
-    '....................',
-    '.....kkkkkkkkkkkkkk.',
-    '.....kbbblbbbblbbbk.',
-    '.....kblbbbblbbbbbk.',
-    '.....kllllllllllllk.',
-    '.....kbbbblbbbblbbk.',
-    '.....kbblbbbblbbbbk.',
-    '.....kkkkkkkkkkkkkk.',
-    '...........ss.......',
-    '...........ss.......',
-    '...........ss.......',
-    '.........ssssss.....',
-    '....................',
-    '....................',
-  ])
+  # Een batterij die oplaadt (december 2026; het zonnepaneel was saai): drie groene
+  # streepjes van vier, en de bliksem erover.
+  d = Doek('#cbebd3')
+  d.rect(1, 5, 16, 14, 'k')
+  d.rect(2, 6, 15, 13, 'w')
+  d.rect(17, 8, 18, 11, 'k')
+  for x0 in (3, 6, 9):
+    d.rect(x0, 7, x0 + 2, 12, 'g')
+  d.rect(12, 7, 14, 12, 'c')
+  bolt = [(10, 2), (6, 10), (9, 10), (7, 17), (13, 8), (10, 8), (12, 2)]
+  def binnen(x, y):
+    inside = False
+    for i in range(len(bolt)):
+      (x1, y1), (x2, y2) = bolt[i], bolt[(i + 1) % len(bolt)]
+      if (y1 > y) != (y2 > y) and x < x1 + (y - y1) * (x2 - x1) / (y2 - y1):
+        inside = not inside
+    return inside
+  d.vorm(binnen, 'y')
   return d
-
 
 def ai():
   d = Doek('#e7daf6')
@@ -352,31 +355,32 @@ def ai():
 
 
 def materialen():
+  # Smeden (december 2026; de trekstaaf was saai): een hamer op een gloeiende staaf op
+  # een aambeeld, met vonken.
   d = Doek('#d6dce8')
   d.ascii([
     '....................',
-    '....................',
-    '....................',
-    '..kkkkkk....kkkkkk..',
-    '..kwwwwk....kwwwwk..',
-    '..kcccckkkkkkcccck..',
-    '..kcccwwwwwwwwccck..',
-    '..kcccccccccccccck..',
-    '..kcccssssssssccck..',
-    '..kcccckkkkkkcccck..',
-    '..kssssk....kssssk..',
-    '..kkkkkk....kkkkkk..',
-    '....................',
-    '....................',
-    '..r..............r..',
-    '.rr..............rr.',
-    'rrrrrr........rrrrrr',
-    '.rr..............rr.',
-    '..r..............r..',
+    '.....kkkkk..........',
+    '.....kcssk..........',
+    '.....kcsskkkkkkkkkk.',
+    '.....kcssknnnnnnnnk.',
+    '.....kcsskkkkkkkkkk.',
+    '.....kcssk..........',
+    '.....kkkkk..........',
+    '..y.......y.........',
+    '...y..y.....y.......',
+    '....kkkkkkkkkkk.y...',
+    '....kryyyyyyyork....',
+    'kkkkkkkkkkkkkkkkkkk.',
+    '.kkcccccccccccccccsk',
+    '...kkssssssssssssssk',
+    '.......kssssssssk...',
+    '.......kssssssssk...',
+    '......kssssssssssk..',
+    '.....kkkkkkkkkkkkkk.',
     '....................',
   ])
   return d
-
 
 def mobiliteit():
   # Een vrachtwagen met oplegger van opzij: een gele container met ribben, een rode cabine
@@ -408,19 +412,18 @@ def mobiliteit():
 
 
 def nano():
+  # Kwantum (december 2026; de zeshoeken waren saai): de ket |psi> van een toestand.
   d = Doek('#cde9f7')
-  r, w = 4, 2 * 4 * math.cos(math.pi / 6)
-  midden = [(10 - w / 2, 6), (10 + w / 2, 6), (10, 12.2)]
-  hoeken = set()
-  for cx, cy in midden:
-    pts = [(cx + r * math.cos(math.pi / 2 + k * math.pi / 3), cy - r * math.sin(math.pi / 2 + k * math.pi / 3)) for k in range(6)]
-    pts = [(round(x), round(y)) for x, y in pts]
-    for i in range(6):
-      d.lijn(*pts[i], *pts[(i + 1) % 6], 's')
-    hoeken.update(pts)
-  for x, y in hoeken:
-    d.rect(x, y, x, y, 'p')
-    d.zet(x + 1, y, 'p') if (x + 1, y) not in hoeken else None
+  d.rect(2, 3, 3, 16, 'k')
+  for ox in (0, 1):
+    d.lijn(14 + ox, 3, 17 + ox, 9, 'k')
+    d.lijn(17 + ox, 10, 14 + ox, 16, 'k')
+  d.rect(9, 2, 10, 17, 'p')
+  for x in (5, 6, 13, 14):
+    d.rect(x, 5, x, 10, 'p')
+  for x, y in ((6, 11), (7, 11), (7, 12), (8, 12), (12, 11), (13, 11), (11, 12), (12, 12), (8, 13), (11, 13)):
+    d.zet(x, y, 'p')
+  d.rect(8, 13, 11, 13, 'p')
   return d
 
 
@@ -541,10 +544,70 @@ def heftruck():
     d.vorm(lambda x, y, cx=cx: math.hypot(x - cx, y - 15.5) < .8, 'c', None)
   return d
 
+def kristal():
+  # Een geslepen diamant met schittering (december 2026; het vorige kristal las als niets).
+  d = Doek('#c9d8f5')
+  d.ascii([
+    '....................',
+    '..w.................',
+    '.www................',
+    '..w...kkkkkkkkk.....',
+    '.....kwllwwbllwk..w.',
+    '....kwllwwbbllwwk...',
+    '...kwwllwbbbllwwlk..',
+    '..kkkkkkkkkkkkkkkkk.',
+    '..kllbbblllbbbllbbk.',
+    '...kllbbllbbblbbk...',
+    '....klbbllbbblbk....',
+    '.....klbblbbblk.....',
+    '......klbblbbk......',
+    '.......klbbbk.......',
+    '........klbk........',
+    '.........kk.....w...',
+    '...............www..',
+    '................w...',
+    '....................',
+    '....................',
+  ])
+  return d
+
+
+def kernenergie():
+  # Het stralingssymbool (december 2026): drie bladen van zestig graden rond een kern.
+  d = Doek('#ffe48a')
+  def blad(x, y):
+    dx, dy = x - 10, y - 10
+    r = math.hypot(dx, dy)
+    if r < 2.1:
+      return True
+    if r < 3.0 or r > 9.2:
+      return False
+    a = math.degrees(math.atan2(dy, dx)) % 360
+    return any(abs((a - m + 180) % 360 - 180) < 30 for m in (90, 210, 330))
+  d.vorm(blad, 'k', None)
+  return d
+
+
+def fusie():
+  # Kernfusie (december 2026): twee kernen van protonen (rood) en neutronen (blauw) die
+  # samensmelten tot een gloeiende ster.
+  d = Doek('#e7daf6')
+  for a in range(8):
+    ang = a * math.pi / 4 + math.pi / 8
+    for k in (5, 6):
+      d.zet(int(10 + k * math.cos(ang)), int(10 + k * math.sin(ang)), 'o')
+  d.vorm(lambda x, y: math.hypot(x - 10, y - 10) < 3.9, 'y', 'o')
+  d.vorm(lambda x, y: math.hypot(x - 10, y - 10) < 2, 'w', None)
+  for x0, y0 in ((1, 1), (12, 12)):
+    for i, (dx, dy) in enumerate(((0, 0), (3, 0), (0, 3), (3, 3))):
+      d.vorm(lambda x, y, cx=x0 + dx + 1, cy=y0 + dy + 1: math.hypot(x - cx, y - cy) < 1.5, 'r' if i in (0, 3) else 'b', 'k')
+  return d
+
+
 ALLE = dict(architectuur=architectuur, biomedisch=biomedisch, bouwkunde=bouwkunde, chemie=chemie, computer=computer,
             cyber=cyber, humanities=humanities, elektro=elektro, energie=energie, ai=ai, materialen=materialen,
             mobiliteit=mobiliteit, nano=nano, urbanisme=urbanisme, wiskunde=wiskunde, werktuigkunde=werktuigkunde, dna=dna,
-            heftruck=heftruck)
+            heftruck=heftruck, kristal=kristal, kernenergie=kernenergie, fusie=fusie)
 
 if __name__ == '__main__':
   for naam, teken in ALLE.items():

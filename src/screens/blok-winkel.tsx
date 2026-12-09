@@ -5,6 +5,7 @@ import { Alert, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'r
 import { STUDY_AVATAR_DRAWN, STUDY_AVATARS, STUDY_COIN_MINUTES, STUDY_DRAWING_PRICE, STUDY_EARNED_AVATARS, STUDY_THEMES, type AppStudyShop } from '../api/contract';
 import { fetchStudyShop, updateStudyShop } from '../api/endpoints';
 import { messageFor, useResource } from '../api/useResource';
+import { PENCIL, isBlank } from '../avatar/drawing';
 import { AVATARS, EARNED_HOW } from '../blokken/avatars';
 import { THEME_NAMES, buildingName, minutesOf } from '../blokken/buildings';
 import { HeadScroll } from '../components/HeadScroll';
@@ -18,7 +19,7 @@ import { Button, Card, ErrorState, Loading } from '../components/ui';
 import { formatSpan } from '../format';
 import { t } from '../i18n';
 import { useTabRouter } from '../navigation';
-import { COLORS, FONTS, PIXEL, SPACING, TYPE } from '../theme/tokens';
+import { COLORS, FONTS, HEAD, PIXEL, SPACING, TYPE } from '../theme/tokens';
 
 type Tab = 'burgie' | 'dieren' | 'verdiend' | 'themas';
 
@@ -42,11 +43,14 @@ const PREVIEW = ['park', 'kasteel', 'bos', 'alma3'].map((building) => ({ key: bu
  * De winkel van Samen blokken: avatars voor in je groep, en thema's voor je eiland.
  * Betalen doe je enkel met bakstenen, en die verdien je enkel door te studeren.
  */
-/** Op de knop naar het tekenblad: de tekening die je draagt, anders je eerste. */
-function shownDrawing(shop: AppStudyShop): string | null {
-  const drawings = shop.drawings ?? [];
-  if (shop.avatar === STUDY_AVATAR_DRAWN && drawings[shop.drawingSlot ?? 0]) return drawings[shop.drawingSlot ?? 0];
-  return drawings.find((drawing) => drawing) ?? null;
+/**
+ * Op de tegel van het tekenblad: de tekening die je draagt, anders je eerste waar iets op
+ * staat, anders een potlood.
+ */
+function shownDrawing(shop: AppStudyShop): string {
+  const drawings = (shop.drawings ?? []).map((drawing) => (drawing && !isBlank(drawing) ? drawing : null));
+  if (shop.avatar === STUDY_AVATAR_DRAWN && drawings[shop.drawingSlot ?? 0]) return drawings[shop.drawingSlot ?? 0]!;
+  return drawings.find((drawing) => drawing) ?? PENCIL;
 }
 
 export default function BlokWinkelScreen() {
@@ -266,13 +270,12 @@ export default function BlokWinkelScreen() {
                 onPress={() => router.push('/tekenen')}
                 style={[styles.tile, { width: tile }]}
               >
-                {shownDrawing(shop) ? (
-                  <DrawingImage drawing={shownDrawing(shop)!} size={Math.min(60, tile - 18)} />
-                ) : (
-                  <View style={[styles.drawEmpty, { width: Math.min(60, tile - 18), height: Math.min(60, tile - 18) }]}>
-                    <Pencil color={COLORS.strong} size={24} />
+                <View>
+                  <DrawingImage drawing={shownDrawing(shop)} size={Math.min(60, tile - 18)} label={t('Zelf tekenen', 'Draw it yourself')} />
+                  <View style={styles.drawBadge}>
+                    <Pencil color={HEAD.onButton} size={12} strokeWidth={2.5} />
                   </View>
-                )}
+                </View>
                 {drawnOwned ? (
                   <Text style={styles.price}>{shop.avatar === STUDY_AVATAR_DRAWN ? t('Aan', 'In use') : t('Van jou', 'Yours')}</Text>
                 ) : (
@@ -315,7 +318,19 @@ const styles = StyleSheet.create({
   },
   figureEmpty: { width: 56, height: 56, borderRadius: 16, backgroundColor: PIXEL.tiles.sky, alignItems: 'center', justifyContent: 'center' },
   pressed: { opacity: 0.85 },
-  drawEmpty: { borderRadius: 17, backgroundColor: PIXEL.tiles.sky, alignItems: 'center', justifyContent: 'center' },
+  drawBadge: {
+    position: 'absolute',
+    right: -4,
+    bottom: -4,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: HEAD.button,
+    borderWidth: 2,
+    borderColor: COLORS.raised,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   hint: { ...TYPE.small, color: COLORS.muted },
   preview: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, marginBottom: SPACING.md },
   name: { fontFamily: FONTS.bold, fontSize: 19, letterSpacing: -0.4, color: COLORS.ink },

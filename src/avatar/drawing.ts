@@ -17,6 +17,16 @@ const RGB = PALETTE.map((color) => [1, 3, 5].map((at) => parseInt(color.slice(at
 
 export const colorAt = (drawing: string, index: number) => parseInt(drawing[index], 36);
 
+/** Een blad in één kleur: daar valt niets op te zien. */
+export const isBlank = (drawing: string) => drawing.split('').every((char) => char === drawing[0]);
+
+/**
+ * Een potlood in pixels, op de tegel in de winkel zolang je zelf niets tekende: zo zie je
+ * dat je hier zelf tekent, en niet een leeg vlak.
+ */
+export const PENCIL =
+  '555555555555555555555555555555555555555555cc555555555005555555cc55ee555500h05555555555ee55500hhh055555555555550033hhh055555dd555500aa33h0055555dd55500aaab300555555555500aaabb00555555555500aaabb00555555555500aaabb00555555555500aaabb00555555555550aaabb00555555555550jjabb005555555555550jjjb00555555555555500jj055555555555555500055555555555555555555555555555555555555555555555555555555555555555555555555';
+
 /** Eén pixel een andere kleur. */
 export function paint(drawing: string, index: number, color: number): string {
   const char = color.toString(36);
