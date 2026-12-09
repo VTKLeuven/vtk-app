@@ -16,20 +16,22 @@ niet opnieuw moet beginnen. Pas het hier aan wanneer je het daar aanpast.
 
 **What's New in This Version** (per versie, verplicht vanaf de tweede):
 
-- **1.6.2** (8 december 2026):
+- **1.6.2** (9 december 2026; alles sinds 1.6.1, de laatste versie in de App Store):
 
   ```
-  Ga op bezoek bij iemand uit je groep, ook in het praesidium, en laat een bloem, een tekening of een briefje achter. Wie als eerste begint, het langst zit, als laatste stopt of als eerste zijn dagdoel haalt, krijgt een vogel op zijn dak. Tik op een eiland om het over het hele scherm te bekijken en in te zoomen.
+  Maak jezelf als blokjesfiguur: kies je lichaam, gezicht, kapsel en kleren, met stukken per studierichting, en wie op het praesidium staat, krijgt het lint en de praesidiumtrui. Of teken je eigen avatar op 20 bij 20 pixels, met drie tekeningen naast elkaar. Elke groep heeft een groepsfoto voor het kasteel van Arenberg, en in het praesidium ook elke post.
 
-  Timer, stopwatch en pomodoro staan nu bovenaan in Blokken, en na een stopwatch kies je zelf welk gebouw je tijd werd. Kies daar ook rechtstreeks je grote bouwwerk. In het praesidium staat een podium per post, en er zijn nieuwe dieren in de winkel, met een echte wilde eend.
+  Ga op bezoek bij iemand uit je groep, ook in het praesidium, en laat een bloem, een tekening of een briefje achter. Wie als eerste begint of als laatste stopt, krijgt een vogel op zijn dak, en op de dag van de jobfair, de 24 urenloop of het galabal staat dat ook in je stad. Tik op een eiland om in te zoomen. Timer, stopwatch en pomodoro staan bovenaan in Blokken, en na een stopwatch kies je zelf welk gebouw je tijd werd. In het praesidium staat een podium per post, en wie een groep maakte, kan ze nu hernoemen.
 
-  Naar huis met de trein: op vrijdag de volgende treinen naar je station, en met een tik je overstappen, tussenstops en de samenstelling van de trein. Je lessen staan als widget op je beginscherm, en tijdens de blok staan je examens als lijn op Home.
+  Naar huis met de trein: onder Voor jou de volgende treinen naar je station, deur tot deur met de bus als je je adres opgeeft. Tik op een trein voor de hele reis, met overstappen, tussenstops en de samenstelling van de trein. Met "Ik neem deze" staat je rit bovenaan, en een melding zegt wanneer je moet vertrekken. Onder Meer › Treinen plan je elke andere rit.
+
+  Almadle staat naast de quiz als spel van de dag: raad het Alma-gerecht in zes beurten. Je lessen staan als widget op je beginscherm, en tijdens de blok staan je examens als lijn op Home.
   ```
 
-  Voor Google (443; ook in `play-store/whatsnew/`):
+  Voor Google (414; ook in `play-store/whatsnew/`):
 
   ```
-  Ga op bezoek bij je groep, ook in het praesidium, en laat iets achter. Vogels op je dak voor wie vroeg begint of lang zit. Tik op een eiland om in te zoomen. Timer, stopwatch en pomodoro staan bovenaan in Blokken; na een stopwatch kies je zelf je gebouw. Podium per post en nieuwe dieren, met een wilde eend. Naar huis met de trein, met overstappen, tussenstops en de samenstelling. Je lessen als widget, en je examens op Home tijdens de blok.
+  Maak jezelf als blokjesfiguur, met stukken per richting en het praesidiumlint, of teken je eigen avatar. Elke groep heeft een groepsfoto. Ga op bezoek bij je groep en laat iets achter; vogels op je dak voor wie vroeg begint. Naar huis met de trein, deur tot deur met de bus, met overstappen en de samenstelling van de trein. Almadle als spel van de dag. Je lessen als widget, en je examens op Home tijdens de blok.
   ```
 - **1.6.1** (6 december 2026; alles sinds 1.5.0, want 1.6.0 ging niet naar de
   gebruikers):
