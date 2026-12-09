@@ -148,7 +148,9 @@ export default function NaarHuisScreen() {
                 ? t(`Waar je dan bent; terug naar ${bus.leave.name.split(',')[0]}`, `Wherever you are; back to ${bus.leave.name.split(',')[0]}`)
                 : t('Waar je dan bent', 'Wherever you are then')
               : bus.leave
-                ? t(`${bus.leave.name} · met de bus`, `${bus.leave.name} · by bus`)
+                ? bus.skip.leuven
+                  ? t(`${bus.leave.name} · te voet`, `${bus.leave.name} · on foot`)
+                  : t(`${bus.leave.name} · met de bus`, `${bus.leave.name} · by bus`)
                 : t('Je stapt naar het station', 'You walk to the station')
           }
           onPress={() => setEditing('leuven')}
@@ -212,6 +214,41 @@ export default function NaarHuisScreen() {
           </Pressable>
         ) : null}
       </View>
+
+      {bus.leave || bus.fromHere || Object.values(bus.home).some(Boolean) ? (
+        <>
+          <Text style={styles.sectionTitle}>{t('DE BUS', 'THE BUS')}</Text>
+          <View style={styles.list}>
+            <SwitchRow
+              first
+              label={t('Bus in Leuven', 'Bus in Leuven')}
+              hint={
+                bus.skip.leuven
+                  ? t('Uit: je stapt tussen je kot en het station', 'Off: you walk between your room and the station')
+                  : t('Tussen je kot en het station', 'Between your room and the station')
+              }
+              value={!bus.skip.leuven}
+              onChange={(on) => updateBusPrefs({ skip: { ...bus.skip, leuven: !on } })}
+            />
+            <SwitchRow
+              label={t('Bus thuis', 'Bus at home')}
+              hint={
+                bus.skip.home
+                  ? t('Uit: je stapt, of je wordt aan het station opgehaald', 'Off: you walk, or someone picks you up at the station')
+                  : t('Tussen het station en thuis', 'Between the station and home')
+              }
+              value={!bus.skip.home}
+              onChange={(on) => updateBusPrefs({ skip: { ...bus.skip, home: !on } })}
+            />
+          </View>
+          <Text style={styles.note}>
+            {t(
+              'Eén keer zonder bus kies je in de reis zelf, met Zonder bus.',
+              'To skip the bus just once, tap No bus in the journey itself.',
+            )}
+          </Text>
+        </>
+      ) : null}
 
       <Text style={styles.sectionTitle}>{t('WANNEER OP HOME', 'WHEN ON HOME')}</Text>
       <View style={styles.list}>
@@ -436,6 +473,37 @@ function Row({
       </View>
       <ChevronRight color={COLORS.muted} size={18} />
     </Pressable>
+  );
+}
+
+/** Een regel met een schakelaar. */
+function SwitchRow({
+  label,
+  hint,
+  value,
+  onChange,
+  first = false,
+}: {
+  label: string;
+  hint: string;
+  value: boolean;
+  onChange: (value: boolean) => void;
+  first?: boolean;
+}) {
+  return (
+    <View style={[styles.row, first && styles.first]}>
+      <View style={styles.text}>
+        <Text style={styles.label}>{label}</Text>
+        <Text style={styles.hint}>{hint}</Text>
+      </View>
+      <Switch
+        value={value}
+        onValueChange={onChange}
+        trackColor={{ true: COLORS.yellow, false: COLORS.line2 }}
+        thumbColor={COLORS.plate}
+        accessibilityLabel={label}
+      />
+    </View>
   );
 }
 

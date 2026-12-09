@@ -412,6 +412,19 @@ export const PLANNING = IS_DARK ? PLANNING_DARK : PLANNING_LIGHT;
  */
 export const COURSE_COLORS = ['#2477c9', '#129278', '#6b5fd6', '#b98900', '#0e8fb3', '#3e9a45', '#33478f', '#9b4fb0'] as const;
 
+/**
+ * Het lijntje naast het uur van een trein bij Naar huis en Treinen (december 2026),
+ * zoals de kleur van een les: lichtblauw een L-trein, donkerblauw een IC (en een
+ * P-trein), geel een S-trein. In het donker iets lichter, zodat het blauw op zwart leest.
+ */
+const TRAIN_KIND_LIGHT = { local: '#7DB4EA', intercity: '#1F3F8F', suburban: '#F2B705' } as const;
+const TRAIN_KIND_DARK: { [K in keyof typeof TRAIN_KIND_LIGHT]: string } = {
+  local: '#8EC3F2',
+  intercity: '#4A78DB',
+  suburban: '#FFD02E',
+};
+export const TRAIN_KIND = IS_DARK ? TRAIN_KIND_DARK : TRAIN_KIND_LIGHT;
+
 export const SPACING = {
   xs: 4,
   sm: 8,

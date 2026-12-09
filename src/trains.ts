@@ -3,6 +3,7 @@ import { useSyncExternalStore } from 'react';
 import { addDays, daysBetween, mondayOf, weekdayOf } from './planning/grid';
 import { nowInLeuven } from './planning/now';
 import { getPref, readCache, setPref, writeCache } from './storage';
+import { fetchTrainConnections } from './api/endpoints';
 import { IS_EN } from './i18n';
 
 /**
@@ -552,18 +553,18 @@ export function toggleWindowDay(w: TripWindow, day: number, options: number[]): 
 /** Een moment om te plannen: een dag (`YYYY-MM-DD`) en minuten sinds middernacht, in Brussel. */
 export type TrainWhen = { date: string; minutes: number; by: 'departure' | 'arrival' };
 
-/**
- * De volgende treinen van `from` naar `to`, vanaf nu of vanaf `when`. iRail geeft
- * ritten met overstap ook. Zonder `when` valt een trein die al vertrokken is
- * (vertraging inbegrepen) weg.
- */
-export async function fetchTrains(from: Station, to: Station, count = 4, when?: TrainWhen): Promise<Train[]> {
-  const extra: Record<string, string> = {};
-  if (when) {
-    const [y, m, d] = when.date.split('-');
-    extra.date = `${d}${m}${y.slice(2)}`;
-    extra.time = `${String(Math.floor(when.minutes / 60)).padStart(2, '0')}${String(when.minutes % 60).padStart(2, '0')}`;
-  }
+/** De parameters van iRail voor een moment om te plannen. */
+function whenParams(when?: TrainWhen): { date?: string; time?: string } {
+  if (!when) return {};
+  const [y, m, d] = when.date.split('-');
+  return {
+    date: `${d}${m}${y.slice(2)}`,
+    time: `${String(Math.floor(when.minutes / 60)).padStart(2, '0')}${String(when.minutes % 60).padStart(2, '0')}`,
+  };
+}
+
+/** Rechtstreeks aan iRail, als de site niet antwoordt (of een oudere site de route nog niet kent). */
+async function irailConnections(from: Station, to: Station, results: number, when?: TrainWhen): Promise<IRailConnection[]> {
   // Met de hand en niet met `URLSearchParams`: dat is in React Native maar half gebouwd.
   const params = Object.entries({
     from: from.id,
@@ -571,37 +572,89 @@ export async function fetchTrains(from: Station, to: Station, count = 4, when?: 
     format: 'json',
     lang: IS_EN ? 'en' : 'nl',
     timesel: when?.by ?? 'departure',
-    results: String(count + 2),
+    results: String(results),
     alerts: 'false',
-    ...extra,
+    ...whenParams(when),
   })
     .map(([key, value]) => `${key}=${encodeURIComponent(value)}`)
     .join('&');
   const response = await fetch(`${IRAIL}/connections/?${params}`, { headers: HEADERS });
   if (!response.ok) throw new Error(`iRail ${response.status}`);
   const body = (await response.json()) as { connection?: IRailConnection[] };
+  return body.connection ?? [];
+}
+
+/**
+ * Eerst via vtk.be (`/api/app/v1/treinen`, december 2026): de site houdt ze even
+ * bij, zodat honderd telefoons op vrijdag iRail maar één keer vragen, en ze geeft
+ * het laatste goede antwoord als iRail hapert. Lukt dat niet, dan iRail zelf.
+ */
+async function connections(from: Station, to: Station, results: number, when?: TrainWhen): Promise<IRailConnection[]> {
+  try {
+    const { date, time } = whenParams(when);
+    const body = await fetchTrainConnections({
+      van: from.id,
+      naar: to.id,
+      datum: date,
+      tijd: time,
+      op: when?.by === 'arrival' ? 'aankomst' : undefined,
+      aantal: String(results),
+      taal: IS_EN ? 'en' : 'nl',
+    });
+    return body.connection as IRailConnection[];
+  } catch {
+    return irailConnections(from, to, results, when);
+  }
+}
+
+function trainOf(c: IRailConnection): Train {
+  const dep = c.departure;
+  return {
+    key: `${dep.time}-${dep.vehicleinfo?.shortname ?? c.id}`,
+    departs: Number(dep.time) * 1000,
+    delay: Number(dep.delay) || 0,
+    arrives: Number(c.arrival.time) * 1000,
+    arrivalDelay: Number(c.arrival.delay) || 0,
+    kind: dep.vehicleinfo?.type ?? '',
+    platform: dep.platform && dep.platform !== '?' ? dep.platform : null,
+    platformChanged: dep.platforminfo?.normal === '0',
+    canceled: dep.canceled === '1',
+    transfers: Number(c.vias?.number ?? 0) || 0,
+    duration: Number(c.duration) || 0,
+    legs: legsOf(c),
+  };
+}
+
+/** Of een trein nog niet weg is, vertraging inbegrepen. */
+const notGone = (train: Train, now: number) => train.departs + train.delay * 1000 > now - 60_000;
+
+const cacheKey = (from: Station, to: Station) => `treinen:${from.id}>${to.id}`;
+
+/**
+ * De volgende treinen van `from` naar `to`, vanaf nu of vanaf `when`. iRail geeft
+ * ritten met overstap ook. Zonder `when` valt een trein die al vertrokken is
+ * (vertraging inbegrepen) weg, en blijft de lijst op het toestel bewaard
+ * (`cachedTrains`), voor als er straks geen netwerk is.
+ */
+export async function fetchTrains(from: Station, to: Station, count = 4, when?: TrainWhen): Promise<Train[]> {
+  const raw = await connections(from, to, count + 2, when);
   const now = Date.now();
-  const list = (body.connection ?? [])
-    .map((c): Train => {
-      const dep = c.departure;
-      return {
-        key: `${dep.time}-${dep.vehicleinfo?.shortname ?? c.id}`,
-        departs: Number(dep.time) * 1000,
-        delay: Number(dep.delay) || 0,
-        arrives: Number(c.arrival.time) * 1000,
-        arrivalDelay: Number(c.arrival.delay) || 0,
-        kind: dep.vehicleinfo?.type ?? '',
-        platform: dep.platform && dep.platform !== '?' ? dep.platform : null,
-        platformChanged: dep.platforminfo?.normal === '0',
-        canceled: dep.canceled === '1',
-        transfers: Number(c.vias?.number ?? 0) || 0,
-        duration: Number(c.duration) || 0,
-        legs: legsOf(c),
-      };
-    })
-    .filter((train) => Boolean(when) || train.departs + train.delay * 1000 > now - 60_000);
+  const all = raw.map(trainOf);
+  const list = when ? all : all.filter((train) => notGone(train, now));
+  if (!when) writeCache(cacheKey(from, to), all);
   // Op aankomst geeft iRail de ritten van vroeg naar laat; de laatste komen het dichtst bij je uur.
   return when?.by === 'arrival' ? list.slice(-count) : list.slice(0, count);
+}
+
+/**
+ * De treinen die het laatst voor deze rit opgehaald werden en nog niet weg zijn,
+ * met wanneer dat was. `null` als er geen meer zijn. De vertragingen zijn die van toen.
+ */
+export function cachedTrains(from: Station, to: Station, count = 4): { trains: Train[]; savedAt: number } | null {
+  const stored = readCache<Train[]>(cacheKey(from, to));
+  if (!stored) return null;
+  const trains = stored.value.filter((train) => notGone(train, Date.now())).slice(0, count);
+  return trains.length > 0 ? { trains, savedAt: stored.savedAt } : null;
 }
 
 /** Eén rijtuig of locomotief, zoals de pixeltekening het nodig heeft (`src/pixel/trains.ts`). */

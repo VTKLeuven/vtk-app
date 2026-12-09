@@ -4,6 +4,7 @@ import type {
   AppLibraries,
   AppBusAddresses,
   AppBusRides,
+  AppTrainConnections,
   AppAdminDashboard,
   AppAlma,
   AppAlbumDetail,
@@ -833,6 +834,22 @@ export function fetchBusAddresses(q: string): Promise<AppBusAddresses> {
 export function fetchBusRides(van: string, naar: string, stappen: number, datum?: string): Promise<AppBusRides> {
   // Koud leest de site tientallen dienstregelingen; daarna zitten ze in haar cache.
   return apiFetch<AppBusRides>(appApi('/bus/ritten', { van, naar, stappen: String(stappen), datum }), { timeout: 30_000 });
+}
+
+/**
+ * De treinen van een station naar een ander, via de cache van de site
+ * (`lib/irail.ts`). `connection` is het antwoord van iRail; `src/trains.ts` leest het.
+ */
+export function fetchTrainConnections(params: {
+  van: string;
+  naar: string;
+  datum?: string;
+  tijd?: string;
+  op?: string;
+  aantal?: string;
+  taal?: string;
+}): Promise<AppTrainConnections> {
+  return apiFetch<AppTrainConnections>(appApi('/treinen', params), { timeout: 10_000 });
 }
 
 // ── Spelen ──────────────────────────────────────────────────────────────────

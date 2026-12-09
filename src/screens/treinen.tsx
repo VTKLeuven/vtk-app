@@ -1,5 +1,5 @@
 import { useLocalSearchParams } from 'expo-router';
-import { ArrowUpDown, CalendarDays, Check, ChevronRight, House, Pin } from 'lucide-react-native';
+import { ArrowUpDown, CalendarDays, Check, ChevronRight, House, Pin, RotateCw } from 'lucide-react-native';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
@@ -8,7 +8,7 @@ import { HeadScroll } from '../components/HeadScroll';
 import { CARD_SHADOW } from '../components/HomeSection';
 import { PageHead } from '../components/PageHead';
 import { TrainHeader, TrainRow, useStationResults } from '../components/TrainCard';
-import { TrainDetail } from '../components/TrainDetail';
+import { JourneySheet } from '../components/JourneySheet';
 import { Wheel } from '../components/Wheel';
 import { formatTime } from '../format';
 import { t } from '../i18n';
@@ -20,6 +20,7 @@ import { useApp } from '../state/app';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../theme/tokens';
 import {
   brusselsMoment,
+  cachedTrains,
   fetchTrains,
   lastJourney,
   LEUVEN,
@@ -77,12 +78,14 @@ export default function TreinenScreen() {
   /** `null`: nu. */
   const [moment, setMoment] = useState<{ date: string; minutes: number } | null>(null);
   const [by, setBy] = useState<TrainWhen['by']>('departure');
-  const [result, setResult] = useState<{ key: string; trains: Train[] | null; failed: boolean; more: boolean }>({
+  const [result, setResult] = useState<{ key: string; trains: Train[] | null; failed: boolean; more: boolean; savedAt?: number | null }>({
     key: '',
     trains: null,
     failed: false,
     more: false,
   });
+  /** Opnieuw proberen na een fout. */
+  const [attempt, setAttempt] = useState(0);
   const [opened, setOpened] = useState<Train | null>(null);
   const [timeOpen, setTimeOpen] = useState(false);
   const [dateOpen, setDateOpen] = useState(false);
@@ -98,12 +101,22 @@ export default function TreinenScreen() {
     const when: TrainWhen | undefined = moment ? { ...moment, by } : by === 'arrival' ? { ...nowInLeuven(), by } : undefined;
     fetchTrains(from, to, PAGE, when).then(
       (trains) => live && setResult({ key, trains, failed: false, more: false }),
-      () => live && setResult({ key, trains: null, failed: true, more: false }),
+      () => {
+        if (!live) return;
+        // Voor nu: wat het toestel nog weet, zolang die treinen niet weg zijn.
+        const kept = when ? null : cachedTrains(from, to, PAGE);
+        setResult({ key, trains: kept?.trains ?? null, failed: true, more: false, savedAt: kept?.savedAt ?? null });
+      },
     );
     return () => {
       live = false;
     };
-  }, [from, to, moment, by, key]);
+  }, [from, to, moment, by, key, attempt]);
+
+  const retry = () => {
+    setResult((current) => ({ ...current, key: '' }));
+    setAttempt((n) => n + 1);
+  };
 
   const shown = result.key === key ? result : { key, trains: null, failed: false, more: false };
 
@@ -401,15 +414,24 @@ export default function TreinenScreen() {
         <View style={styles.card}>
           <TrainHeader />
           {shown.trains === null ? (
-            <Text style={styles.status}>
-              {shown.failed
-                ? t('De treinen konden niet geladen worden. Probeer later opnieuw.', 'Could not load the trains. Try again later.')
-                : t('Treinen ophalen', 'Loading trains')}
-            </Text>
+            shown.failed ? (
+              <RetryRow text={t('De treinen konden niet geladen worden.', 'Could not load the trains.')} onRetry={retry} />
+            ) : (
+              <Text style={styles.status}>{t('Treinen ophalen', 'Loading trains')}</Text>
+            )
           ) : shown.trains.length === 0 ? (
             <Text style={styles.status}>{t('Geen treinen gevonden op dit moment.', 'No trains found at this time.')}</Text>
           ) : (
             <>
+              {shown.failed && shown.savedAt ? (
+                <RetryRow
+                  text={t(
+                    `Niet vernieuwd: de treinen van ${formatTime(new Date(shown.savedAt).toISOString(), locale)}, zonder de vertragingen van nu.`,
+                    `Not refreshed: the trains from ${formatTime(new Date(shown.savedAt).toISOString(), locale)}, without current delays.`,
+                  )}
+                  onRetry={retry}
+                />
+              ) : null}
               {shown.trains.map((train, index) => (
                 <TrainRow
                   key={train.key}
@@ -448,7 +470,7 @@ export default function TreinenScreen() {
       </View>
 
       {opened ? (
-        <TrainDetail
+        <JourneySheet
           train={opened}
           locale={locale}
           onClose={() => setOpened(null)}
@@ -590,6 +612,25 @@ function Chip({ active, label, onPress }: { active: boolean; label: string; onPr
   );
 }
 
+/** Wat er misliep, met een knop om het opnieuw te proberen. */
+function RetryRow({ text, onRetry }: { text: string; onRetry: () => void }) {
+  return (
+    <View style={styles.retryRow}>
+      <Text style={styles.retryText}>{text}</Text>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={t('Opnieuw proberen', 'Try again')}
+        onPress={onRetry}
+        hitSlop={6}
+        style={({ pressed }) => [styles.retryButton, pressed && styles.pressed]}
+      >
+        <RotateCw color={COLORS.onSelected} size={15} />
+        <Text style={styles.retryButtonText}>{t('Opnieuw', 'Retry')}</Text>
+      </Pressable>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: COLORS.paper },
   content: { padding: SPACING.lg, gap: SPACING.md, paddingBottom: SPACING.xxl },
@@ -667,6 +708,26 @@ const styles = StyleSheet.create({
   colon: { fontFamily: FONTS.bold, fontSize: 22, color: COLORS.ink },
 
   status: { ...TYPE.small, color: COLORS.muted, paddingHorizontal: 14, paddingVertical: SPACING.lg },
+  retryRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.md,
+    paddingHorizontal: 14,
+    paddingVertical: SPACING.md,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: COLORS.line,
+  },
+  retryText: { ...TYPE.small, flex: 1, color: COLORS.body },
+  retryButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    height: 36,
+    paddingHorizontal: 14,
+    borderRadius: RADIUS.pill,
+    backgroundColor: COLORS.selected,
+  },
+  retryButtonText: { fontFamily: FONTS.bold, fontSize: 14, color: COLORS.onSelected },
   later: {
     alignItems: 'center',
     paddingVertical: 14,

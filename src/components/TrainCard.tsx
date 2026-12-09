@@ -8,13 +8,14 @@ import { alertHereDenied, askHere, useHere } from '../here';
 import { useTabRouter } from '../navigation';
 import { addDays } from '../planning/grid';
 import { useApp } from '../state/app';
-import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../theme/tokens';
+import { COLORS, FONTS, RADIUS, SPACING, TRAIN_KIND, TYPE } from '../theme/tokens';
 import {
   chooseOnce,
   currentTrip,
   currentWeekend,
   DAY_NAMES_LONG,
   fetchStations,
+  cachedTrains,
   fetchTrains,
   LEUVEN,
   placeLabel,
@@ -76,29 +77,50 @@ function useMinuteTick(): number {
   return tick;
 }
 
-function useTrains(trip: Trip | null, tick: number) {
-  const [state, setState] = useState<{ key: string; trains: Train[] | null; failed: boolean }>({
-    key: '',
-    trains: null,
-    failed: false,
-  });
+type TrainsState = {
+  key: string;
+  trains: Train[] | null;
+  failed: boolean;
+  /** De treinen komen van het toestel: wanneer ze het laatst opgehaald werden. */
+  savedAt: number | null;
+};
+
+/**
+ * De treinen van de rit, elke minuut opnieuw (via de cache van vtk.be, en anders van
+ * iRail zelf). Tot het eerste antwoord, en wanneer het niet lukt, staan de treinen die
+ * het laatst op het toestel bewaard werden er, zolang ze nog niet weg zijn.
+ */
+function useTrains(trip: Trip | null, tick: number): TrainsState & { retry: () => void } {
+  const [state, setState] = useState<TrainsState>({ key: '', trains: null, failed: false, savedAt: null });
+  const [attempt, setAttempt] = useState(0);
   const key = trip ? `${trip.from.id}>${trip.to.id}` : '';
   const from = trip?.from;
   const to = trip?.to;
   useEffect(() => {
     if (!from || !to) return;
     let live = true;
+    const at = `${from.id}>${to.id}`;
     fetchTrains(from, to, COUNT).then(
-      (trains) => live && setState({ key: `${from.id}>${to.id}`, trains, failed: false }),
-      () => live && setState((s) => ({ ...s, key: `${from.id}>${to.id}`, failed: true })),
+      (trains) => live && setState({ key: at, trains, failed: false, savedAt: null }),
+      () => {
+        if (!live) return;
+        const kept = cachedTrains(from, to, COUNT);
+        setState({ key: at, trains: kept?.trains ?? null, failed: true, savedAt: kept?.savedAt ?? null });
+      },
     );
     return () => {
       live = false;
     };
-    // `tick` vraagt elke minuut opnieuw.
-  }, [from, to, tick]);
-  // Een rit naar een ander station toont niet de treinen van het vorige.
-  return state.key === key ? state : { key, trains: null, failed: false };
+    // `tick` vraagt elke minuut opnieuw, `attempt` wanneer je op Opnieuw tikt.
+  }, [from, to, tick, attempt]);
+  const retry = useCallback(() => {
+    setState((current) => ({ ...current, failed: false }));
+    setAttempt((n) => n + 1);
+  }, []);
+  if (state.key === key) return { ...state, retry };
+  // Een rit naar een ander station toont niet de treinen van het vorige; wel wat het toestel nog weet.
+  const kept = from && to ? cachedTrains(from, to, COUNT) : null;
+  return { key, trains: kept?.trains ?? null, failed: false, savedAt: null, retry };
 }
 
 /**
@@ -108,7 +130,7 @@ function useTrains(trip: Trip | null, tick: number) {
  *
  * - **Binnen je vensters** (standaard vrijdag naar huis, zaterdag en zondag
  *   terug) de volgende vier treinen, even groot, als vertrekbord (tijd, trein,
- *   spoor). Een tik klapt er een open: wanneer je weg moet, de rit, het seintje.
+ *   spoor). Een tik opent de hele reis: wanneer je weg moet, de rit, de melding.
  *   Met een adres komt de bus er vanzelf bij (`BusTripCard`).
  * - **Zonder station** twee vragen op de kaart zelf: waar thuis is (een adres,
  *   het station volgt) en van waar je in Leuven vertrekt.
@@ -144,7 +166,18 @@ export function TrainCard() {
   if (!full) return <TrainSearchRow prefs={prefs} onPress={() => router.push({ pathname: '/treinen', params: { kies: '1' } })} />;
 
   const legs = busLegs(full, busPrefs, homeStation ?? full.home, here);
-  return <BusTripCard trip={full} legs={legs} trains={trains.trains} trainsFailed={trains.failed} tick={tick} locale={locale} />;
+  return (
+    <BusTripCard
+      trip={full}
+      legs={legs}
+      trains={trains.trains}
+      trainsFailed={trains.failed}
+      trainsSavedAt={trains.savedAt}
+      onRetry={trains.retry}
+      tick={tick}
+      locale={locale}
+    />
+  );
 }
 
 /** Buiten je vensters: één regel naar Treinen. */
@@ -517,10 +550,23 @@ export function WeekendSheet({
   );
 }
 
+/**
+ * Het lijntje naast het uur (december 2026), zoals bij je lessen: lichtblauw een
+ * L-trein, donkerblauw een IC of P-trein, geel een S-trein. Met een overstap telt de
+ * eerste trein; een andere soort (EXT, ICE) is ook donkerblauw.
+ */
+function kindColor(train: Train): string {
+  const kind = (train.legs[0]?.name.split(' ')[0] || train.kind).toUpperCase();
+  if (kind === 'L') return TRAIN_KIND.local;
+  if (/^S\d*$/.test(kind)) return TRAIN_KIND.suburban;
+  return TRAIN_KIND.intercity;
+}
+
 /** De kolommen boven een lijst treinen. */
 export function TrainHeader() {
   return (
     <View style={[styles.grid, styles.gridHead]}>
+      <View style={styles.kindSpace} />
       <Text style={[styles.colHead, styles.colTime]}>{t('TIJD', 'TIME')}</Text>
       <Text style={[styles.colHead, styles.colTrain]}>{t('TREIN', 'TRAIN')}</Text>
       <Text style={styles.colHead}>{t('SPOOR', 'TRACK')}</Text>
@@ -596,6 +642,7 @@ export function TrainRow({
         .join(', ')}
       style={({ pressed }) => [styles.grid, styles.row, train.canceled && styles.rowCanceled, pressed && styles.pressed]}
     >
+      <View style={[styles.kind, { backgroundColor: kindColor(train) }]} />
       <View style={styles.colTime}>
         <Text style={[styles.time, train.canceled && styles.struck]} numberOfLines={1}>
           {start}
@@ -688,6 +735,8 @@ const styles = StyleSheet.create({
   gridHead: { paddingVertical: 6 },
   colHead: { fontFamily: FONTS.bold, fontSize: 11, letterSpacing: 1, color: COLORS.muted },
   colTime: { width: 122 },
+  kind: { width: 4, alignSelf: 'stretch', borderRadius: 2, marginRight: -4 },
+  kindSpace: { width: 4, marginRight: -4 },
   colTrain: { flex: 1 },
   row: { paddingVertical: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: COLORS.line },
   rowCanceled: { opacity: 0.7 },
@@ -697,7 +746,7 @@ const styles = StyleSheet.create({
   struck: { textDecorationLine: 'line-through' },
   delay: { fontFamily: FONTS.bold, fontSize: 12, color: COLORS.dangerInk },
   what: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.ink },
-  where: { fontFamily: FONTS.regular, fontSize: 12, color: COLORS.muted },
+  where: { fontFamily: FONTS.regular, fontSize: 12, color: COLORS.body },
   whereFirst: { color: COLORS.okInk },
   canceled: { fontFamily: FONTS.bold, color: COLORS.dangerInk },
   platform: {

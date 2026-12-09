@@ -1,71 +1,24 @@
-import { Accessibility, Bike, ChevronDown, ChevronUp, Pin, Plug, Snowflake, Toilet, TrainFront, Users } from 'lucide-react-native';
+import { Accessibility, Bike, ChevronDown, ChevronUp, Plug, Snowflake, Toilet, TrainFront, Users } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { formatTime } from '../format';
 import { t } from '../i18n';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../theme/tokens';
-import { fetchComposition, type Train, type TrainComposition, type TrainLeg, type TrainStop, type TrainUnit } from '../trains';
+import { fetchComposition, type TrainComposition, type TrainLeg, type TrainStop, type TrainUnit } from '../trains';
 import { PixelSprite } from '../pixel/PixelSprite';
 import { seriesName, unitSprite } from '../pixel/trains';
-import { Sheet } from './planning/PlanningSheets';
 
 /**
- * De reisdetails van één rit (december 2026), zoals in de app van de NMBS: per trein waar
- * je instapt, het nummer en de richting, de tussenstops en de samenstelling, en tussen twee
- * treinen hoelang je hebt om over te stappen. Alles komt van iRail; de samenstelling pas
- * wanneer je erom vraagt, want die vraag kost een eigen aanvraag per trein.
+ * De stukken van een treinrit in het reisscherm (`JourneySheet.tsx`, december 2026), zoals
+ * in de app van de NMBS: per trein waar je instapt, het nummer en de richting, de
+ * tussenstops en de samenstelling, en tussen twee treinen hoelang je hebt om over te
+ * stappen. Alles komt van iRail; de samenstelling pas wanneer je erom vraagt, want die
+ * vraag kost een eigen aanvraag per trein.
+ *
+ * Tot 9 december 2026 was dit een eigen blad (Reisdetails) naast "Je reis" met de bus;
+ * nu is het één scherm.
  */
-export function TrainDetail({
-  train,
-  locale,
-  onClose,
-  onPin,
-}: {
-  train: Train;
-  locale: 'nl' | 'en';
-  onClose: () => void;
-  /** "Ik neem deze trein": zet hem vast bovenaan Voor jou op Home. */
-  onPin?: () => void;
-}) {
-  const first = train.legs[0];
-  const last = train.legs[train.legs.length - 1];
-  const minutes = Math.round(train.duration / 60);
-  const span = minutes >= 60 ? `${Math.floor(minutes / 60)}u ${String(minutes % 60).padStart(2, '0')}` : `${minutes} min`;
-  const changes =
-    train.transfers === 0
-      ? t('rechtstreeks', 'direct')
-      : train.transfers === 1
-        ? t('1 overstap', '1 change')
-        : t(`${train.transfers} overstappen`, `${train.transfers} changes`);
-
-  return (
-    <Sheet visible title={t('Reisdetails', 'Journey details')} onClose={onClose}>
-      {first && last ? (
-        <Text style={styles.summary}>{`${first.from.station} → ${last.to.station} · ${span} · ${changes}`}</Text>
-      ) : null}
-      {onPin ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityHint={t('Zet deze trein vast bovenaan Voor jou op Home, tot je aankomt', 'Pins this train at the top of For you on Home until you arrive')}
-          onPress={onPin}
-          style={({ pressed }) => [styles.pin, pressed && styles.pinPressed]}
-        >
-          <Pin color={COLORS.onSelectedAccent} size={16} />
-          <Text style={styles.pinText}>{t('Ik neem deze trein', 'I’ll take this train')}</Text>
-        </Pressable>
-      ) : null}
-      <View>
-        {train.legs.map((leg, index) => (
-          <View key={`${leg.vehicle}-${index}`}>
-            <LegView leg={leg} locale={locale} />
-            {index < train.legs.length - 1 ? <Transfer arrive={leg.to} leave={train.legs[index + 1].from} /> : null}
-          </View>
-        ))}
-      </View>
-    </Sheet>
-  );
-}
 
 function at(stop: TrainStop, locale: 'nl' | 'en'): string {
   return formatTime(new Date(stop.time).toISOString(), locale);
@@ -73,14 +26,14 @@ function at(stop: TrainStop, locale: 'nl' | 'en'): string {
 
 function Delay({ stop }: { stop: TrainStop }) {
   const minutes = Math.round(stop.delay / 60);
-  if (stop.canceled) return <Text style={styles.late}>{t('afgeschaft', 'cancelled')}</Text>;
-  return minutes > 0 ? <Text style={styles.late}>{`+${minutes}`}</Text> : null;
+  if (stop.canceled) return <Text style={timeline.late}>{t('afgeschaft', 'cancelled')}</Text>;
+  return minutes > 0 ? <Text style={timeline.late}>{`+${minutes}`}</Text> : null;
 }
 
 function Platform({ stop }: { stop: TrainStop }) {
   if (!stop.platform) return null;
   return (
-    <Text style={[styles.platform, stop.platformChanged && styles.changed]}>
+    <Text style={[timeline.platform, stop.platformChanged && timeline.changed]}>
       {t(`Spoor ${stop.platform}`, `Track ${stop.platform}`)}
       {stop.platformChanged ? t(', gewijzigd', ', changed') : ''}
     </Text>
@@ -94,33 +47,33 @@ const OCCUPANCY = {
 } as const;
 
 /** Instappen, de trein, de tussenstops, en uitstappen. */
-function LegView({ leg, locale }: { leg: TrainLeg; locale: 'nl' | 'en' }) {
+export function LegView({ leg, locale }: { leg: TrainLeg; locale: 'nl' | 'en' }) {
   const [showStops, setShowStops] = useState(false);
   const [showComposition, setShowComposition] = useState(false);
   return (
     <>
-      <View style={styles.row}>
-        <View style={styles.timeCol}>
-          <Text style={[styles.time, leg.from.canceled && styles.struck]}>{at(leg.from, locale)}</Text>
+      <View style={timeline.row}>
+        <View style={timeline.timeCol}>
+          <Text style={[timeline.time, leg.from.canceled && timeline.struck]}>{at(leg.from, locale)}</Text>
           <Delay stop={leg.from} />
         </View>
-        <View style={styles.rail}>
-          <View style={styles.board}>
+        <View style={timeline.rail}>
+          <View style={timeline.board}>
             <TrainFront color={COLORS.onSelected} size={13} />
           </View>
-          <View style={styles.line} />
+          <View style={timeline.line} />
         </View>
-        <View style={styles.body}>
-          <Text style={styles.station}>{leg.from.station}</Text>
+        <View style={timeline.body}>
+          <Text style={timeline.station}>{leg.from.station}</Text>
           <Platform stop={leg.from} />
-          <Text style={styles.vehicle}>
-            <Text style={styles.vehicleName}>{leg.name}</Text>
+          <Text style={timeline.vehicle}>
+            <Text style={timeline.vehicleName}>{leg.name}</Text>
             {leg.direction ? t(`  naar ${leg.direction}`, `  to ${leg.direction}`) : ''}
           </Text>
           {leg.occupancy ? (
-            <View style={styles.inline}>
+            <View style={timeline.inline}>
               <Users color={leg.occupancy === 'high' ? COLORS.dangerInk : COLORS.muted} size={14} />
-              <Text style={[styles.small, leg.occupancy === 'high' && styles.late]}>{OCCUPANCY[leg.occupancy]}</Text>
+              <Text style={[timeline.small, leg.occupancy === 'high' && timeline.late]}>{OCCUPANCY[leg.occupancy]}</Text>
             </View>
           ) : null}
 
@@ -128,9 +81,9 @@ function LegView({ leg, locale }: { leg: TrainLeg; locale: 'nl' | 'en' }) {
             accessibilityRole="button"
             accessibilityState={{ expanded: showComposition }}
             onPress={() => setShowComposition((open) => !open)}
-            style={({ pressed }) => [styles.toggle, pressed && styles.pressed]}
+            style={({ pressed }) => [timeline.toggle, pressed && timeline.pressed]}
           >
-            <Text style={styles.toggleText}>{t('Treinsamenstelling', 'Train composition')}</Text>
+            <Text style={timeline.toggleText}>{t('Treinsamenstelling', 'Train composition')}</Text>
             {showComposition ? <ChevronUp color={COLORS.strong} size={16} /> : <ChevronDown color={COLORS.strong} size={16} />}
           </Pressable>
           {showComposition ? <Composition leg={leg} /> : null}
@@ -140,47 +93,47 @@ function LegView({ leg, locale }: { leg: TrainLeg; locale: 'nl' | 'en' }) {
               accessibilityRole="button"
               accessibilityState={{ expanded: showStops }}
               onPress={() => setShowStops((open) => !open)}
-              style={({ pressed }) => [styles.toggle, pressed && styles.pressed]}
+              style={({ pressed }) => [timeline.toggle, pressed && timeline.pressed]}
             >
-              <Text style={styles.toggleText}>
+              <Text style={timeline.toggleText}>
                 {leg.stops.length === 1 ? t('1 tussenstop', '1 intermediate stop') : t(`${leg.stops.length} tussenstops`, `${leg.stops.length} intermediate stops`)}
               </Text>
               {showStops ? <ChevronUp color={COLORS.strong} size={16} /> : <ChevronDown color={COLORS.strong} size={16} />}
             </Pressable>
           ) : (
-            <Text style={styles.small}>{t('Geen tussenstops', 'No intermediate stops')}</Text>
+            <Text style={timeline.small}>{t('Geen tussenstops', 'No intermediate stops')}</Text>
           )}
         </View>
       </View>
 
       {showStops
         ? leg.stops.map((stop, index) => (
-            <View key={`${stop.station}-${index}`} style={styles.row}>
-              <View style={styles.timeCol}>
-                <Text style={[styles.stopTime, stop.canceled && styles.struck]}>{at(stop, locale)}</Text>
+            <View key={`${stop.station}-${index}`} style={timeline.row}>
+              <View style={timeline.timeCol}>
+                <Text style={[timeline.stopTime, stop.canceled && timeline.struck]}>{at(stop, locale)}</Text>
                 <Delay stop={stop} />
               </View>
-              <View style={styles.rail}>
-                <View style={styles.stopDot} />
-                <View style={styles.line} />
+              <View style={timeline.rail}>
+                <View style={timeline.stopDot} />
+                <View style={timeline.line} />
               </View>
-              <View style={styles.stopBody}>
-                <Text style={[styles.stopName, stop.canceled && styles.struck]}>{stop.station}</Text>
+              <View style={timeline.stopBody}>
+                <Text style={[timeline.stopName, stop.canceled && timeline.struck]}>{stop.station}</Text>
               </View>
             </View>
           ))
         : null}
 
-      <View style={styles.row}>
-        <View style={styles.timeCol}>
-          <Text style={[styles.time, leg.to.canceled && styles.struck]}>{at(leg.to, locale)}</Text>
+      <View style={timeline.row}>
+        <View style={timeline.timeCol}>
+          <Text style={[timeline.time, leg.to.canceled && timeline.struck]}>{at(leg.to, locale)}</Text>
           <Delay stop={leg.to} />
         </View>
-        <View style={styles.rail}>
-          <View style={styles.dot} />
+        <View style={timeline.rail}>
+          <View style={timeline.dot} />
         </View>
-        <View style={styles.body}>
-          <Text style={styles.station}>{leg.to.station}</Text>
+        <View style={timeline.body}>
+          <Text style={timeline.station}>{leg.to.station}</Text>
           <Platform stop={leg.to} />
         </View>
       </View>
@@ -189,23 +142,23 @@ function LegView({ leg, locale }: { leg: TrainLeg; locale: 'nl' | 'en' }) {
 }
 
 /** Tussen uitstappen en instappen: hoeveel minuten, met de vertraging erbij. */
-function Transfer({ arrive, leave }: { arrive: TrainStop; leave: TrainStop }) {
+export function Transfer({ arrive, leave }: { arrive: TrainStop; leave: TrainStop }) {
   const minutes = Math.round((leave.time + leave.delay * 1000 - (arrive.time + arrive.delay * 1000)) / 60000);
   const tight = minutes < 4;
   return (
-    <View style={styles.row}>
-      <View style={styles.timeCol} />
-      <View style={styles.rail}>
-        <View style={styles.dashed} />
+    <View style={timeline.row}>
+      <View style={timeline.timeCol} />
+      <View style={timeline.rail}>
+        <View style={timeline.dashed} />
       </View>
-      <View style={styles.transfer}>
-        <Text style={[styles.transferText, tight && styles.late]}>
+      <View style={timeline.transfer}>
+        <Text style={[timeline.transferText, tight && timeline.late]}>
           {minutes === 1 ? t('Overstaptijd 1 minuut', 'Transfer time 1 minute') : t(`Overstaptijd ${minutes} minuten`, `Transfer time ${minutes} minutes`)}
         </Text>
         {arrive.platform && leave.platform && arrive.platform !== leave.platform ? (
-          <Text style={styles.small}>{t(`Van spoor ${arrive.platform} naar spoor ${leave.platform}`, `From track ${arrive.platform} to track ${leave.platform}`)}</Text>
+          <Text style={timeline.small}>{t(`Van spoor ${arrive.platform} naar spoor ${leave.platform}`, `From track ${arrive.platform} to track ${leave.platform}`)}</Text>
         ) : arrive.platform && arrive.platform === leave.platform ? (
-          <Text style={styles.small}>{t('Op hetzelfde spoor', 'On the same track')}</Text>
+          <Text style={timeline.small}>{t('Op hetzelfde spoor', 'On the same track')}</Text>
         ) : null}
       </View>
     </View>
@@ -232,16 +185,16 @@ function Composition({ leg }: { leg: TrainLeg }) {
 
   if (!current) {
     return (
-      <View style={styles.inline}>
+      <View style={timeline.inline}>
         <ActivityIndicator size="small" color={COLORS.muted} />
-        <Text style={styles.small}>{t('Samenstelling ophalen', 'Loading composition')}</Text>
+        <Text style={timeline.small}>{t('Samenstelling ophalen', 'Loading composition')}</Text>
       </View>
     );
   }
   const data = current.data;
   if (!data) {
     return (
-      <Text style={styles.small}>
+      <Text style={timeline.small}>
         {current.failed
           ? t('De samenstelling kon niet geladen worden.', 'Could not load the composition.')
           : t('De NMBS kent de samenstelling van deze trein nog niet.', 'The NMBS does not know the composition of this train yet.')}
@@ -259,25 +212,25 @@ function Composition({ leg }: { leg: TrainLeg }) {
   ].filter((fact): fact is Fact => fact !== null);
 
   return (
-    <View style={styles.composition}>
+    <View style={timeline.composition}>
       <Consist units={data.units} />
-      <View style={styles.chips}>
-        <Text style={styles.chip}>{coaches === 1 ? t('1 rijtuig', '1 carriage') : t(`${coaches} rijtuigen`, `${coaches} carriages`)}</Text>
-        {data.materials.length > 0 ? <Text style={styles.chip}>{t(`Materieel ${[...new Set(data.materials.map(seriesName))].join(', ')}`, `Rolling stock ${[...new Set(data.materials.map(seriesName))].join(', ')}`)}</Text> : null}
-        {data.seats > 0 ? <Text style={styles.chip}>{t(`${data.seats} zitplaatsen`, `${data.seats} seats`)}</Text> : null}
+      <View style={timeline.chips}>
+        <Text style={timeline.chip}>{coaches === 1 ? t('1 rijtuig', '1 carriage') : t(`${coaches} rijtuigen`, `${coaches} carriages`)}</Text>
+        {data.materials.length > 0 ? <Text style={timeline.chip}>{t(`Materieel ${[...new Set(data.materials.map(seriesName))].join(', ')}`, `Rolling stock ${[...new Set(data.materials.map(seriesName))].join(', ')}`)}</Text> : null}
+        {data.seats > 0 ? <Text style={timeline.chip}>{t(`${data.seats} zitplaatsen`, `${data.seats} seats`)}</Text> : null}
       </View>
       {facts.length > 0 ? (
-        <View style={styles.chips}>
+        <View style={timeline.chips}>
           {facts.map((fact) => (
-            <View key={fact.key} style={styles.fact}>
+            <View key={fact.key} style={timeline.fact}>
               {fact.icon}
-              <Text style={styles.factText}>{fact.label}</Text>
+              <Text style={timeline.factText}>{fact.label}</Text>
             </View>
           ))}
         </View>
       ) : null}
       {data.units.some((unit) => unit.first) ? (
-        <Text style={styles.small}>{t('De gele lijn boven de ramen is eerste klas, zoals op de trein zelf.', 'The yellow line above the windows is first class, as on the train itself.')}</Text>
+        <Text style={timeline.small}>{t('De gele lijn boven de ramen is eerste klas, zoals op de trein zelf.', 'The yellow line above the windows is first class, as on the train itself.')}</Text>
       ) : null}
     </View>
   );
@@ -295,7 +248,7 @@ function Consist({ units }: { units: TrainUnit[] }) {
   // Enkel de rijtuigen tellen: een locomotief krijgt geen nummer.
   const labelled = units.map((unit, index) => ({ unit, number: units.slice(0, index + 1).filter((other) => !other.loco).length }));
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.consist}>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={timeline.consist}>
       {labelled.map(({ unit, number: n }, index) => {
         const sprite = unitSprite(unit);
         const width = sprite.rows[0].length * PX;
@@ -308,20 +261,20 @@ function Consist({ units }: { units: TrainUnit[] }) {
         return (
           <View
             key={index}
-            style={[styles.unit, { width }]}
+            style={[timeline.unit, { width }]}
             accessible
             accessibilityLabel={[what, unit.loco ? null : seriesName(unit.type), ...extras].filter(Boolean).join(', ')}
           >
-            <View style={styles.unitIcons}>
+            <View style={timeline.unitIcons}>
               {unit.toilet ? <Toilet color={COLORS.muted} size={13} /> : null}
               {unit.bikes ? <Bike color={COLORS.muted} size={13} /> : null}
             </View>
             <PixelSprite sprite={sprite} size={width} />
-            <View style={styles.track} />
-            <Text style={[styles.unitLabel, unit.first && styles.unitFirst]} numberOfLines={1}>
+            <View style={timeline.track} />
+            <Text style={[timeline.unitLabel, unit.first && timeline.unitFirst]} numberOfLines={1}>
               {unit.loco ? t('Locomotief', 'Locomotive') : unit.first ? t(`${n} · 1e klas`, `${n} · 1st class`) : t(`${n} · 2e klas`, `${n} · 2nd class`)}
             </Text>
-            <Text style={styles.unitSeries} numberOfLines={1}>
+            <Text style={timeline.unitSeries} numberOfLines={1}>
               {seriesName(unit.type)}
             </Text>
           </View>
@@ -333,20 +286,8 @@ function Consist({ units }: { units: TrainUnit[] }) {
 
 const RAIL = 28;
 
-const styles = StyleSheet.create({
-  summary: { ...TYPE.body, color: COLORS.body, marginBottom: SPACING.md },
-  pin: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: SPACING.sm,
-    height: 48,
-    borderRadius: RADIUS.pill,
-    backgroundColor: COLORS.selected,
-    marginBottom: SPACING.lg,
-  },
-  pinPressed: { opacity: 0.7 },
-  pinText: { fontFamily: FONTS.bold, fontSize: 15, color: COLORS.onSelected },
+/** De vorm van een regel in de reis: het uur rechts, de rail, en wat er gebeurt. `JourneySheet` tekent er de bus mee. */
+export const timeline = StyleSheet.create({
   row: { flexDirection: 'row', gap: SPACING.sm },
   timeCol: { width: 52, alignItems: 'flex-end', paddingTop: 1 },
   time: { fontFamily: FONTS.semibold, fontSize: 16, color: COLORS.ink, fontVariant: ['tabular-nums'] },
@@ -370,12 +311,12 @@ const styles = StyleSheet.create({
   stopBody: { flex: 1, paddingBottom: SPACING.sm },
   station: { fontFamily: FONTS.semibold, fontSize: 16, color: COLORS.ink },
   stopName: { ...TYPE.body, fontSize: 15, color: COLORS.body },
-  platform: { ...TYPE.small, color: COLORS.muted },
+  platform: { ...TYPE.small, color: COLORS.body },
   changed: { color: COLORS.dangerInk, fontFamily: FONTS.semibold },
   vehicle: { ...TYPE.body, fontSize: 15, color: COLORS.body },
   vehicleName: { fontFamily: FONTS.semibold, color: COLORS.strong },
   inline: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  small: { ...TYPE.small, color: COLORS.muted },
+  small: { ...TYPE.small, color: COLORS.body },
   toggle: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 36, alignSelf: 'flex-start' },
   toggleText: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.strong },
   pressed: { opacity: 0.6 },
