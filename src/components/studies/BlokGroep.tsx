@@ -1,4 +1,4 @@
-import { Check, ChevronDown, ChevronRight, LockKeyhole } from 'lucide-react-native';
+import { Check, ChevronRight, LockKeyhole } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Alert, Pressable, Share, StyleSheet, Text, View } from 'react-native';
 
@@ -10,7 +10,7 @@ import type { FigureKey } from '../../blokken/sprites';
 import { formatSpan } from '../../format';
 import { t } from '../../i18n';
 import { getPref, setPref } from '../../storage';
-import { COLORS, FONTS, PIXEL, SPACING, TYPE } from '../../theme/tokens';
+import { COLORS, FONTS, PIXEL, RADIUS, SPACING, TYPE } from '../../theme/tokens';
 import { MarqueeText } from '../MarqueeText';
 import { Sheet } from '../planning/PlanningSheets';
 import { Button, Card, CardList } from '../ui';
@@ -265,7 +265,6 @@ export function GroupBoard({
   const [back, setBack] = useState(0);
   const [by, setBy] = useState<'person' | 'post'>('person');
   const [all, setAll] = useState(false);
-  const [picking, setPicking] = useState(false);
   const [pickedPost, setPickedPost] = useState<PostStanding | null>(null);
   const nudges = useNudges(group);
   const posts = group.posts ?? [];
@@ -409,7 +408,7 @@ export function GroupBoard({
         {posts.length > 0 || (ready && others) ? (
           <View style={styles.pickers}>
             {posts.length > 0 ? (
-              <Picker label={perPost ? t('Per post', 'Per post') : t('Per persoon', 'Per person')} onPress={() => setPicking(true)} />
+              <ByToggle value={by} onChange={setBy} />
             ) : (
               <View />
             )}
@@ -534,23 +533,6 @@ export function GroupBoard({
         </Sheet>
       ) : null}
 
-      {picking ? (
-        <Sheet visible title={t('Ranglijst', 'Leaderboard')} onClose={() => setPicking(false)}>
-          <CardList>
-            {(['person', 'post'] as const).map((value) => (
-              <Option
-                key={value}
-                label={value === 'post' ? t('Per post', 'Per post') : t('Per persoon', 'Per person')}
-                active={by === value}
-                onPress={() => {
-                  setBy(value);
-                  setPicking(false);
-                }}
-              />
-            ))}
-          </CardList>
-        </Sheet>
-      ) : null}
     </>
   );
 }
@@ -647,39 +629,42 @@ function MemberTile({
 const TILE_AVATAR = 52;
 
 /** Een keuze als tekst met een pijltje, die een blad opent. */
-function Picker({ label, onPress }: { label: string; onPress: () => void }) {
+/**
+ * Per persoon of per post, met één tik (december 2026): twee pillen naast elkaar in
+ * plaats van een menu dat een blad opende.
+ */
+function ByToggle({ value, onChange }: { value: 'person' | 'post'; onChange: (next: 'person' | 'post') => void }) {
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.picker, pressed && styles.pressed]}>
-      <Text style={styles.pickerText} numberOfLines={1}>
-        {label}
-      </Text>
-      <ChevronDown color={COLORS.muted} size={18} />
-    </Pressable>
-  );
-}
-
-function Option({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
-  return (
-    <Pressable
-      accessibilityRole="radio"
-      accessibilityState={{ checked: active }}
-      onPress={onPress}
-      style={({ pressed }) => [styles.option, pressed && styles.pressed]}
-    >
-      <Text style={[styles.name, styles.flex]}>{label}</Text>
-      {active ? <Check color={COLORS.strong} size={19} /> : null}
-    </Pressable>
+    <View style={styles.by} accessibilityRole="tablist">
+      {(['person', 'post'] as const).map((item) => {
+        const active = item === value;
+        return (
+          <Pressable
+            key={item}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: active }}
+            onPress={() => onChange(item)}
+            hitSlop={{ top: 4, bottom: 4 }}
+            style={[styles.byItem, active && styles.byItemOn]}
+          >
+            <Text style={[styles.byText, active && styles.byTextOn]} numberOfLines={1}>
+              {item === 'post' ? t('Per post', 'Per post') : t('Per persoon', 'Per person')}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  option: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, minHeight: 56, paddingVertical: SPACING.xs },
   flex: { flex: 1, minWidth: 0 },
   pressed: { opacity: 0.6 },
   stack: { flexDirection: 'row', alignItems: 'center' },
   // Een randje in de kleur van de achtergrond houdt ze uit elkaar.
   stackItem: { borderWidth: 2, borderColor: COLORS.paper },
   stacked: { marginLeft: -10 },
-  option: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, minHeight: 56, paddingVertical: SPACING.xs },
   rank: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, minHeight: 62 },
   // Breed genoeg voor drie cijfers: de praesidiumgroep telt er gauw zestig.
   place: { ...TYPE.small, fontFamily: FONTS.bold, minWidth: 22, color: COLORS.muted, fontVariant: ['tabular-nums'] },
@@ -698,8 +683,11 @@ const styles = StyleSheet.create({
   nudge: { marginLeft: -SPACING.xs },
   pickers: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.sm, minHeight: 44, marginBottom: 4 },
   postSheetHead: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, marginBottom: SPACING.sm },
-  picker: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 44, flexShrink: 1 },
-  pickerText: { flexShrink: 1, fontFamily: FONTS.semibold, fontSize: 16, color: COLORS.strong },
+  by: { flexDirection: 'row', padding: 3, borderRadius: RADIUS.pill, backgroundColor: COLORS.wash },
+  byItem: { height: 36, paddingHorizontal: 14, borderRadius: RADIUS.pill, alignItems: 'center', justifyContent: 'center' },
+  byItemOn: { backgroundColor: COLORS.selected },
+  byText: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.body },
+  byTextOn: { color: COLORS.onSelected },
   more: { minHeight: 52, alignItems: 'center', justifyContent: 'center' },
   moreText: { fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.strong },
   hint: { ...TYPE.small, color: COLORS.muted, marginTop: SPACING.sm, paddingHorizontal: SPACING.xs },
