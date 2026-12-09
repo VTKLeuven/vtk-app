@@ -16,9 +16,10 @@ import { IS_EN } from './i18n';
  * de NMBS, met de vertragingen erin.
  */
 
-export type Station = { id: string; name: string };
+/** Een station van de NMBS; `lat` en `lon` zoeken de bushaltes ernaast (zie `src/bus.ts`). */
+export type Station = { id: string; name: string; lat?: number; lon?: number };
 
-export const LEUVEN: Station = { id: 'BE.NMBS.008833001', name: 'Leuven' };
+export const LEUVEN: Station = { id: 'BE.NMBS.008833001', name: 'Leuven', lat: 50.88228, lon: 4.715866 };
 
 /** Een venster in de week: van een dag en een uur tot een dag en een uur. Dag 0 is maandag. */
 export type TripWindow = { on: boolean; fromDay: number; fromHour: number; toDay: number; toHour: number };
@@ -571,7 +572,8 @@ export async function fetchComposition(vehicle: string, from: string): Promise<T
   };
 }
 
-const STATIONS_KEY = 'irail-stations';
+// `-2`: sinds december 2026 met coördinaten, voor de bus naar het station.
+const STATIONS_KEY = 'irail-stations-2';
 /** De stations veranderen bijna nooit; een maand is ruim. */
 const STATIONS_MAX_AGE = 30 * 24 * 3600 * 1000;
 
@@ -587,10 +589,14 @@ export async function fetchStations(): Promise<Station[]> {
   try {
     const response = await fetch(`${IRAIL}/stations/?format=json&lang=${IS_EN ? 'en' : 'nl'}`, { headers: HEADERS });
     if (!response.ok) throw new Error(`iRail ${response.status}`);
-    const body = (await response.json()) as { station?: { id: string; name: string }[] };
+    const body = (await response.json()) as { station?: { id: string; name: string; locationX?: string; locationY?: string }[] };
     const stations = (body.station ?? [])
       .filter((s) => s.id.startsWith('BE.NMBS.0088'))
-      .map((s) => ({ id: s.id, name: s.name }))
+      .map((s): Station => {
+        const lat = Number(s.locationY);
+        const lon = Number(s.locationX);
+        return Number.isFinite(lat) && Number.isFinite(lon) && lat !== 0 ? { id: s.id, name: s.name, lat, lon } : { id: s.id, name: s.name };
+      })
       .sort((a, b) => a.name.localeCompare(b.name, 'nl'));
     writeCache(STATIONS_KEY, { at: Date.now(), stations });
     return stations;

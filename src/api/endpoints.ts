@@ -2,6 +2,8 @@ import { apiFetch, appApi } from './client';
 import type {
   AppStudyFestivityResponse,
   AppLibraries,
+  AppBusRides,
+  AppBusStops,
   AppAdminDashboard,
   AppAlma,
   AppAlbumDetail,
@@ -814,6 +816,22 @@ export function fetchFestivity(locale: AppLocale): Promise<AppStudyFestivityResp
 /** De bibliotheken van KU Leuven: bezetting, open of niet, en de link naar KURT. */
 export function fetchLibraries(locale: AppLocale): Promise<AppLibraries> {
   return apiFetch<AppLibraries>(appApi('/bib', { locale }), { timeout: 15_000 });
+}
+
+// ── Bus (De Lijn) ───────────────────────────────────────────────────────────
+
+/** Haltes van De Lijn op naam, voor de bus bij Naar huis. Zonder login. */
+export function fetchBusStops(q: string): Promise<AppBusStops> {
+  return apiFetch<AppBusStops>(appApi('/bus/haltes', { q }), { timeout: 15_000 });
+}
+
+/**
+ * De bussen van `van` naar `naar` (sleutels als `3_303227,3_303228`, of een
+ * station als `station:50.88228,4.715866`) op `datum`, vanaf vijf minuten
+ * geleden. De site leest De Lijn en houdt de realtime dertig seconden bij.
+ */
+export function fetchBusRides(van: string, naar: string, datum?: string): Promise<AppBusRides> {
+  return apiFetch<AppBusRides>(appApi('/bus/ritten', { van, naar, datum }), { timeout: 20_000 });
 }
 
 // ── Spelen ──────────────────────────────────────────────────────────────────

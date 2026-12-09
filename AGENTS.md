@@ -432,6 +432,20 @@ tekent hun beelden vooraf in `src/blokken/widget.ts`), met de iOS-extensies in `
   dubbeldekker met een verlaagd midden, de HLE18 met een blauwe band en de HLE13 met
   roosters. Eerste klas is een gele lijn. Een onbekende reeks wordt een gewoon rijtuig. In een lijst treinen staan vertrek en aankomst samen links ("11:34 → 13:24");
   het uur in Treinen kies je met draaiwielen (`Wheel.tsx`, een `ScrollView` die vastklikt).
+- `src/bus.ts`, `src/components/BusTripCard.tsx`, `BusStopSheet.tsx` - de bus naar en van
+  het station (december 2026, voorstel B en C uit https://claude.ai/artifact/RiqScNhdzRXnvRvCNFG3eg).
+  Kies je onder Naar huis › Met de bus een halte (waar je op vrijdag vertrekt, waar je terug
+  naartoe gaat, en per station thuis een halte of geen bus), dan wordt de treinkaart deur tot
+  deur: per trein wanneer je weg moet, de rit als balk (stappen, bus, wachten, trein, bus) en
+  wanneer je aankomt. Een tik toont de reis als lijn; daar tik je op een bus om een andere te
+  kiezen, ook een krappere dan je overstaptijd (standaard 4 min, instelbaar). Die keuze blijft
+  per trein bewaard. Aangeraden is in Leuven de laatste bus die met die marge aan het station
+  is, thuis de eerste die met die marge vertrekt. "Seintje" is een lokale melding vijf minuten
+  voor je weg moet (de tijd tot aan je halte is ook instelbaar) en schuift mee met je keuze en
+  met de realtime. Onderaan twee ronde knoppen: alle bussen (zoals een haltebord, met welke
+  trein elke bus haalt) en alle treinen. **De bussen komen van De Lijn via vtk.be**
+  (`/api/app/v1/bus/*`, `lib/delijn` op de site), want De Lijn vraagt een sleutel die niet in
+  de app hoort. Zonder sleutel op de server toont de kaart enkel de treinen.
 - `src/library.ts`, `src/components/LibraryCard.tsx`, `src/screens/bib.tsx` -
   de bibliotheken van KU Leuven (eind november 2026). Onder "Voor jou" op Home
   staat je favoriete bib (standaard de CBA) met hoe vol ze nu zit; een tik opent

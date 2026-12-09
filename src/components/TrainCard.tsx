@@ -18,6 +18,8 @@ import {
   type Train,
   type Trip,
 } from '../trains';
+import { busLegs, useBusPrefs, useStationWithCoords } from '../bus';
+import { BusTripCard } from './BusTripCard';
 import { CARD_SHADOW } from './HomeSection';
 import { Sheet } from './planning/PlanningSheets';
 import { TrainDetail } from './TrainDetail';
@@ -95,6 +97,9 @@ export function TrainCard() {
   const trip = currentTrip(prefs);
   const full = trip && trip.home ? (trip as Trip) : null;
   const trains = useTrains(full, tick);
+  // De bus naar en van het station (`src/bus.ts`): het station thuis heeft daarvoor zijn coördinaten nodig.
+  const busPrefs = useBusPrefs();
+  const homeStation = useStationWithCoords(full?.home ?? null);
 
   if (!prefs.show || !trip) return null;
 
@@ -166,6 +171,12 @@ export function TrainCard() {
         {sheet}
       </View>
     );
+  }
+
+  // Met een halte voor de bus wordt dit de kaart deur tot deur.
+  const legs = busLegs(full, busPrefs, homeStation ?? full.home);
+  if (legs.first || legs.last) {
+    return <BusTripCard trip={full} legs={legs} trains={trains.trains} trainsFailed={trains.failed} tick={tick} locale={locale} />;
   }
 
   const list = trains.trains;
