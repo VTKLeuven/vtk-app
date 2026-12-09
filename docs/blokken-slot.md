@@ -24,6 +24,21 @@ startscherm en het vergrendelscherm van een iPhone staan je stad en je werf.
 De module is optioneel geladen, zoals `vtk-wallet`: in Expo Go en in een oudere
 build is er geen slot en geen widget, en werkt Blokken zoals ervoor.
 
+## De vraag om toestemming (App Review)
+
+Versie 1.7.1 werd op 9 december 2026 door Apple geweigerd op richtlijn 5.1.1(iv).
+De uitleg vóór de vraag om Schermtijd had een knop "Toestaan" en ernaast "Zonder
+slot beginnen", en daarmee kon je de vraag van Apple uitstellen. Apple wil:
+
+- op de knop van de uitleg "Doorgaan" of "Volgende", nooit "Toestaan";
+- na de uitleg **altijd** de vraag zelf, zonder knop om eromheen te gaan.
+
+Daarom toont `FocusContent` zolang een toestemming ontbreekt en nog niet gevraagd
+is enkel de uitleg en "Doorgaan". Pas na het antwoord, ook een weigering, komen
+"Zonder slot beginnen" en "Naar Instellingen". Android volgt dezelfde weg (regel 4);
+ook Google wil een uitleg vóór gebruikstoegang en tonen over andere apps. Zet er
+geen knop bij die de vraag overslaat.
+
 ## Regels van het slot
 
 - **Het gaat altijd vanzelf open**, op `session.closesAt`. Op Android stopt de
