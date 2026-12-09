@@ -1,21 +1,20 @@
-import { Check } from 'lucide-react-native';
+import { Check, MapPin } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import type { AppBusStop } from '../api/contract';
-import { fetchBusStops } from '../api/endpoints';
-import type { BusStop } from '../bus';
+import { fetchBusAddresses } from '../api/endpoints';
+import type { BusPlace } from '../bus';
 import { t } from '../i18n';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../theme/tokens';
 import { Sheet } from './planning/PlanningSheets';
 import { SearchField } from './SearchField';
 
 /**
- * Een halte van De Lijn kiezen, voor de bus bij Naar huis: zoeken op naam (via
- * vtk.be), met bovenaan wat je al koos. `allowNone` zet er "Geen bus" bij, voor de
- * kant thuis wanneer je opgehaald wordt of stapt.
+ * Een adres kiezen voor de bus bij Naar huis: je kot, of thuis. Zoeken gaat via
+ * vtk.be bij Geopunt (adressen in Vlaanderen en Brussel). Bovenaan staat wat je al
+ * koos; `allowNone` zet er "Geen bus" bij, voor thuis wanneer je opgehaald wordt.
  */
-export function BusStopSheet({
+export function BusPlaceSheet({
   visible,
   title,
   current,
@@ -26,42 +25,42 @@ export function BusStopSheet({
 }: {
   visible: boolean;
   title: string;
-  current: BusStop | null;
-  suggestions?: BusStop[];
+  current: BusPlace | null;
+  suggestions?: BusPlace[];
   allowNone?: boolean;
-  onPick: (stop: BusStop | null) => void;
+  onPick: (place: BusPlace | null) => void;
   onClose: () => void;
 }) {
   const [query, setQuery] = useState('');
-  const [results, setResults] = useState<{ q: string; stops: AppBusStop[]; failed: boolean } | null>(null);
+  const [results, setResults] = useState<{ q: string; places: BusPlace[]; failed: boolean } | null>(null);
 
   useEffect(() => {
     const q = query.trim();
-    if (!visible || q.length < 2) return;
+    if (!visible || q.length < 3) return;
     let live = true;
     // Even wachten tot je stopt met typen: elke letter een aanvraag is te veel.
     const timer = setTimeout(() => {
-      fetchBusStops(q).then(
-        (body) => live && setResults({ q, stops: body.stops, failed: false }),
-        () => live && setResults({ q, stops: [], failed: true }),
+      fetchBusAddresses(q).then(
+        (body) => live && setResults({ q, places: body.addresses, failed: false }),
+        () => live && setResults({ q, places: [], failed: true }),
       );
-    }, 300);
+    }, 350);
     return () => {
       live = false;
       clearTimeout(timer);
     };
   }, [query, visible]);
 
-  const pick = (stop: BusStop | null) => {
+  const pick = (place: BusPlace | null) => {
     setQuery('');
     setResults(null);
-    onPick(stop);
+    onPick(place);
   };
-  const shown = query.trim().length >= 2 && results?.q === query.trim() ? results : null;
+  const shown = query.trim().length >= 3 && results?.q === query.trim() ? results : null;
   const seen = new Set<string>();
-  const chips = [current, ...suggestions].filter((stop): stop is BusStop => {
-    if (!stop || seen.has(stop.name)) return false;
-    seen.add(stop.name);
+  const chips = [current, ...suggestions].filter((place): place is BusPlace => {
+    if (!place || seen.has(place.name)) return false;
+    seen.add(place.name);
     return true;
   });
 
@@ -69,18 +68,18 @@ export function BusStopSheet({
     <Sheet visible={visible} title={title} onClose={onClose}>
       {chips.length > 0 || allowNone ? (
         <View style={styles.chips}>
-          {chips.map((stop) => {
-            const active = current?.name === stop.name;
+          {chips.map((place) => {
+            const active = current?.name === place.name;
             return (
               <Pressable
-                key={stop.name}
+                key={place.name}
                 accessibilityRole="radio"
                 accessibilityState={{ selected: active }}
-                onPress={() => pick(stop)}
+                onPress={() => pick(place)}
                 style={({ pressed }) => [styles.chip, active && styles.chipActive, pressed && styles.pressed]}
               >
                 {active ? <Check color={COLORS.onSelected} size={14} /> : null}
-                <Text style={[styles.chipLabel, active && styles.chipLabelActive]}>{stop.name}</Text>
+                <Text style={[styles.chipLabel, active && styles.chipLabelActive]}>{place.name.split(',')[0]}</Text>
               </Pressable>
             );
           })}
@@ -100,30 +99,39 @@ export function BusStopSheet({
       <SearchField
         value={query}
         onChange={setQuery}
-        placeholder={t('Zoek een halte van De Lijn', 'Search a De Lijn stop')}
-        label={t('Zoek een halte', 'Search a stop')}
+        placeholder={t('Straat en huisnummer', 'Street and number')}
+        label={t('Zoek een adres', 'Search an address')}
         style={styles.search}
       />
       {shown?.failed ? (
-        <Text style={styles.status}>{t('De haltes konden niet geladen worden. Probeer later opnieuw.', 'Could not load the stops. Try again later.')}</Text>
-      ) : shown && shown.stops.length === 0 ? (
-        <Text style={styles.status}>{t('Geen halte gevonden.', 'No stop found.')}</Text>
+        <Text style={styles.status}>{t('De adressen konden niet geladen worden. Probeer later opnieuw.', 'Could not load the addresses. Try again later.')}</Text>
+      ) : shown && shown.places.length === 0 ? (
+        <Text style={styles.status}>
+          {t('Geen adres gevonden. Typ de straat, het huisnummer en de gemeente.', 'No address found. Type the street, number and town.')}
+        </Text>
       ) : null}
-      {shown && shown.stops.length > 0 ? (
+      {shown && shown.places.length > 0 ? (
         <View style={styles.results}>
-          {shown.stops.map((stop, index) => (
+          {shown.places.map((place, index) => (
             <Pressable
-              key={stop.id}
+              key={place.name}
               accessibilityRole="button"
-              onPress={() => pick({ name: stop.name, keys: stop.keys })}
+              onPress={() => pick(place)}
               style={({ pressed }) => [styles.result, index > 0 && styles.resultLine, pressed && styles.resultPressed]}
             >
-              <Text style={styles.resultText}>{stop.name}</Text>
-              {current?.name === stop.name ? <Check color={COLORS.strong} size={16} /> : null}
+              <MapPin color={COLORS.muted} size={16} />
+              <Text style={styles.resultText}>{place.name}</Text>
+              {current?.name === place.name ? <Check color={COLORS.strong} size={16} /> : null}
             </Pressable>
           ))}
         </View>
       ) : null}
+      <Text style={styles.note}>
+        {t(
+          'Elke halte binnen je wandelafstand telt mee. Je adres blijft op je toestel; vtk.be krijgt enkel de plek om de haltes te zoeken.',
+          'Every stop within your walking distance counts. Your address stays on your device; vtk.be only gets the location to find the stops.',
+        )}
+      </Text>
     </Sheet>
   );
 }
@@ -150,11 +158,12 @@ const styles = StyleSheet.create({
   result: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    gap: SPACING.sm,
     paddingHorizontal: SPACING.lg,
     paddingVertical: 13,
   },
   resultLine: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: COLORS.line },
   resultPressed: { backgroundColor: COLORS.paper2 },
-  resultText: { fontFamily: FONTS.medium, fontSize: 15, color: COLORS.ink },
+  resultText: { flex: 1, fontFamily: FONTS.medium, fontSize: 15, color: COLORS.ink },
+  note: { ...TYPE.small, color: COLORS.muted },
 });

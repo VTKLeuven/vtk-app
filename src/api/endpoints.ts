@@ -2,8 +2,8 @@ import { apiFetch, appApi } from './client';
 import type {
   AppStudyFestivityResponse,
   AppLibraries,
+  AppBusAddresses,
   AppBusRides,
-  AppBusStops,
   AppAdminDashboard,
   AppAlma,
   AppAlbumDetail,
@@ -820,18 +820,19 @@ export function fetchLibraries(locale: AppLocale): Promise<AppLibraries> {
 
 // ── Bus (De Lijn) ───────────────────────────────────────────────────────────
 
-/** Haltes van De Lijn op naam, voor de bus bij Naar huis. Zonder login. */
-export function fetchBusStops(q: string): Promise<AppBusStops> {
-  return apiFetch<AppBusStops>(appApi('/bus/haltes', { q }), { timeout: 15_000 });
+/** Adressen zoeken (Geopunt, via vtk.be), voor de bus bij Naar huis. Zonder login. */
+export function fetchBusAddresses(q: string): Promise<AppBusAddresses> {
+  return apiFetch<AppBusAddresses>(appApi('/bus/adressen', { q }), { timeout: 15_000 });
 }
 
 /**
- * De bussen van `van` naar `naar` (sleutels als `3_303227,3_303228`, of een
- * station als `station:50.88228,4.715866`) op `datum`, vanaf vijf minuten
- * geleden. De site leest De Lijn en houdt de realtime dertig seconden bij.
+ * De bussen van `van` naar `naar`: een adres (`adres:50.87489,4.69998`, met elke
+ * halte binnen `stappen` minuten) of een station (`station:50.88228,4.71587`).
+ * Zonder login; zie `lib/delijn` op de site.
  */
-export function fetchBusRides(van: string, naar: string, datum?: string): Promise<AppBusRides> {
-  return apiFetch<AppBusRides>(appApi('/bus/ritten', { van, naar, datum }), { timeout: 20_000 });
+export function fetchBusRides(van: string, naar: string, stappen: number, datum?: string): Promise<AppBusRides> {
+  // Koud leest de site tientallen dienstregelingen; daarna zitten ze in haar cache.
+  return apiFetch<AppBusRides>(appApi('/bus/ritten', { van, naar, stappen: String(stappen), datum }), { timeout: 30_000 });
 }
 
 // ── Spelen ──────────────────────────────────────────────────────────────────

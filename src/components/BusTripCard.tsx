@@ -18,7 +18,10 @@ import {
   chooseBus,
   currentTime,
   planTrip,
+  homeAfter,
+  leaveFor,
   setBusAlarm,
+  shortPlace,
   syncBusAlarm,
   trainArrives,
   trainDeparts,
@@ -59,7 +62,7 @@ function span(minutes: number): string {
  * aankomt. Een tik op een rit toont ze als lijn (voorstel C), en daar kies je een
  * andere bus. Onderaan het seintje en de twee borden: alle bussen, alle treinen.
  *
- * Komt in de plaats van de treinkaart zodra er een halte gekozen is; zie `src/bus.ts`.
+ * Komt in de plaats van de treinkaart zodra er een adres gekozen is; zie `src/bus.ts`.
  */
 export function BusTripCard({
   trip,
@@ -80,8 +83,8 @@ export function BusTripCard({
   const prefs = useBusPrefs();
   const choices = useBusChoices();
   const alarm = useBusAlarm();
-  const first = useBusRides(legs.first, tick);
-  const last = useBusRides(legs.last, tick);
+  const first = useBusRides(legs.first, prefs.maxWalk, tick);
+  const last = useBusRides(legs.last, prefs.maxWalk, tick);
   const [openKey, setOpenKey] = useState<string | null>(null);
   const [board, setBoard] = useState<'bus' | 'train' | null>(null);
   const [detail, setDetail] = useState<Train | null>(null);
@@ -117,7 +120,7 @@ export function BusTripCard({
   const opened = plans.find((plan) => plan.train.key === openKey) ?? null;
 
   const title = trip.direction === 'out' ? t('Naar huis', 'Going home') : t('Terug naar Leuven', 'Back to Leuven');
-  const route = `${legs.first?.stop.name ?? trip.from.name} → ${legs.last?.stop.name ?? trip.to.name}`;
+  const route = `${legs.first ? shortPlace(legs.first.place) : trip.from.name} → ${legs.last ? shortPlace(legs.last.place) : trip.to.name}`;
   const busDown = (legs.first && !firstSpec && !busLoading) || (legs.last && !lastSpec && !busLoading);
 
   return (
@@ -363,6 +366,7 @@ function TripBar({ plan }: { plan: TripPlan }) {
   if (bus2) {
     pieces.push({ kind: 'wait', minutes: minutesBetween(arr, ms(bus2.departs)) });
     pieces.push({ kind: 'bus', minutes: minutesBetween(ms(bus2.departs), ms(bus2.arrives)), label: bus2.line });
+    pieces.push({ kind: 'walk', minutes: bus2.walk });
   }
   return (
     <View style={styles.bar}>
@@ -581,13 +585,8 @@ function TripSheet({
         {plan.first ? (
           bus1 ? (
             <>
-              <Stop time={clockOf(plan.leaveAt, locale)} title={t('Vertrek', 'Leave')} rail="start" after="walk" strong>
-                <View style={styles.inline}>
-                  <Footprints color={COLORS.muted} size={14} />
-                  <Text style={styles.stopSub}>
-                    {t(`${prefs.walk} min tot aan ${bus1.from}`, `${prefs.walk} min to ${bus1.from}`)}
-                  </Text>
-                </View>
+              <Stop time={clockOf(plan.leaveAt, locale)} title={shortPlace(plan.first.spec.place)} rail="start" after="walk" strong>
+                <WalkText minutes={bus1.walk} to={bus1.from} />
               </Stop>
               <Stop
                 time={clockOf(ms(bus1.departs), locale)}
@@ -607,7 +606,7 @@ function TripSheet({
           ) : (
             <Stop
               time="--:--"
-              title={plan.first.spec.stop.name}
+              title={shortPlace(plan.first.spec.place)}
               rail="start"
               after="walk"
               onPress={plan.first.options.length > 0 ? () => setPicking('first') : undefined}
@@ -666,12 +665,15 @@ function TripSheet({
               >
                 <BusLine ride={bus2} />
               </Stop>
-              <Stop time={clockOf(ms(bus2.arrives), locale)} title={bus2.to} rail="end" after={null} strong />
+              <Stop time={clockOf(ms(bus2.arrives), locale)} title={bus2.to} rail="stop" after="walk">
+                <WalkText minutes={bus2.walk} to={shortPlace(plan.last.spec.place)} />
+              </Stop>
+              <Stop time={clockOf(plan.endAt, locale)} title={shortPlace(plan.last.spec.place)} rail="end" after={null} strong />
             </>
           ) : (
             <Stop
               time="--:--"
-              title={plan.last.spec.stop.name}
+              title={shortPlace(plan.last.spec.place)}
               rail="end"
               after={null}
               onPress={plan.last.options.length > 0 ? () => setPicking('last') : undefined}
@@ -713,6 +715,15 @@ function BusLine({ ride }: { ride: AppBusRide }) {
           .join(' · ')}
       </Text>
       {ride.cancelled ? <Text style={styles.late}>{t('rijdt niet', 'cancelled')}</Text> : null}
+    </View>
+  );
+}
+
+function WalkText({ minutes, to }: { minutes: number; to: string }) {
+  return (
+    <View style={styles.inline}>
+      <Footprints color={COLORS.muted} size={14} />
+      <Text style={styles.stopSub}>{t(`${minutes} min stappen naar ${to}`, `${minutes} min walk to ${to}`)}</Text>
     </View>
   );
 }
@@ -781,8 +792,16 @@ function BusOptions({
                   {`${clockOf(ms(ride.departs), locale)} → ${clockOf(ms(ride.arrives), locale)}`}
                   {busDelay(ride) ? <Text style={styles.late}>{`  ${busDelay(ride)}`}</Text> : null}
                 </Text>
-                <Text style={styles.optionSub} numberOfLines={1}>
-                  {leg.spec.side === 'first' ? ride.to : ride.from}
+                <Text style={styles.optionSub} numberOfLines={2}>
+                  {leg.spec.side === 'first'
+                    ? t(
+                        `${ride.from}, ${ride.walk} min stappen · weg om ${clockOf(leaveFor(ride), locale)}`,
+                        `${ride.from}, ${ride.walk} min walk · leave at ${clockOf(leaveFor(ride), locale)}`,
+                      )
+                    : t(
+                        `${ride.to}, ${ride.walk} min stappen · thuis om ${clockOf(homeAfter(ride), locale)}`,
+                        `${ride.to}, ${ride.walk} min walk · home at ${clockOf(homeAfter(ride), locale)}`,
+                      )}
                 </Text>
                 <View style={styles.inline}>
                   {ride.cancelled ? (
@@ -880,7 +899,7 @@ function BusBoard({
       ) : null}
       {spec ? (
         <Text style={styles.sheetLead}>
-          {side === 'first' ? `${spec.stop.name} → ${spec.station.name}` : `${spec.station.name} → ${spec.stop.name}`}
+          {side === 'first' ? `${shortPlace(spec.place)} → ${spec.station.name}` : `${spec.station.name} → ${shortPlace(spec.place)}`}
         </Text>
       ) : null}
       {rides.length === 0 ? (
@@ -895,10 +914,19 @@ function BusBoard({
                 <LineBadge line={ride.line} />
                 <View style={styles.optionBody}>
                   <Text style={styles.optionTitle} numberOfLines={1}>
-                    {side === 'first' ? ride.to : ride.headsign || ride.to}
+                    {side === 'first' ? ride.from : ride.headsign || ride.to}
                   </Text>
                   <Text style={[styles.optionSub, info?.tight ? styles.tight : info ? styles.okText : null]} numberOfLines={1}>
-                    {ride.cancelled ? t('rijdt niet', 'cancelled') : (info?.text ?? (side === 'first' ? ride.from : ride.to))}
+                    {ride.cancelled
+                      ? t('rijdt niet', 'cancelled')
+                      : [
+                          side === 'first'
+                            ? t(`${ride.walk} min stappen`, `${ride.walk} min walk`)
+                            : t(`tot ${ride.to}`, `to ${ride.to}`),
+                          info?.text,
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
                   </Text>
                 </View>
                 <View style={styles.boardTime}>

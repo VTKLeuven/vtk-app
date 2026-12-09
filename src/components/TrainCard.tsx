@@ -173,7 +173,7 @@ export function TrainCard() {
     );
   }
 
-  // Met een halte voor de bus wordt dit de kaart deur tot deur.
+  // Met een adres voor de bus wordt dit de kaart deur tot deur.
   const legs = busLegs(full, busPrefs, homeStation ?? full.home);
   if (legs.first || legs.last) {
     return <BusTripCard trip={full} legs={legs} trains={trains.trains} trainsFailed={trains.failed} tick={tick} locale={locale} />;

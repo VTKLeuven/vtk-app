@@ -1,7 +1,7 @@
 import * as Notifications from 'expo-notifications';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 
-import type { AppBusRide } from './api/contract';
+import type { AppBusAddress, AppBusRide } from './api/contract';
 import { fetchBusRides } from './api/endpoints';
 import { t } from './i18n';
 import { allowLocalNotifications, cancelLocalNotifications, scheduleLocalNotification } from './localNotifications';
@@ -13,11 +13,13 @@ import { brusselsMoment, fetchStations, LEUVEN, type Station, type Train, type T
  * https://claude.ai/artifact/RiqScNhdzRXnvRvCNFG3eg): bij elke trein de bus die erop
  * aansluit, in Leuven en thuis, deur tot deur.
  *
- * - **Je haltes** staan op het toestel: van waar je op vrijdag vertrekt (meestal
- *   campus), waar je op zondag naartoe gaat (je kot), en per station thuis een halte
- *   of geen bus.
- * - **De aanbevolen bus** is de laatste die nog met je overstaptijd (standaard 4 min,
- *   instelbaar) aan het station is, en thuis de eerste die met die marge vertrekt.
+ * - **Je adressen** staan op het toestel: van waar je op vrijdag vertrekt (campus of
+ *   je kot), waar je op zondag naartoe gaat, en thuis. Geen halte: rond een kot liggen
+ *   er vaak zes die allemaal kunnen. Elke halte binnen je wandelafstand (standaard
+ *   10 min) telt mee, en elke bus draagt hoelang je naar zijn halte stapt.
+ * - **De aanbevolen bus** is in Leuven die waarmee je het laatst weg moet en toch nog
+ *   met je overstaptijd (standaard 4 min, instelbaar) aan het station bent, en thuis
+ *   die waarmee je het vroegst aankomt, met die marge na de trein.
  *   Tik je op een bus, dan zie je ook de krappere; wat je kiest, blijft bewaard tot
  *   die trein voorbij is.
  * - **Het seintje** is een lokale melding vijf minuten voor je weg moet. Kies je een
@@ -27,27 +29,30 @@ import { brusselsMoment, fetchStations, LEUVEN, type Station, type Train, type T
  * De Lijn hoort niet in de app. De treinen blijven van iRail, zoals in `trains.ts`.
  */
 
-export type BusStop = { name: string; keys: string[] };
+/** Een adres: "Naamsestraat 80, 3000 Leuven", met zijn coördinaten. */
+export type BusPlace = AppBusAddress;
 
 export type BusPrefs = {
-  /** De bus bij de treinkaart. Zonder halte verandert er niets aan de kaart. */
+  /** De bus bij de treinkaart. Zonder adres verandert er niets aan de kaart. */
   on: boolean;
-  /** Naar huis: van deze halte (in Leuven) naar het station. */
-  leave: BusStop | null;
-  /** Terug: van het station naar deze halte (in Leuven). */
-  arrive: BusStop | null;
-  /** Per station (id van iRail) de halte thuis; `null` is geen bus aan die kant. */
-  home: Record<string, BusStop | null>;
+  /** Naar huis: van dit adres (in Leuven) naar het station. */
+  leave: BusPlace | null;
+  /** Terug: van het station naar dit adres (in Leuven). */
+  arrive: BusPlace | null;
+  /** Per station (id van iRail) je adres thuis; `null` is geen bus aan die kant. */
+  home: Record<string, BusPlace | null>;
   /** Minuten die je minstens wil tussen bus en trein. */
   transfer: number;
-  /** Minuten van waar je bent tot aan de eerste halte. */
-  walk: number;
+  /** Hoeveel minuten je hoogstens naar een halte wil stappen. */
+  maxWalk: number;
 };
 
-export const DEFAULT_BUS: BusPrefs = { on: true, leave: null, arrive: null, home: {}, transfer: 4, walk: 5 };
+export const DEFAULT_BUS: BusPrefs = { on: true, leave: null, arrive: null, home: {}, transfer: 4, maxWalk: 10 };
 export const TRANSFER_MIN = 0;
 export const TRANSFER_MAX = 20;
-export const WALK_MAX = 30;
+export const WALK_MIN = 3;
+/** Zo ver laat de site het ook toe (`WALK_LIMIT` in `lib/delijn`). */
+export const WALK_MAX = 15;
 /** Zoveel minuten voor je weg moet, komt het seintje. */
 export const ALARM_LEAD = 5;
 
@@ -84,7 +89,8 @@ function store<T>(key: string, fallback: T, parse: (raw: string) => T) {
   };
 }
 
-const prefsStore = store<BusPrefs>('naar-huis-bus', DEFAULT_BUS, (raw) => ({ ...DEFAULT_BUS, ...(JSON.parse(raw) as Partial<BusPrefs>) }));
+// `-2`: tot 9 december 2026 waren het haltes, nu adressen; die oude keuze valt weg.
+const prefsStore = store<BusPrefs>('naar-huis-bus-2', DEFAULT_BUS, (raw) => ({ ...DEFAULT_BUS, ...(JSON.parse(raw) as Partial<BusPrefs>) }));
 
 export const useBusPrefs = prefsStore.use;
 
@@ -92,14 +98,19 @@ export function updateBusPrefs(change: Partial<BusPrefs>): void {
   prefsStore.write({ ...prefsStore.read(), ...change });
 }
 
-/** De halte thuis voor een station, of `null`. */
-export function homeStopFor(prefs: BusPrefs, station: Station | null): BusStop | null {
+/** Je adres thuis bij een station, of `null`. */
+export function homePlaceFor(prefs: BusPrefs, station: Station | null): BusPlace | null {
   return station ? (prefs.home[station.id] ?? null) : null;
 }
 
-export function setHomeStop(station: Station, stop: BusStop | null): void {
+export function setHomePlace(station: Station, place: BusPlace | null): void {
   const prefs = prefsStore.read();
-  updateBusPrefs({ home: { ...prefs.home, [station.id]: stop } });
+  updateBusPrefs({ home: { ...prefs.home, [station.id]: place } });
+}
+
+/** "Naamsestraat 80" uit "Naamsestraat 80, 3000 Leuven". */
+export function shortPlace(place: BusPlace): string {
+  return place.name.split(',')[0].trim() || place.name;
 }
 
 /** Je keuze per trein en per kant: `${train.key}|first` naar de id van een rit. */
@@ -130,32 +141,33 @@ export type BusLegSpec = {
   side: Side;
   van: string;
   naar: string;
-  /** De halte van de gebruiker, voor de kop: "Heverlee Kantineplein". */
-  stop: BusStop;
+  /** Het adres van de gebruiker. */
+  place: BusPlace;
   /** Het station aan de andere kant. */
   station: Station;
 };
 
 const stationParam = (station: Station) =>
   station.lat !== undefined && station.lon !== undefined ? `station:${station.lat.toFixed(5)},${station.lon.toFixed(5)}` : null;
+const placeParam = (place: BusPlace) => `adres:${place.lat.toFixed(5)},${place.lon.toFixed(5)}`;
 
 /**
- * De bus voor en na de trein van een rit. Naar huis: je halte in Leuven naar het
- * station, en thuis van het station naar je halte daar. Terug omgekeerd.
+ * De bus voor en na de trein van een rit. Naar huis: je adres in Leuven naar het
+ * station, en thuis van het station naar je adres daar. Terug omgekeerd.
  */
 export function busLegs(trip: Trip, prefs: BusPrefs, home: Station): { first: BusLegSpec | null; last: BusLegSpec | null } {
   if (!prefs.on) return { first: null, last: null };
-  const homeStop = homeStopFor(prefs, trip.home);
+  const homePlace = homePlaceFor(prefs, trip.home);
   const leuven = stationParam(LEUVEN);
   const there = stationParam(home);
-  const leg = (side: Side, stop: BusStop | null, station: Station, param: string | null, toStation: boolean): BusLegSpec | null => {
-    if (!stop || !param) return null;
-    const keys = stop.keys.join(',');
-    return { side, stop, station, van: toStation ? keys : param, naar: toStation ? param : keys };
+  const leg = (side: Side, place: BusPlace | null, station: Station, param: string | null, toStation: boolean): BusLegSpec | null => {
+    if (!place || !param) return null;
+    const own = placeParam(place);
+    return { side, place, station, van: toStation ? own : param, naar: toStation ? param : own };
   };
   return trip.direction === 'out'
-    ? { first: leg('first', prefs.leave, LEUVEN, leuven, true), last: leg('last', homeStop, home, there, false) }
-    : { first: leg('first', homeStop, home, there, true), last: leg('last', prefs.arrive, LEUVEN, leuven, false) };
+    ? { first: leg('first', prefs.leave, LEUVEN, leuven, true), last: leg('last', homePlace, home, there, false) }
+    : { first: leg('first', homePlace, home, there, true), last: leg('last', prefs.arrive, LEUVEN, leuven, false) };
 }
 
 /** Het station met zijn coördinaten; een station dat vóór december 2026 bewaard werd, heeft ze niet. */
@@ -181,16 +193,16 @@ export function useStationWithCoords(station: Station | null): Station | null {
 export type BusRides = { rides: AppBusRide[] | null; failed: boolean; unavailable: boolean };
 
 /** De bussen van een stuk, opnieuw bij elke `tick` (de site houdt de realtime dertig seconden bij). */
-export function useBusRides(spec: BusLegSpec | null, tick: number): BusRides {
-  const key = spec ? `${spec.van}>${spec.naar}` : '';
+export function useBusRides(spec: BusLegSpec | null, maxWalk: number, tick: number): BusRides {
+  const key = spec ? `${spec.van}>${spec.naar}>${maxWalk}` : '';
   const [state, setState] = useState<BusRides & { key: string }>({ key: '', rides: null, failed: false, unavailable: false });
   const van = spec?.van;
   const naar = spec?.naar;
   useEffect(() => {
     if (!van || !naar) return;
     let live = true;
-    const at = `${van}>${naar}`;
-    fetchBusRides(van, naar).then(
+    const at = `${van}>${naar}>${maxWalk}`;
+    fetchBusRides(van, naar, maxWalk).then(
       (body) => live && setState({ key: at, rides: body.rides, failed: false, unavailable: body.unavailable }),
       () => live && setState((s) => ({ ...s, key: at, failed: true })),
     );
@@ -198,7 +210,7 @@ export function useBusRides(spec: BusLegSpec | null, tick: number): BusRides {
       live = false;
     };
     // `tick` vraagt elke minuut opnieuw.
-  }, [van, naar, tick]);
+  }, [van, naar, maxWalk, tick]);
   return state.key === key ? state : { rides: null, failed: false, unavailable: false };
 }
 
@@ -219,9 +231,9 @@ export type TripPlan = {
   train: Train;
   first: LegPlan | null;
   last: LegPlan | null;
-  /** Wanneer je weg moet: de eerste bus min het stappen, of anders de trein. */
+  /** Wanneer je weg moet: de eerste bus min het stappen naar zijn halte, of anders de trein. */
   leaveAt: number;
-  /** Wanneer je aankomt: na de laatste bus, of anders met de trein. */
+  /** Wanneer je aankomt: na de laatste bus en het stappen, of anders met de trein. */
   endAt: number;
   /** Of je deze rit nog haalt. */
   reachable: boolean;
@@ -236,6 +248,10 @@ const at = (iso: string) => Date.parse(iso);
 export function currentTime(): number {
   return Date.now();
 }
+/** Weg van je adres voor deze bus, en thuis na deze bus. */
+export const leaveFor = (ride: AppBusRide) => at(ride.departs) - (ride.walk ?? 0) * 60_000;
+export const homeAfter = (ride: AppBusRide) => at(ride.arrives) + (ride.walk ?? 0) * 60_000;
+
 export const trainDeparts = (train: Train) => train.departs + train.delay * 1000;
 export const trainArrives = (train: Train) => train.arrives + train.arrivalDelay * 1000;
 
@@ -266,7 +282,12 @@ function legPlan(
   const fits = all.filter((ride) =>
     !ride.cancelled && (spec.side === 'first' ? at(ride.arrives) + margin <= dep : at(ride.departs) >= arr + margin),
   );
-  const recommended = spec.side === 'first' ? (fits[fits.length - 1] ?? null) : (fits[0] ?? null);
+  // In Leuven het laatst weg, thuis het vroegst binnen; bij gelijkstand de kortste wandeling.
+  const better = (a: AppBusRide, b: AppBusRide) =>
+    spec.side === 'first'
+      ? leaveFor(a) > leaveFor(b) || (leaveFor(a) === leaveFor(b) && a.walk < b.walk)
+      : homeAfter(a) < homeAfter(b) || (homeAfter(a) === homeAfter(b) && a.walk < b.walk);
+  const recommended = fits.reduce<AppBusRide | null>((best, ride) => (!best || better(ride, best) ? ride : best), null);
   const own = choices[`${train.key}|${spec.side}`]?.ride;
   const mine = own ? all.find((ride) => ride.id === own && !ride.cancelled) ?? null : null;
   const options = all.filter((ride) => at(ride.departs) >= now - 60_000 || ride === recommended || ride === mine);
@@ -283,8 +304,8 @@ export function planTrip(
 ): TripPlan {
   const firstPlan = legPlan(first.spec, first.rides, train, prefs, choices, now);
   const lastPlan = legPlan(last.spec, last.rides, train, prefs, choices, now);
-  const leaveAt = firstPlan?.chosen ? at(firstPlan.chosen.departs) - prefs.walk * 60_000 : trainDeparts(train);
-  const endAt = lastPlan?.chosen ? at(lastPlan.chosen.arrives) : trainArrives(train);
+  const leaveAt = firstPlan?.chosen ? leaveFor(firstPlan.chosen) : trainDeparts(train);
+  const endAt = lastPlan?.chosen ? homeAfter(lastPlan.chosen) : trainArrives(train);
   return {
     train,
     first: firstPlan,

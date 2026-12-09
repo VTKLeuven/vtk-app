@@ -3,15 +3,16 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 
 import {
-  setHomeStop,
+  setHomePlace,
   TRANSFER_MAX,
   TRANSFER_MIN,
   updateBusPrefs,
   useBusPrefs,
   WALK_MAX,
-  type BusStop,
+  WALK_MIN,
+  type BusPlace,
 } from '../bus';
-import { BusStopSheet } from '../components/BusStopSheet';
+import { BusPlaceSheet } from '../components/BusPlaceSheet';
 import { HeadScroll } from '../components/HeadScroll';
 import { CARD_SHADOW } from '../components/HomeSection';
 import { PageHead } from '../components/PageHead';
@@ -36,7 +37,7 @@ import {
 import { t } from '../i18n';
 
 type Picking = 'home' | 'second' | 'once' | null;
-/** Welke halte je kiest: in Leuven om te vertrekken of aan te komen, of thuis aan een station. */
+/** Welk adres je kiest: in Leuven om te vertrekken of aan te komen, of thuis bij een station. */
 type BusPicking = { kind: 'leave' } | { kind: 'arrive' } | { kind: 'home'; station: Station } | null;
 
 /**
@@ -58,14 +59,17 @@ export default function NaarHuisScreen() {
   const nextWeekend = stationForWeek(prefs, addDays(weekend, 7));
   const alternate = prefs.mode === 'alternate';
   const once = activeOnce(prefs);
-  // De stations thuis, elk met een eigen halte: je station, het tweede bij week om week, en dat van dit weekend.
+  // De stations thuis, elk met een eigen adres: je station, het tweede bij week om week, en dat van dit weekend.
   const homeStations = [prefs.home, alternate ? prefs.second : null, once?.station ?? null].filter(
     (station, index, list): station is Station => station !== null && list.findIndex((other) => other?.id === station.id) === index,
   );
-  const pickBus = (stop: BusStop | null) => {
-    if (busPicking?.kind === 'leave') updateBusPrefs({ leave: stop });
-    if (busPicking?.kind === 'arrive') updateBusPrefs({ arrive: stop });
-    if (busPicking?.kind === 'home') setHomeStop(busPicking.station, stop);
+  // Met twee stations (week om week of dit weekend) zegt de plaatsnaam welk thuis het is.
+  const homeLabel = (station: Station) =>
+    homeStations.length > 1 ? t(`Adres thuis (${station.name})`, `Home address (${station.name})`) : t('Adres thuis', 'Home address');
+  const pickBus = (place: BusPlace | null) => {
+    if (busPicking?.kind === 'leave') updateBusPrefs({ leave: place });
+    if (busPicking?.kind === 'arrive') updateBusPrefs({ arrive: place });
+    if (busPicking?.kind === 'home') setHomePlace(busPicking.station, place);
     setBusPicking(null);
   };
 
@@ -226,23 +230,23 @@ export default function NaarHuisScreen() {
         </View>
         {bus.on ? (
           <>
-            <BusStopRow
+            <BusPlaceRow
               label={t('Naar huis vertrek je van', 'Going home, you leave from')}
-              stop={bus.leave}
-              empty={t('Kies een halte, bv. op campus', 'Pick a stop, e.g. on campus')}
+              place={bus.leave}
+              empty={t('Kies een adres, bv. je kot of campus', 'Pick an address, e.g. your room or campus')}
               onPress={() => setBusPicking({ kind: 'leave' })}
             />
-            <BusStopRow
+            <BusPlaceRow
               label={t('Terug ga je naar', 'Coming back, you go to')}
-              stop={bus.arrive}
-              empty={t('Kies een halte, bv. bij je kot', 'Pick a stop, e.g. near your room')}
+              place={bus.arrive}
+              empty={t('Kies een adres, bv. je kot', 'Pick an address, e.g. your room')}
               onPress={() => setBusPicking({ kind: 'arrive' })}
             />
             {homeStations.map((station) => (
-              <BusStopRow
+              <BusPlaceRow
                 key={station.id}
-                label={t(`Thuis, aan het station van ${station.name}`, `At home, from ${station.name} station`)}
-                stop={bus.home[station.id] ?? null}
+                label={homeLabel(station)}
+                place={bus.home[station.id] ?? null}
                 empty={t('Geen bus', 'No bus')}
                 muted
                 onPress={() => setBusPicking({ kind: 'home', station })}
@@ -260,15 +264,15 @@ export default function NaarHuisScreen() {
               onChange={(transfer) => updateBusPrefs({ transfer })}
             />
             <MinuteStepper
-              label={t('Tot aan je halte', 'To your stop')}
+              label={t('Stappen naar een halte', 'Walking to a stop')}
               hint={t(
-                'Van waar je bent tot aan de eerste bus. Zo weet je wanneer je weg moet, en komt het seintje op tijd.',
-                'From where you are to the first bus. That sets when you leave, and when the reminder comes.',
+                'Elke halte binnen zoveel minuten van je adres telt mee. Per bus zie je hoe ver je stapt, en daarmee wanneer je weg moet.',
+                'Every stop within this many minutes of your address counts. Each bus shows how far you walk, and so when you leave.',
               )}
-              value={bus.walk}
-              min={0}
+              value={bus.maxWalk}
+              min={WALK_MIN}
               max={WALK_MAX}
-              onChange={(walk) => updateBusPrefs({ walk })}
+              onChange={(maxWalk) => updateBusPrefs({ maxWalk })}
             />
           </>
         ) : null}
@@ -321,14 +325,16 @@ export default function NaarHuisScreen() {
         onPick={pick}
         onClose={() => setPicking(null)}
       />
-      <BusStopSheet
+      <BusPlaceSheet
         visible={busPicking !== null}
         title={
           busPicking?.kind === 'leave'
             ? t('Naar huis vertrek je van', 'Going home, you leave from')
             : busPicking?.kind === 'arrive'
               ? t('Terug ga je naar', 'Coming back, you go to')
-              : t(`Je halte aan ${busPicking?.station.name ?? ''}`, `Your stop at ${busPicking?.station.name ?? ''}`)
+              : busPicking
+                ? homeLabel(busPicking.station)
+                : ''
         }
         current={
           busPicking?.kind === 'leave'
@@ -339,7 +345,7 @@ export default function NaarHuisScreen() {
                 ? (bus.home[busPicking.station.id] ?? null)
                 : null
         }
-        suggestions={busPicking?.kind === 'home' ? [] : [bus.leave, bus.arrive].filter((stop): stop is BusStop => stop !== null)}
+        suggestions={busPicking?.kind === 'home' ? [] : [bus.leave, bus.arrive].filter((place): place is BusPlace => place !== null)}
         allowNone={busPicking?.kind === 'home'}
         onPick={pickBus}
         onClose={() => setBusPicking(null)}
@@ -378,30 +384,30 @@ function StationRow({
   );
 }
 
-function BusStopRow({
+function BusPlaceRow({
   label,
-  stop,
+  place,
   empty,
   muted = false,
   onPress,
 }: {
   label: string;
-  stop: BusStop | null;
+  place: BusPlace | null;
   empty: string;
-  /** Zonder halte is dat een keuze ("Geen bus") en geen vraag. */
+  /** Zonder adres is dat een keuze ("Geen bus") en geen vraag. */
   muted?: boolean;
   onPress: () => void;
 }) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${label}: ${stop?.name ?? empty}`}
+      accessibilityLabel={`${label}: ${place?.name ?? empty}`}
       onPress={onPress}
       style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
     >
       <View style={styles.text}>
         <Text style={styles.label}>{label}</Text>
-        <Text style={[styles.hint, !stop && !muted && styles.hintEmpty]}>{stop?.name ?? empty}</Text>
+        <Text style={[styles.hint, !place && !muted && styles.hintEmpty]}>{place?.name ?? empty}</Text>
       </View>
       <ChevronRight color={COLORS.muted} size={18} />
     </Pressable>
