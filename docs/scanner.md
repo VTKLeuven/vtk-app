@@ -59,6 +59,11 @@ deur.tsx  ──▶  /scan/<eventId>  (app/scan/[eventId].tsx, fullScreenModal)
   kleur: het camerabeeld, en de feedback na een scan, die het hele beeld vult in
   de kleur van het oordeel of van het tickettype (`TICKET_COLORS`, uit
   `vtk-ticket-colors.css` op de site), zodat je ze van drie meter ziet.
+- **Zoom** (december 2026), naast de zaklamp: ongeveer twee keer inzoomen. De QR op
+  een pas in Apple Wallet tekent Apple zelf, en die is klein; van dichtbij stelt de
+  camera niet scherp en van verder is ze te klein om te lezen. Ingezoomd lukt het op
+  een gewone afstand. `zoom` van expo-camera is geen factor (exponentieel op iOS,
+  lineair op Android), zie `ZOOM_IN` in `src/screens/scan/[eventId].tsx`.
 - **De scanner praat met de routes van de webscanner** (`/api/tickets/...`) en niet
   met `/app/v1`, net zoals afrekenen dat doet: daar zit de hele beoordeling en het
   scanlogboek. Enkel de lijst van events komt uit de app-API, want die draagt de

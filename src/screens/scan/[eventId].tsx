@@ -19,9 +19,10 @@ import {
   Users,
   X,
   XCircle,
+  ZoomIn,
 } from 'lucide-react-native';
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { HeadButton, PageHead } from '../../components/PageHead';
@@ -60,6 +61,19 @@ type Sheet = 'none' | 'gate' | 'manual' | 'card' | 'names' | 'history' | 'scanne
  * navy `PageHead` en het lichte ontwerp van de rest (`SCANNER` uit de tokens); enkel
  * het camerabeeld en de feedback na een scan zijn nog een gekleurd vlak.
  */
+/**
+ * Ongeveer twee keer inzoomen (9 december 2026). De QR op een pas in Apple Wallet is
+ * klein, en die tekent Apple: groter maken kan niet. Van dichtbij stelt de camera niet
+ * scherp, van verder is de QR te klein om te lezen; ingezoomd houd je de telefoon op
+ * een gewone afstand en vult de QR toch het beeld.
+ *
+ * `zoom` van expo-camera is geen factor. Op iOS loopt het exponentieel van de gewone
+ * lens tot de grootste zoom van het toestel (zo'n zestig keer), op Android lineair tot
+ * de grootste zoom (meestal acht tot tien keer). Deze twee waarden geven op de meeste
+ * toestellen 1,6 tot 2,2 keer.
+ */
+const ZOOM_IN = Platform.OS === 'ios' ? 0.17 : 0.2;
+
 export default function ScanScreen() {
   const router = useRouter();
   const { eventId } = useLocalSearchParams<{ eventId: string }>();
@@ -72,6 +86,7 @@ export default function ScanScreen() {
   const [permission, requestPermission] = useCameraPermissions();
   const [cameraOn, setCameraOn] = useState(true);
   const [torchOn, setTorchOn] = useState(false);
+  const [zoomed, setZoomed] = useState(false);
   const [sheet, setSheet] = useState<Sheet>('none');
 
   // Een telefoon die na dertig seconden in slaap valt is aan een deur onbruikbaar.
@@ -184,6 +199,7 @@ export default function ScanScreen() {
             style={StyleSheet.absoluteFill}
             facing="back"
             enableTorch={torchOn}
+            zoom={zoomed ? ZOOM_IN : 0}
             barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
             // De debounce zit in `useScanner`: expo-camera vuurt dit tientallen
             // keren per seconde zolang de QR in beeld is.
@@ -239,6 +255,13 @@ export default function ScanScreen() {
           active={torchOn}
           disabled={!cameraReady}
           onPress={() => setTorchOn((current) => !current)}
+        />
+        <Tool
+          icon={<ZoomIn size={19} color={zoomed ? SCANNER.accentInk : SCANNER.text} />}
+          label={t('Zoom', 'Zoom')}
+          active={zoomed}
+          disabled={!cameraReady}
+          onPress={() => setZoomed((current) => !current)}
         />
         <Tool
           icon={<Keyboard size={19} color={SCANNER.text} />}

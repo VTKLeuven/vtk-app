@@ -1,4 +1,4 @@
-import { ArrowRightLeft, BusFront, ChevronDown, Ellipsis, Footprints, House, Pin, RotateCw, Search, TrainFront } from 'lucide-react-native';
+import { ArrowRightLeft, BusFront, ChevronDown, Ellipsis, Footprints, House, LocateFixed, Pin, RotateCw, Search, TrainFront } from 'lucide-react-native';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -9,6 +9,7 @@ import {
   currentTime,
   pinTrip,
   setBusOff,
+  setFromHere,
   planTrip,
   shortPlace,
   syncBusAlarm,
@@ -26,6 +27,7 @@ import {
   type TripPlan,
 } from '../bus';
 import { formatTime } from '../format';
+import { alertHereDenied, askHere } from '../here';
 import { t } from '../i18n';
 import { useTabRouter } from '../navigation';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../theme/tokens';
@@ -133,12 +135,20 @@ export function BusTripCard({
 
   const title = trip.direction === 'out' ? t('Naar huis', 'Going home') : t('Terug naar Leuven', 'Back to Leuven');
   const label = placeLabel(trainPrefs, trip.home);
-  // "Thuis · Hasselt"; een station voor één weekend heet al zoals het station.
+  // De pil toont enkel "Thuis": met het station erbij ("Thuis · Gent-Sint-Pieters")
+  // past ze niet naast de knoppen. De schermlezer krijgt het station wel.
   const pill = label === trip.home.name ? label : `${label} · ${trip.home.name}`;
   // Het busje in de kop: de bus even uit voor deze rit, tot het venster sluit. Zonder adres,
   // of met de bus aan beide kanten altijd uit, is er niets om uit te zetten.
   const busToggle = [legs.first, legs.last].some((leg) => leg && leg.skip !== 'always');
   const busIsOff = busOff(prefs);
+  // Het speldje naast het busje (9 december 2026): uit vertrekt de kaart van je plek in
+  // Leuven, aan van waar je nu bent (`fromHere`). Enkel naar huis; terug ga je naar je kot.
+  const hereToggle = trip.direction === 'out';
+  const toggleHere = () => {
+    if (prefs.fromHere) return setFromHere(false);
+    void askHere().then((ok) => (ok ? setFromHere(true) : alertHereDenied()));
+  };
   const busDown = Boolean((legs.first && !firstSpec && !busLoading) || (legs.last && !lastSpec && !busLoading));
 
   if (pinnedHere) return <PinnedCard pinned={pinnedHere} plan={livePinned ?? pinnedHere.plan} now={now} locale={locale} />;
@@ -178,6 +188,23 @@ export function BusTripCard({
             {busIsOff ? <View style={styles.busSlash} /> : null}
           </Pressable>
         ) : null}
+        {hereToggle ? (
+          <Pressable
+            accessibilityRole="switch"
+            accessibilityLabel={t('Vanaf waar je nu bent', 'From where you are now')}
+            accessibilityState={{ checked: prefs.fromHere }}
+            accessibilityHint={
+              prefs.fromHere
+                ? t('Vertrek weer vanaf je plek in Leuven', 'Leave from your place in Leuven again')
+                : t('Reken de bus naar het station vanaf je locatie', 'Plan the bus to the station from your location')
+            }
+            onPress={toggleHere}
+            hitSlop={4}
+            style={({ pressed }) => [styles.round, prefs.fromHere ? styles.busOn : styles.busOff, pressed && styles.pressed]}
+          >
+            <LocateFixed color={prefs.fromHere ? COLORS.onSelected : COLORS.muted} size={17} />
+          </Pressable>
+        ) : null}
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={
@@ -191,7 +218,7 @@ export function BusTripCard({
           style={({ pressed }) => [styles.place, pressed && styles.pressed]}
         >
           <Text style={styles.placeText} numberOfLines={1}>
-            {pill}
+            {label}
           </Text>
           <ChevronDown color={COLORS.strong} size={16} />
         </Pressable>
