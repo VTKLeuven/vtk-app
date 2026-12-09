@@ -6,7 +6,7 @@ import { fetchBusRides } from './api/endpoints';
 import { t } from './i18n';
 import { allowLocalNotifications, cancelLocalNotifications, scheduleLocalNotification } from './localNotifications';
 import { getPref, setPref } from './storage';
-import { brusselsMoment, fetchStations, LEUVEN, type Station, type Train, type Trip } from './trains';
+import { brusselsMoment, fetchStations, LEUVEN, nearestStation, type Station, type Train, type Trip } from './trains';
 
 /**
  * De bus naar en van het station bij Naar huis (december 2026, voorstel B en C uit
@@ -106,6 +106,37 @@ export function homePlaceFor(prefs: BusPrefs, station: Station | null): BusPlace
 export function setHomePlace(station: Station, place: BusPlace | null): void {
   const prefs = prefsStore.read();
   updateBusPrefs({ home: { ...prefs.home, [station.id]: place } });
+}
+
+/**
+ * Waar de meeste ingenieursstudenten in Leuven vertrekken: een pil bij "Van waar
+ * vertrek je in Leuven?". Het kasteel; elke halte binnen je wandelafstand telt mee.
+ */
+export const CAMPUS_ARENBERG: BusPlace = { name: 'Campus Arenberg, 3001 Heverlee', lat: 50.8637, lon: 4.6787 };
+
+/**
+ * Je plek in Leuven: daar vertrek je naar huis en daar ga je terug naartoe
+ * (december 2026: één plek in plaats van twee). `null` is stappen naar het station.
+ */
+export function setLeuvenPlace(place: BusPlace | null): void {
+  updateBusPrefs({ on: true, leave: place, arrive: place });
+}
+
+/** Je adres thuis verhuist mee wanneer je een ander station kiest voor die thuis. */
+export function moveHomePlace(from: Station | null, to: Station): void {
+  if (!from || from.id === to.id) return;
+  const prefs = prefsStore.read();
+  const place = prefs.home[from.id];
+  if (place === undefined) return;
+  const home = { ...prefs.home, [to.id]: place };
+  delete home[from.id];
+  updateBusPrefs({ home });
+}
+
+/** Het station het dichtst bij een adres, of `null` wanneer de stations niet te laden zijn. */
+export async function stationNear(place: BusPlace): Promise<Station | null> {
+  const stations = await fetchStations();
+  return nearestStation(stations, place.lat, place.lon);
 }
 
 /** "Naamsestraat 80" uit "Naamsestraat 80, 3000 Leuven". */

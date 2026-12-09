@@ -3,7 +3,11 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 
 import {
+  CAMPUS_ARENBERG,
+  homePlaceFor,
+  moveHomePlace,
   setHomePlace,
+  setLeuvenPlace,
   TRANSFER_MAX,
   TRANSFER_MIN,
   updateBusPrefs,
@@ -14,73 +18,74 @@ import {
 } from '../bus';
 import { BusPlaceSheet } from '../components/BusPlaceSheet';
 import { HeadScroll } from '../components/HeadScroll';
+import { HomePlaceSheet } from '../components/HomePlaceSheet';
 import { CARD_SHADOW } from '../components/HomeSection';
 import { PageHead } from '../components/PageHead';
-import { StationSheet } from '../components/TrainCard';
+import { Sheet } from '../components/planning/PlanningSheets';
+import { t } from '../i18n';
 import { addDays, shortDay } from '../planning/grid';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../theme/tokens';
 import {
   activeOnce,
   anchorFor,
+  BACK_DAYS,
   chooseOnce,
   currentWeekend,
   DAY_NAMES,
   DEFAULT_PREFS,
-  LEUVEN,
+  OUT_DAYS,
+  secondLabel,
   stationForWeek,
+  toggleWindowDay,
   updateTrainPrefs,
   useTrainPrefs,
+  windowDays,
   windowLabel,
   type Station,
   type TripWindow,
 } from '../trains';
-import { t } from '../i18n';
 
-type Picking = 'home' | 'second' | 'once' | null;
-/** Welk adres je kiest: in Leuven om te vertrekken of aan te komen, of thuis bij een station. */
-type BusPicking = { kind: 'leave' } | { kind: 'arrive' } | { kind: 'home'; station: Station } | null;
+type Editing = 'home' | 'second' | 'leuven' | 'fine' | null;
 
 /**
- * Naar huis: de instellingen van de treinkaart op Home (december 2026). Of je
- * ze wil, je station of twee stations om de week, en wanneer ze verschijnt.
- * Alles staat op het toestel.
+ * Naar huis: de instellingen van de treinkaart op Home (december 2026,
+ * vereenvoudigd volgens https://claude.ai/artifact/Df6wG3rinCi5QzLx9iiGLm).
  *
- * Te openen vanaf de kaart zelf ("Wijzig", alles meteen, ook een ander station
- * voor één weekend) en onder Meer › Treinen, want wie de kaart verborg, moet ze
- * ergens terug kunnen aanzetten.
+ * Plekken in plaats van stations en adressen: Thuis (een adres, het station
+ * volgt), eventueel een tweede thuis om de week, en je plek in Leuven. De bus is
+ * geen schakelaar meer: wie een adres heeft, krijgt ze. Wanneer de kaart
+ * verschijnt, is per richting één rij dagen; de uren, de overstap en het stappen
+ * zitten samen onder Fijn afstellen. Alles staat op het toestel.
+ *
+ * Te openen vanaf de kaart (de drie puntjes) en onder Meer › Treinen, want wie de
+ * kaart verborg, moet ze ergens terug kunnen aanzetten.
  */
 export default function NaarHuisScreen() {
   const prefs = useTrainPrefs();
-  const [picking, setPicking] = useState<Picking>(null);
   const bus = useBusPrefs();
-  const [busPicking, setBusPicking] = useState<BusPicking>(null);
+  const [editing, setEditing] = useState<Editing>(null);
   const weekend = currentWeekend(prefs);
   const thisWeekend = stationForWeek(prefs, weekend);
-  const nextWeekend = stationForWeek(prefs, addDays(weekend, 7));
-  const alternate = prefs.mode === 'alternate';
+  const alternate = prefs.mode === 'alternate' && prefs.second !== null;
   const once = activeOnce(prefs);
-  // De stations thuis, elk met een eigen adres: je station, het tweede bij week om week, en dat van dit weekend.
-  const homeStations = [prefs.home, alternate ? prefs.second : null, once?.station ?? null].filter(
-    (station, index, list): station is Station => station !== null && list.findIndex((other) => other?.id === station.id) === index,
-  );
-  // Met twee stations (week om week of dit weekend) zegt de plaatsnaam welk thuis het is.
-  const homeLabel = (station: Station) =>
-    homeStations.length > 1 ? t(`Adres thuis (${station.name})`, `Home address (${station.name})`) : t('Adres thuis', 'Home address');
-  const pickBus = (place: BusPlace | null) => {
-    if (busPicking?.kind === 'leave') updateBusPrefs({ leave: place });
-    if (busPicking?.kind === 'arrive') updateBusPrefs({ arrive: place });
-    if (busPicking?.kind === 'home') setHomePlace(busPicking.station, place);
-    setBusPicking(null);
-  };
+  const homePlace = homePlaceFor(bus, prefs.home);
+  const secondPlace = homePlaceFor(bus, prefs.second);
+  const close = () => setEditing(null);
 
-  const pick = (station: Station) => {
-    if (picking === 'home') updateTrainPrefs({ home: station });
-    if (picking === 'once') chooseOnce(thisWeekend && station.id === thisWeekend.id ? null : station);
-    if (picking === 'second') {
-      // Het eerste station gaat standaard dit weekend; je kiest het hieronder anders.
-      updateTrainPrefs({ second: station, anchor: prefs.anchor ?? weekend });
-    }
-    setPicking(null);
+  const placeText = (place: BusPlace | null, station: Station | null) =>
+    [place?.name, station ? t(`station ${station.name}`, `${station.name} station`) : null].filter(Boolean).join(' · ') ||
+    t('Kies een adres of een station', 'Pick an address or a station');
+
+  /** Een thuis kiezen: het station, en het adres verhuist mee of komt erbij. */
+  const setHome = (which: 'home' | 'second', station: Station, place: BusPlace | null | undefined) => {
+    const before = which === 'home' ? prefs.home : prefs.second;
+    moveHomePlace(before, station);
+    if (place !== undefined) setHomePlace(station, place);
+    if (place) updateBusPrefs({ on: true });
+    if (which === 'home') updateTrainPrefs({ home: station });
+    // Een tweede thuis is week om week; het eerste station gaat standaard dit weekend.
+    else updateTrainPrefs({ second: station, mode: 'alternate', anchor: prefs.anchor ?? weekend });
+    close();
   };
 
   return (
@@ -89,100 +94,65 @@ export default function NaarHuisScreen() {
       contentContainerStyle={styles.content}
       style={styles.root}
     >
+      <Text style={styles.sectionTitle}>{t('JE PLEKKEN', 'YOUR PLACES')}</Text>
       <View style={styles.list}>
-        <View style={styles.row}>
-          <View style={styles.text}>
-            <Text style={styles.label}>{t('Toon op Home', 'Show on Home')}</Text>
-            <Text style={styles.hint}>
-              {t(
-                'Onder Voor jou, met de volgende vier treinen. Enkel op de momenten hieronder.',
-                'Under For you, with the next four trains. Only at the times below.',
-              )}
-            </Text>
-          </View>
-          <Switch
-            value={prefs.show}
-            onValueChange={(show) => updateTrainPrefs({ show })}
-            trackColor={{ true: COLORS.yellow, false: COLORS.line2 }}
-            thumbColor={COLORS.plate}
-          />
-        </View>
-      </View>
-
-      <Text style={styles.sectionTitle}>{t('Je station', 'Your station')}</Text>
-      <View style={styles.list}>
-        <View style={[styles.row, styles.first]}>
-          <View style={styles.segment}>
-            {(['one', 'alternate'] as const).map((mode) => {
-              const active = prefs.mode === mode;
-              return (
-                <Pressable
-                  key={mode}
-                  accessibilityRole="radio"
-                  accessibilityState={{ selected: active }}
-                  onPress={() =>
-                    updateTrainPrefs(mode === 'alternate' ? { mode, anchor: prefs.anchor ?? weekend } : { mode })
-                  }
-                  style={[styles.segmentItem, active && styles.segmentActive]}
-                >
-                  <Text style={[styles.segmentText, active && styles.segmentTextActive]}>
-                    {mode === 'one' ? t('Eén station', 'One station') : t('Week om week', 'Alternating weeks')}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-        </View>
-
-        <StationRow
-          label={alternate ? t('Station 1', 'Station 1') : t('Je station', 'Your station')}
-          station={prefs.home}
-          onPress={() => setPicking('home')}
+        <Row
+          first
+          label={t('Thuis', 'Home')}
+          hint={placeText(homePlace, prefs.home)}
+          empty={!prefs.home}
+          onPress={() => setEditing('home')}
         />
         {alternate ? (
-          <StationRow label={t('Station 2', 'Station 2')} station={prefs.second} onPress={() => setPicking('second')} />
+          <Row
+            label={secondLabel(prefs)}
+            hint={`${placeText(secondPlace, prefs.second)} · ${t('om de week met Thuis', 'alternate weeks with Home')}`}
+            onPress={() => setEditing('second')}
+          />
         ) : null}
-
+        <Row
+          label={t('In Leuven', 'In Leuven')}
+          hint={
+            bus.leave
+              ? t(`${bus.leave.name} · met de bus`, `${bus.leave.name} · by bus`)
+              : t('Je stapt naar het station', 'You walk to the station')
+          }
+          onPress={() => setEditing('leuven')}
+        />
         {alternate && prefs.home && prefs.second ? (
           <View style={styles.row}>
             <View style={styles.text}>
               <Text style={styles.label}>
                 {t(`Weekend van ${shortDay(addDays(weekend, 4))}`, `Weekend of ${shortDay(addDays(weekend, 4))}`)}
               </Text>
-              <Text style={styles.hint}>
-                {t(
-                  `Daarna wisselt het elke week vanzelf. Het weekend erna: ${nextWeekend?.name ?? ''}.`,
-                  `After that it switches every week. The weekend after: ${nextWeekend?.name ?? ''}.`,
-                )}
-              </Text>
-              <View style={[styles.chips, styles.chipsBelow]}>
-                {(['home', 'second'] as const).map((which) => {
-                  const station = which === 'home' ? prefs.home : prefs.second;
-                  const active = thisWeekend?.id === station?.id;
-                  return (
-                    <Pressable
-                      key={which}
-                      accessibilityRole="radio"
-                      accessibilityState={{ selected: active }}
-                      onPress={() => updateTrainPrefs({ anchor: anchorFor(weekend, which) })}
-                      style={({ pressed }) => [styles.chip, active && styles.chipActive, pressed && styles.pressed]}
-                    >
-                      <Text style={[styles.chipLabel, active && styles.chipLabelActive]}>{station?.name}</Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
+              <Text style={styles.hint}>{t('Daarna wisselt het elke week vanzelf.', 'After that it switches every week.')}</Text>
+            </View>
+            <View style={styles.chips}>
+              {(['home', 'second'] as const).map((which) => {
+                const station = which === 'home' ? prefs.home : prefs.second;
+                const active = thisWeekend?.id === station?.id;
+                return (
+                  <Pressable
+                    key={which}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected: active }}
+                    onPress={() => updateTrainPrefs({ anchor: anchorFor(weekend, which) })}
+                    style={({ pressed }) => [styles.chip, active && styles.chipActive, pressed && styles.pressed]}
+                  >
+                    <Text style={[styles.chipLabel, active && styles.chipLabelActive]} numberOfLines={1}>
+                      {which === 'home' ? t('Thuis', 'Home') : secondLabel(prefs)}
+                    </Text>
+                  </Pressable>
+                );
+              })}
             </View>
           </View>
         ) : null}
-
         {once ? (
           <View style={styles.row}>
             <View style={styles.text}>
               <Text style={styles.label}>{t(`Dit weekend: ${once.station.name}`, `This weekend: ${once.station.name}`)}</Text>
-              <Text style={styles.hint}>
-                {t('Gekozen op de kaart, enkel voor dit weekend.', 'Chosen on the card, only for this weekend.')}
-              </Text>
+              <Text style={styles.hint}>{t('Gekozen op de kaart, enkel voor dit weekend.', 'Chosen on the card, only for this weekend.')}</Text>
             </View>
             <Pressable
               accessibilityRole="button"
@@ -193,70 +163,132 @@ export default function NaarHuisScreen() {
               <Text style={styles.smallButtonText}>{t('Wissen', 'Clear')}</Text>
             </Pressable>
           </View>
-        ) : prefs.home ? (
-          <StationRow
-            label={t('Dit weekend een ander station', 'Another station this weekend')}
-            station={null}
-            empty={t('Enkel voor dit weekend, daarna weer je gewone', 'Just this weekend, then back to your usual one')}
-            onPress={() => setPicking('once')}
-          />
         ) : null}
+        {!alternate && prefs.home ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => setEditing('second')}
+            style={({ pressed }) => [styles.row, styles.addRow, pressed && styles.rowPressed]}
+          >
+            <Plus color={COLORS.strong} size={18} />
+            <Text style={styles.addText}>{t('Tweede thuis, om de week', 'Second home, alternate weeks')}</Text>
+          </Pressable>
+        ) : null}
+      </View>
+
+      <Text style={styles.sectionTitle}>{t('WANNEER OP HOME', 'WHEN ON HOME')}</Text>
+      <View style={styles.list}>
+        <DayRow
+          first
+          label={t('Naar huis', 'Going home')}
+          value={prefs.out}
+          days={OUT_DAYS}
+          onChange={(out) => updateTrainPrefs({ out })}
+        />
+        <DayRow label={t('Terug', 'Back')} value={prefs.back} days={BACK_DAYS} onChange={(back) => updateTrainPrefs({ back })} />
+        <Row
+          label={t('Fijn afstellen', 'Fine-tune')}
+          hint={t(
+            `Uren, ${bus.transfer} min overstap, ${bus.maxWalk} min stappen`,
+            `Hours, ${bus.transfer} min to change, ${bus.maxWalk} min walking`,
+          )}
+          onPress={() => setEditing('fine')}
+        />
       </View>
       <Text style={styles.note}>
         {t(
-          `De treinen vertrekken in ${LEUVEN.name}. Een andere rit, van en naar waar je wil, plan je onder Meer › Treinen.`,
-          `Trains leave from ${LEUVEN.name}. Plan any other journey under More › Trains.`,
+          'Geen dag aangeduid: dan komt die rit niet op Home. Buiten die dagen staat er één regel om een andere rit te plannen.',
+          'No day picked: that trip does not show on Home. On other days there is one line to plan another journey.',
         )}
       </Text>
 
-      <Text style={styles.sectionTitle}>{t('Met de bus', 'By bus')}</Text>
-      <View style={styles.list}>
+      <View style={[styles.list, styles.spaced]}>
         <View style={[styles.row, styles.first]}>
-          <View style={styles.text}>
-            <Text style={styles.label}>{t('Bus naar en van het station', 'Bus to and from the station')}</Text>
-            <Text style={styles.hint}>
-              {t(
-                'Bij elke trein de bus die erop aansluit, in Leuven en thuis. De kaart toont dan je rit deur tot deur.',
-                'With every train the bus that connects, in Leuven and at home. The card then shows your journey door to door.',
-              )}
-            </Text>
-          </View>
+          <Text style={[styles.label, styles.text]}>{t('Kaart op Home', 'Card on Home')}</Text>
           <Switch
-            value={bus.on}
-            onValueChange={(on) => updateBusPrefs({ on })}
+            value={prefs.show}
+            onValueChange={(show) => updateTrainPrefs({ show })}
             trackColor={{ true: COLORS.yellow, false: COLORS.line2 }}
             thumbColor={COLORS.plate}
+            accessibilityLabel={t('Kaart op Home', 'Card on Home')}
           />
         </View>
-        {bus.on ? (
-          <>
-            <BusPlaceRow
-              label={t('Naar huis vertrek je van', 'Going home, you leave from')}
-              place={bus.leave}
-              empty={t('Kies een adres, bv. je kot of campus', 'Pick an address, e.g. your room or campus')}
-              onPress={() => setBusPicking({ kind: 'leave' })}
-            />
-            <BusPlaceRow
-              label={t('Terug ga je naar', 'Coming back, you go to')}
-              place={bus.arrive}
-              empty={t('Kies een adres, bv. je kot', 'Pick an address, e.g. your room')}
-              onPress={() => setBusPicking({ kind: 'arrive' })}
-            />
-            {homeStations.map((station) => (
-              <BusPlaceRow
-                key={station.id}
-                label={homeLabel(station)}
-                place={bus.home[station.id] ?? null}
-                empty={t('Geen bus', 'No bus')}
-                muted
-                onPress={() => setBusPicking({ kind: 'home', station })}
-              />
-            ))}
+      </View>
+      <Text style={styles.note}>
+        {t(
+          'De treinen komen van iRail, op de gegevens van de NMBS; de bussen van De Lijn, via vtk.be.',
+          'Trains come from iRail, based on NMBS/SNCB data; buses from De Lijn, through vtk.be.',
+        )}
+      </Text>
+
+      <HomePlaceSheet
+        visible={editing === 'home'}
+        title={t('Thuis', 'Home')}
+        place={homePlace}
+        station={prefs.home}
+        onAddress={(place, station) => setHome('home', station, place)}
+        onStation={(station) => setHome('home', station, undefined)}
+        onClearAddress={() => {
+          if (prefs.home) setHomePlace(prefs.home, null);
+          close();
+        }}
+        onClose={close}
+      />
+      <HomePlaceSheet
+        visible={editing === 'second'}
+        title={alternate ? secondLabel(prefs) : t('Tweede thuis', 'Second home')}
+        place={secondPlace}
+        station={alternate ? prefs.second : null}
+        name={prefs.secondName}
+        onName={(secondName) => updateTrainPrefs({ secondName })}
+        onAddress={(place, station) => setHome('second', station, place)}
+        onStation={(station) => setHome('second', station, undefined)}
+        onClearAddress={() => {
+          if (prefs.second) setHomePlace(prefs.second, null);
+          close();
+        }}
+        onRemove={
+          alternate
+            ? () => {
+                updateTrainPrefs({ mode: 'one', second: null, secondName: null });
+                close();
+              }
+            : undefined
+        }
+        onClose={close}
+      />
+      <BusPlaceSheet
+        visible={editing === 'leuven'}
+        title={t('Van waar vertrek je in Leuven?', 'Where do you leave from in Leuven?')}
+        current={bus.leave}
+        suggestions={[CAMPUS_ARENBERG]}
+        allowNone
+        noneLabel={t('Ik stap naar het station', 'I walk to the station')}
+        onPick={(place) => {
+          setLeuvenPlace(place);
+          close();
+        }}
+        onClose={close}
+      />
+      <Sheet visible={editing === 'fine'} title={t('Fijn afstellen', 'Fine-tune')} onClose={close}>
+        <View style={styles.sheetList}>
+          <WindowEditor
+            title={t('Naar huis', 'Going home')}
+            value={prefs.out}
+            onChange={(out) => updateTrainPrefs({ out })}
+          />
+          <WindowEditor
+            title={t('Terug naar Leuven', 'Back to Leuven')}
+            value={prefs.back}
+            onChange={(back) => updateTrainPrefs({ back })}
+          />
+          <View style={styles.list}>
             <MinuteStepper
+              first
               label={t('Overstappen', 'Changing')}
               hint={t(
-                'Minstens zoveel tijd tussen bus en trein. Een krappere bus zie je wel als je op een bus tikt.',
-                'At least this much time between bus and train. Tap a bus to also see tighter ones.',
+                'Minstens zoveel tijd tussen bus en trein. Een krappere bus zie je wel onder Hele reis.',
+                'At least this much time between bus and train. Tighter buses show under Full journey.',
               )}
               value={bus.transfer}
               min={TRANSFER_MIN}
@@ -265,152 +297,95 @@ export default function NaarHuisScreen() {
             />
             <MinuteStepper
               label={t('Stappen naar een halte', 'Walking to a stop')}
-              hint={t(
-                'Elke halte binnen zoveel minuten van je adres telt mee. Per bus zie je hoe ver je stapt, en daarmee wanneer je weg moet.',
-                'Every stop within this many minutes of your address counts. Each bus shows how far you walk, and so when you leave.',
-              )}
+              hint={t('Elke halte binnen zoveel minuten van je adres telt mee.', 'Every stop within this many minutes of your address counts.')}
               value={bus.maxWalk}
               min={WALK_MIN}
               max={WALK_MAX}
               onChange={(maxWalk) => updateBusPrefs({ maxWalk })}
             />
-          </>
-        ) : null}
-      </View>
-      <Text style={styles.note}>
-        {t(
-          'De bussen en hun vertragingen komen van De Lijn, via vtk.be.',
-          'Buses and their delays come from De Lijn, through vtk.be.',
-        )}
-      </Text>
-
-      <Text style={styles.sectionTitle}>{t('Wanneer', 'When')}</Text>
-      <WindowEditor
-        title={t('Naar huis', 'Going home')}
-        route={t(`${LEUVEN.name} naar je station`, `${LEUVEN.name} to your station`)}
-        value={prefs.out}
-        onChange={(out) => updateTrainPrefs({ out })}
-      />
-      <WindowEditor
-        title={t('Terug naar Leuven', 'Back to Leuven')}
-        route={t(`Je station naar ${LEUVEN.name}`, `Your station to ${LEUVEN.name}`)}
-        value={prefs.back}
-        onChange={(back) => updateTrainPrefs({ back })}
-      />
-      <Pressable
-        accessibilityRole="button"
-        onPress={() => updateTrainPrefs({ out: DEFAULT_PREFS.out, back: DEFAULT_PREFS.back })}
-        style={({ pressed }) => [styles.reset, pressed && styles.pressed]}
-      >
-        <Text style={styles.resetText}>{t('Standaard herstellen', 'Restore defaults')}</Text>
-      </Pressable>
-      <Text style={styles.note}>
-        {t(
-          'De dienstregeling en de vertragingen komen van iRail, op de gegevens van de NMBS.',
-          'Timetables and delays come from iRail, based on NMBS/SNCB data.',
-        )}
-      </Text>
-
-      <StationSheet
-        visible={picking !== null}
-        title={
-          picking === 'second'
-            ? t('Station 2', 'Station 2')
-            : picking === 'once'
-              ? t('Dit weekend een ander station', 'Another station this weekend')
-              : t('Je station', 'Your station')
-        }
-        suggestions={picking === 'once' ? [prefs.home, alternate ? prefs.second : null].filter((x): x is Station => x !== null) : []}
-        current={picking === 'second' ? prefs.second : picking === 'once' ? (once?.station ?? thisWeekend) : prefs.home}
-        onPick={pick}
-        onClose={() => setPicking(null)}
-      />
-      <BusPlaceSheet
-        visible={busPicking !== null}
-        title={
-          busPicking?.kind === 'leave'
-            ? t('Naar huis vertrek je van', 'Going home, you leave from')
-            : busPicking?.kind === 'arrive'
-              ? t('Terug ga je naar', 'Coming back, you go to')
-              : busPicking
-                ? homeLabel(busPicking.station)
-                : ''
-        }
-        current={
-          busPicking?.kind === 'leave'
-            ? bus.leave
-            : busPicking?.kind === 'arrive'
-              ? bus.arrive
-              : busPicking?.kind === 'home'
-                ? (bus.home[busPicking.station.id] ?? null)
-                : null
-        }
-        suggestions={busPicking?.kind === 'home' ? [] : [bus.leave, bus.arrive].filter((place): place is BusPlace => place !== null)}
-        allowNone={busPicking?.kind === 'home'}
-        onPick={pickBus}
-        onClose={() => setBusPicking(null)}
-      />
+          </View>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => {
+              updateTrainPrefs({ out: DEFAULT_PREFS.out, back: DEFAULT_PREFS.back });
+              updateBusPrefs({ transfer: 4, maxWalk: 10 });
+            }}
+            style={({ pressed }) => [styles.reset, pressed && styles.pressed]}
+          >
+            <Text style={styles.resetText}>{t('Standaard herstellen', 'Restore defaults')}</Text>
+          </Pressable>
+        </View>
+      </Sheet>
     </HeadScroll>
   );
 }
 
-function StationRow({
+function Row({
   label,
-  station,
-  empty,
+  hint,
+  empty = false,
+  first = false,
   onPress,
 }: {
   label: string;
-  station: Station | null;
-  /** Wat er staat zonder station. */
-  empty?: string;
+  hint: string;
+  /** Nog niets gekozen: dan is de regel een vraag. */
+  empty?: boolean;
+  first?: boolean;
   onPress: () => void;
 }) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${label}: ${station?.name ?? empty ?? t('nog niet gekozen', 'not chosen yet')}`}
+      accessibilityLabel={`${label}: ${hint}`}
       onPress={onPress}
-      style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+      style={({ pressed }) => [styles.row, first && styles.first, pressed && styles.rowPressed]}
     >
       <View style={styles.text}>
         <Text style={styles.label}>{label}</Text>
-        <Text style={[styles.hint, !station && !empty && styles.hintEmpty]}>
-          {station?.name ?? empty ?? t('Kies een station', 'Pick a station')}
-        </Text>
+        <Text style={[styles.hint, empty && styles.hintEmpty]}>{hint}</Text>
       </View>
       <ChevronRight color={COLORS.muted} size={18} />
     </Pressable>
   );
 }
 
-function BusPlaceRow({
+/** Een rij dagen om aan te tikken; ze blijven aaneensluitend (zie `toggleWindowDay`). */
+function DayRow({
   label,
-  place,
-  empty,
-  muted = false,
-  onPress,
+  value,
+  days,
+  first = false,
+  onChange,
 }: {
   label: string;
-  place: BusPlace | null;
-  empty: string;
-  /** Zonder adres is dat een keuze ("Geen bus") en geen vraag. */
-  muted?: boolean;
-  onPress: () => void;
+  value: TripWindow;
+  days: number[];
+  first?: boolean;
+  onChange: (next: TripWindow) => void;
 }) {
+  const chosen = windowDays(value);
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`${label}: ${place?.name ?? empty}`}
-      onPress={onPress}
-      style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
-    >
-      <View style={styles.text}>
-        <Text style={styles.label}>{label}</Text>
-        <Text style={[styles.hint, !place && !muted && styles.hintEmpty]}>{place?.name ?? empty}</Text>
+    <View style={[styles.row, first && styles.first]} accessibilityRole="radiogroup" accessibilityLabel={label}>
+      <Text style={[styles.label, styles.text]}>{label}</Text>
+      <View style={styles.chips}>
+        {days.map((day) => {
+          const active = chosen.includes(day);
+          return (
+            <Pressable
+              key={day}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: active }}
+              accessibilityLabel={`${label}: ${DAY_NAMES[day]}`}
+              onPress={() => onChange(toggleWindowDay(value, day, days))}
+              style={({ pressed }) => [styles.day, active && styles.chipActive, pressed && styles.pressed]}
+            >
+              <Text style={[styles.chipLabel, active && styles.chipLabelActive]}>{DAY_NAMES[day]}</Text>
+            </Pressable>
+          );
+        })}
       </View>
-      <ChevronRight color={COLORS.muted} size={18} />
-    </Pressable>
+    </View>
   );
 }
 
@@ -421,6 +396,7 @@ function MinuteStepper({
   value,
   min,
   max,
+  first = false,
   onChange,
 }: {
   label: string;
@@ -428,10 +404,11 @@ function MinuteStepper({
   value: number;
   min: number;
   max: number;
+  first?: boolean;
   onChange: (value: number) => void;
 }) {
   return (
-    <View style={styles.row}>
+    <View style={[styles.row, first && styles.first]}>
       <View style={styles.text}>
         <Text style={styles.label}>{label}</Text>
         <Text style={styles.hint}>{hint}</Text>
@@ -448,30 +425,21 @@ function MinuteStepper({
 }
 
 /** Een venster: aan of uit, en van wanneer tot wanneer, per dag en per uur. */
-function WindowEditor({
-  title,
-  route,
-  value,
-  onChange,
-}: {
-  title: string;
-  route: string;
-  value: TripWindow;
-  onChange: (next: TripWindow) => void;
-}) {
+function WindowEditor({ title, value, onChange }: { title: string; value: TripWindow; onChange: (next: TripWindow) => void }) {
   const set = (change: Partial<TripWindow>) => onChange({ ...value, ...change });
   return (
     <View style={styles.list}>
       <View style={[styles.row, styles.first]}>
         <View style={styles.text}>
           <Text style={styles.label}>{title}</Text>
-          <Text style={styles.hint}>{value.on ? `${route}, ${windowLabel(value)}` : route}</Text>
+          <Text style={styles.hint}>{value.on ? windowLabel(value) : t('Niet op Home', 'Not on Home')}</Text>
         </View>
         <Switch
           value={value.on}
           onValueChange={(on) => set({ on })}
           trackColor={{ true: COLORS.yellow, false: COLORS.line2 }}
           thumbColor={COLORS.plate}
+          accessibilityLabel={title}
         />
       </View>
       {value.on ? (
@@ -482,12 +450,7 @@ function WindowEditor({
             hour={value.fromHour}
             onChange={(fromDay, fromHour) => set({ fromDay, fromHour })}
           />
-          <Moment
-            label={t('Tot', 'Until')}
-            day={value.toDay}
-            hour={value.toHour}
-            onChange={(toDay, toHour) => set({ toDay, toHour })}
-          />
+          <Moment label={t('Tot', 'Until')} day={value.toDay} hour={value.toHour} onChange={(toDay, toHour) => set({ toDay, toHour })} />
         </>
       ) : null}
     </View>
@@ -548,12 +511,21 @@ function StepButton({ icon, label, onPress }: { icon: 'left' | 'right' | 'minus'
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: COLORS.paper },
-  content: { padding: SPACING.lg, gap: SPACING.md, paddingBottom: SPACING.xxl },
-  sectionTitle: { ...TYPE.sectionTitle, color: COLORS.ink, marginTop: SPACING.md },
+  content: { padding: SPACING.lg, gap: SPACING.sm, paddingBottom: SPACING.xxl },
+  sectionTitle: {
+    fontFamily: FONTS.semibold,
+    fontSize: 12,
+    letterSpacing: 0.8,
+    color: COLORS.muted,
+    marginTop: SPACING.md,
+    paddingHorizontal: SPACING.xs,
+  },
   note: { ...TYPE.small, color: COLORS.muted, paddingHorizontal: SPACING.xs },
   pressed: { opacity: 0.6 },
+  spaced: { marginTop: SPACING.lg },
 
   list: { backgroundColor: COLORS.surface, borderRadius: 20, overflow: 'hidden', ...CARD_SHADOW },
+  sheetList: { gap: SPACING.md },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -569,23 +541,20 @@ const styles = StyleSheet.create({
   label: { ...TYPE.body, fontFamily: TYPE.cardTitle.fontFamily, color: COLORS.ink },
   hint: { ...TYPE.small, color: COLORS.muted },
   hintEmpty: { color: COLORS.strong, fontFamily: FONTS.semibold },
+  addRow: { gap: SPACING.sm },
+  addText: { fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.strong },
 
-  segment: { flex: 1, flexDirection: 'row', padding: 3, borderRadius: RADIUS.pill, backgroundColor: COLORS.wash },
-  segmentItem: { flex: 1, height: 38, borderRadius: RADIUS.pill, alignItems: 'center', justifyContent: 'center' },
-  segmentActive: { backgroundColor: COLORS.selected },
-  segmentText: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.body },
-  segmentTextActive: { color: COLORS.onSelected },
-
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  chipsBelow: { marginTop: SPACING.sm },
+  chips: { flexDirection: 'row', gap: 6 },
   chip: {
-    paddingHorizontal: 14,
-    paddingVertical: 9,
+    maxWidth: 110,
+    paddingHorizontal: 12,
+    height: 36,
+    justifyContent: 'center',
     borderRadius: RADIUS.pill,
-    borderWidth: 1,
-    borderColor: COLORS.controlBorder,
+    backgroundColor: COLORS.wash,
   },
-  chipActive: { backgroundColor: COLORS.selected, borderColor: COLORS.selected },
+  day: { width: 48, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: RADIUS.pill, backgroundColor: COLORS.wash },
+  chipActive: { backgroundColor: COLORS.selected },
   chipLabel: { fontFamily: FONTS.medium, fontSize: 14, color: COLORS.body },
   chipLabelActive: { fontFamily: FONTS.semibold, color: COLORS.onSelected },
 

@@ -1,14 +1,4 @@
-import {
-  Bell,
-  BellRing,
-  Bus,
-  Check,
-  ChevronLeft,
-  ChevronRight,
-  Footprints,
-  House,
-  TrainFront,
-} from 'lucide-react-native';
+import { Bell, BellRing, Bus, Check, ChevronDown, ChevronLeft, ChevronRight, Ellipsis, Footprints, House, Search } from 'lucide-react-native';
 import { useEffect, useMemo, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -39,11 +29,11 @@ import { formatTime } from '../format';
 import { t } from '../i18n';
 import { useTabRouter } from '../navigation';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../theme/tokens';
-import type { Train, Trip } from '../trains';
+import { placeLabel, useTrainPrefs, type Train, type Trip } from '../trains';
 import { CARD_SHADOW } from './HomeSection';
 import { Sheet } from './planning/PlanningSheets';
 import { TrainDetail } from './TrainDetail';
-import { TrainHeader, TrainRow } from './TrainCard';
+import { TrainHeader, TrainRow, WeekendSheet } from './TrainCard';
 
 type Locale = 'nl' | 'en';
 
@@ -80,13 +70,18 @@ export function BusTripCard({
   locale: Locale;
 }) {
   const router = useTabRouter();
+  const trainPrefs = useTrainPrefs();
   const prefs = useBusPrefs();
   const choices = useBusChoices();
   const alarm = useBusAlarm();
   const first = useBusRides(legs.first, prefs.maxWalk, tick);
   const last = useBusRides(legs.last, prefs.maxWalk, tick);
+  /** De rij die openstaat; tot je er een aantikt, zijn ze alle vier even groot. */
   const [openKey, setOpenKey] = useState<string | null>(null);
-  const [board, setBoard] = useState<'bus' | 'train' | null>(null);
+  /** De reis als lijn, waar je een andere bus kiest. */
+  const [journeyKey, setJourneyKey] = useState<string | null>(null);
+  const [busBoard, setBusBoard] = useState(false);
+  const [weekend, setWeekend] = useState(false);
   const [detail, setDetail] = useState<Train | null>(null);
 
   const now = currentTime();
@@ -96,6 +91,7 @@ export function BusTripCard({
   const busLoading =
     (legs.first && first.rides === null && !first.failed && !first.unavailable) ||
     (legs.last && last.rides === null && !last.failed && !last.unavailable);
+  const hasBus = firstSpec !== null || lastSpec !== null;
   const plans = useMemo(
     () =>
       (trains ?? []).map((train) =>
@@ -116,50 +112,49 @@ export function BusTripCard({
 
   const firstReachable = plans.find((plan) => plan.reachable) ?? null;
   const alarmPlan = alarm ? (plans.find((plan) => plan.train.key === alarm.key) ?? null) : null;
-  const buttonPlan = alarmPlan ?? firstReachable;
-  const opened = plans.find((plan) => plan.train.key === openKey) ?? null;
+  const journey = plans.find((plan) => plan.train.key === journeyKey) ?? null;
 
   const title = trip.direction === 'out' ? t('Naar huis', 'Going home') : t('Terug naar Leuven', 'Back to Leuven');
-  const route = `${legs.first ? shortPlace(legs.first.place) : trip.from.name} → ${legs.last ? shortPlace(legs.last.place) : trip.to.name}`;
+  const label = placeLabel(trainPrefs, trip.home);
+  // "Thuis · Hasselt"; een station voor één weekend heet al zoals het station.
+  const pill = label === trip.home.name ? label : `${label} · ${trip.home.name}`;
   const busDown = (legs.first && !firstSpec && !busLoading) || (legs.last && !lastSpec && !busLoading);
 
   return (
     <View style={styles.card}>
       <View style={styles.head}>
-        <View style={styles.icon}>
-          <House color={COLORS.onYellow} size={20} />
-        </View>
-        <View style={styles.headText}>
-          <Text style={styles.title}>{title}</Text>
-          <Text style={styles.sub} numberOfLines={1}>
-            {trip.once ? `${route} · ${t('dit weekend', 'this weekend')}` : route}
+        <Text style={styles.title} numberOfLines={1}>
+          {title}
+        </Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={
+            trip.direction === 'out'
+              ? t(`Dit weekend naar ${pill}`, `This weekend to ${pill}`)
+              : t(`Dit weekend van ${pill}`, `This weekend from ${pill}`)
+          }
+          accessibilityHint={t('Kies een ander station voor dit weekend', 'Pick another station for this weekend')}
+          onPress={() => setWeekend(true)}
+          hitSlop={4}
+          style={({ pressed }) => [styles.place, pressed && styles.pressed]}
+        >
+          <Text style={styles.placeText} numberOfLines={1}>
+            {pill}
           </Text>
-        </View>
+          <ChevronDown color={COLORS.strong} size={16} />
+        </Pressable>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t('Instellingen van naar huis', 'Going home settings')}
           onPress={() => router.push('/naar-huis')}
           hitSlop={6}
-          style={({ pressed }) => [styles.change, pressed && styles.pressed]}
+          style={({ pressed }) => [styles.more, pressed && styles.pressed]}
         >
-          <Text style={styles.changeText}>{t('Wijzig', 'Change')}</Text>
+          <Ellipsis color={COLORS.body} size={20} />
         </Pressable>
       </View>
 
-      <View style={styles.legend} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-        <LegendItem swatch={styles.swatchBus} label={t('bus', 'bus')} />
-        <LegendItem swatch={styles.swatchTrain} label={t('trein', 'train')} />
-        <LegendItem swatch={styles.swatchWait} label={t('wachten', 'waiting')} />
-        <LegendItem swatch={styles.swatchWalk} label={t('stappen', 'walking')} />
-      </View>
-
-      <View style={[styles.grid, styles.gridHead]}>
-        <Text style={[styles.colHead, styles.colLeave]}>{t('WEG', 'LEAVE')}</Text>
-        <Text style={[styles.colHead, styles.colBar]}>{t('DEUR TOT DEUR', 'DOOR TO DOOR')}</Text>
-        <Text style={[styles.colHead, styles.colEnd, styles.right]}>
-          {trip.direction === 'out' ? t('THUIS', 'HOME') : t('AANKOMST', 'ARRIVE')}
-        </Text>
-      </View>
+      <TrainHeader />
 
       {trains === null ? (
         <Status
@@ -171,20 +166,37 @@ export function BusTripCard({
         />
       ) : trains.length === 0 ? (
         <Status text={t('Geen treinen meer gevonden.', 'No more trains found.')} />
-      ) : busLoading ? (
-        <Status text={t('Bussen ophalen', 'Loading buses')} />
       ) : (
-        plans.map((plan) => (
-          <PlanRow
-            key={plan.train.key}
-            plan={plan}
-            first={plan === firstReachable}
-            now={now}
-            locale={locale}
-            onOpen={() => setOpenKey(plan.train.key)}
-          />
-        ))
+        plans.map((plan) => {
+          const open = openKey === plan.train.key;
+          return (
+            <View key={plan.train.key}>
+              <TrainRow
+                train={plan.train}
+                first={plan === firstReachable}
+                direction={trip.direction}
+                locale={locale}
+                leaveAt={plan.first ? plan.leaveAt : null}
+                expanded={open}
+                onOpen={() => setOpenKey(open ? null : plan.train.key)}
+              />
+              {open ? (
+                <PlanDetail
+                  plan={plan}
+                  trip={trip}
+                  hasBus={hasBus}
+                  alarmActive={alarmPlan === plan}
+                  now={now}
+                  locale={locale}
+                  onJourney={() => (hasBus ? setJourneyKey(plan.train.key) : setDetail(plan.train))}
+                  onBuses={() => setBusBoard(true)}
+                />
+              ) : null}
+            </View>
+          );
+        })
       )}
+      {busLoading && trains && trains.length > 0 ? <Status text={t('Bussen ophalen', 'Loading buses')} /> : null}
       {busDown ? (
         <Status
           text={t(
@@ -195,84 +207,36 @@ export function BusTripCard({
       ) : null}
 
       <View style={styles.footer}>
-        {buttonPlan ? <AlarmButton plan={buttonPlan} active={alarmPlan === buttonPlan} now={now} locale={locale} /> : <View style={styles.flex} />}
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={t('Alle bussen', 'All buses')}
-          onPress={() => setBoard('bus')}
-          style={({ pressed }) => [styles.round, pressed && styles.pressed]}
+          accessibilityHint={t('Opent Treinen, om elke rit te plannen', 'Opens Trains, to plan any journey')}
+          onPress={() => router.push({ pathname: '/treinen', params: { kies: '1' } })}
+          style={({ pressed }) => [styles.elsewhere, pressed && styles.pressed]}
         >
-          <Bus color={COLORS.strong} size={20} />
-        </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t('Alle treinen', 'All trains')}
-          onPress={() => setBoard('train')}
-          style={({ pressed }) => [styles.round, pressed && styles.pressed]}
-        >
-          <TrainFront color={COLORS.strong} size={20} />
+          <Search color={COLORS.muted} size={18} />
+          <Text style={styles.elsewhereText}>{t('Ergens anders naartoe?', 'Going somewhere else?')}</Text>
         </Pressable>
       </View>
 
-      {opened ? (
+      {journey ? (
         <TripSheet
-          plan={opened}
+          plan={journey}
           trip={trip}
           locale={locale}
           now={now}
-          alarmActive={alarmPlan === opened}
+          alarmActive={alarmPlan === journey}
           onTrain={() => {
-            setOpenKey(null);
-            setDetail(opened.train);
+            setJourneyKey(null);
+            setDetail(journey.train);
           }}
-          onClose={() => setOpenKey(null)}
+          onClose={() => setJourneyKey(null)}
         />
       ) : null}
-      {board === 'bus' ? (
-        <BusBoard plans={plans} legs={{ first: firstSpec, last: lastSpec }} first={first.rides} last={last.rides} now={now} locale={locale} onClose={() => setBoard(null)} />
+      {busBoard ? (
+        <BusBoard plans={plans} legs={{ first: firstSpec, last: lastSpec }} first={first.rides} last={last.rides} now={now} locale={locale} onClose={() => setBusBoard(false)} />
       ) : null}
-      {board === 'train' ? (
-        <Sheet visible title={trip.direction === 'out' ? t('Treinen naar huis', 'Trains home') : t('Treinen naar Leuven', 'Trains to Leuven')} onClose={() => setBoard(null)}>
-          <Text style={styles.sheetLead}>{`${trip.from.name} → ${trip.to.name}`}</Text>
-          <View style={styles.boardCard}>
-            <TrainHeader />
-            {(trains ?? []).map((train) => (
-              <TrainRow
-                key={train.key}
-                train={train}
-                first={train === firstReachable?.train}
-                direction={trip.direction}
-                locale={locale}
-                onOpen={() => {
-                  setBoard(null);
-                  setDetail(train);
-                }}
-              />
-            ))}
-          </View>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => {
-              setBoard(null);
-              router.push('/treinen');
-            }}
-            style={({ pressed }) => [styles.sheetLink, pressed && styles.pressed]}
-          >
-            <Text style={styles.sheetLinkText}>{t('Andere rit plannen', 'Plan another journey')}</Text>
-            <ChevronRight color={COLORS.muted} size={16} />
-          </Pressable>
-        </Sheet>
-      ) : null}
+      <WeekendSheet visible={weekend} current={trip.home} direction={trip.direction} onClose={() => setWeekend(false)} />
       {detail ? <TrainDetail train={detail} locale={locale} onClose={() => setDetail(null)} /> : null}
-    </View>
-  );
-}
-
-function LegendItem({ swatch, label }: { swatch: object; label: string }) {
-  return (
-    <View style={styles.legendItem}>
-      <View style={swatch} />
-      <Text style={styles.legendText}>{label}</Text>
     </View>
   );
 }
@@ -293,55 +257,79 @@ function LineBadge({ line, small = false }: { line: string; small?: boolean }) {
   );
 }
 
-/* ---------- Eén rij: weg, de balk, aankomst ---------- */
+/* ---------- Een rij die openstaat: weg, de rit, het seintje ---------- */
 
-function PlanRow({ plan, first, now, locale, onOpen }: { plan: TripPlan; first: boolean; now: number; locale: Locale; onOpen: () => void }) {
+function PlanDetail({
+  plan,
+  trip,
+  hasBus,
+  alarmActive,
+  now,
+  locale,
+  onJourney,
+  onBuses,
+}: {
+  plan: TripPlan;
+  trip: Trip;
+  hasBus: boolean;
+  alarmActive: boolean;
+  now: number;
+  locale: Locale;
+  onJourney: () => void;
+  onBuses: () => void;
+}) {
   const { train } = plan;
-  const delay = Math.round(train.delay / 60);
+  const clock = (value: number) => clockOf(value, locale);
   const bus1 = plan.first?.chosen ?? null;
   const bus2 = plan.last?.chosen ?? null;
   const parts = [
-    bus1 ? t(`${clockOf(ms(bus1.departs), locale)} bus`, `${clockOf(ms(bus1.departs), locale)} bus`) : null,
-    t(`${clockOf(train.departs, locale)} trein`, `${clockOf(train.departs, locale)} train`),
-    bus2 ? t(`${clockOf(ms(bus2.departs), locale)} bus`, `${clockOf(ms(bus2.departs), locale)} bus`) : null,
-  ].filter(Boolean);
-  const missing =
-    plan.first && !bus1 ? t('geen bus die op tijd is', 'no bus in time') : plan.last && !bus2 ? t('geen bus erna', 'no bus after') : null;
-  const leaveIn = minutesBetween(now, plan.leaveAt);
-  const gone = !plan.reachable;
+    plan.first
+      ? bus1
+        ? t(`bus ${bus1.line} om ${clock(ms(bus1.departs))} aan ${bus1.from}`, `bus ${bus1.line} at ${clock(ms(bus1.departs))} from ${bus1.from}`)
+        : t('geen bus die op tijd is', 'no bus in time')
+      : null,
+    train.canceled
+      ? t('deze trein is afgeschaft', 'this train is cancelled')
+      : train.platform
+        ? t(`trein van ${clock(trainDeparts(train))} op spoor ${train.platform}`, `train at ${clock(trainDeparts(train))} from track ${train.platform}`)
+        : t(`trein van ${clock(trainDeparts(train))}`, `train at ${clock(trainDeparts(train))}`),
+    plan.last
+      ? bus2
+        ? t(`bus ${bus2.line} om ${clock(ms(bus2.departs))}`, `bus ${bus2.line} at ${clock(ms(bus2.departs))}`)
+        : t('geen bus erna', 'no bus after')
+      : null,
+    trip.direction === 'out'
+      ? t(`thuis om ${clock(plan.endAt)}`, `home at ${clock(plan.endAt)}`)
+      : plan.last && bus2
+        ? t(`aan ${shortPlace(plan.last.spec.place)} om ${clock(plan.endAt)}`, `at ${shortPlace(plan.last.spec.place)} at ${clock(plan.endAt)}`)
+        : t(`in Leuven om ${clock(plan.endAt)}`, `in Leuven at ${clock(plan.endAt)}`),
+  ].filter((part): part is string => part !== null);
+  const body = parts.join(', ');
+  const sentence = bus1
+    ? `${t(`Weg om ${clock(plan.leaveAt)}`, `Leave at ${clock(plan.leaveAt)}`)}: ${body}.`
+    : `${body.charAt(0).toUpperCase()}${body.slice(1)}.`;
 
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityHint={t('Toont de reis als lijn, en daar kies je een andere bus', 'Shows the journey as a line, where you can pick another bus')}
-      accessibilityLabel={[
-        t(`Weg om ${clockOf(plan.leaveAt, locale)}`, `Leave at ${clockOf(plan.leaveAt, locale)}`),
-        parts.join(', '),
-        delay > 0 ? t(`trein ${delay} minuten later`, `train ${delay} minutes late`) : null,
-        t(`aankomst om ${clockOf(plan.endAt, locale)}`, `arrive at ${clockOf(plan.endAt, locale)}`),
-        gone ? t('niet meer haalbaar', 'no longer possible') : null,
-      ]
-        .filter(Boolean)
-        .join(', ')}
-      onPress={onOpen}
-      style={({ pressed }) => [styles.grid, styles.row, first && styles.rowFirst, gone && styles.rowGone, pressed && styles.pressed]}
-    >
-      <View style={styles.colLeave}>
-        <Text style={[styles.leave, first && styles.leaveFirst, gone && styles.struck]}>{clockOf(plan.leaveAt, locale)}</Text>
-        {first ? (
-          <Text style={styles.leaveIn}>{leaveIn <= 0 ? t('nu', 'now') : t(`over ${leaveIn} min`, `in ${leaveIn} min`)}</Text>
+    <View style={styles.detail}>
+      <Text style={styles.detailText}>{plan.reachable ? sentence : t('Deze rit haal je niet meer.', 'You can no longer make this journey.')}</Text>
+      {plan.first || plan.last ? <TripBar plan={plan} /> : null}
+      <View style={styles.detailActions}>
+        {plan.reachable ? <AlarmButton plan={plan} active={alarmActive} now={now} locale={locale} /> : <View style={styles.flex} />}
+        <Pressable accessibilityRole="button" onPress={onJourney} style={({ pressed }) => [styles.whole, pressed && styles.pressed]}>
+          <Text style={styles.wholeText}>{t('Hele reis', 'Full journey')}</Text>
+        </Pressable>
+        {hasBus ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('Alle bussen', 'All buses')}
+            onPress={onBuses}
+            style={({ pressed }) => [styles.round, pressed && styles.pressed]}
+          >
+            <Bus color={COLORS.strong} size={20} />
+          </Pressable>
         ) : null}
       </View>
-      <View style={[styles.colBar, styles.barWrap]}>
-        <TripBar plan={plan} />
-        <Text style={styles.barText} numberOfLines={2}>
-          {gone && plan.first ? t('Die bus is al weg', 'That bus has left') : parts.join(' · ')}
-          {!gone && delay > 0 ? <Text style={styles.late}>{` +${delay}`}</Text> : null}
-          {!gone && missing ? <Text style={styles.late}>{` · ${missing}`}</Text> : null}
-        </Text>
-      </View>
-      <Text style={[styles.colEnd, styles.end, first && styles.endFirst]}>{clockOf(plan.endAt, locale)}</Text>
-    </Pressable>
+    </View>
   );
 }
 
@@ -952,46 +940,25 @@ const styles = StyleSheet.create({
   card: { backgroundColor: COLORS.surface, borderRadius: 20, overflow: 'hidden', ...CARD_SHADOW },
   pressed: { opacity: 0.6 },
   flex: { flex: 1 },
-  right: { textAlign: 'right' },
-  head: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, paddingHorizontal: 14, paddingTop: 14, paddingBottom: 8 },
-  icon: {
-    width: 40,
-    height: 40,
-    borderRadius: RADIUS.pill,
-    backgroundColor: COLORS.yellow,
+  head: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, paddingLeft: 14, paddingRight: 6, paddingTop: 12, paddingBottom: 6 },
+  title: { flexShrink: 1, fontFamily: FONTS.semibold, fontSize: 16, color: COLORS.ink },
+  place: {
+    flexShrink: 1,
+    marginLeft: 'auto',
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    gap: 2,
+    height: 34,
+    paddingLeft: 12,
+    paddingRight: 8,
+    borderRadius: RADIUS.pill,
+    backgroundColor: COLORS.wash,
   },
-  headText: { flex: 1, gap: 1 },
-  title: { fontFamily: FONTS.semibold, fontSize: 16, color: COLORS.ink },
-  sub: { fontFamily: FONTS.regular, fontSize: 13, color: COLORS.muted },
-  change: { paddingVertical: 12, paddingHorizontal: 4 },
-  changeText: { fontFamily: FONTS.semibold, fontSize: 13, color: COLORS.strong },
-
-  legend: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 14, paddingHorizontal: 14, paddingBottom: 10 },
-  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  legendText: { fontFamily: FONTS.regular, fontSize: 12, color: COLORS.muted },
-  swatchBus: { width: 14, height: 10, borderRadius: 3, backgroundColor: COLORS.yellow },
-  swatchTrain: { width: 14, height: 10, borderRadius: 3, backgroundColor: COLORS.strong },
-  swatchWait: { width: 14, height: 4, borderRadius: 2, backgroundColor: COLORS.line2 },
-  swatchWalk: { width: 14, height: 0, borderTopWidth: 2, borderStyle: 'dashed', borderColor: COLORS.muted },
-
-  grid: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14 },
-  gridHead: { paddingVertical: 6 },
-  colHead: { fontFamily: FONTS.bold, fontSize: 11, letterSpacing: 1, color: COLORS.muted },
-  colLeave: { width: 60 },
-  colBar: { flex: 1 },
-  colEnd: { width: 50 },
-  row: { paddingVertical: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: COLORS.line },
-  rowFirst: { backgroundColor: COLORS.lowBg },
+  placeText: { flexShrink: 1, fontFamily: FONTS.semibold, fontSize: 13, color: COLORS.strong },
+  more: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
   rowGone: { opacity: 0.45 },
-  leave: { fontFamily: FONTS.bold, fontSize: 18, letterSpacing: -0.4, color: COLORS.ink, fontVariant: ['tabular-nums'] },
-  leaveFirst: { fontSize: 19 },
-  leaveIn: { fontFamily: FONTS.bold, fontSize: 12, color: COLORS.okInk },
   struck: { textDecorationLine: 'line-through' },
-  end: { fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.ink, textAlign: 'right', fontVariant: ['tabular-nums'] },
-  endFirst: { fontFamily: FONTS.bold, fontSize: 16 },
-  barWrap: { gap: 6 },
+
   bar: { flexDirection: 'row', alignItems: 'center', gap: 2, height: 22 },
   walk: { height: 0, borderTopWidth: 2, borderStyle: 'dashed', borderColor: COLORS.muted, minWidth: 4 },
   wait: { height: 4, borderRadius: 2, backgroundColor: COLORS.line2, minWidth: 3 },
@@ -1016,20 +983,31 @@ const styles = StyleSheet.create({
     paddingHorizontal: 2,
   },
   trainPieceText: { fontFamily: FONTS.bold, fontSize: 11, color: COLORS.surface },
-  barText: { fontFamily: FONTS.regular, fontSize: 12, lineHeight: 16, color: COLORS.body },
   late: { fontFamily: FONTS.bold, fontSize: 12, color: COLORS.dangerInk },
   status: { paddingHorizontal: 14, paddingVertical: SPACING.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: COLORS.line },
   statusText: { ...TYPE.small, color: COLORS.muted },
 
   footer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.sm,
     paddingHorizontal: 14,
-    paddingVertical: 10,
+    paddingVertical: 12,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: COLORS.line,
   },
+  elsewhere: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.sm,
+    height: 44,
+    paddingHorizontal: 14,
+    borderRadius: 14,
+    backgroundColor: COLORS.paper,
+  },
+  elsewhereText: { fontFamily: FONTS.regular, fontSize: 15, color: COLORS.muted },
+  detail: { gap: SPACING.md, paddingHorizontal: 14, paddingTop: 4, paddingBottom: 14, backgroundColor: COLORS.paper2 },
+  detailText: { fontFamily: FONTS.regular, fontSize: 14, lineHeight: 20, color: COLORS.body },
+  detailActions: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
+  whole: { height: 44, paddingHorizontal: SPACING.lg, borderRadius: RADIUS.pill, backgroundColor: COLORS.wash, justifyContent: 'center' },
+  wholeText: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.strong },
   round: {
     width: 44,
     height: 44,

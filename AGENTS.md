@@ -415,12 +415,22 @@ tekent hun beelden vooraf in `src/blokken/widget.ts`), met de iOS-extensies in `
   "Voor jou" de volgende vier treinen van Leuven naar je station, enkel binnen je
   vensters (standaard vrijdag 6:00 tot 22:00, en terug van zaterdag 6:00 tot zondag
   22:00). Eén station of twee om de week (een terugrit op maandag hoort bij het weekend
-  ervoor), en een ander station voor één weekend. Alles op het toestel. "Wijzig" op de
-  kaart opent meteen alle instellingen (`naar-huis`, ook het station voor één weekend);
-  "Andere rit plannen" opent Treinen (`treinen.tsx`, ook onder Meer): elke rit, van en naar
-  waar je wil, vandaag of tot een week vooruit, op vertrek of aankomst, met latere
-  treinen erbij. Daar staan onderaan de instellingen van de kaart, zodat je ze terug
-  aanzet als je ze verborg. De treinen komen
+  ervoor), en een ander station voor één weekend. Alles op het toestel. **Vereenvoudigd op
+  9 december 2026** (https://claude.ai/artifact/Df6wG3rinCi5QzLx9iiGLm), omdat niemand de
+  vorige vorm gebruikte: de eerste keer stelt de kaart zelf twee vragen (waar thuis is, als
+  adres waaruit het dichtste station volgt, en van waar je in Leuven vertrekt), zonder
+  instellingenscherm. In het venster staan de vier treinen **even groot** als vertrekbord
+  (Tijd, Trein, Spoor); een tik klapt er een open met wanneer je weg moet, de rit, het
+  seintje en Hele reis. Geef de eerstvolgende geen grotere plek: dat vroeg de gebruiker
+  uitdrukkelijk. De pil in de kop ("Thuis · Hasselt") opent een blad voor dit weekend, de
+  drie puntjes de instellingen (`naar-huis`: je plekken, per richting één rij dagen, en
+  de uren, overstap en wandelafstand samen onder Fijn afstellen). Buiten je vensters is de
+  kaart één regel, "Waar wil je naartoe?", die Treinen opent met het toetsenbord in Naar
+  (`?kies=1`). Treinen (`treinen.tsx`, ook onder Meer): elke rit, van en naar waar je wil,
+  met je plekken en je laatste bestemmingen als pillen; de tijd staat op Nu, met Over een
+  uur en Morgen ernaast, en een andere dag, een ander uur of op aankomst zit achter Kies.
+  Onderaan staan de instellingen van de kaart, zodat je ze terug aanzet als je ze verborg.
+  De treinen komen
   rechtstreeks van iRail (api.irail.be, open data van de NMBS), niet via vtk.be. Een tik
   op een trein opent de reisdetails (`TrainDetail.tsx`): per trein het nummer en de
   richting, de tussenstops, de overstaptijd en de samenstelling (`/composition` van iRail,
@@ -431,22 +441,23 @@ tekent hun beelden vooraf in `src/blokken/widget.ts`), met de iOS-extensies in `
   met een gele schuine neus, de Duikbril geel rondom met één grote ruit, M6 en M7 als
   dubbeldekker met een verlaagd midden, de HLE18 met een blauwe band en de HLE13 met
   roosters. Eerste klas is een gele lijn. Een onbekende reeks wordt een gewoon rijtuig. In een lijst treinen staan vertrek en aankomst samen links ("11:34 → 13:24");
-  het uur in Treinen kies je met draaiwielen (`Wheel.tsx`, een `ScrollView` die vastklikt).
+  het uur onder Kies in Treinen met draaiwielen (`Wheel.tsx`, een `ScrollView` die vastklikt).
 - `src/bus.ts`, `src/components/BusTripCard.tsx`, `BusPlaceSheet.tsx` - de bus naar en van
   het station (december 2026, voorstel B en C uit https://claude.ai/artifact/RiqScNhdzRXnvRvCNFG3eg).
-  Kies je onder Naar huis › Met de bus een adres (waar je op vrijdag vertrekt, waar je terug
-  naartoe gaat, en thuis een adres of geen bus), dan wordt de treinkaart deur tot deur. Een
+  De bus is geen schakelaar meer: geef je een adres thuis of in Leuven (één plek in Leuven,
+  om te vertrekken en om naar terug te gaan; zonder adres stap je), dan wordt de treinkaart
+  deur tot deur. Een
   adres en geen halte (9 december 2026): rond een kot liggen er vaak zes, dus elke halte binnen
   je wandelafstand (standaard 10 min) telt mee, en per bus kiest de site de halte die het best
   uitkomt. Adressen zoekt vtk.be bij Geopunt (`lib/delijn/addresses.ts`). De kaart toont per
   trein wanneer je weg moet, de rit als balk (stappen, bus, wachten, trein, bus, stappen) en
-  wanneer je aankomt. Een tik toont de reis als lijn; daar tik je op een bus om een andere te
+  wanneer je aankomt. Hele reis toont de reis als lijn; daar tik je op een bus om een andere te
   kiezen, ook een krappere dan je overstaptijd (standaard 4 min, instelbaar). Die keuze blijft
   per trein bewaard. Aangeraden is in Leuven de bus waarmee je het laatst weg moet en toch met
   die marge aan het station bent, thuis die waarmee je het vroegst binnen bent. "Seintje"
   is een lokale melding vijf minuten voor je weg moet en schuift mee met je keuze en met de
-  realtime. Onderaan twee ronde knoppen: alle bussen (zoals een haltebord, met welke
-  trein elke bus haalt) en alle treinen. **De bussen komen van De Lijn via vtk.be**
+  realtime. Naast Hele reis een ronde knop met alle bussen (zoals een haltebord, met welke
+  trein elke bus haalt). **De bussen komen van De Lijn via vtk.be**
   (`/api/app/v1/bus/*`, `lib/delijn` op de site), want De Lijn vraagt een sleutel die niet in
   de app hoort. Zonder sleutel op de server toont de kaart enkel de treinen.
 - `src/library.ts`, `src/components/LibraryCard.tsx`, `src/screens/bib.tsx` -

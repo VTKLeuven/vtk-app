@@ -33,6 +33,8 @@ export type TrainPrefs = {
   home: Station | null;
   /** Het tweede station bij week om week. */
   second: Station | null;
+  /** Hoe je die tweede thuis noemt ("Papa", "Mama"); zonder naam "Tweede thuis". */
+  secondName: string | null;
   /** Week om week: de maandag van een week waarin je naar `home` gaat. */
   anchor: string | null;
   /** Leuven naar huis. */
@@ -48,6 +50,7 @@ export const DEFAULT_PREFS: TrainPrefs = {
   mode: 'one',
   home: null,
   second: null,
+  secondName: null,
   anchor: null,
   out: { on: true, fromDay: 4, fromHour: 6, toDay: 4, toHour: 22 },
   back: { on: true, fromDay: 5, fromHour: 6, toDay: 6, toHour: 22 },
@@ -381,8 +384,99 @@ export function lastJourney(): { from: Station; to: Station | null } | null {
   }
 }
 
+const RECENT_KEY = 'treinen-recent';
+const RECENT_MAX = 6;
+
+/** Waar je onlangs naartoe plande, het laatst eerst: de pillen onder Van en Naar in Treinen. */
+export function recentStations(): Station[] {
+  const raw = getPref(RECENT_KEY);
+  if (!raw) return [];
+  try {
+    return JSON.parse(raw) as Station[];
+  } catch {
+    return [];
+  }
+}
+
 export function rememberJourney(from: Station, to: Station | null): void {
   setPref(LAST_KEY, JSON.stringify({ from, to }));
+  if (!to) return;
+  const recent = [to, ...recentStations().filter((station) => station.id !== to.id)].slice(0, RECENT_MAX);
+  setPref(RECENT_KEY, JSON.stringify(recent));
+}
+
+/**
+ * Hoe een station van je heet: "Thuis", de naam van je tweede thuis, of anders
+ * gewoon de naam van het station (een ander station voor één weekend).
+ */
+export function placeLabel(prefs: TrainPrefs, station: Station): string {
+  if (prefs.home?.id === station.id) return IS_EN ? 'Home' : 'Thuis';
+  if (prefs.mode === 'alternate' && prefs.second?.id === station.id) return secondLabel(prefs);
+  return station.name;
+}
+
+export function secondLabel(prefs: TrainPrefs): string {
+  return prefs.secondName?.trim() || (IS_EN ? 'Second home' : 'Tweede thuis');
+}
+
+/** Het station het dichtst bij een plek, in vogelvlucht. */
+export function nearestStation(stations: Station[], lat: number, lon: number): Station | null {
+  const cos = Math.cos((lat * Math.PI) / 180);
+  let best: Station | null = null;
+  let bestDistance = Infinity;
+  for (const station of stations) {
+    if (station.lat === undefined || station.lon === undefined) continue;
+    const dy = station.lat - lat;
+    const dx = (station.lon - lon) * cos;
+    const distance = dx * dx + dy * dy;
+    if (distance < bestDistance) {
+      best = station;
+      bestDistance = distance;
+    }
+  }
+  return best;
+}
+
+/* ---------- Wanneer, als dagen ---------- */
+
+/** De dagen die je kiest voor de rit naar huis en voor terug, in hun volgorde. */
+export const OUT_DAYS = [3, 4, 5];
+export const BACK_DAYS = [5, 6, 0];
+
+/** De dagen die een venster raakt, van de eerste tot de laatste; leeg als het uit staat. */
+export function windowDays(w: TripWindow): number[] {
+  if (!w.on) return [];
+  const days = [w.fromDay];
+  for (let day = w.fromDay; day !== w.toDay && days.length < 7; ) {
+    day = (day + 1) % 7;
+    days.push(day);
+  }
+  return days;
+}
+
+/**
+ * Een dag aan- of uittikken in een rij dagen (`OUT_DAYS`, `BACK_DAYS`). De dagen
+ * blijven aaneensluitend: een dag ernaast komt erbij, een dag verder begint
+ * opnieuw, een dag aan de rand valt weg. Geen dag meer is het venster uit. De
+ * uren blijven wat ze waren (die stel je onder Fijn afstellen).
+ */
+export function toggleWindowDay(w: TripWindow, day: number, options: number[]): TripWindow {
+  const chosen = windowDays(w);
+  const fits = chosen.length > 0 && chosen.every((d) => options.includes(d));
+  const range = (days: number[]): TripWindow => ({ ...w, on: true, fromDay: days[0], toDay: days[days.length - 1] });
+  if (!fits) return range([day]);
+  const index = options.indexOf(day);
+  const first = options.indexOf(chosen[0]);
+  const last = options.indexOf(chosen[chosen.length - 1]);
+  if (chosen.includes(day)) {
+    if (chosen.length === 1) return { ...w, on: false };
+    if (index === first) return range(options.slice(first + 1, last + 1));
+    if (index === last) return range(options.slice(first, last));
+    return range([day]);
+  }
+  if (index === first - 1) return range(options.slice(index, last + 1));
+  if (index === last + 1) return range(options.slice(first, index + 1));
+  return range([day]);
 }
 
 /** Een moment om te plannen: een dag (`YYYY-MM-DD`) en minuten sinds middernacht, in Brussel. */

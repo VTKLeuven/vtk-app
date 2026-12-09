@@ -1,28 +1,49 @@
 import { useFocusEffect } from 'expo-router';
-import { Check, ChevronRight, TrainFront } from 'lucide-react-native';
+import { Check, ChevronRight, MapPin, TrainFront } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { formatTime } from '../format';
 import { useTabRouter } from '../navigation';
+import { addDays } from '../planning/grid';
 import { useApp } from '../state/app';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../theme/tokens';
 import {
+  chooseOnce,
   currentTrip,
+  currentWeekend,
+  DAY_NAMES_LONG,
   fetchStations,
   fetchTrains,
+  LEUVEN,
+  placeLabel,
+  recentStations,
   searchKey,
+  stationForWeek,
   updateTrainPrefs,
   useTrainPrefs,
   type Station,
   type Train,
+  type TrainPrefs,
   type Trip,
 } from '../trains';
-import { busLegs, useBusPrefs, useStationWithCoords } from '../bus';
+import {
+  busLegs,
+  CAMPUS_ARENBERG,
+  homePlaceFor,
+  moveHomePlace,
+  setHomePlace,
+  setLeuvenPlace,
+  updateBusPrefs,
+  useBusPrefs,
+  useStationWithCoords,
+  type BusPlace,
+} from '../bus';
+import { BusPlaceSheet } from './BusPlaceSheet';
 import { BusTripCard } from './BusTripCard';
+import { HomePlaceSheet } from './HomePlaceSheet';
 import { CARD_SHADOW } from './HomeSection';
 import { Sheet } from './planning/PlanningSheets';
-import { TrainDetail } from './TrainDetail';
 import { SearchField } from './SearchField';
 import { t } from '../i18n';
 
@@ -75,23 +96,26 @@ function useTrains(trip: Trip | null, tick: number) {
 }
 
 /**
- * Onder "Voor jou" op Home: naar huis op vrijdag, en terug in het weekend.
- * Voorstel A uit https://claude.ai/artifact/XfeHPrGnrnwffTkWG4wf5V, een
- * vertrekbord met de volgende vier treinen: vertrek (met vertraging), soort
- * trein en reistijd, wanneer je thuis bent, en het spoor.
+ * Onder "Voor jou" op Home: naar huis op vrijdag, en terug in het weekend
+ * (december 2026, vereenvoudigd volgens
+ * https://claude.ai/artifact/Df6wG3rinCi5QzLx9iiGLm).
  *
- * Enkel binnen de vensters die je onder Naar huis instelt (standaard vrijdag
- * van 6:00 tot 22:00 naar huis, en zaterdag 6:00 tot zondag 22:00 terug), en
- * enkel wanneer je hem wil. Zonder station vraagt de kaart er een.
+ * - **Binnen je vensters** (standaard vrijdag naar huis, zaterdag en zondag
+ *   terug) de volgende vier treinen, even groot, als vertrekbord (tijd, trein,
+ *   spoor). Een tik klapt er een open: wanneer je weg moet, de rit, het seintje.
+ *   Met een adres komt de bus er vanzelf bij (`BusTripCard`).
+ * - **Zonder station** twee vragen op de kaart zelf: waar thuis is (een adres,
+ *   het station volgt) en van waar je in Leuven vertrekt.
+ * - **Daarbuiten** één regel, "Waar wil je naartoe?", naar Treinen. Zo staat een
+ *   andere rit altijd twee tikken ver, ook op een dinsdag.
  */
 export function TrainCard() {
   const router = useTabRouter();
   const { locale } = useApp();
   const prefs = useTrainPrefs();
   const tick = useMinuteTick();
-  const [picking, setPicking] = useState(false);
-  /** De rit waarvan de details openstaan. */
-  const [opened, setOpened] = useState<Train | null>(null);
+  // Na de eerste vraag blijft de kaart op de tweede staan tot "Klaar".
+  const [asking, setAsking] = useState(false);
   // Opnieuw bij elke render, en de tik rendert elke minuut: zo verschijnt de
   // kaart om 6:00 en gaat ze om 22:00 weg.
   const trip = currentTrip(prefs);
@@ -101,87 +125,93 @@ export function TrainCard() {
   const busPrefs = useBusPrefs();
   const homeStation = useStationWithCoords(full?.home ?? null);
 
-  if (!prefs.show || !trip) return null;
+  if (!prefs.show) return null;
+  if (asking || (trip && !prefs.home)) return <SetupCard onAsked={() => setAsking(true)} onDone={() => setAsking(false)} />;
+  if (!full) return <TrainSearchRow prefs={prefs} onPress={() => router.push({ pathname: '/treinen', params: { kies: '1' } })} />;
 
-  const title = trip.direction === 'out' ? t('Naar huis', 'Going home') : t('Terug naar Leuven', 'Back to Leuven');
-
-  // Enkel zonder station: dan is dit je station. Een ander station voor een weekend kies je onder Wijzig.
-  const sheet = (
-    <StationSheet
-      visible={picking}
-      title={t('Je station', 'Your station')}
-      onPick={(station) => {
-        setPicking(false);
-        updateTrainPrefs({ home: station });
-      }}
-      onClose={() => setPicking(false)}
-      footer={
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => {
-            setPicking(false);
-            router.push('/naar-huis');
-          }}
-          style={({ pressed }) => [styles.sheetLink, pressed && styles.pressed]}
-        >
-          <Text style={styles.sheetLinkText}>
-            {t('Je stations, week om week, en wanneer dit verschijnt', 'Your stations, alternating weeks, and when this shows')}
-          </Text>
-          <ChevronRight color={COLORS.muted} size={16} />
-        </Pressable>
-      }
-    />
-  );
-
-  if (!full) {
-    return (
-      <View style={styles.card}>
-        <View style={styles.head}>
-          <View style={styles.icon}>
-            <TrainFront color={COLORS.onYellow} size={20} />
-          </View>
-          <View style={styles.headText}>
-            <Text style={styles.title}>{t('Naar huis met de trein?', 'Going home by train?')}</Text>
-            <Text style={styles.sub}>
-              {t(
-                'Kies je station, dan staan hier op vrijdag de volgende treinen, en in het weekend die terug.',
-                'Pick your station and the next trains show up here on Friday, and the ones back at the weekend.',
-              )}
-            </Text>
-          </View>
-        </View>
-        <View style={styles.askRow}>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => setPicking(true)}
-            style={({ pressed }) => [styles.askButton, pressed && styles.pressed]}
-          >
-            <Text style={styles.askButtonText}>{t('Kies je station', 'Pick your station')}</Text>
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityHint={t('Je zet hem terug aan onder Meer, Treinen', 'Turn it back on under More, Trains')}
-            onPress={() => updateTrainPrefs({ show: false })}
-            hitSlop={8}
-            style={({ pressed }) => [styles.askLater, pressed && styles.pressed]}
-          >
-            <Text style={styles.askLaterText}>{t('Niet tonen', 'Hide')}</Text>
-          </Pressable>
-        </View>
-        {sheet}
-      </View>
-    );
-  }
-
-  // Met een adres voor de bus wordt dit de kaart deur tot deur.
   const legs = busLegs(full, busPrefs, homeStation ?? full.home);
-  if (legs.first || legs.last) {
-    return <BusTripCard trip={full} legs={legs} trains={trains.trains} trainsFailed={trains.failed} tick={tick} locale={locale} />;
-  }
+  return <BusTripCard trip={full} legs={legs} trains={trains.trains} trainsFailed={trains.failed} tick={tick} locale={locale} />;
+}
 
-  const list = trains.trains;
-  const firstOk = list?.find((train) => !train.canceled) ?? null;
-  const route = `${full.from.name} → ${full.to.name}`;
+/** Buiten je vensters: één regel naar Treinen. */
+function TrainSearchRow({ prefs, onPress }: { prefs: TrainPrefs; onPress: () => void }) {
+  const day = (index: number) => {
+    const name = DAY_NAMES_LONG[index];
+    return name.charAt(0).toUpperCase() + name.slice(1);
+  };
+  const hint = !prefs.home
+    ? t('Plan een rit met de trein', 'Plan a train journey')
+    : prefs.out.on
+      ? t(`${day(prefs.out.fromDay)} staat hier weer je rit naar huis`, `${day(prefs.out.fromDay)} your trip home shows here again`)
+      : prefs.back.on
+        ? t(`${day(prefs.back.fromDay)} staat hier je rit terug`, `${day(prefs.back.fromDay)} your trip back shows here`)
+        : t('Plan een rit met de trein', 'Plan a train journey');
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${t('Waar wil je naartoe met de trein?', 'Where do you want to go by train?')} ${hint}`}
+      onPress={onPress}
+      style={({ pressed }) => [styles.card, styles.searchRow, pressed && styles.pressed]}
+    >
+      <View style={styles.icon}>
+        <TrainFront color={COLORS.onYellow} size={20} />
+      </View>
+      <View style={styles.headText}>
+        <Text style={styles.title}>{t('Waar wil je naartoe?', 'Where to?')}</Text>
+        <Text style={styles.sub} numberOfLines={1}>
+          {hint}
+        </Text>
+      </View>
+      <ChevronRight color={COLORS.muted} size={18} />
+    </Pressable>
+  );
+}
+
+/**
+ * De eerste keer: twee vragen. Waar thuis is (een adres; het dichtste station
+ * volgt, en daarmee de bus thuis) en van waar je in Leuven vertrekt (een adres,
+ * de campus, of stappen). Geen apart instellingenscherm.
+ */
+function SetupCard({ onAsked, onDone }: { onAsked: () => void; onDone: () => void }) {
+  const prefs = useTrainPrefs();
+  const bus = useBusPrefs();
+  const [picking, setPicking] = useState<'home' | 'leuven' | null>(null);
+  const home = prefs.home;
+  const homePlace = homePlaceFor(bus, home);
+  const leuven = bus.leave;
+  /** Of je de tweede vraag al beantwoordde: een adres, of uitdrukkelijk stappen. */
+  const [walk, setWalk] = useState(false);
+
+  const setHome = (station: Station, place: BusPlace | null) => {
+    moveHomePlace(home, station);
+    updateTrainPrefs({ home: station });
+    if (place) setHomePlace(station, place);
+    if (place) updateBusPrefs({ on: true });
+    setPicking(null);
+    onAsked();
+  };
+
+  const chips: { key: string; label: string; active: boolean; onPress: () => void }[] = [
+    {
+      key: 'campus',
+      label: t('Campus Arenberg', 'Campus Arenberg'),
+      active: leuven?.name === CAMPUS_ARENBERG.name,
+      onPress: () => {
+        setWalk(false);
+        setLeuvenPlace(CAMPUS_ARENBERG);
+      },
+    },
+    {
+      key: 'walk',
+      label: t('Ik stap naar het station', 'I walk to the station'),
+      active: walk && !leuven,
+      onPress: () => {
+        setWalk(true);
+        setLeuvenPlace(null);
+      },
+    },
+  ];
+  const ownLeuven = leuven && leuven.name !== CAMPUS_ARENBERG.name ? leuven : null;
 
   return (
     <View style={styles.card}>
@@ -190,59 +220,273 @@ export function TrainCard() {
           <TrainFront color={COLORS.onYellow} size={20} />
         </View>
         <View style={styles.headText}>
-          <Text style={styles.title}>{title}</Text>
-          <Text style={styles.sub} numberOfLines={1}>
-            {full.once ? `${route} · ${t('dit weekend', 'this weekend')}` : route}
+          <Text style={styles.title}>{t('Naar huis met de trein?', 'Going home by train?')}</Text>
+          <Text style={styles.sub}>
+            {t('Twee vragen. De app zoekt zelf je station en de bus.', 'Two questions. The app finds your station and the bus.')}
           </Text>
         </View>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t('Instellingen van naar huis', 'Going home settings')}
-          onPress={() => router.push('/naar-huis')}
-          hitSlop={6}
-          style={({ pressed }) => [styles.change, pressed && styles.pressed]}
-        >
-          <Text style={styles.changeText}>{t('Wijzig', 'Change')}</Text>
-        </Pressable>
       </View>
 
-      <TrainHeader />
+      <View style={styles.step}>
+        <StepMark done={home !== null} number={1} />
+        <View style={styles.stepBody}>
+          {home ? (
+            <>
+              <Text style={styles.stepAsked}>{t('Waar is thuis?', 'Where is home?')}</Text>
+              <Text style={styles.stepValue}>{homePlace?.name ?? home.name}</Text>
+              <Text style={styles.stepHint}>{t(`Station ${home.name}`, `${home.name} station`)}</Text>
+            </>
+          ) : (
+            <>
+              <Text style={styles.stepQuestion}>{t('Waar is thuis?', 'Where is home?')}</Text>
+              <FieldButton
+                label={t('Je adres, of enkel je gemeente', 'Your address, or just your town')}
+                onPress={() => setPicking('home')}
+              />
+            </>
+          )}
+        </View>
+        {home ? (
+          <Pressable accessibilityRole="button" onPress={() => setPicking('home')} hitSlop={6} style={({ pressed }) => [styles.stepEdit, pressed && styles.pressed]}>
+            <Text style={styles.changeText}>{t('Wijzig', 'Change')}</Text>
+          </Pressable>
+        ) : null}
+      </View>
 
-      {list === null ? (
-        <View style={styles.status}>
-          <Text style={styles.statusText}>
-            {trains.failed
-              ? t('De treinen konden niet geladen worden. Over een minuut opnieuw.', 'Could not load the trains. Trying again in a minute.')
-              : t('Treinen ophalen', 'Loading trains')}
-          </Text>
+      {home ? (
+        <View style={styles.step}>
+          <StepMark done={leuven !== null || walk} number={2} />
+          <View style={styles.stepBody}>
+            <Text style={styles.stepQuestion}>{t('Van waar vertrek je in Leuven?', 'Where do you leave from in Leuven?')}</Text>
+            <FieldButton
+              label={ownLeuven ? ownLeuven.name : t('Je kot, bv. Naamsestraat 80', 'Your room, e.g. Naamsestraat 80')}
+              filled={ownLeuven !== null}
+              onPress={() => setPicking('leuven')}
+            />
+            <View style={styles.chipsInline}>
+              {chips.map((chip) => (
+                <Pressable
+                  key={chip.key}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: chip.active }}
+                  onPress={chip.onPress}
+                  style={({ pressed }) => [styles.chip, chip.active && styles.chipActive, pressed && styles.pressed]}
+                >
+                  {chip.active ? <Check color={COLORS.onSelected} size={14} /> : null}
+                  <Text style={[styles.chipLabel, chip.active && styles.chipLabelActive]}>{chip.label}</Text>
+                </Pressable>
+              ))}
+            </View>
+          </View>
         </View>
-      ) : list.length === 0 ? (
-        <View style={styles.status}>
-          <Text style={styles.statusText}>{t('Geen treinen meer gevonden.', 'No more trains found.')}</Text>
-        </View>
-      ) : (
-        list.map((train) => (
-          <TrainRow
-            key={train.key}
-            train={train}
-            first={train === firstOk}
-            direction={full.direction}
-            locale={locale}
-            onOpen={() => setOpened(train)}
-          />
-        ))
-      )}
-      <Pressable
-        accessibilityRole="button"
-        onPress={() => router.push('/treinen')}
-        style={({ pressed }) => [styles.more, pressed && styles.pressed]}
-      >
-        <Text style={styles.moreText}>{t('Andere rit plannen', 'Plan another journey')}</Text>
-        <ChevronRight color={COLORS.muted} size={16} />
-      </Pressable>
-      {sheet}
-      {opened ? <TrainDetail train={opened} locale={locale} onClose={() => setOpened(null)} /> : null}
+      ) : null}
+
+      <View style={styles.askRow}>
+        {home ? (
+          <Pressable accessibilityRole="button" onPress={onDone} style={({ pressed }) => [styles.askButton, pressed && styles.pressed]}>
+            <Text style={styles.askButtonText}>{t('Klaar', 'Done')}</Text>
+          </Pressable>
+        ) : null}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityHint={t('Je zet hem terug aan onder Meer, Treinen', 'Turn it back on under More, Trains')}
+          onPress={() => {
+            onDone();
+            updateTrainPrefs({ show: false });
+          }}
+          hitSlop={8}
+          style={({ pressed }) => [styles.askLater, pressed && styles.pressed]}
+        >
+          <Text style={styles.askLaterText}>{t('Niet tonen', 'Hide')}</Text>
+        </Pressable>
+      </View>
+      <Text style={styles.setupNote}>
+        {t(
+          'Op vrijdag staan hier dan je treinen naar huis, in het weekend die terug. Anders kiezen kan later.',
+          'On Friday your trains home show up here, at the weekend the ones back. You can change this later.',
+        )}
+      </Text>
+
+      <HomePlaceSheet
+        visible={picking === 'home'}
+        title={t('Waar is thuis?', 'Where is home?')}
+        place={homePlace}
+        station={home}
+        onAddress={(place, station) => setHome(station, place)}
+        onStation={(station) => setHome(station, null)}
+        onClose={() => setPicking(null)}
+      />
+      <BusPlaceSheet
+        visible={picking === 'leuven'}
+        title={t('Van waar vertrek je in Leuven?', 'Where do you leave from in Leuven?')}
+        current={leuven}
+        allowNone
+        noneLabel={t('Ik stap naar het station', 'I walk to the station')}
+        onPick={(place) => {
+          setWalk(place === null);
+          setLeuvenPlace(place);
+          setPicking(null);
+        }}
+        onClose={() => setPicking(null)}
+      />
     </View>
+  );
+}
+
+function StepMark({ done, number }: { done: boolean; number: number }) {
+  return (
+    <View style={[styles.stepMark, done ? styles.stepMarkDone : styles.stepMarkOpen]}>
+      {done ? <Check color={COLORS.surface} size={14} /> : <Text style={styles.stepNumber}>{number}</Text>}
+    </View>
+  );
+}
+
+/** Ziet eruit als een invoerveld en opent een blad om te zoeken. */
+function FieldButton({ label, filled = false, onPress }: { label: string; filled?: boolean; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.field, pressed && styles.pressed]}>
+      <MapPin color={COLORS.muted} size={18} />
+      <Text style={[styles.fieldText, filled && styles.fieldTextFilled]} numberOfLines={1}>
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
+/**
+ * Dit weekend ergens anders naartoe (of vandaan): vanaf de pil op de kaart
+ * (scherm 3 uit https://claude.ai/artifact/Df6wG3rinCi5QzLx9iiGLm). Bovenaan je
+ * plekken als keuzelijst, daaronder elk station. Wat niet je gewone regeling is,
+ * geldt tot het weekend voorbij is; daarna is het weer zoals gewoonlijk.
+ */
+export function WeekendSheet({
+  visible,
+  current,
+  direction,
+  onClose,
+}: {
+  visible: boolean;
+  current: Station;
+  direction: 'out' | 'back';
+  onClose: () => void;
+}) {
+  const prefs = useTrainPrefs();
+  const weekend = currentWeekend(prefs);
+  const usual = stationForWeek(prefs, weekend);
+  const next = stationForWeek(prefs, addDays(weekend, 7));
+  const [query, setQuery] = useState('');
+  const { results, failed } = useStationResults(query, visible);
+  const places = [prefs.home, prefs.mode === 'alternate' ? prefs.second : null].filter((s): s is Station => s !== null);
+  const recent = recentStations()
+    .filter((station) => station.id !== LEUVEN.id && !places.some((place) => place.id === station.id))
+    .slice(0, 4);
+
+  const pick = (station: Station) => {
+    setQuery('');
+    chooseOnce(usual && station.id === usual.id ? null : station);
+    onClose();
+  };
+  const hintOf = (station: Station) => {
+    if (usual?.id === station.id) {
+      return places.length > 1
+        ? t(`${station.name} · om de week, nu aan de beurt`, `${station.name} · alternate weeks, this one`)
+        : t(`${station.name} · zoals elke week`, `${station.name} · as every week`);
+    }
+    return next?.id === station.id
+      ? t(`${station.name} · om de week, volgend weekend weer`, `${station.name} · alternate weeks, next weekend again`)
+      : station.name;
+  };
+  const elsewhere = !places.some((place) => place.id === current.id);
+
+  return (
+    <Sheet
+      visible={visible}
+      title={direction === 'out' ? t('Dit weekend naar', 'This weekend to') : t('Dit weekend van', 'This weekend from')}
+      onClose={onClose}
+    >
+      <View style={styles.results} accessibilityRole="radiogroup">
+        {places.map((station, i) => {
+          const active = current.id === station.id;
+          return (
+            <Pressable
+              key={station.id}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: active }}
+              onPress={() => pick(station)}
+              style={({ pressed }) => [styles.result, i > 0 && styles.resultLine, pressed && styles.resultPressed]}
+            >
+              <View style={styles.headText}>
+                <Text style={styles.resultText}>{placeLabel(prefs, station)}</Text>
+                <Text style={styles.sub}>{hintOf(station)}</Text>
+              </View>
+              <View style={[styles.radio, active && styles.radioOn]}>{active ? <Check color={COLORS.onSelected} size={14} /> : null}</View>
+            </Pressable>
+          );
+        })}
+        {elsewhere ? (
+          <View style={[styles.result, styles.resultLine]} accessibilityRole="radio" accessibilityState={{ selected: true }}>
+            <View style={styles.headText}>
+              <Text style={styles.resultText}>{current.name}</Text>
+              <Text style={styles.sub}>{t('Enkel dit weekend', 'Just this weekend')}</Text>
+            </View>
+            <View style={[styles.radio, styles.radioOn]}>
+              <Check color={COLORS.onSelected} size={14} />
+            </View>
+          </View>
+        ) : null}
+      </View>
+      <Text style={styles.sheetSection}>{t('ERGENS ANDERS, ENKEL DIT WEEKEND', 'SOMEWHERE ELSE, JUST THIS WEEKEND')}</Text>
+      <SearchField
+        value={query}
+        onChange={setQuery}
+        placeholder={t('Zoek een station', 'Search a station')}
+        label={t('Zoek een station', 'Search a station')}
+        style={styles.search}
+      />
+      {failed ? (
+        <Text style={styles.statusText}>
+          {t('De stations konden niet geladen worden. Probeer later opnieuw.', 'Could not load the stations. Try again later.')}
+        </Text>
+      ) : null}
+      {results.length > 0 ? (
+        <View style={styles.results}>
+          {results.slice(0, 12).map((station, i) => (
+            <Pressable
+              key={station.id}
+              accessibilityRole="button"
+              onPress={() => pick(station)}
+              style={({ pressed }) => [styles.result, i > 0 && styles.resultLine, pressed && styles.resultPressed]}
+            >
+              <Text style={styles.resultText}>{station.name}</Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : query.trim().length === 0 && recent.length > 0 ? (
+        <View style={styles.chips}>
+          {recent.map((station) => (
+            <Pressable
+              key={station.id}
+              accessibilityRole="button"
+              onPress={() => pick(station)}
+              style={({ pressed }) => [styles.chip, pressed && styles.pressed]}
+            >
+              <Text style={styles.chipLabel}>{station.name}</Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
+      <Text style={styles.statusText}>
+        {places.length > 1
+          ? t(
+              'Kies je ergens anders, dan geldt dat tot het weekend voorbij is. Daarna wisselt het weer vanzelf om de week.',
+              'Somewhere else only counts until the weekend is over. After that it alternates by itself again.',
+            )
+          : t(
+              'Kies je ergens anders, dan geldt dat tot het weekend voorbij is. Daarna is het weer zoals gewoonlijk.',
+              'Somewhere else only counts until the weekend is over. After that it is back to usual.',
+            )}
+      </Text>
+    </Sheet>
   );
 }
 
@@ -264,6 +508,8 @@ export function TrainRow({
   direction,
   locale,
   onOpen,
+  leaveAt = null,
+  expanded,
 }: {
   train: Train;
   first: boolean;
@@ -271,6 +517,10 @@ export function TrainRow({
   direction: 'out' | 'back' | 'plain';
   locale: 'nl' | 'en';
   onOpen: () => void;
+  /** Met de bus: wanneer je weg moet. Staat dan in de plaats van de richting. */
+  leaveAt?: number | null;
+  /** Op de kaart van Home klapt een rij open; `undefined` is een rij die de details opent. */
+  expanded?: boolean;
 }) {
   const at = (ms: number) => formatTime(new Date(ms).toISOString(), locale);
   const delayMin = Math.round(train.delay / 60);
@@ -292,15 +542,26 @@ export function TrainRow({
         : t(`aankomst om ${arrival}`, `arrives at ${arrival}`);
   // Vertrek en aankomst staan samen links; hier de richting van de eerste trein.
   const heading = train.legs[0]?.direction;
-  const towards = heading ? t(`richting ${heading}`, `towards ${heading}`) : null;
+  const towards =
+    leaveAt !== null
+      ? t(`weg om ${at(leaveAt)}`, `leave at ${at(leaveAt)}`)
+      : heading
+        ? t(`richting ${heading}`, `towards ${heading}`)
+        : null;
 
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityHint={t('Toont de reisdetails: overstappen, tussenstops en de trein', 'Shows the journey details: changes, stops and the train')}
+      accessibilityHint={
+        expanded === undefined
+          ? t('Toont de reisdetails: overstappen, tussenstops en de trein', 'Shows the journey details: changes, stops and the train')
+          : t('Toont wanneer je weg moet en de rit', 'Shows when to leave and the journey')
+      }
+      accessibilityState={expanded === undefined ? undefined : { expanded }}
       onPress={onOpen}
       accessibilityLabel={[
         at(train.departs),
+        leaveAt !== null ? towards : null,
         delayMin > 0 ? t(`${delayMin} minuten vertraging`, `${delayMin} minutes late`) : null,
         what,
         train.canceled ? t('afgeschaft', 'cancelled') : where,
@@ -309,7 +570,7 @@ export function TrainRow({
       ]
         .filter(Boolean)
         .join(', ')}
-      style={({ pressed }) => [styles.grid, styles.row, train.canceled && styles.rowCanceled, pressed && styles.pressed]}
+      style={({ pressed }) => [styles.grid, styles.row, expanded && styles.rowOpen, train.canceled && styles.rowCanceled, pressed && styles.pressed]}
     >
       <View style={styles.colTime}>
         <Text style={[styles.time, train.canceled && styles.struck]} numberOfLines={1}>
@@ -350,28 +611,8 @@ export function TrainRow({
   );
 }
 
-/**
- * Een station kiezen: je eigen stations bovenaan, daaronder zoeken in alle
- * Belgische stations van iRail.
- */
-export function StationSheet({
-  visible,
-  title,
-  suggestions = [],
-  current,
-  onPick,
-  onClose,
-  footer,
-}: {
-  visible: boolean;
-  title: string;
-  suggestions?: Station[];
-  current?: Station | null;
-  onPick: (station: Station) => void;
-  onClose: () => void;
-  footer?: React.ReactNode;
-}) {
-  const [query, setQuery] = useState('');
+/** Stations bij een zoekterm: wat ermee begint eerst. De lijst komt één keer van iRail. */
+export function useStationResults(query: string, visible: boolean): { results: Station[]; failed: boolean } {
   const [stations, setStations] = useState<Station[] | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -399,63 +640,7 @@ export function StationSheet({
     }
     return [...starts, ...contains].slice(0, 30);
   }, [stations, query]);
-
-  const pick = (station: Station) => {
-    setQuery('');
-    onPick(station);
-  };
-
-  return (
-    <Sheet visible={visible} title={title} onClose={onClose}>
-      {suggestions.length > 0 ? (
-        <View style={styles.chips}>
-          {suggestions.map((station) => {
-            const active = current?.id === station.id;
-            return (
-              <Pressable
-                key={station.id}
-                accessibilityRole="radio"
-                accessibilityState={{ selected: active }}
-                onPress={() => pick(station)}
-                style={({ pressed }) => [styles.chip, active && styles.chipActive, pressed && styles.pressed]}
-              >
-                {active ? <Check color={COLORS.onSelected} size={14} /> : null}
-                <Text style={[styles.chipLabel, active && styles.chipLabelActive]}>{station.name}</Text>
-              </Pressable>
-            );
-          })}
-        </View>
-      ) : null}
-      <SearchField
-        value={query}
-        onChange={setQuery}
-        placeholder={t('Zoek een station', 'Search a station')}
-        label={t('Zoek een station', 'Search a station')}
-        style={styles.search}
-      />
-      {failed && !stations ? (
-        <Text style={styles.statusText}>
-          {t('De stations konden niet geladen worden. Probeer later opnieuw.', 'Could not load the stations. Try again later.')}
-        </Text>
-      ) : null}
-      {results.length > 0 ? (
-        <View style={styles.results}>
-          {results.map((station, i) => (
-            <Pressable
-              key={station.id}
-              accessibilityRole="button"
-              onPress={() => pick(station)}
-              style={({ pressed }) => [styles.result, i > 0 && styles.resultLine, pressed && styles.resultPressed]}
-            >
-              <Text style={styles.resultText}>{station.name}</Text>
-              {current?.id === station.id ? <Check color={COLORS.strong} size={16} /> : null}
-            </Pressable>
-          ))}
-        </View>
-      ) : null}
-      {footer}
-    </Sheet>
-  );
+  return { results, failed: failed && !stations };
 }
 
 const styles = StyleSheet.create({
@@ -473,7 +658,6 @@ const styles = StyleSheet.create({
   headText: { flex: 1, gap: 1 },
   title: { fontFamily: FONTS.semibold, fontSize: 16, color: COLORS.ink },
   sub: { fontFamily: FONTS.regular, fontSize: 13, color: COLORS.muted },
-  change: { paddingVertical: 12, paddingHorizontal: 4 },
   changeText: { fontFamily: FONTS.semibold, fontSize: 13, color: COLORS.strong },
 
   grid: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, paddingHorizontal: 14 },
@@ -483,6 +667,7 @@ const styles = StyleSheet.create({
   colTrain: { flex: 1 },
   row: { paddingVertical: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: COLORS.line },
   rowCanceled: { opacity: 0.7 },
+  rowOpen: { backgroundColor: COLORS.paper2 },
   time: { fontFamily: FONTS.bold, fontSize: 17, letterSpacing: -0.4, color: COLORS.ink, fontVariant: ['tabular-nums'] },
   arrow: { fontFamily: FONTS.regular, color: COLORS.muted },
   arrive: { fontFamily: FONTS.semibold, color: COLORS.body },
@@ -506,10 +691,43 @@ const styles = StyleSheet.create({
   platformText: { fontFamily: FONTS.bold, fontSize: 16, color: COLORS.strong },
   platformTextFirst: { color: COLORS.onSelectedAccent },
   platformTextChanged: { color: COLORS.dangerInk },
-  status: { paddingHorizontal: 14, paddingVertical: SPACING.lg, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: COLORS.line },
   statusText: { ...TYPE.small, color: COLORS.muted },
 
-  askRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, paddingHorizontal: 14, paddingBottom: 14 },
+  searchRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, paddingHorizontal: 14, paddingVertical: 14 },
+  step: { flexDirection: 'row', alignItems: 'flex-start', gap: SPACING.md, paddingHorizontal: 14, paddingVertical: 10 },
+  stepMark: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center', marginTop: 1 },
+  stepMarkDone: { backgroundColor: COLORS.okInk },
+  stepMarkOpen: { backgroundColor: COLORS.selected },
+  stepNumber: { fontFamily: FONTS.bold, fontSize: 13, color: COLORS.onSelectedAccent },
+  stepBody: { flex: 1, gap: SPACING.sm, minWidth: 0 },
+  stepAsked: { fontFamily: FONTS.semibold, fontSize: 13, color: COLORS.muted, marginBottom: -6 },
+  stepQuestion: { fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.ink },
+  stepValue: { fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.ink },
+  stepHint: { fontFamily: FONTS.regular, fontSize: 13, color: COLORS.body, marginTop: -6 },
+  stepEdit: { paddingVertical: 4 },
+  field: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.sm,
+    height: 44,
+    paddingHorizontal: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: COLORS.controlBorder,
+  },
+  fieldText: { flex: 1, fontFamily: FONTS.regular, fontSize: 15, color: COLORS.muted },
+  fieldTextFilled: { fontFamily: FONTS.semibold, color: COLORS.ink },
+  chipsInline: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  setupNote: {
+    ...TYPE.small,
+    color: COLORS.muted,
+    marginHorizontal: 14,
+    paddingTop: SPACING.md,
+    paddingBottom: 14,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: COLORS.line,
+  },
+  askRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, paddingHorizontal: 14, paddingTop: SPACING.sm, paddingBottom: 14 },
   askButton: {
     height: 44,
     paddingHorizontal: 18,
@@ -547,22 +765,15 @@ const styles = StyleSheet.create({
   resultLine: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: COLORS.line },
   resultPressed: { backgroundColor: COLORS.paper2 },
   resultText: { fontFamily: FONTS.medium, fontSize: 15, color: COLORS.ink },
-  more: {
-    flexDirection: 'row',
+  radio: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    borderColor: COLORS.controlBorder,
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: COLORS.line,
+    justifyContent: 'center',
   },
-  moreText: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.strong },
-  sheetLink: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: SPACING.sm,
-    paddingVertical: SPACING.md,
-  },
-  sheetLinkText: { flex: 1, fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.strong },
+  radioOn: { backgroundColor: COLORS.selected, borderColor: COLORS.selected },
+  sheetSection: { fontFamily: FONTS.semibold, fontSize: 12, letterSpacing: 0.8, color: COLORS.muted, marginBottom: SPACING.sm },
 });

@@ -20,6 +20,8 @@ export function BusPlaceSheet({
   current,
   suggestions = [],
   allowNone = false,
+  noneLabel,
+  footer,
   onPick,
   onClose,
 }: {
@@ -28,35 +30,20 @@ export function BusPlaceSheet({
   current: BusPlace | null;
   suggestions?: BusPlace[];
   allowNone?: boolean;
+  /** Wat "geen adres" hier betekent; standaard "Geen bus". */
+  noneLabel?: string;
+  /** Onder de resultaten, bijvoorbeeld "Kies liever een station". */
+  footer?: React.ReactNode;
   onPick: (place: BusPlace | null) => void;
   onClose: () => void;
 }) {
   const [query, setQuery] = useState('');
-  const [results, setResults] = useState<{ q: string; places: BusPlace[]; failed: boolean } | null>(null);
-
-  useEffect(() => {
-    const q = query.trim();
-    if (!visible || q.length < 3) return;
-    let live = true;
-    // Even wachten tot je stopt met typen: elke letter een aanvraag is te veel.
-    const timer = setTimeout(() => {
-      fetchBusAddresses(q).then(
-        (body) => live && setResults({ q, places: body.addresses, failed: false }),
-        () => live && setResults({ q, places: [], failed: true }),
-      );
-    }, 350);
-    return () => {
-      live = false;
-      clearTimeout(timer);
-    };
-  }, [query, visible]);
+  const shown = useAddressResults(query, visible);
 
   const pick = (place: BusPlace | null) => {
     setQuery('');
-    setResults(null);
     onPick(place);
   };
-  const shown = query.trim().length >= 3 && results?.q === query.trim() ? results : null;
   const seen = new Set<string>();
   const chips = [current, ...suggestions].filter((place): place is BusPlace => {
     if (!place || seen.has(place.name)) return false;
@@ -91,7 +78,7 @@ export function BusPlaceSheet({
               style={({ pressed }) => [styles.chip, current === null && styles.chipActive, pressed && styles.pressed]}
             >
               {current === null ? <Check color={COLORS.onSelected} size={14} /> : null}
-              <Text style={[styles.chipLabel, current === null && styles.chipLabelActive]}>{t('Geen bus', 'No bus')}</Text>
+              <Text style={[styles.chipLabel, current === null && styles.chipLabelActive]}>{noneLabel ?? t('Geen bus', 'No bus')}</Text>
             </Pressable>
           ) : null}
         </View>
@@ -101,6 +88,7 @@ export function BusPlaceSheet({
         onChange={setQuery}
         placeholder={t('Straat en huisnummer', 'Street and number')}
         label={t('Zoek een adres', 'Search an address')}
+        autoFocus={chips.length === 0}
         style={styles.search}
       />
       {shown?.failed ? (
@@ -126,6 +114,7 @@ export function BusPlaceSheet({
           ))}
         </View>
       ) : null}
+      {footer}
       <Text style={styles.note}>
         {t(
           'Elke halte binnen je wandelafstand telt mee. Je adres blijft op je toestel; vtk.be krijgt enkel de plek om de haltes te zoeken.',
@@ -134,6 +123,31 @@ export function BusPlaceSheet({
       </Text>
     </Sheet>
   );
+}
+
+/**
+ * Adressen bij een zoekterm, via vtk.be bij Geopunt. Vanaf drie letters, en pas
+ * wanneer je even stopt met typen. `null` zolang er voor deze term niets is.
+ */
+export function useAddressResults(query: string, visible: boolean): { q: string; places: BusPlace[]; failed: boolean } | null {
+  const [results, setResults] = useState<{ q: string; places: BusPlace[]; failed: boolean } | null>(null);
+  useEffect(() => {
+    const q = query.trim();
+    if (!visible || q.length < 3) return;
+    let live = true;
+    // Even wachten tot je stopt met typen: elke letter een aanvraag is te veel.
+    const timer = setTimeout(() => {
+      fetchBusAddresses(q).then(
+        (body) => live && setResults({ q, places: body.addresses, failed: false }),
+        () => live && setResults({ q, places: [], failed: true }),
+      );
+    }, 350);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [query, visible]);
+  return query.trim().length >= 3 && results?.q === query.trim() ? results : null;
 }
 
 const styles = StyleSheet.create({
