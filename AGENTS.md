@@ -232,7 +232,7 @@ dat laat laden is daar verplicht; in een oudere build toont Treinen de wielen te
    tegels met het logo van de plek, `ServiceList`; de naam staat er enkel in het
    Engels onder, want een international weet niet dat cudi de course shop is),
    je lessen, "Voor jou", Alma, "Ook binnenkort" (de evenementen vanaf morgen als
-   schuiflijst), "Spelen" (het weetje, de quiz van de dag en de spelletjes) en
+   schuiflijst), "Spelen" (het weetje, de quiz van de dag, Almadle en de spelletjes) en
    "Snel naar". **Broodjes en shiften staan nooit tussen je
    lessen.** **Kalender volgt Home** (november 2026): een geel vlak
    (`YellowHead`) met de bel en de tabbladen als pillen. **Op Kalender, Studies
@@ -429,10 +429,18 @@ dat laat laden is daar verplicht; in een oudere build toont Treinen de wielen te
   adres waaruit het dichtste station volgt, en van waar je in Leuven vertrekt), zonder
   instellingenscherm. In het venster staan de vier treinen **even groot** als vertrekbord
   (Tijd, Trein, Spoor). Met de bus is de tijd deur tot deur ("17:14 → 19:02") en staat het
-  uur van de trein eronder, en een trein waarvoor je de bus al mist, valt weg. Een tik klapt
-  er een open: de rit als schema, één regel per stap (stappen, bus, trein, overstap, thuis),
-  geen zin, met wanneer de bus aan het station is en de overstap tussen twee treinen; dan
-  het seintje en "Ik neem deze". **Ik neem deze** (ook in de reisdetails in Treinen) zet de
+  uur van de trein eronder, en een trein waarvoor je de bus al mist, valt weg. Naast het uur
+  staat een lijntje zoals bij je lessen (`TRAIN_KIND` in de tokens): lichtblauw een L,
+  donkerblauw een IC of P, geel een S. In de kop staan een treintje naast de titel, een rond
+  vergrootglas naar Treinen links van de pil (dat was "Ergens anders naartoe?" onderaan), de
+  pil en de drie puntjes. Lukt het ophalen niet, dan staat er een knop Opnieuw, en tot dan
+  de treinen die het laatst op het toestel bewaard werden (`cachedTrains`). **Een tik opent
+  de hele reis in één scherm** (`JourneySheet.tsx`, 9 december 2026): tot dan waren "Je reis"
+  en "Reisdetails" twee bladen, en de gebruiker vond dat raar. Nu staat alles daar in de
+  rustige vorm van de reisdetails (`TrainDetail.tsx` levert de treinstukken): stappen, de bus
+  in de kleur van zijn lijn met een speldje dat de kaart-app opent met de weg naar die halte,
+  elke trein met tussenstops en samenstelling, de overstappen, en thuis. Bovenaan de
+  **Melding** (heette tot 9 december "Seintje") en "Ik neem deze". **Ik neem deze** (ook in Treinen) zet de
   rit vast bovenaan Voor jou (`pinTrip` in `src/bus.ts`, `PinnedCard`): wat je nu moet
   doen ("Over 6 min vertrekken", "Trein over 4 min, spoor 9"), het schema met waar je zit,
   ook buiten je venster en na het vertrek, tot een kwartier na aankomst of tot "Andere
@@ -454,9 +462,10 @@ dat laat laden is daar verplicht; in een oudere build toont Treinen de wielen te
   staan (`src/pickers.tsx`). Geen snelkeuzes als "over een uur" of "morgen": die vond de
   gebruiker nutteloos.
   Onderaan staan de instellingen van de kaart, zodat je ze terug aanzet als je ze verborg.
-  De treinen komen
-  rechtstreeks van iRail (api.irail.be, open data van de NMBS), niet via vtk.be. Een tik
-  op een trein opent de reisdetails (`TrainDetail.tsx`): per trein het nummer en de
+  De treinen komen van iRail (api.irail.be, open data van de NMBS), sinds 9 december 2026
+  eerst via vtk.be (`/api/app/v1/treinen`, `lib/irail.ts` op de site: dertig seconden in de
+  cache, en het laatste goede antwoord als iRail hapert) en anders rechtstreeks. Een tik
+  op een trein opent de reis (`JourneySheet.tsx`): per trein het nummer en de
   richting, de tussenstops, de overstaptijd en de samenstelling (`/composition` van iRail,
   pas opgehaald bij het openklappen). De samenstelling is een pixeltekening zoals de stad
   (`src/pixel/trains.ts`): elk rijtuig naar foto's van zijn reeks getekend, met de naam
@@ -481,11 +490,16 @@ dat laat laden is daar verplicht; in een oudere build toont Treinen de wielen te
   wanneer je aankomt. Hele reis toont de reis als lijn; daar tik je op een bus om een andere te
   kiezen, ook een krappere dan je overstaptijd (standaard 4 min, instelbaar). Die keuze blijft
   per trein bewaard. Aangeraden is in Leuven de bus waarmee je het laatst weg moet en toch met
-  die marge aan het station bent, thuis die waarmee je het vroegst binnen bent. "Seintje"
+  die marge aan het station bent, thuis die waarmee je het vroegst binnen bent. "Melding"
   is een lokale melding vijf minuten voor je weg moet en schuift mee met je keuze en met de
-  realtime. Onderaan de kaart staat Bussen: per bus wanneer je vertrekt en aan het station
-  bent, waar je opstapt, en welke trein je haalt met je overstaptijd; een tik neemt die bus
-  voor die trein. **De bussen komen van De Lijn via vtk.be**
+  realtime. **Zonder bus** (9 december 2026) kan per kant (in Leuven en thuis): altijd, met
+  de schakelaars onder De bus in `naar-huis` (`BusPrefs.skip`; het adres blijft), of één
+  keer, met Zonder bus in de reis (een keuze per trein, zoals een andere bus). Je stapt dan
+  (in vogelvlucht, zoals de site rekent, met je overstaptijd als marge), of is het verder
+  dan `WALK_WITHOUT_BUS` minuten, dan begint of eindigt de reis aan het station: dan word je
+  opgehaald of fiets je. Elke rit draagt de kleuren van zijn lijn (`color`, van De Lijn,
+  zoals op de bus: lijn 2 geel met zwart) en waar zijn haltes liggen (`fromAt`, `toAt`).
+  **De bussen komen van De Lijn via vtk.be**
   (`/api/app/v1/bus/*`, `lib/delijn` op de site), want De Lijn vraagt een sleutel die niet in
   de app hoort. Zonder sleutel op de server toont de kaart enkel de treinen.
 - `src/library.ts`, `src/components/LibraryCard.tsx`, `src/screens/bib.tsx` -
@@ -609,6 +623,13 @@ dat laat laden is daar verplicht; in een oudere build toont Treinen de wielen te
   dus nooit `Math.random`**, enkel de `rng` uit dat zaadje. De tekeningen zijn
   pixelart als SVG (`src/pixel/`, kleuren in `PIXEL` in `tokens.ts`), in de stijl
   van de pixelstad, op een eigen pastel tegel zodat ze ook in het donker lezen.
+  **Almadle** (`almadle.tsx`, `src/spel/almadle.ts`, 9 december 2026) staat onder de quiz
+  als tweede spel van de dag: raad het Alma-gerecht in zes beurten, hetzelfde gerecht als
+  op almadle.be (repo `Almadle` naast deze, van Witse Panneels). Het gerecht en de lijst komen
+  van `almadle.be/api/app/daily?date=` (met de datum in Brussel), de korrelige foto per beurt
+  van `/api/image`, en een uitslag gaat naar hun telling (`/api/track`). Geen login; je beurten
+  van vandaag staan op het toestel. De regels zijn die van de site: verandert er daar iets,
+  trek `compareDish` mee.
   **Robotdokter** (`robotica`, december 2026) is anders dan de rest: een robot doet
   iets fout, je kiest een van vier ingrepen (PID, anti-windup, Kalmanfilter, IMU,
   visuele odometrie, encoder, stroommeting, poolplaatsing, bewegingsprofiel,
