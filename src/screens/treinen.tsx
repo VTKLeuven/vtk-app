@@ -1,5 +1,5 @@
 import { useLocalSearchParams } from 'expo-router';
-import { ArrowUpDown, Check, ChevronRight, House, Pin } from 'lucide-react-native';
+import { ArrowUpDown, CalendarDays, Check, ChevronRight, House, Pin } from 'lucide-react-native';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
@@ -13,6 +13,7 @@ import { Wheel } from '../components/Wheel';
 import { formatTime } from '../format';
 import { t } from '../i18n';
 import { useTabRouter } from '../navigation';
+import { DatePicker, dateToMoment, hasNativePicker, momentToDate, TimePicker } from '../pickers';
 import { addDays, shortDay } from '../planning/grid';
 import { nowInLeuven } from '../planning/now';
 import { useApp } from '../state/app';
@@ -47,11 +48,13 @@ type Preset = 'now' | 'custom';
  * Treinen (december 2026, scherm 4 uit
  * https://claude.ai/artifact/Df6wG3rinCi5QzLx9iiGLm): elke rit, van en naar waar
  * je wil. Zo kort mogelijk: Naar is meteen een invoerveld (vanaf Home met het
- * toetsenbord open), je plekken en je laatste bestemmingen staan als pillen (pas
- * vanaf twee: één pil is geen keuze), en de tijd staat op Nu. Een ander uur, een
- * andere dag of op aankomst zit achter Vertrek om. Een tik op een trein opent
- * dezelfde reisdetails als op de kaart van Home. De laatste rit blijft op het
- * toestel staan.
+ * toetsenbord open), en je plekken en je laatste bestemmingen staan als pillen
+ * zolang je Van of Naar tikt (niet terwijl je typt; pas vanaf twee: één pil is
+ * geen keuze). De tijd staat op Nu; tik je op de cijfers, dan opent de kiezer
+ * van het toestel (een dialoog op Android, wielen in een blad op iOS), en een
+ * agendaknop kiest de datum. In een oudere build zonder die module blijven de
+ * wielen en de dagkiesers staan. Een tik op een trein opent dezelfde reisdetails
+ * als op de kaart van Home. De laatste rit blijft op het toestel staan.
  *
  * De kaart onder "Voor jou" toont enkel de rit naar huis binnen je vensters; hier
  * heb je die grenzen niet. Haar instellingen staan onderaan.
@@ -81,6 +84,8 @@ export default function TreinenScreen() {
     more: false,
   });
   const [opened, setOpened] = useState<Train | null>(null);
+  const [timeOpen, setTimeOpen] = useState(false);
+  const [dateOpen, setDateOpen] = useState(false);
 
   const { from, to } = journey;
   /** Wat de wielen tonen: het gekozen uur, of nu. */
@@ -145,6 +150,18 @@ export default function TreinenScreen() {
     } else {
       setMoment(moment ?? nowInLeuven());
     }
+  };
+
+  /** De kiezer van het toestel is er enkel in een recente build; ouder blijft bij de wielen. */
+  const hasNative = useMemo(() => hasNativePicker(), []);
+  /** Tik op de cijfers: het uur via de kiezer van het toestel, in een oudere build de wielen hieronder. */
+  const openTime = () => {
+    choosePreset('custom');
+    if (hasNative) setTimeOpen(true);
+  };
+  const openDate = () => {
+    choosePreset('custom');
+    if (hasNative) setDateOpen(true);
   };
 
   // Je plekken eerst (Thuis, je tweede thuis, je bewaarde plekken, Leuven), dan waar je onlangs naartoe ging.
@@ -259,7 +276,7 @@ export default function TreinenScreen() {
         ) : null}
       </View>
 
-      {pills.length > 1 ? (
+      {editing !== null && query.trim().length === 0 && pills.length > 1 ? (
         <View style={styles.pills} accessibilityLabel={field === 'from' ? t('Van', 'From') : t('Naar', 'To')}>
           {pills.map((station) => {
             const active = current?.id === station.id;
@@ -287,12 +304,45 @@ export default function TreinenScreen() {
         </View>
       ) : null}
 
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} keyboardShouldPersistTaps="handled">
-        <Chip active={preset === 'now'} label={t('Nu', 'Now')} onPress={() => choosePreset('now')} />
-        <Chip active={preset === 'custom'} label={customLabel} onPress={() => choosePreset('custom')} />
-      </ScrollView>
+      <View style={styles.whenCard}>
+        <View style={styles.whenRow}>
+          <Chip active={preset === 'now'} label={t('Nu', 'Now')} onPress={() => choosePreset('now')} />
+          <Chip active={preset === 'custom'} label={customLabel} onPress={openTime} />
+          {hasNative ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t('Datum kiezen', 'Pick a date')}
+              onPress={openDate}
+              hitSlop={6}
+              style={({ pressed }) => [styles.dateButton, pressed && styles.pressed]}
+            >
+              <CalendarDays color={COLORS.strong} size={18} />
+            </Pressable>
+          ) : null}
+        </View>
+        {preset === 'custom' && hasNative ? (
+          <View style={styles.segment}>
+            {(['departure', 'arrival'] as const).map((value) => {
+              const active = by === value;
+              return (
+                <Pressable
+                  key={value}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: active }}
+                  onPress={() => setBy(value)}
+                  style={[styles.segmentItem, active && styles.segmentActive]}
+                >
+                  <Text style={[styles.segmentText, active && styles.segmentTextActive]}>
+                    {value === 'departure' ? t('Vertrek', 'Depart') : t('Aankomst', 'Arrive')}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        ) : null}
+      </View>
 
-      {preset === 'custom' ? (
+      {!hasNative && preset === 'custom' ? (
         <View style={styles.card}>
           <View style={styles.block}>
             <View style={styles.segment}>
@@ -423,6 +473,31 @@ export default function TreinenScreen() {
           }
         />
       ) : null}
+
+      {hasNative ? (
+        <>
+          <TimePicker
+            open={timeOpen}
+            value={momentToDate(moment ?? nowInLeuven())}
+            title={by === 'arrival' ? t('Aankomst voor', 'Arrive by') : t('Vertrek om', 'Leave at')}
+            onClose={() => setTimeOpen(false)}
+            onPick={(date) => {
+              setMoment(dateToMoment(date));
+              setTimeOpen(false);
+            }}
+          />
+          <DatePicker
+            open={dateOpen}
+            value={momentToDate(moment ?? nowInLeuven())}
+            title={t('Datum kiezen', 'Pick a date')}
+            onClose={() => setDateOpen(false)}
+            onPick={(date) => {
+              setMoment(dateToMoment(date));
+              setDateOpen(false);
+            }}
+          />
+        </>
+      ) : null}
     </HeadScroll>
   );
 }
@@ -523,6 +598,9 @@ const styles = StyleSheet.create({
   rowPressed: { backgroundColor: COLORS.paper2 },
   note: { ...TYPE.small, color: COLORS.muted, paddingHorizontal: SPACING.xs },
   card: { backgroundColor: COLORS.surface, borderRadius: 20, overflow: 'hidden', ...CARD_SHADOW },
+  whenCard: { backgroundColor: COLORS.surface, borderRadius: 20, padding: SPACING.lg, gap: SPACING.md, ...CARD_SHADOW },
+  whenRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, flexWrap: 'wrap' },
+  dateButton: { width: 40, height: 40, borderRadius: RADIUS.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.wash },
   hairline: { height: StyleSheet.hairlineWidth, backgroundColor: COLORS.line, marginLeft: SPACING.lg },
 
   stations: { flexDirection: 'row', alignItems: 'center' },

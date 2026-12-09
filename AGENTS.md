@@ -90,7 +90,7 @@ laadt enkel een `exposdk`-runtime. Zet de preview niet op
 
 **Voeg geen module toe die niet in Expo Go zit.** Alles wat we vandaag gebruiken
 zit erin (camera, agenda, fotobibliotheek, locatie, sqlite, bestanden, delen,
-webview, svg, crypto, haptics, netwerk, keep-awake). Iets anders erbij betekent
+webview, svg, crypto, haptics, netwerk, keep-awake, datumkiezer). Iets anders erbij betekent
 dat niemand de app nog op een iPhone kan bekijken. Push is de bestaande
 uitzondering: die werkt in Expo Go niet.
 
@@ -107,6 +107,14 @@ tekent hun beelden vooraf in `src/blokken/widget.ts`), met de iOS-extensies in `
 (`@bacons/apple-targets`, enkel bij de build). Op iOS zit het slot achter
 `VTK_FAMILY_CONTROLS=1`, want het vraagt een entitlement van Apple. Lees
 `docs/blokken-slot.md` voor je eraan komt.
+
+Diezelfde vorm heeft het externe pakket `@react-native-community/datetimepicker`
+(de tijdkiezer in Treinen, december 2026). Het zit in Expo Go, maar `src/pickers.tsx`
+laadt het laat en enkel als de native module er is: op Android zijn dat TurboModules
+(`RNCTimePicker`, `RNCDatePicker`) die `requireOptionalNativeModule` vindt, op iOS een
+gewone view manager die we via de legacy-interop peilen. Het pakket gooit op Android
+al bij het laden wanneer de module ontbreekt (zijn specs gebruiken `getEnforcing`), dus
+dat laat laden is daar verplicht; in een oudere build toont Treinen de wielen terug.
 
 ## Regels
 
@@ -437,10 +445,14 @@ tekent hun beelden vooraf in `src/blokken/widget.ts`), met de iOS-extensies in `
   tweede thuis (`second`). Zet onder Naar huis geen bronvermelding (iRail, De Lijn): de
   gebruiker wil die daar niet. Buiten je vensters is de
   kaart één regel, "Waar wil je naartoe?", die Treinen opent met het toetsenbord in Naar
-  (`?kies=1`). Treinen (`treinen.tsx`, ook onder Meer): elke rit, van en naar waar je wil,
-  met je plekken en je laatste bestemmingen als pillen (pas vanaf twee); de tijd is Nu of
-  Vertrek om, en daarachter zitten de wielen, een andere dag en op aankomst. Geen snelkeuzes
-  als "over een uur" of "morgen": die vond de gebruiker nutteloos.
+  (`?kies=1`). Treinen (`treinen.tsx`, ook onder Meer): elke rit, van en naar waar je wil.
+  Je plekken en je laatste bestemmingen staan als pillen alleen zolang je Van of Naar tikt
+  (niet terwijl je typt; pas vanaf twee: één pil is geen keuze). De tijd is Nu of Vertrek
+  om: tik op de cijfers en de kiezer van het toestel opent (een dialoog op Android, wielen
+  in een blad op iOS), de agendaknop ernaast kiest de datum, en Vertrek/Aankomst staat als
+  segment eronder. In een oudere build zonder die module blijven de wielen en de dagkiesers
+  staan (`src/pickers.tsx`). Geen snelkeuzes als "over een uur" of "morgen": die vond de
+  gebruiker nutteloos.
   Onderaan staan de instellingen van de kaart, zodat je ze terug aanzet als je ze verborg.
   De treinen komen
   rechtstreeks van iRail (api.irail.be, open data van de NMBS), niet via vtk.be. Een tik
@@ -453,7 +465,8 @@ tekent hun beelden vooraf in `src/blokken/widget.ts`), met de iOS-extensies in `
   met een gele schuine neus, de Duikbril geel rondom met één grote ruit, M6 en M7 als
   dubbeldekker met een verlaagd midden, de HLE18 met een blauwe band en de HLE13 met
   roosters. Eerste klas is een gele lijn. Een onbekende reeks wordt een gewoon rijtuig. In een lijst treinen staan vertrek en aankomst samen links ("11:34 → 13:24");
-  het uur onder Kies in Treinen met draaiwielen (`Wheel.tsx`, een `ScrollView` die vastklikt).
+  de draaiwielen (`Wheel.tsx`, een `ScrollView` die vastklikt) zijn de terugval van de
+  tijdkiezer in een oudere build.
 - `src/bus.ts`, `src/components/BusTripCard.tsx`, `BusPlaceSheet.tsx` - de bus naar en van
   het station (december 2026, voorstel B en C uit https://claude.ai/artifact/RiqScNhdzRXnvRvCNFG3eg).
   De bus is geen schakelaar meer: geef je een adres thuis of in Leuven (één plek in Leuven,
