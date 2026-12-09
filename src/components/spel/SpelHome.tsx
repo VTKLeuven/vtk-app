@@ -7,10 +7,10 @@ import { useSpel } from '../../spel/useSpel';
 import { useApp } from '../../state/app';
 import { SPACING } from '../../theme/tokens';
 import { HomeSection } from '../HomeSection';
-import { FactCard, GameTile, QuizCard } from './SpelCards';
+import { AlmadleCard, FactCard, GameTile, QuizCard } from './SpelCards';
 
 /**
- * "Spelen" op Home: het weetje van vandaag, de quiz van de dag en de spelletjes
+ * "Spelen" op Home: het weetje van vandaag, de quiz van de dag, Almadle en de spelletjes
  * van vandaag (`lineupGames`) als schuiflijst. Een uitdaging die op jou wacht, schuift naar voren. Lukt het
  * ophalen niet, dan valt de sectie gewoon weg: Home hoort daar niet op te wachten.
  */
@@ -42,6 +42,7 @@ export function SpelHome() {
       <View style={styles.cards}>
         <FactCard fact={spel.fact} />
         <QuizCard quiz={spel.quiz} onPress={() => router.push(viewer ? '/quiz' : '/inloggen')} />
+        <AlmadleCard onPress={() => router.push('/almadle')} />
       </View>
       {games.length === 0 ? null : games.length <= FIT ? (
         // Weinig spelletjes vandaag (een rotatie van twee of drie): dan delen ze de breedte, zoals de kaarten erboven.

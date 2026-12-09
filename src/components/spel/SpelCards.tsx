@@ -4,7 +4,9 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { AppBoardRow, AppDuel, AppFact, AppGameSummary, AppQuizSummary } from '../../api/contract';
 import { t } from '../../i18n';
 import { PixelSprite, PixelTileView } from '../../pixel/PixelSprite';
-import { BOARD, TROPHY } from '../../pixel/sprites';
+import { BOARD, PLATE, TROPHY } from '../../pixel/sprites';
+import { useAlmadleDone, useAlmadleGuesses } from '../../spel/almadle';
+import { nowInLeuven } from '../../planning/now';
 import { formatScore, gameInfo, type GameInfo } from '../../spel/games';
 import { COLORS, FONTS, PIXEL, RADIUS, SPACING } from '../../theme/tokens';
 import { CARD_SHADOW } from '../HomeSection';
@@ -73,6 +75,44 @@ export function QuizCard({ quiz, onPress }: { quiz: AppQuizSummary | null; onPre
         ) : others > 0 ? (
           <Text style={styles.subtle}>{t(`${others} vrienden speelden al`, `${others} friends played already`)}</Text>
         ) : null}
+      </View>
+      <View style={styles.pill}>
+        <Text style={styles.pillText}>{action}</Text>
+      </View>
+    </Pressable>
+  );
+}
+
+/**
+ * Almadle van vandaag (december 2026), onder de quiz: raad het Alma-gerecht. Zonder
+ * login; je beurten staan op het toestel. Of je won, ziet de kaart pas na het
+ * openen van het scherm (dat kent het gerecht); hier enkel hoeveel beurten.
+ */
+export function AlmadleCard({ onPress }: { onPress: () => void }) {
+  const today = nowInLeuven().date;
+  const guesses = useAlmadleGuesses(today);
+  const done = useAlmadleDone(today);
+  const line =
+    done === 'won'
+      ? t(`Geraden in ${guesses.length} van 6`, `Guessed in ${guesses.length} of 6`)
+      : done === 'lost'
+        ? t('Vandaag niet geraden', 'Not guessed today')
+        : guesses.length > 0
+          ? t(`${guesses.length} van 6 beurten gebruikt`, `${guesses.length} of 6 guesses used`)
+          : t('Raad het Alma-gerecht van vandaag', 'Guess today’s Alma dish');
+  const action = done ? t('Bekijken', 'View') : guesses.length > 0 ? t('Verder', 'Continue') : t('Spelen', 'Play');
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Almadle. ${line}. ${action}`}
+      onPress={onPress}
+      style={({ pressed }) => [styles.card, styles.quiz, pressed && styles.pressed]}
+    >
+      <PixelTileView sprite={PLATE} tile="peach" size={56} />
+      <View style={styles.quizText}>
+        <Text style={styles.cardTitle}>Almadle</Text>
+        <Text style={styles.line}>{line}</Text>
+        <Text style={styles.subtle}>{t('Elke dag een nieuw gerecht', 'A new dish every day')}</Text>
       </View>
       <View style={styles.pill}>
         <Text style={styles.pillText}>{action}</Text>

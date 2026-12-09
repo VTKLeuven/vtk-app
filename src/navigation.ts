@@ -68,6 +68,7 @@ export const TAB_ROUTES = {
     // Spelen: het weetje, de quiz van de dag en de spelletjes (december 2026).
     'spelen',
     'quiz',
+    'almadle',
     'spel/[key]',
     'vrienden',
   ],
@@ -147,6 +148,7 @@ export const TAB_ROUTES = {
     // Spelen, voor een link uit het CMS of een pushbericht dat hier opent.
     'spelen',
     'quiz',
+    'almadle',
     'spel/[key]',
     'vrienden',
   ],

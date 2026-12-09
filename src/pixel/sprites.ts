@@ -899,3 +899,26 @@ export const ROBOTARM: Sprite = {
   ],
   colors: { k: P.ink, s: P.steel, y: P.yellow, o: P.orange, b: P.blue, d: P.slate, g: P.green },
 };
+
+/** Almadle: een bord uit de Alma, met frietjes, vlees, groenten en tomaat. */
+export const PLATE: Sprite = {
+  rows: [
+    '.....kkkkkk.....',
+    '...kkwwwwwwkk...',
+    '..kwwwwwwwwwwk..',
+    '.kwwwssssssswwk.',
+    '.kwwsyyyybbbswk.',
+    'kwwsyyyybbbbbswk',
+    'kwwsyyyybbbbbswk',
+    'kwwsgggyyyyyyswk',
+    'kwwsggggyyyyyswk',
+    'kwwsggggrrrrrswk',
+    '.kwwsggrrrrrswk.',
+    '.kwwwssssssswwk.',
+    '..kwwwwwwwwwwk..',
+    '...kkwwwwwwkk...',
+    '.....kkkkkk.....',
+    '................',
+  ],
+  colors: { k: P.ink, w: P.white, s: P.white2, y: P.yellow, b: P.brick, g: P.leaf, r: P.red },
+};
