@@ -117,8 +117,8 @@ export function BusPlaceSheet({
       {footer}
       <Text style={styles.note}>
         {t(
-          'Elke halte binnen je wandelafstand telt mee. Je adres blijft op je toestel; vtk.be krijgt enkel de plek om de haltes te zoeken.',
-          'Every stop within your walking distance counts. Your address stays on your device; vtk.be only gets the location to find the stops.',
+          'Elke halte tot een kwartier stappen telt mee; de app kiest de bus die het best uitkomt. Je adres blijft op je toestel; vtk.be krijgt enkel de plek om de haltes te zoeken.',
+          'Every stop up to a fifteen-minute walk counts; the app picks the bus that suits you best. Your address stays on your device; vtk.be only gets the location to find the stops.',
         )}
       </Text>
     </Sheet>

@@ -15,11 +15,14 @@ import { brusselsMoment, fetchStations, LEUVEN, nearestStation, type Station, ty
  *
  * - **Je adressen** staan op het toestel: van waar je op vrijdag vertrekt (campus of
  *   je kot), waar je op zondag naartoe gaat, en thuis. Geen halte: rond een kot liggen
- *   er vaak zes die allemaal kunnen. Elke halte binnen je wandelafstand (standaard
- *   10 min) telt mee, en elke bus draagt hoelang je naar zijn halte stapt.
+ *   er vaak zes die allemaal kunnen. Elke halte tot een kwartier stappen telt mee
+ *   (`WALK_REACH`), en elke bus draagt hoelang je naar zijn halte stapt. Geen
+ *   instelling voor hoever je wil stappen: dat hangt af van het uur (december 2026).
  * - **De aanbevolen bus** is in Leuven die waarmee je het laatst weg moet en toch nog
  *   met je overstaptijd (standaard 4 min, instelbaar) aan het station bent, en thuis
- *   die waarmee je het vroegst aankomt, met die marge na de trein.
+ *   die waarmee je het vroegst aankomt, met die marge na de trein. Een minuut stappen
+ *   telt daarbij dubbel (`WALK_WEIGHT`): overdag wint zo de halte om de hoek, 's avonds,
+ *   met minder bussen, een verdere halte waar de bus veel later rijdt.
  *   Tik je op een bus, dan zie je ook de krappere; wat je kiest, blijft bewaard tot
  *   die trein voorbij is.
  * - **Het seintje** is een lokale melding vijf minuten voor je weg moet. Kies je een
@@ -43,16 +46,18 @@ export type BusPrefs = {
   home: Record<string, BusPlace | null>;
   /** Minuten die je minstens wil tussen bus en trein. */
   transfer: number;
-  /** Hoeveel minuten je hoogstens naar een halte wil stappen. */
-  maxWalk: number;
 };
 
-export const DEFAULT_BUS: BusPrefs = { on: true, leave: null, arrive: null, home: {}, transfer: 4, maxWalk: 10 };
+export const DEFAULT_BUS: BusPrefs = { on: true, leave: null, arrive: null, home: {}, transfer: 4 };
 export const TRANSFER_MIN = 0;
 export const TRANSFER_MAX = 20;
-export const WALK_MIN = 3;
-/** Zo ver laat de site het ook toe (`WALK_LIMIT` in `lib/delijn`). */
-export const WALK_MAX = 15;
+/** Zo ver zoeken we haltes: zoveel laat de site toe (`WALK_LIMIT` in `lib/delijn`). */
+export const WALK_REACH = 15;
+/**
+ * Hoeveel zwaarder een minuut stappen weegt dan een minuut later vertrekken of
+ * vroeger thuis zijn. Twee is wat reisplanners gewoonlijk nemen.
+ */
+export const WALK_WEIGHT = 2;
 /** Zoveel minuten voor je weg moet, komt het seintje. */
 export const ALARM_LEAD = 5;
 
@@ -110,7 +115,7 @@ export function setHomePlace(station: Station, place: BusPlace | null): void {
 
 /**
  * Waar de meeste ingenieursstudenten in Leuven vertrekken: een pil bij "Van waar
- * vertrek je in Leuven?". Het kasteel; elke halte binnen je wandelafstand telt mee.
+ * vertrek je in Leuven?". Het kasteel; elke halte tot een kwartier stappen telt mee.
  */
 export const CAMPUS_ARENBERG: BusPlace = { name: 'Campus Arenberg, 3001 Heverlee', lat: 50.8637, lon: 4.6787 };
 
@@ -224,16 +229,16 @@ export function useStationWithCoords(station: Station | null): Station | null {
 export type BusRides = { rides: AppBusRide[] | null; failed: boolean; unavailable: boolean };
 
 /** De bussen van een stuk, opnieuw bij elke `tick` (de site houdt de realtime dertig seconden bij). */
-export function useBusRides(spec: BusLegSpec | null, maxWalk: number, tick: number): BusRides {
-  const key = spec ? `${spec.van}>${spec.naar}>${maxWalk}` : '';
+export function useBusRides(spec: BusLegSpec | null, tick: number): BusRides {
+  const key = spec ? `${spec.van}>${spec.naar}` : '';
   const [state, setState] = useState<BusRides & { key: string }>({ key: '', rides: null, failed: false, unavailable: false });
   const van = spec?.van;
   const naar = spec?.naar;
   useEffect(() => {
     if (!van || !naar) return;
     let live = true;
-    const at = `${van}>${naar}>${maxWalk}`;
-    fetchBusRides(van, naar, maxWalk).then(
+    const at = `${van}>${naar}`;
+    fetchBusRides(van, naar, WALK_REACH).then(
       (body) => live && setState({ key: at, rides: body.rides, failed: false, unavailable: body.unavailable }),
       () => live && setState((s) => ({ ...s, key: at, failed: true })),
     );
@@ -241,7 +246,7 @@ export function useBusRides(spec: BusLegSpec | null, maxWalk: number, tick: numb
       live = false;
     };
     // `tick` vraagt elke minuut opnieuw.
-  }, [van, naar, maxWalk, tick]);
+  }, [van, naar, tick]);
   return state.key === key ? state : { rides: null, failed: false, unavailable: false };
 }
 
@@ -313,11 +318,11 @@ function legPlan(
   const fits = all.filter((ride) =>
     !ride.cancelled && (spec.side === 'first' ? at(ride.arrives) + margin <= dep : at(ride.departs) >= arr + margin),
   );
-  // In Leuven het laatst weg, thuis het vroegst binnen; bij gelijkstand de kortste wandeling.
-  const better = (a: AppBusRide, b: AppBusRide) =>
-    spec.side === 'first'
-      ? leaveFor(a) > leaveFor(b) || (leaveFor(a) === leaveFor(b) && a.walk < b.walk)
-      : homeAfter(a) < homeAfter(b) || (homeAfter(a) === homeAfter(b) && a.walk < b.walk);
+  // In Leuven het laatst weg, thuis het vroegst binnen, met een minuut stappen dubbel
+  // geteld; bij gelijkstand de kortste wandeling.
+  const extra = (ride: AppBusRide) => (WALK_WEIGHT - 1) * (ride.walk ?? 0) * 60_000;
+  const cost = (ride: AppBusRide) => (spec.side === 'first' ? extra(ride) - leaveFor(ride) : homeAfter(ride) + extra(ride));
+  const better = (a: AppBusRide, b: AppBusRide) => cost(a) < cost(b) || (cost(a) === cost(b) && a.walk < b.walk);
   const recommended = fits.reduce<AppBusRide | null>((best, ride) => (!best || better(ride, best) ? ride : best), null);
   const own = choices[`${train.key}|${spec.side}`]?.ride;
   const mine = own ? all.find((ride) => ride.id === own && !ride.cancelled) ?? null : null;
@@ -345,6 +350,33 @@ export function planTrip(
     endAt,
     reachable: !train.canceled && leaveAt >= now - 60_000,
   };
+}
+
+/* ---------- De trein die je neemt ---------- */
+
+/**
+ * "Ik neem deze": de rit staat dan vast bovenaan Voor jou, ook buiten je vensters
+ * en ook nadat de trein vertrokken is, tot een kwartier na aankomst of tot je hem
+ * losmaakt (december 2026). Zolang de trein nog in de lijst van de kaart staat,
+ * komen de vertragingen en je buskeuze erin mee; daarna blijft wat het laatst gold.
+ */
+export type PinnedTrip = { plan: TripPlan; trip: Trip; title: string; until: number };
+
+const PIN_AFTER = 15 * 60_000;
+const pinStore = store<PinnedTrip | null>('naar-huis-vast', null, (raw) => JSON.parse(raw) as PinnedTrip | null);
+
+export function pinTrip(plan: TripPlan, trip: Trip, title: string): void {
+  pinStore.write({ plan, trip, title, until: plan.endAt + PIN_AFTER });
+}
+
+export function unpinTrip(): void {
+  pinStore.write(null);
+}
+
+/** De rit die vaststaat, of `null` wanneer er geen is of ze voorbij is. */
+export function usePinnedTrip(now: number): PinnedTrip | null {
+  const pinned = pinStore.use();
+  return pinned && pinned.until > now ? pinned : null;
 }
 
 /* ---------- Het seintje ---------- */

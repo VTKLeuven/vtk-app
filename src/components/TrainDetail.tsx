@@ -1,4 +1,4 @@
-import { Accessibility, Bike, ChevronDown, ChevronUp, Plug, Snowflake, Toilet, TrainFront, Users } from 'lucide-react-native';
+import { Accessibility, Bike, ChevronDown, ChevronUp, Pin, Plug, Snowflake, Toilet, TrainFront, Users } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
@@ -16,7 +16,18 @@ import { Sheet } from './planning/PlanningSheets';
  * treinen hoelang je hebt om over te stappen. Alles komt van iRail; de samenstelling pas
  * wanneer je erom vraagt, want die vraag kost een eigen aanvraag per trein.
  */
-export function TrainDetail({ train, locale, onClose }: { train: Train; locale: 'nl' | 'en'; onClose: () => void }) {
+export function TrainDetail({
+  train,
+  locale,
+  onClose,
+  onPin,
+}: {
+  train: Train;
+  locale: 'nl' | 'en';
+  onClose: () => void;
+  /** "Ik neem deze trein": zet hem vast bovenaan Voor jou op Home. */
+  onPin?: () => void;
+}) {
   const first = train.legs[0];
   const last = train.legs[train.legs.length - 1];
   const minutes = Math.round(train.duration / 60);
@@ -33,6 +44,17 @@ export function TrainDetail({ train, locale, onClose }: { train: Train; locale: 
       {first && last ? (
         <Text style={styles.summary}>{`${first.from.station} → ${last.to.station} · ${span} · ${changes}`}</Text>
       ) : null}
+      {onPin ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityHint={t('Zet deze trein vast bovenaan Voor jou op Home, tot je aankomt', 'Pins this train at the top of For you on Home until you arrive')}
+          onPress={onPin}
+          style={({ pressed }) => [styles.pin, pressed && styles.pinPressed]}
+        >
+          <Pin color={COLORS.onSelectedAccent} size={16} />
+          <Text style={styles.pinText}>{t('Ik neem deze trein', 'I’ll take this train')}</Text>
+        </Pressable>
+      ) : null}
       <View>
         {train.legs.map((leg, index) => (
           <View key={`${leg.vehicle}-${index}`}>
@@ -41,9 +63,6 @@ export function TrainDetail({ train, locale, onClose }: { train: Train; locale: 
           </View>
         ))}
       </View>
-      <Text style={styles.source}>
-        {t('Realtime van iRail, de open gegevens van de NMBS.', 'Real-time from iRail, the open data of the NMBS.')}
-      </Text>
     </Sheet>
   );
 }
@@ -316,6 +335,18 @@ const RAIL = 28;
 
 const styles = StyleSheet.create({
   summary: { ...TYPE.body, color: COLORS.body, marginBottom: SPACING.md },
+  pin: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: SPACING.sm,
+    height: 48,
+    borderRadius: RADIUS.pill,
+    backgroundColor: COLORS.selected,
+    marginBottom: SPACING.lg,
+  },
+  pinPressed: { opacity: 0.7 },
+  pinText: { fontFamily: FONTS.bold, fontSize: 15, color: COLORS.onSelected },
   row: { flexDirection: 'row', gap: SPACING.sm },
   timeCol: { width: 52, alignItems: 'flex-end', paddingTop: 1 },
   time: { fontFamily: FONTS.semibold, fontSize: 16, color: COLORS.ink, fontVariant: ['tabular-nums'] },
@@ -370,5 +401,4 @@ const styles = StyleSheet.create({
   },
   fact: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 4, borderRadius: RADIUS.pill, backgroundColor: COLORS.wash },
   factText: { ...TYPE.small, color: COLORS.body },
-  source: { ...TYPE.small, color: COLORS.muted, marginTop: SPACING.md },
 });

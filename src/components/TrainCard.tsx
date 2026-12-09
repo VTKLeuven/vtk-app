@@ -17,6 +17,7 @@ import {
   fetchTrains,
   LEUVEN,
   placeLabel,
+  placeStations,
   recentStations,
   searchKey,
   stationForWeek,
@@ -29,6 +30,8 @@ import {
 } from '../trains';
 import {
   busLegs,
+  currentTime,
+  usePinnedTrip,
   CAMPUS_ARENBERG,
   homePlaceFor,
   moveHomePlace,
@@ -40,7 +43,7 @@ import {
   type BusPlace,
 } from '../bus';
 import { BusPlaceSheet } from './BusPlaceSheet';
-import { BusTripCard } from './BusTripCard';
+import { BusTripCard, PinnedCard } from './BusTripCard';
 import { HomePlaceSheet } from './HomePlaceSheet';
 import { CARD_SHADOW } from './HomeSection';
 import { Sheet } from './planning/PlanningSheets';
@@ -49,7 +52,8 @@ import { t } from '../i18n';
 
 /** Zo vaak vernieuwen de treinen zolang Home open staat: de vertragingen veranderen. */
 const REFRESH_MS = 60_000;
-const COUNT = 4;
+/** Meer dan er getoond worden (`SHOWN` in `BusTripCard`): een trein waarvoor je de bus al mist, valt weg. */
+const COUNT = 8;
 
 /** Een tik per minuut, en meteen een wanneer de app terug vooraan komt. */
 function useMinuteTick(): number {
@@ -124,7 +128,13 @@ export function TrainCard() {
   // De bus naar en van het station (`src/bus.ts`): het station thuis heeft daarvoor zijn coördinaten nodig.
   const busPrefs = useBusPrefs();
   const homeStation = useStationWithCoords(full?.home ?? null);
+  // De trein die je neemt, blijft staan: ook buiten je vensters, na het vertrek, en ook
+  // een rit uit Treinen. Valt ze samen met de rit van de kaart, dan toont die kaart haar.
+  const now = currentTime();
+  const pinned = usePinnedTrip(now);
+  const pinnedOnCard = pinned && full && pinned.trip.direction === full.direction && pinned.trip.from.id === full.from.id && pinned.trip.to.id === full.to.id;
 
+  if (pinned && !pinnedOnCard) return <PinnedCard pinned={pinned} plan={pinned.plan} now={now} locale={locale} />;
   if (!prefs.show) return null;
   if (asking || (trip && !prefs.home)) return <SetupCard onAsked={() => setAsking(true)} onDone={() => setAsking(false)} />;
   if (!full) return <TrainSearchRow prefs={prefs} onPress={() => router.push({ pathname: '/treinen', params: { kies: '1' } })} />;
@@ -376,7 +386,7 @@ export function WeekendSheet({
   const next = stationForWeek(prefs, addDays(weekend, 7));
   const [query, setQuery] = useState('');
   const { results, failed } = useStationResults(query, visible);
-  const places = [prefs.home, prefs.mode === 'alternate' ? prefs.second : null].filter((s): s is Station => s !== null);
+  const places = placeStations(prefs);
   const recent = recentStations()
     .filter((station) => station.id !== LEUVEN.id && !places.some((place) => place.id === station.id))
     .slice(0, 4);
@@ -508,7 +518,7 @@ export function TrainRow({
   direction,
   locale,
   onOpen,
-  leaveAt = null,
+  door = null,
   expanded,
 }: {
   train: Train;
@@ -517,14 +527,17 @@ export function TrainRow({
   direction: 'out' | 'back' | 'plain';
   locale: 'nl' | 'en';
   onOpen: () => void;
-  /** Met de bus: wanneer je weg moet. Staat dan in de plaats van de richting. */
-  leaveAt?: number | null;
+  /**
+   * Met de bus: de rit deur tot deur. De tijd is dan wanneer je vertrekt en
+   * aankomt, en het uur van de trein staat eronder.
+   */
+  door?: { leaveAt: number; endAt: number; line: string | null } | null;
   /** Op de kaart van Home klapt een rij open; `undefined` is een rij die de details opent. */
   expanded?: boolean;
 }) {
   const at = (ms: number) => formatTime(new Date(ms).toISOString(), locale);
   const delayMin = Math.round(train.delay / 60);
-  const minutes = Math.round(train.duration / 60);
+  const minutes = door ? Math.round((door.endAt - door.leaveAt) / 60_000) : Math.round(train.duration / 60);
   const span = minutes >= 60 ? `${Math.floor(minutes / 60)}u ${String(minutes % 60).padStart(2, '0')}` : `${minutes} min`;
   const transfers =
     train.transfers === 0
@@ -532,8 +545,11 @@ export function TrainRow({
       : train.transfers === 1
         ? t('1 overstap', '1 change')
         : t(`${train.transfers} overstappen`, `${train.transfers} changes`);
-  const what = [train.kind || null, transfers, span].filter(Boolean).join(' · ');
-  const arrival = at(train.arrives + train.arrivalDelay * 1000);
+  const what = door
+    ? [door.line ? t(`Bus ${door.line}`, `Bus ${door.line}`) : null, train.kind || null, span].filter(Boolean).join(' · ')
+    : [train.kind || null, transfers, span].filter(Boolean).join(' · ');
+  const arrival = at(door ? door.endAt : train.arrives + train.arrivalDelay * 1000);
+  const start = door ? at(door.leaveAt) : at(train.departs);
   const where =
     direction === 'out'
       ? t(`thuis om ${arrival}`, `home at ${arrival}`)
@@ -542,10 +558,9 @@ export function TrainRow({
         : t(`aankomst om ${arrival}`, `arrives at ${arrival}`);
   // Vertrek en aankomst staan samen links; hier de richting van de eerste trein.
   const heading = train.legs[0]?.direction;
-  const towards =
-    leaveAt !== null
-      ? t(`weg om ${at(leaveAt)}`, `leave at ${at(leaveAt)}`)
-      : heading
+  const towards = door
+    ? [t(`trein ${at(train.departs)}`, `train ${at(train.departs)}`), transfers].filter(Boolean).join(' · ')
+    : heading
         ? t(`richting ${heading}`, `towards ${heading}`)
         : null;
 
@@ -560,8 +575,8 @@ export function TrainRow({
       accessibilityState={expanded === undefined ? undefined : { expanded }}
       onPress={onOpen}
       accessibilityLabel={[
-        at(train.departs),
-        leaveAt !== null ? towards : null,
+        door ? t(`vertrekken om ${start}`, `leave at ${start}`) : start,
+        door ? towards : null,
         delayMin > 0 ? t(`${delayMin} minuten vertraging`, `${delayMin} minutes late`) : null,
         what,
         train.canceled ? t('afgeschaft', 'cancelled') : where,
@@ -574,7 +589,7 @@ export function TrainRow({
     >
       <View style={styles.colTime}>
         <Text style={[styles.time, train.canceled && styles.struck]} numberOfLines={1}>
-          {at(train.departs)}
+          {start}
           <Text style={styles.arrow}>{' → '}</Text>
           <Text style={styles.arrive}>{arrival}</Text>
         </Text>

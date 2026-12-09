@@ -35,6 +35,12 @@ export type TrainPrefs = {
   second: Station | null;
   /** Hoe je die tweede thuis noemt ("Papa", "Mama"); zonder naam "Tweede thuis". */
   secondName: string | null;
+  /**
+   * Andere plekken die je bewaarde ("Kot van Lies", "Oma"): een pil in Treinen en
+   * een keuze bij "Dit weekend". Een plek die om de week je thuis is, staat niet
+   * hier maar in `second`.
+   */
+  places: SavedPlace[];
   /** Week om week: de maandag van een week waarin je naar `home` gaat. */
   anchor: string | null;
   /** Leuven naar huis. */
@@ -51,6 +57,7 @@ export const DEFAULT_PREFS: TrainPrefs = {
   home: null,
   second: null,
   secondName: null,
+  places: [],
   anchor: null,
   out: { on: true, fromDay: 4, fromHour: 6, toDay: 4, toHour: 22 },
   back: { on: true, fromDay: 5, fromHour: 6, toDay: 6, toHour: 22 },
@@ -412,7 +419,70 @@ export function rememberJourney(from: Station, to: Station | null): void {
 export function placeLabel(prefs: TrainPrefs, station: Station): string {
   if (prefs.home?.id === station.id) return IS_EN ? 'Home' : 'Thuis';
   if (prefs.mode === 'alternate' && prefs.second?.id === station.id) return secondLabel(prefs);
-  return station.name;
+  return savedPlaceOf(prefs, station)?.name || station.name;
+}
+
+/** Een bewaarde plek: een naam en een station. Het adres staat bij de bus (`home` per station). */
+export type SavedPlace = { id: string; name: string; station: Station };
+
+export function savedPlaceOf(prefs: TrainPrefs, station: Station): SavedPlace | null {
+  return prefs.places.find((place) => place.station.id === station.id) ?? null;
+}
+
+/** De stations van je plekken, Thuis eerst: voor de pillen en het weekendblad. */
+export function placeStations(prefs: TrainPrefs): Station[] {
+  const list = [prefs.home, prefs.mode === 'alternate' ? prefs.second : null, ...prefs.places.map((place) => place.station)].filter(
+    (station): station is Station => station !== null,
+  );
+  return list.filter((station, index) => list.findIndex((other) => other.id === station.id) === index);
+}
+
+/** Een plek bewaren; met `alternate` wordt ze om de week je thuis. */
+export function addPlace(name: string, station: Station, alternate: boolean, weekend: string): void {
+  const prefs = read();
+  const place: SavedPlace = { id: Date.now().toString(36), name: name.trim() || station.name, station };
+  updateTrainPrefs({ places: [...prefs.places.filter((p) => p.station.id !== station.id), place] });
+  if (alternate) makeAlternate(place.id, weekend);
+}
+
+export function updatePlace(id: string, change: Partial<Omit<SavedPlace, 'id'>>): void {
+  const prefs = read();
+  updateTrainPrefs({ places: prefs.places.map((place) => (place.id === id ? { ...place, ...change } : place)) });
+}
+
+export function removePlace(id: string): void {
+  updateTrainPrefs({ places: read().places.filter((place) => place.id !== id) });
+}
+
+/**
+ * Een bewaarde plek wordt om de week je thuis. Wie al een tweede thuis had, houdt
+ * die als gewone plek. Het eerste weekend gaat standaard nog naar Thuis.
+ */
+export function makeAlternate(id: string, weekend: string): void {
+  const prefs = read();
+  const place = prefs.places.find((p) => p.id === id);
+  if (!place) return;
+  const rest = prefs.places.filter((p) => p.id !== id);
+  const previous: SavedPlace[] =
+    prefs.mode === 'alternate' && prefs.second && prefs.second.id !== place.station.id
+      ? [{ id: `${id}-oud`, name: secondLabel(prefs), station: prefs.second }]
+      : [];
+  updateTrainPrefs({
+    places: [...rest, ...previous],
+    second: place.station,
+    secondName: place.name,
+    mode: 'alternate',
+    anchor: prefs.anchor ?? weekend,
+  });
+}
+
+/** Je tweede thuis is niet langer om de week: ze blijft als gewone plek. Geeft haar id. */
+export function unmakeAlternate(): string | null {
+  const prefs = read();
+  if (!prefs.second) return null;
+  const place: SavedPlace = { id: Date.now().toString(36), name: secondLabel(prefs), station: prefs.second };
+  updateTrainPrefs({ places: [...prefs.places, place], second: null, secondName: null, mode: 'one' });
+  return place.id;
 }
 
 export function secondLabel(prefs: TrainPrefs): string {

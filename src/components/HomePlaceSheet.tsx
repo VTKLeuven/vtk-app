@@ -1,6 +1,6 @@
 import { Check, MapPin, TrainFront } from 'lucide-react-native';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
 import { stationNear, type BusPlace } from '../bus';
 import { t } from '../i18n';
@@ -29,6 +29,7 @@ export function HomePlaceSheet({
   station,
   name,
   onName,
+  alternate,
   onAddress,
   onStation,
   onClearAddress,
@@ -41,9 +42,11 @@ export function HomePlaceSheet({
   place: BusPlace | null;
   /** Het station dat er nu staat. */
   station: Station | null;
-  /** Een naam voor een tweede thuis ("Papa"); zonder `onName` geen naamveld. */
+  /** Een naam voor de plek ("Papa", "Kot van Lies"); zonder `onName` geen naamveld. */
   name?: string | null;
   onName?: (name: string) => void;
+  /** Of deze plek om de week je thuis is, afwisselend met Thuis; zonder dit geen schakelaar. */
+  alternate?: { value: boolean; onChange: (value: boolean) => void };
   /** Een adres gekozen, met het station het dichtst erbij. */
   onAddress: (place: BusPlace, station: Station) => void;
   /** Enkel een ander station; het adres blijft. */
@@ -102,11 +105,31 @@ export function HomePlaceSheet({
           <TextInput
             value={name ?? ''}
             onChangeText={onName}
-            placeholder={t('bv. Papa of Mama', 'e.g. Dad or Mum')}
+            placeholder={t('bv. Papa, Oma of Kot van Lies', 'e.g. Dad, Grandma or Lies’s place')}
             placeholderTextColor={COLORS.muted}
-            accessibilityLabel={t('Naam van deze thuis', 'Name of this home')}
+            accessibilityLabel={t('Naam van deze plek', 'Name of this place')}
             style={styles.nameInput}
             maxLength={24}
+          />
+        </View>
+      ) : null}
+      {alternate ? (
+        <View style={styles.alternate}>
+          <View style={styles.alternateText}>
+            <Text style={styles.alternateLabel}>{t('Om de week mijn thuis', 'My home every other week')}</Text>
+            <Text style={styles.note}>
+              {t(
+                'Afwisselend met Thuis: de kaart op Home gaat dan elk weekend naar de andere.',
+                'Alternating with Home: the card on Home then goes to the other one each weekend.',
+              )}
+            </Text>
+          </View>
+          <Switch
+            value={alternate.value}
+            onValueChange={alternate.onChange}
+            trackColor={{ true: COLORS.yellow, false: COLORS.line2 }}
+            thumbColor={COLORS.plate}
+            accessibilityLabel={t('Om de week mijn thuis', 'My home every other week')}
           />
         </View>
       ) : null}
@@ -251,6 +274,9 @@ const styles = StyleSheet.create({
     marginBottom: SPACING.md,
   },
   nameLabel: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.muted },
+  alternate: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, marginBottom: SPACING.md },
+  alternateText: { flex: 1, gap: 2 },
+  alternateLabel: { fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.ink },
   nameInput: { flex: 1, fontFamily: FONTS.semibold, fontSize: 16, color: COLORS.ink, paddingVertical: 0 },
   now: { ...TYPE.small, color: COLORS.body, marginBottom: SPACING.md },
   segment: { flexDirection: 'row', padding: 3, borderRadius: RADIUS.pill, backgroundColor: COLORS.wash, marginBottom: SPACING.md },

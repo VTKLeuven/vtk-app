@@ -1,15 +1,16 @@
 import { useLocalSearchParams } from 'expo-router';
-import { ArrowUpDown, Check, ChevronRight, House } from 'lucide-react-native';
+import { ArrowUpDown, Check, ChevronRight, House, Pin } from 'lucide-react-native';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import { currentTime } from '../bus';
+import { currentTime, pinTrip, trainArrives, trainDeparts, unpinTrip, usePinnedTrip } from '../bus';
 import { HeadScroll } from '../components/HeadScroll';
 import { CARD_SHADOW } from '../components/HomeSection';
 import { PageHead } from '../components/PageHead';
 import { TrainHeader, TrainRow, useStationResults } from '../components/TrainCard';
 import { TrainDetail } from '../components/TrainDetail';
 import { Wheel } from '../components/Wheel';
+import { formatTime } from '../format';
 import { t } from '../i18n';
 import { useTabRouter } from '../navigation';
 import { addDays, shortDay } from '../planning/grid';
@@ -22,6 +23,7 @@ import {
   lastJourney,
   LEUVEN,
   placeLabel,
+  placeStations,
   recentStations,
   rememberJourney,
   useTrainPrefs,
@@ -36,20 +38,18 @@ const PAGE = 6;
 const DAYS = 8;
 const HOURS = Array.from({ length: 24 }, (_, hour) => hour);
 const MINUTES = Array.from({ length: 60 }, (_, minute) => minute);
-/** "Morgen" is morgen vanaf dit uur. */
-const TOMORROW_AT = 8 * 60;
 
 type Field = 'from' | 'to';
-/** De tijd als één rij pillen; de wielen en Aankomst zitten achter "Kies". */
-type Preset = 'now' | 'hour' | 'tomorrow' | 'custom';
+/** Nu, of een eigen moment ("Vertrek om"): de wielen, een andere dag en Aankomst. */
+type Preset = 'now' | 'custom';
 
 /**
  * Treinen (december 2026, scherm 4 uit
  * https://claude.ai/artifact/Df6wG3rinCi5QzLx9iiGLm): elke rit, van en naar waar
  * je wil. Zo kort mogelijk: Naar is meteen een invoerveld (vanaf Home met het
- * toetsenbord open), je plekken en je laatste bestemmingen staan als pillen, en
- * de tijd staat op Nu. Over een uur en Morgen zijn één tik; een ander moment,
- * een andere dag of op aankomst zit achter Kies. Een tik op een trein opent
+ * toetsenbord open), je plekken en je laatste bestemmingen staan als pillen (pas
+ * vanaf twee: één pil is geen keuze), en de tijd staat op Nu. Een ander uur, een
+ * andere dag of op aankomst zit achter Vertrek om. Een tik op een trein opent
  * dezelfde reisdetails als op de kaart van Home. De laatste rit blijft op het
  * toestel staan.
  *
@@ -142,28 +142,30 @@ export default function TreinenScreen() {
     if (next === 'now') {
       setMoment(null);
       setBy('departure');
-    } else if (next === 'hour') {
-      setMoment(brusselsMoment(currentTime() + 60 * 60_000));
-      setBy('departure');
-    } else if (next === 'tomorrow') {
-      setMoment({ date: addDays(nowInLeuven().date, 1), minutes: TOMORROW_AT });
-      setBy('departure');
+    } else {
+      setMoment(moment ?? nowInLeuven());
     }
   };
 
-  // Je plekken eerst (Thuis, je tweede thuis, Leuven), dan waar je onlangs naartoe ging.
+  // Je plekken eerst (Thuis, je tweede thuis, je bewaarde plekken, Leuven), dan waar je onlangs naartoe ging.
   const field = editing ?? 'to';
   const other = field === 'from' ? to : from;
   const pills = useMemo(() => {
-    const list = [prefs.home, prefs.mode === 'alternate' ? prefs.second : null, LEUVEN, ...recent].filter(
-      (s): s is Station => s !== null,
-    );
+    const list = [...placeStations(prefs), LEUVEN, ...recent];
     return list
       .filter((station, index) => list.findIndex((o) => o.id === station.id) === index)
       .filter((station) => station.id !== other?.id)
       .slice(0, 6);
-  }, [prefs.home, prefs.second, prefs.mode, recent, other?.id]);
+  }, [prefs, recent, other?.id]);
   const current = field === 'from' ? from : to;
+  const pinned = usePinnedTrip(currentTime());
+  const chosenTime = moment ? `${Math.floor(moment.minutes / 60)}:${String(moment.minutes % 60).padStart(2, '0')}` : null;
+  const customLabel =
+    preset === 'custom' && chosenTime
+      ? by === 'arrival'
+        ? t(`Aankomst om ${chosenTime}`, `Arrive by ${chosenTime}`)
+        : t(`Vertrek om ${chosenTime}`, `Leave at ${chosenTime}`)
+      : t('Vertrek om', 'Leave at');
 
   return (
     <HeadScroll
@@ -172,6 +174,20 @@ export default function TreinenScreen() {
       style={styles.root}
       keyboardShouldPersistTaps="handled"
     >
+      {pinned ? (
+        <View style={[styles.card, styles.pinned]}>
+          <Pin color={COLORS.strong} size={16} />
+          <Text style={styles.pinnedText} numberOfLines={2}>
+            {t(
+              `Vast op Home: ${pinned.title}, trein van ${formatTime(new Date(trainDeparts(pinned.plan.train)).toISOString(), locale)}`,
+              `Pinned on Home: ${pinned.title}, the ${formatTime(new Date(trainDeparts(pinned.plan.train)).toISOString(), locale)} train`,
+            )}
+          </Text>
+          <Pressable accessibilityRole="button" onPress={unpinTrip} hitSlop={8} style={({ pressed }) => [pressed && styles.pressed]}>
+            <Text style={styles.pinnedAction}>{t('Losmaken', 'Unpin')}</Text>
+          </Pressable>
+        </View>
+      ) : null}
       <View style={styles.card}>
         <View style={styles.stations}>
           <View style={styles.stationList}>
@@ -186,6 +202,7 @@ export default function TreinenScreen() {
                 setEditing('from');
               }}
               onSubmit={() => found[0] && pick(found[0])}
+              onCancel={() => setEditing(null)}
             />
             <View style={styles.hairline} />
             <StationLine
@@ -199,6 +216,7 @@ export default function TreinenScreen() {
                 setEditing('to');
               }}
               onSubmit={() => found[0] && pick(found[0])}
+              onCancel={() => setEditing(null)}
             />
           </View>
           <Pressable
@@ -241,7 +259,7 @@ export default function TreinenScreen() {
         ) : null}
       </View>
 
-      {pills.length > 0 ? (
+      {pills.length > 1 ? (
         <View style={styles.pills} accessibilityLabel={field === 'from' ? t('Van', 'From') : t('Naar', 'To')}>
           {pills.map((station) => {
             const active = current?.id === station.id;
@@ -270,16 +288,8 @@ export default function TreinenScreen() {
       ) : null}
 
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} keyboardShouldPersistTaps="handled">
-        {(
-          [
-            ['now', t('Nu', 'Now')],
-            ['hour', t('Over een uur', 'In an hour')],
-            ['tomorrow', t('Morgen 8:00', 'Tomorrow 8:00')],
-            ['custom', t('Kies…', 'Pick…')],
-          ] as const
-        ).map(([value, label]) => (
-          <Chip key={value} active={preset === value} label={label} onPress={() => choosePreset(value)} />
-        ))}
+        <Chip active={preset === 'now'} label={t('Nu', 'Now')} onPress={() => choosePreset('now')} />
+        <Chip active={preset === 'custom'} label={customLabel} onPress={() => choosePreset('custom')} />
       </ScrollView>
 
       {preset === 'custom' ? (
@@ -304,13 +314,12 @@ export default function TreinenScreen() {
               })}
             </View>
             <DayChips
-              value={moment?.date ?? null}
-              onChange={(date) => setMoment(date === null ? null : { date, minutes: moment?.minutes ?? nowInLeuven().minutes })}
+              value={moment?.date ?? nowInLeuven().date}
+              onChange={(date) => setMoment({ date, minutes: moment?.minutes ?? nowInLeuven().minutes })}
             />
             <View style={styles.timeRow}>
               <View style={styles.timeText}>
                 <Text style={styles.timeLabel}>{by === 'departure' ? t('Vertrek om', 'Leave at') : t('Aankomst voor', 'Arrive by')}</Text>
-                {moment ? null : <Text style={styles.timeHint}>{t('Nu; draai om een ander uur te kiezen', 'Now; turn to pick another time')}</Text>}
               </View>
               <Wheel
                 label={t('Uur', 'Hour')}
@@ -387,14 +396,33 @@ export default function TreinenScreen() {
           <ChevronRight color={COLORS.muted} size={18} />
         </Pressable>
       </View>
-      <Text style={styles.note}>
-        {t(
-          'De dienstregeling en de vertragingen komen van iRail, op de gegevens van de NMBS.',
-          'Timetables and delays come from iRail, based on NMBS/SNCB data.',
-        )}
-      </Text>
 
-      {opened ? <TrainDetail train={opened} locale={locale} onClose={() => setOpened(null)} /> : null}
+      {opened ? (
+        <TrainDetail
+          train={opened}
+          locale={locale}
+          onClose={() => setOpened(null)}
+          onPin={
+            to
+              ? () => {
+                  pinTrip(
+                    {
+                      train: opened,
+                      first: null,
+                      last: null,
+                      leaveAt: trainDeparts(opened),
+                      endAt: trainArrives(opened),
+                      reachable: true,
+                    },
+                    { direction: 'out', from, to, home: to, once: true },
+                    `${from.name} → ${to.name}`,
+                  );
+                  setOpened(null);
+                }
+              : undefined
+          }
+        />
+      ) : null}
     </HeadScroll>
   );
 }
@@ -408,6 +436,7 @@ function StationLine({
   onQuery,
   onPress,
   onSubmit,
+  onCancel,
 }: {
   label: string;
   station: Station | null;
@@ -416,6 +445,8 @@ function StationLine({
   onQuery: (query: string) => void;
   onPress: () => void;
   onSubmit: () => void;
+  /** Weggetikt zonder iets te typen: het station blijft wat het was. */
+  onCancel: () => void;
 }) {
   if (editing) {
     return (
@@ -429,6 +460,9 @@ function StationLine({
           autoCapitalize="words"
           returnKeyType="search"
           onSubmitEditing={onSubmit}
+          onBlur={() => {
+            if (!query.trim()) onCancel();
+          }}
           placeholder={station?.name ?? t('Zoek een station', 'Search a station')}
           placeholderTextColor={COLORS.muted}
           accessibilityLabel={`${label}: ${t('zoek een station', 'search a station')}`}
@@ -453,15 +487,14 @@ function StationLine({
   );
 }
 
-/** Nu, of een van de komende dagen. */
-function DayChips({ value, onChange }: { value: string | null; onChange: (date: string | null) => void }) {
+/** Vandaag of een van de komende dagen. */
+function DayChips({ value, onChange }: { value: string; onChange: (date: string) => void }) {
   const today = nowInLeuven().date;
   const days = Array.from({ length: DAYS }, (_, index) => addDays(today, index));
   const label = (date: string, index: number) =>
     index === 0 ? t('Vandaag', 'Today') : index === 1 ? t('Morgen', 'Tomorrow') : shortDay(date);
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-      <Chip active={value === null} label={t('Nu', 'Now')} onPress={() => onChange(null)} />
       {days.map((date, index) => (
         <Chip key={date} active={value === date} label={label(date, index)} onPress={() => onChange(date)} />
       ))}
@@ -503,6 +536,9 @@ const styles = StyleSheet.create({
   result: { paddingHorizontal: SPACING.lg, paddingVertical: 13, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: COLORS.line },
   resultText: { fontFamily: FONTS.medium, fontSize: 15, color: COLORS.ink },
   pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  pinned: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, paddingHorizontal: SPACING.lg, paddingVertical: SPACING.md },
+  pinnedText: { flex: 1, fontFamily: FONTS.medium, fontSize: 14, color: COLORS.ink },
+  pinnedAction: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.strong },
   pill: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -550,7 +586,6 @@ const styles = StyleSheet.create({
   timeRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs },
   timeText: { flex: 1, gap: 2 },
   timeLabel: { ...TYPE.body, fontFamily: FONTS.semibold, color: COLORS.ink },
-  timeHint: { ...TYPE.small, color: COLORS.muted },
   colon: { fontFamily: FONTS.bold, fontSize: 22, color: COLORS.ink },
 
   status: { ...TYPE.small, color: COLORS.muted, paddingHorizontal: 14, paddingVertical: SPACING.lg },

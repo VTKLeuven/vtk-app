@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 
 import {
   CAMPUS_ARENBERG,
+  DEFAULT_BUS,
   homePlaceFor,
   moveHomePlace,
   setHomePlace,
@@ -12,8 +13,6 @@ import {
   TRANSFER_MIN,
   updateBusPrefs,
   useBusPrefs,
-  WALK_MAX,
-  WALK_MIN,
   type BusPlace,
 } from '../bus';
 import { BusPlaceSheet } from '../components/BusPlaceSheet';
@@ -27,16 +26,21 @@ import { addDays, shortDay } from '../planning/grid';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../theme/tokens';
 import {
   activeOnce,
+  addPlace,
   anchorFor,
   BACK_DAYS,
   chooseOnce,
   currentWeekend,
   DAY_NAMES,
   DEFAULT_PREFS,
+  makeAlternate,
   OUT_DAYS,
+  removePlace,
   secondLabel,
   stationForWeek,
   toggleWindowDay,
+  unmakeAlternate,
+  updatePlace,
   updateTrainPrefs,
   useTrainPrefs,
   windowDays,
@@ -45,7 +49,8 @@ import {
   type TripWindow,
 } from '../trains';
 
-type Editing = 'home' | 'second' | 'leuven' | 'fine' | null;
+/** `second` is je tweede thuis, `place:<id>` een bewaarde plek, `new` een plek toevoegen. */
+type Editing = 'home' | 'second' | 'new' | `place:${string}` | 'leuven' | 'fine' | null;
 
 /**
  * Naar huis: de instellingen van de treinkaart op Home (december 2026,
@@ -55,7 +60,9 @@ type Editing = 'home' | 'second' | 'leuven' | 'fine' | null;
  * volgt), eventueel een tweede thuis om de week, en je plek in Leuven. De bus is
  * geen schakelaar meer: wie een adres heeft, krijgt ze. Wanneer de kaart
  * verschijnt, is per richting één rij dagen; de uren, de overstap en het stappen
- * zitten samen onder Fijn afstellen. Alles staat op het toestel.
+ * zitten samen onder Uren en overstap. Hoever je naar een halte stapt, is geen
+ * instelling: de app weegt dat zelf af (`WALK_WEIGHT` in `src/bus.ts`). Alles staat op
+ * het toestel.
  *
  * Te openen vanaf de kaart (de drie puntjes) en onder Meer › Treinen, want wie de
  * kaart verborg, moet ze ergens terug kunnen aanzetten.
@@ -71,6 +78,9 @@ export default function NaarHuisScreen() {
   const homePlace = homePlaceFor(bus, prefs.home);
   const secondPlace = homePlaceFor(bus, prefs.second);
   const close = () => setEditing(null);
+  /** Een nieuwe plek: naam en om de week, tot er een adres of station gekozen is. */
+  const [draft, setDraft] = useState({ name: '', alternate: false });
+  const editingPlace = editing?.startsWith('place:') ? (prefs.places.find((p) => `place:${p.id}` === editing) ?? null) : null;
 
   const placeText = (place: BusPlace | null, station: Station | null) =>
     [place?.name, station ? t(`station ${station.name}`, `${station.name} station`) : null].filter(Boolean).join(' · ') ||
@@ -85,6 +95,16 @@ export default function NaarHuisScreen() {
     if (which === 'home') updateTrainPrefs({ home: station });
     // Een tweede thuis is week om week; het eerste station gaat standaard dit weekend.
     else updateTrainPrefs({ second: station, mode: 'alternate', anchor: prefs.anchor ?? weekend });
+    close();
+  };
+
+  /** Een adres of station voor een bewaarde plek of een nieuwe. */
+  const setPlace = (station: Station, place: BusPlace | null | undefined) => {
+    if (editingPlace) moveHomePlace(editingPlace.station, station);
+    if (place !== undefined) setHomePlace(station, place);
+    if (place) updateBusPrefs({ on: true });
+    if (editingPlace) updatePlace(editingPlace.id, { station });
+    else addPlace(draft.name, station, draft.alternate && prefs.home !== null, weekend);
     close();
   };
 
@@ -110,6 +130,14 @@ export default function NaarHuisScreen() {
             onPress={() => setEditing('second')}
           />
         ) : null}
+        {prefs.places.map((place) => (
+          <Row
+            key={place.id}
+            label={place.name}
+            hint={placeText(homePlaceFor(bus, place.station), place.station)}
+            onPress={() => setEditing(`place:${place.id}`)}
+          />
+        ))}
         <Row
           label={t('In Leuven', 'In Leuven')}
           hint={
@@ -164,14 +192,17 @@ export default function NaarHuisScreen() {
             </Pressable>
           </View>
         ) : null}
-        {!alternate && prefs.home ? (
+        {prefs.home ? (
           <Pressable
             accessibilityRole="button"
-            onPress={() => setEditing('second')}
+            onPress={() => {
+              setDraft({ name: '', alternate: false });
+              setEditing('new');
+            }}
             style={({ pressed }) => [styles.row, styles.addRow, pressed && styles.rowPressed]}
           >
             <Plus color={COLORS.strong} size={18} />
-            <Text style={styles.addText}>{t('Tweede thuis, om de week', 'Second home, alternate weeks')}</Text>
+            <Text style={styles.addText}>{t('Plek toevoegen', 'Add a place')}</Text>
           </Pressable>
         ) : null}
       </View>
@@ -187,10 +218,10 @@ export default function NaarHuisScreen() {
         />
         <DayRow label={t('Terug', 'Back')} value={prefs.back} days={BACK_DAYS} onChange={(back) => updateTrainPrefs({ back })} />
         <Row
-          label={t('Fijn afstellen', 'Fine-tune')}
+          label={t('Uren en overstap', 'Hours and changing')}
           hint={t(
-            `Uren, ${bus.transfer} min overstap, ${bus.maxWalk} min stappen`,
-            `Hours, ${bus.transfer} min to change, ${bus.maxWalk} min walking`,
+            `${hoursOf(prefs.out)} · ${bus.transfer} min overstap`,
+            `${hoursOf(prefs.out)} · ${bus.transfer} min to change`,
           )}
           onPress={() => setEditing('fine')}
         />
@@ -214,12 +245,6 @@ export default function NaarHuisScreen() {
           />
         </View>
       </View>
-      <Text style={styles.note}>
-        {t(
-          'De treinen komen van iRail, op de gegevens van de NMBS; de bussen van De Lijn, via vtk.be.',
-          'Trains come from iRail, based on NMBS/SNCB data; buses from De Lijn, through vtk.be.',
-        )}
-      </Text>
 
       <HomePlaceSheet
         visible={editing === 'home'}
@@ -241,6 +266,13 @@ export default function NaarHuisScreen() {
         station={alternate ? prefs.second : null}
         name={prefs.secondName}
         onName={(secondName) => updateTrainPrefs({ secondName })}
+        alternate={{
+          value: true,
+          onChange: () => {
+            const id = unmakeAlternate();
+            setEditing(id ? `place:${id}` : null);
+          },
+        }}
         onAddress={(place, station) => setHome('second', station, place)}
         onStation={(station) => setHome('second', station, undefined)}
         onClearAddress={() => {
@@ -251,6 +283,47 @@ export default function NaarHuisScreen() {
           alternate
             ? () => {
                 updateTrainPrefs({ mode: 'one', second: null, secondName: null });
+                close();
+              }
+            : undefined
+        }
+        onClose={close}
+      />
+      <HomePlaceSheet
+        visible={editing === 'new' || editingPlace !== null}
+        title={editingPlace ? editingPlace.name : t('Plek toevoegen', 'Add a place')}
+        place={editingPlace ? homePlaceFor(bus, editingPlace.station) : null}
+        station={editingPlace?.station ?? null}
+        name={editingPlace ? editingPlace.name : draft.name}
+        onName={(name) => (editingPlace ? updatePlace(editingPlace.id, { name }) : setDraft({ ...draft, name }))}
+        alternate={
+          prefs.home
+            ? {
+                value: editingPlace ? false : draft.alternate,
+                onChange: (value) => {
+                  if (!editingPlace) setDraft({ ...draft, alternate: value });
+                  else if (value) {
+                    makeAlternate(editingPlace.id, weekend);
+                    setEditing('second');
+                  }
+                },
+              }
+            : undefined
+        }
+        onAddress={(place, station) => setPlace(station, place)}
+        onStation={(station) => setPlace(station, undefined)}
+        onClearAddress={
+          editingPlace
+            ? () => {
+                setHomePlace(editingPlace.station, null);
+                close();
+              }
+            : undefined
+        }
+        onRemove={
+          editingPlace
+            ? () => {
+                removePlace(editingPlace.id);
                 close();
               }
             : undefined
@@ -270,7 +343,7 @@ export default function NaarHuisScreen() {
         }}
         onClose={close}
       />
-      <Sheet visible={editing === 'fine'} title={t('Fijn afstellen', 'Fine-tune')} onClose={close}>
+      <Sheet visible={editing === 'fine'} title={t('Uren en overstap', 'Hours and changing')} onClose={close}>
         <View style={styles.sheetList}>
           <WindowEditor
             title={t('Naar huis', 'Going home')}
@@ -295,20 +368,12 @@ export default function NaarHuisScreen() {
               max={TRANSFER_MAX}
               onChange={(transfer) => updateBusPrefs({ transfer })}
             />
-            <MinuteStepper
-              label={t('Stappen naar een halte', 'Walking to a stop')}
-              hint={t('Elke halte binnen zoveel minuten van je adres telt mee.', 'Every stop within this many minutes of your address counts.')}
-              value={bus.maxWalk}
-              min={WALK_MIN}
-              max={WALK_MAX}
-              onChange={(maxWalk) => updateBusPrefs({ maxWalk })}
-            />
           </View>
           <Pressable
             accessibilityRole="button"
             onPress={() => {
               updateTrainPrefs({ out: DEFAULT_PREFS.out, back: DEFAULT_PREFS.back });
-              updateBusPrefs({ transfer: 4, maxWalk: 10 });
+              updateBusPrefs({ transfer: DEFAULT_BUS.transfer });
             }}
             style={({ pressed }) => [styles.reset, pressed && styles.pressed]}
           >
@@ -318,6 +383,11 @@ export default function NaarHuisScreen() {
       </Sheet>
     </HeadScroll>
   );
+}
+
+/** "6:00 tot 22:00": de uren van een venster, voor de regel Uren en overstap. */
+function hoursOf(w: TripWindow): string {
+  return t(`${w.fromHour}:00 tot ${w.toHour}:00`, `${w.fromHour}:00 to ${w.toHour}:00`);
 }
 
 function Row({

@@ -1,4 +1,19 @@
-import { Bell, BellRing, Bus, Check, ChevronDown, ChevronLeft, ChevronRight, Ellipsis, Footprints, House, Search } from 'lucide-react-native';
+import {
+  ArrowRightLeft,
+  Pin,
+  Bell,
+  BellRing,
+  Bus,
+  Check,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Ellipsis,
+  Footprints,
+  House,
+  Search,
+  TrainFront,
+} from 'lucide-react-native';
 import { useEffect, useMemo, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -7,6 +22,7 @@ import {
   alarmAt,
   chooseBus,
   currentTime,
+  pinTrip,
   planTrip,
   homeAfter,
   leaveFor,
@@ -15,6 +31,8 @@ import {
   syncBusAlarm,
   trainArrives,
   trainDeparts,
+  unpinTrip,
+  usePinnedTrip,
   transferMinutes,
   useBusAlarm,
   useBusChoices,
@@ -22,6 +40,7 @@ import {
   useBusRides,
   type BusLegSpec,
   type LegPlan,
+  type PinnedTrip,
   type Side,
   type TripPlan,
 } from '../bus';
@@ -36,6 +55,9 @@ import { TrainDetail } from './TrainDetail';
 import { TrainHeader, TrainRow, WeekendSheet } from './TrainCard';
 
 type Locale = 'nl' | 'en';
+
+/** Zoveel treinen staan er op de kaart; er worden er meer opgehaald, voor wie de bus mist. */
+export const SHOWN = 4;
 
 const clockOf = (ms: number, locale: Locale) => formatTime(new Date(ms).toISOString(), locale);
 const ms = (iso: string) => Date.parse(iso);
@@ -74,8 +96,8 @@ export function BusTripCard({
   const prefs = useBusPrefs();
   const choices = useBusChoices();
   const alarm = useBusAlarm();
-  const first = useBusRides(legs.first, prefs.maxWalk, tick);
-  const last = useBusRides(legs.last, prefs.maxWalk, tick);
+  const first = useBusRides(legs.first, tick);
+  const last = useBusRides(legs.last, tick);
   /** De rij die openstaat; tot je er een aantikt, zijn ze alle vier even groot. */
   const [openKey, setOpenKey] = useState<string | null>(null);
   /** De reis als lijn, waar je een andere bus kiest. */
@@ -110,15 +132,35 @@ export function BusTripCard({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [signature]);
 
-  const firstReachable = plans.find((plan) => plan.reachable) ?? null;
+  // Enkel wat je nog haalt: een trein waarvoor je bus al weg is of waar geen bus op tijd
+  // voor is, valt weg. Er komen er meer binnen dan er getoond worden (`SHOWN`).
+  // Is er voor geen enkele trein een bus, dan blijven ze staan: dan stap je.
+  const anyBus = plans.some((plan) => plan.first?.chosen);
+  const shownPlans = plans.filter((plan) => plan.reachable && !(anyBus && plan.first && !plan.first.chosen)).slice(0, SHOWN);
+  const firstReachable = shownPlans[0] ?? null;
   const alarmPlan = alarm ? (plans.find((plan) => plan.train.key === alarm.key) ?? null) : null;
   const journey = plans.find((plan) => plan.train.key === journeyKey) ?? null;
+
+  // De trein die je neemt: zolang hij in de lijst staat, komen vertraging en buskeuze mee.
+  const pinned = usePinnedTrip(now);
+  const pinnedHere = pinned && sameTrip(pinned.trip, trip) ? pinned : null;
+  const livePinned = pinnedHere ? (plans.find((plan) => plan.train.key === pinnedHere.plan.train.key) ?? null) : null;
+  const pinSignature = livePinned
+    ? [livePinned.leaveAt, livePinned.endAt, livePinned.train.delay, livePinned.train.platform, livePinned.first?.chosen?.id, livePinned.last?.chosen?.id].join('|')
+    : '';
+  useEffect(() => {
+    if (livePinned && pinnedHere) pinTrip(livePinned, trip, pinnedHere.title);
+    // Enkel wanneer er iets aan die rit veranderde.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pinSignature]);
 
   const title = trip.direction === 'out' ? t('Naar huis', 'Going home') : t('Terug naar Leuven', 'Back to Leuven');
   const label = placeLabel(trainPrefs, trip.home);
   // "Thuis · Hasselt"; een station voor één weekend heet al zoals het station.
   const pill = label === trip.home.name ? label : `${label} · ${trip.home.name}`;
   const busDown = (legs.first && !firstSpec && !busLoading) || (legs.last && !lastSpec && !busLoading);
+
+  if (pinnedHere) return <PinnedCard pinned={pinnedHere} plan={livePinned ?? pinnedHere.plan} now={now} locale={locale} />;
 
   return (
     <View style={styles.card}>
@@ -164,10 +206,10 @@ export function BusTripCard({
               : t('Treinen ophalen', 'Loading trains')
           }
         />
-      ) : trains.length === 0 ? (
-        <Status text={t('Geen treinen meer gevonden.', 'No more trains found.')} />
+      ) : shownPlans.length === 0 ? (
+        <Status text={t('Geen treinen meer die je nog haalt.', 'No more trains you can still make.')} />
       ) : (
-        plans.map((plan) => {
+        shownPlans.map((plan) => {
           const open = openKey === plan.train.key;
           return (
             <View key={plan.train.key}>
@@ -176,7 +218,11 @@ export function BusTripCard({
                 first={plan === firstReachable}
                 direction={trip.direction}
                 locale={locale}
-                leaveAt={plan.first ? plan.leaveAt : null}
+                door={
+                  plan.first || plan.last
+                    ? { leaveAt: plan.leaveAt, endAt: plan.endAt, line: plan.first?.chosen?.line ?? plan.last?.chosen?.line ?? null }
+                    : null
+                }
                 expanded={open}
                 onOpen={() => setOpenKey(open ? null : plan.train.key)}
               />
@@ -184,12 +230,14 @@ export function BusTripCard({
                 <PlanDetail
                   plan={plan}
                   trip={trip}
-                  hasBus={hasBus}
                   alarmActive={alarmPlan === plan}
                   now={now}
                   locale={locale}
-                  onJourney={() => (hasBus ? setJourneyKey(plan.train.key) : setDetail(plan.train))}
-                  onBuses={() => setBusBoard(true)}
+                  onJourney={() => (plan.first || plan.last ? setJourneyKey(plan.train.key) : setDetail(plan.train))}
+                  onPin={() => {
+                    pinTrip(plan, trip, title);
+                    setOpenKey(null);
+                  }}
                 />
               ) : null}
             </View>
@@ -216,6 +264,17 @@ export function BusTripCard({
           <Search color={COLORS.muted} size={18} />
           <Text style={styles.elsewhereText}>{t('Ergens anders naartoe?', 'Going somewhere else?')}</Text>
         </Pressable>
+        {hasBus ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityHint={t('Alle bussen, en welke trein je met elk haalt', 'All buses, and which train each one makes')}
+            onPress={() => setBusBoard(true)}
+            style={({ pressed }) => [styles.whole, pressed && styles.pressed]}
+          >
+            <Bus color={COLORS.strong} size={18} />
+            <Text style={styles.wholeText}>{t('Bussen', 'Buses')}</Text>
+          </Pressable>
+        ) : null}
       </View>
 
       {journey ? (
@@ -233,7 +292,19 @@ export function BusTripCard({
         />
       ) : null}
       {busBoard ? (
-        <BusBoard plans={plans} legs={{ first: firstSpec, last: lastSpec }} first={first.rides} last={last.rides} now={now} locale={locale} onClose={() => setBusBoard(false)} />
+        <BusBoard
+          plans={plans}
+          legs={{ first: firstSpec, last: lastSpec }}
+          first={first.rides}
+          last={last.rides}
+          now={now}
+          locale={locale}
+          onPicked={(key) => {
+            setBusBoard(false);
+            setOpenKey(key);
+          }}
+          onClose={() => setBusBoard(false)}
+        />
       ) : null}
       <WeekendSheet visible={weekend} current={trip.home} direction={trip.direction} onClose={() => setWeekend(false)} />
       {detail ? <TrainDetail train={detail} locale={locale} onClose={() => setDetail(null)} /> : null}
@@ -262,119 +333,269 @@ function LineBadge({ line, small = false }: { line: string; small?: boolean }) {
 function PlanDetail({
   plan,
   trip,
-  hasBus,
   alarmActive,
   now,
   locale,
   onJourney,
-  onBuses,
+  onPin,
 }: {
   plan: TripPlan;
   trip: Trip;
-  hasBus: boolean;
   alarmActive: boolean;
   now: number;
   locale: Locale;
   onJourney: () => void;
-  onBuses: () => void;
+  onPin: () => void;
 }) {
-  const { train } = plan;
-  const clock = (value: number) => clockOf(value, locale);
-  const bus1 = plan.first?.chosen ?? null;
-  const bus2 = plan.last?.chosen ?? null;
-  const parts = [
-    plan.first
-      ? bus1
-        ? t(`bus ${bus1.line} om ${clock(ms(bus1.departs))} aan ${bus1.from}`, `bus ${bus1.line} at ${clock(ms(bus1.departs))} from ${bus1.from}`)
-        : t('geen bus die op tijd is', 'no bus in time')
-      : null,
-    train.canceled
-      ? t('deze trein is afgeschaft', 'this train is cancelled')
-      : train.platform
-        ? t(`trein van ${clock(trainDeparts(train))} op spoor ${train.platform}`, `train at ${clock(trainDeparts(train))} from track ${train.platform}`)
-        : t(`trein van ${clock(trainDeparts(train))}`, `train at ${clock(trainDeparts(train))}`),
-    plan.last
-      ? bus2
-        ? t(`bus ${bus2.line} om ${clock(ms(bus2.departs))}`, `bus ${bus2.line} at ${clock(ms(bus2.departs))}`)
-        : t('geen bus erna', 'no bus after')
-      : null,
-    trip.direction === 'out'
-      ? t(`thuis om ${clock(plan.endAt)}`, `home at ${clock(plan.endAt)}`)
-      : plan.last && bus2
-        ? t(`aan ${shortPlace(plan.last.spec.place)} om ${clock(plan.endAt)}`, `at ${shortPlace(plan.last.spec.place)} at ${clock(plan.endAt)}`)
-        : t(`in Leuven om ${clock(plan.endAt)}`, `in Leuven at ${clock(plan.endAt)}`),
-  ].filter((part): part is string => part !== null);
-  const body = parts.join(', ');
-  const sentence = bus1
-    ? `${t(`Weg om ${clock(plan.leaveAt)}`, `Leave at ${clock(plan.leaveAt)}`)}: ${body}.`
-    : `${body.charAt(0).toUpperCase()}${body.slice(1)}.`;
-
   return (
     <View style={styles.detail}>
-      <Text style={styles.detailText}>{plan.reachable ? sentence : t('Deze rit haal je niet meer.', 'You can no longer make this journey.')}</Text>
-      {plan.first || plan.last ? <TripBar plan={plan} /> : null}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityHint={t('Toont de hele reis, waar je ook een andere bus kiest', 'Shows the full journey, where you can also pick another bus')}
+        onPress={onJourney}
+        style={({ pressed }) => [pressed && styles.pressed]}
+      >
+        <Steps plan={plan} trip={trip} locale={locale} />
+        <View style={styles.wholeLink}>
+          <Text style={styles.wholeLinkText}>{t('Hele reis', 'Full journey')}</Text>
+          <ChevronRight color={COLORS.strong} size={16} />
+        </View>
+      </Pressable>
       <View style={styles.detailActions}>
-        {plan.reachable ? <AlarmButton plan={plan} active={alarmActive} now={now} locale={locale} /> : <View style={styles.flex} />}
-        <Pressable accessibilityRole="button" onPress={onJourney} style={({ pressed }) => [styles.whole, pressed && styles.pressed]}>
-          <Text style={styles.wholeText}>{t('Hele reis', 'Full journey')}</Text>
+        <AlarmButton plan={plan} active={alarmActive} now={now} locale={locale} />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityHint={t('Zet deze rit vast bovenaan Voor jou, tot je aankomt', 'Pins this journey at the top of For you until you arrive')}
+          onPress={onPin}
+          style={({ pressed }) => [styles.whole, pressed && styles.pressed]}
+        >
+          <Pin color={COLORS.strong} size={16} />
+          <Text style={styles.wholeText}>{t('Ik neem deze', 'I’ll take this')}</Text>
         </Pressable>
-        {hasBus ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t('Alle bussen', 'All buses')}
-            onPress={onBuses}
-            style={({ pressed }) => [styles.round, pressed && styles.pressed]}
-          >
-            <Bus color={COLORS.strong} size={20} />
-          </Pressable>
-        ) : null}
       </View>
     </View>
   );
 }
 
-/** De rit in stukken, elk zo breed als het duurt. */
-function TripBar({ plan }: { plan: TripPlan }) {
+/** Of twee ritten dezelfde zijn: dezelfde richting naar of van dezelfde thuis. */
+function sameTrip(a: Trip, b: Trip): boolean {
+  return a.direction === b.direction && a.from.id === b.from.id && a.to.id === b.to.id;
+}
+
+/* ---------- De trein die je neemt ---------- */
+
+/** Wat er nu gebeurt op een rit die vaststaat. */
+function pinnedStatus(plan: TripPlan, now: number, locale: Locale): string {
+  const clock = (value: number) => clockOf(value, locale);
+  const { train } = plan;
+  const dep = trainDeparts(train);
+  const arr = trainArrives(train);
+  const minutes = Math.ceil((plan.leaveAt - now) / 60_000);
+  const platform = train.platform ? t(`, spoor ${train.platform}`, `, track ${train.platform}`) : '';
+  if (train.canceled) return t('Deze trein is afgeschaft', 'This train is cancelled');
+  if (plan.first?.chosen && now < plan.leaveAt) {
+    if (minutes <= 1) return t('Nu vertrekken', 'Leave now');
+    return minutes < 60
+      ? t(`Over ${minutes} min vertrekken`, `Leave in ${minutes} min`)
+      : t(`Om ${clock(plan.leaveAt)} vertrekken`, `Leave at ${clock(plan.leaveAt)}`);
+  }
+  if (now < dep) {
+    const toTrain = Math.ceil((dep - now) / 60_000);
+    return toTrain < 60
+      ? t(`Trein over ${toTrain} min${platform}`, `Train in ${toTrain} min${platform}`)
+      : t(`Trein om ${clock(dep)}${platform}`, `Train at ${clock(dep)}${platform}`);
+  }
+  if (now < arr) return t(`Op de trein, aankomst om ${clock(arr)}`, `On the train, arriving at ${clock(arr)}`);
+  if (now < plan.endAt) return t(`Bijna, aankomst om ${clock(plan.endAt)}`, `Almost there, arriving at ${clock(plan.endAt)}`);
+  return t('Aangekomen', 'Arrived');
+}
+
+/**
+ * De rit die je neemt, vast bovenaan Voor jou: wat er nu moet gebeuren, het schema
+ * met waar je zit, het seintje en de hele reis. Blijft staan na het vertrek.
+ */
+export function PinnedCard({ pinned, plan, now, locale }: { pinned: PinnedTrip; plan: TripPlan; now: number; locale: Locale }) {
+  const alarm = useBusAlarm();
+  const [journey, setJourney] = useState(false);
+  const [detail, setDetail] = useState(false);
+  const hasBus = plan.first !== null || plan.last !== null;
+  const alarmActive = alarm?.key === plan.train.key;
+  return (
+    <View style={styles.card}>
+      <View style={styles.head}>
+        <Pin color={COLORS.strong} size={16} />
+        <Text style={styles.title} numberOfLines={1}>
+          {pinned.title}
+        </Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityHint={t('Maakt deze rit los en toont weer alle treinen', 'Unpins this journey and shows all trains again')}
+          onPress={unpinTrip}
+          hitSlop={6}
+          style={({ pressed }) => [styles.unpin, pressed && styles.pressed]}
+        >
+          <Text style={styles.unpinText}>{t('Andere trein', 'Other train')}</Text>
+        </Pressable>
+      </View>
+      <View style={styles.pinHead}>
+        <Text style={styles.pinStatus}>{pinnedStatus(plan, now, locale)}</Text>
+        <Text style={styles.pinSpan}>{`${clockOf(plan.leaveAt, locale)} → ${clockOf(plan.endAt, locale)}`}</Text>
+      </View>
+      <View style={styles.detail}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityHint={t('Toont de hele reis', 'Shows the full journey')}
+          onPress={() => (hasBus ? setJourney(true) : setDetail(true))}
+          style={({ pressed }) => [pressed && styles.pressed]}
+        >
+          <Steps plan={plan} trip={pinned.trip} locale={locale} now={now} />
+          <View style={styles.wholeLink}>
+            <Text style={styles.wholeLinkText}>{t('Hele reis', 'Full journey')}</Text>
+            <ChevronRight color={COLORS.strong} size={16} />
+          </View>
+        </Pressable>
+        {alarmActive || alarmAt(plan) > now ? (
+          <View style={styles.detailActions}>
+            <AlarmButton plan={plan} active={alarmActive} now={now} locale={locale} />
+          </View>
+        ) : null}
+      </View>
+      {journey ? (
+        <TripSheet
+          plan={plan}
+          trip={pinned.trip}
+          locale={locale}
+          now={now}
+          alarmActive={alarmActive}
+          onTrain={() => {
+            setJourney(false);
+            setDetail(true);
+          }}
+          onClose={() => setJourney(false)}
+        />
+      ) : null}
+      {detail ? <TrainDetail train={plan.train} locale={locale} onClose={() => setDetail(false)} /> : null}
+    </View>
+  );
+}
+
+type Step = {
+  time: number;
+  delay?: number;
+  icon: 'walk' | 'bus' | 'train' | 'change' | 'end';
+  line?: string;
+  text: string;
+  /** Een krappe overstap. */
+  warn?: boolean;
+};
+
+/** De rit als schema: één regel per stap, de overstappen tussen twee treinen inbegrepen. */
+function tripSteps(plan: TripPlan, trip: Trip): Step[] {
   const { train } = plan;
   const bus1 = plan.first?.chosen ?? null;
   const bus2 = plan.last?.chosen ?? null;
-  const dep = trainDeparts(train);
-  const arr = trainArrives(train);
-  const pieces: { kind: 'walk' | 'bus' | 'wait' | 'train'; minutes: number; label?: string }[] = [];
+  const steps: Step[] = [];
+  const minutesLate = (seconds: number) => Math.round(seconds / 60);
   if (bus1) {
-    pieces.push({ kind: 'walk', minutes: minutesBetween(plan.leaveAt, ms(bus1.departs)) });
-    pieces.push({ kind: 'bus', minutes: minutesBetween(ms(bus1.departs), ms(bus1.arrives)), label: bus1.line });
-    pieces.push({ kind: 'wait', minutes: minutesBetween(ms(bus1.arrives), dep) });
+    steps.push({ time: plan.leaveAt, icon: 'walk', text: t(`Vertrekken, ${bus1.walk} min stappen`, `Leave, ${bus1.walk} min walk`) });
+    steps.push({ time: ms(bus1.departs), delay: busLate(bus1), icon: 'bus', line: bus1.line, text: bus1.from });
+    const wait = transferMinutes(plan, 'first', bus1);
+    steps.push({
+      time: ms(bus1.arrives),
+      icon: 'change',
+      text: t(`Aan het station, ${wait} min tot de trein`, `At the station, ${wait} min until the train`),
+    });
   }
-  pieces.push({
-    kind: 'train',
-    minutes: minutesBetween(dep, arr),
-    label: train.platform ? t(`${train.kind || 'trein'} · sp ${train.platform}`, `${train.kind || 'train'} · tr ${train.platform}`) : train.kind,
+  const legs = train.legs;
+  if (legs.length === 0) {
+    steps.push({
+      time: train.departs,
+      delay: minutesLate(train.delay),
+      icon: 'train',
+      text: [train.kind, train.platform ? t(`spoor ${train.platform}`, `track ${train.platform}`) : null].filter(Boolean).join(' · '),
+    });
+  }
+  legs.forEach((leg, index) => {
+    const kind = leg.name.split(' ')[0] || train.kind;
+    const platform = leg.from.platform ? t(`spoor ${leg.from.platform}`, `track ${leg.from.platform}`) : null;
+    if (index > 0) {
+      const before = legs[index - 1];
+      const change = Math.max(
+        0,
+        Math.round((leg.from.time + leg.from.delay * 1000 - (before.to.time + before.to.delay * 1000)) / 60_000),
+      );
+      steps.push({
+        time: before.to.time,
+        delay: minutesLate(before.to.delay),
+        icon: 'change',
+        text: t(`Overstappen in ${leg.from.station}, ${change} min`, `Change at ${leg.from.station}, ${change} min`),
+        warn: change < 3,
+      });
+    }
+    steps.push({
+      time: leg.from.time,
+      delay: minutesLate(leg.from.delay),
+      icon: 'train',
+      text: [t(`${kind} naar ${leg.direction}`, `${kind} to ${leg.direction}`), platform].filter(Boolean).join(' · '),
+    });
   });
   if (bus2) {
-    pieces.push({ kind: 'wait', minutes: minutesBetween(arr, ms(bus2.departs)) });
-    pieces.push({ kind: 'bus', minutes: minutesBetween(ms(bus2.departs), ms(bus2.arrives)), label: bus2.line });
-    pieces.push({ kind: 'walk', minutes: bus2.walk });
+    const wait = transferMinutes(plan, 'last', bus2);
+    steps.push({
+      time: trainArrives(train),
+      icon: 'change',
+      text: t(`Aan ${trip.to.name}, ${wait} min tot de bus`, `At ${trip.to.name}, ${wait} min until the bus`),
+    });
+    steps.push({ time: ms(bus2.departs), delay: busLate(bus2), icon: 'bus', line: bus2.line, text: bus2.from });
   }
+  const end = plan.last ? shortPlace(plan.last.spec.place) : trip.to.name;
+  steps.push({ time: plan.endAt, icon: 'end', text: end });
+  return steps;
+}
+
+/** Met `now` toont het schema waar je zit: wat voorbij is grijs, de stap van nu vet. */
+function Steps({ plan, trip, locale, now }: { plan: TripPlan; trip: Trip; locale: Locale; now?: number }) {
+  const steps = tripSteps(plan, trip);
+  let current = -1;
+  if (now !== undefined) steps.forEach((step, index) => step.time <= now && (current = index));
   return (
-    <View style={styles.bar}>
-      {pieces
-        .filter((piece) => piece.minutes > 0)
-        .map((piece, index) =>
-          piece.kind === 'walk' ? (
-            <View key={index} style={[styles.walk, { flex: piece.minutes }]} />
-          ) : piece.kind === 'wait' ? (
-            <View key={index} style={[styles.wait, { flex: piece.minutes }]} />
-          ) : (
-            <View key={index} style={[piece.kind === 'bus' ? styles.busPiece : styles.trainPiece, { flex: piece.minutes }]}>
-              <Text style={piece.kind === 'bus' ? styles.busPieceText : styles.trainPieceText} numberOfLines={1}>
-                {piece.label}
-              </Text>
-            </View>
-          ),
-        )}
+    <View style={styles.steps}>
+      {steps.map((step, index) => (
+        <View key={index} style={[styles.step, index < current && styles.stepDone]}>
+          <Text style={[styles.stepTime, index === current && styles.stepNow]}>{clockOf(step.time, locale)}</Text>
+          <View style={styles.stepIcon}>
+            {step.icon === 'bus' && step.line ? (
+              <LineBadge line={step.line} small />
+            ) : step.icon === 'walk' ? (
+              <Footprints color={COLORS.muted} size={16} />
+            ) : step.icon === 'train' ? (
+              <TrainFront color={COLORS.strong} size={16} />
+            ) : step.icon === 'change' ? (
+              <ArrowRightLeft color={COLORS.muted} size={16} />
+            ) : (
+              <House color={COLORS.strong} size={16} />
+            )}
+          </View>
+          <Text
+            style={[
+              styles.stepText,
+              (step.icon === 'walk' || step.icon === 'change') && styles.stepTextQuiet,
+              index === current && styles.stepNow,
+              step.warn && styles.tight,
+            ]}
+            numberOfLines={1}
+          >
+            {step.text}
+          </Text>
+          {step.delay && step.delay > 0 ? <Text style={styles.late}>{`+${step.delay}`}</Text> : null}
+        </View>
+      ))}
     </View>
   );
+}
+
+function busLate(ride: AppBusRide): number {
+  return Math.round((ms(ride.departs) - ms(ride.departsPlanned)) / 60_000);
 }
 
 /* ---------- Het seintje ---------- */
@@ -516,7 +737,6 @@ function TripSheet({
   const arr = trainArrives(train);
   const delay = Math.round(train.delay / 60);
   const arrDelay = Math.round(train.arrivalDelay / 60);
-  const leg = train.legs[0];
   const total = minutesBetween(plan.leaveAt, plan.endAt);
 
   if (picking) {
@@ -556,10 +776,7 @@ function TripSheet({
   return (
     <Sheet visible title={t('Je reis', 'Your journey')} onClose={onClose}>
       <Text style={styles.sheetLead}>
-        {t(
-          `Weg om ${clockOf(plan.leaveAt, locale)} · aankomst om ${clockOf(plan.endAt, locale)} · ${span(total)}`,
-          `Leave at ${clockOf(plan.leaveAt, locale)} · arrive at ${clockOf(plan.endAt, locale)} · ${span(total)}`,
-        )}
+        {`${clockOf(plan.leaveAt, locale)} → ${clockOf(plan.endAt, locale)} · ${span(total)}`}
       </Text>
       {plan.reachable ? (
         <View style={styles.sheetAlarm}>
@@ -605,28 +822,54 @@ function TripSheet({
           )
         ) : null}
 
-        <Stop
-          time={clockOf(train.departs, locale)}
-          extra={delay > 0 ? `+${delay}` : null}
-          title={train.platform ? t(`${trip.from.name}, spoor ${train.platform}`, `${trip.from.name}, track ${train.platform}`) : trip.from.name}
-          rail={plan.first ? 'stop' : 'start'}
-          after="train"
-          onPress={onTrain}
-          hint={t('Details', 'Details')}
-          strong={!plan.first}
-        >
-          <Text style={styles.stopSub}>
-            {[
-              train.kind,
-              leg?.direction ? t(`richting ${leg.direction}`, `towards ${leg.direction}`) : null,
-              span(minutesBetween(dep, arr)),
-              train.transfers > 0 ? (train.transfers === 1 ? t('1 overstap', '1 change') : t(`${train.transfers} overstappen`, `${train.transfers} changes`)) : null,
-            ]
-              .filter(Boolean)
-              .join(' · ')}
-          </Text>
-          {train.canceled ? <Text style={styles.late}>{t('afgeschaft', 'cancelled')}</Text> : null}
-        </Stop>
+        {(train.legs.length > 0 ? train.legs : [null]).map((trainLeg, index, all) => {
+          // Elke trein apart, met de overstap ertussen. Zonder stukken (oude gegevens) één trein.
+          const fromTime = trainLeg ? trainLeg.from.time : train.departs;
+          const fromDelay = trainLeg ? Math.round(trainLeg.from.delay / 60) : delay;
+          const platform = trainLeg ? trainLeg.from.platform : train.platform;
+          const station = trainLeg ? trainLeg.from.station : trip.from.name;
+          const kind = trainLeg ? trainLeg.name.split(' ')[0] || train.kind : train.kind;
+          const legDep = trainLeg ? trainLeg.from.time + trainLeg.from.delay * 1000 : dep;
+          const legArr = trainLeg ? trainLeg.to.time + trainLeg.to.delay * 1000 : arr;
+          const before = index > 0 ? all[index - 1] : null;
+          const change = before && trainLeg ? minutesBetween(before.to.time + before.to.delay * 1000, legDep) : 0;
+          return (
+            <View key={index}>
+              {before ? (
+                <Stop
+                  time={clockOf(before.to.time, locale)}
+                  extra={before.to.delay >= 60 ? `+${Math.round(before.to.delay / 60)}` : null}
+                  title={before.to.platform ? t(`${before.to.station}, spoor ${before.to.platform}`, `${before.to.station}, track ${before.to.platform}`) : before.to.station}
+                  rail="stop"
+                  after="walk"
+                >
+                  <Text style={[styles.stopSub, change < 3 && styles.tight]}>
+                    {platform
+                      ? t(`Overstappen: ${change} min, naar spoor ${platform}`, `Change: ${change} min, to track ${platform}`)
+                      : t(`Overstappen: ${change} min`, `Change: ${change} min`)}
+                  </Text>
+                </Stop>
+              ) : null}
+              <Stop
+                time={clockOf(fromTime, locale)}
+                extra={fromDelay > 0 ? `+${fromDelay}` : null}
+                title={platform ? t(`${station}, spoor ${platform}`, `${station}, track ${platform}`) : station}
+                rail={index === 0 && !plan.first ? 'start' : 'stop'}
+                after="train"
+                onPress={index === 0 ? onTrain : undefined}
+                hint={t('Details', 'Details')}
+                strong={index === 0 && !plan.first}
+              >
+                <Text style={styles.stopSub}>
+                  {[kind, trainLeg?.direction ? t(`richting ${trainLeg.direction}`, `towards ${trainLeg.direction}`) : null, span(minutesBetween(legDep, legArr))]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </Text>
+                {index === 0 && train.canceled ? <Text style={styles.late}>{t('afgeschaft', 'cancelled')}</Text> : null}
+              </Stop>
+            </View>
+          );
+        })}
 
         <Stop
           time={clockOf(train.arrives, locale)}
@@ -678,12 +921,6 @@ function TripSheet({
           {t('Je koos zelf een bus; die blijft bewaard voor deze trein.', 'You picked a bus yourself; it stays saved for this train.')}
         </Text>
       ) : null}
-      <Text style={styles.source}>
-        {t(
-          'Bussen van De Lijn, treinen van iRail. Een tik op een bus toont de andere.',
-          'Buses from De Lijn, trains from iRail. Tap a bus to see the others.',
-        )}
-      </Text>
     </Sheet>
   );
 }
@@ -748,14 +985,13 @@ function BusOptions({
     <>
       <Text style={styles.sheetLead}>
         {leg.spec.side === 'first'
-          ? t(
-              `Voor de trein van ${clockOf(plan.train.departs, locale)}. Aangeraden is de laatste met minstens ${transfer} min om over te stappen.`,
-              `For the ${clockOf(plan.train.departs, locale)} train. Recommended is the last one with at least ${transfer} min to change.`,
-            )
-          : t(
-              `Na de trein van ${clockOf(plan.train.departs, locale)}. Aangeraden is de eerste met minstens ${transfer} min om over te stappen.`,
-              `After the ${clockOf(plan.train.departs, locale)} train. Recommended is the first one with at least ${transfer} min to change.`,
-            )}
+          ? [
+              t(`Je trein vertrekt om ${clockOf(trainDeparts(plan.train), locale)}`, `Your train leaves at ${clockOf(trainDeparts(plan.train), locale)}`),
+              plan.train.platform ? t(`spoor ${plan.train.platform}`, `track ${plan.train.platform}`) : null,
+            ]
+              .filter(Boolean)
+              .join(', ')
+          : t(`Je trein komt aan om ${clockOf(trainArrives(plan.train), locale)}`, `Your train arrives at ${clockOf(trainArrives(plan.train), locale)}`)}
       </Text>
       <View style={styles.boardCard}>
         {leg.options.map((ride, index) => {
@@ -777,18 +1013,20 @@ function BusOptions({
               <LineBadge line={ride.line} />
               <View style={styles.optionBody}>
                 <Text style={[styles.optionTime, ride.cancelled && styles.struck]}>
-                  {`${clockOf(ms(ride.departs), locale)} → ${clockOf(ms(ride.arrives), locale)}`}
+                  {leg.spec.side === 'first'
+                    ? `${clockOf(leaveFor(ride), locale)} → ${clockOf(ms(ride.arrives), locale)}`
+                    : `${clockOf(ms(ride.departs), locale)} → ${clockOf(homeAfter(ride), locale)}`}
                   {busDelay(ride) ? <Text style={styles.late}>{`  ${busDelay(ride)}`}</Text> : null}
                 </Text>
                 <Text style={styles.optionSub} numberOfLines={2}>
                   {leg.spec.side === 'first'
                     ? t(
-                        `${ride.from}, ${ride.walk} min stappen · weg om ${clockOf(leaveFor(ride), locale)}`,
-                        `${ride.from}, ${ride.walk} min walk · leave at ${clockOf(leaveFor(ride), locale)}`,
+                        `${ride.from} om ${clockOf(ms(ride.departs), locale)} · ${ride.walk} min stappen`,
+                        `${ride.from} at ${clockOf(ms(ride.departs), locale)} · ${ride.walk} min walk`,
                       )
                     : t(
-                        `${ride.to}, ${ride.walk} min stappen · thuis om ${clockOf(homeAfter(ride), locale)}`,
-                        `${ride.to}, ${ride.walk} min walk · home at ${clockOf(homeAfter(ride), locale)}`,
+                        `tot ${ride.to} · ${ride.walk} min stappen`,
+                        `to ${ride.to} · ${ride.walk} min walk`,
                       )}
                 </Text>
                 <View style={styles.inline}>
@@ -827,6 +1065,11 @@ function BusOptions({
 
 /* ---------- Alle bussen ---------- */
 
+/**
+ * Alle bussen, zoals een haltebord maar dan voor jou: per bus wanneer je vertrekt
+ * en wanneer je aan het station bent (of thuis), waar je opstapt, en welke trein
+ * je ermee haalt, met de overstaptijd. Een tik neemt die bus voor die trein.
+ */
 function BusBoard({
   plans,
   legs,
@@ -834,6 +1077,7 @@ function BusBoard({
   last,
   now,
   locale,
+  onPicked,
   onClose,
 }: {
   plans: TripPlan[];
@@ -842,27 +1086,23 @@ function BusBoard({
   last: AppBusRide[] | null;
   now: number;
   locale: Locale;
+  /** Een bus gekozen voor deze trein. */
+  onPicked: (trainKey: string) => void;
   onClose: () => void;
 }) {
   const prefs = useBusPrefs();
   const [side, setSide] = useState<Side>(legs.first ? 'first' : 'last');
   const spec = side === 'first' ? legs.first : legs.last;
-  const rides = ((side === 'first' ? first : last) ?? []).filter((ride) => ms(ride.departs) >= now - 60_000).slice(0, 14);
-  const margin = prefs.transfer * 60_000;
-  const trains = plans.map((plan) => plan.train);
+  const rides = ((side === 'first' ? first : last) ?? [])
+    .filter((ride) => (side === 'first' ? leaveFor(ride) : ms(ride.departs)) >= now - 60_000)
+    .slice(0, 14);
+  const clock = (value: number) => clockOf(value, locale);
 
-  const caption = (ride: AppBusRide): { text: string; tight: boolean } | null => {
-    if (side === 'first') {
-      const fits = trains.find((train) => trainDeparts(train) >= ms(ride.arrives) + margin);
-      const tight = trains.find((train) => trainDeparts(train) >= ms(ride.arrives) && trainDeparts(train) < ms(ride.arrives) + margin);
-      if (tight && (!fits || trainDeparts(tight) < trainDeparts(fits))) {
-        return { text: t(`krap voor de ${clockOf(tight.departs, locale)}`, `tight for the ${clockOf(tight.departs, locale)}`), tight: true };
-      }
-      return fits ? { text: t(`voor de ${clockOf(fits.departs, locale)}`, `for the ${clockOf(fits.departs, locale)}`), tight: false } : null;
-    }
-    const after = [...trains].reverse().find((train) => trainArrives(train) + margin <= ms(ride.departs));
-    return after ? { text: t(`na de ${clockOf(after.departs, locale)}`, `after the ${clockOf(after.departs, locale)}`), tight: false } : null;
-  };
+  /** De trein bij deze bus: de eerste die je ermee haalt, of de laatste waarna hij rijdt. */
+  const planFor = (ride: AppBusRide): TripPlan | null =>
+    side === 'first'
+      ? (plans.find((plan) => trainDeparts(plan.train) >= ms(ride.arrives)) ?? null)
+      : ([...plans].reverse().find((plan) => trainArrives(plan.train) <= ms(ride.departs)) ?? null);
 
   return (
     <Sheet visible title={t('Bussen', 'Buses')} onClose={onClose}>
@@ -895,43 +1135,72 @@ function BusBoard({
       ) : (
         <View style={styles.boardCard}>
           {rides.map((ride, index) => {
-            const inMin = minutesBetween(now, ms(ride.departs));
-            const info = caption(ride);
+            const plan = planFor(ride);
+            const leg = plan ? (side === 'first' ? plan.first : plan.last) : null;
+            const chosen = leg?.chosen?.id === ride.id;
+            const change = plan ? transferMinutes(plan, side, ride) : null;
+            const tight = change !== null && change < prefs.transfer;
+            const start = side === 'first' ? leaveFor(ride) : ms(ride.departs);
+            const end = side === 'first' ? ms(ride.arrives) : homeAfter(ride);
+            const where =
+              side === 'first'
+                ? t(`${ride.from} om ${clock(ms(ride.departs))} · ${ride.walk} min stappen`, `${ride.from} at ${clock(ms(ride.departs))} · ${ride.walk} min walk`)
+                : t(`${ride.from}, tot ${ride.to} · ${ride.walk} min stappen`, `${ride.from}, to ${ride.to} · ${ride.walk} min walk`);
+            const pick = () => {
+              if (!plan || !leg || ride.cancelled) return;
+              chooseBus(plan.train, side, ride.id === leg.recommended?.id ? null : ride);
+              onPicked(plan.train.key);
+            };
             return (
-              <View key={ride.id} style={[styles.option, index > 0 && styles.optionLine, ride.cancelled && styles.rowGone]}>
-                <LineBadge line={ride.line} />
+              <Pressable
+                key={ride.id}
+                accessibilityRole="button"
+                accessibilityState={{ selected: chosen, disabled: !plan || ride.cancelled }}
+                accessibilityHint={plan ? t('Neemt deze bus voor die trein', 'Takes this bus for that train') : undefined}
+                disabled={!plan || ride.cancelled}
+                onPress={pick}
+                style={({ pressed }) => [
+                  styles.option,
+                  index > 0 && styles.optionLine,
+                  chosen && styles.optionChosen,
+                  ride.cancelled && styles.rowGone,
+                  pressed && styles.pressed,
+                ]}
+              >
                 <View style={styles.optionBody}>
-                  <Text style={styles.optionTitle} numberOfLines={1}>
-                    {side === 'first' ? ride.from : ride.headsign || ride.to}
+                  <Text style={[styles.boardSpan, ride.cancelled && styles.struck]}>
+                    {`${clock(start)} → ${clock(end)}`}
+                    {busDelay(ride) ? <Text style={styles.late}>{`  ${busDelay(ride)}`}</Text> : null}
                   </Text>
-                  <Text style={[styles.optionSub, info?.tight ? styles.tight : info ? styles.okText : null]} numberOfLines={1}>
-                    {ride.cancelled
-                      ? t('rijdt niet', 'cancelled')
-                      : [
-                          side === 'first'
-                            ? t(`${ride.walk} min stappen`, `${ride.walk} min walk`)
-                            : t(`tot ${ride.to}`, `to ${ride.to}`),
-                          info?.text,
-                        ]
-                          .filter(Boolean)
-                          .join(' · ')}
-                  </Text>
+                  <View style={styles.inline}>
+                    <LineBadge line={ride.line} small />
+                    <Text style={styles.optionSub} numberOfLines={1}>
+                      {ride.cancelled ? t('rijdt niet', 'cancelled') : where}
+                    </Text>
+                  </View>
                 </View>
-                <View style={styles.boardTime}>
-                  <Text style={[styles.boardIn, ride.cancelled && styles.struck]}>
-                    {inMin <= 0 ? t('nu', 'now') : inMin < 60 ? `${inMin} min` : clockOf(ms(ride.departs), locale)}
-                  </Text>
-                  <Text style={styles.optionSub}>
-                    {clockOf(ms(ride.departs), locale)}
-                    {busDelay(ride) ? <Text style={styles.late}>{` ${busDelay(ride)}`}</Text> : null}
-                  </Text>
-                </View>
-              </View>
+                {plan ? (
+                  <View style={styles.boardTime}>
+                    <View style={styles.inline}>
+                      {chosen ? <Check color={COLORS.okInk} size={14} /> : null}
+                      <Text style={styles.boardTrain}>
+                        {side === 'first'
+                          ? t(`trein ${clock(trainDeparts(plan.train))}`, `train ${clock(trainDeparts(plan.train))}`)
+                          : t(`na ${clock(trainArrives(plan.train))}`, `after ${clock(trainArrives(plan.train))}`)}
+                      </Text>
+                    </View>
+                    {change !== null ? (
+                      <Text style={[styles.optionSub, tight && styles.tight]}>
+                        {tight ? t(`krap, ${change} min`, `tight, ${change} min`) : t(`${change} min overstap`, `${change} min to change`)}
+                      </Text>
+                    ) : null}
+                  </View>
+                ) : null}
+              </Pressable>
             );
           })}
         </View>
       )}
-      <Text style={styles.source}>{t('Realtime van De Lijn, ongeveer twee uur vooruit.', 'Real-time from De Lijn, about two hours ahead.')}</Text>
     </Sheet>
   );
 }
@@ -959,30 +1228,21 @@ const styles = StyleSheet.create({
   rowGone: { opacity: 0.45 },
   struck: { textDecorationLine: 'line-through' },
 
-  bar: { flexDirection: 'row', alignItems: 'center', gap: 2, height: 22 },
-  walk: { height: 0, borderTopWidth: 2, borderStyle: 'dashed', borderColor: COLORS.muted, minWidth: 4 },
-  wait: { height: 4, borderRadius: 2, backgroundColor: COLORS.line2, minWidth: 3 },
-  busPiece: {
-    height: 22,
-    borderRadius: 6,
-    backgroundColor: COLORS.yellow,
-    alignItems: 'center',
-    justifyContent: 'center',
-    minWidth: 18,
-    overflow: 'hidden',
-  },
-  busPieceText: { fontFamily: FONTS.bold, fontSize: 11, color: COLORS.onYellow },
-  trainPiece: {
-    height: 22,
-    borderRadius: 6,
-    backgroundColor: COLORS.strong,
-    alignItems: 'center',
-    justifyContent: 'center',
-    minWidth: 24,
-    overflow: 'hidden',
-    paddingHorizontal: 2,
-  },
-  trainPieceText: { fontFamily: FONTS.bold, fontSize: 11, color: COLORS.surface },
+  steps: { gap: 6 },
+  boardSpan: { fontFamily: FONTS.bold, fontSize: 16, color: COLORS.ink, fontVariant: ['tabular-nums'] },
+  boardTrain: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.ink, fontVariant: ['tabular-nums'] },
+  stepDone: { opacity: 0.45 },
+  stepNow: { fontFamily: FONTS.bold, color: COLORS.strong },
+  wholeLink: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-end', gap: 2, paddingTop: SPACING.sm },
+  wholeLinkText: { fontFamily: FONTS.semibold, fontSize: 13, color: COLORS.strong },
+  pinHead: { paddingHorizontal: 14, paddingBottom: SPACING.sm, gap: 2 },
+  pinStatus: { fontFamily: FONTS.bold, fontSize: 22, letterSpacing: -0.4, color: COLORS.ink },
+  pinSpan: { fontFamily: FONTS.medium, fontSize: 14, color: COLORS.muted, fontVariant: ['tabular-nums'] },
+  step: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, minHeight: 22 },
+  stepTime: { width: 44, fontFamily: FONTS.bold, fontSize: 14, color: COLORS.ink, fontVariant: ['tabular-nums'] },
+  stepIcon: { width: 26, alignItems: 'center' },
+  stepText: { flex: 1, fontFamily: FONTS.medium, fontSize: 14, color: COLORS.ink },
+  stepTextQuiet: { fontFamily: FONTS.regular, color: COLORS.muted },
   late: { fontFamily: FONTS.bold, fontSize: 12, color: COLORS.dangerInk },
   status: { paddingHorizontal: 14, paddingVertical: SPACING.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: COLORS.line },
   statusText: { ...TYPE.small, color: COLORS.muted },
@@ -1004,18 +1264,20 @@ const styles = StyleSheet.create({
   },
   elsewhereText: { fontFamily: FONTS.regular, fontSize: 15, color: COLORS.muted },
   detail: { gap: SPACING.md, paddingHorizontal: 14, paddingTop: 4, paddingBottom: 14, backgroundColor: COLORS.paper2 },
-  detailText: { fontFamily: FONTS.regular, fontSize: 14, lineHeight: 20, color: COLORS.body },
   detailActions: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
-  whole: { height: 44, paddingHorizontal: SPACING.lg, borderRadius: RADIUS.pill, backgroundColor: COLORS.wash, justifyContent: 'center' },
-  wholeText: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.strong },
-  round: {
-    width: 44,
+  whole: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
     height: 44,
+    paddingHorizontal: SPACING.lg,
     borderRadius: RADIUS.pill,
     backgroundColor: COLORS.wash,
-    alignItems: 'center',
     justifyContent: 'center',
   },
+  unpin: { marginLeft: 'auto', paddingVertical: SPACING.sm, paddingHorizontal: SPACING.sm },
+  unpinText: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.strong },
+  wholeText: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.strong },
   alarm: {
     height: 44,
     borderRadius: RADIUS.pill,
@@ -1079,34 +1341,23 @@ const styles = StyleSheet.create({
   tight: { fontFamily: FONTS.semibold, color: COLORS.lowInk },
   okText: { color: COLORS.okInk },
   note: { ...TYPE.small, color: COLORS.muted, marginTop: SPACING.sm },
-  source: { ...TYPE.small, color: COLORS.muted, marginTop: SPACING.md },
 
   backRow: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', paddingVertical: SPACING.sm, marginBottom: SPACING.sm },
   backText: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.strong },
   boardCard: { backgroundColor: COLORS.surface, borderRadius: 16, overflow: 'hidden' },
   option: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, paddingHorizontal: SPACING.md, paddingVertical: 12 },
   optionLine: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: COLORS.line },
-  optionChosen: { backgroundColor: COLORS.paper2 },
+  optionChosen: { backgroundColor: COLORS.okBg },
   optionBody: { flex: 1, gap: 2 },
   optionTime: { fontFamily: FONTS.bold, fontSize: 16, color: COLORS.ink, fontVariant: ['tabular-nums'] },
-  optionTitle: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.ink },
   optionSub: { fontFamily: FONTS.regular, fontSize: 12, lineHeight: 16, color: COLORS.muted },
   pill: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: RADIUS.pill, backgroundColor: COLORS.okBg },
   pillText: { fontFamily: FONTS.semibold, fontSize: 11, color: COLORS.okInk },
   boardTime: { alignItems: 'flex-end' },
-  boardIn: { fontFamily: FONTS.bold, fontSize: 17, color: COLORS.ink },
 
   segment: { flexDirection: 'row', padding: 3, borderRadius: RADIUS.pill, backgroundColor: COLORS.wash, marginBottom: SPACING.md },
   segmentItem: { flex: 1, height: 38, borderRadius: RADIUS.pill, alignItems: 'center', justifyContent: 'center' },
   segmentActive: { backgroundColor: COLORS.selected },
   segmentText: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.body },
   segmentTextActive: { color: COLORS.onSelected },
-  sheetLink: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: SPACING.md,
-    marginTop: SPACING.sm,
-  },
-  sheetLinkText: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.strong },
 });
