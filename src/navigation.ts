@@ -94,6 +94,8 @@ export const TAB_ROUTES = {
     'blok-statistieken',
     'verzameling',
     'blok-winkel',
+    // Je figuur maken, vanuit de winkel, Mijn Leuven of de groepsfoto (december 2026).
+    'figuur',
     'lokalen',
     'vak/[id]',
     'cudi-bestellingen',

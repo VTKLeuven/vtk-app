@@ -13,6 +13,7 @@ import { getPref, setPref } from '../../storage';
 import { COLORS, FONTS, PIXEL, RADIUS, SPACING, TYPE } from '../../theme/tokens';
 import { MarqueeText } from '../MarqueeText';
 import { Sheet } from '../planning/PlanningSheets';
+import { GroupPhotoCard } from './Figuur';
 import { Button, Card, CardList } from '../ui';
 import { MemberAvatar, ProgressBar, Segments } from './blokArt';
 import { NudgeButton, useNudges } from './BlokBerichten';
@@ -498,6 +499,11 @@ export function GroupBoard({
               </Text>
             </View>
           </View>
+          <GroupPhotoCard
+            title={pickedPost.name}
+            members={group.members.filter((member) => (member.post ?? '').split(' · ').includes(pickedPost.name))}
+            total={pickedPost.memberCount}
+          />
           <CardList>
             {group.members
               .filter((member) => (member.post ?? '').split(' · ').includes(pickedPost.name))

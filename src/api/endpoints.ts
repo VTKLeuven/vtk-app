@@ -71,6 +71,7 @@ import type {
   AppStudyNudgeKind,
   AppStudyNudgeResult,
   AppStudyShop,
+  AppStudyShopInput,
   AppStudyStats,
   AppStudyVisitorFind,
   AppStudyVisitorKey,
@@ -599,8 +600,11 @@ export function fetchStudyShop(): Promise<AppStudyShop> {
   return apiFetch(appApi('/studeren/winkel'));
 }
 
-/** Iets kopen (`avatar:<sleutel>`), een avatar dragen (`null` = je foto) of een thema kiezen. */
-export function updateStudyShop(input: { buy: string } | { avatar: string | null } | { theme: string }): Promise<AppStudyShop> {
+/**
+ * Iets kopen (`avatar:<sleutel>`, of een lijst stukken van je figuur), een avatar dragen
+ * (`null` = je foto, `figuur` = je figuur), een thema kiezen of je figuur bewaren.
+ */
+export function updateStudyShop(input: AppStudyShopInput): Promise<AppStudyShop> {
   return apiFetch(appApi('/studeren/winkel'), { method: 'POST', body: input });
 }
 

@@ -573,6 +573,22 @@ dat laat laden is daar verplicht; in een oudere build toont Treinen de wielen te
   `scripts/blokken/feest.py` in een eigen `feest.json` met een eigen kleurentabel; `src/blokken/feest.ts`
   zet ze neer en `BlokFeest.tsx` tekent de lasers, de confetti en de lampen. Enkel op Mijn Leuven,
   de groep en op bezoek, niet in de winkel.
+  **Je figuur** (`src/avatar/`, `src/screens/figuur.tsx`, 9 december 2026, het canvas op
+  https://claude.ai/artifact/BwEUzo64eDZkoNDLAwcCW1): jezelf als blokjesfiguur in de stijl van de stad, als avatar in
+  plaats van je foto (`avatar: "figuur"`). Lichaam (man, vrouw, neutraal, lengte, postuur,
+  spieren, huid) en gezicht zijn gratis; kapsels, kleuren, kleren, iets op je hoofd en extra's
+  (veel per richting: labojas, fluohesje, soldeerbout, wafer, ...) koop je per stuk met
+  bakstenen. Het praesidiumshirt, de praesidiumtrui en het lint zijn enkel voor wie ooit op
+  een post stond (`praesidium` in de winkel, `wasPraesidium` op de site). Wat bestaat en wat het
+  kost, staat in het contract (`STUDY_LOOK_ITEMS`, sleutels `look:<deel>.<naam>`); de namen en
+  waar een extra zit (één per hand) staan in `src/avatar/catalog.ts`. **De figuur wordt op het
+  toestel getekend**: `voxel.ts` bouwt ze uit blokjes, `png.ts` maakt er een PNG van, en
+  `render.ts` doet dat in een wachtrij die de app laat ademen en alles bewaart. Hermes heeft
+  geen JIT: een figuur kost er zo'n 20 ms, dus teken nooit tientallen tegelijk buiten die
+  wachtrij. Elke groep heeft onder "Wat jullie nu bouwen" een **groepsfoto** van iedereen met
+  een figuur voor het kasteel van Arenberg (`GroupPhotoCard` in `Figuur.tsx`), om in te zoomen;
+  in de praesidiumgroep ook per post, in het blad van die post. Burgieclan toont de figuren
+  nog niet: daar staat een oude kopie van het contract.
 - `src/lessonsWidget.ts` - de widget met je lessen (december 2026): je volgende drie
   lessen als lijst, je dag als strook, en op een iPhone ook op het vergrendelscherm. De app
   zet een week aan fasen klaar uit de planning van Home; de widget beslist niets. Native in

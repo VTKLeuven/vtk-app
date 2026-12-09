@@ -1,3 +1,4 @@
+import { ChevronRight, UserRound } from 'lucide-react-native';
 import { useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
@@ -11,11 +12,13 @@ import { CARD_SHADOW } from '../components/HomeSection';
 import { YellowHead } from '../components/YellowHead';
 import { AvatarImage, BuildingImage, Coins, Segments } from '../components/studies/blokArt';
 import { Island } from '../components/studies/BlokEiland';
+import { FigurePortrait } from '../components/studies/Figuur';
 import { shopErrorText } from '../components/studies/BlokDoelen';
 import { Button, Card, ErrorState, Loading } from '../components/ui';
 import { formatSpan } from '../format';
 import { t } from '../i18n';
-import { COLORS, FONTS, SPACING, TYPE } from '../theme/tokens';
+import { useTabRouter } from '../navigation';
+import { COLORS, FONTS, PIXEL, SPACING, TYPE } from '../theme/tokens';
 
 type Tab = 'burgie' | 'dieren' | 'verdiend' | 'themas';
 
@@ -41,6 +44,7 @@ const PREVIEW = ['park', 'kasteel', 'bos', 'alma3'].map((building) => ({ key: bu
  */
 export default function BlokWinkelScreen() {
   const { width } = useWindowDimensions();
+  const router = useTabRouter();
   const [tab, setTab] = useState<Tab>('burgie');
   const [picked, setPicked] = useState<string | null>(null);
   const [fresh, setFresh] = useState<AppStudyShop | null>(null);
@@ -91,6 +95,28 @@ export default function BlokWinkelScreen() {
           )}
         </Text>
       </View>
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => router.push('/figuur')}
+        style={({ pressed }) => [styles.figure, pressed && styles.pressed]}
+      >
+        {shop.look ? (
+          <FigurePortrait look={shop.look} size={56} />
+        ) : (
+          <View style={styles.figureEmpty}>
+            <UserRound color={COLORS.strong} size={26} />
+          </View>
+        )}
+        <View style={styles.flex}>
+          <Text style={styles.name}>{t('Je figuur', 'Your figure')}</Text>
+          <Text style={styles.hint}>
+            {shop.look
+              ? t('Kapsel, kleren en wat bij je richting hoort.', 'Hair, clothes and what fits your programme.')
+              : t('Maak jezelf als blokjesfiguur, voor je groep en de groepsfoto.', 'Make yourself as a block figure, for your group and the group photo.')}
+          </Text>
+        </View>
+        <ChevronRight color={COLORS.muted} size={20} />
+      </Pressable>
       <Segments
         value={tab}
         options={[
@@ -246,6 +272,17 @@ const styles = StyleSheet.create({
   content: { padding: SPACING.lg, gap: SPACING.lg },
   flex: { flex: 1 },
   saldo: { flexDirection: 'row', alignItems: 'center', gap: SPACING.lg },
+  figure: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.md,
+    padding: SPACING.md,
+    borderRadius: 20,
+    backgroundColor: COLORS.raised,
+    ...CARD_SHADOW,
+  },
+  figureEmpty: { width: 56, height: 56, borderRadius: 16, backgroundColor: PIXEL.tiles.sky, alignItems: 'center', justifyContent: 'center' },
+  pressed: { opacity: 0.85 },
   hint: { ...TYPE.small, color: COLORS.muted },
   preview: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, marginBottom: SPACING.md },
   name: { fontFamily: FONTS.bold, fontSize: 19, letterSpacing: -0.4, color: COLORS.ink },

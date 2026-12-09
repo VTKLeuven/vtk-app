@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
-import type { AppStudyLandmark, AppStudyMemberState } from '../../api/contract';
+import { STUDY_AVATAR_FIGURE, type AppStudyLandmark, type AppStudyMemberState } from '../../api/contract';
 import { AVATARS, COIN } from '../../blokken/avatars';
 import { landmarkProgress } from '../../blokken/buildings';
 import type { Plot } from '../../blokken/layout';
@@ -9,6 +9,7 @@ import { buildingSprite, craneSprite, landmarkSprite, type Look, type Sprite } f
 import { t } from '../../i18n';
 import { initials } from '../../planning/friends';
 import { COLORS, FONTS, RADIUS, TYPE } from '../../theme/tokens';
+import { FigurePortrait } from './Figuur';
 
 /** De beelden en kleine bouwstenen die de schermen van Samen blokken delen. */
 
@@ -105,6 +106,13 @@ export function AvatarImage({ avatar, size }: { avatar: string; size: number }) 
 /** De gekozen avatar van een lid, anders zijn profielfoto, anders zijn initialen. `ring`: een gele rand wie bezig is. */
 export function MemberAvatar({ member, size = 36, ring = true }: { member: AppStudyMemberState; size?: number; ring?: boolean }) {
   const live = ring && member.studying ? styles.live : null;
+  if (member.avatar === STUDY_AVATAR_FIGURE && member.look) {
+    return (
+      <View style={[{ borderRadius: size * 0.34 }, live]}>
+        <FigurePortrait look={member.look} size={size} label={member.name} />
+      </View>
+    );
+  }
   if (member.avatar && AVATARS[member.avatar]) {
     return (
       <View style={[{ borderRadius: size * 0.34 }, live]}>

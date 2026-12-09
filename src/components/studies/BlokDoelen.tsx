@@ -32,6 +32,10 @@ export function shopErrorText(error: unknown): string {
     case 'NOT_OWNED':
     case 'UNKNOWN_ITEM':
       return t('Dat kan je hier niet kiezen.', 'You cannot choose that here.');
+    case 'BAD_LOOK':
+      return t('Iets aan je figuur kent de server niet. Werk de app bij.', 'The server does not know part of your figure. Update the app.');
+    case 'NO_LOOK':
+      return t('Bewaar eerst je figuur.', 'Save your figure first.');
     default:
       return messageFor(error instanceof Error ? error : null);
   }

@@ -24,6 +24,7 @@ import { lockRequired } from '../../components/studies/BlokSlot';
 import { Card, CardList, ErrorState, Loading, SectionHeading, StaleNotice } from '../../components/ui';
 import { formatSpan } from '../../format';
 import { t } from '../../i18n';
+import { GroupPhotoCard } from '../../components/studies/Figuur';
 import { useTabRouter } from '../../navigation';
 import { IS_DARK } from '../../theme/mode';
 import { COLORS, FONTS, HEAD, PIXEL, RADIUS, SPACING, TYPE } from '../../theme/tokens';
@@ -192,6 +193,14 @@ export default function StudiegroepScreen() {
             <Maximize2 color={COLORS.strong} size={16} />
           </View>
         </Pressable>
+
+        <SectionHeading>{t('Groepsfoto', 'Group photo')}</SectionHeading>
+        <GroupPhotoCard
+          title={group.name}
+          members={group.members}
+          total={group.members.length}
+          onMake={group.members.some((member) => member.isYou && !member.look) ? () => router.push('/figuur') : undefined}
+        />
 
         {group.kind === 'praesidium' && !group.isOwner ? null : (
         <CardList>

@@ -1,0 +1,555 @@
+import { Image } from 'expo-image';
+import { Check, RotateCw } from 'lucide-react-native';
+import { useState } from 'react';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+
+import { STUDY_AVATAR_FIGURE, STUDY_LOOK_DEFAULT, type AppStudyLook, type AppStudyLookPart, type AppStudyShop } from '../api/contract';
+import { fetchStudyShop, updateStudyShop } from '../api/endpoints';
+import { messageFor, useResource } from '../api/useResource';
+import { LABELS, choicesOf, cleanLook, owns, priceOf, toBuy, toggleExtra } from '../avatar/catalog';
+import { lookKey, useFigureImage } from '../avatar/render';
+import { EYES, HAIR, SKINS, type FigurePart } from '../avatar/voxel';
+import { HeadScroll } from '../components/HeadScroll';
+import { CARD_SHADOW } from '../components/HomeSection';
+import { barMargin, useTabBarSpace } from '../components/TabBar';
+import { YellowHead } from '../components/YellowHead';
+import { shopErrorText } from '../components/studies/BlokDoelen';
+import { Coins, Segments } from '../components/studies/blokArt';
+import { Button, ErrorState, Loading } from '../components/ui';
+import { t } from '../i18n';
+import { COLORS, FONTS, HEAD, PIXEL, RADIUS, SPACING, TYPE } from '../theme/tokens';
+
+type Tab = 'lichaam' | 'gezicht' | 'haar' | 'kleren' | 'hoofd' | 'extra';
+const TABS: { value: Tab; label: string }[] = [
+  { value: 'lichaam', label: t('Lichaam', 'Body') },
+  { value: 'gezicht', label: t('Gezicht', 'Face') },
+  { value: 'haar', label: t('Haar', 'Hair') },
+  { value: 'kleren', label: t('Kleren', 'Clothes') },
+  { value: 'hoofd', label: t('Hoofd', 'Head') },
+  { value: 'extra', label: t("Extra's", 'Extras') },
+];
+
+/** Wat een tegel van elk deel toont: het hoofd recht van voren, of een stuk van de schuine figuur. */
+const PREVIEW: Record<AppStudyLookPart, FigurePart> = {
+  hair: 'hoofd',
+  hairColor: 'hoofd',
+  eyes: 'hoofd',
+  beard: 'hoofd',
+  glasses: 'hoofd',
+  head: 'hoofd',
+  top: 'boven',
+  bottom: 'onder',
+  shoes: 'voeten',
+  extras: 'figuur',
+};
+
+/**
+ * Je figuur maken (december 2026): jezelf als blokjesfiguur, in de stijl van de stad.
+ * Lichaam en gezicht zijn gratis; wat opvalt, koop je met bakstenen. Je ziet alles
+ * meteen aan, ook wat je nog niet hebt, en pas bij het bewaren betaal je wat erbij komt.
+ * De figuur komt in de ranglijst in de plaats van je foto als je dat kiest, en staat
+ * altijd op de groepsfoto van je groepen.
+ */
+export default function FiguurScreen() {
+  const resource = useResource('studeren-winkel', fetchStudyShop);
+  const [fresh, setFresh] = useState<AppStudyShop | null>(null);
+  const shop = fresh ?? resource.data;
+  const [draft, setDraft] = useState<AppStudyLook | null>(null);
+  const [tab, setTab] = useState<Tab>('lichaam');
+  const [busy, setBusy] = useState(false);
+  const tabSpace = useTabBarSpace();
+
+  const head = (
+    <YellowHead
+      title={t('Je figuur', 'Your figure')}
+      back
+      right={shop ? <Coins amount={shop.coins} size={28} color={HEAD.ink} /> : undefined}
+    />
+  );
+  if (!shop) {
+    return (
+      <HeadScroll head={head} style={styles.root} contentContainerStyle={styles.content}>
+        {resource.error ? (
+          <ErrorState message={messageFor(resource.error)} onRetry={() => void resource.refresh()} />
+        ) : (
+          <Loading label={t('Je figuur ophalen', 'Loading your figure')} />
+        )}
+      </HeadScroll>
+    );
+  }
+
+  const saved = shop.look ? cleanLook(shop.look) : null;
+  const look = draft ?? saved ?? STUDY_LOOK_DEFAULT;
+  const changed = !saved || lookKey(look) !== lookKey(saved);
+  const { items, total } = toBuy(shop, look);
+  const short = total - shop.coins;
+  const wearing = shop.avatar === STUDY_AVATAR_FIGURE;
+  const set = (change: Partial<AppStudyLook>) => setDraft({ ...look, ...change });
+
+  const save = async () => {
+    setBusy(true);
+    try {
+      if (items.length > 0) setFresh(await updateStudyShop({ buy: items }));
+      const next = await updateStudyShop({ look });
+      // Wie voor het eerst een figuur bewaart, draagt hem meteen; daarna kies je zelf.
+      setFresh(!saved && next.avatar === null ? await updateStudyShop({ avatar: STUDY_AVATAR_FIGURE }) : next);
+      setDraft(null);
+      void resource.refresh();
+    } catch (error) {
+      Alert.alert(t('Dat lukte niet', 'That did not work'), shopErrorText(error));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const wear = async (on: boolean) => {
+    setBusy(true);
+    try {
+      setFresh(await updateStudyShop({ avatar: on ? STUDY_AVATAR_FIGURE : null }));
+    } catch (error) {
+      Alert.alert(t('Dat lukte niet', 'That did not work'), shopErrorText(error));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const tiles = (part: AppStudyLookPart, current: string | null, pick: (name: string | null) => void, none?: string) => (
+    <Tiles part={part} look={look} shop={shop} current={current} onPick={pick} none={none} />
+  );
+
+  return (
+    <View style={styles.root}>
+      <HeadScroll head={head} style={styles.root} contentContainerStyle={styles.content}>
+        <Stage look={look} />
+
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs}>
+          {TABS.map((option) => {
+            const on = option.value === tab;
+            return (
+              <Pressable
+                key={option.value}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: on }}
+                onPress={() => setTab(option.value)}
+                style={[styles.tab, on && styles.tabOn]}
+              >
+                <Text style={[styles.tabText, on && styles.tabTextOn]}>{option.label}</Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+
+        {tab === 'lichaam' ? (
+          <>
+            <Group title={t('Lichaam', 'Body')}>
+              <Segments
+                value={look.body}
+                options={[
+                  { value: 'man', label: t('Man', 'Man') },
+                  { value: 'vrouw', label: t('Vrouw', 'Woman') },
+                  { value: 'neutraal', label: t('Neutraal', 'Neutral') },
+                ]}
+                onChange={(body) => set({ body })}
+              />
+            </Group>
+            <Group title={t('Huidskleur', 'Skin tone')}>
+              <Swatches
+                colors={SKINS.map((color, index) => ({ key: String(index), color, label: t(`Huidskleur ${index + 1}`, `Skin tone ${index + 1}`) }))}
+                current={String(look.skin)}
+                onPick={(key) => set({ skin: Number(key) })}
+              />
+            </Group>
+            <Group title={t('Lengte', 'Height')}>
+              <Steps value={look.height} labels={[t('Klein', 'Short'), t('Gemiddeld', 'Average'), t('Groot', 'Tall'), t('Heel groot', 'Very tall')]} onChange={(height) => set({ height })} />
+            </Group>
+            <Group title={t('Postuur', 'Build')}>
+              <Steps value={look.build} labels={[t('Tenger', 'Slim'), t('Gewoon', 'Regular'), t('Stevig', 'Sturdy'), t('Fors', 'Broad')]} onChange={(build) => set({ build })} />
+            </Group>
+            <Group title={t('Spieren', 'Muscles')}>
+              <Steps value={look.muscles} labels={[t('Gewoon', 'Regular'), t('Sportief', 'Athletic'), t('Gespierd', 'Muscular')]} onChange={(muscles) => set({ muscles })} />
+            </Group>
+          </>
+        ) : null}
+
+        {tab === 'gezicht' ? (
+          <>
+            <Group title={t('Ogen', 'Eyes')}>
+              <Swatches
+                colors={choicesOf('eyes', shop).map((key) => ({ key, color: EYES[key], label: LABELS.eyes[key].name }))}
+                current={look.eyes}
+                onPick={(eyes) => set({ eyes })}
+              />
+            </Group>
+            <Group title={t('Wenkbrauwen', 'Eyebrows')}>
+              <Steps value={look.brows} labels={[t('Dun', 'Thin'), t('Gewoon', 'Regular'), t('Dik', 'Thick')]} onChange={(brows) => set({ brows })} />
+            </Group>
+            <Group title={t('Neus', 'Nose')}>
+              <Steps value={look.nose} labels={[t('Klein', 'Small'), t('Gewoon', 'Regular'), t('Groot', 'Large')]} onChange={(nose) => set({ nose })} />
+            </Group>
+            <Group title={t('Mond', 'Mouth')}>
+              <Steps value={look.mouth} labels={[t('Neutraal', 'Neutral'), t('Glimlach', 'Smile'), t('Lach', 'Grin')]} onChange={(mouth) => set({ mouth })} />
+            </Group>
+            <Group title={t('Kin', 'Chin')}>
+              <Steps value={look.jaw} labels={[t('Smal', 'Narrow'), t('Gewoon', 'Regular'), t('Hoekig', 'Square')]} onChange={(jaw) => set({ jaw })} />
+            </Group>
+            <Group title={t('Sproeten', 'Freckles')}>
+              <Steps value={look.freckles} labels={[t('Geen', 'None'), t('Wat', 'Some'), t('Veel', 'Lots')]} onChange={(freckles) => set({ freckles })} />
+            </Group>
+            <Group title={t('Bril', 'Glasses')}>{tiles('glasses', look.glasses, (glasses) => set({ glasses }), t('Geen bril', 'No glasses'))}</Group>
+            <Group title={t('Baard', 'Beard')}>{tiles('beard', look.beard, (beard) => set({ beard }), t('Geen baard', 'No beard'))}</Group>
+          </>
+        ) : null}
+
+        {tab === 'haar' ? (
+          <>
+            <Group title={t('Haarkleur', 'Hair colour')}>
+              <Swatches
+                colors={choicesOf('hairColor', shop).map((key) => ({
+                  key,
+                  color: HAIR[key],
+                  label: LABELS.hairColor[key].name,
+                  price: owns(shop, 'hairColor', key) ? undefined : (priceOf('hairColor', key) as number),
+                }))}
+                current={look.hairColor}
+                onPick={(hairColor) => set({ hairColor })}
+              />
+            </Group>
+            <Group title={t('Kapsel', 'Hairstyle')}>{tiles('hair', look.hair, (hair) => set({ hair: hair ?? 'kort' }))}</Group>
+          </>
+        ) : null}
+
+        {tab === 'kleren' ? (
+          <>
+            <Group title={t('Bovenstuk', 'Top')}>{tiles('top', look.top, (top) => set({ top: top ?? 'tshirt_wit' }))}</Group>
+            <Group title={t('Broek', 'Trousers')}>{tiles('bottom', look.bottom, (bottom) => set({ bottom: bottom ?? 'jeans' }))}</Group>
+            <Group title={t('Schoenen', 'Shoes')}>{tiles('shoes', look.shoes, (shoes) => set({ shoes: shoes ?? 'wit' }))}</Group>
+          </>
+        ) : null}
+
+        {tab === 'hoofd' ? (
+          <Group title={t('Op je hoofd', 'On your head')}>{tiles('head', look.head, (headwear) => set({ head: headwear }), t('Niets', 'Nothing'))}</Group>
+        ) : null}
+
+        {tab === 'extra' ? (
+          <Group
+            title={t("Wat je draagt of vasthoudt", 'What you wear or hold')}
+            hint={t('Eén ding per hand, en één om je hals.', 'One thing per hand, and one around your neck.')}
+          >
+            <Tiles
+              part="extras"
+              look={look}
+              shop={shop}
+              current={null}
+              selected={look.extras}
+              onPick={(extra) => extra && set({ extras: toggleExtra(look.extras, extra) })}
+            />
+          </Group>
+        ) : null}
+
+        {saved ? (
+          <View style={styles.wearRow}>
+            <Text style={[styles.body, styles.flex]}>
+              {wearing
+                ? t('Je figuur staat in de ranglijst in de plaats van je foto.', 'Your figure replaces your photo on the leaderboard.')
+                : t('In de ranglijst staat nu je foto of je avatar.', 'The leaderboard now shows your photo or avatar.')}
+            </Text>
+            <Button
+              label={wearing ? t('Toon mijn foto', 'Show my photo') : t('Gebruik figuur', 'Use figure')}
+              variant="ghost"
+              disabled={busy}
+              onPress={() => void wear(!wearing)}
+            />
+          </View>
+        ) : null}
+        <Text style={styles.hint}>
+          {t(
+            'Je figuur staat ook op de groepsfoto van elke groep waar je in zit.',
+            'Your figure is also in the group photo of every group you are in.',
+          )}
+        </Text>
+      </HeadScroll>
+
+      {changed ? (
+        <View style={[styles.bar, { marginBottom: barMargin(tabSpace) }]}>
+          <View style={styles.flex}>
+            {total > 0 ? <Coins amount={total} size={24} /> : <Text style={styles.barTotal}>{t('Alles is van jou', 'You own all of it')}</Text>}
+            {short > 0 ? (
+              <Text style={styles.hint}>{t(`Nog ${short} bakstenen te gaan`, `${short} bricks to go`)}</Text>
+            ) : draft ? (
+              <Text style={styles.link} onPress={() => setDraft(null)}>
+                {t('Terugzetten', 'Reset')}
+              </Text>
+            ) : null}
+          </View>
+          <View style={styles.barButton}>
+            <Button
+              label={total > 0 ? t('Kopen en bewaren', 'Buy and save') : t('Bewaren', 'Save')}
+              disabled={busy || short > 0}
+              busy={busy}
+              onPress={() => void save()}
+            />
+          </View>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/** De figuur in het groot, schuin of recht van voren, en om te draaien. */
+function Stage({ look }: { look: AppStudyLook }) {
+  const { width } = useWindowDimensions();
+  const [view, setView] = useState<'figuur' | 'portret'>('figuur');
+  const [turns, setTurns] = useState(0);
+  const image = useFigureImage(look, view, 4, view === 'figuur' ? turns : 0, true);
+  const box = Math.min(width - SPACING.lg * 2, 420);
+  const tall = box * 0.86;
+  let size = { width: 0, height: 0 };
+  if (image) {
+    const fit = Math.min((box - SPACING.lg * 2) / image.w, (tall - SPACING.lg) / image.h);
+    size = { width: image.w * fit, height: image.h * fit };
+  }
+  return (
+    <View style={[styles.stage, { height: tall + 56 }]}>
+      <View style={[styles.stageImage, { height: tall }]}>
+        {image ? <Image source={{ uri: image.uri }} contentFit="fill" style={size} accessibilityLabel={t('Je figuur', 'Your figure')} /> : null}
+      </View>
+      <View style={styles.stageBar}>
+        <Segments
+          value={view}
+          options={[
+            { value: 'figuur', label: t('Figuur', 'Figure') },
+            { value: 'portret', label: t('Portret', 'Portrait') },
+          ]}
+          onChange={setView}
+          style={styles.flex}
+        />
+        {view === 'figuur' ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('Draaien', 'Turn around')}
+            onPress={() => setTurns((n) => (n + 1) % 4)}
+            style={({ pressed }) => [styles.turn, pressed && styles.pressed]}
+          >
+            <RotateCw color={COLORS.strong} size={20} />
+          </Pressable>
+        ) : null}
+      </View>
+    </View>
+  );
+}
+
+function Group({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
+  return (
+    <View style={styles.group}>
+      <Text style={styles.groupTitle}>{title}</Text>
+      {hint ? <Text style={styles.hint}>{hint}</Text> : null}
+      {children}
+    </View>
+  );
+}
+
+function Steps({ value, labels, onChange }: { value: number; labels: string[]; onChange: (next: number) => void }) {
+  return (
+    <Segments
+      value={String(value)}
+      options={labels.map((label, index) => ({ value: String(index), label }))}
+      onChange={(next) => onChange(Number(next))}
+    />
+  );
+}
+
+function Swatches({
+  colors,
+  current,
+  onPick,
+}: {
+  colors: { key: string; color: string; label: string; price?: number }[];
+  current: string;
+  onPick: (key: string) => void;
+}) {
+  return (
+    <View style={styles.swatches}>
+      {colors.map((entry) => {
+        const on = entry.key === current;
+        return (
+          <Pressable
+            key={entry.key}
+            accessibilityRole="button"
+            accessibilityLabel={entry.price ? `${entry.label}, ${entry.price} ${t('bakstenen', 'bricks')}` : entry.label}
+            accessibilityState={{ selected: on }}
+            onPress={() => onPick(entry.key)}
+            style={[styles.swatchRing, on && styles.swatchRingOn]}
+          >
+            <View style={[styles.swatch, { backgroundColor: entry.color }]} />
+            {entry.price ? <Text style={styles.swatchPrice}>{entry.price}</Text> : null}
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+/** Tegels met elk stuk van een deel aan jouw figuur; wat je niet hebt, toont zijn prijs. */
+function Tiles({
+  part,
+  look,
+  shop,
+  current,
+  selected,
+  onPick,
+  none,
+}: {
+  part: AppStudyLookPart;
+  look: AppStudyLook;
+  shop: AppStudyShop;
+  current: string | null;
+  /** Voor de extra's: alles wat aanstaat. */
+  selected?: string[];
+  onPick: (name: string | null) => void;
+  /** Een tegel om dit deel leeg te laten, met deze naam. */
+  none?: string;
+}) {
+  const { width } = useWindowDimensions();
+  const tile = Math.floor((Math.min(width, 560) - SPACING.lg * 2 - SPACING.sm * 2) / 3);
+  const names = choicesOf(part, shop);
+  return (
+    <View style={styles.tiles}>
+      {none ? <Tile part={part} look={look} name={null} label={none} on={current === null} size={tile} onPress={() => onPick(null)} /> : null}
+      {names.map((name) => {
+        const price = priceOf(part, name);
+        const mine = owns(shop, part, name);
+        return (
+          <Tile
+            key={name}
+            part={part}
+            look={look}
+            name={name}
+            label={LABELS[part][name].name}
+            hint={LABELS[part][name].hint}
+            price={mine ? undefined : price}
+            on={selected ? selected.includes(name) : current === name}
+            size={tile}
+            onPress={() => onPick(name)}
+          />
+        );
+      })}
+    </View>
+  );
+}
+
+function Tile({
+  part,
+  look,
+  name,
+  label,
+  hint,
+  price,
+  on,
+  size,
+  onPress,
+}: {
+  part: AppStudyLookPart;
+  look: AppStudyLook;
+  name: string | null;
+  label: string;
+  hint?: string;
+  price?: number | 'praesidium';
+  on: boolean;
+  size: number;
+  onPress: () => void;
+}) {
+  // De tegel toont jou met dit stuk aan. Bij een kapsel zonder hoed, anders zie je het niet.
+  const variant: AppStudyLook =
+    part === 'extras'
+      ? { ...look, extras: name ? toggleExtra(look.extras.includes(name) ? look.extras.filter((e) => e !== name) : look.extras, name) : look.extras }
+      : { ...look, [part]: name, ...(part === 'hair' ? { head: null } : {}) };
+  const image = useFigureImage(variant, PREVIEW[part], 3);
+  const inner = size - 16;
+  let imageSize = { width: 0, height: 0 };
+  if (image) {
+    const fit = Math.min(inner / image.w, (inner * 0.86) / image.h);
+    imageSize = { width: image.w * fit, height: image.h * fit };
+  }
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={[label, hint, typeof price === 'number' ? `${price} ${t('bakstenen', 'bricks')}` : null].filter(Boolean).join(', ')}
+      accessibilityState={{ selected: on }}
+      onPress={onPress}
+      style={({ pressed }) => [styles.tile, { width: size }, on && styles.tileOn, pressed && styles.pressed]}
+    >
+      <View style={[styles.tileImage, { height: inner * 0.9 }]}>
+        {name === null ? null : image ? <Image source={{ uri: image.uri }} contentFit="fill" style={imageSize} /> : null}
+        {on ? (
+          <View style={styles.tick}>
+            <Check color={COLORS.onSelectedAccent} size={12} strokeWidth={3} />
+          </View>
+        ) : null}
+      </View>
+      <Text style={styles.tileName} numberOfLines={2}>
+        {label}
+      </Text>
+      {hint ? (
+        <Text style={styles.tileHint} numberOfLines={1}>
+          {hint}
+        </Text>
+      ) : null}
+      {price === 'praesidium' ? (
+        <Text style={styles.tileHint}>{t('Praesidium', 'Praesidium')}</Text>
+      ) : typeof price === 'number' && price > 0 ? (
+        <Coins amount={price} size={16} />
+      ) : null}
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: COLORS.paper },
+  content: { paddingHorizontal: SPACING.lg, gap: SPACING.lg },
+  flex: { flex: 1 },
+  pressed: { opacity: 0.8 },
+  body: { ...TYPE.body, color: COLORS.ink },
+  hint: { ...TYPE.small, color: COLORS.muted },
+  link: { ...TYPE.small, fontFamily: FONTS.semibold, color: COLORS.strong, textDecorationLine: 'underline' },
+  stage: { backgroundColor: COLORS.raised, borderRadius: 20, padding: SPACING.md, gap: SPACING.sm, ...CARD_SHADOW },
+  stageImage: { borderRadius: RADIUS.md, backgroundColor: PIXEL.tiles.sky, alignItems: 'center', justifyContent: 'center' },
+  stageBar: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
+  turn: { width: 44, height: 44, borderRadius: 22, backgroundColor: COLORS.wash, alignItems: 'center', justifyContent: 'center' },
+  tabs: { gap: SPACING.xs, paddingVertical: 2 },
+  tab: { height: 40, paddingHorizontal: SPACING.md, borderRadius: RADIUS.pill, backgroundColor: COLORS.wash, justifyContent: 'center' },
+  tabOn: { backgroundColor: COLORS.selected },
+  tabText: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.strong },
+  tabTextOn: { color: COLORS.onSelectedAccent },
+  group: { gap: SPACING.sm },
+  groupTitle: { ...TYPE.small, fontFamily: FONTS.semibold, color: COLORS.muted, textTransform: 'uppercase', letterSpacing: 0.6 },
+  swatches: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },
+  swatchRing: { width: 46, height: 46, borderRadius: 23, padding: 3, borderWidth: 2, borderColor: 'transparent', alignItems: 'center' },
+  swatchRingOn: { borderColor: COLORS.strong },
+  swatch: { flex: 1, alignSelf: 'stretch', borderRadius: 20, borderWidth: StyleSheet.hairlineWidth, borderColor: COLORS.controlBorder },
+  swatchPrice: { position: 'absolute', bottom: -6, fontFamily: FONTS.semibold, fontSize: 10, color: COLORS.ink, backgroundColor: COLORS.raised, borderRadius: 6, paddingHorizontal: 3, overflow: 'hidden' },
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },
+  tile: { backgroundColor: COLORS.raised, borderRadius: 16, padding: 8, gap: 4, alignItems: 'center', borderWidth: 2, borderColor: 'transparent', ...CARD_SHADOW },
+  tileOn: { borderColor: COLORS.strong },
+  tileImage: { alignSelf: 'stretch', borderRadius: 10, backgroundColor: PIXEL.tiles.sky, alignItems: 'center', justifyContent: 'center' },
+  tick: { position: 'absolute', top: 4, right: 4, width: 20, height: 20, borderRadius: 10, backgroundColor: COLORS.selected, alignItems: 'center', justifyContent: 'center' },
+  tileName: { fontFamily: FONTS.semibold, fontSize: 12, lineHeight: 15, color: COLORS.ink, textAlign: 'center' },
+  tileHint: { fontSize: 11, lineHeight: 14, fontFamily: FONTS.regular, color: COLORS.muted, textAlign: 'center' },
+  wearRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
+  bar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.md,
+    marginHorizontal: SPACING.md,
+    paddingLeft: SPACING.lg,
+    paddingRight: SPACING.md,
+    paddingVertical: SPACING.md,
+    borderRadius: 22,
+    backgroundColor: COLORS.surface,
+    shadowColor: COLORS.navy,
+    shadowOpacity: 0.18,
+    shadowRadius: 18,
+    shadowOffset: { width: 0, height: 10 },
+    elevation: 6,
+  },
+  barTotal: { fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.ink },
+  barButton: { minWidth: 150 },
+});
