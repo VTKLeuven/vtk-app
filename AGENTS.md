@@ -589,6 +589,11 @@ dat laat laden is daar verplicht; in een oudere build toont Treinen de wielen te
   een figuur voor het kasteel van Arenberg (`GroupPhotoCard` in `Figuur.tsx`), om in te zoomen;
   in de praesidiumgroep ook per post, in het blad van die post. Burgieclan toont de figuren
   nog niet: daar staat een oude kopie van het contract.
+  **Je avatar tekenen** (`src/screens/tekenen.tsx`, `src/avatar/drawing.ts`, 9 december 2026):
+  20 bij 20 pixels zoals de andere avatars, in de kleuren van `STUDY_DRAWING_PALETTE`, op drie
+  plaatsen naast elkaar. Tekenen en bewaren is gratis, zodat je al tekent terwijl je spaart;
+  een ervan dragen (`avatar: "tekening"` met `slot`) vraagt het tekenblad van 500 bakstenen.
+  De server bewaart enkel kleurnummers, de app maakt er een PNG van (`DrawingImage`).
 - `src/lessonsWidget.ts` - de widget met je lessen (december 2026): je volgende drie
   lessen als lijst, je dag als strook, en op een iPhone ook op het vergrendelscherm. De app
   zet een week aan fasen klaar uit de planning van Home; de widget beslist niets. Native in

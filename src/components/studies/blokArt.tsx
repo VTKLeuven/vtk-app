@@ -1,7 +1,8 @@
 import { Image } from 'expo-image';
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
-import { STUDY_AVATAR_FIGURE, type AppStudyLandmark, type AppStudyMemberState } from '../../api/contract';
+import { STUDY_AVATAR_DRAWN, STUDY_AVATAR_FIGURE, type AppStudyLandmark, type AppStudyMemberState } from '../../api/contract';
+import { drawingUri } from '../../avatar/drawing';
 import { AVATARS, COIN } from '../../blokken/avatars';
 import { landmarkProgress } from '../../blokken/buildings';
 import type { Plot } from '../../blokken/layout';
@@ -103,6 +104,14 @@ export function AvatarImage({ avatar, size }: { avatar: string; size: number }) 
   );
 }
 
+/** Een getekende avatar (`STUDY_AVATAR_DRAWN`), even groot en even rond als de andere. */
+export function DrawingImage({ drawing, size, label }: { drawing: string; size: number; label?: string }) {
+  const uri = drawingUri(drawing, size > 60 ? 12 : 6);
+  const shape = { width: size, height: size, borderRadius: size * 0.28 };
+  if (!uri) return <View style={[styles.avatar, shape]} />;
+  return <Image source={{ uri }} accessibilityLabel={label ?? t('Getekende avatar', 'Drawn avatar')} style={[styles.avatar, shape]} />;
+}
+
 /** De gekozen avatar van een lid, anders zijn profielfoto, anders zijn initialen. `ring`: een gele rand wie bezig is. */
 export function MemberAvatar({ member, size = 36, ring = true }: { member: AppStudyMemberState; size?: number; ring?: boolean }) {
   const live = ring && member.studying ? styles.live : null;
@@ -110,6 +119,13 @@ export function MemberAvatar({ member, size = 36, ring = true }: { member: AppSt
     return (
       <View style={[{ borderRadius: size * 0.34 }, live]}>
         <FigurePortrait look={member.look} size={size} label={member.name} />
+      </View>
+    );
+  }
+  if (member.avatar === STUDY_AVATAR_DRAWN && member.drawing) {
+    return (
+      <View style={[{ borderRadius: size * 0.34 }, live]}>
+        <DrawingImage drawing={member.drawing} size={size} label={member.name} />
       </View>
     );
   }

@@ -1,8 +1,8 @@
-import { ChevronRight, UserRound } from 'lucide-react-native';
+import { ChevronRight, Pencil, UserRound } from 'lucide-react-native';
 import { useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
-import { STUDY_AVATARS, STUDY_COIN_MINUTES, STUDY_EARNED_AVATARS, STUDY_THEMES, type AppStudyShop } from '../api/contract';
+import { STUDY_AVATAR_DRAWN, STUDY_AVATARS, STUDY_COIN_MINUTES, STUDY_DRAWING_PRICE, STUDY_EARNED_AVATARS, STUDY_THEMES, type AppStudyShop } from '../api/contract';
 import { fetchStudyShop, updateStudyShop } from '../api/endpoints';
 import { messageFor, useResource } from '../api/useResource';
 import { AVATARS, EARNED_HOW } from '../blokken/avatars';
@@ -10,7 +10,7 @@ import { THEME_NAMES, buildingName, minutesOf } from '../blokken/buildings';
 import { HeadScroll } from '../components/HeadScroll';
 import { CARD_SHADOW } from '../components/HomeSection';
 import { YellowHead } from '../components/YellowHead';
-import { AvatarImage, BuildingImage, Coins, Segments } from '../components/studies/blokArt';
+import { AvatarImage, BuildingImage, Coins, DrawingImage, Segments } from '../components/studies/blokArt';
 import { Island } from '../components/studies/BlokEiland';
 import { FigurePortrait } from '../components/studies/Figuur';
 import { shopErrorText } from '../components/studies/BlokDoelen';
@@ -42,6 +42,13 @@ const PREVIEW = ['park', 'kasteel', 'bos', 'alma3'].map((building) => ({ key: bu
  * De winkel van Samen blokken: avatars voor in je groep, en thema's voor je eiland.
  * Betalen doe je enkel met bakstenen, en die verdien je enkel door te studeren.
  */
+/** Op de knop naar het tekenblad: de tekening die je draagt, anders je eerste. */
+function shownDrawing(shop: AppStudyShop): string | null {
+  const drawings = shop.drawings ?? [];
+  if (shop.avatar === STUDY_AVATAR_DRAWN && drawings[shop.drawingSlot ?? 0]) return drawings[shop.drawingSlot ?? 0];
+  return drawings.find((drawing) => drawing) ?? null;
+}
+
 export default function BlokWinkelScreen() {
   const { width } = useWindowDimensions();
   const router = useTabRouter();
@@ -114,6 +121,31 @@ export default function BlokWinkelScreen() {
               ? t('Kapsel, kleren en wat bij je richting hoort.', 'Hair, clothes and what fits your programme.')
               : t('Maak jezelf als blokjesfiguur, voor je groep en de groepsfoto.', 'Make yourself as a block figure, for your group and the group photo.')}
           </Text>
+        </View>
+        <ChevronRight color={COLORS.muted} size={20} />
+      </Pressable>
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => router.push('/tekenen')}
+        style={({ pressed }) => [styles.figure, pressed && styles.pressed]}
+      >
+        {shownDrawing(shop) ? (
+          <DrawingImage drawing={shownDrawing(shop)!} size={56} />
+        ) : (
+          <View style={styles.figureEmpty}>
+            <Pencil color={COLORS.strong} size={24} />
+          </View>
+        )}
+        <View style={styles.flex}>
+          <Text style={styles.name}>{t('Teken je avatar', 'Draw your avatar')}</Text>
+          {shop.owned.includes(`avatar:${STUDY_AVATAR_DRAWN}`) ? (
+            <Text style={styles.hint}>{t('Van jou. Teken zo vaak je wil.', 'Yours. Redraw as often as you like.')}</Text>
+          ) : (
+            <View style={styles.drawPrice}>
+              <Coins amount={STUDY_DRAWING_PRICE} size={18} />
+              <Text style={styles.hint}>{t('om te dragen, tekenen is gratis', 'to wear, drawing is free')}</Text>
+            </View>
+          )}
         </View>
         <ChevronRight color={COLORS.muted} size={20} />
       </Pressable>
@@ -283,6 +315,7 @@ const styles = StyleSheet.create({
   },
   figureEmpty: { width: 56, height: 56, borderRadius: 16, backgroundColor: PIXEL.tiles.sky, alignItems: 'center', justifyContent: 'center' },
   pressed: { opacity: 0.85 },
+  drawPrice: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs, flexWrap: 'wrap' },
   hint: { ...TYPE.small, color: COLORS.muted },
   preview: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, marginBottom: SPACING.md },
   name: { fontFamily: FONTS.bold, fontSize: 19, letterSpacing: -0.4, color: COLORS.ink },

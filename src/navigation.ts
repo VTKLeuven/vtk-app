@@ -96,6 +96,8 @@ export const TAB_ROUTES = {
     'blok-winkel',
     // Je figuur maken, vanuit de winkel, Mijn Leuven of de groepsfoto (december 2026).
     'figuur',
+    // Je eigen avatar tekenen, vanuit de winkel (december 2026).
+    'tekenen',
     'lokalen',
     'vak/[id]',
     'cudi-bestellingen',

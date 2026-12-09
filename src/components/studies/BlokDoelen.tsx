@@ -36,6 +36,10 @@ export function shopErrorText(error: unknown): string {
       return t('Iets aan je figuur kent de server niet. Werk de app bij.', 'The server does not know part of your figure. Update the app.');
     case 'NO_LOOK':
       return t('Bewaar eerst je figuur.', 'Save your figure first.');
+    case 'BAD_DRAWING':
+      return t('Die tekening kent de server niet. Werk de app bij.', 'The server does not accept that drawing. Update the app.');
+    case 'NO_DRAWING':
+      return t('Bewaar eerst je tekening.', 'Save your drawing first.');
     default:
       return messageFor(error instanceof Error ? error : null);
   }
