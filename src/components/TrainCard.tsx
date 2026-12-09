@@ -1,5 +1,5 @@
 import { useFocusEffect } from 'expo-router';
-import { Check, ChevronRight, MapPin, TrainFront } from 'lucide-react-native';
+import { Check, ChevronRight, MapPin, Settings, TrainFront } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -424,11 +424,17 @@ export function WeekendSheet({
   current,
   direction,
   onClose,
+  onSettings,
 }: {
   visible: boolean;
   current: Station;
   direction: 'out' | 'back';
   onClose: () => void;
+  /**
+   * De drie puntjes op de kaart openen dit blad (9 december 2026): je plek kiezen, en
+   * hieronder de weg naar de instellingen. Zo hoeft de plek niet als pil in de kop.
+   */
+  onSettings?: () => void;
 }) {
   const prefs = useTrainPrefs();
   const weekend = currentWeekend(prefs);
@@ -495,6 +501,23 @@ export function WeekendSheet({
           </View>
         ) : null}
       </View>
+      {onSettings ? (
+        <View style={styles.results}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('Instellingen van naar huis', 'Going home settings')}
+            onPress={() => {
+              onClose();
+              onSettings();
+            }}
+            style={({ pressed }) => [styles.result, pressed && styles.resultPressed]}
+          >
+            <Settings color={COLORS.strong} size={18} />
+            <Text style={[styles.resultText, styles.settingsText]}>{t('Instellingen', 'Settings')}</Text>
+            <ChevronRight color={COLORS.muted} size={18} />
+          </Pressable>
+        </View>
+      ) : null}
       <Text style={styles.sheetSection}>{t('ERGENS ANDERS, ENKEL DIT WEEKEND', 'SOMEWHERE ELSE, JUST THIS WEEKEND')}</Text>
       <SearchField
         value={query}
@@ -836,6 +859,7 @@ const styles = StyleSheet.create({
   },
   resultLine: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: COLORS.line },
   resultPressed: { backgroundColor: COLORS.paper2 },
+  settingsText: { flex: 1, marginLeft: SPACING.md },
   resultText: { fontFamily: FONTS.medium, fontSize: 15, color: COLORS.ink },
   radio: {
     width: 24,

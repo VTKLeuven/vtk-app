@@ -434,7 +434,8 @@ dat laat laden is daar verplicht; in een oudere build toont Treinen de wielen te
   donkerblauw een IC of P, geel een S. In de kop staan een treintje naast de titel, een rond
   vergrootglas naar Treinen (dat was "Ergens anders naartoe?" onderaan), het busje (zie
   Zonder bus hieronder), op de heenweg een speldje (standaard uit: de bus vanaf je plek in
-  Leuven; aan: vanaf waar je nu bent, `fromHere`), de pil en de drie puntjes. Lukt het ophalen niet, dan staat er een knop Opnieuw, en tot dan
+  Leuven; aan: vanaf waar je nu bent, `fromHere`) en de drie puntjes. Er staat geen pil met je plek meer in de kop: met het
+  speldje erbij was ze niet meer te lezen. Lukt het ophalen niet, dan staat er een knop Opnieuw, en tot dan
   de treinen die het laatst op het toestel bewaard werden (`cachedTrains`). **Een tik opent
   de hele reis in één scherm** (`JourneySheet.tsx`, 9 december 2026): tot dan waren "Je reis"
   en "Reisdetails" twee bladen, en de gebruiker vond dat raar. Nu staat alles daar in de
@@ -446,8 +447,8 @@ dat laat laden is daar verplicht; in een oudere build toont Treinen de wielen te
   doen ("Over 6 min vertrekken", "Trein over 4 min, spoor 9"), het schema met waar je zit,
   ook buiten je venster en na het vertrek, tot een kwartier na aankomst of tot "Andere
   trein". Hele reis toont elke trein en overstap apart. Geef de eerstvolgende geen grotere plek: dat vroeg de gebruiker
-  uitdrukkelijk. De pil in de kop ("Thuis", zonder het station: "Thuis · Gent-Sint-Pieters" paste niet) opent een blad voor dit weekend, de
-  drie puntjes de instellingen (`naar-huis`: je plekken, per richting één rij dagen, en
+  uitdrukkelijk. De drie puntjes openen een blad (`WeekendSheet`) met je plek voor dit
+  weekend (thuis, een andere plek of een ander station) en een rij naar de instellingen (`naar-huis`: je plekken, per richting één rij dagen, en
   de uren en de overstap samen onder Uren en overstap). Een plek toevoegen kan altijd
   (`places` in `src/trains.ts`, "Oma", "Kot van Lies"): ze staat dan als pil in Treinen en
   als keuze bij "Dit weekend", en met de schakelaar "Om de week mijn thuis" wordt ze je

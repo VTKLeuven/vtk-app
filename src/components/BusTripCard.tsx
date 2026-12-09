@@ -1,4 +1,4 @@
-import { ArrowRightLeft, BusFront, ChevronDown, Ellipsis, Footprints, House, LocateFixed, Pin, RotateCw, Search, TrainFront } from 'lucide-react-native';
+import { ArrowRightLeft, BusFront, Ellipsis, Footprints, House, LocateFixed, Pin, RotateCw, Search, TrainFront } from 'lucide-react-native';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -135,8 +135,8 @@ export function BusTripCard({
 
   const title = trip.direction === 'out' ? t('Naar huis', 'Going home') : t('Terug naar Leuven', 'Back to Leuven');
   const label = placeLabel(trainPrefs, trip.home);
-  // De pil toont enkel "Thuis": met het station erbij ("Thuis · Gent-Sint-Pieters")
-  // past ze niet naast de knoppen. De schermlezer krijgt het station wel.
+  // Geen pil in de kop meer (9 december 2026): met het speldje erbij was er geen plaats.
+  // Je plek kies je achter de drie puntjes; de schermlezer hoort ze daar.
   const pill = label === trip.home.name ? label : `${label} · ${trip.home.name}`;
   // Het busje in de kop: de bus even uit voor deze rit, tot het venster sluit. Zonder adres,
   // of met de bus aan beide kanten altijd uit, is er niets om uit te zetten.
@@ -209,23 +209,11 @@ export function BusTripCard({
           accessibilityRole="button"
           accessibilityLabel={
             trip.direction === 'out'
-              ? t(`Dit weekend naar ${pill}`, `This weekend to ${pill}`)
-              : t(`Dit weekend van ${pill}`, `This weekend from ${pill}`)
+              ? t(`Naar ${pill}; plek en instellingen`, `To ${pill}; place and settings`)
+              : t(`Van ${pill}; plek en instellingen`, `From ${pill}; place and settings`)
           }
-          accessibilityHint={t('Kies een ander station voor dit weekend', 'Pick another station for this weekend')}
+          accessibilityHint={t('Kies een andere plek voor dit weekend, of open de instellingen', 'Pick another place for this weekend, or open the settings')}
           onPress={() => setWeekend(true)}
-          hitSlop={4}
-          style={({ pressed }) => [styles.place, pressed && styles.pressed]}
-        >
-          <Text style={styles.placeText} numberOfLines={1}>
-            {label}
-          </Text>
-          <ChevronDown color={COLORS.strong} size={16} />
-        </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t('Instellingen van naar huis', 'Going home settings')}
-          onPress={() => router.push('/naar-huis')}
           hitSlop={6}
           style={({ pressed }) => [styles.more, pressed && styles.pressed]}
         >
@@ -296,7 +284,13 @@ export function BusTripCard({
           onClose={() => setJourneyKey(null)}
         />
       ) : null}
-      <WeekendSheet visible={weekend} current={trip.home} direction={trip.direction} onClose={() => setWeekend(false)} />
+      <WeekendSheet
+        visible={weekend}
+        current={trip.home}
+        direction={trip.direction}
+        onClose={() => setWeekend(false)}
+        onSettings={() => router.push('/naar-huis')}
+      />
     </View>
   );
 }
@@ -556,18 +550,6 @@ const styles = StyleSheet.create({
   busOn: { backgroundColor: COLORS.selected },
   busOff: { backgroundColor: 'transparent', borderWidth: 1.5, borderColor: COLORS.controlBorder },
   busSlash: { position: 'absolute', width: 24, height: 2, borderRadius: 1, backgroundColor: COLORS.muted, transform: [{ rotate: '-45deg' }] },
-  place: {
-    flexShrink: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 2,
-    height: 34,
-    paddingLeft: 12,
-    paddingRight: 8,
-    borderRadius: RADIUS.pill,
-    backgroundColor: COLORS.wash,
-  },
-  placeText: { flexShrink: 1, fontFamily: FONTS.semibold, fontSize: 13, color: COLORS.strong },
   more: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
   bottom: { height: 6 },
 
