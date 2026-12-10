@@ -681,15 +681,29 @@ const PAGE = 6;
 const byKey = (list: Train[]) => list.filter((train, index) => list.findIndex((other) => other.key === train.key) === index);
 
 /**
- * `count` treinen die vertrekken vanaf `startMs` (december 2026, "Meer treinen"). iRail
- * geeft er hoogstens zes per vraag, dus wordt er verder gevraagd vanaf de laatste.
+ * `count` treinen die vertrekken vanaf `startMs` (december 2026, Treinen). iRail geeft er
+ * hoogstens zes per vraag, dus wordt er verder gevraagd vanaf de laatste.
+ *
+ * `now`: de eerste vraag gaat zonder tijdstip, zoals de kaart op Home. Dan deelt vtk.be
+ * het antwoord met iedereen die dezelfde rit vraagt, en blijft de lijst op het toestel
+ * bewaard (`cachedTrains`). Mislukt een latere vraag, dan blijft wat al binnen was:
+ * enkel als de eerste mislukt, gooit dit.
  */
-export async function fetchTrainsFrom(from: Station, to: Station, startMs: number, count: number): Promise<Train[]> {
+export async function fetchTrainsFrom(from: Station, to: Station, startMs: number, count: number, now = false): Promise<Train[]> {
   let list: Train[] = [];
   let at = startMs;
   for (let page = 0; page < Math.ceil(count / (PAGE - 1)) + 1 && list.length < count; page += 1) {
-    const raw = await connections(from, to, PAGE, { ...brusselsMoment(at), by: 'departure' });
-    const fresh = raw.map(trainOf).filter((train) => train.departs >= startMs - 60_000);
+    let raw: IRailConnection[];
+    try {
+      raw = page === 0 && now ? await connections(from, to, PAGE) : await connections(from, to, PAGE, { ...brusselsMoment(at), by: 'departure' });
+    } catch (error) {
+      if (list.length === 0) throw error;
+      break;
+    }
+    if (page === 0 && now) writeCache(cacheKey(from, to), raw.map(trainOf));
+    const fresh = raw
+      .map(trainOf)
+      .filter((train) => train.departs >= startMs - 60_000 && (!now || notGone(train, startMs)));
     const before = list.length;
     list = byKey([...list, ...fresh]).sort((a, b) => a.departs - b.departs);
     if (list.length === before || fresh.length === 0) break;

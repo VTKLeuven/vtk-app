@@ -173,6 +173,8 @@ export default function TreinenScreen() {
   const shownMinutes = moment?.minutes ?? nowInLeuven().minutes;
   const key = `${from.id}>${to?.id ?? ''}@${moment ? `${moment.date} ${moment.minutes}` : 'nu'}/${by}`;
 
+  // Mislukt het ophalen (iRail ligt soms even plat), dan elke minuut vanzelf opnieuw.
+  const retryTick = result.key === key && result.failed ? tick : 0;
   useEffect(() => {
     if (!to || from.id === to.id) return;
     let live = true;
@@ -181,7 +183,7 @@ export default function TreinenScreen() {
     const load =
       by === 'arrival'
         ? fetchTrains(from, to, PAGE, { ...(moment ?? nowInLeuven()), by })
-        : fetchTrainsFrom(from, to, moment ? brusselsMs(moment.date, moment.minutes) : Date.now(), wanted);
+        : fetchTrainsFrom(from, to, moment ? brusselsMs(moment.date, moment.minutes) : Date.now(), wanted, moment === null);
     load.then(
       (trains) => live && setResult({ key, trains, failed: false, more: null }),
       () => {
@@ -194,7 +196,7 @@ export default function TreinenScreen() {
     return () => {
       live = false;
     };
-  }, [from, to, moment, by, key, attempt, wanted]);
+  }, [from, to, moment, by, key, attempt, wanted, retryTick]);
 
   const retry = () => {
     setResult((current) => ({ ...current, key: '' }));
@@ -569,8 +571,8 @@ export default function TreinenScreen() {
               {shown.failed && shown.savedAt ? (
                 <RetryRow
                   text={t(
-                    `Niet vernieuwd: de treinen van ${formatTime(new Date(shown.savedAt).toISOString(), locale)}, zonder de vertragingen van nu.`,
-                    `Not refreshed: the trains from ${formatTime(new Date(shown.savedAt).toISOString(), locale)}, without current delays.`,
+                    `De treinen zijn nu niet op te halen. Dit is de lijst van ${formatTime(new Date(shown.savedAt).toISOString(), locale)} op je toestel, zonder nieuwe vertragingen; elke minuut opnieuw proberen.`,
+                    `The trains cannot be fetched right now. This is the list from ${formatTime(new Date(shown.savedAt).toISOString(), locale)} on your phone, without new delays; trying again every minute.`,
                   )}
                   onRetry={retry}
                 />
