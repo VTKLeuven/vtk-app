@@ -434,7 +434,11 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
   warme maaltijd of een soep opent de foto met een wit blad eronder (`AlmaDishPanel`, de
   `footer` van `PhotoViewer`): de bel, het gemiddelde van studenten en jouw score als vijf
   sterren. De ster betekent in de Alma dus enkel nog een score; zet er geen favoriet meer
-  mee. In het menu staat het gemiddelde naast de naam, pas vanaf `ALMA_RATING_MIN` scores.
+  mee. In het menu staat onder elk gerecht dat te scoren valt altijd een ster: het gemiddelde met het aantal
+  vanaf `ALMA_RATING_MIN` (sinds 10 december 2026 één score), anders "Scoor als eerste". Een
+  vergrootglas op de foto en één keer een navy ballon boven het menu (`useScoreHint` in
+  `src/almaRatings.ts`, optie 4 uit https://claude.ai/artifact/1jAHLUrBLUCguraZLeWuen) zeggen dat
+  een tik de foto opent en dat je daar scoort: met vijf scores en niets eronder vond niemand het.
   Wat te scoren valt (wat wisselt, geen gratis extra), dat je pas vanaf de dag zelf en tot
   een week erna scoort, en het gemiddelde zelf, beslist de site (`lib/alma/ratings.ts`,
   `POST /alma/score`, tabel `AlmaRating`). Een gerecht telt daar op zijn Nederlandse naam,

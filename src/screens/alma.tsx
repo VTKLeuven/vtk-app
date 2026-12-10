@@ -1,5 +1,5 @@
 import { Image } from 'expo-image';
-import { Bell, ChevronDown, Clock, Star } from 'lucide-react-native';
+import { Bell, ChevronDown, Clock, Search, Star } from 'lucide-react-native';
 import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -23,7 +23,7 @@ import { fetchAlma } from '../api/endpoints';
 import { messageFor, useResource, type Resource } from '../api/useResource';
 import { almaClock, almaPrice, almaStatusLine } from '../alma';
 import { canFavorite, dishKey, toggleAlmaFavorite, useAlmaFavorites, warnedOnce } from '../almaFavorites';
-import { formatRating, rateDish, ratingOf, useAlmaRatingsVersion } from '../almaRatings';
+import { dismissScoreHint, formatRating, rateDish, ratingOf, useAlmaRatingsVersion, useScoreHint } from '../almaRatings';
 import { AlmaDishPanel } from '../components/AlmaDishPanel';
 import { useTabRouter } from '../navigation';
 import { allowLocalNotifications } from '../localNotifications';
@@ -437,7 +437,12 @@ function Menu({ restaurant, date }: { restaurant: AppAlmaRestaurant; date: strin
   const openPhoto = (dish: AppAlmaDish) => {
     const at = photos.findIndex((photo) => photo.id === dish.id);
     if (at >= 0) setViewing(at);
+    // Wie een gerecht opent, heeft de uitleg niet meer nodig.
+    dismissScoreHint();
   };
+  // De uitleg staat boven de eerste groep met iets om te scoren.
+  const hint = useScoreHint();
+  const hintAt = hint ? hintPlace(restaurant) : null;
   const { favorites, notify } = useAlmaFavorites();
   const starred = useMemo(() => new Set(favorites.map((favorite) => favorite.key)), [favorites]);
   // Hertekent zodra je een score geeft, ook in het blad van de viewer.
@@ -501,6 +506,9 @@ function Menu({ restaurant, date }: { restaurant: AppAlmaRestaurant; date: strin
               return (
                 <View key={`${group.title ?? ''}-${groupIndex}`} style={styles.group}>
                   {group.title ? <Text style={styles.groupTitle}>{group.title.toUpperCase()}</Text> : null}
+                  {hint && hintAt?.section === section.title && hintAt.group === groupIndex ? (
+                    <ScoreHint onDismiss={dismissScoreHint} />
+                  ) : null}
                   <CardList>
                     {dishes.map((dish) => (
                       <Dish
@@ -581,9 +589,17 @@ function Dish({
   const price = almaPrice(dish.prices.kuleuven);
   const diet = dish.diet ? DIET[dish.diet] : null;
   const meta = dish.protein ?? '';
-  // Het gemiddelde enkel als er genoeg scores zijn; anders blijft de rij zoals ze was.
+  // Bij alles wat te scoren valt staat altijd een ster, ook zonder scores: met
+  // niets erbij vond niemand dat je kon scoren (10 december 2026).
   const rating = ratingOf(dish);
   const average = rating?.average ?? null;
+  const unrated = !rating
+    ? null
+    : rating.count > 0
+      ? t(`${rating.count} ${rating.count === 1 ? 'score' : 'scores'}`, `${rating.count} ${rating.count === 1 ? 'rating' : 'ratings'}`)
+      : rating.open
+        ? t('Scoor als eerste', 'Be the first to rate')
+        : t('Nog geen scores', 'No ratings yet');
 
   return (
     <View style={styles.dishRow}>
@@ -596,7 +612,7 @@ function Dish({
         accessibilityLabel={[
           dish.name,
           price,
-          average !== null ? t(`gemiddeld ${formatRating(average)} op 5`, `rated ${formatRating(average)} out of 5`) : null,
+          average !== null ? t(`gemiddeld ${formatRating(average)} op 5`, `rated ${formatRating(average)} out of 5`) : unrated,
           diet,
           meta,
         ]
@@ -617,17 +633,27 @@ function Dish({
               transition={120}
             />
           ) : null}
+          {dish.imageUrl && onPress ? (
+            <View style={styles.zoom}>
+              <Search size={11} strokeWidth={3} color={COLORS.yellow} />
+            </View>
+          ) : null}
         </View>
         ) : null}
         <View style={styles.dishText}>
           <Text style={styles.dishName}>{dish.name}</Text>
-          {diet || meta || average !== null ? (
+          {diet || meta || rating ? (
             <View style={styles.metaRow}>
-              {average !== null && rating ? (
+              {rating && average !== null ? (
                 <View style={styles.score}>
                   <Star size={12} color={COLORS.yellowDeep} fill={COLORS.yellow} />
                   <Text style={styles.scoreValue}>{formatRating(average)}</Text>
                   <Text style={styles.meta}>({rating.count})</Text>
+                </View>
+              ) : rating ? (
+                <View style={styles.score}>
+                  <Star size={12} color={COLORS.muted} />
+                  <Text style={styles.meta}>{unrated}</Text>
                 </View>
               ) : null}
               {diet ? (
@@ -660,6 +686,49 @@ function Dish({
       ) : star === null ? (
         <View style={styles.star} />
       ) : null}
+    </View>
+  );
+}
+
+/** Waar de uitleg over scoren staat: boven de eerste groep met iets om te scoren. */
+function hintPlace(restaurant: AppAlmaRestaurant): { section: string; group: number } | null {
+  for (const section of restaurant.menu) {
+    const at = section.groups.findIndex((group) => group.dishes.some((dish) => dish.rating));
+    if (at >= 0) return { section: section.title, group: at };
+  }
+  return null;
+}
+
+/**
+ * De uitleg over scoren, één keer (`useScoreHint`): een navy ballon boven de eerste
+ * groep met iets om te scoren, met een punt naar de foto van het eerste gerecht.
+ */
+function ScoreHint({ onDismiss }: { onDismiss: () => void }) {
+  return (
+    <View style={styles.hint}>
+      <View style={styles.hintRow}>
+        <View style={styles.hintIcon}>
+          <Star size={18} color={COLORS.onYellow} fill={COLORS.onYellow} />
+        </View>
+        <View style={styles.flex}>
+          <Text style={styles.hintTitle}>{t('Nieuw: geef je eten een score', 'New: rate your food')}</Text>
+          <Text style={styles.hintBody}>
+            {t(
+              'Tik op een gerecht. Je ziet de foto in het groot, en daaronder geef je het één tot vijf sterren.',
+              'Tap a dish. You see the photo large, and below it you give it one to five stars.',
+            )}
+          </Text>
+        </View>
+      </View>
+      <Pressable
+        accessibilityRole="button"
+        onPress={onDismiss}
+        hitSlop={6}
+        style={({ pressed }) => [styles.hintButton, pressed && styles.pressed]}
+      >
+        <Text style={styles.hintButtonText}>{t('Begrepen', 'Got it')}</Text>
+      </Pressable>
+      <View style={styles.hintArrow} />
     </View>
   );
 }
@@ -868,6 +937,55 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   thumbFilled: { backgroundColor: COLORS.paper },
+  // Het vergrootglas: een tik toont de foto in het groot (en daar scoor je).
+  zoom: {
+    position: 'absolute',
+    right: 0,
+    bottom: 0,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: COLORS.band,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  hint: {
+    backgroundColor: COLORS.band,
+    borderRadius: 18,
+    padding: SPACING.lg,
+    gap: SPACING.md,
+    marginTop: SPACING.xs,
+    marginBottom: SPACING.md,
+  },
+  hintRow: { flexDirection: 'row', alignItems: 'flex-start', gap: SPACING.md },
+  hintIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: COLORS.yellow,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  hintTitle: { fontFamily: FONTS.semibold, fontSize: 16, lineHeight: 21, color: COLORS.yellow },
+  hintBody: { ...TYPE.small, fontSize: 14, lineHeight: 20, color: COLORS.onDark, marginTop: 3 },
+  hintButton: {
+    alignSelf: 'flex-end',
+    backgroundColor: COLORS.yellow,
+    borderRadius: RADIUS.pill,
+    paddingHorizontal: 18,
+    paddingVertical: 10,
+  },
+  hintButtonText: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.onYellow },
+  // De punt naar de foto van het eerste gerecht (inset van de kaart plus half de foto).
+  hintArrow: {
+    position: 'absolute',
+    bottom: -7,
+    left: SPACING.lg + 32 - 7,
+    width: 14,
+    height: 14,
+    backgroundColor: COLORS.band,
+    transform: [{ rotate: '45deg' }],
+  },
   dishText: { flex: 1, gap: 3 },
   dishName: {
     fontFamily: FONTS.medium,
@@ -875,7 +993,7 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     color: COLORS.ink,
   },
-  metaRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  metaRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 6, rowGap: 3 },
   score: { flexDirection: 'row', alignItems: 'center', gap: 3 },
   scoreValue: { fontFamily: FONTS.semibold, fontSize: 12, color: COLORS.ink, fontVariant: ['tabular-nums'] },
   diet: {

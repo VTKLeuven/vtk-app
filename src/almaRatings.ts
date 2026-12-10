@@ -5,6 +5,7 @@ import type { AppAlmaDish, AppAlmaRating, AppAlmaRestaurant } from './api/contra
 import { rateAlmaDish } from './api/endpoints';
 import { messageFor } from './api/useResource';
 import { t } from './i18n';
+import { getPref, setPref } from './storage';
 
 /**
  * Scores voor Alma-gerechten (december 2026): 1 tot 5 sterren in het blad onder
@@ -77,4 +78,30 @@ export async function rateDish(
     emit();
     Alert.alert(t('Je score is niet bewaard', 'Your rating was not saved'), messageFor(error instanceof Error ? error : null));
   }
+}
+
+/**
+ * De uitleg boven het menu (10 december 2026, optie 4 uit
+ * https://claude.ai/artifact/1jAHLUrBLUCguraZLeWuen): dat een tik op een gerecht de
+ * foto opent en dat je daar scoort. Eén keer: weg na "Begrepen" of na de eerste tik
+ * op een gerecht, en dat op alle dagen tegelijk, want de pager tekent er meer dan één.
+ */
+const HINT_PREF = 'alma.scoreHintSeen';
+let hintSeen: boolean | null = null;
+
+function isHintSeen(): boolean {
+  if (hintSeen === null) hintSeen = getPref(HINT_PREF) !== null;
+  return hintSeen;
+}
+
+/** Of de uitleg over scoren nog moet komen. */
+export function useScoreHint(): boolean {
+  return !useSyncExternalStore(subscribe, isHintSeen);
+}
+
+export function dismissScoreHint(): void {
+  if (isHintSeen()) return;
+  hintSeen = true;
+  setPref(HINT_PREF, '1');
+  listeners.forEach((listener) => listener());
 }
