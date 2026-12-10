@@ -199,6 +199,7 @@ if __name__=='__main__':
   straat['slee']=[{k:vol(w) for k,w in richtingen(kerst.slee(f%2,f//2)).items()} for f in range(4)]          # de kerstman, op kerstdag
   straat['cadeaus']=[vol(c) for c in kerst.cadeaus()]
   straat['bezoek']={k:vol(f()) for k,f in bezoek.FIGUREN.items()}
+  straat['bloemen']=[vol(f()) for f in bezoek.BLOEMEN]                                                       # zestien bloemen om achter te laten
   daken={name:[dak(werf(v,q)) for q in STAGES]+[dak(v)] for name,v in list(ALL.items())+[('wtk',pad(MODELS['wtk']()))]}   # waar de haan en de uil staan                                # haan, uil, en wat een vriend achterlaat
   palettes={f'{t}-{"nacht" if k else "dag"}':''.join('%02x%02x%02x'%color(t,k,c,s) for c,s in KEYS) for t in('gewoon','herfst','lente','winter') for k in(0,1)}
   out=os.path.join(ROOT,'src','blokken','sprites.json'); os.makedirs(os.path.dirname(out),exist_ok=True)

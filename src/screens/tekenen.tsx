@@ -1,30 +1,22 @@
-import { Eraser, PaintBucket, Pencil, Pipette, Plus, Trash2, Undo2 } from 'lucide-react-native';
-import { memo, useRef, useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, useWindowDimensions, View, type GestureResponderEvent } from 'react-native';
+import { Plus } from 'lucide-react-native';
+import { useState } from 'react';
+import { Alert, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { STUDY_AVATAR_DRAWN, STUDY_DRAWING_PRICE, STUDY_DRAWING_SLOTS, type AppStudyShop } from '../api/contract';
 import { fetchStudyShop, updateStudyShop } from '../api/endpoints';
 import { messageFor, useResource } from '../api/useResource';
-import { BACKGROUND, EMPTY, PALETTE, SIZE, colorAt, fill, paint } from '../avatar/drawing';
+import { EMPTY } from '../avatar/drawing';
 import { HeadScroll } from '../components/HeadScroll';
 import { CARD_SHADOW } from '../components/HomeSection';
 import { barMargin, useTabBarSpace } from '../components/TabBar';
 import { YellowHead } from '../components/YellowHead';
 import { shopErrorText } from '../components/studies/BlokDoelen';
+import { DrawingBoard } from '../components/studies/DrawingBoard';
 import { Coins, DrawingImage } from '../components/studies/blokArt';
 import { Button, ErrorState, Loading } from '../components/ui';
 import { t } from '../i18n';
-import { COLORS, FONTS, HEAD, RADIUS, SPACING, TYPE } from '../theme/tokens';
+import { COLORS, FONTS, HEAD, SPACING, TYPE } from '../theme/tokens';
 
-type Tool = 'pen' | 'gum' | 'emmer' | 'pipet';
-const TOOLS: { value: Tool; label: string; Icon: typeof Pencil }[] = [
-  { value: 'pen', label: t('Potlood', 'Pencil'), Icon: Pencil },
-  { value: 'gum', label: t('Gom', 'Eraser'), Icon: Eraser },
-  { value: 'emmer', label: t('Emmer', 'Fill'), Icon: PaintBucket },
-  { value: 'pipet', label: t('Pipet', 'Colour picker'), Icon: Pipette },
-];
-/** Zoveel stappen terug. */
-const HISTORY = 40;
 const KEY = `avatar:${STUDY_AVATAR_DRAWN}`;
 
 /**
@@ -40,12 +32,10 @@ export default function TekenenScreen() {
   const shop = fresh ?? resource.data;
   const [slot, setSlot] = useState<number | null>(null);
   const [drafts, setDrafts] = useState<(string | null)[]>(() => Array.from({ length: STUDY_DRAWING_SLOTS }, () => null));
-  const [color, setColor] = useState(0);
-  const [tool, setTool] = useState<Tool>('pen');
   const [drawingNow, setDrawingNow] = useState(false);
   const [busy, setBusy] = useState(false);
-  const history = useRef<string[]>([]);
-  const last = useRef<number | null>(null);
+  // Een ander blad (of terugzetten) begint het ongedaan maken opnieuw.
+  const [sheet, setSheet] = useState(0);
   const tabSpace = useTabBarSpace();
 
   const head = (
@@ -80,98 +70,13 @@ export default function TekenenScreen() {
   const setDraft = (next: string | null | ((value: string | null) => string)) =>
     setDrafts((all) => all.map((value, index) => (index === current ? (typeof next === 'function' ? next(value) : next) : value)));
   const pick = (index: number) => {
-    history.current = [];
+    setSheet((n) => n + 1);
     setSlot(index);
   };
   const short = STUDY_DRAWING_PRICE - shop.coins;
 
   const board = Math.min(width - SPACING.lg * 2 - SPACING.md * 2, 420);
-  const cell = board / SIZE;
 
-  const remember = () => {
-    history.current = [...history.current.slice(-(HISTORY - 1)), drawing];
-  };
-  const cellAt = (event: GestureResponderEvent): number | null => {
-    const x = Math.floor(event.nativeEvent.locationX / cell);
-    const y = Math.floor(event.nativeEvent.locationY / cell);
-    if (x < 0 || y < 0 || x >= SIZE || y >= SIZE) return null;
-    return y * SIZE + x;
-  };
-  /** Van het vorige pixel naar dit, zodat een snelle veeg geen gaten laat. */
-  const stroke = (from: number | null, to: number) => {
-    const ink = tool === 'gum' ? BACKGROUND : color;
-    setDraft((value) => {
-      let next = value ?? saved ?? EMPTY;
-      if (from === null) return paint(next, to, ink);
-      let [x0, y0] = [from % SIZE, Math.floor(from / SIZE)];
-      const [x1, y1] = [to % SIZE, Math.floor(to / SIZE)];
-      const dx = Math.abs(x1 - x0);
-      const dy = -Math.abs(y1 - y0);
-      const sx = x0 < x1 ? 1 : -1;
-      const sy = y0 < y1 ? 1 : -1;
-      let error = dx + dy;
-      for (;;) {
-        next = paint(next, y0 * SIZE + x0, ink);
-        if (x0 === x1 && y0 === y1) break;
-        const twice = 2 * error;
-        if (twice >= dy) {
-          error += dy;
-          x0 += sx;
-        }
-        if (twice <= dx) {
-          error += dx;
-          y0 += sy;
-        }
-      }
-      return next;
-    });
-  };
-  const start = (event: GestureResponderEvent) => {
-    const at = cellAt(event);
-    setDrawingNow(true);
-    last.current = null;
-    if (at === null) return;
-    if (tool === 'pipet') {
-      setColor(colorAt(drawing, at));
-      setTool('pen');
-      return;
-    }
-    remember();
-    if (tool === 'emmer') {
-      setDraft(fill(drawing, at, color));
-      return;
-    }
-    stroke(null, at);
-    last.current = at;
-  };
-  const move = (event: GestureResponderEvent) => {
-    if (tool !== 'pen' && tool !== 'gum') return;
-    const at = cellAt(event);
-    if (at === null || at === last.current) return;
-    stroke(last.current, at);
-    last.current = at;
-  };
-  const end = () => {
-    setDrawingNow(false);
-    last.current = null;
-  };
-  const undo = () => {
-    const previous = history.current.pop();
-    if (previous !== undefined) setDraft(previous);
-  };
-  const clear = () => {
-    Alert.alert(t('Alles wissen?', 'Clear everything?'), t('Je begint dan met een leeg blad.', 'You start again with an empty sheet.'), [
-      { text: t('Annuleren', 'Cancel'), style: 'cancel' },
-      {
-        text: t('Wissen', 'Clear'),
-        style: 'destructive',
-        onPress: () => {
-          remember();
-          setDraft(EMPTY);
-        },
-      },
-    ]);
-  };
 
   const act = async (steps: () => Promise<void>) => {
     setBusy(true);
@@ -200,7 +105,7 @@ export default function TekenenScreen() {
         onPress: () =>
           void act(async () => {
             setFresh(await updateStudyShop({ drawing: null, slot: current }));
-            history.current = [];
+            setSheet((n) => n + 1);
             setDraft(null);
           }),
       },
@@ -264,80 +169,7 @@ export default function TekenenScreen() {
           })}
         </View>
 
-        <View style={styles.card}>
-          <View
-            style={[styles.board, { width: board, height: board }]}
-            pointerEvents="box-only"
-            accessibilityLabel={t('Tekenblad van 20 bij 20 pixels', 'Drawing board of 20 by 20 pixels')}
-            onStartShouldSetResponder={() => true}
-            onMoveShouldSetResponder={() => true}
-            onResponderTerminationRequest={() => false}
-            onResponderGrant={start}
-            onResponderMove={move}
-            onResponderRelease={end}
-            onResponderTerminate={end}
-          >
-            {Array.from({ length: SIZE }, (_, row) => (
-              <Row key={row} cells={drawing.slice(row * SIZE, row * SIZE + SIZE)} size={cell} />
-            ))}
-          </View>
-
-          <View style={styles.tools}>
-            {TOOLS.map(({ value, label, Icon }) => {
-              const on = tool === value;
-              return (
-                <Pressable
-                  key={value}
-                  accessibilityRole="button"
-                  accessibilityLabel={label}
-                  accessibilityState={{ selected: on }}
-                  onPress={() => setTool(value)}
-                  style={({ pressed }) => [styles.tool, on && styles.toolOn, pressed && styles.pressed]}
-                >
-                  <Icon color={on ? COLORS.onSelectedAccent : COLORS.strong} size={20} />
-                </Pressable>
-              );
-            })}
-            <View style={styles.flex} />
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t('Ongedaan maken', 'Undo')}
-              onPress={undo}
-              style={({ pressed }) => [styles.tool, pressed && styles.pressed]}
-            >
-              <Undo2 color={COLORS.strong} size={20} />
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t('Alles wissen', 'Clear everything')}
-              onPress={clear}
-              style={({ pressed }) => [styles.tool, pressed && styles.pressed]}
-            >
-              <Trash2 color={COLORS.strong} size={20} />
-            </Pressable>
-          </View>
-        </View>
-
-        <View style={styles.palette}>
-          {PALETTE.map((hex, index) => {
-            const on = index === color && tool !== 'gum';
-            return (
-              <Pressable
-                key={hex}
-                accessibilityRole="button"
-                accessibilityLabel={t(`Kleur ${index + 1}`, `Colour ${index + 1}`)}
-                accessibilityState={{ selected: on }}
-                onPress={() => {
-                  setColor(index);
-                  if (tool === 'gum' || tool === 'pipet') setTool('pen');
-                }}
-                style={[styles.swatchRing, on && styles.swatchRingOn]}
-              >
-                <View style={[styles.swatch, { backgroundColor: hex }]} />
-              </Pressable>
-            );
-          })}
-        </View>
+        <DrawingBoard key={`${current}:${sheet}`} value={drawing} onChange={(next) => setDraft(next)} width={board} onActive={setDrawingNow} />
 
         <View style={styles.preview}>
           <DrawingImage drawing={drawing} size={56} />
@@ -406,7 +238,7 @@ export default function TekenenScreen() {
               <Text
                 style={styles.link}
                 onPress={() => {
-                  history.current = [];
+                  setSheet((n) => n + 1);
                   setDraft(null);
                 }}
               >
@@ -422,17 +254,6 @@ export default function TekenenScreen() {
     </View>
   );
 }
-
-/** Eén rij van het blad; enkel een rij die veranderde, tekent opnieuw. */
-const Row = memo(function Row({ cells, size }: { cells: string; size: number }) {
-  return (
-    <View style={styles.row}>
-      {Array.from(cells, (char, index) => (
-        <View key={index} style={[styles.cell, { width: size, height: size, backgroundColor: PALETTE[parseInt(char, 36)] }]} />
-      ))}
-    </View>
-  );
-});
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: COLORS.paper },
@@ -466,18 +287,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   slotText: { fontFamily: FONTS.semibold, fontSize: 12, color: COLORS.ink },
-  card: { backgroundColor: COLORS.raised, borderRadius: 20, padding: SPACING.md, gap: SPACING.md, alignItems: 'center', ...CARD_SHADOW },
-  board: { borderRadius: RADIUS.sm, overflow: 'hidden' },
-  row: { flexDirection: 'row' },
-  // Een zacht raster, zodat je ziet waar een pixel begint; in de avatar zelf staat het niet.
-  cell: { borderRightWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(14, 26, 54, 0.1)' },
-  tools: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs, alignSelf: 'stretch' },
-  tool: { width: 44, height: 44, borderRadius: 22, backgroundColor: COLORS.wash, alignItems: 'center', justifyContent: 'center' },
-  toolOn: { backgroundColor: COLORS.selected },
-  palette: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.xs },
-  swatchRing: { width: 42, height: 42, borderRadius: 21, padding: 3, borderWidth: 2, borderColor: 'transparent' },
-  swatchRingOn: { borderColor: COLORS.strong },
-  swatch: { flex: 1, borderRadius: 18, borderWidth: StyleSheet.hairlineWidth, borderColor: COLORS.controlBorder },
   preview: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
   wearRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
   bar: {

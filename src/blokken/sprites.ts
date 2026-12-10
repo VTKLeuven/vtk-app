@@ -38,6 +38,8 @@ type Data = {
     cadeaus: StreetRaw[];
     /** De vogels (haan, uil, specht, zwaluw), en wat een groepsgenoot achterlaat (`scripts/blokken/bezoek.py`). */
     bezoek: Record<FigureKey, StreetRaw>;
+    /** De zestien bloemen om op bezoek achter te laten (`BLOEMEN` in `bezoek.py`); de eerste is `bloem`. */
+    bloemen: StreetRaw[];
   };
   /** Per gebouw en per beeld (de vier werven en dan af): waar een vogel op het dak staat. */
   roofs: Record<string, number[][]>;
@@ -190,6 +192,12 @@ export function presentSprite(index: number, look: Look): StreetSprite {
 /** De haan, de uil, een bloem, een briefje of een tekening; kijkt naar `x+`. */
 export function figureSprite(key: FigureKey, look: Look): StreetSprite {
   return onStreet(`figuur:${key}`, street.bezoek[key], look);
+}
+
+/** Een van de zestien bloemen (`STUDY_NOTE_FLOWERS`); een onbekende wordt de eerste. */
+export function flowerSprite(index: number, look: Look): StreetSprite {
+  const at = Number.isInteger(index) && index >= 0 && index < street.bloemen.length ? index : 0;
+  return onStreet(`bloem:${at}`, street.bloemen[at], look);
 }
 
 /** Een easter egg; die kijkt altijd naar `x+`. */

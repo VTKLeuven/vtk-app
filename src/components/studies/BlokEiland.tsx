@@ -18,6 +18,7 @@ import { islandLayout, placedAt } from '../../blokken/layout';
 import {
   carSprite,
   figureSprite,
+  flowerSprite,
   vanSprite,
   visitorSprite,
   walkerSprite,
@@ -108,7 +109,8 @@ function paradeLane(building: Placed): Lane {
  * groepsgenoot achterliet voor de deur. `plot` is de sleutel van het perceel; staat dat er
  * niet (meer), dan valt het weg. `slot` zet er een paar naast elkaar op de stoep.
  */
-export type IslandFigure = { key: string; plot: string; figure: FigureKey; spot: 'roof' | 'front'; slot?: number };
+/** `flower`: welke van de zestien bloemen, enkel bij `figure: 'bloem'`. */
+export type IslandFigure = { key: string; plot: string; figure: FigureKey; spot: 'roof' | 'front'; slot?: number; flower?: number | null };
 
 /** Waar op de stoep voor een perceel van 60 bij 36: een deel van de rand van de voorste hoek naar de linkse. */
 const FRONT_SLOTS = [0.22, 0.42, 0.62, 0.8];
@@ -428,7 +430,7 @@ function placeFigures(figures: IslandFigure[], buildings: Placed[], look: Look, 
       const bottom = building.top + building.sprite.h;
       anchor = { x: building.left + 60 * (1 - along), y: bottom - 30 * along - 3 };
     }
-    const sprite = figureSprite(figure.figure, look);
+    const sprite = figure.figure === 'bloem' && figure.flower ? flowerSprite(figure.flower, look) : figureSprite(figure.figure, look);
     const foot = (sprite.x + sprite.y) / 2;
     return [
       {

@@ -1,4 +1,4 @@
-import { ArrowRightLeft, BusFront, Ellipsis, Footprints, House, LocateFixed, Pin, RotateCw, Search, TrainFront } from 'lucide-react-native';
+import { ArrowRightLeft, BusFront, ChevronRight, Ellipsis, Footprints, House, LocateFixed, Pin, RotateCw, Search, TrainFront } from 'lucide-react-native';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -60,6 +60,9 @@ export function BusTripCard({
   onRetry,
   tick,
   locale,
+  limit = SHOWN,
+  onMore,
+  ignorePin = false,
 }: {
   trip: Trip;
   legs: { first: BusLegSpec | null; last: BusLegSpec | null };
@@ -70,6 +73,12 @@ export function BusTripCard({
   onRetry: () => void;
   tick: number;
   locale: Locale;
+  /** Zoveel treinen; op Home `SHOWN`, onder "Meer treinen" meer. */
+  limit?: number;
+  /** "Meer treinen" onder de lijst (december 2026): de hele lijst, en de bussen apart. */
+  onMore?: () => void;
+  /** Onder "Meer treinen" blijft de lijst staan, ook met een rit die je neemt. */
+  ignorePin?: boolean;
 }) {
   const router = useTabRouter();
   const trainPrefs = useTrainPrefs();
@@ -115,7 +124,7 @@ export function BusTripCard({
   const anyBus = plans.some((plan) => plan.first?.chosen);
   const shownPlans = plans
     .filter((plan) => plan.reachable && !(anyBus && plan.first && !plan.first.chosen && !plan.first.skipped))
-    .slice(0, SHOWN);
+    .slice(0, limit);
   const firstReachable = shownPlans[0] ?? null;
   const alarmPlan = alarm ? (plans.find((plan) => plan.train.key === alarm.key) ?? null) : null;
   const journey = plans.find((plan) => plan.train.key === journeyKey) ?? null;
@@ -151,7 +160,7 @@ export function BusTripCard({
   };
   const busDown = Boolean((legs.first && !firstSpec && !busLoading) || (legs.last && !lastSpec && !busLoading));
 
-  if (pinnedHere) return <PinnedCard pinned={pinnedHere} plan={livePinned ?? pinnedHere.plan} now={now} locale={locale} />;
+  if (pinnedHere && !ignorePin) return <PinnedCard pinned={pinnedHere} plan={livePinned ?? pinnedHere.plan} now={now} locale={locale} />;
 
   return (
     <View style={styles.card}>
@@ -267,7 +276,19 @@ export function BusTripCard({
         />
       ) : null}
 
-      <View style={styles.bottom} />
+      {onMore && shownPlans.length > 0 ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityHint={t('Toont meer treinen, en de bussen naar en van het station', 'Shows more trains, and the buses to and from the station')}
+          onPress={onMore}
+          style={({ pressed }) => [styles.moreTrains, pressed && styles.pressed]}
+        >
+          <Text style={styles.moreTrainsText}>{t('Meer treinen', 'More trains')}</Text>
+          <ChevronRight color={COLORS.strong} size={16} />
+        </Pressable>
+      ) : (
+        <View style={styles.bottom} />
+      )}
 
       {journey ? (
         <JourneySheet
@@ -552,6 +573,16 @@ const styles = StyleSheet.create({
   busSlash: { position: 'absolute', width: 24, height: 2, borderRadius: 1, backgroundColor: COLORS.muted, transform: [{ rotate: '-45deg' }] },
   more: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
   bottom: { height: 6 },
+  moreTrains: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    minHeight: 48,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: COLORS.line,
+  },
+  moreTrainsText: { fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.strong },
 
   steps: { gap: 6 },
   // Wat voorbij is, blijft leesbaar: lichter, maar niet weg.

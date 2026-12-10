@@ -447,7 +447,10 @@ dat laat laden is daar verplicht; in een oudere build toont Treinen de wielen te
   doen ("Over 6 min vertrekken", "Trein over 4 min, spoor 9"), het schema met waar je zit,
   ook buiten je venster en na het vertrek, tot een kwartier na aankomst of tot "Andere
   trein". Hele reis toont elke trein en overstap apart. Geef de eerstvolgende geen grotere plek: dat vroeg de gebruiker
-  uitdrukkelijk. De drie puntjes openen een blad (`WeekendSheet`) met je plek voor dit
+  uitdrukkelijk. Onder de vier staat **Meer treinen** (`meer-treinen.tsx`, 10 december 2026):
+  dezelfde rit met meer treinen, en een tabblad Bussen zonder trein, naar het station van
+  Leuven of naar je kot, telkens ook van waar je nu bent (`/bus/ritten` aanvaardt daarvoor
+  ook twee adressen). De drie puntjes openen een blad (`WeekendSheet`) met je plek voor dit
   weekend (thuis, een andere plek of een ander station) en een rij naar de instellingen (`naar-huis`: je plekken, per richting één rij dagen, en
   de uren en de overstap samen onder Uren en overstap). Een plek toevoegen kan altijd
   (`places` in `src/trains.ts`, "Oma", "Kot van Lies"): ze staat dan als pil in Treinen en
@@ -558,7 +561,10 @@ dat laat laden is daar verplicht; in een oudere build toont Treinen de wielen te
   **Op bezoek en de haan en de uil** (december 2026): een groepsgenoot laat op je eiland een
   bloem, tekening of briefje achter (`bezoek/[id]`, `BlokBezoek.tsx`, `studyNotes.ts` op de site),
   en wie vandaag als eerste begon en gisteren als laatste stopte, krijgt de haan of de uil
-  (`BlokVogels.tsx`, `studyBirds.ts`). Een studiedag loopt daar van 4:00 tot 4:00: het einde van
+  (`BlokVogels.tsx`, `studyBirds.ts`). Sinds 10 december 2026 kies je de bloem uit zestien
+  (`BLOEMEN` in `bezoek.py`, de namen in `FLOWER_NAMES`; zet een nieuwe achteraan) en teken je
+  de tekening zelf, op hetzelfde blad als je avatar (`DrawingBoard.tsx`); die tekening zien
+  enkel wie ze maakte en wie ze kreeg. Een studiedag loopt daar van 4:00 tot 4:00: het einde van
   een sessie die voor 4:00 begon, telt voor de avond ervoor. De figuren tekent
   `scripts/blokken/bezoek.py`; hun plek op een dak staat als `roofs` in `sprites.json`.
   Op bezoek gaan kan ook in de praesidiumgroep (december 2026); een melding komt er dan

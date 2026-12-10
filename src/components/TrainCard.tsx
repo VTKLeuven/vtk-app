@@ -59,7 +59,7 @@ const REFRESH_MS = 60_000;
 const COUNT = 8;
 
 /** Een tik per minuut, en meteen een wanneer de app terug vooraan komt. */
-function useMinuteTick(): number {
+export function useMinuteTick(): number {
   const [tick, setTick] = useState(0);
   useFocusEffect(
     useCallback(() => {
@@ -90,7 +90,7 @@ type TrainsState = {
  * iRail zelf). Tot het eerste antwoord, en wanneer het niet lukt, staan de treinen die
  * het laatst op het toestel bewaard werden er, zolang ze nog niet weg zijn.
  */
-function useTrains(trip: Trip | null, tick: number): TrainsState & { retry: () => void } {
+function useTrains(trip: Trip | null, tick: number, count = COUNT): TrainsState & { retry: () => void } {
   const [state, setState] = useState<TrainsState>({ key: '', trains: null, failed: false, savedAt: null });
   const [attempt, setAttempt] = useState(0);
   const key = trip ? `${trip.from.id}>${trip.to.id}` : '';
@@ -100,11 +100,11 @@ function useTrains(trip: Trip | null, tick: number): TrainsState & { retry: () =
     if (!from || !to) return;
     let live = true;
     const at = `${from.id}>${to.id}`;
-    fetchTrains(from, to, COUNT).then(
+    fetchTrains(from, to, count).then(
       (trains) => live && setState({ key: at, trains, failed: false, savedAt: null }),
       () => {
         if (!live) return;
-        const kept = cachedTrains(from, to, COUNT);
+        const kept = cachedTrains(from, to, count);
         setState({ key: at, trains: kept?.trains ?? null, failed: true, savedAt: kept?.savedAt ?? null });
       },
     );
@@ -112,15 +112,36 @@ function useTrains(trip: Trip | null, tick: number): TrainsState & { retry: () =
       live = false;
     };
     // `tick` vraagt elke minuut opnieuw, `attempt` wanneer je op Opnieuw tikt.
-  }, [from, to, tick, attempt]);
+  }, [from, to, tick, attempt, count]);
   const retry = useCallback(() => {
     setState((current) => ({ ...current, failed: false }));
     setAttempt((n) => n + 1);
   }, []);
   if (state.key === key) return { ...state, retry };
   // Een rit naar een ander station toont niet de treinen van het vorige; wel wat het toestel nog weet.
-  const kept = from && to ? cachedTrains(from, to, COUNT) : null;
+  const kept = from && to ? cachedTrains(from, to, count) : null;
   return { key, trains: kept?.trains ?? null, failed: false, savedAt: null, retry };
+}
+
+/**
+ * De rit van nu met haar treinen en de bus erbij: wat de kaart op Home toont, en
+ * "Meer treinen" met meer (`count`). `full` is `null` buiten je vensters of zonder station.
+ */
+export function useHomeTrains(count = COUNT) {
+  const prefs = useTrainPrefs();
+  const tick = useMinuteTick();
+  // Opnieuw bij elke render, en de tik rendert elke minuut: zo verschijnt de
+  // kaart om 6:00 en gaat ze om 22:00 weg.
+  const trip = currentTrip(prefs);
+  const full = trip && trip.home ? (trip as Trip) : null;
+  const trains = useTrains(full, tick, count);
+  // De bus naar en van het station (`src/bus.ts`): het station thuis heeft daarvoor zijn coördinaten nodig.
+  const busPrefs = useBusPrefs();
+  const homeStation = useStationWithCoords(full?.home ?? null);
+  // Naar huis vanaf waar je bent, als je dat koos; enkel op de heenweg.
+  const here = useHere(busPrefs.fromHere && full?.direction === 'out', tick);
+  const legs = full ? busLegs(full, busPrefs, homeStation ?? full.home, here) : null;
+  return { prefs, tick, trip, full, trains, legs };
 }
 
 /**
@@ -140,20 +161,9 @@ function useTrains(trip: Trip | null, tick: number): TrainsState & { retry: () =
 export function TrainCard() {
   const router = useTabRouter();
   const { locale } = useApp();
-  const prefs = useTrainPrefs();
-  const tick = useMinuteTick();
+  const { prefs, tick, trip, full, trains, legs } = useHomeTrains();
   // Na de eerste vraag blijft de kaart op de tweede staan tot "Klaar".
   const [asking, setAsking] = useState(false);
-  // Opnieuw bij elke render, en de tik rendert elke minuut: zo verschijnt de
-  // kaart om 6:00 en gaat ze om 22:00 weg.
-  const trip = currentTrip(prefs);
-  const full = trip && trip.home ? (trip as Trip) : null;
-  const trains = useTrains(full, tick);
-  // De bus naar en van het station (`src/bus.ts`): het station thuis heeft daarvoor zijn coördinaten nodig.
-  const busPrefs = useBusPrefs();
-  const homeStation = useStationWithCoords(full?.home ?? null);
-  // Naar huis vanaf waar je bent, als je dat koos; enkel op de heenweg.
-  const here = useHere(busPrefs.fromHere && full?.direction === 'out', tick);
   // De trein die je neemt, blijft staan: ook buiten je vensters, na het vertrek, en ook
   // een rit uit Treinen. Valt ze samen met de rit van de kaart, dan toont die kaart haar.
   const now = currentTime();
@@ -163,13 +173,13 @@ export function TrainCard() {
   if (pinned && !pinnedOnCard) return <PinnedCard pinned={pinned} plan={pinned.plan} now={now} locale={locale} />;
   if (!prefs.show) return null;
   if (asking || (trip && !prefs.home)) return <SetupCard onAsked={() => setAsking(true)} onDone={() => setAsking(false)} />;
-  if (!full) return <TrainSearchRow prefs={prefs} onPress={() => router.push({ pathname: '/treinen', params: { kies: '1' } })} />;
+  if (!full || !legs) return <TrainSearchRow prefs={prefs} onPress={() => router.push({ pathname: '/treinen', params: { kies: '1' } })} />;
 
-  const legs = busLegs(full, busPrefs, homeStation ?? full.home, here);
   return (
     <BusTripCard
       trip={full}
       legs={legs}
+      onMore={() => router.push('/meer-treinen')}
       trains={trains.trains}
       trainsFailed={trains.failed}
       trainsSavedAt={trains.savedAt}

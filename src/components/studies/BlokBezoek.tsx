@@ -2,10 +2,11 @@ import { Image } from 'expo-image';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { AppStudyNote, AppStudyNoteKind, AppStudyOverview } from '../../api/contract';
-import { figureSprite, type FigureKey } from '../../blokken/sprites';
+import { figureSprite, flowerSprite, type FigureKey } from '../../blokken/sprites';
 import { t } from '../../i18n';
 import { COLORS, FONTS, PIXEL, RADIUS, SPACING, TYPE } from '../../theme/tokens';
 import type { IslandFigure } from './BlokEiland';
+import { DrawingImage } from './blokArt';
 
 /**
  * Op bezoek (december 2026): wat een groepsgenoot op je eiland achterlaat. Een bloem voor
@@ -27,6 +28,42 @@ export const NOTE_NAMES: Record<AppStudyNoteKind, string> = {
   tekening: t('Tekening', 'Drawing'),
   briefje: t('Briefje', 'Note'),
 };
+
+/**
+ * De zestien bloemen (`STUDY_NOTE_FLOWERS`), in de volgorde van `BLOEMEN` in
+ * `scripts/blokken/bezoek.py`. De eerste is de bloem van vroeger.
+ */
+export const FLOWER_NAMES: string[] = [
+  t('Roze bloem', 'Pink flower'),
+  t('Rode tulp', 'Red tulip'),
+  t('Gele tulp', 'Yellow tulip'),
+  t('Zonnebloem', 'Sunflower'),
+  t('Madeliefje', 'Daisy'),
+  t('Klaproos', 'Poppy'),
+  t('Lavendel', 'Lavender'),
+  t('Korenbloem', 'Cornflower'),
+  t('Roos', 'Rose'),
+  t('Narcis', 'Daffodil'),
+  t('Viooltje', 'Pansy'),
+  t('Lelie', 'Lily'),
+  t('Hortensia', 'Hydrangea'),
+  t('Pluisbol', 'Dandelion clock'),
+  t('Cactus', 'Cactus'),
+  t('Orchidee', 'Orchid'),
+];
+
+const flowerName = (index: number | null | undefined) => FLOWER_NAMES[index ?? 0] ?? FLOWER_NAMES[0];
+
+/** Een van de zestien bloemen op een pastel tegel. */
+export function FlowerTile({ flower, size = 48 }: { flower: number; size?: number }) {
+  const sprite = flowerSprite(flower, DAY);
+  const fit = (size * 0.7) / Math.max(sprite.w, sprite.h);
+  return (
+    <View style={[styles.tile, { width: size, height: size, backgroundColor: NOTE_TILES.bloem }]}>
+      <Image source={{ uri: sprite.uri }} contentFit="fill" style={{ width: sprite.w * fit, height: sprite.h * fit }} />
+    </View>
+  );
+}
 
 /** Een figuur op een pastel tegel, zoals de spelletjes, zodat ze ook in het donker leest. */
 export function FigureTile({ figure, size = 48, tile }: { figure: FigureKey; size?: number; tile: string }) {
@@ -51,7 +88,7 @@ export function noteFigures(notes: AppStudyNote[], plotKeys: string[]): IslandFi
     const plot = note.buildId && plotKeys.includes(note.buildId) ? note.buildId : newest;
     const slot = used.get(plot) ?? 0;
     used.set(plot, slot + 1);
-    return { key: `notitie-${note.id}`, plot, figure: note.kind, spot: 'front' as const, slot };
+    return { key: `notitie-${note.id}`, plot, figure: note.kind, spot: 'front' as const, slot, flower: note.flower ?? null };
   });
 }
 
@@ -66,7 +103,10 @@ export function sharedGroupId(overview: AppStudyOverview | null | undefined, use
 
 function what(note: AppStudyNote, building: string | null): string {
   const where = building ? t(` bij ${building}`, ` at ${building}`) : '';
-  if (note.kind === 'bloem') return t(`Een bloem${where}.`, `A flower${where}.`);
+  if (note.kind === 'bloem') {
+    const name = flowerName(note.flower);
+    return note.flower ? t(`Een ${name.toLowerCase()}${where}.`, `A ${name.toLowerCase()}${where}.`) : t(`Een bloem${where}.`, `A flower${where}.`);
+  }
   if (note.kind === 'tekening') return t(`Een tekening op een muurtje${where}.`, `A drawing on a little wall${where}.`);
   return t(`Een briefje${where}.`, `A note${where}.`);
 }
@@ -88,11 +128,18 @@ export function NoteRow({
 }) {
   return (
     <View style={styles.row}>
-      <FigureTile figure={note.kind} tile={NOTE_TILES[note.kind]} />
+      {note.kind === 'bloem' && note.flower ? (
+        <FlowerTile flower={note.flower} />
+      ) : (
+        <FigureTile figure={note.kind} tile={NOTE_TILES[note.kind]} />
+      )}
       <View style={styles.body}>
         <Text style={styles.title}>{t(`${note.from.name} was op bezoek`, `${note.from.name} came by`)}</Text>
         <Text style={styles.line}>{what(note, building)}</Text>
         {note.text ? <Text style={styles.quote}>{`"${note.text}"`}</Text> : null}
+        {note.kind === 'tekening' && note.drawing ? (
+          <DrawingImage drawing={note.drawing} size={120} label={t(`Tekening van ${note.from.name}`, `Drawing by ${note.from.name}`)} />
+        ) : null}
         {onVisit || onRemove ? (
           <View style={styles.actions}>
             {onVisit ? <Small label={t('Terug op bezoek', 'Visit back')} primary onPress={onVisit} /> : null}

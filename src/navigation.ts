@@ -61,6 +61,8 @@ export const TAB_ROUTES = {
     'bib',
     // De instellingen van de treinkaart onder "Voor jou" (december 2026).
     'naar-huis',
+    // Meer treinen, en de bussen naar en van het station, onder de treinkaart (december 2026).
+    'meer-treinen',
     // Elke rit plannen, vanaf de treinkaart ("Andere rit plannen").
     'treinen',
     // De openingsuren van de cursusdienst op Home openen de tijdsloten.
@@ -149,6 +151,8 @@ export const TAB_ROUTES = {
     'treinen',
     // De treinkaart op Home: hier zet je ze terug aan als je ze verborg.
     'naar-huis',
+    // Meer treinen, en de bussen naar en van het station, onder de treinkaart (december 2026).
+    'meer-treinen',
     // Spelen, voor een link uit het CMS of een pushbericht dat hier opent.
     'spelen',
     'quiz',

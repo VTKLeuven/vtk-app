@@ -253,9 +253,9 @@ function walkBetween(a: { lat: number; lon: number }, b: Station): number | null
   return minutes <= WALK_WITHOUT_BUS ? minutes : null;
 }
 
-const stationParam = (station: Station) =>
+export const stationParam = (station: Station) =>
   station.lat !== undefined && station.lon !== undefined ? `station:${station.lat.toFixed(5)},${station.lon.toFixed(5)}` : null;
-const placeParam = (place: BusPlace) => `adres:${place.lat.toFixed(5)},${place.lon.toFixed(5)}`;
+export const placeParam = (place: BusPlace) => `adres:${place.lat.toFixed(5)},${place.lon.toFixed(5)}`;
 
 /**
  * De bus voor en na de trein van een rit. Naar huis: je adres in Leuven naar het

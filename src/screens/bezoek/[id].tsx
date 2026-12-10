@@ -4,7 +4,8 @@ import { Maximize2 } from 'lucide-react-native';
 import { useState } from 'react';
 import { Alert, Pressable, RefreshControl, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 
-import { STUDY_NOTE_KINDS, STUDY_NOTE_MAX_TEXT, type AppStudyNoteKind } from '../../api/contract';
+import { STUDY_NOTE_FLOWERS, STUDY_NOTE_KINDS, STUDY_NOTE_MAX_TEXT, type AppStudyNoteKind } from '../../api/contract';
+import { EMPTY, isBlank } from '../../avatar/drawing';
 import { fetchStudyMemberIsland, leaveStudyNote } from '../../api/endpoints';
 import { messageFor, useResource } from '../../api/useResource';
 import { buildingName, landmarkLine, landmarkProgress } from '../../blokken/buildings';
@@ -12,7 +13,8 @@ import { isNight } from '../../blokken/daylight';
 import { isChristmas, themeToday } from '../../blokken/kerst';
 import { HeadScroll } from '../../components/HeadScroll';
 import { YellowHead } from '../../components/YellowHead';
-import { FigureTile, NOTE_NAMES, NOTE_TILES, NoteRow, noteFigures } from '../../components/studies/BlokBezoek';
+import { FigureTile, FLOWER_NAMES, FlowerTile, NOTE_NAMES, NOTE_TILES, NoteRow, noteFigures } from '../../components/studies/BlokBezoek';
+import { DrawingBoard } from '../../components/studies/DrawingBoard';
 import { Island } from '../../components/studies/BlokEiland';
 import { EilandViewer } from '../../components/studies/EilandViewer';
 import { LandmarkImage, ProgressBar } from '../../components/studies/blokArt';
@@ -27,6 +29,8 @@ const WERF = 0.6;
 /**
  * Op bezoek bij een groepsgenoot (december 2026): zijn eiland, wat er al ligt, en zelf iets
  * achterlaten. Een bloem, een tekening op een muurtje of een briefje aan de deur, één per dag.
+ * De bloem kies je uit zestien, en de tekening maak je zelf op hetzelfde blad als je avatar
+ * (`DrawingBoard`); enkel jij en wie ze krijgt, zien ze (december 2026).
  * Via een groep die jullie delen, ook de praesidiumgroep; de server beslist (`lib/app-api/studyNotes.ts`).
  */
 export default function BezoekScreen() {
@@ -36,6 +40,9 @@ export default function BezoekScreen() {
   const { width } = useWindowDimensions();
   const [kind, setKind] = useState<AppStudyNoteKind>('briefje');
   const [text, setText] = useState('');
+  const [flower, setFlower] = useState(0);
+  const [drawing, setDrawing] = useState(EMPTY);
+  const [drawingNow, setDrawingNow] = useState(false);
   const [busy, setBusy] = useState(false);
   const [zoomed, setZoomed] = useState(false);
   const resource = useResource('studeren-bezoek', () => fetchStudyMemberIsland(groupId, userId), `${groupId}:${userId}`);
@@ -43,16 +50,29 @@ export default function BezoekScreen() {
   const night = isNight();
   const festivity = useFestivity();
   const name = island?.name ?? t('je groepsgenoot', 'your group member');
+  // Binnen de kaart: de rand van het scherm, de kaart en haar binnenkant eraf.
+  const inner = Math.min(width, 560) - SPACING.lg * 2 - SPACING.lg * 2;
+  const boardWidth = Math.min(inner, 360);
+  const flowerSize = Math.floor((inner - SPACING.xs * 2 * 4 - SPACING.xs * 3) / 4);
 
   const leave = () => {
     if (kind === 'briefje' && !text.trim()) {
       Alert.alert(t('Nog leeg', 'Still empty'), t('Schrijf eerst iets op je briefje.', 'Write something on your note first.'));
       return;
     }
+    if (kind === 'tekening' && isBlank(drawing)) {
+      Alert.alert(t('Nog leeg', 'Still empty'), t('Teken eerst iets op het muurtje.', 'Draw something on the wall first.'));
+      return;
+    }
     setBusy(true);
-    leaveStudyNote(groupId, userId, kind === 'briefje' ? { kind, text: text.trim() } : { kind })
+    leaveStudyNote(
+      groupId,
+      userId,
+      kind === 'briefje' ? { kind, text: text.trim() } : kind === 'tekening' ? { kind, drawing } : { kind, flower },
+    )
       .then(() => {
         setText('');
+        setDrawing(EMPTY);
         return resource.reload();
       })
       .catch((error: unknown) => {
@@ -90,6 +110,7 @@ export default function BezoekScreen() {
       head={<YellowHead title={t(`Bij ${name}`, `At ${name}'s`)} back />}
       style={styles.root}
       contentContainerStyle={styles.content}
+      scrollEnabled={!drawingNow}
       refreshControl={<RefreshControl refreshing={resource.refreshing} tintColor={COLORS.strong} onRefresh={() => void resource.refresh()} />}
     >
       {resource.stale ? <StaleNotice onRetry={() => void resource.refresh()} /> : null}
@@ -179,19 +200,46 @@ export default function BezoekScreen() {
                       returnKeyType="done"
                       style={styles.input}
                     />
+                  ) : kind === 'bloem' ? (
+                    <>
+                      <View style={styles.flowers}>
+                        {Array.from({ length: STUDY_NOTE_FLOWERS }, (_, index) => (
+                          <Pressable
+                            key={index}
+                            accessibilityRole="button"
+                            accessibilityLabel={FLOWER_NAMES[index]}
+                            accessibilityState={{ selected: flower === index }}
+                            onPress={() => setFlower(index)}
+                            style={({ pressed }) => [styles.flower, flower === index && styles.flowerOn, pressed && styles.pressed]}
+                          >
+                            <FlowerTile flower={index} size={flowerSize} />
+                          </Pressable>
+                        ))}
+                      </View>
+                      <Text style={styles.hint}>
+                        {t(
+                          `${FLOWER_NAMES[flower]}. Ze staat drie dagen bij het nieuwste gebouw.`,
+                          `${FLOWER_NAMES[flower]}. It stays by the newest building for three days.`,
+                        )}
+                      </Text>
+                    </>
                   ) : (
-                    <Text style={styles.hint}>
-                      {kind === 'bloem'
-                        ? t('De bloem staat drie dagen bij het nieuwste gebouw.', 'The flower stays by the newest building for three days.')
-                        : t('Het muurtje met je tekening staat een week bij het nieuwste gebouw.', 'The little wall with your drawing stays by the newest building for a week.')}
-                    </Text>
+                    <>
+                      <DrawingBoard value={drawing} onChange={setDrawing} width={boardWidth} onActive={setDrawingNow} bare />
+                      <Text style={styles.hint}>
+                        {t(
+                          `Het muurtje met je tekening staat een week bij het nieuwste gebouw. Enkel jij en ${island.name} zien wat erop staat.`,
+                          `The little wall with your drawing stays by the newest building for a week. Only you and ${island.name} can see what is on it.`,
+                        )}
+                      </Text>
+                    </>
                   )}
                   <Button
                     label={
                       kind === 'bloem'
                         ? t('Bloem neerzetten', 'Leave a flower')
                         : kind === 'tekening'
-                          ? t('Tekening maken', 'Leave a drawing')
+                          ? t('Tekening achterlaten', 'Leave the drawing')
                           : t('Briefje ophangen', 'Leave the note')
                     }
                     busy={busy}
@@ -257,6 +305,9 @@ const styles = StyleSheet.create({
     borderColor: 'transparent',
   },
   optionOn: { borderColor: COLORS.onYellow },
+  flowers: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.xs },
+  flower: { padding: SPACING.xs - 2, borderRadius: 16, borderWidth: 2, borderColor: 'transparent' },
+  flowerOn: { borderColor: COLORS.strong },
   optionText: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.onYellow },
   input: {
     ...TYPE.body,

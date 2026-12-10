@@ -90,3 +90,129 @@ def tekening():
   return v
 
 FIGUREN=dict(haan=haan,uil=uil,bloem=bloem,briefje=briefje,tekening=tekening,specht=specht,zwaluw=zwaluw)
+
+# ── Zestien bloemen (december 2026) ─────────────────────────────────────────
+# Wie op bezoek een bloem achterlaat, kiest er een uit zestien. De eerste is `bloem` hierboven,
+# zodat een bloem van een oudere app (zonder keuze) dezelfde blijft. De volgorde is die van
+# `STUDY_NOTE_FLOWERS` in het contract, en de namen staan in `src/components/studies/BlokBezoek.tsx`:
+# verander er dus niets aan, zet een nieuwe achteraan.
+C.update(bl_rood='#D8392C',bl_rood2='#B82D22',bl_geel='#F2C230',bl_geel2='#D9A91E',bl_bruin='#6B4423',bl_bruin2='#57361B',
+         bl_wit='#F7F6F0',bl_wit2='#DEDCD2',bl_paars='#7E5BC2',bl_paars2='#654499',bl_blauw='#4F7FD9',bl_blauw2='#3B66B8',
+         bl_oranje='#F08A2C',bl_roze='#E98AC0',bl_roze2='#CC6AA4',bl_magenta='#C0418F',bl_cactus='#3F8F5A',bl_cactus2='#2F7247',
+         bl_licht='#FFF1A8',bl_hort='#8FA8E8',bl_hort2='#A98AD8',bl_pluis='#ECEDEF',bl_pluis2='#C9CCD3',
+         bl_klaproos='#EE4B2B',bl_klaproos2='#D93A1E',bl_karmijn='#9E1B32',bl_karmijn2='#7F1528',bl_doorn='#2F5E2C')
+
+def gat(v,x,y,z): v.a[x,y,z]=0
+
+def steel(v,x,y,h,blad=((1,0,1),(-1,0,2))):
+  v.box(x,y,0,x+1,y+1,h,'bz_blad')
+  for dx,dy,z in blad: v.p(x+dx,y+dy,z,'bz_blad')
+
+def tulp(c,c2):
+  def maak():
+    v=V(3,3,7); steel(v,1,1,4,((1,0,1),(-1,0,1),(-1,0,2)))
+    v.box(0,0,4,3,3,6,c,c2)
+    for x,y in((1,0),(0,1),(2,1),(1,2)): gat(v,x,y,5)                      # vier punten bovenaan
+    return v
+  return maak
+
+def zonnebloem():
+  v=V(5,5,10); steel(v,2,2,7,((1,0,2),(2,0,2),(-1,0,4),(-2,0,4)))
+  for y in range(5):
+    for z in range(5,10):
+      if (y-2)**2+(z-7)**2<=5: v.p(3,y,z,'bl_geel' if (y+z)%3 else 'bl_geel2')
+  v.box(3,1,6,5,4,9,'bl_bruin','bl_bruin2')                                # het hart, naar voren
+  return v
+
+def madeliefje():
+  v=V(5,5,6); steel(v,2,2,4,((1,0,1),(-1,0,1)))
+  for x in range(5):
+    for y in range(5):
+      if abs(x-2)+abs(y-2)<=2: v.p(x,y,4,'bl_wit' if (x+y)%2 else 'bl_wit2')
+  v.p(2,2,4,'bl_geel'); v.p(2,2,5,'bl_geel')
+  return v
+
+def klaproos():
+  # Open en plat, oranjerood met een zwart hart.
+  v=V(5,5,6); steel(v,2,2,4,((1,0,1),(-1,0,2)))
+  for x in range(5):
+    for y in range(5):
+      if abs(x-2)+abs(y-2)<=2 and (x,y)!=(2,2): v.p(x,y,4,'bl_klaproos' if (x+y)%2 else 'bl_klaproos2')
+  v.p(2,2,4,'zwart'); v.p(2,2,5,'zwart')
+  return v
+
+def lavendel():
+  v=V(4,4,9)
+  for x,y,h in((3,0,3),(0,3,3),(2,2,4),(1,1,2)):
+    v.box(x,y,0,x+1,y+1,h,'bz_blad')
+    for z in range(h,h+4): v.p(x,y,z,'bl_paars' if z%2 else 'bl_paars2')
+  return v
+
+def korenbloem():
+  v=V(3,3,7); steel(v,1,1,4)
+  v.box(0,0,4,3,3,5,'bl_blauw','bl_blauw2')
+  for x,y in((1,0),(0,1),(2,1),(1,2)): v.p(x,y,5,'bl_blauw')
+  v.p(1,1,5,'bl_paars2')
+  return v
+
+def roos():
+  # Een dichte knop in donker karmijn, met doorns aan de steel.
+  v=V(3,3,8); steel(v,1,1,5,((1,0,1),(-1,0,3)))
+  v.p(0,1,2,'bl_doorn'); v.p(2,1,4,'bl_doorn')
+  v.box(0,0,5,3,3,7,'bl_karmijn','bl_karmijn2')
+  for x,y in((0,0),(2,0),(0,2)): gat(v,x,y,6)
+  v.p(1,1,7,'bl_karmijn2'); v.p(2,2,7,'bl_karmijn')
+  return v
+
+def narcis():
+  # Lichtgele blaadjes rond een oranje trompet, naar voren.
+  v=V(5,5,8); steel(v,2,2,5,((-1,0,1),(-1,0,2),(1,0,2)))
+  for y in range(5):
+    for z in range(4,8):
+      if abs(y-2)+abs(z-5.5)<=2.5: v.p(3,y,z,'bl_licht')
+  v.box(4,2,5,5,3,7,'bl_oranje')
+  return v
+
+def viooltje():
+  v=V(3,3,5); steel(v,1,1,3,((1,0,1),(-1,0,1)))
+  v.box(0,0,3,3,3,4,'bl_paars','bl_paars2'); v.p(1,0,4,'bl_paars'); v.p(1,2,4,'bl_paars'); v.p(1,1,4,'bl_paars2')
+  v.p(2,1,3,'bl_geel')
+  return v
+
+def lelie():
+  v=V(3,3,9); steel(v,1,1,6,((1,0,2),(-1,0,3)))
+  v.box(0,0,6,3,3,7,'bl_wit','bl_wit2')
+  for x,y in((0,0),(2,0),(0,2),(2,2)): v.p(x,y,7,'bl_wit')             # de punten krullen omhoog
+  v.p(1,1,7,'bl_oranje')
+  return v
+
+def hortensia():
+  v=V(5,5,8); steel(v,2,2,4,((1,0,1),(2,0,1),(-1,0,2),(-2,0,2)))
+  for x in range(5):
+    for y in range(5):
+      for z in range(3,8):
+        if (x-2)**2+(y-2)**2+(z-5.2)**2<=5.2: v.p(x,y,z,'bl_hort' if (x+y+z)%3 else 'bl_hort2')
+  return v
+
+def pluisbol():
+  v=V(3,3,8); steel(v,1,1,5,((1,0,1),(-1,0,1)))
+  v.box(0,0,5,3,3,8,'bl_pluis','bl_pluis2')
+  for x,y,z in((0,0,5),(2,0,5),(0,2,5),(2,2,5),(0,0,7),(2,2,7),(2,0,7),(0,2,7)): gat(v,x,y,z)
+  return v
+
+def cactus():
+  v=V(3,3,7)
+  v.box(1,1,0,2,2,5,'bl_cactus','bl_cactus2')
+  v.box(1,2,2,2,3,4,'bl_cactus'); v.p(1,0,3,'bl_cactus'); v.p(1,0,4,'bl_cactus2')   # armpjes
+  v.p(1,1,5,'bl_roze'); v.p(1,1,6,'bl_roze2'); v.p(2,1,5,'bl_roze')
+  return v
+
+def orchidee():
+  v=V(3,3,7); steel(v,1,1,4,((1,0,1),(-1,0,1)))
+  v.box(0,0,4,3,3,5,'bl_magenta','bl_roze2')
+  for x,y in((0,0),(0,2)): gat(v,x,y,4)
+  v.p(1,0,5,'bl_magenta'); v.p(1,2,5,'bl_magenta'); v.p(2,1,4,'bl_wit')
+  return v
+
+BLOEMEN=[bloem,tulp('bl_rood','bl_rood2'),tulp('bl_geel','bl_geel2'),zonnebloem,madeliefje,klaproos,lavendel,korenbloem,
+         roos,narcis,viooltje,lelie,hortensia,pluisbol,cactus,orchidee]

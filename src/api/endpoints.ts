@@ -643,7 +643,7 @@ export function fetchStudyMemberIsland(groupId: string, userId: string): Promise
 export function leaveStudyNote(
   groupId: string,
   userId: string,
-  input: { kind: AppStudyNoteKind; text?: string },
+  input: { kind: AppStudyNoteKind; text?: string; drawing?: string; flower?: number },
 ): Promise<{ id: string }> {
   return apiFetch(appApi(`/studeren/groepen/${encodeURIComponent(groupId)}/leden/${encodeURIComponent(userId)}/bezoek`), {
     method: 'POST',
