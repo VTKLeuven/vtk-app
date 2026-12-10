@@ -19,7 +19,7 @@ import { NoteRow, noteFigures, sharedGroupId } from '../components/studies/BlokB
 import { Island, type IslandFigure } from '../components/studies/BlokEiland';
 import { LandmarkCard } from '../components/studies/BlokGroot';
 import { EilandViewer } from '../components/studies/EilandViewer';
-import { PERIODS, PeriodStepper, rangeText } from '../components/studies/BlokPeriode';
+import { PERIODS, PeriodStepper, PeriodSwipe, rangeText } from '../components/studies/BlokPeriode';
 import { ShowcaseTiles } from '../components/studies/BlokTegels';
 import { MyBirdsCard, myBirds } from '../components/studies/BlokVogels';
 import { buildProgress, BuildingImage, Coins, LandmarkImage, plotsOf, ProgressBar, Segments } from '../components/studies/blokArt';
@@ -157,13 +157,15 @@ export default function LeuvenScreen() {
       ) : (
         <>
           {resource.stale ? <StaleNotice onRetry={() => void resource.refresh()} /> : null}
-          <PeriodStepper
-            title={formatSpan(city.seconds)}
-            line={`${rangeText(city)}, ${city.builds.length} ${city.builds.length === 1 ? t('gebouw', 'building') : t('gebouwen', 'buildings')}`}
-            hasOlder={city.hasOlder}
-            back={back}
-            onBack={setBack}
-          />
+          <PeriodSwipe back={back} hasOlder={city.hasOlder} onBack={setBack}>
+            <PeriodStepper
+              title={formatSpan(city.seconds)}
+              line={`${rangeText(city)}, ${city.builds.length} ${city.builds.length === 1 ? t('gebouw', 'building') : t('gebouwen', 'buildings')}`}
+              hasOlder={city.hasOlder}
+              back={back}
+              onBack={setBack}
+            />
+          </PeriodSwipe>
           {/* Een tik op het eiland opent het over het hele scherm, om in te zoomen en gebouwen aan te tikken. */}
           <Pressable
             accessibilityRole="button"

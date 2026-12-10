@@ -60,9 +60,7 @@ export function BusTripCard({
   onRetry,
   tick,
   locale,
-  limit = SHOWN,
   onMore,
-  ignorePin = false,
 }: {
   trip: Trip;
   legs: { first: BusLegSpec | null; last: BusLegSpec | null };
@@ -73,12 +71,8 @@ export function BusTripCard({
   onRetry: () => void;
   tick: number;
   locale: Locale;
-  /** Zoveel treinen; op Home `SHOWN`, onder "Meer treinen" meer. */
-  limit?: number;
-  /** "Meer treinen" onder de lijst (december 2026): de hele lijst, en de bussen apart. */
+  /** "Meer treinen" onder de lijst (december 2026): treinen vanaf elk uur, en de bussen apart. */
   onMore?: () => void;
-  /** Onder "Meer treinen" blijft de lijst staan, ook met een rit die je neemt. */
-  ignorePin?: boolean;
 }) {
   const router = useTabRouter();
   const trainPrefs = useTrainPrefs();
@@ -124,7 +118,7 @@ export function BusTripCard({
   const anyBus = plans.some((plan) => plan.first?.chosen);
   const shownPlans = plans
     .filter((plan) => plan.reachable && !(anyBus && plan.first && !plan.first.chosen && !plan.first.skipped))
-    .slice(0, limit);
+    .slice(0, SHOWN);
   const firstReachable = shownPlans[0] ?? null;
   const alarmPlan = alarm ? (plans.find((plan) => plan.train.key === alarm.key) ?? null) : null;
   const journey = plans.find((plan) => plan.train.key === journeyKey) ?? null;
@@ -160,7 +154,7 @@ export function BusTripCard({
   };
   const busDown = Boolean((legs.first && !firstSpec && !busLoading) || (legs.last && !lastSpec && !busLoading));
 
-  if (pinnedHere && !ignorePin) return <PinnedCard pinned={pinnedHere} plan={livePinned ?? pinnedHere.plan} now={now} locale={locale} />;
+  if (pinnedHere) return <PinnedCard pinned={pinnedHere} plan={livePinned ?? pinnedHere.plan} now={now} locale={locale} />;
 
   return (
     <View style={styles.card}>

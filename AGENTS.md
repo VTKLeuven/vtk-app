@@ -448,9 +448,16 @@ dat laat laden is daar verplicht; in een oudere build toont Treinen de wielen te
   ook buiten je venster en na het vertrek, tot een kwartier na aankomst of tot "Andere
   trein". Hele reis toont elke trein en overstap apart. Geef de eerstvolgende geen grotere plek: dat vroeg de gebruiker
   uitdrukkelijk. Onder de vier staat **Meer treinen** (`meer-treinen.tsx`, 10 december 2026):
-  dezelfde rit met meer treinen, en een tabblad Bussen zonder trein, naar het station van
+  een planner, geen langere kaart (de eerste versie gaf één trein meer, en dat was niet wat de
+  gebruiker bedoelde). Bovenaan een dag van de komende week en een uur ("Nu" enkel vandaag),
+  dan Naar huis of Naar Leuven, ook buiten je vensters, en tien treinen vanaf dat moment met
+  Vroegere en Latere treinen erboven en eronder, deur tot deur met de bus van die dag. iRail
+  geeft er maar zes per vraag, dus `fetchTrainsFrom` en `fetchTrainsBefore` in `src/trains.ts`
+  vragen in stukken. Een tabblad Bussen toont enkel de bus, naar het station van
   Leuven of naar je kot, telkens ook van waar je nu bent (`/bus/ritten` aanvaardt daarvoor
-  ook twee adressen). De drie puntjes openen een blad (`WeekendSheet`) met je plek voor dit
+  ook twee adressen), vanaf hetzelfde uur. **In agenda** in het reisblad (`JourneySheet`,
+  `src/tripCalendar.ts`) zet de hele reis, bus en trein, als één afspraak in de agenda van
+  de telefoon, met een herinnering een kwartier voor je weg moet. De drie puntjes openen een blad (`WeekendSheet`) met je plek voor dit
   weekend (thuis, een andere plek of een ander station) en een rij naar de instellingen (`naar-huis`: je plekken, per richting één rij dagen, en
   de uren en de overstap samen onder Uren en overstap). Een plek toevoegen kan altijd
   (`places` in `src/trains.ts`, "Oma", "Kot van Lies"): ze staat dan als pil in Treinen en
@@ -537,7 +544,9 @@ dat laat laden is daar verplicht; in een oudere build toont Treinen de wielen te
   Het eiland zelf is `BlokEiland.tsx`: een stad met een ring, kromme straten en de Dijle
   (de plannen komen uit `kaart.py`, in `src/blokken/plans.json`), met verkeer en easter eggs die je kan
   aantikken (`src/blokken/visitors.ts`; enkel nagekeken feiten, want het zijn deels mensen
-  die nog leven). `blok-statistieken.tsx` is van jezelf: je ritme, een tijdlijn, hoelang je zit,
+  die nog leven). Op de ranglijst, Mijn Leuven, je statistieken en die van een groepsgenoot veeg
+  je opzij naar een vroegere of latere dag (`PeriodSwipe` in `BlokPeriode.tsx`, naast de pijlen);
+  zet daar geen horizontale lijst in. `blok-statistieken.tsx` is van jezelf: je ritme, een tijdlijn, hoelang je zit,
   en elke keer apart, die je daar korter maakt (nooit langer) of weggooit, met de bakstenen erbij
   (`BlokSessies.tsx`, `lib/app-api/studySittings.ts` op de site). Een groepsgenoot ziet een deel
   ervan met een tik op je naam in de ranglijst (`studiegenoot/[id]`, zoals in YeolPumTa), met de
@@ -564,7 +573,8 @@ dat laat laden is daar verplicht; in een oudere build toont Treinen de wielen te
   (`BlokVogels.tsx`, `studyBirds.ts`). Sinds 10 december 2026 kies je de bloem uit zestien
   (`BLOEMEN` in `bezoek.py`, de namen in `FLOWER_NAMES`; zet een nieuwe achteraan) en teken je
   de tekening zelf, op hetzelfde blad als je avatar (`DrawingBoard.tsx`); die tekening zien
-  enkel wie ze maakte en wie ze kreeg. Een studiedag loopt daar van 4:00 tot 4:00: het einde van
+  enkel wie ze maakte en wie ze kreeg. Zolang dat blad op het scherm staat, is de iOS-veeg
+  terug uit: een lijn van links naar rechts bracht je anders een scherm terug. Een studiedag loopt daar van 4:00 tot 4:00: het einde van
   een sessie die voor 4:00 begon, telt voor de avond ervoor. De figuren tekent
   `scripts/blokken/bezoek.py`; hun plek op een dak staat als `roofs` in `sprites.json`.
   Op bezoek gaan kan ook in de praesidiumgroep (december 2026); een melding komt er dan

@@ -1,4 +1,4 @@
-import { Bell, BellRing, Check, ChevronLeft, ChevronRight, Footprints, House, MapPin, Pin, TrainFront } from 'lucide-react-native';
+import { Bell, BellRing, CalendarPlus, Check, ChevronLeft, ChevronRight, Footprints, House, MapPin, Pin, TrainFront } from 'lucide-react-native';
 import { useState } from 'react';
 import { Alert, Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -24,6 +24,7 @@ import { formatTime } from '../format';
 import { t } from '../i18n';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../theme/tokens';
 import type { Train, Trip } from '../trains';
+import { addTripToCalendar } from '../tripCalendar';
 import { Sheet } from './planning/PlanningSheets';
 import { LegView, timeline, Transfer } from './TrainDetail';
 
@@ -127,7 +128,7 @@ export function JourneySheet({
         {`${clockOf(leaveAt, locale)} → ${clockOf(endAt, locale)} · ${span(minutesBetween(leaveAt, endAt))} · ${changesOf(train)}`}
       </Text>
 
-      {reachable && (showAlarm || onPin) ? (
+      {reachable ? (
         <View style={styles.actions}>
           {showAlarm && plan ? <AlarmButton plan={plan} active={alarmActive} now={now} locale={locale} /> : null}
           {onPin ? (
@@ -141,6 +142,17 @@ export function JourneySheet({
               <Text style={showAlarm ? styles.pinQuietText : styles.pinMainText}>{t('Ik neem deze', 'I’ll take this')}</Text>
             </Pressable>
           ) : null}
+          {/* De rit in de agenda van je telefoon (december 2026), om vooruit te plannen. */}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('In agenda', 'Add to calendar')}
+            accessibilityHint={t('Zet deze rit, met de bus, in de agenda van je telefoon', 'Adds this journey, with the bus, to your phone calendar')}
+            onPress={() => void addTripToCalendar(train, plan, trip, locale)}
+            style={({ pressed }) => [styles.pin, showAlarm || onPin ? styles.calendarRound : styles.pinQuiet, pressed && styles.pressed]}
+          >
+            <CalendarPlus color={COLORS.strong} size={17} />
+            {showAlarm || onPin ? null : <Text style={styles.pinQuietText}>{t('In agenda', 'Add to calendar')}</Text>}
+          </Pressable>
         </View>
       ) : !reachable && plan ? (
         <Text style={styles.gone}>{t('Deze rit haal je niet meer.', 'You can no longer make this journey.')}</Text>
@@ -623,6 +635,7 @@ const styles = StyleSheet.create({
   pinMainText: { fontFamily: FONTS.bold, fontSize: 15, color: COLORS.onSelected },
   pinQuiet: { backgroundColor: COLORS.wash },
   pinQuietText: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.strong },
+  calendarRound: { width: 44, paddingHorizontal: 0, backgroundColor: COLORS.wash },
   gone: { ...TYPE.small, fontFamily: FONTS.semibold, color: COLORS.dangerInk, marginBottom: SPACING.md },
   note: { ...TYPE.small, color: COLORS.body, marginTop: SPACING.sm },
   timeStrong: { fontFamily: FONTS.bold },

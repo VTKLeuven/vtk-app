@@ -17,7 +17,7 @@ import { GroupPhotoCard } from './Figuur';
 import { Button, Card, CardList } from '../ui';
 import { MemberAvatar, ProgressBar, Segments } from './blokArt';
 import { NudgeButton, useNudges } from './BlokBerichten';
-import { PeriodStepper, rangeText } from './BlokPeriode';
+import { PeriodStepper, PeriodSwipe, rangeText } from './BlokPeriode';
 import { InfoButton } from './InfoButton';
 import { PostEmblem, PostPodium, type PostStanding } from './BlokPodium';
 import { BirdImage, birdLabel, birdOf } from './BlokVogels';
@@ -381,6 +381,13 @@ export function GroupBoard({
     <>
       {big ? <PresentRow group={group} /> : null}
 
+      {/* Opzij vegen over de periode en de ranglijst bladert, zoals de pijlen (december 2026). */}
+      <PeriodSwipe
+        back={scope === 'period' ? 0 : back}
+        hasOlder={scope !== 'period' && Boolean(board?.hasOlder)}
+        onBack={setBack}
+        style={styles.swipe}
+      >
       <View style={styles.period}>
         <Segments
           value={scope}
@@ -487,6 +494,7 @@ export function GroupBoard({
           </Card>
         )}
       </View>
+      </PeriodSwipe>
 
       {pickedPost ? (
         <Sheet visible title={pickedPost.name} onClose={() => setPickedPost(null)}>
@@ -685,6 +693,7 @@ const styles = StyleSheet.create({
   present: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, minHeight: 48 },
   presentText: { flex: 1, fontFamily: FONTS.semibold, fontSize: 17, color: COLORS.strong },
   period: { gap: SPACING.lg },
+  swipe: { gap: SPACING.lg },
   goal: { gap: SPACING.xs },
   nudge: { marginLeft: -SPACING.xs },
   pickers: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.sm, minHeight: 44, marginBottom: 4 },

@@ -10,7 +10,7 @@ import { HeadScroll } from '../../components/HeadScroll';
 import { YellowHead } from '../../components/YellowHead';
 import { MemberAvatar, Segments } from '../../components/studies/blokArt';
 import { BarCard, RowsCard } from '../../components/studies/BlokGrafiek';
-import { PeriodStepper, rangeText } from '../../components/studies/BlokPeriode';
+import { PeriodStepper, PeriodSwipe, rangeText } from '../../components/studies/BlokPeriode';
 import { Timeline, brussels, clockText } from '../../components/studies/BlokSessies';
 import { Button, Card, CardList, ErrorState, Loading, StaleNotice } from '../../components/ui';
 import { formatSpan, formatTime } from '../../format';
@@ -96,7 +96,7 @@ export default function StudiegenootScreen() {
       />
       {resource.stale ? <StaleNotice onRetry={() => void resource.refresh()} /> : null}
       {stats ? (
-        <>
+        <PeriodSwipe back={back} hasOlder={stats.hasOlder} onBack={setBack} style={styles.swipe}>
           <PeriodStepper title={formatSpan(stats.seconds)} line={rangeText(stats)} hasOlder={stats.hasOlder} back={back} onBack={setBack} />
           {stats.seconds === 0 ? (
             <Text style={styles.hint}>{t('In deze periode nog niets gestudeerd.', 'Nothing studied in this period yet.')}</Text>
@@ -104,7 +104,7 @@ export default function StudiegenootScreen() {
             <Details key={`${period}:${back}`} stats={stats} />
           )}
           <AllowedApps stats={stats} />
-        </>
+        </PeriodSwipe>
       ) : resource.error ? (
         <ErrorState message={messageFor(resource.error)} onRetry={() => void resource.refresh()} />
       ) : (
@@ -243,6 +243,7 @@ function Fact({ label, value }: { label: string; value: string }) {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: COLORS.paper },
   content: { padding: SPACING.lg, gap: SPACING.lg },
+  swipe: { gap: SPACING.lg },
   flex: { flex: 1, minWidth: 0 },
   who: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
   name: { fontFamily: FONTS.bold, fontSize: 18, color: COLORS.ink },

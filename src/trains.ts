@@ -384,6 +384,16 @@ export function brusselsMoment(ms: number): { date: string; minutes: number } {
   return { date: `${part('year')}-${part('month')}-${part('day')}`, minutes: Number(part('hour')) * 60 + Number(part('minute')) };
 }
 
+/** Het omgekeerde: een dag (`YYYY-MM-DD`) en minuten in Brussel als tijdstip (ms). */
+export function brusselsMs(date: string, minutes: number): number {
+  const [y, m, d] = date.split('-').map(Number);
+  const guess = Date.UTC(y, m - 1, d, Math.floor(minutes / 60), minutes % 60);
+  const seen = brusselsMoment(guess);
+  const [sy, sm, sd] = seen.date.split('-').map(Number);
+  const drift = Date.UTC(sy, sm - 1, sd, Math.floor(seen.minutes / 60), seen.minutes % 60) - guess;
+  return guess - drift;
+}
+
 const LAST_KEY = 'treinen-rit';
 
 /** De laatste rit in de planner, om er de volgende keer mee te openen. */
@@ -649,6 +659,37 @@ export async function fetchTrains(from: Station, to: Station, count = 4, when?: 
   if (!when) writeCache(cacheKey(from, to), all);
   // Op aankomst geeft iRail de ritten van vroeg naar laat; de laatste komen het dichtst bij je uur.
   return when?.by === 'arrival' ? list.slice(-count) : list.slice(0, count);
+}
+
+/** iRail geeft er per vraag hoogstens zoveel. */
+const PAGE = 6;
+const byKey = (list: Train[]) => list.filter((train, index) => list.findIndex((other) => other.key === train.key) === index);
+
+/**
+ * `count` treinen die vertrekken vanaf `startMs` (december 2026, "Meer treinen"). iRail
+ * geeft er hoogstens zes per vraag, dus wordt er verder gevraagd vanaf de laatste.
+ */
+export async function fetchTrainsFrom(from: Station, to: Station, startMs: number, count: number): Promise<Train[]> {
+  let list: Train[] = [];
+  let at = startMs;
+  for (let page = 0; page < Math.ceil(count / (PAGE - 1)) + 1 && list.length < count; page += 1) {
+    const raw = await connections(from, to, PAGE, { ...brusselsMoment(at), by: 'departure' });
+    const fresh = raw.map(trainOf).filter((train) => train.departs >= startMs - 60_000);
+    const before = list.length;
+    list = byKey([...list, ...fresh]).sort((a, b) => a.departs - b.departs);
+    if (list.length === before || fresh.length === 0) break;
+    at = list[list.length - 1].departs + 60_000;
+  }
+  return list.slice(0, count);
+}
+
+/** Tot `count` treinen die vertrekken vóór `beforeMs`, de laatste eerst gezocht. */
+export async function fetchTrainsBefore(from: Station, to: Station, beforeMs: number, count: number): Promise<Train[]> {
+  for (const hours of [1, 2, 4]) {
+    const list = (await fetchTrainsFrom(from, to, beforeMs - hours * 3_600_000, count * 2)).filter((train) => train.departs < beforeMs);
+    if (list.length >= count || hours === 4) return list.slice(-count);
+  }
+  return [];
 }
 
 /**

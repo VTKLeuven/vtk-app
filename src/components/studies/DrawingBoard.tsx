@@ -1,5 +1,6 @@
 import { Eraser, PaintBucket, Pencil, Pipette, Trash2, Undo2 } from 'lucide-react-native';
-import { memo, useEffect, useRef, useState } from 'react';
+import { useNavigation } from 'expo-router';
+import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Alert, Pressable, StyleSheet, View, type GestureResponderEvent } from 'react-native';
 
 import { BACKGROUND, EMPTY, PALETTE, SIZE, colorAt, fill, paint } from '../../avatar/drawing';
@@ -53,6 +54,14 @@ export function DrawingBoard({
     latest.current = value;
   }, [value]);
   const cell = width / SIZE;
+
+  // Een lijn van links naar rechts is voor iOS ook de veeg terug, en die won: je stond
+  // dan plots een scherm terug. Zolang het blad er staat, kan terug enkel met de knop.
+  const navigation = useNavigation();
+  useLayoutEffect(() => {
+    navigation.setOptions({ gestureEnabled: false });
+    return () => navigation.setOptions({ gestureEnabled: true });
+  }, [navigation]);
 
   const emit = (next: string) => {
     latest.current = next;

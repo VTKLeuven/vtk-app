@@ -7,7 +7,7 @@ import { messageFor, useResource } from '../api/useResource';
 import { HeadScroll } from '../components/HeadScroll';
 import { YellowHead } from '../components/YellowHead';
 import { BarCard, RowsCard, YearCard, type Bar } from '../components/studies/BlokGrafiek';
-import { PERIODS, PeriodStepper, rangeText } from '../components/studies/BlokPeriode';
+import { PERIODS, PeriodStepper, PeriodSwipe, rangeText } from '../components/studies/BlokPeriode';
 import { Segments } from '../components/studies/blokArt';
 import { SittingList, Timeline, clockText } from '../components/studies/BlokSessies';
 import { Card, ErrorState, Loading, StaleNotice } from '../components/ui';
@@ -66,12 +66,14 @@ export default function BlokStatistiekenScreen() {
       {resource.stale ? <StaleNotice onRetry={() => void resource.refresh()} /> : null}
       {stats ? (
         <>
-          <PeriodStepper title={formatSpan(stats.seconds)} line={rangeText(stats)} hasOlder={stats.hasOlder} back={back} onBack={setBack} />
-          {stats.seconds === 0 ? (
-            <Text style={styles.hint}>{t('In deze periode studeerde je nog niet.', 'You have not studied in this period.')}</Text>
-          ) : (
-            <Details key={`${period}:${back}`} stats={stats} onChanged={() => void resource.refresh()} />
-          )}
+          <PeriodSwipe back={back} hasOlder={stats.hasOlder} onBack={setBack} style={styles.swipe}>
+            <PeriodStepper title={formatSpan(stats.seconds)} line={rangeText(stats)} hasOlder={stats.hasOlder} back={back} onBack={setBack} />
+            {stats.seconds === 0 ? (
+              <Text style={styles.hint}>{t('In deze periode studeerde je nog niet.', 'You have not studied in this period.')}</Text>
+            ) : (
+              <Details key={`${period}:${back}`} stats={stats} onChanged={() => void resource.refresh()} />
+            )}
+          </PeriodSwipe>
           <AllTime stats={stats} />
         </>
       ) : resource.error ? (
@@ -294,6 +296,7 @@ function Fact({ label, value }: { label: string; value: string }) {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: COLORS.paper },
   content: { padding: SPACING.lg, gap: SPACING.lg },
+  swipe: { gap: SPACING.lg },
   cardTitle: { ...TYPE.cardTitle, color: COLORS.ink, marginBottom: SPACING.md },
   grid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: SPACING.lg },
   fact: { width: '50%', paddingRight: SPACING.sm },

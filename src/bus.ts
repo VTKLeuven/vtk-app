@@ -316,16 +316,16 @@ export function useStationWithCoords(station: Station | null): Station | null {
 export type BusRides = { rides: AppBusRide[] | null; failed: boolean; unavailable: boolean };
 
 /** De bussen van een stuk, opnieuw bij elke `tick` (de site houdt de realtime dertig seconden bij). */
-export function useBusRides(spec: BusLegSpec | null, tick: number): BusRides {
-  const key = spec ? `${spec.van}>${spec.naar}` : '';
+export function useBusRides(spec: BusLegSpec | null, tick: number, date?: string): BusRides {
+  const key = spec ? `${spec.van}>${spec.naar}@${date ?? ''}` : '';
   const [state, setState] = useState<BusRides & { key: string }>({ key: '', rides: null, failed: false, unavailable: false });
   const van = spec?.van;
   const naar = spec?.naar;
   useEffect(() => {
     if (!van || !naar) return;
     let live = true;
-    const at = `${van}>${naar}`;
-    fetchBusRides(van, naar, WALK_REACH).then(
+    const at = `${van}>${naar}@${date ?? ''}`;
+    fetchBusRides(van, naar, WALK_REACH, date).then(
       (body) => live && setState({ key: at, rides: body.rides, failed: false, unavailable: body.unavailable }),
       () => live && setState((s) => ({ ...s, key: at, failed: true })),
     );
@@ -333,7 +333,7 @@ export function useBusRides(spec: BusLegSpec | null, tick: number): BusRides {
       live = false;
     };
     // `tick` vraagt elke minuut opnieuw.
-  }, [van, naar, tick]);
+  }, [van, naar, tick, date]);
   return state.key === key ? state : { rides: null, failed: false, unavailable: false };
 }
 

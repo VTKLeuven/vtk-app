@@ -66,6 +66,8 @@ export async function addEventToDeviceCalendar(event: {
   allDay: boolean;
   location: string | null;
   notes?: string | null;
+  /** Minuten vooraf voor de herinnering; standaard een uur. */
+  alarmMinutes?: number;
 }): Promise<AddResult> {
   const permission = await Calendar.requestCalendarPermissionsAsync();
   if (permission.status !== 'granted') return { ok: false, reason: 'denied' };
@@ -87,7 +89,7 @@ export async function addEventToDeviceCalendar(event: {
       timeZone: 'Europe/Brussels',
       // Een uur vooraf. Genoeg om nog te vertrekken, niet zo vroeg dat het
       // vergeten is tegen het begint.
-      alarms: [{ relativeOffset: -60 }],
+      alarms: [{ relativeOffset: -(event.alarmMinutes ?? 60) }],
     });
     return { ok: true, calendarTitle: calendar.title };
   } catch {

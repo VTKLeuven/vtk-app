@@ -123,11 +123,8 @@ function useTrains(trip: Trip | null, tick: number, count = COUNT): TrainsState 
   return { key, trains: kept?.trains ?? null, failed: false, savedAt: null, retry };
 }
 
-/**
- * De rit van nu met haar treinen en de bus erbij: wat de kaart op Home toont, en
- * "Meer treinen" met meer (`count`). `full` is `null` buiten je vensters of zonder station.
- */
-export function useHomeTrains(count = COUNT) {
+/** De rit van nu met haar treinen en de bus erbij. `full` is `null` buiten je vensters of zonder station. */
+function useHomeTrains(count = COUNT) {
   const prefs = useTrainPrefs();
   const tick = useMinuteTick();
   // Opnieuw bij elke render, en de tik rendert elke minuut: zo verschijnt de

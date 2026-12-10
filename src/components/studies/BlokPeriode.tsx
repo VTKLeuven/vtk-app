@@ -1,5 +1,6 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react-native';
-import { StyleSheet, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Animated, PanResponder, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import type { AppStudyCityPeriod } from '../../api/contract';
 import { IS_EN, t } from '../../i18n';
@@ -61,6 +62,56 @@ export function PeriodStepper({
         <ChevronRight color={COLORS.strong} size={18} />
       </YellowRoundButton>
     </View>
+  );
+}
+
+/** Zoveel pixels opzij, en een periode verder of terug. */
+const SWIPE = 56;
+
+/**
+ * Opzij vegen over de cijfers bladert door de periodes, zoals de pijlen van
+ * `PeriodStepper` (december 2026): naar rechts is vroeger, naar links later. De inhoud
+ * schuift wat mee met je vinger, zodat je ziet dat het werkt. Enkel een duidelijk
+ * horizontale veeg telt, zodat op en neer scrollen en een tik op iemand blijven werken.
+ * Zet er geen horizontale lijst in (de groepsfoto): die hoort zelf te scrollen.
+ */
+export function PeriodSwipe({
+  back,
+  hasOlder,
+  onBack,
+  style,
+  children,
+}: {
+  back: number;
+  hasOlder: boolean;
+  onBack: (next: number) => void;
+  style?: StyleProp<ViewStyle>;
+  children: React.ReactNode;
+}) {
+  const [shift] = useState(() => new Animated.Value(0));
+  // De PanResponder wordt één keer gemaakt; hij leest de laatste waarden uit deze houder.
+  const [latest] = useState(() => ({ current: { back, hasOlder, onBack } }));
+  useEffect(() => {
+    latest.current = { back, hasOlder, onBack };
+  }, [latest, back, hasOlder, onBack]);
+  const [responder] = useState(() => {
+    const allowed = (dx: number) => (dx > 0 ? latest.current.hasOlder : latest.current.back > 0);
+    return PanResponder.create({
+      onMoveShouldSetPanResponderCapture: (_, g) => Math.abs(g.dx) > 18 && Math.abs(g.dx) > Math.abs(g.dy) * 2.5,
+      onPanResponderMove: (_, g) => shift.setValue(allowed(g.dx) ? g.dx * 0.35 : g.dx * 0.08),
+      onPanResponderRelease: (_, g) => {
+        const { back: current, onBack: go } = latest.current;
+        if (Math.abs(g.dx) > SWIPE && allowed(g.dx)) go(g.dx > 0 ? current + 1 : current - 1);
+        Animated.spring(shift, { toValue: 0, useNativeDriver: true, bounciness: 0, speed: 18 }).start();
+      },
+      onPanResponderTerminate: () => Animated.spring(shift, { toValue: 0, useNativeDriver: true }).start(),
+      onPanResponderTerminationRequest: () => false,
+    });
+  });
+  return (
+    <Animated.View style={[style, { transform: [{ translateX: shift }] }]} {...responder.panHandlers}>
+      {children}
+    </Animated.View>
   );
 }
 
