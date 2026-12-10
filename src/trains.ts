@@ -64,6 +64,11 @@ export type TrainPrefs = {
   once: { station: Station; until: number } | null;
   /** Je station in Leuven: Leuven of Heverlee. */
   leuven: 'leuven' | 'heverlee';
+  /**
+   * Of je de twee vragen van de kaart op Home al afrondde (Klaar of Niet tonen).
+   * Tot dan opent een tik op de kaart die vragen, ook buiten je vensters.
+   */
+  asked: boolean;
 };
 
 export const DEFAULT_PREFS: TrainPrefs = {
@@ -78,6 +83,7 @@ export const DEFAULT_PREFS: TrainPrefs = {
   back: { on: true, fromDay: 5, fromHour: 6, toDay: 6, toHour: 22 },
   once: null,
   leuven: 'leuven',
+  asked: false,
 };
 
 const KEY = 'naar-huis';

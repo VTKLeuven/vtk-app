@@ -152,7 +152,9 @@ function useHomeTrains(count = COUNT) {
  *   spoor). Een tik opent de hele reis: wanneer je weg moet, de rit, de melding.
  *   Met een adres komt de bus er vanzelf bij (`BusTripCard`).
  * - **Zonder station** twee vragen op de kaart zelf: waar thuis is (een adres,
- *   het station volgt) en van waar je in Leuven vertrekt.
+ *   het station volgt) en van waar je in Leuven vertrekt. Binnen je vensters
+ *   staan ze er meteen; daarbuiten opent een tik op de kaart ze, zolang je
+ *   station of je plek in Leuven ontbreekt en je ze nog niet afrondde (`asked`).
  * - **Daarbuiten** één regel, "Waar wil je naartoe?", naar Treinen. Zo staat een
  *   andere rit altijd twee tikken ver, ook op een dinsdag.
  */
@@ -160,8 +162,11 @@ export function TrainCard() {
   const router = useTabRouter();
   const { locale } = useApp();
   const { prefs, tick, trip, full, trains, legs } = useHomeTrains();
-  // Na de eerste vraag blijft de kaart op de tweede staan tot "Klaar".
-  const [asking, setAsking] = useState(false);
+  const bus = useBusPrefs();
+  // Na de eerste vraag blijft de kaart op de tweede staan tot "Klaar". Buiten je
+  // vensters opent een tik de vragen zolang je station of je plek in Leuven ontbreekt.
+  const [asking, setAsking] = useState<'auto' | 'tap' | null>(null);
+  const needsSetup = !prefs.home || (!prefs.asked && !bus.leave && !bus.fromHere);
   // De trein die je neemt, blijft staan: ook buiten je vensters, na het vertrek, en ook
   // een rit uit Treinen. Valt ze samen met de rit van de kaart, dan toont die kaart haar.
   const now = currentTime();
@@ -170,8 +175,24 @@ export function TrainCard() {
 
   if (pinned && !pinnedOnCard) return <PinnedCard pinned={pinned} plan={pinned.plan} now={now} locale={locale} />;
   if (!prefs.show) return null;
-  if (asking || (trip && !prefs.home)) return <SetupCard onAsked={() => setAsking(true)} onDone={() => setAsking(false)} />;
-  if (!full || !legs) return <TrainSearchRow prefs={prefs} onPress={() => router.push({ pathname: '/treinen', params: { kies: '1' } })} />;
+  if (asking || (trip && !prefs.home)) {
+    return (
+      <SetupCard
+        byTap={asking === 'tap'}
+        onAsked={() => setAsking((current) => current ?? 'auto')}
+        onDone={() => setAsking(null)}
+      />
+    );
+  }
+  if (!full || !legs) {
+    return (
+      <TrainSearchRow
+        prefs={prefs}
+        needsSetup={needsSetup}
+        onPress={() => (needsSetup ? setAsking('tap') : router.push({ pathname: '/treinen', params: { kies: '1' } }))}
+      />
+    );
+  }
 
   return (
     <BusTripCard
@@ -189,13 +210,15 @@ export function TrainCard() {
 }
 
 /** Buiten je vensters: één regel naar Treinen. */
-function TrainSearchRow({ prefs, onPress }: { prefs: TrainPrefs; onPress: () => void }) {
+function TrainSearchRow({ prefs, needsSetup, onPress }: { prefs: TrainPrefs; needsSetup: boolean; onPress: () => void }) {
   const day = (index: number) => {
     const name = DAY_NAMES_LONG[index];
     return name.charAt(0).toUpperCase() + name.slice(1);
   };
-  const hint = !prefs.home
-    ? t('Plan een rit met de trein', 'Plan a train journey')
+  const hint = needsSetup
+    ? prefs.home
+      ? t('Tik en geef je kot in voor de bus', 'Tap and enter your room for the bus')
+      : t('Tik en geef je thuis en je kot in', 'Tap and enter your home and your room')
     : prefs.out.on
       ? t(`${day(prefs.out.fromDay)} staat hier weer je rit naar huis`, `${day(prefs.out.fromDay)} your trip home shows here again`)
       : prefs.back.on
@@ -204,7 +227,7 @@ function TrainSearchRow({ prefs, onPress }: { prefs: TrainPrefs; onPress: () => 
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${t('Waar wil je naartoe met de trein?', 'Where do you want to go by train?')} ${hint}`}
+      accessibilityLabel={`${needsSetup ? t('Naar huis met de trein?', 'Going home by train?') : t('Waar wil je naartoe met de trein?', 'Where do you want to go by train?')} ${hint}`}
       onPress={onPress}
       style={({ pressed }) => [styles.card, styles.searchRow, pressed && styles.pressed]}
     >
@@ -212,7 +235,7 @@ function TrainSearchRow({ prefs, onPress }: { prefs: TrainPrefs; onPress: () => 
         <TrainFront color={COLORS.onYellow} size={20} />
       </View>
       <View style={styles.headText}>
-        <Text style={styles.title}>{t('Waar wil je naartoe?', 'Where to?')}</Text>
+        <Text style={styles.title}>{needsSetup ? t('Naar huis met de trein?', 'Going home by train?') : t('Waar wil je naartoe?', 'Where to?')}</Text>
         <Text style={styles.sub} numberOfLines={1}>
           {hint}
         </Text>
@@ -227,7 +250,7 @@ function TrainSearchRow({ prefs, onPress }: { prefs: TrainPrefs; onPress: () => 
  * volgt, en daarmee de bus thuis) en van waar je in Leuven vertrekt (een adres,
  * de campus, of stappen). Geen apart instellingenscherm.
  */
-function SetupCard({ onAsked, onDone }: { onAsked: () => void; onDone: () => void }) {
+function SetupCard({ byTap, onAsked, onDone }: { byTap: boolean; onAsked: () => void; onDone: () => void }) {
   const prefs = useTrainPrefs();
   const bus = useBusPrefs();
   const [picking, setPicking] = useState<'home' | 'leuven' | null>(null);
@@ -351,8 +374,19 @@ function SetupCard({ onAsked, onDone }: { onAsked: () => void; onDone: () => voi
 
       <View style={styles.askRow}>
         {home ? (
-          <Pressable accessibilityRole="button" onPress={onDone} style={({ pressed }) => [styles.askButton, pressed && styles.pressed]}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => {
+              updateTrainPrefs({ asked: true });
+              onDone();
+            }}
+            style={({ pressed }) => [styles.askButton, pressed && styles.pressed]}
+          >
             <Text style={styles.askButtonText}>{t('Klaar', 'Done')}</Text>
+          </Pressable>
+        ) : byTap ? (
+          <Pressable accessibilityRole="button" onPress={onDone} hitSlop={8} style={({ pressed }) => [styles.askLater, pressed && styles.pressed]}>
+            <Text style={styles.askLaterText}>{t('Later', 'Later')}</Text>
           </Pressable>
         ) : null}
         <Pressable
@@ -360,7 +394,7 @@ function SetupCard({ onAsked, onDone }: { onAsked: () => void; onDone: () => voi
           accessibilityHint={t('Je zet hem terug aan onder Meer, Treinen', 'Turn it back on under More, Trains')}
           onPress={() => {
             onDone();
-            updateTrainPrefs({ show: false });
+            updateTrainPrefs({ show: false, asked: true });
           }}
           hitSlop={8}
           style={({ pressed }) => [styles.askLater, pressed && styles.pressed]}
