@@ -558,14 +558,15 @@ dat laat laden is daar verplicht; in een oudere build toont Treinen de wielen te
   Het eiland zelf is `BlokEiland.tsx`: een stad met een ring, kromme straten en de Dijle
   (de plannen komen uit `kaart.py`, in `src/blokken/plans.json`), met verkeer en easter eggs die je kan
   aantikken (`src/blokken/visitors.ts`; enkel nagekeken feiten, want het zijn deels mensen
-  die nog leven). Op de ranglijst, Mijn Leuven, je statistieken en die van een groepsgenoot veeg
-  je opzij naar een vroegere of latere dag (`PeriodSwipe` in `BlokPeriode.tsx`, naast de pijlen);
-  zet daar geen horizontale lijst in. Sinds iOS 26 veegt een stack over het hele scherm terug,
-  dus `PeriodSwipe` zet `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
-  De veeg is een Pan van react-native-gesture-handler die pas na 24 punten opzij actief wordt en
-  faalt bij 12 punten op of neer (een PanResponder greep ook gewoon scrollen; de gebruiker vond
-  dat verschrikkelijk). Bij een andere periode blijven de vorige cijfers gedimd staan tot de
-  nieuwe er zijn (`useKeptData` in `src/api/useResource.ts`), zodat er niets leegvalt of springt. `blok-statistieken.tsx` is van jezelf: je ritme, een tijdlijn, hoelang je zit,
+  die nog leven). Op de ranglijst van een groep, je statistieken en die van een groepsgenoot liggen de dagen
+(of weken, maanden) als pagina's naast elkaar (`PeriodPager` in `BlokPeriode.tsx`, 10 december
+2026): een horizontale `ScrollView` met paging, zoals de tabbladen van Studies en de dagen van
+Alma, met vroeger, deze en later, en elke pagina haalt haar eigen periode op. De gebruiker vond
+elke zelfgemaakte veeg niet vloeiend genoeg; maak er geen nieuwe. Mijn Leuven houdt `PeriodSwipe`
+(een Pan van react-native-gesture-handler), omdat drie eilanden tegelijk tekenen te zwaar is;
+daar blijven de vorige cijfers gedimd staan tot de nieuwe er zijn (`useKeptData`). Zet in zo'n
+pagina geen horizontale lijst. Sinds iOS 26 veegt een stack over het hele scherm terug, dus
+beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand. `blok-statistieken.tsx` is van jezelf: je ritme, een tijdlijn, hoelang je zit,
   en elke keer apart, die je daar korter maakt (nooit langer) of weggooit, met de bakstenen erbij
   (`BlokSessies.tsx`, `lib/app-api/studySittings.ts` op de site). Een groepsgenoot ziet een deel
   ervan met een tik op je naam in de ranglijst (`studiegenoot/[id]`, zoals in YeolPumTa), met de

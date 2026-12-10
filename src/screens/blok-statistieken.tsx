@@ -1,13 +1,13 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { RefreshControl, StyleSheet, Text, View } from 'react-native';
 
 import { STUDY_SITTING_BUCKETS, type AppStudyCityPeriod, type AppStudyMode, type AppStudyStats } from '../api/contract';
 import { fetchStudyStats } from '../api/endpoints';
-import { messageFor, useKeptData, useResource } from '../api/useResource';
+import { messageFor, useResource } from '../api/useResource';
 import { HeadScroll } from '../components/HeadScroll';
 import { YellowHead } from '../components/YellowHead';
 import { BarCard, RowsCard, YearCard, type Bar } from '../components/studies/BlokGrafiek';
-import { PERIODS, PeriodStepper, PeriodSwipe, rangeText } from '../components/studies/BlokPeriode';
+import { PERIODS, PeriodPager, PeriodStepper, rangeText, useOlderMap } from '../components/studies/BlokPeriode';
 import { Segments } from '../components/studies/blokArt';
 import { SittingList, Timeline, clockText } from '../components/studies/BlokSessies';
 import { Card, ErrorState, Loading, StaleNotice } from '../components/ui';
@@ -43,18 +43,18 @@ const PREVIOUS: Record<AppStudyCityPeriod, string> = {
 export default function BlokStatistiekenScreen() {
   const [period, setPeriod] = useState<AppStudyCityPeriod>('week');
   const [back, setBack] = useState(0);
-  const resource = useResource('studeren-statistieken', () => fetchStudyStats(period, back), `${period}:${back}`);
-  // Bij een andere dag blijven de vorige cijfers gedimd staan tot de nieuwe er zijn.
-  const { data: stats, stale } = useKeptData(resource.data, 'mij');
+  const older = useOlderMap(period);
+  // Omlaag trekken ververst de periode in beeld (elke pagina haalt haar eigen op).
+  const [nonce, setNonce] = useState(0);
+  // "Sinds het begin" hangt niet af van de periode: dat van de lopende volstaat.
+  const allTime = useResource('studeren-statistieken', () => fetchStudyStats(period, 0), `${period}:0`).data;
 
   return (
     <HeadScroll
       head={<YellowHead title={t('Statistieken', 'Statistics')} back />}
       style={styles.root}
       contentContainerStyle={styles.content}
-      refreshControl={
-        <RefreshControl refreshing={resource.refreshing} tintColor={COLORS.strong} onRefresh={() => void resource.refresh()} />
-      }
+      refreshControl={<RefreshControl refreshing={false} tintColor={COLORS.strong} onRefresh={() => setNonce((n) => n + 1)} />}
     >
       <Segments
         value={period}
@@ -64,33 +64,65 @@ export default function BlokStatistiekenScreen() {
           setBack(0);
         }}
       />
-      {resource.stale ? <StaleNotice onRetry={() => void resource.refresh()} /> : null}
-      {stats ? (
-        <>
-          <PeriodSwipe back={back} hasOlder={stats.hasOlder} onBack={setBack} style={styles.swipe}>
-            <PeriodStepper
-              title={stale ? '...' : formatSpan(stats.seconds)}
-              line={stale ? '...' : rangeText(stats)}
-              hasOlder={stats.hasOlder}
-              back={back}
-              onBack={setBack}
-            />
-            <View style={[styles.swipe, stale && styles.stale]} pointerEvents={stale ? 'none' : 'auto'}>
-              {stats.seconds === 0 ? (
-                <Text style={styles.hint}>{t('In deze periode studeerde je nog niet.', 'You have not studied in this period.')}</Text>
-              ) : (
-                <Details key={`${period}:${back}`} stats={stats} onChanged={() => void resource.refresh()} />
-              )}
-            </View>
-          </PeriodSwipe>
-          <AllTime stats={stats} />
-        </>
-      ) : resource.error ? (
-        <ErrorState message={messageFor(resource.error)} onRetry={() => void resource.refresh()} />
-      ) : (
-        <Loading label={t('Statistieken ophalen', 'Loading statistics')} />
-      )}
+      <PeriodPager
+        key={period}
+        back={back}
+        hasOlder={older.hasOlder}
+        onBack={setBack}
+        renderPage={(page) => <StatsPage period={period} back={page} nonce={nonce} onBack={setBack} onOlder={older.report} />}
+      />
+      {allTime ? <AllTime stats={allTime} /> : null}
     </HeadScroll>
+  );
+}
+
+/** Eén periode: het totaal met de pijlen en de cijfers. Haalt zichzelf op. */
+function StatsPage({
+  period,
+  back,
+  nonce,
+  onBack,
+  onOlder,
+}: {
+  period: AppStudyCityPeriod;
+  back: number;
+  nonce: number;
+  onBack: (next: number) => void;
+  onOlder: (back: number, value: boolean) => void;
+}) {
+  const resource = useResource('studeren-statistieken', () => fetchStudyStats(period, back), `${period}:${back}`);
+  const stats = resource.data;
+  const { refresh } = resource;
+  useEffect(() => {
+    if (nonce > 0) void refresh();
+  }, [nonce, refresh]);
+  const hasOlder = stats?.hasOlder;
+  useEffect(() => {
+    if (hasOlder !== undefined) onOlder(back, hasOlder);
+  }, [back, hasOlder, onOlder]);
+
+  if (!stats) {
+    return (
+      <>
+        <PeriodStepper title="..." line="..." hasOlder={false} back={back} onBack={onBack} />
+        {resource.error ? (
+          <ErrorState message={messageFor(resource.error)} onRetry={() => void resource.refresh()} />
+        ) : (
+          <Loading label={t('Statistieken ophalen', 'Loading statistics')} />
+        )}
+      </>
+    );
+  }
+  return (
+    <>
+      {resource.stale ? <StaleNotice onRetry={() => void resource.refresh()} /> : null}
+      <PeriodStepper title={formatSpan(stats.seconds)} line={rangeText(stats)} hasOlder={stats.hasOlder} back={back} onBack={onBack} />
+      {stats.seconds === 0 ? (
+        <Text style={styles.hint}>{t('In deze periode studeerde je nog niet.', 'You have not studied in this period.')}</Text>
+      ) : (
+        <Details stats={stats} onChanged={() => void resource.refresh()} />
+      )}
+    </>
   );
 }
 

@@ -229,11 +229,6 @@ export default function NaarHuisScreen() {
             >
               <View style={styles.text}>
                 <Text style={styles.label}>{value === 'leuven' ? 'Leuven' : 'Heverlee'}</Text>
-                <Text style={styles.hint}>
-                  {value === 'leuven'
-                    ? t('Het grote station, met de meeste treinen', 'The main station, with the most trains')
-                    : t('Aan de rand van campus Arenberg; minder treinen, vaak een overstap in Leuven', 'At the edge of campus Arenberg; fewer trains, often a change in Leuven')}
-                </Text>
               </View>
               {active ? <Check color={COLORS.strong} size={18} /> : null}
             </Pressable>

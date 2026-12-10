@@ -2,7 +2,7 @@ import { ArrowUpDown, Footprints, TrainFront } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import type { AppBusRide } from '../api/contract';
+import type { AppBusRide, AppPoint } from '../api/contract';
 import { fetchBusRides } from '../api/endpoints';
 import {
   currentTime,
@@ -23,6 +23,7 @@ import { brusselsMoment, leuvenOf, useTrainPrefs } from '../trains';
 import { BusPlaceSheet } from './BusPlaceSheet';
 import { CARD_SHADOW } from './HomeSection';
 import { LineBadge } from './JourneySheet';
+import { hasInAppMap, openInMaps, StopMapSheet } from './StopMap';
 import { Button } from './ui';
 
 /** Naar het station, of naar je kot: waar Bussen eerst staat. */
@@ -100,6 +101,28 @@ export function BusList({
     .sort((a, b) => Date.parse(a.departs) - Date.parse(b.departs))
     .slice(0, BUSES_SHOWN);
   const at = (iso: string) => formatTime(iso, locale);
+
+  // Een tik op een bus: de halte op de kaart, met van waar je stapt (zoals in de reis).
+  const [mapRide, setMapRide] = useState<AppBusRide | null>(null);
+  const startPoint = (): { name: string; at: AppPoint } | null => {
+    const side = ride.from;
+    const point =
+      side.kind === 'kot'
+        ? kot
+        : side.kind === 'hier'
+          ? here
+          : side.kind === 'adres'
+            ? side.place
+            : station.lat !== undefined && station.lon !== undefined
+              ? { lat: station.lat, lon: station.lon }
+              : null;
+    return point ? { name: label(side), at: { lat: point.lat, lon: point.lon } } : null;
+  };
+  const openStop = (entry: AppBusRide) => {
+    if (!entry.fromAt) return;
+    if (hasInAppMap()) setMapRide(entry);
+    else openInMaps(entry.fromAt, entry.from);
+  };
   const needsKot = !kot && (ride.from.kind === 'kot' || ride.to.kind === 'kot');
   const field = picking === 'from' || picking === 'to' ? picking : null;
   const pickedSide = field ? ride[field] : null;
@@ -161,7 +184,7 @@ export function BusList({
       ) : (
         <View style={styles.card}>
           {upcoming.map((entry, index) => (
-            <RideRow key={entry.id} ride={entry} first={index === 0} at={at} />
+            <RideRow key={entry.id} ride={entry} first={index === 0} at={at} onOpen={() => openStop(entry)} />
           ))}
         </View>
       )}
@@ -172,6 +195,10 @@ export function BusList({
           'Every stop up to twenty minutes on foot counts, walking time included.',
         )}
       </Text>
+
+      {mapRide?.fromAt ? (
+        <StopMapSheet visible stop={{ name: mapRide.from, at: mapRide.fromAt }} from={startPoint()} onClose={() => setMapRide(null)} />
+      ) : null}
 
       <BusPlaceSheet
         visible={picking !== null}
@@ -234,13 +261,15 @@ function SideLine({ label, value, onPress }: { label: string; value: string; onP
 }
 
 /** Eén bus: lijn, vertrek en aankomst, de halte en hoever je stapt. */
-function RideRow({ ride, first, at }: { ride: AppBusRide; first: boolean; at: (iso: string) => string }) {
+function RideRow({ ride, first, at, onOpen }: { ride: AppBusRide; first: boolean; at: (iso: string) => string; onOpen: () => void }) {
   const late = Math.round((Date.parse(ride.departs) - Date.parse(ride.departsPlanned)) / 60_000);
   const walk = ride.walk > 0 ? t(`${ride.walk} min stappen`, `${ride.walk} min walk`) : null;
   return (
-    <View
-      style={[styles.ride, !first && styles.rideLine]}
-      accessible
+    <Pressable
+      onPress={onOpen}
+      style={({ pressed }) => [styles.ride, !first && styles.rideLine, pressed && styles.pressed]}
+      accessibilityRole="button"
+      accessibilityHint={t('Toont de halte op de kaart', 'Shows the stop on the map')}
       accessibilityLabel={[
         t(`Bus ${ride.line} richting ${ride.headsign}`, `Bus ${ride.line} towards ${ride.headsign}`),
         t(`vertrekt om ${at(ride.departs)} aan ${ride.from}`, `leaves at ${at(ride.departs)} from ${ride.from}`),
@@ -275,7 +304,7 @@ function RideRow({ ride, first, at }: { ride: AppBusRide; first: boolean; at: (i
           <Text style={styles.walkText}>{`${ride.walk}′`}</Text>
         </View>
       ) : null}
-    </View>
+    </Pressable>
   );
 }
 

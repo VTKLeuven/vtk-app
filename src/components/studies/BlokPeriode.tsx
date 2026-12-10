@@ -1,7 +1,19 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react-native';
 import { useNavigation } from 'expo-router';
-import { useEffect, useLayoutEffect, useState } from 'react';
-import { StyleSheet, Text, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import {
+  ScrollView,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+  type LayoutChangeEvent,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+  type ScrollViewInstance,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { Easing, runOnJS, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
@@ -158,7 +170,131 @@ export function PeriodSwipe({
   );
 }
 
+/**
+ * Of er vóór een periode nog iets is, zoals elke pagina van een `PeriodPager` het meldt:
+ * pas dan komt er links een vroegere pagina bij. `scope` is de soort periode (dag, week);
+ * een andere soort begint opnieuw.
+ */
+export function useOlderMap(scope: string) {
+  const [map, setMap] = useState<Record<string, boolean>>({});
+  const report = useCallback(
+    (back: number, value: boolean) =>
+      setMap((current) => (current[`${scope}:${back}`] === value ? current : { ...current, [`${scope}:${back}`]: value })),
+    [scope],
+  );
+  const hasOlder = useCallback((back: number) => map[`${scope}:${back}`] ?? false, [map, scope]);
+  return { hasOlder, report };
+}
+
+/**
+ * De periodes als pagina's naast elkaar (december 2026), zoals de tabbladen van Studies
+ * (`TabPager`) en de dagen van Alma: een horizontale `ScrollView` met paging, dus de
+ * inhoud volgt je vinger één op één en klikt native op haar plaats, en op en neer
+ * scrollen blijft van het scherm. Er staan er hoogstens drie: vroeger, deze, later.
+ * Elke pagina haalt haar eigen periode op, dus de buur staat er al terwijl je veegt.
+ *
+ * Een pagina houdt haar `key` (haar `back`) wanneer ze in het midden komt, dus na het
+ * vastklikken wordt niets opnieuw getekend: enkel de scroll springt naar het nieuwe
+ * midden, met exact hetzelfde beeld. Een tik op een pijl (`onBack` vanuit de pagina)
+ * schuift er geanimeerd naartoe. De hoogte volgt de pagina in het midden. Geef een
+ * andere `key` bij een andere soort periode.
+ */
+export function PeriodPager({
+  back,
+  hasOlder,
+  onBack,
+  renderPage,
+}: {
+  back: number;
+  /** Of de periode `back` een vroegere heeft (`useOlderMap`). */
+  hasOlder: (back: number) => boolean;
+  onBack: (next: number) => void;
+  renderPage: (back: number) => React.ReactNode;
+}) {
+  const { width: windowWidth } = useWindowDimensions();
+  const [width, setWidth] = useState(Math.round(windowWidth));
+  const [heights, setHeights] = useState<Record<number, number>>({});
+  const scroller = useRef<ScrollViewInstance>(null);
+  const older = hasOlder(back);
+  const pages = [...(older ? [back + 1] : []), back, ...(back > 0 ? [back - 1] : [])];
+  const center = older ? 1 : 0;
+  /** De periode die nu in beeld staat; na een veeg is dat al de nieuwe. */
+  const visible = useRef(back);
+
+  // Sinds iOS 26 veegt een stack over het hele scherm terug, en die native veeg won van
+  // deze. Vanaf de rand blijft terugvegen werken.
+  const navigation = useNavigation();
+  useLayoutEffect(() => {
+    navigation.setOptions({ fullScreenGestureEnabled: false });
+    return () => navigation.setOptions({ fullScreenGestureEnabled: undefined });
+  }, [navigation]);
+
+  const pageKey = pages.join(',');
+  useLayoutEffect(() => {
+    const at = pages.indexOf(visible.current);
+    if (at >= 0 && at !== center) {
+      // Een pijl: eerst waar je was, dan geanimeerd naar de nieuwe periode.
+      scroller.current?.scrollTo({ x: at * width, animated: false });
+      scroller.current?.scrollTo({ x: center * width, animated: true });
+    } else {
+      scroller.current?.scrollTo({ x: center * width, animated: false });
+    }
+    visible.current = back;
+    // `pages` volgt uit `pageKey`.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pageKey, center, width, back]);
+
+  const settle = (x: number) => {
+    const next = pages[Math.max(0, Math.min(pages.length - 1, Math.round(x / Math.max(1, width))))];
+    if (next === undefined || next === back) return;
+    visible.current = next;
+    onBack(next);
+  };
+
+  const height = heights[back];
+  return (
+    <View
+      style={styles.pagerFrame}
+      onLayout={(event: LayoutChangeEvent) => {
+        const next = Math.round(event.nativeEvent.layout.width);
+        if (next > 0 && next !== width) setWidth(next);
+      }}
+    >
+      <ScrollView
+        ref={scroller}
+        horizontal
+        pagingEnabled
+        showsHorizontalScrollIndicator={false}
+        directionalLockEnabled
+        // Komt er links een vroegere periode bij, dan blijft wat in beeld staat staan.
+        maintainVisibleContentPosition={{ minIndexForVisible: 0 }}
+        contentOffset={{ x: center * width, y: 0 }}
+        contentContainerStyle={styles.pagerContent}
+        style={height ? { height } : null}
+        onMomentumScrollEnd={(event: NativeSyntheticEvent<NativeScrollEvent>) => settle(event.nativeEvent.contentOffset.x)}
+      >
+        {pages.map((page) => (
+          <View
+            key={page}
+            style={[styles.page, { width }]}
+            onLayout={(event: LayoutChangeEvent) => {
+              const next = Math.ceil(event.nativeEvent.layout.height);
+              setHeights((current) => (current[page] === next ? current : { ...current, [page]: next }));
+            }}
+          >
+            {renderPage(page)}
+          </View>
+        ))}
+      </ScrollView>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  // De pager loopt tot de rand van het scherm; elke pagina zet haar eigen marge terug.
+  pagerFrame: { marginHorizontal: -SPACING.lg },
+  pagerContent: { alignItems: 'flex-start' },
+  page: { paddingHorizontal: SPACING.lg, paddingBottom: SPACING.md, gap: SPACING.lg },
   root: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
   text: { flex: 1, alignItems: 'center' },
   title: { fontFamily: FONTS.bold, fontSize: 34, letterSpacing: -1.2, color: COLORS.strong, fontVariant: ['tabular-nums'] },
