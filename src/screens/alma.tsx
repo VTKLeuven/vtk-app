@@ -1,5 +1,5 @@
 import { Image } from 'expo-image';
-import { ChevronDown, Clock, Star } from 'lucide-react-native';
+import { Bell, ChevronDown, Clock, Star } from 'lucide-react-native';
 import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -23,6 +23,9 @@ import { fetchAlma } from '../api/endpoints';
 import { messageFor, useResource, type Resource } from '../api/useResource';
 import { almaClock, almaPrice, almaStatusLine } from '../alma';
 import { canFavorite, dishKey, toggleAlmaFavorite, useAlmaFavorites, warnedOnce } from '../almaFavorites';
+import { formatRating, rateDish, ratingOf, useAlmaRatingsVersion } from '../almaRatings';
+import { AlmaDishPanel } from '../components/AlmaDishPanel';
+import { useTabRouter } from '../navigation';
 import { allowLocalNotifications } from '../localNotifications';
 import { CARD_SHADOW } from '../components/HomeSection';
 import { YellowHead } from '../components/YellowHead';
@@ -414,15 +417,21 @@ function DaySquares({
 }
 
 function Menu({ restaurant, date }: { restaurant: AppAlmaRestaurant; date: string }) {
+  const { viewer } = useApp();
+  const tabRouter = useTabRouter();
   const [unfolded, setUnfolded] = useState<Set<string>>(new Set());
-  // Elke foto van dit menu, zodat je in de viewer naar het volgende gerecht veegt.
-  const photos = useMemo<ViewerPhoto[]>(
+  // Elk gerecht met een foto of een score, zodat je in de viewer naar het volgende
+  // veegt. Een gerecht zonder foto maar met een score toont een stil vlak.
+  const shown = useMemo(
     () =>
       restaurant.menu
-        .flatMap((section) => section.groups.flatMap((group) => group.dishes))
-        .filter((dish) => dish.imageUrl)
-        .map((dish) => ({ id: dish.id, url: dish.imageUrl!, filename: dish.name })),
+        .flatMap((section) => section.groups.flatMap((group) => group.dishes.map((dish) => ({ dish, section: section.title }))))
+        .filter(({ dish }) => dish.imageUrl || dish.rating),
     [restaurant.menu],
+  );
+  const photos = useMemo<ViewerPhoto[]>(
+    () => shown.map(({ dish }) => ({ id: dish.id, url: dish.imageUrl ?? '', filename: dish.name })),
+    [shown],
   );
   const [viewing, setViewing] = useState<number | null>(null);
   const openPhoto = (dish: AppAlmaDish) => {
@@ -431,6 +440,32 @@ function Menu({ restaurant, date }: { restaurant: AppAlmaRestaurant; date: strin
   };
   const { favorites, notify } = useAlmaFavorites();
   const starred = useMemo(() => new Set(favorites.map((favorite) => favorite.key)), [favorites]);
+  // Hertekent zodra je een score geeft, ook in het blad van de viewer.
+  useAlmaRatingsVersion();
+
+  const panel = (index: number) => {
+    const entry = shown[index];
+    if (!entry) return null;
+    const { dish, section } = entry;
+    const price = almaPrice(dish.prices.kuleuven);
+    return (
+      <AlmaDishPanel
+        name={dish.name}
+        detail={[restaurant.shortName, price].filter(Boolean).join(' · ')}
+        rating={ratingOf(dish)}
+        bell={
+          canFavorite(section, dish) ? { on: starred.has(dishKey(dish.name)), onPress: () => starDish(dish, notify) } : null
+        }
+        loggedIn={Boolean(viewer)}
+        future={date > todayKey()}
+        onRate={(score) => void rateDish(restaurant.slug, date, dish, score)}
+        onLogin={() => {
+          setViewing(null);
+          tabRouter.push('/inloggen');
+        }}
+      />
+    );
+  };
 
   if (restaurant.unavailable) {
     return (
@@ -472,7 +507,7 @@ function Menu({ restaurant, date }: { restaurant: AppAlmaRestaurant; date: strin
                         key={dish.id}
                         dish={dish}
                         thumb={group.dishes.some((candidate) => candidate.imageUrl)}
-                        onPress={dish.imageUrl ? () => openPhoto(dish) : undefined}
+                        onPress={dish.imageUrl || dish.rating ? () => openPhoto(dish) : undefined}
                         star={
                           !stars
                             ? undefined
@@ -499,14 +534,21 @@ function Menu({ restaurant, date }: { restaurant: AppAlmaRestaurant; date: strin
           </View>
         );
       })}
-      <PhotoViewer photos={photos} index={viewing} onIndexChange={setViewing} onClose={() => setViewing(null)} />
+      <PhotoViewer
+        photos={photos}
+        index={viewing}
+        onIndexChange={setViewing}
+        onClose={() => setViewing(null)}
+        footer={panel}
+      />
     </View>
   );
 }
 
 /**
- * Een ster op een gerecht, of eraf (`src/almaFavorites.ts`). De eerste ster vraagt
- * toestemming voor meldingen; zegt het toestel nee, dan legt de app dat één keer uit.
+ * De bel op een gerecht aan of uit (`src/almaFavorites.ts`; tot december 2026 een
+ * ster, maar die betekent nu een score). De eerste bel vraagt toestemming voor
+ * meldingen; zegt het toestel nee, dan legt de app dat één keer uit.
  */
 function starDish(dish: AppAlmaDish, notify: boolean) {
   const added = toggleAlmaFavorite(dish);
@@ -516,8 +558,8 @@ function starDish(dish: AppAlmaDish, notify: boolean) {
     Alert.alert(
       t('Meldingen staan uit', 'Notifications are off'),
       t(
-        'Je ster staat erop, maar je toestel laat geen meldingen toe voor deze app. Dat kan je aanzetten in de instellingen van je telefoon.',
-        'Your star is saved, but your device does not allow notifications for this app. You can turn that on in your phone settings.',
+        'Je bel staat aan, maar je toestel laat geen meldingen toe voor deze app. Dat kan je aanzetten in de instellingen van je telefoon.',
+        'Your bell is on, but your device does not allow notifications for this app. You can turn that on in your phone settings.',
       ),
     );
   });
@@ -539,6 +581,9 @@ function Dish({
   const price = almaPrice(dish.prices.kuleuven);
   const diet = dish.diet ? DIET[dish.diet] : null;
   const meta = dish.protein ?? '';
+  // Het gemiddelde enkel als er genoeg scores zijn; anders blijft de rij zoals ze was.
+  const rating = ratingOf(dish);
+  const average = rating?.average ?? null;
 
   return (
     <View style={styles.dishRow}>
@@ -547,8 +592,16 @@ function Dish({
         onPress={onPress}
         disabled={!onPress}
         accessibilityRole={onPress ? 'button' : undefined}
-        accessibilityHint={onPress ? t('Toont de foto in het groot', 'Shows the photo large') : undefined}
-        accessibilityLabel={[dish.name, price, diet, meta].filter(Boolean).join(', ')}
+        accessibilityHint={onPress ? t('Toont de foto in het groot, en daar geef je een score', 'Shows the photo large, where you can rate it') : undefined}
+        accessibilityLabel={[
+          dish.name,
+          price,
+          average !== null ? t(`gemiddeld ${formatRating(average)} op 5`, `rated ${formatRating(average)} out of 5`) : null,
+          diet,
+          meta,
+        ]
+          .filter(Boolean)
+          .join(', ')}
       >
         {/* Alma's foto's zijn meestal PNG's met een doorzichtige achtergrond: daar
             hoort geen grijs vlak achter. Zonder foto blijft het vakje leeg, zodat
@@ -568,8 +621,15 @@ function Dish({
         ) : null}
         <View style={styles.dishText}>
           <Text style={styles.dishName}>{dish.name}</Text>
-          {diet || meta ? (
+          {diet || meta || average !== null ? (
             <View style={styles.metaRow}>
+              {average !== null && rating ? (
+                <View style={styles.score}>
+                  <Star size={12} color={COLORS.yellowDeep} fill={COLORS.yellow} />
+                  <Text style={styles.scoreValue}>{formatRating(average)}</Text>
+                  <Text style={styles.meta}>({rating.count})</Text>
+                </View>
+              ) : null}
               {diet ? (
                 <View style={styles.diet}>
                   <Text style={styles.dietText}>{diet}</Text>
@@ -589,13 +649,13 @@ function Dish({
         <Pressable
           accessibilityRole="button"
           accessibilityState={{ selected: star.on }}
-          accessibilityLabel={star.on ? t(`${dish.name}: ster weghalen`, `${dish.name}: remove star`) : t(`${dish.name}: ster zetten`, `${dish.name}: add star`)}
+          accessibilityLabel={star.on ? t(`${dish.name}: melding uitzetten`, `${dish.name}: turn off notification`) : t(`${dish.name}: melding aanzetten`, `${dish.name}: turn on notification`)}
           accessibilityHint={star.on ? undefined : t('Je krijgt een melding wanneer het weer op het menu staat', 'You get a notification when it is on the menu again')}
           hitSlop={6}
           onPress={star.onPress}
           style={({ pressed }) => [styles.star, pressed && styles.starPressed]}
         >
-          <Star size={20} color={star.on ? COLORS.yellowDeep : COLORS.muted} fill={star.on ? COLORS.yellow : 'transparent'} />
+          <Bell size={19} color={star.on ? COLORS.strong : COLORS.muted} fill={star.on ? COLORS.strong : 'transparent'} />
         </Pressable>
       ) : star === null ? (
         <View style={styles.star} />
@@ -816,6 +876,8 @@ const styles = StyleSheet.create({
     color: COLORS.ink,
   },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  score: { flexDirection: 'row', alignItems: 'center', gap: 3 },
+  scoreValue: { fontFamily: FONTS.semibold, fontSize: 12, color: COLORS.ink, fontVariant: ['tabular-nums'] },
   diet: {
     paddingHorizontal: 6,
     paddingVertical: 1,

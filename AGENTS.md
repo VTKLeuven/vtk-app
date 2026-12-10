@@ -424,11 +424,21 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
   site, een half uur in de cache) en geeft ze door via `/api/app/v1/alma`. Wijzigt
   alma.be zijn opmaak, dan valt het menu weg tot `lib/alma/parse.ts` mee is; de
   app praat nooit zelf met alma.be.
-  Een warme maaltijd of een soep krijgt een ster (`src/almaFavorites.ts`, december
-  2026); staat ze later weer op het menu, dan komt er die dag om 10:30 een lokale
+  Een warme maaltijd of een soep krijgt een bel (`src/almaFavorites.ts`, december
+  2026; tot 10 december een ster); staat ze later weer op het menu, dan komt er die dag om 10:30 een lokale
   melding (Meldingen › Alma, standaard aan). Herkend aan de naam in je taal, niet aan
   de id van alma.be, die maar voor één menu geldt. De broodjes en de drank krijgen
-  geen ster: die staan er elke dag.
+  geen bel: die staan er elke dag.
+  **Een score op vijf** (10 december 2026, optie A uit
+  https://claude.ai/artifact/Xj56FPorCpZ5LSL3sdve9C, met de bel van B): een tik op een
+  warme maaltijd of een soep opent de foto met een wit blad eronder (`AlmaDishPanel`, de
+  `footer` van `PhotoViewer`): de bel, het gemiddelde van studenten en jouw score als vijf
+  sterren. De ster betekent in de Alma dus enkel nog een score; zet er geen favoriet meer
+  mee. In het menu staat het gemiddelde naast de naam, pas vanaf `ALMA_RATING_MIN` scores.
+  Wat te scoren valt (wat wisselt, geen gratis extra), dat je pas vanaf de dag zelf en tot
+  een week erna scoort, en het gemiddelde zelf, beslist de site (`lib/alma/ratings.ts`,
+  `POST /alma/score`, tabel `AlmaRating`). Een gerecht telt daar op zijn Nederlandse naam,
+  ook wie de app in het Engels heeft. De app toont wat je net gaf meteen (`src/almaRatings.ts`).
 - `src/trains.ts`, `src/components/TrainCard.tsx`, `src/screens/naar-huis.tsx`, `treinen.tsx` -
   naar huis met de trein (december 2026, voorstel A uit het canvas hierboven): bovenaan
   "Voor jou" de volgende vier treinen van Leuven naar je station, enkel binnen je

@@ -10,7 +10,9 @@ import { cancelLocalNotifications, scheduleLocalNotification } from './localNoti
 import { getPref, setPref } from './storage';
 
 /**
- * Je favoriete gerechten in de Alma (december 2026). Een ster naast een warm
+ * Je favoriete gerechten in de Alma (december 2026). Sinds 10 december 2026 is het
+ * een bel en geen ster meer: de ster is nu een score (`src/almaRatings.ts`). In de
+ * code heet het nog een ster. Een ster naast een warm
  * gerecht of een soep op het Alma-scherm, en staat dat gerecht later weer op het
  * menu, dan krijg je die ochtend een melding (onder Meldingen › Alma, standaard aan).
  *

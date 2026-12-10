@@ -1,4 +1,4 @@
-import { Star } from 'lucide-react-native';
+import { Bell } from 'lucide-react-native';
 import { Alert, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { favoriteLabel, removeAlmaFavorite, setAlmaNotify, useAlmaFavorites } from '../almaFavorites';
@@ -8,8 +8,9 @@ import { COLORS, SPACING, TYPE } from '../theme/tokens';
 import { CARD_SHADOW } from './HomeSection';
 
 /**
- * Je favoriete gerechten onder Meldingen: de melding aan of uit, en de sterren die
- * je zette, om er een weg te halen. Een ster zet je op het Alma-scherm zelf.
+ * Je favoriete gerechten onder Meldingen: de melding aan of uit, en de bellen die
+ * je aanzette, om er een weg te halen. Een bel zet je op het Alma-scherm zelf (tot
+ * december 2026 was dat een ster; die is nu een score).
  * Alles staat op het toestel (`src/almaFavorites.ts`), dus ook zonder account.
  */
 export function AlmaReminders() {
@@ -36,8 +37,8 @@ export function AlmaReminders() {
           <Text style={styles.label}>{t('Je favoriete gerechten', 'Your favourite dishes')}</Text>
           <Text style={styles.hint}>
             {t(
-              'Om 10:30 op een dag dat een gerecht met een ster op het menu staat. Een ster zet je in de Alma, naast een warme maaltijd of een soep.',
-              'At 10:30 on a day when a dish with a star is on the menu. You add a star in the Alma, next to a hot meal or a soup.',
+              'Om 10:30 op een dag dat een gerecht met een bel op het menu staat. Een bel zet je in de Alma, naast een warme maaltijd of een soep.',
+              'At 10:30 on a day when a dish with a bell is on the menu. You turn on a bell in the Alma, next to a hot meal or a soup.',
             )}
           </Text>
         </View>
@@ -50,7 +51,7 @@ export function AlmaReminders() {
       </View>
       {favorites.length === 0 ? (
         <View style={[styles.row, styles.divider]}>
-          <Text style={styles.hint}>{t('Je hebt nog geen ster gezet.', 'You have not added a star yet.')}</Text>
+          <Text style={styles.hint}>{t('Je hebt nog geen bel aangezet.', 'You have not turned on a bell yet.')}</Text>
         </View>
       ) : (
         favorites.map((favorite) => (
@@ -58,12 +59,12 @@ export function AlmaReminders() {
             <Text style={[styles.label, styles.text]}>{favoriteLabel(favorite)}</Text>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={t(`${favoriteLabel(favorite)}: ster weghalen`, `${favoriteLabel(favorite)}: remove star`)}
+              accessibilityLabel={t(`${favoriteLabel(favorite)}: melding uitzetten`, `${favoriteLabel(favorite)}: turn off notification`)}
               hitSlop={8}
               onPress={() => removeAlmaFavorite(favorite.key)}
               style={({ pressed }) => [styles.star, pressed && styles.starPressed]}
             >
-              <Star size={20} color={COLORS.yellowDeep} fill={COLORS.yellow} />
+              <Bell size={19} color={COLORS.strong} fill={COLORS.strong} />
             </Pressable>
           </View>
         ))

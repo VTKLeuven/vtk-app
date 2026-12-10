@@ -1,5 +1,5 @@
 import { Image } from 'expo-image';
-import { X } from 'lucide-react-native';
+import { UtensilsCrossed, X } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   FlatList,
@@ -66,6 +66,7 @@ export function PhotoViewer({
   onIndexChange,
   onClose,
   actions,
+  footer,
 }: {
   photos: ViewerPhoto[];
   /** De foto die openstaat, of `null` wanneer de viewer dicht is. */
@@ -74,6 +75,11 @@ export function PhotoViewer({
   onClose: () => void;
   /** De knoppen rechtsboven, bv. delen en bewaren. */
   actions?: React.ReactNode;
+  /**
+   * Een blad onderaan bij de foto die in beeld staat (de score van een
+   * Alma-gerecht). De foto staat dan in het midden van wat erboven overblijft.
+   */
+  footer?: (index: number) => React.ReactNode;
 }) {
   return (
     <Modal
@@ -101,6 +107,7 @@ export function PhotoViewer({
               onIndexChange={onIndexChange}
               onClose={onClose}
               actions={actions}
+              footer={footer}
             />
           </Animated.View>
         ) : null}
@@ -116,6 +123,7 @@ function Pager({
   onIndexChange,
   onClose,
   actions,
+  footer,
 }: {
   photos: ViewerPhoto[];
   initialIndex: number;
@@ -123,8 +131,12 @@ function Pager({
   onIndexChange: (index: number) => void;
   onClose: () => void;
   actions?: React.ReactNode;
+  footer?: (index: number) => React.ReactNode;
 }) {
-  const { width, height } = useWindowDimensions();
+  const { width, height: screenHeight } = useWindowDimensions();
+  // Met een blad onderaan krijgt de foto enkel de ruimte erboven.
+  const [footerHeight, setFooterHeight] = useState(0);
+  const height = footer ? Math.max(screenHeight * 0.35, screenHeight - footerHeight) : screenHeight;
   const insets = useSafeAreaInsets();
   // Bladeren gaat uit zodra er ingezoomd is; anders vecht het slepen binnen de
   // foto met het omslaan naar de volgende.
@@ -219,9 +231,18 @@ function Pager({
         {actions}
       </Animated.View>
 
-      <Animated.Text style={[styles.counter, { bottom: insets.bottom + SPACING.xl }, chrome]}>
-        {index + 1} van {photos.length}
-      </Animated.Text>
+      {footer ? (
+        <Animated.View
+          style={[styles.footer, chrome]}
+          onLayout={(event) => setFooterHeight(Math.round(event.nativeEvent.layout.height))}
+        >
+          {footer(index)}
+        </Animated.View>
+      ) : (
+        <Animated.Text style={[styles.counter, { bottom: insets.bottom + SPACING.xl }, chrome]}>
+          {index + 1} van {photos.length}
+        </Animated.Text>
+      )}
     </Animated.View>
   );
 }
@@ -502,6 +523,15 @@ function ZoomablePhoto({
     transform: [{ translateX: x.value }, { translateY: y.value }, { scale: scale.value }],
   }));
 
+  // Een gerecht zonder foto (wel te scoren): een stil vlak, zodat het blad eronder telt.
+  if (!photo.url) {
+    return (
+      <Pressable accessibilityLabel={photo.filename} onPress={onClose} style={[{ width, height }, styles.empty]}>
+        <UtensilsCrossed color={COLORS.onDarkMuted} size={48} />
+      </Pressable>
+    );
+  }
+
   return (
     <GestureDetector gesture={gesture}>
       {/* Vaste maten en geen `flex: 1`: in een horizontale lijst is de
@@ -559,4 +589,6 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0,0,0,0.45)',
   },
   counter: { ...TYPE.small, color: COLORS.onDarkMuted, alignSelf: 'center', position: 'absolute' },
+  footer: { position: 'absolute', left: 0, right: 0, bottom: 0 },
+  empty: { alignItems: 'center', justifyContent: 'center' },
 });

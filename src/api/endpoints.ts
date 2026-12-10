@@ -1,5 +1,7 @@
 import { apiFetch, appApi } from './client';
 import type {
+  AppAlmaRating,
+  AppAlmaRatingInput,
   AppStudyFestivityResponse,
   AppLibraries,
   AppBusAddresses,
@@ -816,6 +818,11 @@ export function cudiCheckout(locale: AppLocale, orderId: string): Promise<{ chec
  */
 export function fetchAlma(locale: AppLocale, datum?: string, all = false): Promise<AppAlma> {
   return apiFetch<AppAlma>(appApi('/alma', { locale, datum, alle: all ? '1' : undefined }), { timeout: 15_000 });
+}
+
+/** Een Alma-gerecht scoren, 1 tot 5; 0 wist je score. Geeft de nieuwe stand terug. */
+export function rateAlmaDish(input: AppAlmaRatingInput): Promise<AppAlmaRating> {
+  return apiFetch<AppAlmaRating>(appApi('/alma/score'), { method: 'POST', body: input });
 }
 
 /** Wat er vandaag op het eiland van samen blokken staat: de jobfair, de 24 urenloop of het galabal. Zonder login. */
