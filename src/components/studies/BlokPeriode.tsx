@@ -220,6 +220,7 @@ export function PeriodPager({
   const center = older ? 1 : 0;
   /** De periode die nu in beeld staat; na een veeg is dat al de nieuwe. */
   const visible = useRef(back);
+  const [initialOffset] = useState(() => ({ x: center * Math.round(windowWidth), y: 0 }));
 
   // Sinds iOS 26 veegt een stack over het hele scherm terug, en die native veeg won van
   // deze. Vanaf de rand blijft terugvegen werken.
@@ -229,11 +230,24 @@ export function PeriodPager({
     return () => navigation.setOptions({ fullScreenGestureEnabled: undefined });
   }, [navigation]);
 
+  // Waar de scroll hoort te staan, voor wat na het tekenen nog bijstuurt.
+  const target = useRef({ center, width });
+  useLayoutEffect(() => {
+    target.current = { center, width };
+  }, [center, width]);
+  /** Je vinger ligt op de pager of hij glijdt nog uit: dan stuurt niets bij. */
+  const dragging = useRef(false);
+  /** Een pijl schuift geanimeerd; tot dan stuurt niets bij. */
+  const animatingUntil = useRef(0);
+  /** Of de pager na het loslaten nog uitglijdt. */
+  const gliding = useRef(false);
+
   const pageKey = pages.join(',');
   useLayoutEffect(() => {
     const at = pages.indexOf(visible.current);
     if (at >= 0 && at !== center) {
       // Een pijl: eerst waar je was, dan geanimeerd naar de nieuwe periode.
+      animatingUntil.current = Date.now() + 600;
       scroller.current?.scrollTo({ x: at * width, animated: false });
       scroller.current?.scrollTo({ x: center * width, animated: true });
     } else {
@@ -244,7 +258,24 @@ export function PeriodPager({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pageKey, center, width, back]);
 
+  /**
+   * De scroll terug op de pagina in het midden zetten, na elke verandering van de inhoud.
+   * Komt er links een vroegere periode bij, dan schuiven `maintainVisibleContentPosition`
+   * en de `scrollTo` hierboven elk op hun moment, en op iOS raakte dat bij het openen van
+   * een groot scherm (Praesidium) soms uit de pas: dan stond de pager op gisteren terwijl
+   * `back` nog 0 was. Na het tekenen van de inhoud klopt het zo altijd.
+   */
+  const align = () => {
+    if (dragging.current || Date.now() < animatingUntil.current) return;
+    const { center: at, width: size } = target.current;
+    scroller.current?.scrollTo({ x: at * size, animated: false });
+  };
+
   const settle = (x: number) => {
+    // Enkel een veeg kiest een andere periode. Een `scrollTo` zonder animatie meldt op iOS
+    // ook het einde van een scroll, en die mag `back` niet verzetten.
+    if (!dragging.current) return;
+    dragging.current = false;
     const next = pages[Math.max(0, Math.min(pages.length - 1, Math.round(x / Math.max(1, width))))];
     if (next === undefined || next === back) return;
     visible.current = next;
@@ -268,10 +299,28 @@ export function PeriodPager({
         directionalLockEnabled
         // Komt er links een vroegere periode bij, dan blijft wat in beeld staat staan.
         maintainVisibleContentPosition={{ minIndexForVisible: 0 }}
-        contentOffset={{ x: center * width, y: 0 }}
+        // Enkel de eerste plaats: een `contentOffset` die verandert, schuift op iOS mee
+        // bovenop `maintainVisibleContentPosition`, en dan stond de pager een pagina te ver.
+        contentOffset={initialOffset}
         contentContainerStyle={styles.pagerContent}
         style={height ? { height } : null}
+        onScrollBeginDrag={() => {
+          dragging.current = true;
+          gliding.current = false;
+        }}
+        onMomentumScrollBegin={() => {
+          gliding.current = true;
+        }}
+        onScrollEndDrag={(event: NativeSyntheticEvent<NativeScrollEvent>) => {
+          // Precies op een pagina losgelaten: dan glijdt er niets uit en komt er geen einde.
+          const x = event.nativeEvent.contentOffset.x;
+          setTimeout(() => {
+            if (dragging.current && !gliding.current) settle(x);
+          }, 120);
+        }}
         onMomentumScrollEnd={(event: NativeSyntheticEvent<NativeScrollEvent>) => settle(event.nativeEvent.contentOffset.x)}
+        onContentSizeChange={align}
+        onLayout={align}
       >
         {pages.map((page) => (
           <View
