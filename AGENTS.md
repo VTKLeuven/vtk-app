@@ -491,8 +491,10 @@ dat laat laden is daar verplicht; in een oudere build toont Treinen de wielen te
   gebruiker nutteloos.
   Het moment is Nu, Vertrek om of Aankomst om, als pillen naast elkaar (10 december 2026; tot
   dan een segment eronder), ook bij Bussen: daar dan de laatste bussen waarmee je op tijd bent.
-  Tussen Leuven en thuis staan eronder het busje (Met de bus) en, naar huis, het speldje
-  (Vanaf hier), dezelfde schakelaars als op de kaart van Voor jou (`offUntil`, `fromHere`).
+  Tussen Leuven en thuis staan het busje en, naar huis, het speldje als ronde knoppen op
+  dezelfde lijn als de kalender, onder de pillen; dezelfde schakelaars als op de kaart van
+  Voor jou (`offUntil`, `fromHere`). Geen pillen met tekst op een eigen lijn: de gebruiker vond
+  dat lelijk.
   Van, Naar en het moment staan samen in één kaart (op beide tabbladen), en de instellingen van
   de kaart (`naar-huis`) achter een ronde knop rechts naast de pillen in de kop (`tabs.right` van
   `YellowHead`), zodat je ze terug aanzet als je ze verborg.

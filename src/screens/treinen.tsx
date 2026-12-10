@@ -323,28 +323,31 @@ export default function TreinenScreen() {
   };
 
   // Wanneer: onderaan dezelfde kaart als Van en Naar, op beide tabbladen.
+  const dateButton = hasNative ? (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={t('Datum kiezen', 'Pick a date')}
+      onPress={openDate}
+      hitSlop={6}
+      style={({ pressed }) => [styles.dateButton, pressed && styles.pressed]}
+    >
+      <CalendarDays color={COLORS.strong} size={18} />
+    </Pressable>
+  ) : null;
+  // De kalender, het busje en het speldje samen op een lijn onder het moment.
+  const tools = dateButton || busToggle || hereToggle;
   const when = (
     <View style={styles.whenBlock}>
       <View style={styles.whenRow}>
         <Chip active={preset === 'now'} label={t('Nu', 'Now')} onPress={() => choosePreset('now')} />
         <Chip active={departing} label={departLabel} onPress={() => openTime('departure')} />
         <Chip active={arriving} label={arriveLabel} onPress={() => openTime('arrival')} />
-        {hasNative ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t('Datum kiezen', 'Pick a date')}
-            onPress={openDate}
-            hitSlop={6}
-            style={({ pressed }) => [styles.dateButton, pressed && styles.pressed]}
-          >
-            <CalendarDays color={COLORS.strong} size={18} />
-          </Pressable>
-        ) : null}
       </View>
-      {busToggle || hereToggle ? (
+      {tools ? (
         <View style={styles.whenRow}>
+          {dateButton}
           {busToggle && trip ? (
-            <ToggleChip
+            <RoundToggle
               active={!busIsOff}
               label={t('Met de bus', 'By bus')}
               hint={
@@ -352,22 +355,25 @@ export default function TreinenScreen() {
                   ? t('Zet de bus weer aan', 'Turns the bus back on')
                   : t('Zonder bus naar en van het station, tot deze rit voorbij is', 'No bus to and from the station, until this trip is over')
               }
-              icon={(color) => <BusFront color={color} size={16} />}
+              slash
               onPress={() => setBusOff(busIsOff ? null : windowEndsAt(prefs, trip.direction))}
-            />
+            >
+              <BusFront color={busIsOff ? COLORS.muted : COLORS.onSelected} size={18} />
+            </RoundToggle>
           ) : null}
           {hereToggle ? (
-            <ToggleChip
+            <RoundToggle
               active={busPrefs.fromHere}
-              label={t('Vanaf hier', 'From here')}
+              label={t('Vanaf waar je nu bent', 'From where you are now')}
               hint={
                 busPrefs.fromHere
                   ? t('Vertrek weer vanaf je kot', 'Leave from your room again')
                   : t('Reken de bus naar het station vanaf je locatie', 'Plan the bus to the station from your location')
               }
-              icon={(color) => <LocateFixed color={color} size={16} />}
               onPress={toggleHere}
-            />
+            >
+              <LocateFixed color={busPrefs.fromHere ? COLORS.onSelected : COLORS.muted} size={18} />
+            </RoundToggle>
           ) : null}
         </View>
       ) : null}
@@ -842,19 +848,22 @@ function Chip({ active, label, onPress }: { active: boolean; label: string; onPr
   );
 }
 
-/** Een schakelaar als pil met een icoon: het busje en het speldje. */
-function ToggleChip({
+/** Een ronde schakelaar naast de kalender, zoals op de kaart van Voor jou: het busje en het speldje. */
+function RoundToggle({
   active,
   label,
   hint,
-  icon,
+  slash = false,
   onPress,
+  children,
 }: {
   active: boolean;
   label: string;
   hint: string;
-  icon: (color: string) => React.ReactNode;
+  /** Een streep erdoor wanneer het uit staat (het busje). */
+  slash?: boolean;
   onPress: () => void;
+  children: React.ReactNode;
 }) {
   return (
     <Pressable
@@ -863,10 +872,11 @@ function ToggleChip({
       accessibilityLabel={label}
       accessibilityHint={hint}
       onPress={onPress}
-      style={({ pressed }) => [styles.chip, styles.toggleChip, active && styles.chipActive, pressed && styles.pressed]}
+      hitSlop={6}
+      style={({ pressed }) => [styles.dateButton, active && styles.toggleOn, pressed && styles.pressed]}
     >
-      {icon(active ? COLORS.onSelected : COLORS.muted)}
-      <Text style={[styles.chipLabel, active && styles.chipLabelActive]}>{label}</Text>
+      {children}
+      {slash && !active ? <View style={styles.toggleSlash} /> : null}
     </Pressable>
   );
 }
@@ -962,7 +972,8 @@ const styles = StyleSheet.create({
     borderColor: COLORS.controlBorder,
   },
   chipActive: { backgroundColor: COLORS.selected, borderColor: COLORS.selected },
-  toggleChip: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  toggleOn: { backgroundColor: COLORS.selected },
+  toggleSlash: { position: 'absolute', width: 26, height: 2, borderRadius: 1, backgroundColor: COLORS.muted, transform: [{ rotate: '-45deg' }] },
   chipLabel: { fontFamily: FONTS.medium, fontSize: 14, color: COLORS.body },
   chipLabelActive: { fontFamily: FONTS.semibold, color: COLORS.onSelected },
   timeRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs },
