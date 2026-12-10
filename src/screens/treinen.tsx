@@ -1,5 +1,5 @@
 import { useLocalSearchParams } from 'expo-router';
-import { ArrowUpDown, CalendarDays, Check, ChevronDown, ChevronRight, ChevronUp, House, Pin, RotateCw } from 'lucide-react-native';
+import { ArrowUpDown, CalendarDays, Check, ChevronDown, ChevronUp, House, Pin, RotateCw, Settings } from 'lucide-react-native';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
@@ -24,7 +24,7 @@ import { CARD_SHADOW } from '../components/HomeSection';
 import { TrainHeader, TrainRow, useMinuteTick, useStationResults } from '../components/TrainCard';
 import { JourneySheet } from '../components/JourneySheet';
 import { Wheel } from '../components/Wheel';
-import { YellowHead } from '../components/YellowHead';
+import { YellowHead, YellowHeadButton } from '../components/YellowHead';
 import { Sheet } from '../components/planning/PlanningSheets';
 import { formatTime } from '../format';
 import { useHere } from '../here';
@@ -34,7 +34,7 @@ import { DatePicker, dateToMoment, hasNativePicker, momentToDate, TimePicker } f
 import { addDays, shortDay, weekdayOf } from '../planning/grid';
 import { nowInLeuven } from '../planning/now';
 import { useApp } from '../state/app';
-import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../theme/tokens';
+import { COLORS, FONTS, HEAD, RADIUS, SPACING, TYPE } from '../theme/tokens';
 import {
   activeOnce,
   brusselsMoment,
@@ -308,6 +308,47 @@ export default function TreinenScreen() {
         : t(`Vertrek om ${chosenTime}`, `Leave at ${chosenTime}`)
       : t('Vertrek om', 'Leave at');
 
+  // Wanneer: onderaan dezelfde kaart als Van en Naar, op beide tabbladen.
+  const when = (
+    <View style={styles.whenBlock}>
+      <View style={styles.whenRow}>
+        <Chip active={preset === 'now'} label={t('Nu', 'Now')} onPress={() => choosePreset('now')} />
+        <Chip active={preset === 'custom'} label={customLabel} onPress={openTime} />
+        {hasNative ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('Datum kiezen', 'Pick a date')}
+            onPress={openDate}
+            hitSlop={6}
+            style={({ pressed }) => [styles.dateButton, pressed && styles.pressed]}
+          >
+            <CalendarDays color={COLORS.strong} size={18} />
+          </Pressable>
+        ) : null}
+      </View>
+      {preset === 'custom' && hasNative && tab === 'treinen' ? (
+        <View style={styles.segment}>
+          {(['departure', 'arrival'] as const).map((value) => {
+            const active = by === value;
+            return (
+              <Pressable
+                key={value}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: active }}
+                onPress={() => setBy(value)}
+                style={[styles.segmentItem, active && styles.segmentActive]}
+              >
+                <Text style={[styles.segmentText, active && styles.segmentTextActive]}>
+                  {value === 'departure' ? t('Vertrek', 'Depart') : t('Aankomst', 'Arrive')}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      ) : null}
+    </View>
+  );
+
   return (
     <HeadScroll
       head={
@@ -321,6 +362,11 @@ export default function TreinenScreen() {
               { value: 'treinen', label: t('Treinen', 'Trains') },
               { value: 'bussen', label: t('Bussen', 'Buses') },
             ],
+            right: (
+              <YellowHeadButton label={t('Naar huis instellen', 'Set up Going home')} onPress={() => router.push('/naar-huis')}>
+                <Settings color={HEAD.onButton} size={19} />
+              </YellowHeadButton>
+            ),
           }}
         />
       }
@@ -412,6 +458,8 @@ export default function TreinenScreen() {
               )}
             </View>
           ) : null}
+          <View style={styles.hairlineFull} />
+          {when}
         </View>
       ) : null}
 
@@ -443,43 +491,6 @@ export default function TreinenScreen() {
         </View>
       ) : null}
 
-      <View style={styles.whenCard}>
-        <View style={styles.whenRow}>
-          <Chip active={preset === 'now'} label={t('Nu', 'Now')} onPress={() => choosePreset('now')} />
-          <Chip active={preset === 'custom'} label={customLabel} onPress={openTime} />
-          {hasNative ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t('Datum kiezen', 'Pick a date')}
-              onPress={openDate}
-              hitSlop={6}
-              style={({ pressed }) => [styles.dateButton, pressed && styles.pressed]}
-            >
-              <CalendarDays color={COLORS.strong} size={18} />
-            </Pressable>
-          ) : null}
-        </View>
-        {preset === 'custom' && hasNative && tab === 'treinen' ? (
-          <View style={styles.segment}>
-            {(['departure', 'arrival'] as const).map((value) => {
-              const active = by === value;
-              return (
-                <Pressable
-                  key={value}
-                  accessibilityRole="radio"
-                  accessibilityState={{ selected: active }}
-                  onPress={() => setBy(value)}
-                  style={[styles.segmentItem, active && styles.segmentActive]}
-                >
-                  <Text style={[styles.segmentText, active && styles.segmentTextActive]}>
-                    {value === 'departure' ? t('Vertrek', 'Depart') : t('Aankomst', 'Arrive')}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-        ) : null}
-      </View>
 
       {!hasNative && preset === 'custom' ? (
         <View style={styles.card}>
@@ -537,7 +548,7 @@ export default function TreinenScreen() {
       ) : null}
 
       {tab === 'bussen' ? (
-        <BusList defaultTowards={trip?.direction === 'back' ? 'kot' : 'station'} startMs={startMs} tick={tick} locale={locale} />
+        <BusList defaultTowards={trip?.direction === 'back' ? 'kot' : 'station'} startMs={startMs} tick={tick} locale={locale} when={when} />
       ) : !to ? (
         <Text style={styles.note}>{t('Typ of kies waar je naartoe wil.', 'Type or pick where you want to go.')}</Text>
       ) : from.id === to.id ? (
@@ -612,22 +623,6 @@ export default function TreinenScreen() {
           )}
         </View>
       )}
-
-      <View style={styles.card}>
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => router.push('/naar-huis')}
-          style={({ pressed }) => [styles.link, pressed && styles.rowPressed]}
-        >
-          <View style={styles.linkText}>
-            <Text style={styles.linkTitle}>{t('Naar huis instellen', 'Set up Going home')}</Text>
-            <Text style={styles.linkHint}>
-              {t('Je plekken, en wanneer je treinen op de startpagina staan', 'Your places, and when your trains show on the home screen')}
-            </Text>
-          </View>
-          <ChevronRight color={COLORS.muted} size={18} />
-        </Pressable>
-      </View>
 
       {opened && trip && openedPlan ? (
         <JourneySheet
@@ -867,7 +862,8 @@ const styles = StyleSheet.create({
   rowPressed: { backgroundColor: COLORS.paper2 },
   note: { ...TYPE.small, color: COLORS.muted, paddingHorizontal: SPACING.xs },
   card: { backgroundColor: COLORS.surface, borderRadius: 20, overflow: 'hidden', ...CARD_SHADOW },
-  whenCard: { backgroundColor: COLORS.surface, borderRadius: 20, padding: SPACING.lg, gap: SPACING.md, ...CARD_SHADOW },
+  whenBlock: { padding: SPACING.lg, gap: SPACING.md },
+  hairlineFull: { height: StyleSheet.hairlineWidth, backgroundColor: COLORS.line },
   whenRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, flexWrap: 'wrap' },
   dateButton: {
     width: 40,
@@ -992,8 +988,4 @@ const styles = StyleSheet.create({
   },
   laterText: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.strong },
 
-  link: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, paddingHorizontal: SPACING.lg, paddingVertical: SPACING.md },
-  linkText: { flex: 1, gap: 2 },
-  linkTitle: { ...TYPE.body, fontFamily: FONTS.semibold, color: COLORS.ink },
-  linkHint: { ...TYPE.small, color: COLORS.muted },
 });

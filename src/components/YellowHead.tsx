@@ -55,6 +55,8 @@ export function YellowHead<T extends string>({
      * daar breder en verspringt ze tijdens een veeg.
      */
     keepRight?: boolean;
+    /** Enkel met `back`: een `YellowHeadButton` rechts op de regel van de pillen (de instellingen van Treinen). */
+    right?: React.ReactNode;
   };
   /** Een `YellowHeadButton`, zoals de bel van Kalender. */
   right?: React.ReactNode;
@@ -178,6 +180,13 @@ export function YellowHead<T extends string>({
           >
             {pills}
           </ScrollView>
+        ) : tabs.right ? (
+          <View style={styles.pillsWithRight}>
+            <View style={[styles.pills, styles.flex]} accessibilityRole="tablist">
+              {pills}
+            </View>
+            {tabs.right}
+          </View>
         ) : (
           <View style={styles.pills} accessibilityRole="tablist">
             {pills}
@@ -323,6 +332,7 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.7 },
   disabled: { opacity: 0.35 },
   pills: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },
+  pillsWithRight: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
   // Tot tegen de randen van het scherm, zodat je ziet dat er nog meer pillen zijn.
   pillScroll: { flexGrow: 0, marginHorizontal: -SIDE },
   pillRow: { gap: SPACING.sm, paddingHorizontal: SIDE },

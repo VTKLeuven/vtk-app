@@ -487,7 +487,9 @@ dat laat laden is daar verplicht; in een oudere build toont Treinen de wielen te
   segment eronder. In een oudere build zonder die module blijven de wielen en de dagkiesers
   staan (`src/pickers.tsx`). Geen snelkeuzes als "over een uur" of "morgen": die vond de
   gebruiker nutteloos.
-  Onderaan staan de instellingen van de kaart, zodat je ze terug aanzet als je ze verborg.
+  Van, Naar en het moment staan samen in één kaart (op beide tabbladen), en de instellingen van
+  de kaart (`naar-huis`) achter een ronde knop rechts naast de pillen in de kop (`tabs.right` van
+  `YellowHead`), zodat je ze terug aanzet als je ze verborg.
   De treinen komen van iRail (api.irail.be, open data van de NMBS), sinds 9 december 2026
   eerst via vtk.be (`/api/app/v1/treinen`, `lib/irail.ts` op de site: dertig seconden in de
   cache, en het laatste goede antwoord als iRail hapert) en anders rechtstreeks. Een tik

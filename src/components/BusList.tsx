@@ -48,7 +48,10 @@ export function BusList({
   startMs,
   tick,
   locale,
+  when,
 }: {
+  /** Wanneer, onderaan dezelfde kaart als Van en Naar. */
+  when?: React.ReactNode;
   /** Naar huis is naar het station, terug naar Leuven naar je kot. */
   defaultTowards: Towards;
   /** Vanaf wanneer (ms), of `null` voor nu. */
@@ -129,21 +132,25 @@ export function BusList({
 
   return (
     <>
-      <View style={styles.sides}>
-        <View style={styles.flex}>
-          <SideLine label={t('Van', 'From')} value={label(ride.from)} onPress={() => setPicking('from')} />
-          <View style={styles.hairline} />
-          <SideLine label={t('Naar', 'To')} value={label(ride.to)} onPress={() => setPicking('to')} />
+      <View style={styles.sidesCard}>
+        <View style={styles.sides}>
+          <View style={styles.flex}>
+            <SideLine label={t('Van', 'From')} value={label(ride.from)} onPress={() => setPicking('from')} />
+            <View style={styles.hairline} />
+            <SideLine label={t('Naar', 'To')} value={label(ride.to)} onPress={() => setPicking('to')} />
+          </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('Van en naar omwisselen', 'Swap from and to')}
+            onPress={() => setRide((current) => ({ from: current.to, to: current.from }))}
+            hitSlop={6}
+            style={({ pressed }) => [styles.swap, pressed && styles.pressed]}
+          >
+            <ArrowUpDown color={COLORS.strong} size={18} />
+          </Pressable>
         </View>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t('Van en naar omwisselen', 'Swap from and to')}
-          onPress={() => setRide((current) => ({ from: current.to, to: current.from }))}
-          hitSlop={6}
-          style={({ pressed }) => [styles.swap, pressed && styles.pressed]}
-        >
-          <ArrowUpDown color={COLORS.strong} size={18} />
-        </Pressable>
+        {when ? <View style={styles.hairlineFull} /> : null}
+        {when}
       </View>
 
       {needsKot ? (
@@ -357,16 +364,15 @@ function useRides(van: string | null, naar: string | null, tick: number, date?: 
 const styles = StyleSheet.create({
   pressed: { opacity: 0.6 },
   flex: { flex: 1 },
+  sidesCard: { backgroundColor: COLORS.surface, borderRadius: 20, ...CARD_SHADOW },
   sides: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACING.sm,
-    backgroundColor: COLORS.surface,
-    borderRadius: 20,
     paddingLeft: SPACING.md,
     paddingRight: SPACING.sm,
-    ...CARD_SHADOW,
   },
+  hairlineFull: { height: StyleSheet.hairlineWidth, backgroundColor: COLORS.line },
   sideLine: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, minHeight: 56 },
   sideLabel: { ...TYPE.small, color: COLORS.muted, width: 44 },
   sideValue: { flex: 1, fontFamily: FONTS.semibold, fontSize: 17, color: COLORS.ink },
