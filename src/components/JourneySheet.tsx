@@ -139,7 +139,9 @@ export function JourneySheet({
               style={({ pressed }) => [styles.pin, showAlarm ? styles.pinQuiet : styles.pinMain, pressed && styles.pressed]}
             >
               <Pin color={showAlarm ? COLORS.strong : COLORS.onSelectedAccent} size={16} />
-              <Text style={showAlarm ? styles.pinQuietText : styles.pinMainText}>{t('Ik neem deze', 'I’ll take this')}</Text>
+              <Text style={showAlarm ? styles.pinQuietText : styles.pinMainText} numberOfLines={1}>
+                {t('Ik neem deze', 'I’ll take this')}
+              </Text>
             </Pressable>
           ) : null}
           {/* De rit in de agenda van je telefoon (december 2026), om vooruit te plannen. */}
@@ -497,13 +499,13 @@ export function AlarmButton({ plan, active, now, locale, wide = true }: { plan: 
       );
     }
   };
-  const label = active
-    ? t(`Melding om ${clockOf(when, locale)} staat aan`, `Notification at ${clockOf(when, locale)} is on`)
-    : t(`Melding om ${clockOf(when, locale)}`, `Notify me at ${clockOf(when, locale)}`);
+  // Kort, want de knop staat naast "Ik neem deze" en de agenda; dat ze aan staat, zegt het belletje.
+  const label = t(`Melding om ${clockOf(when, locale)}`, `Notify at ${clockOf(when, locale)}`);
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ selected: active, busy }}
+      accessibilityLabel={active ? t(`Melding om ${clockOf(when, locale)} staat aan`, `Notification at ${clockOf(when, locale)} is on`) : label}
       accessibilityHint={
         active
           ? t('Tik om de melding weg te halen', 'Tap to remove the notification')
@@ -513,7 +515,7 @@ export function AlarmButton({ plan, active, now, locale, wide = true }: { plan: 
       style={({ pressed }) => [styles.alarm, active ? styles.alarmOn : styles.alarmOff, wide && styles.flex, pressed && styles.pressed]}
     >
       {active ? <BellRing color={COLORS.okInk} size={16} /> : <Bell color={COLORS.onSelectedAccent} size={16} />}
-      <Text style={active ? styles.alarmOnText : styles.alarmOffText} numberOfLines={1}>
+      <Text style={active ? styles.alarmOnText : styles.alarmOffText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
         {label}
       </Text>
     </Pressable>
@@ -633,8 +635,8 @@ const styles = StyleSheet.create({
   },
   pinMain: { flex: 1, backgroundColor: COLORS.selected },
   pinMainText: { fontFamily: FONTS.bold, fontSize: 15, color: COLORS.onSelected },
-  pinQuiet: { backgroundColor: COLORS.wash },
-  pinQuietText: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.strong },
+  pinQuiet: { backgroundColor: COLORS.wash, paddingHorizontal: SPACING.md, gap: 6 },
+  pinQuietText: { flexShrink: 1, fontFamily: FONTS.semibold, fontSize: 13, color: COLORS.strong },
   calendarRound: { width: 44, paddingHorizontal: 0, backgroundColor: COLORS.wash },
   gone: { ...TYPE.small, fontFamily: FONTS.semibold, color: COLORS.dangerInk, marginBottom: SPACING.md },
   note: { ...TYPE.small, color: COLORS.body, marginTop: SPACING.sm },
@@ -663,13 +665,13 @@ const styles = StyleSheet.create({
   badgeText: { fontFamily: FONTS.bold, fontSize: 13 },
   badgeTextSmall: { fontSize: 11 },
 
-  alarm: { height: 44, borderRadius: RADIUS.pill, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: SPACING.sm, paddingHorizontal: SPACING.lg },
+  alarm: { height: 44, borderRadius: RADIUS.pill, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: SPACING.md },
   alarmOff: { backgroundColor: COLORS.selected },
-  alarmOffText: { fontFamily: FONTS.bold, fontSize: 14, color: COLORS.onSelected },
+  alarmOffText: { flexShrink: 1, fontFamily: FONTS.bold, fontSize: 13, color: COLORS.onSelected },
   alarmOn: { backgroundColor: COLORS.okBg },
-  alarmOnText: { fontFamily: FONTS.bold, fontSize: 14, color: COLORS.okInk },
+  alarmOnText: { flexShrink: 1, fontFamily: FONTS.bold, fontSize: 13, color: COLORS.okInk },
   alarmIdle: { backgroundColor: COLORS.wash },
-  alarmIdleText: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.strong },
+  alarmIdleText: { fontFamily: FONTS.semibold, fontSize: 13, color: COLORS.strong },
 
   sheetLead: { ...TYPE.small, color: COLORS.body, marginBottom: SPACING.md },
   backRow: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', paddingVertical: SPACING.sm, marginBottom: SPACING.sm },

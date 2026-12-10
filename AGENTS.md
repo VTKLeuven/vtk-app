@@ -453,8 +453,12 @@ dat laat laden is daar verplicht; in een oudere build toont Treinen de wielen te
   Treinen opent nu op je rit van vandaag: Leuven naar huis, of in het weekend (tot maandagmiddag)
   en in een terugvenster omgekeerd (`directionToday`). Tussen Leuven en thuis komt de bus erbij,
   deur tot deur zoals op de kaart. Tien treinen meteen, met Vroegere (enkel bij een gekozen
-  moment) en Latere treinen; iRail geeft er maar zes per vraag, dus `fetchTrainsFrom` en
-  `fetchTrainsBefore` in `src/trains.ts` vragen in stukken. Een tabblad **Bussen**
+  moment) en Latere treinen. Het uur van een trein kies je op het uur (één wiel, `HourSheet`),
+  het moment van een bus op de minuut: dat vroeg de gebruiker zo; iRail geeft er maar zes per vraag, dus `fetchTrainsFrom` en
+  `fetchTrainsBefore` in `src/trains.ts` vragen in stukken. Je station in Leuven is Leuven of Heverlee
+  (`leuven` in de voorkeuren, `leuvenOf`, onder Naar huis): gebruik `leuvenOf(prefs)` of
+  `isLeuvenStation` en niet `LEUVEN` waar het om je rit gaat. Een bus in de lijst draagt een
+  bolletje in de kleur van zijn lijn. Een tabblad **Bussen**
   (`BusList.tsx`) heeft ook Van en Naar, standaard je kot naar het station (op de terugweg
   omgekeerd); elke kant kan ook het station, waar je nu bent of een ander adres zijn
   (`/bus/ritten` aanvaardt daarvoor twee adressen). Het moment (Nu, of Vertrek om met de kiezer

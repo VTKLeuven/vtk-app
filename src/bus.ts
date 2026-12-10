@@ -6,7 +6,7 @@ import { fetchBusRides } from './api/endpoints';
 import { t } from './i18n';
 import { allowLocalNotifications, cancelLocalNotifications, scheduleLocalNotification } from './localNotifications';
 import { getPref, setPref } from './storage';
-import { brusselsMoment, fetchStations, LEUVEN, nearestStation, type Station, type Train, type Trip } from './trains';
+import { brusselsMoment, fetchStations, nearestStation, type Station, type Train, type Trip } from './trains';
 
 /**
  * De bus naar en van het station bij Naar huis (december 2026, voorstel B en C uit
@@ -271,12 +271,14 @@ export function busLegs(
   if (!prefs.on) return { first: null, last: null };
   const off = busOff(prefs);
   const homePlace = homePlaceFor(prefs, trip.home);
-  const leuven = stationParam(LEUVEN);
+  // Het station in Leuven is dat van de rit: Leuven of Heverlee (`leuvenOf`).
+  const inLeuven = trip.direction === 'out' ? trip.from : trip.to;
+  const leuven = stationParam(inLeuven);
   const there = stationParam(home);
   const leg = (side: Side, place: BusPlace | null, station: Station, param: string | null, toStation: boolean): BusLegSpec | null => {
     if (!place || !param) return null;
     const own = placeParam(place);
-    const where = station.id === LEUVEN.id ? 'leuven' : 'home';
+    const where = station.id === inLeuven.id ? 'leuven' : 'home';
     return {
       side,
       place,
@@ -289,8 +291,8 @@ export function busLegs(
     };
   };
   return trip.direction === 'out'
-    ? { first: leg('first', (prefs.fromHere && here) || prefs.leave, LEUVEN, leuven, true), last: leg('last', homePlace, home, there, false) }
-    : { first: leg('first', homePlace, home, there, true), last: leg('last', prefs.arrive, LEUVEN, leuven, false) };
+    ? { first: leg('first', (prefs.fromHere && here) || prefs.leave, inLeuven, leuven, true), last: leg('last', homePlace, home, there, false) }
+    : { first: leg('first', homePlace, home, there, true), last: leg('last', prefs.arrive, inLeuven, leuven, false) };
 }
 
 /** Het station met zijn coördinaten; een station dat vóór december 2026 bewaard werd, heeft ze niet. */

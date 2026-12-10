@@ -45,7 +45,7 @@ function metres(lat1: number, lon1: number, lat2: number, lon2: number): number 
   return 2 * 6_371_000 * Math.asin(Math.sqrt(a));
 }
 
-/** Vraagt de toestemming, na een tik op "Waar ik dan ben". `false` als het niet mag of niet kan. */
+/** Vraagt de toestemming, na een tik op "Mijn locatie". `false` als het niet mag of niet kan. */
 export async function askHere(): Promise<boolean> {
   const Location = location();
   if (!Location) return false;

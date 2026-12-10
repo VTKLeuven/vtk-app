@@ -21,6 +21,18 @@ import { IS_EN } from './i18n';
 export type Station = { id: string; name: string; lat?: number; lon?: number };
 
 export const LEUVEN: Station = { id: 'BE.NMBS.008833001', name: 'Leuven', lat: 50.88228, lon: 4.715866 };
+/** Heverlee, aan de rand van campus Arenberg: voor veel studenten dichter dan Leuven. */
+export const HEVERLEE: Station = { id: 'BE.NMBS.008833126', name: 'Heverlee', lat: 50.86253, lon: 4.6952 };
+
+/** Je station in Leuven (december 2026): Leuven, of Heverlee als je dat verkiest. */
+export function leuvenOf(prefs: TrainPrefs): Station {
+  return prefs.leuven === 'heverlee' ? HEVERLEE : LEUVEN;
+}
+
+/** Leuven of Heverlee: aan deze kant van de rit ben je in Leuven. */
+export function isLeuvenStation(station: Station | null | undefined): boolean {
+  return station?.id === LEUVEN.id || station?.id === HEVERLEE.id;
+}
 
 /** Een venster in de week: van een dag en een uur tot een dag en een uur. Dag 0 is maandag. */
 export type TripWindow = { on: boolean; fromDay: number; fromHour: number; toDay: number; toHour: number };
@@ -50,6 +62,8 @@ export type TrainPrefs = {
   back: TripWindow;
   /** Een ander station voor één weekend, tot `until` (ms). */
   once: { station: Station; until: number } | null;
+  /** Je station in Leuven: Leuven of Heverlee. */
+  leuven: 'leuven' | 'heverlee';
 };
 
 export const DEFAULT_PREFS: TrainPrefs = {
@@ -63,6 +77,7 @@ export const DEFAULT_PREFS: TrainPrefs = {
   out: { on: true, fromDay: 4, fromHour: 6, toDay: 4, toHour: 22 },
   back: { on: true, fromDay: 5, fromHour: 6, toDay: 6, toHour: 22 },
   once: null,
+  leuven: 'leuven',
 };
 
 const KEY = 'naar-huis';
@@ -206,8 +221,8 @@ export function currentTrip(prefs: TrainPrefs, now: Moment = momentNow()): Trip 
     direction,
     home,
     once: once !== null,
-    from: direction === 'out' ? LEUVEN : home,
-    to: direction === 'out' ? home : LEUVEN,
+    from: direction === 'out' ? leuvenOf(prefs) : home,
+    to: direction === 'out' ? home : leuvenOf(prefs),
   };
 }
 

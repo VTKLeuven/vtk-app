@@ -3,6 +3,7 @@ import { Check, ChevronRight, MapPin, Settings, TrainFront } from 'lucide-react-
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import type { AppBusLineColor } from '../api/contract';
 import { formatTime } from '../format';
 import { alertHereDenied, askHere, useHere } from '../here';
 import { useTabRouter } from '../navigation';
@@ -17,7 +18,7 @@ import {
   fetchStations,
   cachedTrains,
   fetchTrains,
-  LEUVEN,
+  isLeuvenStation,
   placeLabel,
   placeStations,
   recentStations,
@@ -248,7 +249,7 @@ function SetupCard({ onAsked, onDone }: { onAsked: () => void; onDone: () => voi
   const chips: { key: string; label: string; active: boolean; onPress: () => void }[] = [
     {
       key: 'here',
-      label: t('Waar ik dan ben', 'Wherever I am then'),
+      label: t('Mijn locatie', 'My location'),
       active: bus.fromHere,
       onPress: () => {
         void askHere().then((ok) => {
@@ -451,7 +452,7 @@ export function WeekendSheet({
   const { results, failed } = useStationResults(query, visible);
   const places = placeStations(prefs);
   const recent = recentStations()
-    .filter((station) => station.id !== LEUVEN.id && !places.some((place) => place.id === station.id))
+    .filter((station) => !isLeuvenStation(station) && !places.some((place) => place.id === station.id))
     .slice(0, 4);
 
   const pick = (station: Station) => {
@@ -623,7 +624,7 @@ export function TrainRow({
    * Met de bus: de rit deur tot deur. De tijd is dan wanneer je vertrekt en
    * aankomt, en het uur van de trein staat eronder.
    */
-  door?: { leaveAt: number; endAt: number; line: string | null } | null;
+  door?: { leaveAt: number; endAt: number; line: string | null; lineColor?: AppBusLineColor | null } | null;
 }) {
   const at = (ms: number) => formatTime(new Date(ms).toISOString(), locale);
   const delayMin = Math.round(train.delay / 60);
@@ -682,9 +683,21 @@ export function TrainRow({
         {delayMin > 0 && !train.canceled ? <Text style={styles.delay}>{`+${delayMin} min`}</Text> : null}
       </View>
       <View style={styles.colTrain}>
-        <Text style={styles.what} numberOfLines={1}>
-          {what}
-        </Text>
+        <View style={styles.whatRow}>
+          {door?.line && door.lineColor ? (
+            // De kleur van de buslijn, zoals op de bus zelf (lijn 2 geel met zwart).
+            <View
+              style={[
+                styles.lineDot,
+                { backgroundColor: door.lineColor.background },
+                door.lineColor.border !== door.lineColor.background ? { borderColor: door.lineColor.border, borderWidth: 1.5 } : null,
+              ]}
+            />
+          ) : null}
+          <Text style={[styles.what, styles.flex]} numberOfLines={1}>
+            {what}
+          </Text>
+        </View>
         {train.canceled || towards ? (
           <Text style={[styles.where, first && styles.whereFirst, train.canceled && styles.canceled]} numberOfLines={1}>
             {train.canceled ? t('afgeschaft', 'cancelled') : towards}
@@ -776,6 +789,9 @@ const styles = StyleSheet.create({
   struck: { textDecorationLine: 'line-through' },
   delay: { fontFamily: FONTS.bold, fontSize: 12, color: COLORS.dangerInk },
   what: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.ink },
+  whatRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  flex: { flex: 1 },
+  lineDot: { width: 10, height: 10, borderRadius: 5 },
   where: { fontFamily: FONTS.regular, fontSize: 12, color: COLORS.body },
   whereFirst: { color: COLORS.okInk },
   canceled: { fontFamily: FONTS.bold, color: COLORS.dangerInk },

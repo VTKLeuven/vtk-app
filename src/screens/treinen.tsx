@@ -25,6 +25,7 @@ import { TrainHeader, TrainRow, useMinuteTick, useStationResults } from '../comp
 import { JourneySheet } from '../components/JourneySheet';
 import { Wheel } from '../components/Wheel';
 import { YellowHead } from '../components/YellowHead';
+import { Sheet } from '../components/planning/PlanningSheets';
 import { formatTime } from '../format';
 import { useHere } from '../here';
 import { t } from '../i18n';
@@ -45,7 +46,10 @@ import {
   fetchTrainsBefore,
   fetchTrainsFrom,
   lastJourney,
+  HEVERLEE,
+  isLeuvenStation,
   LEUVEN,
+  leuvenOf,
   placeLabel,
   placeStations,
   recentStations,
@@ -116,8 +120,9 @@ export default function TreinenScreen() {
   // Zonder station thuis de laatste rit die je zocht.
   const [journey, setJourney] = useState(() => {
     const home = homeStation(prefs);
-    if (home && home.id !== LEUVEN.id) return directionToday(prefs) === 'out' ? { from: LEUVEN, to: home } : { from: home, to: LEUVEN };
-    return lastJourney() ?? { from: LEUVEN, to: prefs.home };
+    const leuven = leuvenOf(prefs);
+    if (home && !isLeuvenStation(home)) return directionToday(prefs) === 'out' ? { from: leuven, to: home } : { from: home, to: leuven };
+    return lastJourney() ?? { from: leuven, to: prefs.home };
   });
   const [tab, setTab] = useState<Tab>('treinen');
   const tick = useMinuteTick();
@@ -149,6 +154,7 @@ export default function TreinenScreen() {
   const [attempt, setAttempt] = useState(0);
   const [opened, setOpened] = useState<Train | null>(null);
   const [timeOpen, setTimeOpen] = useState(false);
+  const [hourOpen, setHourOpen] = useState(false);
   const [dateOpen, setDateOpen] = useState(false);
 
   const { from, to } = journey;
@@ -158,8 +164,8 @@ export default function TreinenScreen() {
   const trip = useMemo<Trip | null>(() => {
     if (!to) return null;
     const homes = [home?.id, prefs.home?.id].filter(Boolean);
-    if (from.id === LEUVEN.id && homes.includes(to.id)) return { direction: 'out', home: to, once: false, from, to };
-    if (to.id === LEUVEN.id && homes.includes(from.id)) return { direction: 'back', home: from, once: false, from, to };
+    if (isLeuvenStation(from) && homes.includes(to.id)) return { direction: 'out', home: to, once: false, from, to };
+    if (isLeuvenStation(to) && homes.includes(from.id)) return { direction: 'back', home: from, once: false, from, to };
     return null;
   }, [from, to, home?.id, prefs.home?.id]);
   const wanted = FIRST + (trip ? SPARE : 0);
@@ -270,7 +276,10 @@ export default function TreinenScreen() {
   /** Tik op de cijfers: het uur via de kiezer van het toestel, in een oudere build de wielen hieronder. */
   const openTime = () => {
     choosePreset('custom');
-    if (hasNative) setTimeOpen(true);
+    // Een trein kies je op het uur: de minuten zeggen niets, er komen er toch tien.
+    // Een bus wel op de minuut, met de kiezer van het toestel.
+    if (tab === 'treinen') setHourOpen(true);
+    else if (hasNative) setTimeOpen(true);
   };
   const openDate = () => {
     choosePreset('custom');
@@ -281,7 +290,7 @@ export default function TreinenScreen() {
   const field = editing ?? 'to';
   const other = field === 'from' ? to : from;
   const pills = useMemo(() => {
-    const list = [...placeStations(prefs), LEUVEN, ...recent];
+    const list = [...placeStations(prefs), leuvenOf(prefs), LEUVEN, HEVERLEE, ...recent];
     return list
       .filter((station, index) => list.findIndex((o) => o.id === station.id) === index)
       .filter((station) => station.id !== other?.id)
@@ -507,29 +516,26 @@ export default function TreinenScreen() {
                 onChange={(hour) => setMoment({ date: moment?.date ?? nowInLeuven().date, minutes: hour * 60 + (shownMinutes % 60) })}
                 width={56}
               />
-              <Text style={styles.colon}>:</Text>
-              <Wheel
-                label={t('Minuten', 'Minutes')}
-                values={MINUTES}
-                value={shownMinutes % 60}
-                format={(minute) => String(minute).padStart(2, '0')}
-                onChange={(minute) =>
-                  setMoment({ date: moment?.date ?? nowInLeuven().date, minutes: Math.floor(shownMinutes / 60) * 60 + minute })
-                }
-                width={56}
-              />
+              {tab === 'bussen' ? <Text style={styles.colon}>:</Text> : null}
+              {tab === 'bussen' ? (
+                <Wheel
+                  label={t('Minuten', 'Minutes')}
+                  values={MINUTES}
+                  value={shownMinutes % 60}
+                  format={(minute) => String(minute).padStart(2, '0')}
+                  onChange={(minute) =>
+                    setMoment({ date: moment?.date ?? nowInLeuven().date, minutes: Math.floor(shownMinutes / 60) * 60 + minute })
+                  }
+                  width={56}
+                />
+              ) : null}
             </View>
           </View>
         </View>
       ) : null}
 
       {tab === 'bussen' ? (
-        <BusList
-          defaultTowards={trip?.direction === 'back' ? 'kot' : 'station'}
-          startMs={startMs}
-          tick={tick}
-          locale={locale}
-        />
+        <BusList defaultTowards={trip?.direction === 'back' ? 'kot' : 'station'} startMs={startMs} tick={tick} locale={locale} />
       ) : !to ? (
         <Text style={styles.note}>{t('Typ of kies waar je naartoe wil.', 'Type or pick where you want to go.')}</Text>
       ) : from.id === to.id ? (
@@ -578,7 +584,12 @@ export default function TreinenScreen() {
                   locale={locale}
                   door={
                     plan && (plan.first?.chosen || plan.last?.chosen)
-                      ? { leaveAt: plan.leaveAt, endAt: plan.endAt, line: plan.first?.chosen?.line ?? plan.last?.chosen?.line ?? null }
+                      ? {
+                          leaveAt: plan.leaveAt,
+                          endAt: plan.endAt,
+                          line: plan.first?.chosen?.line ?? plan.last?.chosen?.line ?? null,
+                          lineColor: (plan.first?.chosen ?? plan.last?.chosen)?.color ?? null,
+                        }
                       : null
                   }
                   onOpen={() => setOpened(train)}
@@ -657,6 +668,17 @@ export default function TreinenScreen() {
         />
       ) : null}
 
+      <HourSheet
+        open={hourOpen}
+        hour={Math.floor(shownMinutes / 60)}
+        title={by === 'arrival' ? t('Aankomst voor', 'Arrive by') : t('Vertrek om', 'Leave at')}
+        onClose={() => setHourOpen(false)}
+        onPick={(hour) => {
+          setMoment({ date: moment?.date ?? nowInLeuven().date, minutes: hour * 60 });
+          setHourOpen(false);
+        }}
+      />
+
       {hasNative ? (
         <>
           <TimePicker
@@ -682,6 +704,49 @@ export default function TreinenScreen() {
         </>
       ) : null}
     </HeadScroll>
+  );
+}
+
+/** Het uur voor de treinen: één draaiwiel in een blad, en Gereed. */
+function HourSheet({
+  open,
+  hour,
+  title,
+  onClose,
+  onPick,
+}: {
+  open: boolean;
+  hour: number;
+  title: string;
+  onClose: () => void;
+  onPick: (hour: number) => void;
+}) {
+  const [draft, setDraft] = useState(hour);
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) setDraft(hour);
+  }
+  return (
+    <Sheet visible={open} title={title} onClose={onClose}>
+      <View style={styles.hourBody}>
+        <Wheel
+          label={t('Uur', 'Hour')}
+          values={HOURS}
+          value={draft}
+          format={(value) => `${String(value).padStart(2, '0')}:00`}
+          onChange={setDraft}
+          width={120}
+        />
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => onPick(draft)}
+          style={({ pressed }) => [styles.hourDone, pressed && styles.pressed]}
+        >
+          <Text style={styles.hourDoneText}>{t('Gereed', 'Done')}</Text>
+        </Pressable>
+      </View>
+    </Sheet>
   );
 }
 
@@ -905,6 +970,15 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: COLORS.line,
   },
+  hourBody: { alignItems: 'center', gap: SPACING.lg, paddingTop: SPACING.sm },
+  hourDone: {
+    alignSelf: 'stretch',
+    alignItems: 'center',
+    paddingVertical: 14,
+    borderRadius: RADIUS.pill,
+    backgroundColor: COLORS.selected,
+  },
+  hourDoneText: { fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.onSelected },
   earlier: {
     flexDirection: 'row',
     justifyContent: 'center',

@@ -244,7 +244,12 @@ export function BusTripCard({
             locale={locale}
             door={
               plan.first || plan.last
-                ? { leaveAt: plan.leaveAt, endAt: plan.endAt, line: plan.first?.chosen?.line ?? plan.last?.chosen?.line ?? null }
+                ? {
+                    leaveAt: plan.leaveAt,
+                    endAt: plan.endAt,
+                    line: plan.first?.chosen?.line ?? plan.last?.chosen?.line ?? null,
+                    lineColor: (plan.first?.chosen ?? plan.last?.chosen)?.color ?? null,
+                  }
                 : null
             }
             onOpen={() => setJourneyKey(plan.train.key)}

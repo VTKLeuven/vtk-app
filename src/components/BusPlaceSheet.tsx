@@ -35,7 +35,7 @@ export function BusPlaceSheet({
   noneLabel?: string;
   /** Onder de resultaten, bijvoorbeeld "Kies liever een station". */
   footer?: React.ReactNode;
-  /** "Waar ik dan ben": vertrekken vanaf je locatie op dat moment. */
+  /** "Mijn locatie": vertrekken vanaf je locatie op dat moment. */
   here?: { active: boolean; onPick: () => void };
   onPick: (place: BusPlace | null) => void;
   onClose: () => void;
@@ -69,7 +69,7 @@ export function BusPlaceSheet({
               style={({ pressed }) => [styles.chip, here.active && styles.chipActive, pressed && styles.pressed]}
             >
               {here.active ? <Check color={COLORS.onSelected} size={14} /> : <LocateFixed color={COLORS.body} size={14} />}
-              <Text style={[styles.chipLabel, here.active && styles.chipLabelActive]}>{t('Waar ik dan ben', 'Wherever I am then')}</Text>
+              <Text style={[styles.chipLabel, here.active && styles.chipLabelActive]}>{t('Mijn locatie', 'My location')}</Text>
             </Pressable>
           ) : null}
           {chips.map((place) => {

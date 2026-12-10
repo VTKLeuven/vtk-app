@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, Minus, Plus } from 'lucide-react-native';
+import { Check, ChevronLeft, ChevronRight, Minus, Plus } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 
@@ -213,6 +213,32 @@ export default function NaarHuisScreen() {
             <Text style={styles.addText}>{t('Plek toevoegen', 'Add a place')}</Text>
           </Pressable>
         ) : null}
+      </View>
+
+      <Text style={styles.sectionTitle}>{t('JE STATION IN LEUVEN', 'YOUR STATION IN LEUVEN')}</Text>
+      <View style={styles.list}>
+        {(['leuven', 'heverlee'] as const).map((value, index) => {
+          const active = prefs.leuven === value;
+          return (
+            <Pressable
+              key={value}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: active }}
+              onPress={() => updateTrainPrefs({ leuven: value })}
+              style={({ pressed }) => [styles.row, index === 0 && styles.first, pressed && styles.rowPressed]}
+            >
+              <View style={styles.text}>
+                <Text style={styles.label}>{value === 'leuven' ? 'Leuven' : 'Heverlee'}</Text>
+                <Text style={styles.hint}>
+                  {value === 'leuven'
+                    ? t('Het grote station, met de meeste treinen', 'The main station, with the most trains')
+                    : t('Aan de rand van campus Arenberg; minder treinen, vaak een overstap in Leuven', 'At the edge of campus Arenberg; fewer trains, often a change in Leuven')}
+                </Text>
+              </View>
+              {active ? <Check color={COLORS.strong} size={18} /> : null}
+            </Pressable>
+          );
+        })}
       </View>
 
       {bus.leave || bus.fromHere || Object.values(bus.home).some(Boolean) ? (

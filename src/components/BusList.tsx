@@ -19,7 +19,7 @@ import { formatTime } from '../format';
 import { alertHereDenied, askHere, useHere } from '../here';
 import { t } from '../i18n';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../theme/tokens';
-import { brusselsMoment, LEUVEN } from '../trains';
+import { brusselsMoment, leuvenOf, useTrainPrefs } from '../trains';
 import { BusPlaceSheet } from './BusPlaceSheet';
 import { CARD_SHADOW } from './HomeSection';
 import { LineBadge } from './JourneySheet';
@@ -56,6 +56,7 @@ export function BusList({
   locale: 'nl' | 'en';
 }) {
   const prefs = useBusPrefs();
+  const station = leuvenOf(useTrainPrefs());
   const kot = prefs.leave ?? prefs.arrive;
   const [ride, setRide] = useState<{ from: Side; to: Side }>(() =>
     defaultTowards === 'station' ? { from: { kind: 'kot' }, to: { kind: 'station' } } : { from: { kind: 'station' }, to: { kind: 'kot' } },
@@ -67,7 +68,7 @@ export function BusList({
 
   const param = (side: Side): string | null =>
     side.kind === 'station'
-      ? stationParam(LEUVEN)
+      ? stationParam(station)
       : side.kind === 'kot'
         ? kot && placeParam(kot)
         : side.kind === 'hier'
@@ -80,7 +81,7 @@ export function BusList({
 
   const label = (side: Side) =>
     side.kind === 'station'
-      ? t('Station Leuven', 'Leuven station')
+      ? t(`Station ${station.name}`, `${station.name} station`)
       : side.kind === 'kot'
         ? kot
           ? t(`Je kot, ${shortPlace(kot)}`, `Your room, ${shortPlace(kot)}`)
@@ -195,7 +196,7 @@ export function BusList({
               style={({ pressed }) => [styles.stationRow, pressed && styles.pressed]}
             >
               <TrainFront color={COLORS.strong} size={16} />
-              <Text style={styles.stationText}>{t('Station Leuven', 'Leuven station')}</Text>
+              <Text style={styles.stationText}>{t(`Station ${station.name}`, `${station.name} station`)}</Text>
             </Pressable>
           ) : undefined
         }
