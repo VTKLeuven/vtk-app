@@ -7,7 +7,7 @@ import { Alert, Pressable, RefreshControl, StyleSheet, Text, useWindowDimensions
 import { STUDY_VISITORS, type AppStudyBuild, type AppStudyCity, type AppStudyLandmark, type AppStudyCityPeriod, type AppStudyNote, type AppStudyOverview, type AppStudyVisitorFind, type AppStudyVisitorKey } from '../api/contract';
 import { fetchStudyCity, fetchStudyCollection, fetchStudyOverview, findStudyVisitor, removeStudyNote } from '../api/endpoints';
 import { ApiError } from '../api/client';
-import { messageFor, useResource } from '../api/useResource';
+import { messageFor, useKeptData, useResource } from '../api/useResource';
 import { buildingName, landmarkLine, landmarkProgress } from '../blokken/buildings';
 import { isNight } from '../blokken/daylight';
 import { isChristmas, themeToday } from '../blokken/kerst';
@@ -71,7 +71,8 @@ export default function LeuvenScreen() {
   const [changed, setChanged] = useState<AppStudyOverview | null>(null);
   const overview = changed ?? you.data;
   const night = isNight();
-  const city = resource.data;
+  // Bij een andere dag blijft je vorige eiland gedimd staan tot het nieuwe er is.
+  const { data: city, stale } = useKeptData(resource.data, 'mij');
 
   // Terug uit de winkel: je saldo en je thema kunnen veranderd zijn.
   const { reload } = you;
@@ -159,8 +160,12 @@ export default function LeuvenScreen() {
           {resource.stale ? <StaleNotice onRetry={() => void resource.refresh()} /> : null}
           <PeriodSwipe back={back} hasOlder={city.hasOlder} onBack={setBack}>
             <PeriodStepper
-              title={formatSpan(city.seconds)}
-              line={`${rangeText(city)}, ${city.builds.length} ${city.builds.length === 1 ? t('gebouw', 'building') : t('gebouwen', 'buildings')}`}
+              title={stale ? '...' : formatSpan(city.seconds)}
+              line={
+                stale
+                  ? '...'
+                  : `${rangeText(city)}, ${city.builds.length} ${city.builds.length === 1 ? t('gebouw', 'building') : t('gebouwen', 'buildings')}`
+              }
               hasOlder={city.hasOlder}
               back={back}
               onBack={setBack}
@@ -171,7 +176,12 @@ export default function LeuvenScreen() {
             accessibilityRole="button"
             accessibilityHint={t('Opent je eiland over het hele scherm', 'Opens your island full screen')}
             onPress={() => setZoomed(true)}
-            style={[styles.island, night && styles.islandNight, !night && !IS_DARK && isChristmas() && styles.islandChristmas]}
+            style={[
+              styles.island,
+              night && styles.islandNight,
+              !night && !IS_DARK && isChristmas() && styles.islandChristmas,
+              stale && styles.stale,
+            ]}
           >
             {renderIsland(Math.min(width - SPACING.lg * 2 - SPACING.md * 2, 520))}
             <View style={styles.zoomBadge} pointerEvents="none">
@@ -502,6 +512,7 @@ const SUBJECT_COLORS = [COLORS.strong, COLORS.yellowDeep, COLORS.okInk, COLORS.l
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: COLORS.paper },
   content: { padding: SPACING.lg, gap: SPACING.lg },
+  stale: { opacity: 0.45 },
   cardTitle: { ...TYPE.cardTitle, color: COLORS.ink },
   subjectsTitle: { marginBottom: SPACING.sm },
   stats: { flexDirection: 'row', gap: SPACING.sm, marginTop: SPACING.sm },

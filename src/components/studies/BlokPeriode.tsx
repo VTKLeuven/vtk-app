@@ -1,7 +1,9 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react-native';
 import { useNavigation } from 'expo-router';
 import { useEffect, useLayoutEffect, useState } from 'react';
-import { Animated, PanResponder, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { StyleSheet, Text, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import Animated, { Easing, runOnJS, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import type { AppStudyCityPeriod } from '../../api/contract';
 import { IS_EN, t } from '../../i18n';
@@ -66,15 +68,23 @@ export function PeriodStepper({
   );
 }
 
-/** Zoveel pixels opzij, en een periode verder of terug. */
-const SWIPE = 56;
+/** Zoveel pixels opzij (of een snelle veeg), en een periode verder of terug. */
+const SWIPE = 64;
+const FLICK = 650;
+/** Hoever de inhoud wegglijdt bij het wisselen, als deel van de breedte. */
+const SLIDE = 0.28;
 
 /**
  * Opzij vegen over de cijfers bladert door de periodes, zoals de pijlen van
- * `PeriodStepper` (december 2026): naar rechts is vroeger, naar links later. De inhoud
- * schuift wat mee met je vinger, zodat je ziet dat het werkt. Enkel een duidelijk
- * horizontale veeg telt, zodat op en neer scrollen en een tik op iemand blijven werken.
- * Zet er geen horizontale lijst in (de groepsfoto): die hoort zelf te scrollen.
+ * `PeriodStepper` (december 2026): naar rechts is vroeger, naar links later.
+ *
+ * Met react-native-gesture-handler en niet met een PanResponder: de eerste versie greep
+ * ook een schuine scroll en gaf hem niet meer terug, zodat de inhoud bij gewoon op en
+ * neer scrollen opzij schoof en van dag wisselde. Nu wordt de veeg pas actief na 24
+ * punten opzij en faalt ze zodra je 12 punten op of neer gaat: dan scrollt het scherm.
+ * Bij een geldige veeg glijdt de inhoud weg en komt de nieuwe periode van de andere kant
+ * binnen; laat het scherm intussen de vorige cijfers gedimd staan (`stale`), anders
+ * springt alles bij het laden. Zet er geen horizontale lijst in: die hoort zelf te scrollen.
  */
 export function PeriodSwipe({
   back,
@@ -89,7 +99,15 @@ export function PeriodSwipe({
   style?: StyleProp<ViewStyle>;
   children: React.ReactNode;
 }) {
-  const [shift] = useState(() => new Animated.Value(0));
+  const { width } = useWindowDimensions();
+  const x = useSharedValue(0);
+  const fade = useSharedValue(1);
+  const canOlder = useSharedValue(hasOlder);
+  const canNewer = useSharedValue(back > 0);
+  useEffect(() => {
+    canOlder.value = hasOlder;
+    canNewer.value = back > 0;
+  }, [canOlder, canNewer, hasOlder, back]);
   // Sinds iOS 26 veegt een stack over het hele scherm terug, en die native veeg won van
   // deze: je stond dan een scherm terug in plaats van een dag eerder. Vanaf de rand blijft
   // terugvegen werken.
@@ -98,29 +116,45 @@ export function PeriodSwipe({
     navigation.setOptions({ fullScreenGestureEnabled: false });
     return () => navigation.setOptions({ fullScreenGestureEnabled: undefined });
   }, [navigation]);
-  // De PanResponder wordt één keer gemaakt; hij leest de laatste waarden uit deze houder.
-  const [latest] = useState(() => ({ current: { back, hasOlder, onBack } }));
+  // De veeg leest de laatste waarden uit deze houder, op de JS-kant.
+  const [latest] = useState(() => ({ current: { back, onBack } }));
   useEffect(() => {
-    latest.current = { back, hasOlder, onBack };
-  }, [latest, back, hasOlder, onBack]);
-  const [responder] = useState(() => {
-    const allowed = (dx: number) => (dx > 0 ? latest.current.hasOlder : latest.current.back > 0);
-    return PanResponder.create({
-      onMoveShouldSetPanResponderCapture: (_, g) => Math.abs(g.dx) > 18 && Math.abs(g.dx) > Math.abs(g.dy) * 2.5,
-      onPanResponderMove: (_, g) => shift.setValue(allowed(g.dx) ? g.dx * 0.35 : g.dx * 0.08),
-      onPanResponderRelease: (_, g) => {
-        const { back: current, onBack: go } = latest.current;
-        if (Math.abs(g.dx) > SWIPE && allowed(g.dx)) go(g.dx > 0 ? current + 1 : current - 1);
-        Animated.spring(shift, { toValue: 0, useNativeDriver: true, bounciness: 0, speed: 18 }).start();
-      },
-      onPanResponderTerminate: () => Animated.spring(shift, { toValue: 0, useNativeDriver: true }).start(),
-      onPanResponderTerminationRequest: () => false,
+    latest.current = { back, onBack };
+  }, [latest, back, onBack]);
+  const [step] = useState(() => (direction: number) => latest.current.onBack(latest.current.back + direction));
+
+  const distance = width * SLIDE;
+  const pan = Gesture.Pan()
+    .activeOffsetX([-24, 24])
+    .failOffsetY([-12, 12])
+    .onUpdate((event) => {
+      const allowed = event.translationX > 0 ? canOlder.value : canNewer.value;
+      // Waar niets meer is, geeft de inhoud nauwelijks mee.
+      x.value = event.translationX * (allowed ? 0.55 : 0.12);
+    })
+    .onEnd((event) => {
+      const direction = event.translationX > 0 ? 1 : -1;
+      const allowed = direction > 0 ? canOlder.value : canNewer.value;
+      const far = Math.abs(event.translationX) > SWIPE || Math.abs(event.velocityX) > FLICK;
+      if (!allowed || !far) {
+        x.value = withTiming(0, { duration: 180, easing: Easing.out(Easing.cubic) });
+        return;
+      }
+      fade.value = withTiming(0, { duration: 130 });
+      x.value = withTiming(direction * distance, { duration: 130, easing: Easing.in(Easing.quad) }, (done) => {
+        if (!done) return;
+        runOnJS(step)(direction);
+        x.value = -direction * distance;
+        x.value = withTiming(0, { duration: 240, easing: Easing.out(Easing.cubic) });
+        fade.value = withTiming(1, { duration: 240 });
+      });
     });
-  });
+
+  const moving = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }], opacity: fade.value }));
   return (
-    <Animated.View style={[style, { transform: [{ translateX: shift }] }]} {...responder.panHandlers}>
-      {children}
-    </Animated.View>
+    <GestureDetector gesture={pan}>
+      <Animated.View style={[style, moving]}>{children}</Animated.View>
+    </GestureDetector>
   );
 }
 

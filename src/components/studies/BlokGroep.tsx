@@ -4,7 +4,7 @@ import { Alert, Pressable, Share, StyleSheet, Text, View } from 'react-native';
 
 import type { AppStudyGroup, AppStudyMemberState, AppStudyPeriod } from '../../api/contract';
 import { fetchStudyGroupBoard } from '../../api/endpoints';
-import { messageFor, useResource } from '../../api/useResource';
+import { messageFor, useKeptData, useResource } from '../../api/useResource';
 import { buildingName } from '../../blokken/buildings';
 import type { FigureKey } from '../../blokken/sprites';
 import { formatSpan } from '../../format';
@@ -276,9 +276,12 @@ export function GroupBoard({
     `${group.id}:${asked}:${back}`,
     scope !== 'period',
   );
-  const board = resource.data;
+  // Bij een andere dag blijft de vorige ranglijst gedimd staan tot de nieuwe er is.
+  const { data: board, stale } = useKeptData(resource.data, `${group.id}:${scope === 'period' ? 'periode' : 'stand'}`);
   const today = scope === 'dag' && back === 0;
   const live = (scope === 'week' || today) && back === 0;
+  // Vandaag en deze week tellen live uit de groep; daar is niets oud.
+  const dim = stale && !live;
   // De lopende maand loopt mee met de week, die het overzicht elke minuut ververst.
   const { reload } = resource;
   const running = scope === 'maand' && back === 0;
@@ -366,7 +369,7 @@ export function GroupBoard({
       ? period?.kind === 'blok'
         ? t('Deze blok', 'These exams')
         : t('Dit semester', 'This semester')
-      : board
+      : board && !dim
         ? rangeText(board)
         : back === 0
           ? scope === 'dag'
@@ -398,7 +401,7 @@ export function GroupBoard({
           }}
         />
         <PeriodStepper
-          title={ready ? formatSpan(total) : '...'}
+          title={ready && !dim ? formatSpan(total) : '...'}
           line={t(`${span}, samen`, `${span}, together`)}
           hasOlder={scope !== 'period' && Boolean(board?.hasOlder)}
           back={scope === 'period' ? 0 : back}
@@ -412,7 +415,7 @@ export function GroupBoard({
         ) : null}
       </View>
 
-      <View>
+      <View style={dim && styles.stale}>
         {posts.length > 0 || (ready && others) ? (
           <View style={styles.pickers}>
             {posts.length > 0 ? (
@@ -694,6 +697,7 @@ const styles = StyleSheet.create({
   presentText: { flex: 1, fontFamily: FONTS.semibold, fontSize: 17, color: COLORS.strong },
   period: { gap: SPACING.lg },
   swipe: { gap: SPACING.lg },
+  stale: { opacity: 0.45 },
   goal: { gap: SPACING.xs },
   nudge: { marginLeft: -SPACING.xs },
   pickers: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.sm, minHeight: 44, marginBottom: 4 },

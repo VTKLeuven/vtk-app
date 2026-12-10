@@ -192,3 +192,17 @@ export function messageFor(error: Error | null): string {
 export function cachedResource<T>(cacheKey: string, deps: string = ''): T | null {
   return readCache<T>(`${cacheKey}:${deps}`)?.value ?? null;
 }
+
+/**
+ * Het laatste antwoord, zolang een volgend nog laadt (december 2026): bij vegen naar een
+ * andere dag viel het scherm anders leeg en sprong alles. `stale` zegt dat het nog het
+ * vorige is; toon het dan gedimd. Een andere `identity` (een andere persoon of groep)
+ * begint leeg, want daar zou het vorige liegen.
+ */
+export function useKeptData<T>(data: T | null, identity: string): { data: T | null; stale: boolean } {
+  const [kept, setKept] = useState<{ identity: string; data: T } | null>(null);
+  if (data !== null && (kept === null || kept.data !== data || kept.identity !== identity)) setKept({ identity, data });
+  if (data !== null) return { data, stale: false };
+  if (kept && kept.identity === identity) return { data: kept.data, stale: true };
+  return { data: null, stale: false };
+}

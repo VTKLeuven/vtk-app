@@ -5,7 +5,7 @@ import { RefreshControl, StyleSheet, Text, View } from 'react-native';
 
 import type { AppStudyMemberStats } from '../../api/contract';
 import { fetchStudyMemberStats, fetchStudyOverview } from '../../api/endpoints';
-import { messageFor, useResource } from '../../api/useResource';
+import { messageFor, useKeptData, useResource } from '../../api/useResource';
 import { HeadScroll } from '../../components/HeadScroll';
 import { YellowHead } from '../../components/YellowHead';
 import { MemberAvatar, Segments } from '../../components/studies/blokArt';
@@ -50,7 +50,8 @@ export default function StudiegenootScreen() {
     () => fetchStudyMemberStats(groupId, userId, period, back),
     `${groupId}:${userId}:${period}:${back}`,
   );
-  const stats = resource.data;
+  // Bij een andere dag blijven de vorige cijfers gedimd staan tot de nieuwe er zijn.
+  const { data: stats, stale } = useKeptData(resource.data, `${groupId}:${userId}`);
   const name = member?.name ?? t('Groepsgenoot', 'Group member');
 
   return (
@@ -97,13 +98,21 @@ export default function StudiegenootScreen() {
       {resource.stale ? <StaleNotice onRetry={() => void resource.refresh()} /> : null}
       {stats ? (
         <PeriodSwipe back={back} hasOlder={stats.hasOlder} onBack={setBack} style={styles.swipe}>
-          <PeriodStepper title={formatSpan(stats.seconds)} line={rangeText(stats)} hasOlder={stats.hasOlder} back={back} onBack={setBack} />
-          {stats.seconds === 0 ? (
-            <Text style={styles.hint}>{t('In deze periode nog niets gestudeerd.', 'Nothing studied in this period yet.')}</Text>
-          ) : (
-            <Details key={`${period}:${back}`} stats={stats} />
-          )}
-          <AllowedApps stats={stats} />
+          <PeriodStepper
+            title={stale ? '...' : formatSpan(stats.seconds)}
+            line={stale ? '...' : rangeText(stats)}
+            hasOlder={stats.hasOlder}
+            back={back}
+            onBack={setBack}
+          />
+          <View style={[styles.swipe, stale && styles.stale]}>
+            {stats.seconds === 0 ? (
+              <Text style={styles.hint}>{t('In deze periode nog niets gestudeerd.', 'Nothing studied in this period yet.')}</Text>
+            ) : (
+              <Details stats={stats} />
+            )}
+            <AllowedApps stats={stats} />
+          </View>
         </PeriodSwipe>
       ) : resource.error ? (
         <ErrorState message={messageFor(resource.error)} onRetry={() => void resource.refresh()} />
@@ -244,6 +253,7 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: COLORS.paper },
   content: { padding: SPACING.lg, gap: SPACING.lg },
   swipe: { gap: SPACING.lg },
+  stale: { opacity: 0.45 },
   flex: { flex: 1, minWidth: 0 },
   who: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
   name: { fontFamily: FONTS.bold, fontSize: 18, color: COLORS.ink },

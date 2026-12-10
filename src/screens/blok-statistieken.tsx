@@ -3,7 +3,7 @@ import { RefreshControl, StyleSheet, Text, View } from 'react-native';
 
 import { STUDY_SITTING_BUCKETS, type AppStudyCityPeriod, type AppStudyMode, type AppStudyStats } from '../api/contract';
 import { fetchStudyStats } from '../api/endpoints';
-import { messageFor, useResource } from '../api/useResource';
+import { messageFor, useKeptData, useResource } from '../api/useResource';
 import { HeadScroll } from '../components/HeadScroll';
 import { YellowHead } from '../components/YellowHead';
 import { BarCard, RowsCard, YearCard, type Bar } from '../components/studies/BlokGrafiek';
@@ -44,7 +44,8 @@ export default function BlokStatistiekenScreen() {
   const [period, setPeriod] = useState<AppStudyCityPeriod>('week');
   const [back, setBack] = useState(0);
   const resource = useResource('studeren-statistieken', () => fetchStudyStats(period, back), `${period}:${back}`);
-  const stats = resource.data;
+  // Bij een andere dag blijven de vorige cijfers gedimd staan tot de nieuwe er zijn.
+  const { data: stats, stale } = useKeptData(resource.data, 'mij');
 
   return (
     <HeadScroll
@@ -67,12 +68,20 @@ export default function BlokStatistiekenScreen() {
       {stats ? (
         <>
           <PeriodSwipe back={back} hasOlder={stats.hasOlder} onBack={setBack} style={styles.swipe}>
-            <PeriodStepper title={formatSpan(stats.seconds)} line={rangeText(stats)} hasOlder={stats.hasOlder} back={back} onBack={setBack} />
-            {stats.seconds === 0 ? (
-              <Text style={styles.hint}>{t('In deze periode studeerde je nog niet.', 'You have not studied in this period.')}</Text>
-            ) : (
-              <Details key={`${period}:${back}`} stats={stats} onChanged={() => void resource.refresh()} />
-            )}
+            <PeriodStepper
+              title={stale ? '...' : formatSpan(stats.seconds)}
+              line={stale ? '...' : rangeText(stats)}
+              hasOlder={stats.hasOlder}
+              back={back}
+              onBack={setBack}
+            />
+            <View style={[styles.swipe, stale && styles.stale]} pointerEvents={stale ? 'none' : 'auto'}>
+              {stats.seconds === 0 ? (
+                <Text style={styles.hint}>{t('In deze periode studeerde je nog niet.', 'You have not studied in this period.')}</Text>
+              ) : (
+                <Details key={`${period}:${back}`} stats={stats} onChanged={() => void resource.refresh()} />
+              )}
+            </View>
           </PeriodSwipe>
           <AllTime stats={stats} />
         </>
@@ -297,6 +306,7 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: COLORS.paper },
   content: { padding: SPACING.lg, gap: SPACING.lg },
   swipe: { gap: SPACING.lg },
+  stale: { opacity: 0.45 },
   cardTitle: { ...TYPE.cardTitle, color: COLORS.ink, marginBottom: SPACING.md },
   grid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: SPACING.lg },
   fact: { width: '50%', paddingRight: SPACING.sm },
