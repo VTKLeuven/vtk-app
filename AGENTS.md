@@ -239,7 +239,13 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
    je lessen, "Voor jou", Alma, "Ook binnenkort" (de evenementen vanaf morgen als
    schuiflijst), "Spelen" (het weetje, de quiz van de dag, Almadle en de spelletjes) en
    "Snel naar". **Broodjes en shiften staan nooit tussen je
-   lessen.** **Kalender volgt Home** (november 2026): een geel vlak
+   lessen.** Binnen "Voor jou" kies je zelf de volgorde (trein, broodjes, taken, Bakske,
+   bib), en onder "Snel naar" welke tegels en in welke volgorde (standaard zes, met het
+   Theokot en Trein en bus), allebei op het toestel (`src/homeLayout.ts`, het blad
+   `ArrangeSheet`, 10 december 2026). "Bestel een broodje" staat er enkel bij een open
+   verkoopdag of een bestelling die de server als taak stuurt, het nieuwste Bakske enkel
+   de eerste tien dagen, en "Toon ticket" zet de QR meteen over het hele scherm
+   (`TicketZoom` uit `tab-tickets.tsx`; Tickets opent enkel nog als de tickets er niet zijn). **Kalender volgt Home** (november 2026): een geel vlak
    (`YellowHead`) met de bel en de tabbladen als pillen. **Op Kalender, Studies
    en Tickets is de gele kop op elk tabblad even hoog** (eind november 2026):
    enkel de pillen en de ronde knop. Wat bij een tabblad hoort (Lijst of Agenda,
@@ -432,7 +438,9 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
   9 december 2026** (https://claude.ai/artifact/Df6wG3rinCi5QzLx9iiGLm), omdat niemand de
   vorige vorm gebruikte: de eerste keer stelt de kaart zelf twee vragen (waar thuis is, als
   adres waaruit het dichtste station volgt, en van waar je in Leuven vertrekt), zonder
-  instellingenscherm. In het venster staan de vier treinen **even groot** als vertrekbord
+  instellingenscherm. Buiten je vensters opent een tik op de kaart die vragen (en niet
+  Treinen) zolang je station of je kot ontbreekt en je niet op Klaar tikte (`asked`, 10
+  december 2026): de gebruiker vond anders niet hoe je dat instelde. In het venster staan de vier treinen **even groot** als vertrekbord
   (Tijd, Trein, Spoor). Met de bus is de tijd deur tot deur ("17:14 → 19:02") en staat het
   uur van de trein eronder, en een trein waarvoor je de bus al mist, valt weg. Naast het uur
   staat een lijntje zoals bij je lessen (`TRAIN_KIND` in de tokens): lichtblauw een L,

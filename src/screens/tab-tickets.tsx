@@ -289,7 +289,7 @@ function SaleCard({ event, locale, onOpen }: { event: AppTicketEvent; locale: 'n
 
 // ── Mijn tickets ────────────────────────────────────────────────────────────
 
-type Enlarged = { order: AppMyOrder; index: number } | null;
+export type Enlarged = { order: AppMyOrder; index: number } | null;
 
 function MyTickets({
   head,
@@ -594,7 +594,7 @@ function SmallButton({
  * dus in elke build). De helderheid zetten we niet hoger: daar is een native
  * module voor nodig die niet in elke APK zit.
  */
-function TicketZoom({
+export function TicketZoom({
   enlarged,
   locale,
   onClose,

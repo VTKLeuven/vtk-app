@@ -49,7 +49,7 @@ const ICONS: Record<AppTodayTask['kind'], React.ComponentType<{ color: string; s
   scan: ScanLine,
 };
 
-export function TaskCard({ task }: { task: AppTodayTask }) {
+export function TaskCard({ task, onPress }: { task: AppTodayTask; onPress?: () => void }) {
   const router = useTabRouter();
   const Icon = ICONS[task.kind] ?? CalendarCheck;
   const photo = task.kind === 'theokot-order' || task.kind === 'theokot-pickup';
@@ -72,7 +72,7 @@ export function TaskCard({ task }: { task: AppTodayTask }) {
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={[task.title, task.detail, task.actionLabel].filter(Boolean).join(', ')}
-      onPress={go}
+      onPress={onPress ?? go}
       style={({ pressed }) => [styles.card, photo && styles.cardPhoto, pressed && styles.pressed]}
     >
       {photo ? (

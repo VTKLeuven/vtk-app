@@ -1,8 +1,7 @@
 import { useScrollToTop } from 'expo-router';
-import { Image } from 'expo-image';
-import { ExternalLink, Sandwich } from 'lucide-react-native';
+import { Library, ListChecks, Newspaper, Sandwich, TrainFront } from 'lucide-react-native';
 import * as WebBrowser from 'expo-web-browser';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Pressable,
   RefreshControl,
@@ -14,15 +13,23 @@ import {
   type ScrollViewInstance,
 } from 'react-native';
 
-import type { AppCalendarEvent, AppLocale, AppPublication, AppTheokotSession } from '../api/contract';
+import type {
+  AppCalendarEvent,
+  AppLocale,
+  AppMyOrder,
+  AppPublication,
+  AppTheokotSession,
+  AppTodayTask,
+} from '../api/contract';
 import { mediaUrl } from '../api/client';
-import { fetchCalendar, fetchMedia, fetchTheokot, fetchToday } from '../api/endpoints';
+import { fetchCalendar, fetchMedia, fetchMyTickets, fetchTheokot, fetchToday } from '../api/endpoints';
 import { messageFor, useResource } from '../api/useResource';
 import { AlmaToday } from '../components/AlmaToday';
+import { ArrangeSheet, type ArrangeItem } from '../components/ArrangeSheet';
 import { CroppedPhoto } from '../components/CroppedPhoto';
 import { ExamLine, examLineOf } from '../components/ExamLine';
 import { HomeShortcut } from '../components/HomeShortcut';
-import { CARD_SHADOW, HomeSection } from '../components/HomeSection';
+import { HomeSection } from '../components/HomeSection';
 import { UpcomingLessonsList, useUpcomingLessons } from '../components/planning/UpcomingLessons';
 import { Prose } from '../components/Prose';
 import { RewardCoins } from '../components/RewardCoins';
@@ -33,7 +40,10 @@ import { MagazineReader } from '../components/MagazineReader';
 import { LinkCard, TaskCard, THEOKOT_CARD_PHOTO, THEOKOT_CARD_POSITION } from '../components/TaskCard';
 import { Button, Card, ErrorState, Loading, StaleNotice } from '../components/ui';
 import { HERO_SIDE, WEEK_DAYS, WeekHero } from '../components/WeekHero';
+import { QuickLinks } from '../components/QuickLinks';
 import { TrainCard } from '../components/TrainCard';
+import { TicketZoom } from './tab-tickets';
+import { FOR_YOU_KEYS, setForYouOrder, useForYouOrder, type ForYouKey } from '../homeLayout';
 import { formatDayShort, formatTime, formatVouchers } from '../format';
 import { dayKeyOf, todayKey } from '../monthGrid';
 import { displayStart, eventDayKeys } from '../moments';
@@ -66,13 +76,16 @@ const AHEAD_DAYS = 60;
  * - je lessen in één kaart (`UpcomingLessonsList`), voor wie een lessenrooster
  *   koppelde. **Daar staat enkel les**: broodjes en shiften horen onder "Voor jou";
  * - "Voor jou" als witte kaarten (`TaskCard`), en altijd je favoriete bib met
- *   hoe vol ze nu zit (`LibraryCard`), die opent in KURT;
+ *   hoe vol ze nu zit (`LibraryCard`), die opent in KURT. De volgorde van de
+ *   blokken daarin kies je zelf (december 2026, `src/homeLayout.ts`). De broodjes
+ *   staan er enkel bij een open verkoop of een bestelling, het Bakske tien dagen,
+ *   en "Toon ticket" zet de QR meteen groot (`TicketZoom`);
  * - de vier Alma's op campus Arenberg (`AlmaToday`);
  * - "Ook binnenkort": de evenementen vanaf morgen als schuiflijst. Wat de kop
  *   vandaag al toont, staat hier niet nog eens;
  * - "Spelen": het weetje van de dag, de quiz en de spelletjes (`SpelHome`,
  *   december 2026);
- * - "Snel naar".
+ * - "Snel naar", met de tegels die je zelf kiest (`QuickLinks`).
  *
  * Tot dan (voorstel F1) opende Home met een foto over de volle breedte die om de
  * zeven seconden doorschoof. Geel is hier meer dan een accent; dat is een keuze
@@ -111,6 +124,20 @@ export default function HomeScreen() {
   // als het broodjesscherm; enkel met een login, want `/theokot` vraagt er een.
   const theokot = useResource('theokot', () => fetchTheokot(locale), locale, Boolean(viewer));
   const weeklySpecial = weeklySpecialLine(theokot.data?.sessions ?? []);
+  // Je tickets, enkel wanneer er een onder "Voor jou" staat: "Toon ticket" opent de QR
+  // dan meteen. Dezelfde cache als Mijn tickets.
+  const hasTicketTask = Boolean(resource.data?.tasks.some((task) => task.kind === 'ticket'));
+  const myTickets = useResource(
+    'mijn-tickets',
+    () => fetchMyTickets(locale),
+    `${locale}:${viewer?.id ?? 'anon'}`,
+    Boolean(viewer) && hasTicketTask,
+  );
+  const [zoomed, setZoomed] = useState<{ order: AppMyOrder; index: number } | null>(null);
+
+  const forYouOrder = useForYouOrder();
+  const [arranging, setArranging] = useState(false);
+
   const openMagazine = (item: AppPublication) => {
     if (item.pages?.length) setReading({ publication: item, page: 0 });
     else if (item.url) void WebBrowser.openBrowserAsync(item.url);
@@ -178,6 +205,63 @@ export default function HomeScreen() {
     </View>
   ) : undefined;
 
+  // Eén kaart voor het Theokot, enkel wanneer er iets te doen is: een verkoopdag die
+  // open staat, of een bestelling die de server als taak stuurt (klaar om af te halen,
+  // voor morgen). Zonder verkoop staat het Theokot onder "Snel naar".
+  const theokotTask = today.tasks.some((task) => task.kind === 'theokot-order' || task.kind === 'theokot-pickup');
+  const theokotOpen = (theokot.data?.sessions ?? []).some((session) => session.window === 'OPEN');
+  const forYou: Record<ForYouKey, React.ReactNode> = {
+    // Op vrijdag naar huis en in het weekend terug: de volgende vier treinen.
+    trein: <TrainCard />,
+    broodjes:
+      theokotOpen || theokotTask ? (
+        <LinkCard
+          title={t('Bestel een broodje', 'Order a sandwich')}
+          detail={
+            weeklySpecial ??
+            t('Bij het Theokot, af te halen met je studentenkaart.', 'At the Theokot, pick up with your student card.')
+          }
+          icon={Sandwich}
+          photo={THEOKOT_CARD_PHOTO}
+          photoPosition={THEOKOT_CARD_POSITION}
+          external={false}
+          onPress={() => router.push('/broodjes')}
+        />
+      ) : null,
+    taken: today.tasks
+      .filter((task) => task.kind !== 'theokot-order' && task.kind !== 'theokot-pickup')
+      // Eén kaart per evenement, ook met meerdere tickets: een oudere site stuurde er een per ticket.
+      .filter(
+        (task, index, all) =>
+          task.kind !== 'ticket' ||
+          all.findIndex((other) => other.kind === 'ticket' && other.title === task.title && other.at === task.at) === index,
+      )
+      .map((task, index) => {
+        // "Toon ticket" zet de QR meteen over het hele scherm, als de tickets er al zijn.
+        const order = task.kind === 'ticket' ? orderForTask(myTickets.data ?? [], task) : null;
+        return (
+          <TaskCard
+            key={`${task.kind}-${task.at ?? index}`}
+            task={task}
+            onPress={order ? () => setZoomed({ order, index: 0 }) : undefined}
+          />
+        );
+      }),
+    bakske:
+      bakske && isRecent(bakske.publishedAt) ? (
+        <LinkCard
+          title={t('Het nieuwste bakske', 'The latest Bakske')}
+          detail={bakske.issue ?? bakske.title}
+          photo={bakske.coverUrl ? { uri: mediaUrl(bakske.coverUrl) as string } : null}
+          page
+          external={!bakske.pages?.length}
+          onPress={() => openMagazine(bakske)}
+        />
+      ) : null,
+    // Je favoriete bib en hoe vol ze nu zit; een tik opent ze in KURT.
+    bib: <LibraryCard />,
+  };
+
   return (
     <View style={styles.root}>
       <ScrollView ref={topRef}
@@ -241,51 +325,32 @@ export default function HomeScreen() {
         />
 
         {/* Wat op jou wacht, tussen je lessen en de Alma's: na "wat heb ik nu"
-            komt "wat moet ik nog doen". Onderaan altijd je bib, voor een plaats in KURT. */}
-        <HomeSection title={t('Voor jou', 'For you')}>
+            komt "wat moet ik nog doen". De volgorde kies je zelf (`src/homeLayout.ts`). */}
+        <HomeSection
+          title={t('Voor jou', 'For you')}
+          link={{
+            label: t('Volgorde', 'Order'),
+            accessibilityLabel: t('Volgorde van Voor jou kiezen', 'Choose the order of For you'),
+            onPress: () => setArranging(true),
+          }}
+        >
           <View style={styles.stack}>
-            {/* Op vrijdag naar huis en in het weekend terug: de volgende vier
-                treinen, bovenaan omdat ze over het volgende uur gaan. */}
-            <TrainCard />
-            {/* Eén kaart voor het Theokot: een bestelling die klaarligt,
-                een voor morgen en een verkoopdag die open staat, wezen alle drie
-                naar hetzelfde scherm. Wat je besteld hebt, staat daar. */}
-            <LinkCard
-              title={t('Bestel een broodje', 'Order a sandwich')}
-              detail={
-                weeklySpecial ??
-                t('Bij het Theokot, af te halen met je studentenkaart.', 'At the Theokot, pick up with your student card.')
-              }
-              icon={Sandwich}
-              photo={THEOKOT_CARD_PHOTO}
-              photoPosition={THEOKOT_CARD_POSITION}
-              external={false}
-              onPress={() => router.push('/broodjes')}
-            />
-            {today.tasks
-              .filter((task) => task.kind !== 'theokot-order' && task.kind !== 'theokot-pickup')
-              // Eén kaart per evenement, ook met meerdere tickets: een oudere site stuurde er een per ticket.
-              .filter(
-                (task, index, all) =>
-                  task.kind !== 'ticket' ||
-                  all.findIndex((other) => other.kind === 'ticket' && other.title === task.title && other.at === task.at) === index,
-              )
-              .map((task, index) => (
-                <TaskCard key={`${task.kind}-${task.at ?? index}`} task={task} />
-              ))}
-            {bakske ? (
-              <LinkCard
-                title={t('Het nieuwste bakske', 'The latest Bakske')}
-                detail={bakske.issue ?? bakske.title}
-                photo={bakske.coverUrl ? { uri: mediaUrl(bakske.coverUrl) as string } : null}
-                page
-                external={!bakske.pages?.length}
-                onPress={() => openMagazine(bakske)}
-              />
-            ) : null}
-            {/* Je favoriete bib en hoe vol ze nu zit; een tik opent ze in KURT. */}
-            <LibraryCard />
+            {forYouOrder.map((key) => (
+              <Fragment key={key}>{forYou[key]}</Fragment>
+            ))}
           </View>
+          <ArrangeSheet
+            visible={arranging}
+            title={t('Voor jou', 'For you')}
+            hint={t(
+              'Kies de volgorde. Wat er op een dag niet is (geen verkoop, geen treinen), valt gewoon weg.',
+              'Choose the order. What is not there on a given day (no sale, no trains) simply drops out.',
+            )}
+            items={forYouOrder.map((key) => FOR_YOU_ITEMS[key])}
+            onChange={setForYouOrder}
+            onReset={() => setForYouOrder([...FOR_YOU_KEYS])}
+            onClose={() => setArranging(false)}
+          />
         </HomeSection>
 
         {/* De Alma's op campus: open of niet, en wat er warm op het menu staat. */}
@@ -340,17 +405,14 @@ export default function HomeScreen() {
 
         <SpelHome />
 
-        <HomeSection title={t('Snel naar', 'Quick links')}>
-          <Shortcuts
-            onOpen={(route) => {
-              // `/studies?tab=cudi`: de query als parameter, anders komt het vraagteken in het pad.
-              const [pathname, query] = route.split('?');
-              router.push(query ? { pathname, params: Object.fromEntries(new URLSearchParams(query)) } : pathname);
-            }}
-            onExternal={(url) => void WebBrowser.openBrowserAsync(url)}
-            mediaCover={bakske?.coverUrl ? mediaUrl(bakske.coverUrl) : null}
-          />
-        </HomeSection>
+        <QuickLinks
+          onOpen={(route) => {
+            // `/studies?tab=cudi`: de query als parameter, anders komt het vraagteken in het pad.
+            const [pathname, query] = route.split('?');
+            router.push(query ? { pathname, params: Object.fromEntries(new URLSearchParams(query)) } : pathname);
+          }}
+          mediaCover={bakske?.coverUrl ? mediaUrl(bakske.coverUrl) : null}
+        />
 
         {!viewer ? (
           <View style={styles.block}>
@@ -368,6 +430,8 @@ export default function HomeScreen() {
         <TabBarSpacer />
       </ScrollView>
 
+      <TicketZoom enlarged={zoomed} locale={locale} onClose={() => setZoomed(null)} />
+
       <MagazineReader
         publication={reading?.publication ?? null}
         page={reading?.page ?? null}
@@ -377,6 +441,36 @@ export default function HomeScreen() {
     </View>
   );
 }
+
+/** Zo lang staat het nieuwste Bakske onder "Voor jou"; daarna staat het enkel nog onder Media. */
+const BAKSKE_DAYS = 10;
+
+/** Of een editie de voorbije `BAKSKE_DAYS` dagen verscheen. Een oudere server stuurt geen datum: dan wel. */
+function isRecent(publishedAt: string | null | undefined): boolean {
+  if (!publishedAt) return true;
+  const at = Date.parse(publishedAt);
+  return Number.isNaN(at) || Date.now() - at < BAKSKE_DAYS * 24 * 60 * 60 * 1000;
+}
+
+/**
+ * De bestelling achter een taak "Toon ticket". De taak draagt geen id, wel de titel
+ * en het begin van het evenement; die volstaan. Zonder treffer opent de kaart Tickets.
+ */
+function orderForTask(orders: AppMyOrder[], task: AppTodayTask): AppMyOrder | null {
+  if (!task.at) return null;
+  const at = Date.parse(task.at);
+  const sameTime = orders.filter((order) => Date.parse(order.event.startsAt) === at && order.tickets.length > 0);
+  return sameTime.find((order) => order.event.title === task.title) ?? (sameTime.length === 1 ? sameTime[0] : null);
+}
+
+/** Hoe de blokken van "Voor jou" heten in het blad om ze te schikken. */
+const FOR_YOU_ITEMS: Record<ForYouKey, ArrangeItem<ForYouKey>> = {
+  trein: { key: 'trein', label: t('Trein naar huis', 'Train home'), icon: TrainFront },
+  broodjes: { key: 'broodjes', label: t('Broodjes', 'Sandwiches'), icon: Sandwich },
+  taken: { key: 'taken', label: t('Tickets, shiften en andere taken', 'Tickets, shifts and other tasks'), icon: ListChecks },
+  bakske: { key: 'bakske', label: t('Het nieuwste Bakske', 'The latest Bakske'), icon: Newspaper },
+  bib: { key: 'bib', label: t('Je bibliotheek', 'Your library'), icon: Library },
+};
 
 /**
  * "Broodje van de week: ..." van de eerstvolgende verkoopdag die er een heeft en
@@ -438,79 +532,6 @@ function LaterCard({
   );
 }
 
-/**
- * De dingen die geen eigen tab hebben maar wel vaak gebruikt worden, als de
- * kaarten van "Wat we doen" op de homepage: een foto bovenaan, de titel met de
- * gele lijn. Lokalen staat er niet bij: dat heeft een eigen plek onder Studeren.
- *
- * De cursusdienst opent het tabblad Cudi onder Studies: sinds november 2026 staat
- * cudi in de app zelf en hoort er geen browser meer aan te pas te komen.
- */
-
-const SHORTCUTS: {
-  key: string;
-  label: string;
-  to: string;
-  photo: number;
-  external?: boolean;
-}[] = [
-  { key: 'shiften', label: 'Shiften', to: '/shiften', photo: require('../../assets/snel/shiften.jpg') },
-  { key: 'fotos', label: "Foto's", to: '/albums', photo: require('../../assets/snel/sport.jpg') },
-  // De foto van Media is de kaft van het nieuwste Bakske (zie `Shortcuts`); dit is de terugval.
-  { key: 'media', label: 'Media', to: '/media', photo: require('../../assets/snel/sport.jpg') },
-  {
-    key: 'cursusdienst',
-    label: t('Cursusdienst', 'Course shop'),
-    to: '/studies?tab=cudi',
-    photo: require('../../assets/snel/cursusdienst.jpg'),
-  },
-];
-
-function Shortcuts({
-  onOpen,
-  onExternal,
-  mediaCover,
-}: {
-  onOpen: (route: string) => void;
-  onExternal: (url: string) => void;
-  /** De kaft van het nieuwste Bakske, als foto bij Media. */
-  mediaCover?: string | null;
-}) {
-  return (
-    <View style={styles.grid}>
-      {SHORTCUTS.map((item) => (
-        <Pressable
-          key={item.key}
-          accessibilityRole="button"
-          accessibilityLabel={item.external ? t(`${item.label}, opent cudi.vtk.be`, `${item.label}, opens cudi.vtk.be`) : item.label}
-          onPress={() => (item.external ? onExternal(item.to) : onOpen(item.to))}
-          style={({ pressed }) => [styles.aanbod, pressed && styles.aanbodPressed]}
-        >
-          <Image
-            cachePolicy="memory-disk"
-            source={item.key === 'media' && mediaCover ? { uri: mediaCover } : item.photo}
-            style={styles.aanbodPhoto}
-            contentFit="cover"
-            contentPosition="top"
-          />
-          <View style={styles.aanbodBody}>
-            <View style={styles.aanbodTitle}>
-              <Text style={styles.aanbodLabel} numberOfLines={1}>
-                {item.label}
-              </Text>
-            </View>
-            {item.external ? (
-              <ExternalLink color={COLORS.muted} size={13} />
-            ) : (
-              <Text style={styles.ontdek}>{t('Ontdek', 'Discover')}</Text>
-            )}
-          </View>
-        </Pressable>
-      ))}
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: COLORS.paper },
   scroll: { flex: 1 },
@@ -564,34 +585,6 @@ const styles = StyleSheet.create({
   laterBadgeText: { fontFamily: FONTS.bold, fontSize: 11, letterSpacing: 0.3, color: COLORS.onYellow },
   laterTitle: { fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.ink, paddingHorizontal: 2 },
   laterMeta: { ...TYPE.small, color: COLORS.muted, paddingHorizontal: 2 },
-
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.md },
-  aanbod: {
-    width: '47.8%',
-    backgroundColor: COLORS.surface,
-    borderRadius: 18,
-    overflow: 'hidden',
-    ...CARD_SHADOW,
-  },
-  aanbodPressed: { opacity: 0.85 },
-  aanbodPhoto: { width: '100%', aspectRatio: 16 / 9, backgroundColor: COLORS.paper2 },
-  aanbodBody: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    justifyContent: 'space-between',
-    gap: SPACING.sm,
-    paddingHorizontal: SPACING.md,
-    paddingTop: 10,
-    paddingBottom: SPACING.md,
-  },
-  aanbodTitle: {
-    flexShrink: 1,
-    paddingBottom: 5,
-    borderBottomWidth: 3,
-    borderBottomColor: COLORS.yellow,
-  },
-  aanbodLabel: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.ink },
-  ontdek: { ...TYPE.small, fontSize: 12, color: COLORS.muted },
 
   cardTitle: { ...TYPE.cardTitle, color: COLORS.ink },
   cardBody: { ...TYPE.body, color: COLORS.body },
