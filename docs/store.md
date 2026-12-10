@@ -185,7 +185,9 @@ Payments: tickets are for physical events and are paid on the Mollie checkout pa
 
 Ticket scanner: the door scanner is only visible to accounts that have been granted scanning rights for an event; the demo account does not have them.
 
-Account deletion: Meer > your name > Account verwijderen opens the deletion form on vtk.be.
+Account deletion: Meer > your name (top of the screen) > scroll down to "Account" > Account verwijderen (Delete account). It opens the deletion form of vtk.be inside the app, already signed in: type DELETE and tap "Mijn account verwijderen". The account and its data are erased immediately and the app returns to the signed-out state.
+
+Cookies and tracking: the app does not track users. It contains no advertising, analytics or attribution SDK and does not use the IDFA. Web content shown in the app (sign-in, payment, the account page) only uses first-party cookies that are strictly necessary (the session and the ticket-order access cookie); the optional, cookieless visitor statistics of vtk.be are switched off inside the app. No data is shared with data brokers or combined with third-party data for advertising.
 
 Location is only used on the device to draw a walking route to a classroom and is never sent to a server.
 ```

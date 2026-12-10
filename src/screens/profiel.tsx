@@ -1,8 +1,9 @@
 import { Image } from 'expo-image';
 
 import * as WebBrowser from 'expo-web-browser';
-import { Bell, ChevronRight, Coins, Sandwich, TicketCheck, Wrench } from 'lucide-react-native';
-import { useEffect, useState } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { Bell, ChevronRight, Coins, Sandwich, TicketCheck, Trash2, Wrench } from 'lucide-react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 
 import { baseUrl, defaultBaseUrl } from '../api/client';
@@ -49,6 +50,17 @@ export default function ProfielScreen() {
   useEffect(() => {
     void refreshPushRegistration();
   }, []);
+
+  // Na het formulier om je account te verwijderen: kijk opnieuw wie er ingelogd
+  // is. Is het account weg, dan is de sessie dat ook, en toont dit scherm de login.
+  const openedDeletion = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      if (!openedDeletion.current) return;
+      openedDeletion.current = false;
+      void refresh();
+    }, [refresh]),
+  );
 
   if (!viewer) {
     return (
@@ -206,14 +218,6 @@ export default function ProfielScreen() {
             variant="ghost"
             onPress={() => void WebBrowser.openBrowserAsync(`${baseUrl()}/account`)}
           />
-          {/* Apple eist dat je je account vanuit de app kan verwijderen (richtlijn
-              5.1.1(v)). Dat formulier staat op de site, met zijn eigen bevestiging;
-              een rechtstreekse link ernaartoe is wat Apple toelaat. */}
-          <Button
-            label={t('Account verwijderen', 'Delete account')}
-            variant="ghost"
-            onPress={() => void WebBrowser.openBrowserAsync(`${baseUrl()}/account#privacy`)}
-          />
         </Card>
 
         <Settings
@@ -221,6 +225,35 @@ export default function ProfielScreen() {
           setLocale={setLocale}
           onOpenServer={showServer ? () => router.push('/instellingen') : undefined}
         />
+
+        {/* Apple eist dat je je account vanuit de app kan verwijderen (richtlijn
+            5.1.1(v)). Het formulier staat op de site, met zijn eigen bevestiging,
+            en opent hier in de app (`web.tsx`) en niet in Safari: de WebView deelt
+            de sessie van de app, dus je staat meteen op het formulier. In Safari
+            moest je eerst opnieuw inloggen, en daarop keurde Apple 1.7.2 af. */}
+        <SectionTitle>{t('Account', 'Account')}</SectionTitle>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('Account verwijderen', 'Delete account')}
+          accessibilityHint={t('Opent het formulier om je account en je gegevens te wissen', 'Opens the form to erase your account and your data')}
+          onPress={() => {
+            openedDeletion.current = true;
+            router.push({
+              pathname: '/web',
+              params: { url: `${baseUrl()}/account#privacy`, title: t('Account verwijderen', 'Delete account') },
+            });
+          }}
+          style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+        >
+          <Trash2 color={COLORS.dangerInk} size={20} />
+          <View style={styles.deleteText}>
+            <Text style={[styles.rowLabel, styles.deleteLabel]}>{t('Account verwijderen', 'Delete account')}</Text>
+            <Text style={styles.hint}>
+              {t('Wist je account, je profiel en wat de app over je bewaart.', 'Erases your account, your profile and what the app keeps about you.')}
+            </Text>
+          </View>
+          <ChevronRight color={COLORS.muted} size={18} />
+        </Pressable>
 
         <Button
           label={t('Uitloggen', 'Log out')}
@@ -330,6 +363,8 @@ const styles = StyleSheet.create({
   },
   rowPressed: { backgroundColor: COLORS.paper2 },
   rowLabel: { ...TYPE.cardTitle, color: COLORS.ink, flex: 1 },
+  deleteText: { flex: 1, gap: 2 },
+  deleteLabel: { color: COLORS.dangerInk, flex: 0 },
 
   shift: { paddingVertical: SPACING.sm, gap: 2 },
   shiftName: { ...TYPE.body, fontFamily: TYPE.cardTitle.fontFamily, color: COLORS.ink },

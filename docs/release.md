@@ -28,9 +28,17 @@ komen er naast.
   iPad-screenshots en test het de app op een iPad, en ze is voor een telefoon
   ontworpen. Eens een versie met iPad in de store staat, kan je die
   ondersteuning niet meer weghalen; omgekeerd kan het later wel.
-- **Account verwijderen** staat onder Meer -> je naam, als link naar
-  `vtk.be/account#privacy`. Apple eist dat (richtlijn 5.1.1(v)) voor elke app
-  waarin je een account kan aanmaken, en de login linkt naar `/registreren`.
+- **Account verwijderen** staat onder Meer -> je naam, als eigen rij onder
+  "Account", en opent `vtk.be/account#privacy` in de app (`web.tsx`), niet in
+  Safari. Apple eist dat (richtlijn 5.1.1(v)) voor elke app waarin je een
+  account kan aanmaken, en de login linkt naar `/registreren`. Tot 1.7.2 opende
+  de link in Safari, zonder de sessie van de app: de reviewer moest opnieuw
+  inloggen, en Apple keurde de app daarop af (december 2026).
+- **Geen cookiebanner in de app.** Elke WebView zet op vtk.be de cookiekeuze
+  op "essential" (`essentialCookiesOnly` in `src/webView.ts`), dus Umami en
+  Sentry van de site starten in de app nooit. Apple vroeg naar cookies
+  (richtlijn 2.1) omdat de banner over de login hing; het antwoord staat in
+  `docs/store.md` bij de notities voor de reviewer.
 - `ITSAppUsesNonExemptEncryption: false` staat er al, dus geen exportvragen bij
   elke upload.
 - **Het icoon op iOS is `assets/vtk.icon`** (`ios.icon` in `app.json`), een

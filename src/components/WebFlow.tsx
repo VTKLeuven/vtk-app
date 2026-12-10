@@ -8,7 +8,8 @@ import { WebView, type WebViewNavigation } from 'react-native-webview';
 import { COLORS, FONTS, SPACING } from '../theme/tokens';
 import { HeadButton, useStatusBar } from './PageHead';
 import { t } from '../i18n';
-import { WEBVIEW_DECELERATION } from '../webView';
+import { essentialCookiesOnly, WEBVIEW_DECELERATION } from '../webView';
+import { baseUrl } from '../api/client';
 
 const IN_WEBVIEW_SCHEMES = new Set(['http:', 'https:', 'about:', 'data:', 'blob:']);
 
@@ -182,7 +183,7 @@ export function WebFlow({
         // externe SSO- en authenticatorlinks langs `onShouldStartLoadWithRequest`
         // passeren in plaats van stil te verdwijnen.
         setSupportMultipleWindows={false}
-        injectedJavaScriptBeforeContentLoaded={markAsApp ? MARK_AS_APP : undefined}
+        injectedJavaScriptBeforeContentLoaded={(markAsApp ? MARK_AS_APP : '') + essentialCookiesOnly(baseUrl())}
         onShouldStartLoadWithRequest={(request) => handleShouldStartLoad(request.url)}
         onNavigationStateChange={handleNavigation}
         onLoadEnd={() => setLoading(false)}

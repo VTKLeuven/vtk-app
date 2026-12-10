@@ -12,7 +12,7 @@ import { Empty } from '../components/ui';
 import { useTabBarSpace } from '../components/TabBar';
 import { COLORS } from '../theme/tokens';
 import { t } from '../i18n';
-import { WEBVIEW_DECELERATION } from '../webView';
+import { essentialCookiesOnly, WEBVIEW_DECELERATION } from '../webView';
 
 /**
  * Een pagina van vtk.be of cudi in de app, onder een gewone kop met terugknop.
@@ -92,7 +92,7 @@ export default function WebScreen() {
         source={{ uri: target }}
         originWhitelist={['*']}
         setSupportMultipleWindows={false}
-        injectedJavaScriptBeforeContentLoaded={flag ? MARK_AS_APP : undefined}
+        injectedJavaScriptBeforeContentLoaded={(flag ? MARK_AS_APP : '') + essentialCookiesOnly(baseUrl())}
         onShouldStartLoadWithRequest={(request) => shouldStart(request.url)}
         onNavigationStateChange={(event: WebViewNavigation) => setLoading(event.loading)}
         onLoadEnd={() => setLoading(false)}
