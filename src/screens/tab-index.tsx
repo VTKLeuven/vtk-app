@@ -43,7 +43,7 @@ import { HERO_SIDE, WEEK_DAYS, WeekHero } from '../components/WeekHero';
 import { QuickLinks } from '../components/QuickLinks';
 import { TrainCard } from '../components/TrainCard';
 import { TicketZoom } from './tab-tickets';
-import { FOR_YOU_KEYS, setForYouOrder, useForYouOrder, type ForYouKey } from '../homeLayout';
+import { FOR_YOU_KEYS, setForYouShown, useForYouHidden, useForYouOrder, type ForYouKey } from '../homeLayout';
 import { formatDayShort, formatTime, formatVouchers } from '../format';
 import { dayKeyOf, todayKey } from '../monthGrid';
 import { displayStart, eventDayKeys } from '../moments';
@@ -77,7 +77,7 @@ const AHEAD_DAYS = 60;
  *   koppelde. **Daar staat enkel les**: broodjes en shiften horen onder "Voor jou";
  * - "Voor jou" als witte kaarten (`TaskCard`), en altijd je favoriete bib met
  *   hoe vol ze nu zit (`LibraryCard`), die opent in KURT. De volgorde van de
- *   blokken daarin kies je zelf (december 2026, `src/homeLayout.ts`). De broodjes
+ *   blokken daarin kies je zelf, en je kan er verbergen (december 2026, `src/homeLayout.ts`). De broodjes
  *   staan er enkel bij een open verkoop of een bestelling, het Bakske tien dagen,
  *   en "Toon ticket" zet de QR meteen groot (`TicketZoom`);
  * - de vier Alma's op campus Arenberg (`AlmaToday`);
@@ -136,6 +136,8 @@ export default function HomeScreen() {
   const [zoomed, setZoomed] = useState<{ order: AppMyOrder; index: number } | null>(null);
 
   const forYouOrder = useForYouOrder();
+  const forYouHidden = useForYouHidden();
+  const forYouShown = forYouOrder.filter((key) => !forYouHidden.includes(key));
   const [arranging, setArranging] = useState(false);
 
   const openMagazine = (item: AppPublication) => {
@@ -329,13 +331,13 @@ export default function HomeScreen() {
         <HomeSection
           title={t('Voor jou', 'For you')}
           link={{
-            label: t('Volgorde', 'Order'),
-            accessibilityLabel: t('Volgorde van Voor jou kiezen', 'Choose the order of For you'),
+            label: t('Aanpassen', 'Edit'),
+            accessibilityLabel: t('Voor jou aanpassen', 'Edit For you'),
             onPress: () => setArranging(true),
           }}
         >
           <View style={styles.stack}>
-            {forYouOrder.map((key) => (
+            {forYouShown.map((key) => (
               <Fragment key={key}>{forYou[key]}</Fragment>
             ))}
           </View>
@@ -343,12 +345,14 @@ export default function HomeScreen() {
             visible={arranging}
             title={t('Voor jou', 'For you')}
             hint={t(
-              'Kies de volgorde. Wat er op een dag niet is (geen verkoop, geen treinen), valt gewoon weg.',
-              'Choose the order. What is not there on a given day (no sale, no trains) simply drops out.',
+              'Kies wat er staat en in welke volgorde. Wat er op een dag niet is (geen verkoop, geen treinen), valt gewoon weg.',
+              'Choose what shows and in what order. What is not there on a given day (no sale, no trains) simply drops out.',
             )}
-            items={forYouOrder.map((key) => FOR_YOU_ITEMS[key])}
-            onChange={setForYouOrder}
-            onReset={() => setForYouOrder([...FOR_YOU_KEYS])}
+            items={forYouShown.map((key) => FOR_YOU_ITEMS[key])}
+            hidden={forYouOrder.filter((key) => forYouHidden.includes(key)).map((key) => FOR_YOU_ITEMS[key])}
+            minimum={0}
+            onChange={setForYouShown}
+            onReset={() => setForYouShown([...FOR_YOU_KEYS])}
             onClose={() => setArranging(false)}
           />
         </HomeSection>

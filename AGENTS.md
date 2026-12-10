@@ -240,7 +240,7 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
    schuiflijst), "Spelen" (het weetje, de quiz van de dag, Almadle en de spelletjes) en
    "Snel naar". **Broodjes en shiften staan nooit tussen je
    lessen.** Binnen "Voor jou" kies je zelf de volgorde (trein, broodjes, taken, Bakske,
-   bib), en onder "Snel naar" welke tegels en in welke volgorde (standaard zes, met het
+   bib) en wat je verbergt (een blok dat er later bijkomt, staat standaard aan), en onder "Snel naar" welke tegels en in welke volgorde (standaard zes, met het
    Theokot en Trein en bus), allebei op het toestel (`src/homeLayout.ts`, het blad
    `ArrangeSheet`, 10 december 2026). "Bestel een broodje" staat er enkel bij een open
    verkoopdag of een bestelling die de server als taak stuurt, het nieuwste Bakske enkel

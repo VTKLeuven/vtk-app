@@ -30,6 +30,8 @@ export type QuickKey = (typeof QUICK_KEYS)[number];
 export const QUICK_DEFAULT: QuickKey[] = ['shiften', 'fotos', 'media', 'cursusdienst', 'theokot', 'treinen'];
 
 const FOR_YOU_PREF = 'home-voor-jou';
+/** Wat je onder "Voor jou" verborg. Apart van de volgorde, zodat een blok dat later bijkomt gewoon verschijnt. */
+const FOR_YOU_HIDDEN_PREF = 'home-voor-jou-verborgen';
 const QUICK_PREF = 'home-snel-naar';
 
 const listeners = new Set<() => void>();
@@ -59,6 +61,7 @@ function readList<T extends string>(pref: string, allowed: readonly T[], fallbac
 
 const readForYou = () => readList(FOR_YOU_PREF, FOR_YOU_KEYS, FOR_YOU_KEYS, true);
 const readQuick = () => readList(QUICK_PREF, QUICK_KEYS, QUICK_DEFAULT, false);
+const readForYouHidden = () => readList(FOR_YOU_HIDDEN_PREF, FOR_YOU_KEYS, [], false);
 
 function subscribe(listener: () => void) {
   listeners.add(listener);
@@ -76,6 +79,21 @@ export function useForYouOrder(): ForYouKey[] {
 
 export function setForYouOrder(order: ForYouKey[]): void {
   write(FOR_YOU_PREF, order);
+}
+
+/** De blokken die je onder "Voor jou" verborg. */
+export function useForYouHidden(): ForYouKey[] {
+  return useSyncExternalStore(subscribe, readForYouHidden);
+}
+
+/**
+ * Wat er onder "Voor jou" staat, in volgorde (`shown`); de rest wordt verborgen en
+ * schuift achteraan in de volgorde, zodat het daar terugkomt als je het weer toevoegt.
+ */
+export function setForYouShown(shown: ForYouKey[]): void {
+  const hidden = FOR_YOU_KEYS.filter((key) => !shown.includes(key));
+  setPref(FOR_YOU_HIDDEN_PREF, JSON.stringify(hidden));
+  write(FOR_YOU_PREF, [...shown, ...hidden]);
 }
 
 /** De tegels die je onder "Snel naar" zet, in hun volgorde. */
