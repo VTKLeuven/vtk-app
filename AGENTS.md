@@ -115,13 +115,11 @@ Op Android vraagt het in een eigen build een sleutel voor Google Maps (`GOOGLE_M
 zie `app.config.ts`); zonder sleutel of in een oudere build opent het speldje de kaart-app,
 zoals vroeger. De campuskaart van de lokalenzoeker blijft bewust een eigen tekening.
 
-Diezelfde vorm heeft het externe pakket `@react-native-community/datetimepicker`
-(de tijdkiezer in Treinen, december 2026). Het zit in Expo Go, maar `src/pickers.tsx`
-laadt het laat en enkel als de native module er is: op Android zijn dat TurboModules
-(`RNCTimePicker`, `RNCDatePicker`) die `requireOptionalNativeModule` vindt, op iOS een
-gewone view manager die we via de legacy-interop peilen. Het pakket gooit op Android
-al bij het laden wanneer de module ontbreekt (zijn specs gebruiken `getEnforcing`), dus
-dat laat laden is daar verplicht; in een oudere build toont Treinen de wielen terug.
+Het externe pakket `@react-native-community/datetimepicker` (de tijdkiezer in Treinen tot
+10 december 2026) staat nog in `package.json`, maar de app gebruikt het niet meer: Treinen
+kiest het moment nu met eigen wielen in een blad (`WhenSheet`), op elk toestel gelijk.
+Komt het terug, laad het dan laat en enkel als de native module er is: het gooit op
+Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforcing`).
 
 ## Regels
 
@@ -483,18 +481,15 @@ dat laat laden is daar verplicht; in een oudere build toont Treinen de wielen te
   kaart één regel, "Waar wil je naartoe?", die Treinen opent met het toetsenbord in Naar
   (`?kies=1`). Treinen (`treinen.tsx`, ook onder Meer): elke rit, van en naar waar je wil.
   Je plekken en je laatste bestemmingen staan als pillen alleen zolang je Van of Naar tikt
-  (niet terwijl je typt; pas vanaf twee: één pil is geen keuze). De tijd is Nu of Vertrek
-  om: tik op de cijfers en de kiezer van het toestel opent (een dialoog op Android, wielen
-  in een blad op iOS), de agendaknop ernaast kiest de datum, en Vertrek/Aankomst staat als
-  segment eronder. In een oudere build zonder die module blijven de wielen en de dagkiesers
-  staan (`src/pickers.tsx`). Geen snelkeuzes als "over een uur" of "morgen": die vond de
-  gebruiker nutteloos.
-  Het moment is Nu, Vertrek om of Aankomst om, als pillen naast elkaar (10 december 2026; tot
-  dan een segment eronder), ook bij Bussen: daar dan de laatste bussen waarmee je op tijd bent.
-  Tussen Leuven en thuis staan het busje en, naar huis, het speldje als ronde knoppen op
-  dezelfde lijn als de kalender, onder de pillen; dezelfde schakelaars als op de kaart van
-  Voor jou (`offUntil`, `fromHere`). Geen pillen met tekst op een eigen lijn: de gebruiker vond
-  dat lelijk.
+  (niet terwijl je typt; pas vanaf twee: één pil is geen keuze). Het moment is
+  zoals bij De Lijn (10 december 2026): één knop ("Vertrek  Nu", "Aankomst  morgen 13:00")
+  die een blad opent (`WhenSheet`) met Vertrek of Aankomst, wielen voor de dag en het uur (bij
+  een bus ook de minuten), Nu en Bevestig. Bij Bussen geeft Aankomst de laatste bussen waarmee
+  je op tijd bent. **Alles staat op één lijn met die knop**: tussen Leuven en thuis het busje
+  en, naar huis, het speldje (dezelfde schakelaars als op de kaart van Voor jou, `offUntil` en
+  `fromHere`), bij Bussen het speldje (Van wordt je locatie, of weer je kot). Ronde knoppen
+  (`RoundToggle`), geen pillen met tekst en geen tweede lijn: de gebruiker vond dat lelijk.
+  Geen snelkeuzes als "over een uur" of "morgen": die vond de gebruiker nutteloos.
   Van, Naar en het moment staan samen in één kaart (op beide tabbladen), en de instellingen van
   de kaart (`naar-huis`) achter een ronde knop rechts naast de pillen in de kop (`tabs.right` van
   `YellowHead`), zodat je ze terug aanzet als je ze verborg.
@@ -510,8 +505,8 @@ dat laat laden is daar verplicht; in een oudere build toont Treinen de wielen te
   met een gele schuine neus, de Duikbril geel rondom met één grote ruit, M6 en M7 als
   dubbeldekker met een verlaagd midden, de HLE18 met een blauwe band en de HLE13 met
   roosters. Eerste klas is een gele lijn. Een onbekende reeks wordt een gewoon rijtuig. In een lijst treinen staan vertrek en aankomst samen links ("11:34 → 13:24");
-  de draaiwielen (`Wheel.tsx`, een `ScrollView` die vastklikt) zijn de terugval van de
-  tijdkiezer in een oudere build.
+  de draaiwielen (`Wheel.tsx`, een `ScrollView` die vastklikt) zijn die van het blad met het
+  moment.
 - `src/bus.ts`, `src/components/BusTripCard.tsx`, `BusPlaceSheet.tsx` - de bus naar en van
   het station (december 2026, voorstel B en C uit https://claude.ai/artifact/RiqScNhdzRXnvRvCNFG3eg).
   De bus is geen schakelaar meer: geef je een adres thuis of in Leuven (één plek in Leuven,

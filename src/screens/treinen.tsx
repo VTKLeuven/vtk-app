@@ -1,7 +1,7 @@
 import { useLocalSearchParams } from 'expo-router';
 import { ArrowUpDown, BusFront, CalendarDays, Check, ChevronDown, ChevronUp, House, LocateFixed, Pin, RotateCw, Settings } from 'lucide-react-native';
 import { useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import {
   busLegs,
@@ -27,14 +27,14 @@ import { CARD_SHADOW } from '../components/HomeSection';
 import { TrainHeader, TrainRow, useMinuteTick, useStationResults } from '../components/TrainCard';
 import { JourneySheet } from '../components/JourneySheet';
 import { Wheel } from '../components/Wheel';
+import { RoundToggle } from '../components/RoundToggle';
 import { YellowHead, YellowHeadButton } from '../components/YellowHead';
 import { Sheet } from '../components/planning/PlanningSheets';
 import { formatTime } from '../format';
 import { alertHereDenied, askHere, useHere } from '../here';
 import { t } from '../i18n';
 import { useTabRouter } from '../navigation';
-import { DatePicker, dateToMoment, hasNativePicker, momentToDate, TimePicker } from '../pickers';
-import { addDays, shortDay, weekdayOf } from '../planning/grid';
+import { addDays, daysBetween, shortDay, weekdayOf } from '../planning/grid';
 import { nowInLeuven } from '../planning/now';
 import { useApp } from '../state/app';
 import { COLORS, FONTS, HEAD, RADIUS, SPACING, TYPE } from '../theme/tokens';
@@ -74,7 +74,8 @@ const FIRST = 10;
 /** Met de bus erbij zoveel extra: wie zijn bus al mist, valt weg. */
 const SPARE = 4;
 /** Zoveel dagen vooruit kan je kiezen, vandaag inbegrepen. */
-const DAYS = 8;
+const DAYS = 14;
+const DAY_INDEXES = Array.from({ length: DAYS }, (_, index) => index);
 const HOURS = Array.from({ length: 24 }, (_, hour) => hour);
 const MINUTES = Array.from({ length: 60 }, (_, minute) => minute);
 
@@ -97,7 +98,7 @@ function directionToday(prefs: TrainPrefs): 'out' | 'back' {
   const day = weekdayOf(now.date);
   return day === 5 || day === 6 || (day === 0 && now.minutes < 12 * 60) ? 'back' : 'out';
 }
-/** Nu, of een eigen moment ("Vertrek om" of "Aankomst om"): de kiezer, een andere dag. */
+/** Nu, of een eigen moment (Vertrek of Aankomst, met dag en uur): het blad `WhenSheet`. */
 type Preset = 'now' | 'custom';
 
 /**
@@ -157,9 +158,8 @@ export default function TreinenScreen() {
   /** Opnieuw proberen na een fout. */
   const [attempt, setAttempt] = useState(0);
   const [opened, setOpened] = useState<Train | null>(null);
-  const [timeOpen, setTimeOpen] = useState(false);
-  const [hourOpen, setHourOpen] = useState(false);
-  const [dateOpen, setDateOpen] = useState(false);
+  /** Het blad met Vertrek of Aankomst, Nu, en de dag en het uur. */
+  const [whenOpen, setWhenOpen] = useState(false);
 
   const { from, to } = journey;
   // Tussen Leuven en thuis is het je rit naar huis of terug: dan komt de bus erbij, deur
@@ -173,8 +173,6 @@ export default function TreinenScreen() {
     return null;
   }, [from, to, home?.id, prefs.home?.id]);
   const wanted = FIRST + (trip ? SPARE : 0);
-  /** Wat de wielen tonen: het gekozen uur, of nu. */
-  const shownMinutes = moment?.minutes ?? nowInLeuven().minutes;
   const key = `${from.id}>${to?.id ?? ''}@${moment ? `${moment.date} ${moment.minutes}` : 'nu'}/${by}`;
 
   // Mislukt het ophalen (iRail ligt soms even plat), dan elke minuut vanzelf opnieuw.
@@ -268,32 +266,6 @@ export default function TreinenScreen() {
     setQuery('');
   };
 
-  const choosePreset = (next: Preset) => {
-    setPreset(next);
-    if (next === 'now') {
-      setMoment(null);
-      setBy('departure');
-    } else {
-      setMoment(moment ?? nowInLeuven());
-    }
-  };
-
-  /** De kiezer van het toestel is er enkel in een recente build; ouder blijft bij de wielen. */
-  const hasNative = useMemo(() => hasNativePicker(), []);
-  /** Tik op Vertrek om of Aankomst om: het uur via de kiezer van het toestel, in een oudere build de wielen hieronder. */
-  const openTime = (kind: TrainWhen['by']) => {
-    choosePreset('custom');
-    setBy(kind);
-    // Een trein kies je op het uur: de minuten zeggen niets, er komen er toch tien.
-    // Een bus wel op de minuut, met de kiezer van het toestel.
-    if (tab === 'treinen') setHourOpen(true);
-    else if (hasNative) setTimeOpen(true);
-  };
-  const openDate = () => {
-    choosePreset('custom');
-    if (hasNative) setDateOpen(true);
-  };
-
   // Je plekken eerst (Thuis, je tweede thuis, je bewaarde plekken, Leuven), dan waar je onlangs naartoe ging.
   const field = editing ?? 'to';
   const other = field === 'from' ? to : from;
@@ -306,11 +278,19 @@ export default function TreinenScreen() {
   }, [prefs, recent, other?.id]);
   const current = field === 'from' ? from : to;
   const pinned = usePinnedTrip(currentTime());
-  const chosenTime = moment ? `${Math.floor(moment.minutes / 60)}:${String(moment.minutes % 60).padStart(2, '0')}` : null;
-  const departing = preset === 'custom' && by === 'departure';
-  const arriving = preset === 'custom' && by === 'arrival';
-  const departLabel = departing && chosenTime ? t(`Vertrek om ${chosenTime}`, `Leave at ${chosenTime}`) : t('Vertrek om', 'Leave at');
-  const arriveLabel = arriving && chosenTime ? t(`Aankomst om ${chosenTime}`, `Arrive by ${chosenTime}`) : t('Aankomst om', 'Arrive by');
+  // Zoals bij De Lijn: een knop met Vertrek of Aankomst, de dag en het uur, die een blad opent.
+  const today = nowInLeuven().date;
+  // Vandaag zegt de knop niet: enkel het uur, of de dag ervoor wanneer het een andere is.
+  const whenValue =
+    preset === 'now' || !moment
+      ? t('Nu', 'Now')
+      : [
+          moment.date === today ? null : moment.date === addDays(today, 1) ? t('morgen', 'tomorrow') : shortDay(moment.date),
+          `${Math.floor(moment.minutes / 60)}:${String(moment.minutes % 60).padStart(2, '0')}`,
+        ]
+          .filter(Boolean)
+          .join(' ');
+  const whenKind = by === 'arrival' && preset === 'custom' ? t('Aankomst', 'Arrive') : t('Vertrek', 'Depart');
 
   // Het busje en het speldje, zoals op de kaart van Voor jou: de bus even uit (tot het venster
   // sluit), en naar huis vertrekken van waar je nu bent in plaats van je kot.
@@ -323,61 +303,57 @@ export default function TreinenScreen() {
   };
 
   // Wanneer: onderaan dezelfde kaart als Van en Naar, op beide tabbladen.
-  const dateButton = hasNative ? (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={t('Datum kiezen', 'Pick a date')}
-      onPress={openDate}
-      hitSlop={6}
-      style={({ pressed }) => [styles.dateButton, pressed && styles.pressed]}
-    >
-      <CalendarDays color={COLORS.strong} size={18} />
-    </Pressable>
-  ) : null;
-  // De kalender, het busje en het speldje samen op een lijn onder het moment.
-  const tools = dateButton || busToggle || hereToggle;
-  const when = (
-    <View style={styles.whenBlock}>
-      <View style={styles.whenRow}>
-        <Chip active={preset === 'now'} label={t('Nu', 'Now')} onPress={() => choosePreset('now')} />
-        <Chip active={departing} label={departLabel} onPress={() => openTime('departure')} />
-        <Chip active={arriving} label={arriveLabel} onPress={() => openTime('arrival')} />
-      </View>
-      {tools ? (
-        <View style={styles.whenRow}>
-          {dateButton}
-          {busToggle && trip ? (
-            <RoundToggle
-              active={!busIsOff}
-              label={t('Met de bus', 'By bus')}
-              hint={
-                busIsOff
-                  ? t('Zet de bus weer aan', 'Turns the bus back on')
-                  : t('Zonder bus naar en van het station, tot deze rit voorbij is', 'No bus to and from the station, until this trip is over')
-              }
-              slash
-              onPress={() => setBusOff(busIsOff ? null : windowEndsAt(prefs, trip.direction))}
-            >
-              <BusFront color={busIsOff ? COLORS.muted : COLORS.onSelected} size={18} />
-            </RoundToggle>
-          ) : null}
-          {hereToggle ? (
-            <RoundToggle
-              active={busPrefs.fromHere}
-              label={t('Vanaf waar je nu bent', 'From where you are now')}
-              hint={
-                busPrefs.fromHere
-                  ? t('Vertrek weer vanaf je kot', 'Leave from your room again')
-                  : t('Reken de bus naar het station vanaf je locatie', 'Plan the bus to the station from your location')
-              }
-              onPress={toggleHere}
-            >
-              <LocateFixed color={busPrefs.fromHere ? COLORS.onSelected : COLORS.muted} size={18} />
-            </RoundToggle>
-          ) : null}
-        </View>
-      ) : null}
+  /** Het moment, met rechts de schakelaars die bij dit tabblad horen (zie `BusList`). */
+  const whenRow = (extra: React.ReactNode) => (
+    <View style={styles.whenRow}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${whenKind}: ${whenValue}`}
+        accessibilityHint={t('Kies vertrek of aankomst, de dag en het uur', 'Choose departure or arrival, the day and the time')}
+        onPress={() => setWhenOpen(true)}
+        style={({ pressed }) => [styles.whenButton, pressed && styles.pressed]}
+      >
+        <CalendarDays color={COLORS.strong} size={18} />
+        <Text style={styles.whenText} numberOfLines={1}>
+          <Text style={styles.whenKind}>{`${whenKind}  `}</Text>
+          {whenValue}
+        </Text>
+      </Pressable>
+      {extra}
     </View>
+  );
+  const when = whenRow(
+    <>
+      {busToggle && trip ? (
+        <RoundToggle
+          active={!busIsOff}
+          label={t('Met de bus', 'By bus')}
+          hint={
+            busIsOff
+              ? t('Zet de bus weer aan', 'Turns the bus back on')
+              : t('Zonder bus naar en van het station, tot deze rit voorbij is', 'No bus to and from the station, until this trip is over')
+          }
+          slash
+          onPress={() => setBusOff(busIsOff ? null : windowEndsAt(prefs, trip.direction))}
+        >
+          <BusFront color={busIsOff ? COLORS.muted : COLORS.onSelected} size={18} />
+        </RoundToggle>
+      ) : null}
+      {hereToggle ? (
+        <RoundToggle
+          active={busPrefs.fromHere}
+          label={t('Vanaf waar je nu bent', 'From where you are now')}
+          hint={
+            busPrefs.fromHere
+              ? t('Vertrek weer vanaf je kot', 'Leave from your room again')
+              : t('Reken de bus naar het station vanaf je locatie', 'Plan the bus to the station from your location')
+          }
+          onPress={toggleHere}
+        >
+          <LocateFixed color={busPrefs.fromHere ? COLORS.onSelected : COLORS.muted} size={18} />
+        </RoundToggle>
+      ) : null}
+    </>,
   );
 
   return (
@@ -490,7 +466,7 @@ export default function TreinenScreen() {
             </View>
           ) : null}
           <View style={styles.hairlineFull} />
-          {when}
+          <View style={styles.whenBlock}>{when}</View>
         </View>
       ) : null}
 
@@ -523,45 +499,8 @@ export default function TreinenScreen() {
       ) : null}
 
 
-      {!hasNative && preset === 'custom' ? (
-        <View style={styles.card}>
-          <View style={styles.block}>
-            <DayChips
-              value={moment?.date ?? nowInLeuven().date}
-              onChange={(date) => setMoment({ date, minutes: moment?.minutes ?? nowInLeuven().minutes })}
-            />
-            <View style={styles.timeRow}>
-              <View style={styles.timeText}>
-                <Text style={styles.timeLabel}>{by === 'departure' ? t('Vertrek om', 'Leave at') : t('Aankomst voor', 'Arrive by')}</Text>
-              </View>
-              <Wheel
-                label={t('Uur', 'Hour')}
-                values={HOURS}
-                value={Math.floor(shownMinutes / 60)}
-                format={(hour) => String(hour)}
-                onChange={(hour) => setMoment({ date: moment?.date ?? nowInLeuven().date, minutes: hour * 60 + (shownMinutes % 60) })}
-                width={56}
-              />
-              {tab === 'bussen' ? <Text style={styles.colon}>:</Text> : null}
-              {tab === 'bussen' ? (
-                <Wheel
-                  label={t('Minuten', 'Minutes')}
-                  values={MINUTES}
-                  value={shownMinutes % 60}
-                  format={(minute) => String(minute).padStart(2, '0')}
-                  onChange={(minute) =>
-                    setMoment({ date: moment?.date ?? nowInLeuven().date, minutes: Math.floor(shownMinutes / 60) * 60 + minute })
-                  }
-                  width={56}
-                />
-              ) : null}
-            </View>
-          </View>
-        </View>
-      ) : null}
-
       {tab === 'bussen' ? (
-        <BusList defaultTowards={trip?.direction === 'back' ? 'kot' : 'station'} startMs={startMs} by={by} tick={tick} locale={locale} when={when} />
+        <BusList defaultTowards={trip?.direction === 'back' ? 'kot' : 'station'} startMs={startMs} by={by} tick={tick} locale={locale} when={whenRow} />
       ) : !to ? (
         <Text style={styles.note}>{t('Typ of kies waar je naartoe wil.', 'Type or pick where you want to go.')}</Text>
       ) : from.id === to.id ? (
@@ -678,83 +617,127 @@ export default function TreinenScreen() {
         />
       ) : null}
 
-      <HourSheet
-        open={hourOpen}
-        hour={Math.floor(shownMinutes / 60)}
-        title={by === 'arrival' ? t('Aankomst voor', 'Arrive by') : t('Vertrek om', 'Leave at')}
-        onClose={() => setHourOpen(false)}
-        onPick={(hour) => {
-          setMoment({ date: moment?.date ?? nowInLeuven().date, minutes: hour * 60 });
-          setHourOpen(false);
+      <WhenSheet
+        open={whenOpen}
+        by={preset === 'custom' ? by : 'departure'}
+        moment={preset === 'custom' ? moment : null}
+        minutes={tab === 'bussen'}
+        onClose={() => setWhenOpen(false)}
+        onPick={(next) => {
+          setWhenOpen(false);
+          if (!next) {
+            setPreset('now');
+            setMoment(null);
+            setBy('departure');
+            return;
+          }
+          setPreset('custom');
+          setBy(next.by);
+          setMoment(next.moment);
         }}
       />
-
-      {hasNative ? (
-        <>
-          <TimePicker
-            open={timeOpen}
-            value={momentToDate(moment ?? nowInLeuven())}
-            title={by === 'arrival' ? t('Aankomst voor', 'Arrive by') : t('Vertrek om', 'Leave at')}
-            onClose={() => setTimeOpen(false)}
-            onPick={(date) => {
-              setMoment(dateToMoment(date));
-              setTimeOpen(false);
-            }}
-          />
-          <DatePicker
-            open={dateOpen}
-            value={momentToDate(moment ?? nowInLeuven())}
-            title={t('Datum kiezen', 'Pick a date')}
-            onClose={() => setDateOpen(false)}
-            onPick={(date) => {
-              setMoment(dateToMoment(date));
-              setDateOpen(false);
-            }}
-          />
-        </>
-      ) : null}
     </HeadScroll>
   );
 }
 
-/** Het uur voor de treinen: één draaiwiel in een blad, en Gereed. */
-function HourSheet({
+/**
+ * Wanneer, zoals bij De Lijn (december 2026): Vertrek of Aankomst bovenaan, Nu, en wielen
+ * voor de dag en het uur; bij een bus ook de minuten (een trein kies je op het uur, er
+ * komen er toch tien). `onPick(null)` is Nu.
+ */
+function WhenSheet({
   open,
-  hour,
-  title,
+  by,
+  moment,
+  minutes,
   onClose,
   onPick,
 }: {
   open: boolean;
-  hour: number;
-  title: string;
+  by: TrainWhen['by'];
+  moment: { date: string; minutes: number } | null;
+  minutes: boolean;
   onClose: () => void;
-  onPick: (hour: number) => void;
+  onPick: (next: { by: TrainWhen['by']; moment: { date: string; minutes: number } } | null) => void;
 }) {
-  const [draft, setDraft] = useState(hour);
+  const start = () => {
+    const now = nowInLeuven();
+    const at = moment ?? now;
+    return { by, day: Math.max(0, Math.min(DAYS - 1, daysBetween(now.date, at.date))), hour: Math.floor(at.minutes / 60), minute: at.minutes % 60 };
+  };
+  const [draft, setDraft] = useState(start);
   const [wasOpen, setWasOpen] = useState(open);
   if (open !== wasOpen) {
     setWasOpen(open);
-    if (open) setDraft(hour);
+    if (open) setDraft(start());
   }
+  const today = nowInLeuven().date;
+  const dayLabel = (index: number) =>
+    index === 0 ? t('Vandaag', 'Today') : index === 1 ? t('Morgen', 'Tomorrow') : shortDay(addDays(today, index));
   return (
-    <Sheet visible={open} title={title} onClose={onClose}>
-      <View style={styles.hourBody}>
-        <Wheel
-          label={t('Uur', 'Hour')}
-          values={HOURS}
-          value={draft}
-          format={(value) => `${String(value).padStart(2, '0')}:00`}
-          onChange={setDraft}
-          width={120}
-        />
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => onPick(draft)}
-          style={({ pressed }) => [styles.hourDone, pressed && styles.pressed]}
-        >
-          <Text style={styles.hourDoneText}>{t('Gereed', 'Done')}</Text>
-        </Pressable>
+    <Sheet visible={open} title={t('Wanneer', 'When')} onClose={onClose}>
+      <View style={styles.sheetBody}>
+        <View style={styles.segment}>
+          {(['departure', 'arrival'] as const).map((value) => {
+            const active = draft.by === value;
+            return (
+              <Pressable
+                key={value}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: active }}
+                onPress={() => setDraft({ ...draft, by: value })}
+                style={[styles.segmentItem, active && styles.segmentActive]}
+              >
+                <Text style={[styles.segmentText, active && styles.segmentTextActive]}>
+                  {value === 'departure' ? t('Vertrek', 'Depart') : t('Aankomst', 'Arrive')}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+        <View style={styles.wheels}>
+          <Wheel label={t('Dag', 'Day')} values={DAY_INDEXES} value={draft.day} format={dayLabel} onChange={(day) => setDraft({ ...draft, day })} width={150} />
+          <Wheel
+            label={t('Uur', 'Hour')}
+            values={HOURS}
+            value={draft.hour}
+            format={(hour) => (minutes ? String(hour).padStart(2, '0') : `${String(hour).padStart(2, '0')}:00`)}
+            onChange={(hour) => setDraft({ ...draft, hour })}
+            width={minutes ? 56 : 90}
+          />
+          {minutes ? <Text style={styles.colon}>:</Text> : null}
+          {minutes ? (
+            <Wheel
+              label={t('Minuten', 'Minutes')}
+              values={MINUTES}
+              value={draft.minute}
+              format={(minute) => String(minute).padStart(2, '0')}
+              onChange={(minute) => setDraft({ ...draft, minute })}
+              width={56}
+            />
+          ) : null}
+        </View>
+        <View style={styles.sheetButtons}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => onPick(null)}
+            style={({ pressed }) => [styles.sheetButton, styles.sheetButtonQuiet, pressed && styles.pressed]}
+          >
+            <Text style={styles.sheetButtonQuietText}>{t('Nu', 'Now')}</Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() =>
+              onPick({
+                by: draft.by,
+                moment: { date: addDays(today, draft.day), minutes: draft.hour * 60 + (minutes ? draft.minute : 0) },
+              })
+            }
+            style={({ pressed }) => [styles.sheetButton, styles.sheetButtonMain, pressed && styles.pressed]}
+          >
+            <Text style={styles.sheetButtonMainText}>{t('Bevestig', 'Confirm')}</Text>
+          </Pressable>
+        </View>
       </View>
     </Sheet>
   );
@@ -821,66 +804,6 @@ function StationLine({
 }
 
 /** Vandaag of een van de komende dagen. */
-function DayChips({ value, onChange }: { value: string; onChange: (date: string) => void }) {
-  const today = nowInLeuven().date;
-  const days = Array.from({ length: DAYS }, (_, index) => addDays(today, index));
-  const label = (date: string, index: number) =>
-    index === 0 ? t('Vandaag', 'Today') : index === 1 ? t('Morgen', 'Tomorrow') : shortDay(date);
-  return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-      {days.map((date, index) => (
-        <Chip key={date} active={value === date} label={label(date, index)} onPress={() => onChange(date)} />
-      ))}
-    </ScrollView>
-  );
-}
-
-function Chip({ active, label, onPress }: { active: boolean; label: string; onPress: () => void }) {
-  return (
-    <Pressable
-      accessibilityRole="radio"
-      accessibilityState={{ selected: active }}
-      onPress={onPress}
-      style={({ pressed }) => [styles.chip, active && styles.chipActive, pressed && styles.pressed]}
-    >
-      <Text style={[styles.chipLabel, active && styles.chipLabelActive]}>{label}</Text>
-    </Pressable>
-  );
-}
-
-/** Een ronde schakelaar naast de kalender, zoals op de kaart van Voor jou: het busje en het speldje. */
-function RoundToggle({
-  active,
-  label,
-  hint,
-  slash = false,
-  onPress,
-  children,
-}: {
-  active: boolean;
-  label: string;
-  hint: string;
-  /** Een streep erdoor wanneer het uit staat (het busje). */
-  slash?: boolean;
-  onPress: () => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <Pressable
-      accessibilityRole="switch"
-      accessibilityState={{ checked: active }}
-      accessibilityLabel={label}
-      accessibilityHint={hint}
-      onPress={onPress}
-      hitSlop={6}
-      style={({ pressed }) => [styles.dateButton, active && styles.toggleOn, pressed && styles.pressed]}
-    >
-      {children}
-      {slash && !active ? <View style={styles.toggleSlash} /> : null}
-    </Pressable>
-  );
-}
-
 /** Wat er misliep, met een knop om het opnieuw te proberen. */
 function RetryRow({ text, onRetry }: { text: string; onRetry: () => void }) {
   return (
@@ -910,15 +833,19 @@ const styles = StyleSheet.create({
   card: { backgroundColor: COLORS.surface, borderRadius: 20, overflow: 'hidden', ...CARD_SHADOW },
   whenBlock: { padding: SPACING.lg, gap: SPACING.md },
   hairlineFull: { height: StyleSheet.hairlineWidth, backgroundColor: COLORS.line },
-  whenRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, flexWrap: 'wrap' },
-  dateButton: {
-    width: 40,
-    height: 40,
-    borderRadius: RADIUS.pill,
+  whenRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
+  whenButton: {
+    flex: 1,
+    minHeight: 44,
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    gap: SPACING.sm,
+    paddingHorizontal: 14,
+    borderRadius: RADIUS.pill,
     backgroundColor: COLORS.wash,
   },
+  whenText: { flex: 1, fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.ink },
+  whenKind: { fontFamily: FONTS.regular, color: COLORS.body },
   hairline: { height: StyleSheet.hairlineWidth, backgroundColor: COLORS.line, marginLeft: SPACING.lg },
 
   stations: { flexDirection: 'row', alignItems: 'center' },
@@ -962,24 +889,20 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.wash,
   },
 
-  block: { padding: SPACING.lg, gap: SPACING.md },
-  chips: { gap: 6 },
-  chip: {
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-    borderRadius: RADIUS.pill,
-    borderWidth: 1,
-    borderColor: COLORS.controlBorder,
-  },
-  chipActive: { backgroundColor: COLORS.selected, borderColor: COLORS.selected },
-  toggleOn: { backgroundColor: COLORS.selected },
-  toggleSlash: { position: 'absolute', width: 26, height: 2, borderRadius: 1, backgroundColor: COLORS.muted, transform: [{ rotate: '-45deg' }] },
-  chipLabel: { fontFamily: FONTS.medium, fontSize: 14, color: COLORS.body },
-  chipLabelActive: { fontFamily: FONTS.semibold, color: COLORS.onSelected },
-  timeRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs },
-  timeText: { flex: 1, gap: 2 },
-  timeLabel: { ...TYPE.body, fontFamily: FONTS.semibold, color: COLORS.ink },
   colon: { fontFamily: FONTS.bold, fontSize: 22, color: COLORS.ink },
+  sheetBody: { gap: SPACING.lg, paddingTop: SPACING.sm },
+  segment: { flexDirection: 'row', padding: 3, borderRadius: RADIUS.pill, backgroundColor: COLORS.wash },
+  segmentItem: { flex: 1, height: 38, borderRadius: RADIUS.pill, alignItems: 'center', justifyContent: 'center' },
+  segmentActive: { backgroundColor: COLORS.selected },
+  segmentText: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.body },
+  segmentTextActive: { color: COLORS.onSelected },
+  wheels: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: SPACING.xs },
+  sheetButtons: { flexDirection: 'row', gap: SPACING.sm },
+  sheetButton: { flex: 1, alignItems: 'center', paddingVertical: 14, borderRadius: RADIUS.pill },
+  sheetButtonQuiet: { backgroundColor: COLORS.wash },
+  sheetButtonQuietText: { fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.strong },
+  sheetButtonMain: { backgroundColor: COLORS.selected },
+  sheetButtonMainText: { fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.onSelected },
 
   status: { ...TYPE.small, color: COLORS.muted, paddingHorizontal: 14, paddingVertical: SPACING.lg },
   retryRow: {
@@ -1011,15 +934,6 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: COLORS.line,
   },
-  hourBody: { alignItems: 'center', gap: SPACING.lg, paddingTop: SPACING.sm },
-  hourDone: {
-    alignSelf: 'stretch',
-    alignItems: 'center',
-    paddingVertical: 14,
-    borderRadius: RADIUS.pill,
-    backgroundColor: COLORS.selected,
-  },
-  hourDoneText: { fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.onSelected },
   earlier: {
     flexDirection: 'row',
     justifyContent: 'center',

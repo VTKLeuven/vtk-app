@@ -1,4 +1,4 @@
-import { ArrowUpDown, ChevronRight, Footprints, MapPinned, TrainFront } from 'lucide-react-native';
+import { ArrowUpDown, ChevronRight, Footprints, LocateFixed, MapPinned, TrainFront } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -25,6 +25,7 @@ import { BusPlaceSheet } from './BusPlaceSheet';
 import { CARD_SHADOW } from './HomeSection';
 import { BusRideSheet, LineBadge } from './BusRide';
 import { hasInAppMap, openInMaps } from './StopMap';
+import { RoundToggle } from './RoundToggle';
 import { Button } from './ui';
 
 /** Naar het station, of naar je kot: waar Bussen eerst staat. */
@@ -52,8 +53,11 @@ export function BusList({
   locale,
   when,
 }: {
-  /** Wanneer, onderaan dezelfde kaart als Van en Naar. */
-  when?: React.ReactNode;
+  /**
+   * Wanneer, onderaan dezelfde kaart als Van en Naar; `extra` komt rechts op dezelfde lijn
+   * (hier het speldje: vertrekken van waar je nu bent of van je kot).
+   */
+  when?: (extra: React.ReactNode) => React.ReactNode;
   /** Naar huis is naar het station, terug naar Leuven naar je kot. */
   defaultTowards: Towards;
   /** Vanaf wanneer (ms), of `null` voor nu. Met `by: 'arrival'` het uur waarop je er wil zijn. */
@@ -127,6 +131,24 @@ export function BusList({
     else if (entry.fromAt) openInMaps(entry.fromAt, entry.from);
   };
   const needsKot = !kot && (ride.from.kind === 'kot' || ride.to.kind === 'kot');
+
+  // Het speldje naast het moment, zoals bij de treinen: de bus vertrekt van waar je nu bent,
+  // of (uit) weer van je kot. Enkel als Van je kot of je locatie is.
+  const fromHere = ride.from.kind === 'hier';
+  const hereToggle =
+    ride.from.kind === 'kot' || fromHere ? (
+      <RoundToggle
+        active={fromHere}
+        label={t('Vanaf waar je nu bent', 'From where you are now')}
+        hint={fromHere ? t('Vertrek weer vanaf je kot', 'Leave from your room again') : t('Vertrek vanaf je locatie', 'Leave from your location')}
+        onPress={() => {
+          if (fromHere) return setSide('from', { kind: 'kot' });
+          void askHere().then((ok) => (ok ? setSide('from', { kind: 'hier' }) : alertHereDenied()));
+        }}
+      >
+        <LocateFixed color={fromHere ? COLORS.onSelected : COLORS.muted} size={18} />
+      </RoundToggle>
+    ) : null;
   const field = picking === 'from' || picking === 'to' ? picking : null;
   const pickedSide = field ? ride[field] : null;
 
@@ -150,7 +172,7 @@ export function BusList({
           </Pressable>
         </View>
         {when ? <View style={styles.hairlineFull} /> : null}
-        {when}
+        {when ? <View style={styles.whenBlock}>{when(hereToggle)}</View> : null}
       </View>
 
       {/* Zoals "In mijn buurt" bij De Lijn: de haltes op een kaart, met wat er vertrekt. */}
@@ -397,6 +419,7 @@ const styles = StyleSheet.create({
     paddingRight: SPACING.sm,
   },
   hairlineFull: { height: StyleSheet.hairlineWidth, backgroundColor: COLORS.line },
+  whenBlock: { padding: SPACING.lg },
   sideLine: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, minHeight: 56 },
   sideLabel: { ...TYPE.small, color: COLORS.muted, width: 44 },
   sideValue: { flex: 1, fontFamily: FONTS.semibold, fontSize: 17, color: COLORS.ink },
