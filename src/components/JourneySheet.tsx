@@ -24,7 +24,8 @@ import { formatTime } from '../format';
 import { t } from '../i18n';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../theme/tokens';
 import type { Train, Trip } from '../trains';
-import { addTripToCalendar } from '../tripCalendar';
+import { chooseTripCalendar } from '../tripCalendar';
+import { useApp } from '../state/app';
 import { Sheet } from './planning/PlanningSheets';
 import { hasInAppMap, openInMaps, StopMapSheet } from './StopMap';
 import { LegView, timeline, Transfer } from './TrainDetail';
@@ -78,6 +79,7 @@ export function JourneySheet({
   onClose: () => void;
 }) {
   const prefs = useBusPrefs();
+  const signedIn = Boolean(useApp().viewer);
   const [picking, setPicking] = useState<Side | null>(null);
   const now = givenNow ?? currentTime();
   const legs = train.legs;
@@ -149,8 +151,11 @@ export function JourneySheet({
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t('In agenda', 'Add to calendar')}
-            accessibilityHint={t('Zet deze rit, met de bus, in de agenda van je telefoon', 'Adds this journey, with the bus, to your phone calendar')}
-            onPress={() => void addTripToCalendar(train, plan, trip, locale)}
+            accessibilityHint={t(
+              'Zet deze rit, met de bus, in je VTK-planning of in de agenda van je telefoon',
+              'Adds this journey, with the bus, to your VTK planning or your phone calendar',
+            )}
+            onPress={() => chooseTripCalendar(train, plan, trip, locale, signedIn)}
             style={({ pressed }) => [styles.pin, showAlarm || onPin ? styles.calendarRound : styles.pinQuiet, pressed && styles.pressed]}
           >
             <CalendarPlus color={COLORS.strong} size={17} />

@@ -471,7 +471,9 @@ dat laat laden is daar verplicht; in een oudere build toont Treinen de wielen te
   (`/bus/ritten` aanvaardt daarvoor twee adressen). Het moment (Nu, of Vertrek om met de kiezer
   van het toestel, uur en minuten, en de datumknop) geldt voor beide tabbladen. **In agenda** in
   het reisblad (`JourneySheet`, `src/tripCalendar.ts`) zet de hele reis, bus en trein, als één
-  afspraak in de agenda van de telefoon, met een herinnering een kwartier voor je weg moet. De drie puntjes openen een blad (`WeekendSheet`) met je plek voor dit
+  afspraak in de agenda van de telefoon, met een herinnering een kwartier voor je weg moet. Wie
+  ingelogd is, kiest eerst: de VTK-planning (een eigen item in Kalender › Planning, `addPersonal`;
+  over middernacht eindigt het om 24:00) of de agenda van de gsm. De drie puntjes openen een blad (`WeekendSheet`) met je plek voor dit
   weekend (thuis, een andere plek of een ander station) en een rij naar de instellingen (`naar-huis`: je plekken, per richting één rij dagen, en
   de uren en de overstap samen onder Uren en overstap). Een plek toevoegen kan altijd
   (`places` in `src/trains.ts`, "Oma", "Kot van Lies"): ze staat dan als pil in Treinen en

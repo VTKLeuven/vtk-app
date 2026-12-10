@@ -1,11 +1,82 @@
 import { Alert } from 'react-native';
 
+import { planningOperation } from './api/endpoints';
+import { messageFor } from './api/useResource';
 import { shortPlace, trainArrives, trainDeparts, type TripPlan } from './bus';
 import { formatTime } from './format';
 import { t } from './i18n';
+import { writeCache } from './storage';
 import type { Train, Trip } from './trains';
 
 type DeviceCalendarModule = typeof import('./deviceCalendar');
+
+/**
+ * "In agenda" (10 december 2026): wie ingelogd is, kiest tussen de weekplanning van VTK
+ * (Kalender › Planning, als eigen item) en de agenda van de telefoon. Zonder login is er
+ * enkel de telefoon.
+ */
+export function chooseTripCalendar(train: Train, plan: TripPlan | null, trip: Trip | null, locale: 'nl' | 'en', signedIn: boolean) {
+  if (!signedIn) {
+    void addTripToCalendar(train, plan, trip, locale);
+    return;
+  }
+  Alert.alert(t('Waar zetten?', 'Add where?'), t('Kies waar deze rit komt te staan.', 'Choose where this journey goes.'), [
+    { text: t('VTK-planning', 'VTK planning'), onPress: () => void addTripToPlanning(train, plan, trip, locale) },
+    { text: t('Agenda van je gsm', 'Phone calendar'), onPress: () => void addTripToCalendar(train, plan, trip, locale) },
+    { text: t('Annuleer', 'Cancel'), style: 'cancel' },
+  ]);
+}
+
+const brusselsParts = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Europe/Brussels',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+});
+
+/** Een moment als dag en uur in Brussel, zoals de planning ze bewaart. */
+function inBrussels(ms: number): { date: string; time: string } {
+  const parts = brusselsParts.formatToParts(new Date(ms));
+  const part = (type: string) => parts.find((p) => p.type === type)?.value ?? '00';
+  return { date: `${part('year')}-${part('month')}-${part('day')}`, time: `${part('hour')}:${part('minute')}` };
+}
+
+/**
+ * De rit als eigen item in je weekplanning, met dezelfde notitie als in de agenda. Een item
+ * staat op één dag: loopt de rit over middernacht, dan eindigt het om 24:00.
+ */
+export async function addTripToPlanning(train: Train, plan: TripPlan | null, trip: Trip | null, locale: 'nl' | 'en'): Promise<void> {
+  const event = tripEvent(train, plan, trip, locale);
+  const start = inBrussels(Date.parse(event.start));
+  const end = inBrussels(Date.parse(event.end));
+  const endTime = end.date !== start.date ? '24:00' : end.time > start.time ? end.time : null;
+  if (!endTime) {
+    Alert.alert(t('Dat lukte niet', 'That did not work'), t('Deze rit heeft geen duur.', 'This journey has no duration.'));
+    return;
+  }
+  try {
+    const next = await planningOperation(locale, {
+      op: 'addPersonal',
+      item: {
+        title: event.title.slice(0, 200),
+        location: event.location ? event.location.slice(0, 200) : null,
+        note: event.notes.slice(0, 2000),
+        date: start.date,
+        allDay: false,
+        start: start.time,
+        end: endTime,
+      },
+    });
+    // Dezelfde sleutel als `usePlanning`, zodat Kalender de rit meteen toont.
+    writeCache(`planning:${locale}`, next);
+    Alert.alert(t('In je planning', 'In your planning'), t('De rit staat in Kalender › Planning.', 'The journey is in Calendar › Planning.'));
+  } catch (error) {
+    Alert.alert(t('Dat lukte niet', 'That did not work'), messageFor(error instanceof Error ? error : null));
+  }
+}
 
 /**
  * Een treinrit, met de bus ervoor en erna, in de agenda van je telefoon (december 2026).
