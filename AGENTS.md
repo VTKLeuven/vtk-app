@@ -532,7 +532,8 @@ dat laat laden is daar verplicht; in een oudere build toont Treinen de wielen te
   opgehaald of fiets je. Elke rit draagt de kleuren van zijn lijn (`color`, van De Lijn,
   zoals op de bus: lijn 2 geel met zwart) en waar zijn haltes liggen (`fromAt`, `toAt`).
   **Hoe lang je naar een halte stapt, is de wandeling langs de straat** (10 december 2026):
-  OSRM voor voetgangers op OpenStreetMap (routing.openstreetmap.de), met een minuut marge, op
+  OSRM voor voetgangers op OpenStreetMap (routing.openstreetmap.de), met drie minuten marge
+  (`WALK_SLACK`, eerst een; de gebruiker vroeg er twee bij), op
   de site (`streetWalks` in `lib/delijn`). In vogelvlucht was het rond Arenberg tot de helft te
   kort, en de gebruiker vergeleek elk getal met De Lijn en Apple Kaarten: hou het zo, of
   ruimer. **Een bus op de kaart** (`BusRide.tsx`, 10 december 2026, zoals de app van De Lijn):

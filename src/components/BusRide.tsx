@@ -60,7 +60,7 @@ const metersText = (meters: number) => (meters >= 1000 ? `${(meters / 1000).toFi
  * elke halte, en de wandeling erna; daaronder de rit als tijdlijn, met de haltes
  * ertussen om open te klappen. In een build zonder kaart enkel de tijdlijn en een knop
  * naar de kaart-app. De haltes en de weg komen van `/bus/rit`, de wandeling van
- * `/bus/wandeling` (langs de straat, met een minuut marge).
+ * `/bus/wandeling` (langs de straat, met drie minuten marge).
  */
 export function BusRideSheet({
   ride,
