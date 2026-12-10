@@ -489,6 +489,10 @@ dat laat laden is daar verplicht; in een oudere build toont Treinen de wielen te
   segment eronder. In een oudere build zonder die module blijven de wielen en de dagkiesers
   staan (`src/pickers.tsx`). Geen snelkeuzes als "over een uur" of "morgen": die vond de
   gebruiker nutteloos.
+  Het moment is Nu, Vertrek om of Aankomst om, als pillen naast elkaar (10 december 2026; tot
+  dan een segment eronder), ook bij Bussen: daar dan de laatste bussen waarmee je op tijd bent.
+  Tussen Leuven en thuis staan eronder het busje (Met de bus) en, naar huis, het speldje
+  (Vanaf hier), dezelfde schakelaars als op de kaart van Voor jou (`offUntil`, `fromHere`).
   Van, Naar en het moment staan samen in één kaart (op beide tabbladen), en de instellingen van
   de kaart (`naar-huis`) achter een ronde knop rechts naast de pillen in de kop (`tabs.right` van
   `YellowHead`), zodat je ze terug aanzet als je ze verborg.
@@ -543,11 +547,13 @@ dat laat laden is daar verplicht; in een oudere build toont Treinen de wielen te
   (`/bus/rit?ref=`, `/bus/wandeling`). **Haltes in de buurt** (`bushaltes.tsx`, onder Van en
   Naar in Bussen): de haltes rond je kot of je locatie op een kaart en als lijst met hun
   lijnen en wandeltijd; een tik toont de vertrekken, live, en een tik op een bus de rit
-  (`/bus/haltes`, `/bus/halte`). De Lijn geeft geen vorm van een rit: de weg van de bus volgt
-  per stuk tussen twee haltes de straat (OSRM voor de auto, anders voor voetgangers), maar
-  enkel waar dat niet veel langer is dan de rechte lijn (`busPath` op de site); anders een
-  rechte lijn. Eén autoroute langs alle haltes maakte in Leuven lussen, want de bus rijdt
-  over busstroken door het centrum en tegen de rijrichting van auto's in; niet terugzetten. Zonder kaart in de build blijft de tijdlijn.
+  (`/bus/haltes`, `/bus/halte`). De weg van de bus komt per stuk tussen twee haltes uit de GTFS
+  van De Lijn (`lib/delijn/shapes.json` op de site, gemaakt door `scripts/delijn-shapes.py`;
+  draai dat opnieuw als een lijn omgelegd wordt). Een stuk dat daar niet in staat, volgt de
+  straat (OSRM voor de auto, anders voor voetgangers), maar enkel waar dat niet veel langer is
+  dan de rechte lijn; anders een rechte lijn. Eén autoroute langs alle haltes maakte in Leuven
+  lussen, want de bus rijdt over busstroken door het centrum en tegen de rijrichting van auto's
+  in; niet terugzetten. Zonder kaart in de build blijft de tijdlijn.
   **De bussen komen van De Lijn via vtk.be**
   (`/api/app/v1/bus/*`, `lib/delijn` op de site), want De Lijn vraagt een sleutel die niet in
   de app hoort. Zonder sleutel op de server toont de kaart enkel de treinen.

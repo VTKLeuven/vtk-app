@@ -1,13 +1,16 @@
 import { useLocalSearchParams } from 'expo-router';
-import { ArrowUpDown, CalendarDays, Check, ChevronDown, ChevronUp, House, Pin, RotateCw, Settings } from 'lucide-react-native';
+import { ArrowUpDown, BusFront, CalendarDays, Check, ChevronDown, ChevronUp, House, LocateFixed, Pin, RotateCw, Settings } from 'lucide-react-native';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import {
   busLegs,
+  busOff,
   currentTime,
   pinTrip,
   planTrip,
+  setBusOff,
+  setFromHere,
   trainArrives,
   trainDeparts,
   unpinTrip,
@@ -27,7 +30,7 @@ import { Wheel } from '../components/Wheel';
 import { YellowHead, YellowHeadButton } from '../components/YellowHead';
 import { Sheet } from '../components/planning/PlanningSheets';
 import { formatTime } from '../format';
-import { useHere } from '../here';
+import { alertHereDenied, askHere, useHere } from '../here';
 import { t } from '../i18n';
 import { useTabRouter } from '../navigation';
 import { DatePicker, dateToMoment, hasNativePicker, momentToDate, TimePicker } from '../pickers';
@@ -56,6 +59,7 @@ import {
   rememberJourney,
   stationForWeek,
   useTrainPrefs,
+  windowEndsAt,
   type Station,
   type Train,
   type TrainPrefs,
@@ -93,7 +97,7 @@ function directionToday(prefs: TrainPrefs): 'out' | 'back' {
   const day = weekdayOf(now.date);
   return day === 5 || day === 6 || (day === 0 && now.minutes < 12 * 60) ? 'back' : 'out';
 }
-/** Nu, of een eigen moment ("Vertrek om"): de wielen, een andere dag en Aankomst. */
+/** Nu, of een eigen moment ("Vertrek om" of "Aankomst om"): de kiezer, een andere dag. */
 type Preset = 'now' | 'custom';
 
 /**
@@ -229,7 +233,8 @@ export default function TreinenScreen() {
   const firstDeparts = shown.trains?.[0]?.departs;
   const busDate = firstDeparts ? brusselsMoment(firstDeparts).date : (moment?.date ?? undefined);
   const homeCoords = useStationWithCoords(trip?.home ?? null);
-  const here = useHere(Boolean(trip) && busPrefs.fromHere && trip?.direction === 'out' && moment === null, tick);
+  // Van waar je nu bent (het speldje, zoals op de kaart van Voor jou): ook voor een later moment.
+  const here = useHere(Boolean(trip) && busPrefs.fromHere && trip?.direction === 'out', tick);
   const legs = trip ? busLegs(trip, busPrefs, homeCoords ?? trip.home, here) : { first: null, last: null };
   const firstBus = useBusRides(legs.first?.skip ? null : legs.first, tick, busDate);
   const lastBus = useBusRides(legs.last?.skip ? null : legs.last, tick, busDate);
@@ -275,9 +280,10 @@ export default function TreinenScreen() {
 
   /** De kiezer van het toestel is er enkel in een recente build; ouder blijft bij de wielen. */
   const hasNative = useMemo(() => hasNativePicker(), []);
-  /** Tik op de cijfers: het uur via de kiezer van het toestel, in een oudere build de wielen hieronder. */
-  const openTime = () => {
+  /** Tik op Vertrek om of Aankomst om: het uur via de kiezer van het toestel, in een oudere build de wielen hieronder. */
+  const openTime = (kind: TrainWhen['by']) => {
     choosePreset('custom');
+    setBy(kind);
     // Een trein kies je op het uur: de minuten zeggen niets, er komen er toch tien.
     // Een bus wel op de minuut, met de kiezer van het toestel.
     if (tab === 'treinen') setHourOpen(true);
@@ -301,19 +307,28 @@ export default function TreinenScreen() {
   const current = field === 'from' ? from : to;
   const pinned = usePinnedTrip(currentTime());
   const chosenTime = moment ? `${Math.floor(moment.minutes / 60)}:${String(moment.minutes % 60).padStart(2, '0')}` : null;
-  const customLabel =
-    preset === 'custom' && chosenTime
-      ? by === 'arrival'
-        ? t(`Aankomst om ${chosenTime}`, `Arrive by ${chosenTime}`)
-        : t(`Vertrek om ${chosenTime}`, `Leave at ${chosenTime}`)
-      : t('Vertrek om', 'Leave at');
+  const departing = preset === 'custom' && by === 'departure';
+  const arriving = preset === 'custom' && by === 'arrival';
+  const departLabel = departing && chosenTime ? t(`Vertrek om ${chosenTime}`, `Leave at ${chosenTime}`) : t('Vertrek om', 'Leave at');
+  const arriveLabel = arriving && chosenTime ? t(`Aankomst om ${chosenTime}`, `Arrive by ${chosenTime}`) : t('Aankomst om', 'Arrive by');
+
+  // Het busje en het speldje, zoals op de kaart van Voor jou: de bus even uit (tot het venster
+  // sluit), en naar huis vertrekken van waar je nu bent in plaats van je kot.
+  const busToggle = tab === 'treinen' && trip !== null && [legs.first, legs.last].some((leg) => leg && leg.skip !== 'always');
+  const busIsOff = busOff(busPrefs);
+  const hereToggle = tab === 'treinen' && trip?.direction === 'out';
+  const toggleHere = () => {
+    if (busPrefs.fromHere) return setFromHere(false);
+    void askHere().then((ok) => (ok ? setFromHere(true) : alertHereDenied()));
+  };
 
   // Wanneer: onderaan dezelfde kaart als Van en Naar, op beide tabbladen.
   const when = (
     <View style={styles.whenBlock}>
       <View style={styles.whenRow}>
         <Chip active={preset === 'now'} label={t('Nu', 'Now')} onPress={() => choosePreset('now')} />
-        <Chip active={preset === 'custom'} label={customLabel} onPress={openTime} />
+        <Chip active={departing} label={departLabel} onPress={() => openTime('departure')} />
+        <Chip active={arriving} label={arriveLabel} onPress={() => openTime('arrival')} />
         {hasNative ? (
           <Pressable
             accessibilityRole="button"
@@ -326,24 +341,34 @@ export default function TreinenScreen() {
           </Pressable>
         ) : null}
       </View>
-      {preset === 'custom' && hasNative && tab === 'treinen' ? (
-        <View style={styles.segment}>
-          {(['departure', 'arrival'] as const).map((value) => {
-            const active = by === value;
-            return (
-              <Pressable
-                key={value}
-                accessibilityRole="radio"
-                accessibilityState={{ selected: active }}
-                onPress={() => setBy(value)}
-                style={[styles.segmentItem, active && styles.segmentActive]}
-              >
-                <Text style={[styles.segmentText, active && styles.segmentTextActive]}>
-                  {value === 'departure' ? t('Vertrek', 'Depart') : t('Aankomst', 'Arrive')}
-                </Text>
-              </Pressable>
-            );
-          })}
+      {busToggle || hereToggle ? (
+        <View style={styles.whenRow}>
+          {busToggle && trip ? (
+            <ToggleChip
+              active={!busIsOff}
+              label={t('Met de bus', 'By bus')}
+              hint={
+                busIsOff
+                  ? t('Zet de bus weer aan', 'Turns the bus back on')
+                  : t('Zonder bus naar en van het station, tot deze rit voorbij is', 'No bus to and from the station, until this trip is over')
+              }
+              icon={(color) => <BusFront color={color} size={16} />}
+              onPress={() => setBusOff(busIsOff ? null : windowEndsAt(prefs, trip.direction))}
+            />
+          ) : null}
+          {hereToggle ? (
+            <ToggleChip
+              active={busPrefs.fromHere}
+              label={t('Vanaf hier', 'From here')}
+              hint={
+                busPrefs.fromHere
+                  ? t('Vertrek weer vanaf je kot', 'Leave from your room again')
+                  : t('Reken de bus naar het station vanaf je locatie', 'Plan the bus to the station from your location')
+              }
+              icon={(color) => <LocateFixed color={color} size={16} />}
+              onPress={toggleHere}
+            />
+          ) : null}
         </View>
       ) : null}
     </View>
@@ -495,24 +520,6 @@ export default function TreinenScreen() {
       {!hasNative && preset === 'custom' ? (
         <View style={styles.card}>
           <View style={styles.block}>
-            <View style={styles.segment}>
-              {(['departure', 'arrival'] as const).map((value) => {
-                const active = by === value;
-                return (
-                  <Pressable
-                    key={value}
-                    accessibilityRole="radio"
-                    accessibilityState={{ selected: active }}
-                    onPress={() => setBy(value)}
-                    style={[styles.segmentItem, active && styles.segmentActive]}
-                  >
-                    <Text style={[styles.segmentText, active && styles.segmentTextActive]}>
-                      {value === 'departure' ? t('Vertrek', 'Depart') : t('Aankomst', 'Arrive')}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
             <DayChips
               value={moment?.date ?? nowInLeuven().date}
               onChange={(date) => setMoment({ date, minutes: moment?.minutes ?? nowInLeuven().minutes })}
@@ -548,7 +555,7 @@ export default function TreinenScreen() {
       ) : null}
 
       {tab === 'bussen' ? (
-        <BusList defaultTowards={trip?.direction === 'back' ? 'kot' : 'station'} startMs={startMs} tick={tick} locale={locale} when={when} />
+        <BusList defaultTowards={trip?.direction === 'back' ? 'kot' : 'station'} startMs={startMs} by={by} tick={tick} locale={locale} when={when} />
       ) : !to ? (
         <Text style={styles.note}>{t('Typ of kies waar je naartoe wil.', 'Type or pick where you want to go.')}</Text>
       ) : from.id === to.id ? (
@@ -835,6 +842,35 @@ function Chip({ active, label, onPress }: { active: boolean; label: string; onPr
   );
 }
 
+/** Een schakelaar als pil met een icoon: het busje en het speldje. */
+function ToggleChip({
+  active,
+  label,
+  hint,
+  icon,
+  onPress,
+}: {
+  active: boolean;
+  label: string;
+  hint: string;
+  icon: (color: string) => React.ReactNode;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="switch"
+      accessibilityState={{ checked: active }}
+      accessibilityLabel={label}
+      accessibilityHint={hint}
+      onPress={onPress}
+      style={({ pressed }) => [styles.chip, styles.toggleChip, active && styles.chipActive, pressed && styles.pressed]}
+    >
+      {icon(active ? COLORS.onSelected : COLORS.muted)}
+      <Text style={[styles.chipLabel, active && styles.chipLabelActive]}>{label}</Text>
+    </Pressable>
+  );
+}
+
 /** Wat er misliep, met een knop om het opnieuw te proberen. */
 function RetryRow({ text, onRetry }: { text: string; onRetry: () => void }) {
   return (
@@ -917,11 +953,6 @@ const styles = StyleSheet.create({
   },
 
   block: { padding: SPACING.lg, gap: SPACING.md },
-  segment: { flexDirection: 'row', padding: 3, borderRadius: RADIUS.pill, backgroundColor: COLORS.wash },
-  segmentItem: { flex: 1, height: 38, borderRadius: RADIUS.pill, alignItems: 'center', justifyContent: 'center' },
-  segmentActive: { backgroundColor: COLORS.selected },
-  segmentText: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.body },
-  segmentTextActive: { color: COLORS.onSelected },
   chips: { gap: 6 },
   chip: {
     paddingHorizontal: 14,
@@ -931,6 +962,7 @@ const styles = StyleSheet.create({
     borderColor: COLORS.controlBorder,
   },
   chipActive: { backgroundColor: COLORS.selected, borderColor: COLORS.selected },
+  toggleChip: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   chipLabel: { fontFamily: FONTS.medium, fontSize: 14, color: COLORS.body },
   chipLabelActive: { fontFamily: FONTS.semibold, color: COLORS.onSelected },
   timeRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs },

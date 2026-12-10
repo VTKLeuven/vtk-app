@@ -47,6 +47,7 @@ const BUSES_SHOWN = 15;
 export function BusList({
   defaultTowards,
   startMs,
+  by = 'departure',
   tick,
   locale,
   when,
@@ -55,8 +56,10 @@ export function BusList({
   when?: React.ReactNode;
   /** Naar huis is naar het station, terug naar Leuven naar je kot. */
   defaultTowards: Towards;
-  /** Vanaf wanneer (ms), of `null` voor nu. */
+  /** Vanaf wanneer (ms), of `null` voor nu. Met `by: 'arrival'` het uur waarop je er wil zijn. */
   startMs: number | null;
+  /** Vertrek om, of Aankomst om (december 2026): dan de laatste bussen waarmee je op tijd bent. */
+  by?: 'departure' | 'arrival';
   tick: number;
   locale: 'nl' | 'en';
 }) {
@@ -101,10 +104,15 @@ export function BusList({
   };
 
   const now = currentTime();
-  const upcoming = (rides.rides ?? [])
-    .filter((entry) => leaveFor(entry) >= Math.max(now, startMs ?? now) - 60_000)
-    .sort((a, b) => Date.parse(a.departs) - Date.parse(b.departs))
-    .slice(0, BUSES_SHOWN);
+  // Aan het adres stap je nog: van het station naar je kot komt de wandeling na de bus.
+  const doorArrives = (entry: AppBusRide) => Date.parse(entry.arrives) + (ride.from.kind === 'station' ? entry.walk * 60_000 : 0);
+  const arriving = by === 'arrival' && startMs !== null;
+  const sorted = (rides.rides ?? [])
+    .filter((entry) => leaveFor(entry) >= (arriving ? now : Math.max(now, startMs ?? now)) - 60_000)
+    .filter((entry) => !arriving || doorArrives(entry) <= startMs)
+    .sort((a, b) => Date.parse(a.departs) - Date.parse(b.departs));
+  // Aankomst om: de laatste bussen waarmee je er op tijd bent, zoals bij de treinen.
+  const upcoming = arriving ? sorted.slice(-BUSES_SHOWN) : sorted.slice(0, BUSES_SHOWN);
   const at = (iso: string) => formatTime(iso, locale);
 
   // Een tik op een bus: de rit op de kaart, met de wandeling ervoor en erna (zoals bij De Lijn).
@@ -188,7 +196,9 @@ export function BusList({
           text={
             rides.rides.length === 0
               ? t('Geen bus tussen die twee: je stapt beter.', 'No bus between those two: better to walk.')
-              : t('Die dag geen bussen meer.', 'No more buses that day.')
+              : arriving
+                ? t('Geen bus meer waarmee je er dan bent.', 'No bus left that gets you there by then.')
+                : t('Die dag geen bussen meer.', 'No more buses that day.')
           }
         />
       ) : (
