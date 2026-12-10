@@ -13,6 +13,7 @@ import { useTabBarSpace } from '../components/TabBar';
 import { COLORS } from '../theme/tokens';
 import { t } from '../i18n';
 import { essentialCookiesOnly, WEBVIEW_DECELERATION } from '../webView';
+import { useHoldUpdates } from '../updates';
 
 /**
  * Een pagina van vtk.be of cudi in de app, onder een gewone kop met terugknop.
@@ -43,6 +44,8 @@ import { essentialCookiesOnly, WEBVIEW_DECELERATION } from '../webView';
  * sessiecookie erbij.
  */
 export default function WebScreen() {
+  // Een half ingevuld formulier van de admin: geen update inladen.
+  useHoldUpdates();
   // De WebView scrolt zelf en kan niet onder de zwevende tabbalk door.
   const tabSpace = useTabBarSpace();
   const { url, title } = useLocalSearchParams<{ url?: string; title?: string }>();

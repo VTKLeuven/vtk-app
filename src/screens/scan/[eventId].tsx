@@ -41,6 +41,7 @@ import { useScanner } from '../../scanner/useScanner';
 import { CARD_SHADOW } from '../../components/HomeSection';
 import { COLORS, FONTS, HEAD, HIT_TARGET, RADIUS, SCANNER, SPACING } from '../../theme/tokens';
 import { t } from '../../i18n';
+import { useHoldUpdates } from '../../updates';
 
 type Sheet = 'none' | 'gate' | 'manual' | 'card' | 'names' | 'history' | 'scanners';
 
@@ -75,6 +76,8 @@ type Sheet = 'none' | 'gate' | 'manual' | 'card' | 'names' | 'history' | 'scanne
 const ZOOM_IN = Platform.OS === 'ios' ? 0.17 : 0.2;
 
 export default function ScanScreen() {
+  // Aan de deur geen herstart, ook niet na even in de achtergrond.
+  useHoldUpdates();
   const router = useRouter();
   const { eventId } = useLocalSearchParams<{ eventId: string }>();
   const scanner = useScanner(eventId);

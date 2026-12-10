@@ -1,3 +1,4 @@
+const { execSync } = require('child_process');
 const { getDefaultConfig } = require('expo/metro-config');
 
 /**
@@ -8,5 +9,30 @@ const { getDefaultConfig } = require('expo/metro-config');
  * kon Metro bij een ontbrekend pakket doorschuiven naar de `react` van Next, met
  * twee kopieën van React als gevolg. Sinds de app een eigen repo heeft, is er
  * geen verdieping erboven meer om voor op te passen.
+ *
+ * **De commit in de bundel** (december 2026): Meer › Profiel toont onderaan van welke
+ * commit de app komt (`src/components/AppVersion.tsx`). Die gaat mee als
+ * `EXPO_PUBLIC_COMMIT`, die Expo bij het bundelen in de code zet, voor een build
+ * en voor elke `eas update`. Bewust niet in `extra` van `app.config.ts`: dat telt
+ * mee in de fingerprint, en dan kwam geen enkele update nog bij een store-build aan.
+ * Een `+` erachter: er waren wijzigingen die nog niet gecommit waren.
  */
+function commit() {
+  try {
+    const run = (command) => execSync(command, { cwd: __dirname, stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
+    const hash = run('git rev-parse --short=8 HEAD');
+    let dirty = false;
+    try {
+      run('git diff --quiet HEAD');
+    } catch {
+      dirty = true;
+    }
+    return dirty ? `${hash}+` : hash;
+  } catch {
+    return '';
+  }
+}
+
+if (!process.env.EXPO_PUBLIC_COMMIT) process.env.EXPO_PUBLIC_COMMIT = commit();
+
 module.exports = getDefaultConfig(__dirname);

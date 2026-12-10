@@ -28,6 +28,7 @@ import { IS_DARK } from '../../theme/mode';
 import { COLORS, FONTS, HEAD, RADIUS, SPACING, TYPE } from '../../theme/tokens';
 import { t } from '../../i18n';
 import { barMargin, useTabBarSpace } from '../../components/TabBar';
+import { useHoldUpdates } from '../../updates';
 
 /**
  * De tweede stap van tickets kopen: wie er komt, je gegevens, de voorwaarden en
@@ -57,6 +58,8 @@ import { barMargin, useTabBarSpace } from '../../components/TabBar';
  * te koop staat, controleert de checkout bindend.
  */
 export default function TicketOrderScreen() {
+  // Betalen loopt soms langs de app van je bank: bij het terugkomen geen update inladen.
+  useHoldUpdates();
   const router = useTabRouter();
   const { locale, viewer } = useApp();
   const { slug, aantallen } = useLocalSearchParams<{ slug: string; aantallen?: string }>();

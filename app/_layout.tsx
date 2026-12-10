@@ -20,6 +20,7 @@ import { languageChosen } from '../src/i18n';
 import { libraryReminderTarget } from '../src/libraryReminders';
 import { AppProvider, useApp } from '../src/state/app';
 import { trackEvent, UsageTracker } from '../src/usage';
+import { useAppUpdates } from '../src/updates';
 import { COLORS, HEAD, SCANNER } from '../src/theme/tokens';
 
 void SplashScreen.preventAutoHideAsync();
@@ -53,6 +54,9 @@ export default function RootLayout() {
   useEffect(() => {
     if (fontsLoaded) void SplashScreen.hideAsync();
   }, [fontsLoaded]);
+
+  // Een gepubliceerde update sneller binnen en ingeladen (zie src/updates.ts).
+  useAppUpdates();
 
   /**
    * Een tik op een pushbericht opent het scherm dat erbij hoort.

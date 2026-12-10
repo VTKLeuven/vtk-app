@@ -691,6 +691,10 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
 - `src/format.ts` - datums, uren en geld, altijd in `Europe/Brussels`.
 - `src/i18n.ts` - de taal (`LANG`, `IS_EN`) en `t(nl, en)`. Zie regel 7.
 - `src/restart.ts` - herlaadt de app, voor wat bij de start vastligt (thema, taal).
+- `src/updates.ts` - haalt een gepubliceerde update zelf op (bij de start en bij terugkomen)
+  en laadt ze in na vijf minuten weg; een scherm met `useHoldUpdates` (inloggen, betalen,
+  admin, scanner) houdt dat tegen. Onderaan Meer › Profiel staat welke commit en update je
+  draait (`AppVersion`, de commit uit `metro.config.js`). Zie `docs/release.md`.
 - `src/monthGrid.ts` - datumsleutels voor de kalender en de agenda. **Geen kopie van
   `calendarGrid.ts` op de site**: die rekent met de lokale tijd van de machine,
   en op een telefoon is dat niet noodzakelijk Brussel. Hier draait alles op

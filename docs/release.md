@@ -202,6 +202,16 @@ wanneer je dat zelf beslist. De preview krijgt zoals altijd elke push naar
 npx eas-cli@latest update --branch production --environment production --message "..."
 ```
 
+**Wanneer een update aankomt** (december 2026, `src/updates.ts`): de app vraagt kort
+na de start en telkens ze terug in beeld komt (hoogstens om de vijf minuten) of er een
+update is, en downloadt ze. Ze laadt die in wanneer je de app opent nadat ze minstens
+vijf minuten weg was, of bij een koude start; nooit tijdens inloggen, betalen, een
+pagina van de admin of de scanner aan de deur. Een themawissel laadt ze ook meteen in.
+Onderaan Meer › Profiel staat welke commit en welke update een toestel draait. Die
+commit komt uit `metro.config.js` (`EXPO_PUBLIC_COMMIT`), bewust niet uit `extra`
+in `app.config.ts`: dat telt mee in de fingerprint, en dan kwam geen update nog bij
+een store-build aan.
+
 `--environment production` is niet optioneel: daar komt `APP_VARIANT` vandaan,
 en zonder krijgt de update de runtime van Expo Go en bereikt ze geen enkele
 store-build. Het kanaal `production` leest standaard van de branch met dezelfde

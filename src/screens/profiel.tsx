@@ -10,6 +10,7 @@ import { baseUrl, defaultBaseUrl } from '../api/client';
 import { fetchProfile } from '../api/endpoints';
 import { useResource } from '../api/useResource';
 import { signOut } from '../auth/session';
+import { AppVersion } from '../components/AppVersion';
 import { PageHead } from '../components/PageHead';
 import { Button, Card, SectionTitle } from '../components/ui';
 import { formatDay, formatTimeRange } from '../format';
@@ -78,6 +79,7 @@ export default function ProfielScreen() {
             setLocale={setLocale}
             onOpenServer={showServer ? () => router.push('/instellingen') : undefined}
           />
+          <AppVersion locale={locale} />
         </HeadScroll>
       </>
     );
@@ -266,6 +268,7 @@ export default function ProfielScreen() {
               .finally(() => setSigningOut(false));
           }}
         />
+        <AppVersion locale={locale} />
       </HeadScroll>
     </>
   );

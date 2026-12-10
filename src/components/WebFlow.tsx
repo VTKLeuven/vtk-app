@@ -10,6 +10,7 @@ import { HeadButton, useStatusBar } from './PageHead';
 import { t } from '../i18n';
 import { essentialCookiesOnly, WEBVIEW_DECELERATION } from '../webView';
 import { baseUrl } from '../api/client';
+import { useHoldUpdates } from '../updates';
 
 const IN_WEBVIEW_SCHEMES = new Set(['http:', 'https:', 'about:', 'data:', 'blob:']);
 
@@ -153,6 +154,8 @@ export function WebFlow({
 }) {
   const router = useRouter();
   useStatusBar('dark');
+  // Inloggen en betalen (de app van je bank, en terug): geen update inladen.
+  useHoldUpdates();
   const insets = useSafeAreaInsets();
   const [loading, setLoading] = useState(true);
   const doneRef = useRef(false);
