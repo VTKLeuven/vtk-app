@@ -176,7 +176,7 @@ export function TrainCard() {
     <BusTripCard
       trip={full}
       legs={legs}
-      onMore={() => router.push('/meer-treinen')}
+      onMore={() => router.push('/treinen')}
       trains={trains.trains}
       trainsFailed={trains.failed}
       trainsSavedAt={trains.savedAt}

@@ -1,5 +1,6 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react-native';
-import { useEffect, useState } from 'react';
+import { useNavigation } from 'expo-router';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import { Animated, PanResponder, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import type { AppStudyCityPeriod } from '../../api/contract';
@@ -89,6 +90,14 @@ export function PeriodSwipe({
   children: React.ReactNode;
 }) {
   const [shift] = useState(() => new Animated.Value(0));
+  // Sinds iOS 26 veegt een stack over het hele scherm terug, en die native veeg won van
+  // deze: je stond dan een scherm terug in plaats van een dag eerder. Vanaf de rand blijft
+  // terugvegen werken.
+  const navigation = useNavigation();
+  useLayoutEffect(() => {
+    navigation.setOptions({ fullScreenGestureEnabled: false });
+    return () => navigation.setOptions({ fullScreenGestureEnabled: undefined });
+  }, [navigation]);
   // De PanResponder wordt één keer gemaakt; hij leest de laatste waarden uit deze houder.
   const [latest] = useState(() => ({ current: { back, hasOlder, onBack } }));
   useEffect(() => {

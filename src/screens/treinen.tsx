@@ -1,47 +1,94 @@
 import { useLocalSearchParams } from 'expo-router';
-import { ArrowUpDown, CalendarDays, Check, ChevronRight, House, Pin, RotateCw } from 'lucide-react-native';
+import { ArrowUpDown, CalendarDays, Check, ChevronDown, ChevronRight, ChevronUp, House, Pin, RotateCw } from 'lucide-react-native';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import { currentTime, pinTrip, trainArrives, trainDeparts, unpinTrip, usePinnedTrip } from '../bus';
+import {
+  busLegs,
+  currentTime,
+  pinTrip,
+  planTrip,
+  trainArrives,
+  trainDeparts,
+  unpinTrip,
+  useBusAlarm,
+  useBusChoices,
+  useBusPrefs,
+  useBusRides,
+  usePinnedTrip,
+  useStationWithCoords,
+} from '../bus';
+import { BusList } from '../components/BusList';
 import { HeadScroll } from '../components/HeadScroll';
 import { CARD_SHADOW } from '../components/HomeSection';
-import { PageHead } from '../components/PageHead';
-import { TrainHeader, TrainRow, useStationResults } from '../components/TrainCard';
+import { TrainHeader, TrainRow, useMinuteTick, useStationResults } from '../components/TrainCard';
 import { JourneySheet } from '../components/JourneySheet';
 import { Wheel } from '../components/Wheel';
+import { YellowHead } from '../components/YellowHead';
 import { formatTime } from '../format';
+import { useHere } from '../here';
 import { t } from '../i18n';
 import { useTabRouter } from '../navigation';
 import { DatePicker, dateToMoment, hasNativePicker, momentToDate, TimePicker } from '../pickers';
-import { addDays, shortDay } from '../planning/grid';
+import { addDays, shortDay, weekdayOf } from '../planning/grid';
 import { nowInLeuven } from '../planning/now';
 import { useApp } from '../state/app';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../theme/tokens';
 import {
+  activeOnce,
   brusselsMoment,
+  brusselsMs,
   cachedTrains,
+  currentTrip,
+  currentWeekend,
   fetchTrains,
+  fetchTrainsBefore,
+  fetchTrainsFrom,
   lastJourney,
   LEUVEN,
   placeLabel,
   placeStations,
   recentStations,
   rememberJourney,
+  stationForWeek,
   useTrainPrefs,
   type Station,
   type Train,
+  type TrainPrefs,
   type TrainWhen,
+  type Trip,
 } from '../trains';
 
-/** Zoveel treinen per keer; "Latere treinen" vraagt er nog zoveel bij. */
+/** Zoveel treinen per keer; "Vroegere" en "Latere treinen" vragen er nog zoveel bij. */
 const PAGE = 6;
+/** Zoveel treinen staan er meteen. */
+const FIRST = 10;
+/** Met de bus erbij zoveel extra: wie zijn bus al mist, valt weg. */
+const SPARE = 4;
 /** Zoveel dagen vooruit kan je kiezen, vandaag inbegrepen. */
 const DAYS = 8;
 const HOURS = Array.from({ length: 24 }, (_, hour) => hour);
 const MINUTES = Array.from({ length: 60 }, (_, minute) => minute);
 
 type Field = 'from' | 'to';
+type Tab = 'treinen' | 'bussen';
+
+/** Waar thuis nu is: het station van deze rit of dit weekend. */
+function homeStation(prefs: TrainPrefs): Station | null {
+  return currentTrip(prefs)?.home ?? activeOnce(prefs)?.station ?? stationForWeek(prefs, currentWeekend(prefs)) ?? prefs.home;
+}
+
+/**
+ * Naar huis of terug naar Leuven, naar de dag: in je venster wat dat venster zegt, anders
+ * in het weekend (tot maandagmiddag) terug en de rest van de week naar huis.
+ */
+function directionToday(prefs: TrainPrefs): 'out' | 'back' {
+  const live = currentTrip(prefs);
+  if (live) return live.direction;
+  const now = brusselsMoment(currentTime());
+  const day = weekdayOf(now.date);
+  return day === 5 || day === 6 || (day === 0 && now.minutes < 12 * 60) ? 'back' : 'out';
+}
 /** Nu, of een eigen moment ("Vertrek om"): de wielen, een andere dag en Aankomst. */
 type Preset = 'now' | 'custom';
 
@@ -65,10 +112,18 @@ export default function TreinenScreen() {
   const { locale } = useApp();
   const prefs = useTrainPrefs();
   const params = useLocalSearchParams<{ kies?: string }>();
+  // Standaard je rit van vandaag: Leuven naar huis, of terug (zie `directionToday`).
+  // Zonder station thuis de laatste rit die je zocht.
   const [journey, setJourney] = useState(() => {
-    const last = lastJourney();
-    return last ?? { from: LEUVEN, to: prefs.home };
+    const home = homeStation(prefs);
+    if (home && home.id !== LEUVEN.id) return directionToday(prefs) === 'out' ? { from: LEUVEN, to: home } : { from: home, to: LEUVEN };
+    return lastJourney() ?? { from: LEUVEN, to: prefs.home };
   });
+  const [tab, setTab] = useState<Tab>('treinen');
+  const tick = useMinuteTick();
+  const busPrefs = useBusPrefs();
+  const choices = useBusChoices();
+  const alarm = useBusAlarm();
   /** Welk veld je typt; vanaf Home ("Waar wil je naartoe?") meteen Naar. */
   const [editing, setEditing] = useState<Field | null>(() => (params.kies === '1' || !journey.to ? 'to' : null));
   const [query, setQuery] = useState('');
@@ -78,11 +133,17 @@ export default function TreinenScreen() {
   /** `null`: nu. */
   const [moment, setMoment] = useState<{ date: string; minutes: number } | null>(null);
   const [by, setBy] = useState<TrainWhen['by']>('departure');
-  const [result, setResult] = useState<{ key: string; trains: Train[] | null; failed: boolean; more: boolean; savedAt?: number | null }>({
+  const [result, setResult] = useState<{
+    key: string;
+    trains: Train[] | null;
+    failed: boolean;
+    more: 'before' | 'after' | null;
+    savedAt?: number | null;
+  }>({
     key: '',
     trains: null,
     failed: false,
-    more: false,
+    more: null,
   });
   /** Opnieuw proberen na een fout. */
   const [attempt, setAttempt] = useState(0);
@@ -91,6 +152,17 @@ export default function TreinenScreen() {
   const [dateOpen, setDateOpen] = useState(false);
 
   const { from, to } = journey;
+  // Tussen Leuven en thuis is het je rit naar huis of terug: dan komt de bus erbij, deur
+  // tot deur, zoals op de kaart van Home.
+  const home = homeStation(prefs);
+  const trip = useMemo<Trip | null>(() => {
+    if (!to) return null;
+    const homes = [home?.id, prefs.home?.id].filter(Boolean);
+    if (from.id === LEUVEN.id && homes.includes(to.id)) return { direction: 'out', home: to, once: false, from, to };
+    if (to.id === LEUVEN.id && homes.includes(from.id)) return { direction: 'back', home: from, once: false, from, to };
+    return null;
+  }, [from, to, home?.id, prefs.home?.id]);
+  const wanted = FIRST + (trip ? SPARE : 0);
   /** Wat de wielen tonen: het gekozen uur, of nu. */
   const shownMinutes = moment?.minutes ?? nowInLeuven().minutes;
   const key = `${from.id}>${to?.id ?? ''}@${moment ? `${moment.date} ${moment.minutes}` : 'nu'}/${by}`;
@@ -98,48 +170,76 @@ export default function TreinenScreen() {
   useEffect(() => {
     if (!to || from.id === to.id) return;
     let live = true;
-    const when: TrainWhen | undefined = moment ? { ...moment, by } : by === 'arrival' ? { ...nowInLeuven(), by } : undefined;
-    fetchTrains(from, to, PAGE, when).then(
-      (trains) => live && setResult({ key, trains, failed: false, more: false }),
+    // Vertrekken: tien treinen vanaf dat moment (in stukken, iRail geeft er zes per keer).
+    // Aankomen: wat iRail voor dat uur geeft, en daarna vroeger of later.
+    const load =
+      by === 'arrival'
+        ? fetchTrains(from, to, PAGE, { ...(moment ?? nowInLeuven()), by })
+        : fetchTrainsFrom(from, to, moment ? brusselsMs(moment.date, moment.minutes) : Date.now(), wanted);
+    load.then(
+      (trains) => live && setResult({ key, trains, failed: false, more: null }),
       () => {
         if (!live) return;
         // Voor nu: wat het toestel nog weet, zolang die treinen niet weg zijn.
-        const kept = when ? null : cachedTrains(from, to, PAGE);
-        setResult({ key, trains: kept?.trains ?? null, failed: true, more: false, savedAt: kept?.savedAt ?? null });
+        const kept = moment || by === 'arrival' ? null : cachedTrains(from, to, PAGE);
+        setResult({ key, trains: kept?.trains ?? null, failed: true, more: null, savedAt: kept?.savedAt ?? null });
       },
     );
     return () => {
       live = false;
     };
-  }, [from, to, moment, by, key, attempt]);
+  }, [from, to, moment, by, key, attempt, wanted]);
 
   const retry = () => {
     setResult((current) => ({ ...current, key: '' }));
     setAttempt((n) => n + 1);
   };
 
-  const shown = result.key === key ? result : { key, trains: null, failed: false, more: false };
+  const shown = result.key === key ? result : { key, trains: null, failed: false, more: null, savedAt: null };
 
-  const later = () => {
+  /** Vroegere of latere treinen erbij, zonder de lijst te verliezen. */
+  const extend = (side: 'before' | 'after') => {
     const list = shown.trains;
     if (!list || list.length === 0 || !to || shown.more) return;
-    const last = list[list.length - 1];
-    const next = brusselsMoment(last.departs + 60_000);
-    setResult({ ...shown, more: true });
-    fetchTrains(from, to, PAGE, { ...next, by: 'departure' }).then(
+    setResult({ ...shown, more: side });
+    const load =
+      side === 'before'
+        ? fetchTrainsBefore(from, to, list[0].departs, PAGE)
+        : fetchTrainsFrom(from, to, list[list.length - 1].departs + 60_000, PAGE);
+    load.then(
       (more) =>
-        setResult((current) =>
-          current.key !== key || !current.trains
-            ? current
-            : {
-                ...current,
-                more: false,
-                trains: [...current.trains, ...more.filter((train) => !current.trains!.some((had) => had.key === train.key))],
-              },
-        ),
-      () => setResult((current) => ({ ...current, more: false })),
+        setResult((current) => {
+          if (current.key !== key || !current.trains) return current;
+          const fresh = more.filter((train) => !current.trains!.some((had) => had.key === train.key));
+          return { ...current, more: null, trains: side === 'before' ? [...fresh, ...current.trains] : [...current.trains, ...fresh] };
+        }),
+      () => setResult((current) => ({ ...current, more: null })),
     );
   };
+
+  // De bus erbij voor de dag van de eerste trein, en per trein wanneer je weg moet.
+  const firstDeparts = shown.trains?.[0]?.departs;
+  const busDate = firstDeparts ? brusselsMoment(firstDeparts).date : (moment?.date ?? undefined);
+  const homeCoords = useStationWithCoords(trip?.home ?? null);
+  const here = useHere(Boolean(trip) && busPrefs.fromHere && trip?.direction === 'out' && moment === null, tick);
+  const legs = trip ? busLegs(trip, busPrefs, homeCoords ?? trip.home, here) : { first: null, last: null };
+  const firstBus = useBusRides(legs.first?.skip ? null : legs.first, tick, busDate);
+  const lastBus = useBusRides(legs.last?.skip ? null : legs.last, tick, busDate);
+  const firstSpec = legs.first?.skip ? legs.first : legs.first && !firstBus.unavailable && firstBus.rides ? legs.first : null;
+  const lastSpec = legs.last?.skip ? legs.last : legs.last && !lastBus.unavailable && lastBus.rides ? legs.last : null;
+  const now = currentTime();
+  const allPlans =
+    trip && shown.trains
+      ? shown.trains.map((train) =>
+          planTrip(train, { spec: firstSpec, rides: firstBus.rides }, { spec: lastSpec, rides: lastBus.rides }, busPrefs, choices, now),
+        )
+      : null;
+  // Zoals op de kaart: geen trein waarvoor je al te laat bent, of waarvoor geen bus past.
+  const anyBus = allPlans?.some((plan) => plan.first?.chosen) ?? false;
+  const plans = allPlans?.filter((plan) => plan.reachable && !(anyBus && plan.first && !plan.first.chosen && !plan.first.skipped)) ?? null;
+  const rows = plans ? plans.map((plan) => ({ train: plan.train, plan })) : (shown.trains ?? []).map((train) => ({ train, plan: null }));
+  const openedPlan = opened && allPlans ? (allPlans.find((plan) => plan.train.key === opened.key) ?? null) : null;
+  const startMs = moment ? brusselsMs(moment.date, moment.minutes) : null;
 
   const setStations = (next: { from: Station; to: Station | null }) => {
     setJourney(next);
@@ -199,7 +299,20 @@ export default function TreinenScreen() {
 
   return (
     <HeadScroll
-      head={<PageHead title={t('Treinen', 'Trains')} />}
+      head={
+        <YellowHead
+          title={t('Treinen', 'Trains')}
+          back
+          tabs={{
+            value: tab,
+            onChange: setTab,
+            options: [
+              { value: 'treinen', label: t('Treinen', 'Trains') },
+              { value: 'bussen', label: t('Bussen', 'Buses') },
+            ],
+          }}
+        />
+      }
       contentContainerStyle={styles.content}
       style={styles.root}
       keyboardShouldPersistTaps="handled"
@@ -218,78 +331,80 @@ export default function TreinenScreen() {
           </Pressable>
         </View>
       ) : null}
-      <View style={styles.card}>
-        <View style={styles.stations}>
-          <View style={styles.stationList}>
-            <StationLine
-              label={t('Van', 'From')}
-              station={from}
-              editing={editing === 'from'}
-              query={query}
-              onQuery={setQuery}
+      {tab === 'treinen' ? (
+        <View style={styles.card}>
+          <View style={styles.stations}>
+            <View style={styles.stationList}>
+              <StationLine
+                label={t('Van', 'From')}
+                station={from}
+                editing={editing === 'from'}
+                query={query}
+                onQuery={setQuery}
+                onPress={() => {
+                  setQuery('');
+                  setEditing('from');
+                }}
+                onSubmit={() => found[0] && pick(found[0])}
+                onCancel={() => setEditing(null)}
+              />
+              <View style={styles.hairline} />
+              <StationLine
+                label={t('Naar', 'To')}
+                station={to}
+                editing={editing === 'to'}
+                query={query}
+                onQuery={setQuery}
+                onPress={() => {
+                  setQuery('');
+                  setEditing('to');
+                }}
+                onSubmit={() => found[0] && pick(found[0])}
+                onCancel={() => setEditing(null)}
+              />
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t('Van en naar omwisselen', 'Swap from and to')}
+              disabled={!to}
               onPress={() => {
+                if (!to) return;
+                setEditing(null);
                 setQuery('');
-                setEditing('from');
+                setStations({ from: to, to: from });
               }}
-              onSubmit={() => found[0] && pick(found[0])}
-              onCancel={() => setEditing(null)}
-            />
-            <View style={styles.hairline} />
-            <StationLine
-              label={t('Naar', 'To')}
-              station={to}
-              editing={editing === 'to'}
-              query={query}
-              onQuery={setQuery}
-              onPress={() => {
-                setQuery('');
-                setEditing('to');
-              }}
-              onSubmit={() => found[0] && pick(found[0])}
-              onCancel={() => setEditing(null)}
-            />
+              hitSlop={6}
+              style={({ pressed }) => [styles.swap, !to && styles.disabled, pressed && styles.pressed]}
+            >
+              <ArrowUpDown color={COLORS.strong} size={18} />
+            </Pressable>
           </View>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t('Van en naar omwisselen', 'Swap from and to')}
-            disabled={!to}
-            onPress={() => {
-              if (!to) return;
-              setEditing(null);
-              setQuery('');
-              setStations({ from: to, to: from });
-            }}
-            hitSlop={6}
-            style={({ pressed }) => [styles.swap, !to && styles.disabled, pressed && styles.pressed]}
-          >
-            <ArrowUpDown color={COLORS.strong} size={18} />
-          </Pressable>
+          {editing !== null && query.trim().length > 0 ? (
+            <View style={styles.results}>
+              {stationsFailed ? (
+                <Text style={styles.status}>
+                  {t('De stations konden niet geladen worden. Probeer later opnieuw.', 'Could not load the stations. Try again later.')}
+                </Text>
+              ) : found.length === 0 ? (
+                <Text style={styles.status}>{t('Geen station gevonden.', 'No station found.')}</Text>
+              ) : (
+                found.slice(0, 8).map((station) => (
+                  <Pressable
+                    key={station.id}
+                    accessibilityRole="button"
+                    onPress={() => pick(station)}
+                    style={({ pressed }) => [styles.result, pressed && styles.rowPressed]}
+                  >
+                    <Text style={styles.resultText}>{station.name}</Text>
+                  </Pressable>
+                ))
+              )}
+            </View>
+          ) : null}
         </View>
-        {editing !== null && query.trim().length > 0 ? (
-          <View style={styles.results}>
-            {stationsFailed ? (
-              <Text style={styles.status}>
-                {t('De stations konden niet geladen worden. Probeer later opnieuw.', 'Could not load the stations. Try again later.')}
-              </Text>
-            ) : found.length === 0 ? (
-              <Text style={styles.status}>{t('Geen station gevonden.', 'No station found.')}</Text>
-            ) : (
-              found.slice(0, 8).map((station) => (
-                <Pressable
-                  key={station.id}
-                  accessibilityRole="button"
-                  onPress={() => pick(station)}
-                  style={({ pressed }) => [styles.result, pressed && styles.rowPressed]}
-                >
-                  <Text style={styles.resultText}>{station.name}</Text>
-                </Pressable>
-              ))
-            )}
-          </View>
-        ) : null}
-      </View>
+      ) : null}
 
-      {editing !== null && query.trim().length === 0 && pills.length > 1 ? (
+      {tab === 'treinen' && editing !== null && query.trim().length === 0 && pills.length > 1 ? (
         <View style={styles.pills} accessibilityLabel={field === 'from' ? t('Van', 'From') : t('Naar', 'To')}>
           {pills.map((station) => {
             const active = current?.id === station.id;
@@ -333,7 +448,7 @@ export default function TreinenScreen() {
             </Pressable>
           ) : null}
         </View>
-        {preset === 'custom' && hasNative ? (
+        {preset === 'custom' && hasNative && tab === 'treinen' ? (
           <View style={styles.segment}>
             {(['departure', 'arrival'] as const).map((value) => {
               const active = by === value;
@@ -398,7 +513,9 @@ export default function TreinenScreen() {
                 values={MINUTES}
                 value={shownMinutes % 60}
                 format={(minute) => String(minute).padStart(2, '0')}
-                onChange={(minute) => setMoment({ date: moment?.date ?? nowInLeuven().date, minutes: Math.floor(shownMinutes / 60) * 60 + minute })}
+                onChange={(minute) =>
+                  setMoment({ date: moment?.date ?? nowInLeuven().date, minutes: Math.floor(shownMinutes / 60) * 60 + minute })
+                }
                 width={56}
               />
             </View>
@@ -406,12 +523,32 @@ export default function TreinenScreen() {
         </View>
       ) : null}
 
-      {!to ? (
+      {tab === 'bussen' ? (
+        <BusList
+          defaultTowards={trip?.direction === 'back' ? 'kot' : 'station'}
+          startMs={startMs}
+          tick={tick}
+          locale={locale}
+        />
+      ) : !to ? (
         <Text style={styles.note}>{t('Typ of kies waar je naartoe wil.', 'Type or pick where you want to go.')}</Text>
       ) : from.id === to.id ? (
         <Text style={styles.note}>{t('Van en naar zijn hetzelfde station.', 'From and to are the same station.')}</Text>
       ) : (
         <View style={styles.card}>
+          {(moment !== null || by === 'arrival') && shown.trains && shown.trains.length > 0 ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => extend('before')}
+              disabled={shown.more !== null}
+              style={({ pressed }) => [styles.earlier, pressed && styles.pressed]}
+            >
+              <ChevronUp color={COLORS.strong} size={16} />
+              <Text style={styles.laterText}>
+                {shown.more === 'before' ? t('Ophalen', 'Loading') : t('Vroegere treinen', 'Earlier trains')}
+              </Text>
+            </Pressable>
+          ) : null}
           <TrainHeader />
           {shown.trains === null ? (
             shown.failed ? (
@@ -432,23 +569,31 @@ export default function TreinenScreen() {
                   onRetry={retry}
                 />
               ) : null}
-              {shown.trains.map((train, index) => (
+              {rows.map(({ train, plan }, index) => (
                 <TrainRow
                   key={train.key}
                   train={train}
                   first={index === 0 && moment === null && by === 'departure'}
-                  direction="plain"
+                  direction={trip ? trip.direction : 'plain'}
                   locale={locale}
+                  door={
+                    plan && (plan.first?.chosen || plan.last?.chosen)
+                      ? { leaveAt: plan.leaveAt, endAt: plan.endAt, line: plan.first?.chosen?.line ?? plan.last?.chosen?.line ?? null }
+                      : null
+                  }
                   onOpen={() => setOpened(train)}
                 />
               ))}
               <Pressable
                 accessibilityRole="button"
-                onPress={later}
-                disabled={shown.more}
+                onPress={() => extend('after')}
+                disabled={shown.more !== null}
                 style={({ pressed }) => [styles.later, pressed && styles.pressed]}
               >
-                <Text style={styles.laterText}>{shown.more ? t('Ophalen', 'Loading') : t('Latere treinen', 'Later trains')}</Text>
+                <ChevronDown color={COLORS.strong} size={16} />
+                <Text style={styles.laterText}>
+                  {shown.more === 'after' ? t('Ophalen', 'Loading') : t('Latere treinen', 'Later trains')}
+                </Text>
               </Pressable>
             </>
           )}
@@ -463,13 +608,29 @@ export default function TreinenScreen() {
         >
           <View style={styles.linkText}>
             <Text style={styles.linkTitle}>{t('Naar huis instellen', 'Set up Going home')}</Text>
-            <Text style={styles.linkHint}>{t('Je plekken, en wanneer je treinen op de startpagina staan', 'Your places, and when your trains show on the home screen')}</Text>
+            <Text style={styles.linkHint}>
+              {t('Je plekken, en wanneer je treinen op de startpagina staan', 'Your places, and when your trains show on the home screen')}
+            </Text>
           </View>
           <ChevronRight color={COLORS.muted} size={18} />
         </Pressable>
       </View>
 
-      {opened ? (
+      {opened && trip && openedPlan ? (
+        <JourneySheet
+          train={opened}
+          plan={openedPlan}
+          trip={trip}
+          locale={locale}
+          now={now}
+          alarmActive={alarm?.key === opened.key}
+          onPin={() => {
+            pinTrip(openedPlan, trip, trip.direction === 'out' ? t('Naar huis', 'Going home') : t('Terug naar Leuven', 'Back to Leuven'));
+            setOpened(null);
+          }}
+          onClose={() => setOpened(null)}
+        />
+      ) : opened ? (
         <JourneySheet
           train={opened}
           locale={locale}
@@ -641,7 +802,14 @@ const styles = StyleSheet.create({
   card: { backgroundColor: COLORS.surface, borderRadius: 20, overflow: 'hidden', ...CARD_SHADOW },
   whenCard: { backgroundColor: COLORS.surface, borderRadius: 20, padding: SPACING.lg, gap: SPACING.md, ...CARD_SHADOW },
   whenRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, flexWrap: 'wrap' },
-  dateButton: { width: 40, height: 40, borderRadius: RADIUS.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.wash },
+  dateButton: {
+    width: 40,
+    height: 40,
+    borderRadius: RADIUS.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: COLORS.wash,
+  },
   hairline: { height: StyleSheet.hairlineWidth, backgroundColor: COLORS.line, marginLeft: SPACING.lg },
 
   stations: { flexDirection: 'row', alignItems: 'center' },
@@ -729,10 +897,22 @@ const styles = StyleSheet.create({
   },
   retryButtonText: { fontFamily: FONTS.bold, fontSize: 14, color: COLORS.onSelected },
   later: {
+    flexDirection: 'row',
+    justifyContent: 'center',
     alignItems: 'center',
+    gap: 4,
     paddingVertical: 14,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: COLORS.line,
+  },
+  earlier: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 4,
+    paddingVertical: 14,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: COLORS.line,
   },
   laterText: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.strong },
 
