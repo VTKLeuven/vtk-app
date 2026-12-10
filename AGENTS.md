@@ -542,8 +542,10 @@ dat laat laden is daar verplicht; in een oudere build toont Treinen de wielen te
   (`/bus/rit?ref=`, `/bus/wandeling`). **Haltes in de buurt** (`bushaltes.tsx`, onder Van en
   Naar in Bussen): de haltes rond je kot of je locatie op een kaart en als lijst met hun
   lijnen en wandeltijd; een tik toont de vertrekken, live, en een tik op een bus de rit
-  (`/bus/haltes`, `/bus/halte`). De Lijn geeft geen vorm van een rit: de weg van de bus is de
-  route van OSRM voor de auto langs elke halte. Zonder kaart in de build blijft de tijdlijn.
+  (`/bus/haltes`, `/bus/halte`). De Lijn geeft geen vorm van een rit: de weg van de bus zijn
+  rechte lijnen van halte tot halte, zoals op hun kaart. Een autoroute langs de haltes (OSRM)
+  maakte in Leuven grote omwegen, want de bus rijdt over busstroken door het centrum; niet
+  terugzetten. Zonder kaart in de build blijft de tijdlijn.
   **De bussen komen van De Lijn via vtk.be**
   (`/api/app/v1/bus/*`, `lib/delijn` op de site), want De Lijn vraagt een sleutel die niet in
   de app hoort. Zonder sleutel op de server toont de kaart enkel de treinen.

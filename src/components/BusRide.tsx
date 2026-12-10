@@ -299,8 +299,8 @@ function RideMap({
         accessibilityLabel={t(`Kaart met de rit vanaf ${boardName}`, `Map of the ride from ${boardName}`)}
       >
         {detail && detail.path.length > 1 ? <Polyline coordinates={detail.path.map(coord)} strokeColor={color} strokeWidth={5} /> : null}
-        {walkIn ? <Polyline coordinates={walkIn.path.map(coord)} strokeColor={COLORS.muted} strokeWidth={4} lineDashPattern={[2, 8]} lineCap="round" /> : null}
-        {walkOut ? <Polyline coordinates={walkOut.path.map(coord)} strokeColor={COLORS.muted} strokeWidth={4} lineDashPattern={[2, 8]} lineCap="round" /> : null}
+        {walkIn ? <Polyline coordinates={walkIn.path.map(coord)} strokeColor={COLORS.muted} strokeWidth={4} lineDashPattern={[1, 7]} lineCap="round" /> : null}
+        {walkOut ? <Polyline coordinates={walkOut.path.map(coord)} strokeColor={COLORS.muted} strokeWidth={4} lineDashPattern={[1, 7]} lineCap="round" /> : null}
         {stops.map((stop, index) =>
           stop.at ? (
             <Marker key={`${stop.key}:${index}`} coordinate={coord(stop.at)} anchor={{ x: 0.5, y: 0.5 }} tracksViewChanges={false} title={stop.name}>
