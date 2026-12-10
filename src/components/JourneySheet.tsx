@@ -1,6 +1,6 @@
 import { Bell, BellRing, CalendarPlus, Check, ChevronLeft, ChevronRight, Footprints, House, MapPin, Pin, TrainFront } from 'lucide-react-native';
 import { useState } from 'react';
-import { Alert, Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { AppBusRide, AppPoint } from '../api/contract';
 import {
@@ -26,6 +26,7 @@ import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../theme/tokens';
 import type { Train, Trip } from '../trains';
 import { addTripToCalendar } from '../tripCalendar';
 import { Sheet } from './planning/PlanningSheets';
+import { hasInAppMap, openInMaps, StopMapSheet } from './StopMap';
 import { LegView, timeline, Transfer } from './TrainDetail';
 
 type Locale = 'nl' | 'en';
@@ -268,10 +269,21 @@ function busDelay(ride: AppBusRide): string | null {
 }
 
 /** De bus zelf: de halte met het speldje, de lijn in haar kleur en waar ze naartoe rijdt. */
-function BusBoard({ ride, locale, children }: { ride: AppBusRide; locale: Locale; children?: React.ReactNode }) {
+function BusBoard({
+  ride,
+  locale,
+  from,
+  children,
+}: {
+  ride: AppBusRide;
+  locale: Locale;
+  /** Van waar je naar de halte stapt: je kot, waar je bent, of het station. */
+  from?: { name: string; at: AppPoint } | null;
+  children?: React.ReactNode;
+}) {
   return (
     <Row time={clockOf(ms(ride.departs), locale)} late={busDelay(ride)} mark={<LineBadge ride={ride} small />} line={{ color: lineTint(ride) }}>
-      <StopName name={ride.from} at={ride.fromAt ?? null} />
+      <StopName name={ride.from} at={ride.fromAt ?? null} from={from} />
       <Text style={timeline.vehicle}>
         <Text style={timeline.vehicleName}>{t(`Bus ${ride.line}`, `Bus ${ride.line}`)}</Text>
         {ride.headsign ? t(`  naar ${ride.headsign}`, `  to ${ride.headsign}`) : ''}
@@ -287,34 +299,38 @@ function BusBoard({ ride, locale, children }: { ride: AppBusRide; locale: Locale
   );
 }
 
-/** De naam van een halte, met een speldje dat de kaart opent met de weg ernaartoe. */
-function StopName({ name, at }: { name: string; at: AppPoint | null }) {
+/**
+ * De naam van een halte, met een speldje: de kaart in de app (`StopMap.tsx`), met de halte
+ * en van waar je stapt, of in een build zonder kaart de kaart-app met de weg ernaartoe.
+ */
+function StopName({ name, at, from }: { name: string; at: AppPoint | null; from?: { name: string; at: AppPoint } | null }) {
+  const [open, setOpen] = useState(false);
   if (!at) return <Text style={timeline.station}>{name}</Text>;
+  const inApp = hasInAppMap();
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={t(`${name}, toon op de kaart`, `${name}, show on the map`)}
-      accessibilityHint={t('Opent de kaart met de weg naar deze halte', 'Opens the map with the way to this stop')}
-      onPress={() => openInMaps(at, name)}
-      hitSlop={6}
-      style={({ pressed }) => [styles.stopName, pressed && styles.pressed]}
-    >
-      <Text style={[timeline.station, styles.stopNameText]}>{name}</Text>
-      <View style={styles.mapButton}>
-        <MapPin color={COLORS.strong} size={15} />
-      </View>
-    </Pressable>
+    <>
+      <StopMapSheet visible={open} stop={{ name, at }} from={from ?? null} onClose={() => setOpen(false)} />
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={t(`${name}, toon op de kaart`, `${name}, show on the map`)}
+        accessibilityHint={
+          inApp
+            ? t('Toont de halte op de kaart', 'Shows the stop on the map')
+            : t('Opent de kaart met de weg naar deze halte', 'Opens the map with the way to this stop')
+        }
+        onPress={() => (inApp ? setOpen(true) : openInMaps(at, name))}
+        hitSlop={6}
+        style={({ pressed }) => [styles.stopName, pressed && styles.pressed]}
+      >
+        <Text style={[timeline.station, styles.stopNameText]}>{name}</Text>
+        <View style={styles.mapButton}>
+          <MapPin color={COLORS.strong} size={15} />
+        </View>
+      </Pressable>
+    </>
   );
 }
 
-/** De kaart-app van het toestel, te voet naar een halte (zoals `lokalen.tsx`). */
-function openInMaps(at: AppPoint, label: string): void {
-  const url =
-    Platform.OS === 'ios'
-      ? `maps://?daddr=${at.lat},${at.lon}&dirflg=w`
-      : `https://www.google.com/maps/dir/?api=1&destination=${at.lat},${at.lon}&travelmode=walking`;
-  void Linking.openURL(url).catch(() => Linking.openURL(`geo:${at.lat},${at.lon}?q=${at.lat},${at.lon}(${encodeURIComponent(label)})`));
-}
 
 /** Van je adres naar het station: stappen, de bus, overstappen. Of zonder bus. */
 function FirstPart({ plan, leg, transfer, locale, onPick }: { plan: TripPlan; leg: LegPlan; transfer: number; locale: Locale; onPick: () => void }) {
@@ -352,7 +368,7 @@ function FirstPart({ plan, leg, transfer, locale, onPick }: { plan: TripPlan; le
         <Text style={timeline.station}>{place}</Text>
         <Text style={timeline.small}>{t(`${bus.walk} min stappen naar de halte`, `${bus.walk} min walk to the stop`)}</Text>
       </Row>
-      <BusBoard ride={bus} locale={locale}>
+      <BusBoard ride={bus} locale={locale} from={{ name: place, at: { lat: leg.spec.place.lat, lon: leg.spec.place.lon } }}>
         <Link label={t('Andere bus', 'Other bus')} onPress={onPick} />
       </BusBoard>
       <Row time={clockOf(ms(bus.arrives), locale)} mark={<View style={timeline.dot} />} line={null}>
@@ -409,7 +425,15 @@ function LastPart({ plan, leg, transfer, locale, onPick }: { plan: TripPlan; leg
           {wait < transfer ? t(`Krap: ${wait} min tot de bus`, `Tight: ${wait} min until the bus`) : t(`${wait} min tot de bus`, `${wait} min until the bus`)}
         </Text>
       </Between>
-      <BusBoard ride={bus} locale={locale}>
+      <BusBoard
+        ride={bus}
+        locale={locale}
+        from={
+          leg.spec.station.lat !== undefined && leg.spec.station.lon !== undefined
+            ? { name: leg.spec.station.name, at: { lat: leg.spec.station.lat, lon: leg.spec.station.lon } }
+            : null
+        }
+      >
         <Link label={t('Andere bus', 'Other bus')} onPress={onPick} />
       </BusBoard>
       <Row time={clockOf(ms(bus.arrives), locale)} mark={<View style={timeline.dot} />} line="walk">

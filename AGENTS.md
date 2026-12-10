@@ -108,6 +108,13 @@ tekent hun beelden vooraf in `src/blokken/widget.ts`), met de iOS-extensies in `
 `VTK_FAMILY_CONTROLS=1`, want het vraagt een entitlement van Apple. Lees
 `docs/blokken-slot.md` voor je eraan komt.
 
+Diezelfde vorm heeft **react-native-maps** (10 december 2026, de kaart achter het speldje bij
+een bushalte, `src/components/StopMap.tsx`): het pakket vraagt zijn module met `getEnforcing`,
+dus `StopMap` peilt eerst `TurboModuleRegistry.get('RNMapsAirModule')` en laadt het pas dan.
+Op Android vraagt het in een eigen build een sleutel voor Google Maps (`GOOGLE_MAPS_API_KEY`,
+zie `app.config.ts`); zonder sleutel of in een oudere build opent het speldje de kaart-app,
+zoals vroeger. De campuskaart van de lokalenzoeker blijft bewust een eigen tekening.
+
 Diezelfde vorm heeft het externe pakket `@react-native-community/datetimepicker`
 (de tijdkiezer in Treinen, december 2026). Het zit in Expo Go, maar `src/pickers.tsx`
 laadt het laat en enkel als de native module er is: op Android zijn dat TurboModules

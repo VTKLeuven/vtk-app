@@ -26,6 +26,15 @@ import type { ConfigContext, ExpoConfig } from 'expo/config';
  */
 const familyControls = process.env.VTK_FAMILY_CONTROLS === '1';
 
+/**
+ * **`GOOGLE_MAPS_API_KEY`**: de kaart in de app (`StopMap.tsx`, december 2026) is op
+ * Android Google Maps, en dat vraagt in een eigen build een sleutel (op iOS is het Apple
+ * Maps, zonder sleutel). Zonder deze variabele opent het speldje op Android de kaart-app,
+ * zoals vroeger. Zet ze als EAS-omgevingsvariabele in preview en production, zodat build
+ * en update dezelfde `extra.androidMaps` zien.
+ */
+const mapsKey = process.env.GOOGLE_MAPS_API_KEY;
+
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...(config as ExpoConfig),
   ios: {
@@ -41,6 +50,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   plugins: [
     ...(config.plugins ?? []),
     ['@bacons/apple-targets', { match: familyControls ? '*' : 'StudyWidget' }],
+    ['react-native-maps', mapsKey ? { androidGoogleMapsApiKey: mapsKey } : {}],
   ],
+  extra: { ...config.extra, androidMaps: Boolean(mapsKey) },
   runtimeVersion: process.env.APP_VARIANT === 'production' ? { policy: 'fingerprint' } : 'exposdk:58.0.0',
 });
