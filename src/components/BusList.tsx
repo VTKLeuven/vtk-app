@@ -1,4 +1,4 @@
-import { ArrowUpDown, Footprints, TrainFront } from 'lucide-react-native';
+import { ArrowUpDown, ChevronRight, Footprints, MapPinned, TrainFront } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -18,12 +18,13 @@ import {
 import { formatTime } from '../format';
 import { alertHereDenied, askHere, useHere } from '../here';
 import { t } from '../i18n';
+import { useTabRouter } from '../navigation';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../theme/tokens';
 import { brusselsMoment, leuvenOf, useTrainPrefs } from '../trains';
 import { BusPlaceSheet } from './BusPlaceSheet';
 import { CARD_SHADOW } from './HomeSection';
-import { LineBadge } from './JourneySheet';
-import { hasInAppMap, openInMaps, StopMapSheet } from './StopMap';
+import { BusRideSheet, LineBadge } from './BusRide';
+import { hasInAppMap, openInMaps } from './StopMap';
 import { Button } from './ui';
 
 /** Naar het station, of naar je kot: waar Bussen eerst staat. */
@@ -60,6 +61,7 @@ export function BusList({
   locale: 'nl' | 'en';
 }) {
   const prefs = useBusPrefs();
+  const router = useTabRouter();
   const station = leuvenOf(useTrainPrefs());
   const kot = prefs.leave ?? prefs.arrive;
   const [ride, setRide] = useState<{ from: Side; to: Side }>(() =>
@@ -105,26 +107,16 @@ export function BusList({
     .slice(0, BUSES_SHOWN);
   const at = (iso: string) => formatTime(iso, locale);
 
-  // Een tik op een bus: de halte op de kaart, met van waar je stapt (zoals in de reis).
+  // Een tik op een bus: de rit op de kaart, met de wandeling ervoor en erna (zoals bij De Lijn).
   const [mapRide, setMapRide] = useState<AppBusRide | null>(null);
-  const startPoint = (): { name: string; at: AppPoint } | null => {
-    const side = ride.from;
-    const point =
-      side.kind === 'kot'
-        ? kot
-        : side.kind === 'hier'
-          ? here
-          : side.kind === 'adres'
-            ? side.place
-            : station.lat !== undefined && station.lon !== undefined
-              ? { lat: station.lat, lon: station.lon }
-              : null;
+  const pointOf = (side: Side): { name: string; at: AppPoint } | null => {
+    if (side.kind === 'station') return null;
+    const point = side.kind === 'kot' ? kot : side.kind === 'hier' ? here : side.place;
     return point ? { name: label(side), at: { lat: point.lat, lon: point.lon } } : null;
   };
   const openStop = (entry: AppBusRide) => {
-    if (!entry.fromAt) return;
-    if (hasInAppMap()) setMapRide(entry);
-    else openInMaps(entry.fromAt, entry.from);
+    if (entry.ref || hasInAppMap()) setMapRide(entry);
+    else if (entry.fromAt) openInMaps(entry.fromAt, entry.from);
   };
   const needsKot = !kot && (ride.from.kind === 'kot' || ride.to.kind === 'kot');
   const field = picking === 'from' || picking === 'to' ? picking : null;
@@ -152,6 +144,17 @@ export function BusList({
         {when ? <View style={styles.hairlineFull} /> : null}
         {when}
       </View>
+
+      {/* Zoals "In mijn buurt" bij De Lijn: de haltes op een kaart, met wat er vertrekt. */}
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => router.push('/bushaltes')}
+        style={({ pressed }) => [styles.nearby, pressed && styles.pressed]}
+      >
+        <MapPinned color={COLORS.strong} size={18} />
+        <Text style={styles.nearbyText}>{t('Haltes in de buurt', 'Stops nearby')}</Text>
+        <ChevronRight color={COLORS.muted} size={18} />
+      </Pressable>
 
       {needsKot ? (
         <View style={styles.card}>
@@ -203,8 +206,8 @@ export function BusList({
         )}
       </Text>
 
-      {mapRide?.fromAt ? (
-        <StopMapSheet visible stop={{ name: mapRide.from, at: mapRide.fromAt }} from={startPoint()} onClose={() => setMapRide(null)} />
+      {mapRide ? (
+        <BusRideSheet ride={mapRide} from={pointOf(ride.from)} to={pointOf(ride.to)} locale={locale} onClose={() => setMapRide(null)} />
       ) : null}
 
       <BusPlaceSheet
@@ -364,6 +367,17 @@ function useRides(van: string | null, naar: string | null, tick: number, date?: 
 const styles = StyleSheet.create({
   pressed: { opacity: 0.6 },
   flex: { flex: 1 },
+  nearby: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.md,
+    paddingHorizontal: SPACING.lg,
+    minHeight: 52,
+    borderRadius: 20,
+    backgroundColor: COLORS.surface,
+    ...CARD_SHADOW,
+  },
+  nearbyText: { flex: 1, fontFamily: FONTS.semibold, fontSize: 16, color: COLORS.ink },
   sidesCard: { backgroundColor: COLORS.surface, borderRadius: 20, ...CARD_SHADOW },
   sides: {
     flexDirection: 'row',

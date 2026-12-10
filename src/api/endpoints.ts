@@ -3,6 +3,11 @@ import type {
   AppStudyFestivityResponse,
   AppLibraries,
   AppBusAddresses,
+  AppBusDepartures,
+  AppBusRideDetail,
+  AppBusStops,
+  AppPoint,
+  AppWalkRouteResult,
   AppBusRides,
   AppTrainConnections,
   AppAdminDashboard,
@@ -838,6 +843,26 @@ export function fetchBusAddresses(q: string): Promise<AppBusAddresses> {
 export function fetchBusRides(van: string, naar: string, stappen: number, datum?: string): Promise<AppBusRides> {
   // Koud leest de site tientallen dienstregelingen; daarna zitten ze in haar cache.
   return apiFetch<AppBusRides>(appApi('/bus/ritten', { van, naar, stappen: String(stappen), datum }), { timeout: 30_000 });
+}
+
+/** Eén rit met al haar haltes en de weg van de bus, voor de kaart (`ref` uit een rit). */
+export function fetchBusRideDetail(ref: string): Promise<AppBusRideDetail> {
+  return apiFetch<AppBusRideDetail>(appApi('/bus/rit', { ref }), { timeout: 30_000 });
+}
+
+/** Te voet langs de straat van een plek naar een andere (OSRM, via vtk.be). */
+export function fetchWalkRoute(from: AppPoint, to: AppPoint): Promise<AppWalkRouteResult> {
+  return apiFetch<AppWalkRouteResult>(appApi('/bus/wandeling', { van: `${from.lat},${from.lon}`, naar: `${to.lat},${to.lon}` }), { timeout: 20_000 });
+}
+
+/** De haltes rond een plek, met hun lijnen en de wandeltijd. */
+export function fetchBusStops(at: AppPoint): Promise<AppBusStops> {
+  return apiFetch<AppBusStops>(appApi('/bus/haltes', { lat: String(at.lat), lon: String(at.lon) }), { timeout: 30_000 });
+}
+
+/** Wat er aan een halte vertrekt (`3_307055`), met realtime. */
+export function fetchBusDepartures(key: string): Promise<AppBusDepartures> {
+  return apiFetch<AppBusDepartures>(appApi('/bus/halte', { key }), { timeout: 15_000 });
 }
 
 /**

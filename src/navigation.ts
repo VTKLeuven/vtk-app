@@ -65,6 +65,8 @@ export const TAB_ROUTES = {
     'meer-treinen',
     // Elke rit plannen, vanaf de treinkaart ("Andere rit plannen").
     'treinen',
+    // De haltes in de buurt op een kaart, vanaf Bussen in Treinen (december 2026).
+    'bushaltes',
     // De openingsuren van de cursusdienst op Home openen de tijdsloten.
     'cudi-tijdsloten',
     // Spelen: het weetje, de quiz van de dag en de spelletjes (december 2026).
@@ -149,6 +151,7 @@ export const TAB_ROUTES = {
     'wegwijzer',
     // Treinen: elke rit plannen; onderaan de instellingen van de treinkaart op Home.
     'treinen',
+    'bushaltes',
     // De treinkaart op Home: hier zet je ze terug aan als je ze verborg.
     'naar-huis',
     // Meer treinen, en de bussen naar en van het station, onder de treinkaart (december 2026).

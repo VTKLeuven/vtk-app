@@ -27,8 +27,9 @@ import type { Train, Trip } from '../trains';
 import { chooseTripCalendar } from '../tripCalendar';
 import { useApp } from '../state/app';
 import { Sheet } from './planning/PlanningSheets';
-import { hasInAppMap, openInMaps, StopMapSheet } from './StopMap';
+import { hasInAppMap, openInMaps } from './StopMap';
 import { LegView, timeline, Transfer } from './TrainDetail';
+import { BusRideSheet, LineBadge } from './BusRide';
 
 type Locale = 'nl' | 'en';
 
@@ -278,17 +279,28 @@ function BusBoard({
   ride,
   locale,
   from,
+  to = null,
   children,
 }: {
   ride: AppBusRide;
   locale: Locale;
-  /** Van waar je naar de halte stapt: je kot, waar je bent, of het station. */
+  /** Van waar je naar de halte stapt: je kot, waar je bent; `null` aan het station. */
   from?: { name: string; at: AppPoint } | null;
+  /** Waar je na de bus naartoe stapt (thuis); `null` als je aan het station uitstapt. */
+  to?: { name: string; at: AppPoint } | null;
   children?: React.ReactNode;
 }) {
+  const [open, setOpen] = useState(false);
+  // De rit op de kaart (`BusRide.tsx`): met de server van na 10 december 2026 of de kaart in de app.
+  const canOpen = Boolean(ride.ref) || hasInAppMap();
+  const show = () => {
+    if (canOpen) setOpen(true);
+    else if (ride.fromAt) openInMaps(ride.fromAt, ride.from);
+  };
   return (
     <Row time={clockOf(ms(ride.departs), locale)} late={busDelay(ride)} mark={<LineBadge ride={ride} small />} line={{ color: lineTint(ride) }}>
-      <StopName name={ride.from} at={ride.fromAt ?? null} from={from} />
+      {open ? <BusRideSheet ride={ride} from={from ?? null} to={to} locale={locale} onClose={() => setOpen(false)} /> : null}
+      <StopName name={ride.from} at={ride.fromAt ?? null} onOpen={show} />
       <Text style={timeline.vehicle}>
         <Text style={timeline.vehicleName}>{t(`Bus ${ride.line}`, `Bus ${ride.line}`)}</Text>
         {ride.headsign ? t(`  naar ${ride.headsign}`, `  to ${ride.headsign}`) : ''}
@@ -299,31 +311,22 @@ function BusBoard({
           .join(' · ')}
       </Text>
       {ride.cancelled ? <Text style={timeline.late}>{t('Rijdt niet', 'Cancelled')}</Text> : null}
+      {canOpen ? <Link label={t('Rit en haltes op de kaart', 'Ride and stops on the map')} onPress={show} /> : null}
       {children}
     </Row>
   );
 }
 
-/**
- * De naam van een halte, met een speldje: de kaart in de app (`StopMap.tsx`), met de halte
- * en van waar je stapt, of in een build zonder kaart de kaart-app met de weg ernaartoe.
- */
-function StopName({ name, at, from }: { name: string; at: AppPoint | null; from?: { name: string; at: AppPoint } | null }) {
-  const [open, setOpen] = useState(false);
+/** De naam van een halte, met een speldje: de rit op de kaart, of de kaart-app met de weg ernaartoe. */
+function StopName({ name, at, onOpen }: { name: string; at: AppPoint | null; onOpen: () => void }) {
   if (!at) return <Text style={timeline.station}>{name}</Text>;
-  const inApp = hasInAppMap();
   return (
     <>
-      <StopMapSheet visible={open} stop={{ name, at }} from={from ?? null} onClose={() => setOpen(false)} />
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={t(`${name}, toon op de kaart`, `${name}, show on the map`)}
-        accessibilityHint={
-          inApp
-            ? t('Toont de halte op de kaart', 'Shows the stop on the map')
-            : t('Opent de kaart met de weg naar deze halte', 'Opens the map with the way to this stop')
-        }
-        onPress={() => (inApp ? setOpen(true) : openInMaps(at, name))}
+        accessibilityHint={t('Toont de rit en de wandeling op de kaart', 'Shows the ride and the walk on the map')}
+        onPress={onOpen}
         hitSlop={6}
         style={({ pressed }) => [styles.stopName, pressed && styles.pressed]}
       >
@@ -438,6 +441,7 @@ function LastPart({ plan, leg, transfer, locale, onPick }: { plan: TripPlan; leg
             ? { name: leg.spec.station.name, at: { lat: leg.spec.station.lat, lon: leg.spec.station.lon } }
             : null
         }
+        to={{ name: place, at: { lat: leg.spec.place.lat, lon: leg.spec.place.lon } }}
       >
         <Link label={t('Andere bus', 'Other bus')} onPress={onPick} />
       </BusBoard>
@@ -487,20 +491,8 @@ function lineTint(ride: AppBusRide): string {
   return isWhite(color.background) ? color.border : color.background;
 }
 
-/** Het lijnnummer zoals op de bus en aan de halte: lijn 2 geel met zwart. */
-export function LineBadge({ ride, small = false }: { ride: AppBusRide; small?: boolean }) {
-  const color = ride.color;
-  const background = color?.background ?? COLORS.strong;
-  const border = color && color.border !== color.background ? color.border : null;
-  return (
-    <View
-      style={[styles.badge, small && styles.badgeSmall, { backgroundColor: background }, border ? { borderColor: border, borderWidth: 1.5 } : null]}
-      accessibilityLabel={t(`Bus ${ride.line}`, `Bus ${ride.line}`)}
-    >
-      <Text style={[styles.badgeText, small && styles.badgeTextSmall, { color: color?.text ?? COLORS.surface }]}>{ride.line}</Text>
-    </View>
-  );
-}
+// `LineBadge` staat sinds 10 december 2026 in `BusRide.tsx`; hier nog doorgegeven.
+export { LineBadge };
 
 /* ---------- De melding ---------- */
 

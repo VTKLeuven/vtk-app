@@ -531,6 +531,19 @@ dat laat laden is daar verplicht; in een oudere build toont Treinen de wielen te
   dan `WALK_WITHOUT_BUS` minuten, dan begint of eindigt de reis aan het station: dan word je
   opgehaald of fiets je. Elke rit draagt de kleuren van zijn lijn (`color`, van De Lijn,
   zoals op de bus: lijn 2 geel met zwart) en waar zijn haltes liggen (`fromAt`, `toAt`).
+  **Hoe lang je naar een halte stapt, is de wandeling langs de straat** (10 december 2026):
+  OSRM voor voetgangers op OpenStreetMap (routing.openstreetmap.de), met een minuut marge, op
+  de site (`streetWalks` in `lib/delijn`). In vogelvlucht was het rond Arenberg tot de helft te
+  kort, en de gebruiker vergeleek elk getal met De Lijn en Apple Kaarten: hou het zo, of
+  ruimer. **Een bus op de kaart** (`BusRide.tsx`, 10 december 2026, zoals de app van De Lijn):
+  een tik op een busrij in Bussen, of op de halte of "Rit en haltes op de kaart" in de reis,
+  toont de wandeling als stippellijn, de weg van de bus in de kleur van zijn lijn met elke
+  halte, en eronder de rit als tijdlijn met de haltes ertussen om open te klappen
+  (`/bus/rit?ref=`, `/bus/wandeling`). **Haltes in de buurt** (`bushaltes.tsx`, onder Van en
+  Naar in Bussen): de haltes rond je kot of je locatie op een kaart en als lijst met hun
+  lijnen en wandeltijd; een tik toont de vertrekken, live, en een tik op een bus de rit
+  (`/bus/haltes`, `/bus/halte`). De Lijn geeft geen vorm van een rit: de weg van de bus is de
+  route van OSRM voor de auto langs elke halte. Zonder kaart in de build blijft de tijdlijn.
   **De bussen komen van De Lijn via vtk.be**
   (`/api/app/v1/bus/*`, `lib/delijn` op de site), want De Lijn vraagt een sleutel die niet in
   de app hoort. Zonder sleutel op de server toont de kaart enkel de treinen.
