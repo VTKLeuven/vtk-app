@@ -82,6 +82,39 @@ houdt `exposdk:58.0.0`. Een update naar de stores gaat apart en bewust:
 `npx eas-cli@latest update --branch production --environment production`. Alles
 daarover staat in `docs/release.md`.
 
+**Stel zelf voor om een wijziging zonder nieuwe release naar de stores te sturen**
+(december 2026, op vraag van de gebruiker). Raakt een wijziging enkel JavaScript of
+assets, dan hoeft er geen build, geen nieuwe versie en geen review van Apple of Google
+bij: een EAS Update op het kanaal `production` brengt ze naar wie de app uit de store
+heeft. Vraag het na de preview-update zelf, met de lijst commits erbij, wanneer alles
+hieronder klopt:
+
+1. **De preview-update van die commit is al gepubliceerd** (regel 12), en de wijziging
+   is af. Niet voor half werk.
+2. **Er veranderde niets native.** De fingerprint van nu,
+   `APP_VARIANT=production VTK_FAMILY_CONTROLS=1 npx expo-updates runtimeversion:resolve --platform ios`,
+   is gelijk aan die van de laatste store-build (`npx eas-cli@latest build:list --channel production --platform ios --limit 1`).
+   Verschilt ze, dan komt de update bij geen enkele store-build aan en is er een
+   nieuwe build nodig: zeg dat in plaats van een update voor te stellen.
+3. **Wat de app nodig heeft van de site, staat al in productie.** Een push naar `main`
+   van vtk-website-new zet enkel dev; productie is "Deploy to Production", met de hand.
+   Hangt de wijziging daarvan af, zeg dan dat die deploy eerst moet.
+4. **Toon wat er meegaat**: elke commit sinds de vorige productie-update, niet enkel
+   de jouwe. Die vorige vind je met `npx eas-cli@latest update:list --branch production --limit 1 --json --non-interactive`
+   (veld `group`) en dan `npx eas-cli@latest update:view <group> --json` (veld
+   `gitCommitHash`); de lijst is `git log --oneline <die commit>..HEAD`. Een update is
+   een volledige bundel en niemand reviewt ze, dus die lijst is de enige controle. Zit
+   er werk van een andere sessie in, zeg dat dan uitdrukkelijk.
+5. **Publiceer pas na een uitdrukkelijk OK** van de gebruiker op die lijst. Ook als er
+   eerder gevraagd werd om "één fix" naar productie te sturen, en ook als het de vorige
+   keer mocht. Moet er maar een deel mee, publiceer dan vanuit een worktree op de commit van de
+   vorige productie-update met enkel dat deel erbovenop.
+
+Publiceer altijd vanuit een schone worktree op die commit (`git worktree add --detach`,
+met `node_modules` als symlink), zodat half werk van een andere sessie in deze map niet
+in de bundel belandt, en ruim ze daarna op. Zeg na het publiceren welke commit er
+onderaan Meer › Profiel zal staan en wanneer een toestel de update krijgt (`src/updates.ts`).
+
 **De policy van de preview staat er om Expo Go.** Voor wie de preview op een
 iPhone test, is Expo Go dat een gepubliceerde update opent de weg, en Expo Go
 laadt enkel een `exposdk`-runtime. Zet de preview niet op

@@ -202,6 +202,10 @@ wanneer je dat zelf beslist. De preview krijgt zoals altijd elke push naar
 npx eas-cli@latest update --branch production --environment production --message "..."
 ```
 
+Een agent stelt dat zelf voor zodra een wijziging enkel JavaScript of assets raakt, en
+publiceert pas na een OK op de lijst commits die meegaan. Wanneer dat kan en hoe, staat
+in `AGENTS.md` onder "De stores".
+
 **Wanneer een update aankomt** (december 2026, `src/updates.ts`): de app vraagt kort
 na de start en telkens ze terug in beeld komt (hoogstens om de vijf minuten) of er een
 update is, en downloadt ze. Ze laadt die in wanneer je de app opent nadat ze minstens
