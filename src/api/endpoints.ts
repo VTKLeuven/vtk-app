@@ -447,12 +447,16 @@ export function updateStudySession(input: {
   /** Enkel van het toestel dat het slot zette (`lockReport` in `src/focus.ts`). */
   locked?: boolean;
   lockLostAt?: string;
+  /** Wanneer het gebeurde en aan welk gebouw, als het zonder netwerk was (`src/blokken/offline.ts`). */
+  at?: string;
+  build?: string;
 } & AllowedApps): Promise<AppStudyOverview> {
   return apiFetch(appApi('/studeren/sessie'), { method: 'PATCH', body: input });
 }
 
-export function stopStudySession(): Promise<AppStudyStopResult> {
-  return apiFetch(appApi('/studeren/sessie'), { method: 'DELETE' });
+/** `at` en `build`: wanneer je stopte en aan welk gebouw, als het zonder netwerk was (`src/blokken/offline.ts`). */
+export function stopStudySession(late: { at?: string; build?: string } = {}): Promise<AppStudyStopResult> {
+  return apiFetch(appApi('/studeren/sessie', late), { method: 'DELETE' });
 }
 
 export function setStudyGoal(input: {

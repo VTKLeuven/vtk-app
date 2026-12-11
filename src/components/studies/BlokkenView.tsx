@@ -14,13 +14,25 @@ import {
   setStudySubjects,
   setStudyTasks,
   startStudySession,
-  stopStudySession,
   updateStudySession,
 } from '../../api/endpoints';
 import { messageFor, useResource } from '../../api/useResource';
 import { buildingName, landmarkLine } from '../../blokken/buildings';
 import { focusWindows, windowsFrom } from '../../blokken/clock';
 import { themeToday } from '../../blokken/kerst';
+import {
+  flushPending,
+  isOffline,
+  pendingSteps,
+  queueStep,
+  sendStep,
+  sessionKey,
+  shouldWait,
+  withPending,
+  type Flushed,
+  type PendingStep,
+  type StepAction,
+} from '../../blokken/offline';
 import { widgetCity, widgetOverview } from '../../blokken/widget';
 import { YellowHead, YellowHeadButton } from '../../components/YellowHead';
 import { Button, Card, ErrorState, Loading, StaleNotice } from '../../components/ui';
@@ -68,6 +80,10 @@ import type { StudiesTabs } from './tabs';
  * **De andere apps kunnen op slot** zolang de teller loopt (december 2026,
  * `src/focus.ts`), en de widget op het startscherm toont dezelfde teller. Vanaf
  * `lockRequiredFrom` telt enkel tijd met slot in de ranglijsten.
+ *
+ * **Pauzeren, hervatten en stoppen lukken ook zonder netwerk** (december 2026): het
+ * gebeurt meteen op het toestel en gaat later door naar de server, met het moment
+ * waarop het gebeurde (`src/blokken/offline.ts`). Beginnen vraagt netwerk.
  */
 
 /** Hoe vaak de app zich meldt terwijl er een sessie loopt. */
@@ -108,13 +124,22 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
   const [, setTick] = useState(0);
   const anchor = useRef(0);
 
+  /** Wat de server laatst zei, zonder de stappen die nog in de wachtrij staan. */
+  const lastServer = useRef<AppStudyOverview | null>(null);
+  const viewerId = viewer?.id ?? '';
+
   // `claim`: dit toestel zette net het slot voor deze sessie.
-  const applyOverview = useCallback((next: AppStudyOverview, claim = false) => {
-    syncFocus(next, claim);
-    setOverview(next);
-    anchor.current = Date.now();
-    setTick((value) => value + 1);
-  }, []);
+  const applyOverview = useCallback(
+    (next: AppStudyOverview, claim = false) => {
+      lastServer.current = next;
+      const shown = viewerId ? withPending(next, viewerId) : next;
+      syncFocus(shown, claim);
+      setOverview(shown);
+      anchor.current = Date.now();
+      setTick((value) => value + 1);
+    },
+    [viewerId],
+  );
 
   useEffect(() => {
     if (resource.data) applyOverview(resource.data);
@@ -171,9 +196,88 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
     [applyOverview],
   );
 
+  /** Wat een stop opleverde: het gebouw in `BlokKlaar`, of de melding dat het te kort was. */
+  const finish = (result: AppStudyStopResult, stopwatch: boolean, tooShort: boolean) => {
+    if (result.build) {
+      setFinishedStopwatch(stopwatch);
+      setFinished(result);
+      void city.reload();
+      void collection.reload();
+    } else if (tooShort) {
+      Alert.alert(
+        t('Te kort voor een gebouw', 'Too short for a building'),
+        t('Onder de vijf minuten blijft er niets staan. Je tijd telt wel.', 'Under five minutes nothing stays standing. Your time still counts.'),
+      );
+    }
+  };
+
+  /**
+   * Wat de server antwoordde, meteen of toen de wachtrij eindelijk aankwam. `tooShort`:
+   * zeg het als een stop geen gebouw opleverde; later aangekomen zwijgen we daarover.
+   */
+  const settle = (flushed: Flushed, claim = false, tooShort = false) => {
+    if (flushed.overview) applyOverview(flushed.overview, claim);
+    if (flushed.stopped) finish(flushed.stopped.result, flushed.stopped.stopwatch, tooShort);
+    if (flushed.refused) {
+      setProblem(messageFor(flushed.refused));
+      void resource.reload();
+    }
+  };
+  const settleRef = useRef(settle);
+  useEffect(() => {
+    settleRef.current = settle;
+  });
+
+  /** Stuurt de wachtrij door, als er iets in staat. Zonder netwerk blijft ze gewoon staan. */
+  const flush = useCallback(async (): Promise<boolean> => {
+    if (!viewerId || pendingSteps(viewerId).length === 0) return false;
+    settleRef.current(await flushPending(viewerId));
+    return true;
+  }, [viewerId]);
+
+  /**
+   * Pauzeren, hervatten of stoppen: meteen doorgestuurd, of zonder netwerk eerst op het
+   * toestel en later naar de server (`src/blokken/offline.ts`). Wat het slot moet doen,
+   * gebeurde al voor dit opgeroepen wordt.
+   */
+  const act = async (action: StepAction, claim = false) => {
+    if (!viewerId || !session) return;
+    setBusy(true);
+    setProblem(null);
+    const step = { ...action, userId: viewerId, key: sessionKey(session), build: session.build?.id, at: Date.now() } as PendingStep;
+    // Staat er al iets in de wachtrij, dan komt dit erachter: de volgorde telt.
+    const queued = pendingSteps(viewerId).length > 0;
+    if (queued) queueStep(step);
+    try {
+      if (queued) settle(await flushPending(viewerId), claim);
+      else settle(await sendStep(step, false), claim, Boolean(session.build));
+    } catch (error) {
+      if (!shouldWait(error)) {
+        // De server weigerde het hervatten: dan hoort het slot er ook niet op.
+        if (action.kind === 'update' && action.input.locked) unlockApps();
+        setProblem(messageFor(error instanceof Error ? error : null));
+        return;
+      }
+      if (!queued) queueStep(step);
+      if (lastServer.current) applyOverview(lastServer.current, claim);
+      setProblem(
+        isOffline(error)
+          ? t(
+              'Geen verbinding. Het staat al zo op je toestel; we geven het door zodra je weer netwerk hebt.',
+              'No connection. It is already done on your phone; we will pass it on as soon as you are back online.',
+            )
+          : messageFor(error instanceof Error ? error : null),
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
   /** Eerst het slot, dan de sessie; lukt de sessie niet, dan gaat het slot er weer af. */
   const start = (input: StartInput, withLock: boolean) =>
     call(async () => {
+      // Wat nog wachtte, gaat eerst: een oude stop mag nooit een nieuwe sessie stoppen.
+      await flush();
       const entry = input.pomodoro === undefined ? null : STUDY_POMODOROS[input.pomodoro];
       const cycle = entry && { focusSeconds: entry.focus * 60, restSeconds: entry.rest * 60 };
       const now = Date.now();
@@ -203,43 +307,29 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
       }
     }, true);
 
-  const pauseOrResume = () =>
-    call(async () => {
-      if (!session?.paused) return updateStudySession({ action: 'pause', ...lockReport(session) });
-      if (!session.locked || !ownsLock(session)) return updateStudySession({ action: 'resume' });
-      const locked = await lockApps(null, windows);
-      try {
-        return await updateStudySession({ action: 'resume', locked });
-      } catch (error) {
-        if (locked) unlockApps();
-        throw error;
-      }
-      // Enkel wie het slot had, houdt het; een tweede toestel neemt het niet over.
-    }, Boolean(session?.paused && session.locked && ownsLock(session)));
+  /** Ook zonder netwerk: het slot gaat er bij een pauze meteen af en bij hervatten weer op. */
+  const pauseOrResume = async () => {
+    if (!session) return;
+    if (!session.paused) return act({ kind: 'update', input: { action: 'pause', ...lockReport(session) } });
+    // Enkel wie het slot had, houdt het; een tweede toestel neemt het niet over.
+    if (!session.locked || !ownsLock(session)) return act({ kind: 'update', input: { action: 'resume' } });
+    const locked = await lockApps(null, windows);
+    return act({ kind: 'update', input: { action: 'resume', locked } }, true);
+  };
 
   const skipBreak = () => call(() => updateStudySession({ action: 'skipBreak', ...lockReport(session) }));
 
   /** Het slot gaat er meteen af, ook zonder netwerk: niemand blijft opgesloten. */
-  const stop = () =>
-    call(async () => {
-      const report = lockReport(session);
-      if (ownsLock(session)) unlockApps();
-      if (report.locked === false) await updateStudySession({ action: 'heartbeat', ...report });
-      const wasStopwatch = session?.build?.mode === 'stopwatch';
-      const result = await stopStudySession();
-      if (result.build) {
-        setFinishedStopwatch(wasStopwatch);
-        setFinished(result);
-        void city.reload();
-        void collection.reload();
-      } else if (session?.build) {
-        Alert.alert(
-          t('Te kort voor een gebouw', 'Too short for a building'),
-          t('Onder de vijf minuten blijft er niets staan. Je tijd telt wel.', 'Under five minutes nothing stays standing. Your time still counts.'),
-        );
-      }
-      return result.overview;
-    });
+  const stop = async () => {
+    if (!viewerId || !session) return;
+    const report = lockReport(session);
+    if (ownsLock(session)) unlockApps();
+    // Viel het slot al eerder weg, dan zegt de server eerst tot wanneer het er stond.
+    if (report.locked === false) {
+      queueStep({ kind: 'update', input: { action: 'heartbeat', ...report }, userId: viewerId, key: sessionKey(session), build: session.build?.id, at: Date.now() });
+    }
+    await act({ kind: 'stop', stopwatch: session.build?.mode === 'stopwatch' });
+  };
 
   /** Afvinken staat er meteen; lukt het bewaren niet, dan zet de server het terug. */
   const saveTasks = (buildId: string, tasks: AppStudyTask[]) => {
@@ -265,28 +355,39 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
     const period = session ? HEARTBEAT_MS : ROOM_REFRESH_MS;
     const timer = setInterval(() => {
       if (AppState.currentState !== 'active') return;
-      if (session) {
+      // Eerst wat zonder netwerk gebeurde; het antwoord daarop is ook het levensteken.
+      if (pendingSteps(viewer.id).length > 0) {
+        void flush().catch(() => {});
+      } else if (session) {
         void updateStudySession({ action: 'heartbeat', ...lockReport(session) }).then((next) => applyOverview(next)).catch(() => {});
       } else {
         void fetchStudyOverview().then((next) => applyOverview(next)).catch(() => {});
       }
     }, period);
     return () => clearInterval(timer);
-  }, [viewer, session, applyOverview]);
+  }, [viewer, session, applyOverview, flush]);
 
   /**
    * Terug in de app: meteen een levensteken, zodat de klok en de zaal kloppen
    * met wat de server telde terwijl de telefoon weg lag. Weggaan pauzeert niet:
-   * de teller loopt door (zie boven).
+   * de teller loopt door (zie boven). Stond er nog iets in de wachtrij, dan gaat dat eerst.
    */
   useEffect(() => {
-    if (!session) return;
+    if (!viewerId) return;
     const subscription = AppState.addEventListener('change', (state) => {
       if (state !== 'active') return;
-      void updateStudySession({ action: 'heartbeat', ...lockReport(session) }).then((next) => applyOverview(next)).catch(() => {});
+      if (pendingSteps(viewerId).length > 0) void flush().catch(() => {});
+      else if (session) {
+        void updateStudySession({ action: 'heartbeat', ...lockReport(session) }).then((next) => applyOverview(next)).catch(() => {});
+      }
     });
     return () => subscription.remove();
-  }, [session, applyOverview]);
+  }, [viewerId, session, applyOverview, flush]);
+
+  // Bij het openen: wat nog wachtte, meteen proberen.
+  useEffect(() => {
+    void flush().catch(() => {});
+  }, [flush]);
 
   // Terugkomen van het groepsscherm hoort de lijst bij te werken; daar kan net
   // een groep bijgekomen of verdwenen zijn. De eerste keer haalt `useResource` zelf op.

@@ -49,7 +49,13 @@ geen knop bij die de vraag overslaat.
   Android kijkt de service naar de klok, op iOS is er een plan per ronde (niet per
   pauze: iOS weigert een plan korter dan een kwartier). Dat plan kan een halve
   minuut afwijken. In de pauze zegt `lockState` nog altijd `locked`.
-- **Stoppen werkt ook zonder netwerk**: het slot gaat eraf voor de server antwoordt.
+- **Pauzeren, hervatten en stoppen werken ook zonder netwerk** (december 2026; tot dan
+  enkel het slot bij stoppen, en de teller bleef staan): het slot gaat eraf of weer aan
+  voor de server antwoordt, de teller en de widget volgen meteen, en de stap gaat in een
+  wachtrij op het toestel (`src/blokken/offline.ts`). Zodra er weer netwerk is, vertrekt
+  hij met het moment waarop hij gebeurde en het gebouw; de server legt dat moment tussen
+  het laatste levensteken en nu, en laat een ander gebouw staan (`actionMoment` en
+  `actionApplies` in `lib/app-api/study.ts`). Beginnen vraagt netwerk.
 - **Pauze haalt het slot eraf** en telt volledig als pauze.
 - **Valt het slot weg** (toestemming ingetrokken, service gestopt), dan knipt de
   server de sessie op dat moment; de rest loopt verder zonder slot.

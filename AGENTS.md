@@ -723,8 +723,9 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
   (`LessonsWidgetProvider.kt`, `DayWidgetProvider.kt`); zie `docs/blokken-slot.md`.
 - `src/focus.ts`, `src/components/studies/FocusSheet.tsx` - de andere apps op slot
   zolang de teller van samen blokken loopt, en de widget. Het slot gaat altijd
-  vanzelf open op `session.closesAt`, en stoppen haalt het eraf ook zonder netwerk;
-  houd dat zo. Zie `docs/blokken-slot.md`.
+  vanzelf open op `session.closesAt`, en pauzeren en stoppen halen het eraf ook zonder
+  netwerk (`src/blokken/offline.ts`: de stap gebeurt meteen op het toestel en gaat later
+  met zijn moment naar de server); houd dat zo. Zie `docs/blokken-slot.md`.
 - `src/api/useResource.ts` - het patroon van elk scherm dat gegevens ophaalt:
   cache tonen, ophalen, en het zeggen wanneer die verversing niet lukte.
 - `src/format.ts` - datums, uren en geld, altijd in `Europe/Brussels`.
