@@ -676,8 +676,10 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
   terug uit: een lijn van links naar rechts bracht je anders een scherm terug. Een studiedag loopt daar van 4:00 tot 4:00: het einde van
   een sessie die voor 4:00 begon, telt voor de avond ervoor. De figuren tekent
   `scripts/blokken/bezoek.py`; hun plek op een dak staat als `roofs` in `sprites.json`.
-  Op bezoek gaan kan ook in de praesidiumgroep (december 2026); een melding komt er dan
-  enkel voor wie `study.praesidium` aanzette. Wie meer dan een vogel heeft, draagt ze
+  Op bezoek gaan kan ook in de praesidiumgroep (december 2026). De melding van een bezoek
+  volgt enkel `study.visit`, ook uit die groep (sinds 11 december 2026; `study.praesidium`
+  geldt enkel voor pauze, aanmoedigen en porren), en komt in de taal van de app van wie ze
+  krijgt: de app stuurt `locale` mee bij `/push/register`. Wie meer dan een vogel heeft, draagt ze
   naast elkaar op hetzelfde dak, en op Mijn Leuven elk op een eigen dak. Het eiland van
   de groep en dat op bezoek openen met een tik over het hele scherm (`EilandViewer.tsx`).
   **VTK-dagen op het eiland** (december 2026, https://claude.ai/artifact/Pgx5mTKoBWjqrZG66px5ck):

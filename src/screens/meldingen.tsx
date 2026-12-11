@@ -79,13 +79,16 @@ const TOPICS: Record<AppNotificationTopic, { label: string; hint: string }> = {
   },
   'study.visit': {
     label: t('Iemand was op bezoek', 'Someone came by'),
-    hint: t('Als een groepsgenoot een bloem, tekening of briefje bij je gebouw achterliet.', 'When someone in your group left a flower, drawing or note by your building.'),
+    hint: t(
+      'Als een groepsgenoot een bloem, tekening of briefje op je eiland achterliet. Ook uit de praesidiumgroep, en hoogstens één keer per dag per persoon.',
+      'When someone in your group left a flower, drawing or note on your island. Also from the praesidium group, and at most once a day per person.',
+    ),
   },
   'study.praesidium': {
     label: t('Ook uit de praesidiumgroep', 'Also from the praesidium group'),
     hint: t(
-      'Staat uit tot je het aanzet. Dan gelden pauze, aanmoedigen en porren ook voor die groep.',
-      'Off until you turn it on. Then breaks, cheers and nudges also apply to that group.',
+      'Staat uit tot je het aanzet. Dan krijg je pauze, aanmoedigen en porren ook uit die groep. Een bezoek op je eiland krijg je altijd, zolang "Iemand was op bezoek" aan staat.',
+      'Off until you turn it on. Then you also get breaks, cheers and nudges from that group. A visit to your island always comes through, as long as "Someone came by" is on.',
     ),
   },
   'spel.duel': {

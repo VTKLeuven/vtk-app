@@ -3,6 +3,7 @@ import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 
 import { registerPushToken, unregisterPushToken } from './api/bootstrap';
+import { LANG } from './i18n';
 import { getPref, setPref, clearPref } from './storage';
 
 /**
@@ -16,7 +17,9 @@ import { getPref, setPref, clearPref } from './storage';
  * systeeminstellingen. De knop onder Meldingen blijft voor wie later wil.
  *
  * Het token wordt bij elke start opnieuw aangemeld, want het besturingssysteem
- * kan het vervangen zonder dat de app dat merkt.
+ * kan het vervangen zonder dat de app dat merkt. De taal van de app gaat mee
+ * (december 2026), zodat een bericht van een groepsgenoot in die taal aankomt; wie
+ * van taal wisselt, herstart de app en meldt zich dus opnieuw aan.
  */
 
 const ASKED_KEY = 'push-asked';
@@ -82,6 +85,7 @@ export async function enablePush(): Promise<boolean> {
       token,
       platform: Platform.OS === 'ios' ? 'ios' : 'android',
       appVersion: Constants.expoConfig?.version,
+      locale: LANG,
     });
     setPref(TOKEN_KEY, token);
     return true;
@@ -109,10 +113,11 @@ export async function disablePush(): Promise<void> {
 /**
  * Vraagt één keer vanzelf om pushberichten, voor wie ingelogd is en er nog nooit
  * over besliste. Wie het al weigerde (hier of in de systeeminstellingen), krijgt
- * de vraag niet opnieuw; wie al toestemming gaf, wordt stil aangemeld.
+ * de vraag niet opnieuw; wie al toestemming gaf, wordt stil aangemeld. Wie al
+ * besliste en push aan heeft, meldt zijn token (en zijn taal) opnieuw aan.
  */
 export async function askPushOnce(): Promise<void> {
-  if (hasBeenAsked()) return;
+  if (hasBeenAsked()) return refreshPushRegistration();
   try {
     const { status } = await Notifications.getPermissionsAsync();
     if (status === 'denied') {
