@@ -712,7 +712,11 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
   naar de foto in `castle` in `render.ts`), om in te zoomen. Vanaf `WIDE_FROM` (19) mensen is ze een
   panorama in twee of drie rijen waar je in de kaart door veegt: het praesidium is met tachtig, en
   verkleind tot de kaart was niemand nog te herkennen;
-  in de praesidiumgroep ook per post, in het blad van die post. Burgieclan toont de figuren
+  in de praesidiumgroep ook per post, in het blad van die post. Een rij staat 21 px hoger dan de rij ervoor, zodat elk gezicht met de schouders boven
+  de haren vooraan uitkomt, en de grootsten staan achteraan (12 december 2026). Een neus is een
+  schaduwpixel en geen blokje, lang haar hangt onder de schouder enkel achter de rug, en een
+  fleece of hoodie (`los` in `TOPS`) heeft geen taille: anders vulde het logo van de praesidiumtrui
+  de hele taille. Burgieclan toont de figuren
   ook (december 2026), met dezelfde code.
   **Je avatar tekenen** (`src/screens/tekenen.tsx`, `src/avatar/drawing.ts`, 9 december 2026):
   20 bij 20 pixels zoals de andere avatars, in de kleuren van `STUDY_DRAWING_PALETTE`, op drie
