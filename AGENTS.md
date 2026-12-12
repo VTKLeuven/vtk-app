@@ -791,8 +791,15 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
   de app zelf bewaard (`src/data/liederboek.json`). Zie `docs/liederboek.md`.
 - `src/spel/`, `src/components/spel/`, `src/pixel/`, `src/screens/spelen.tsx`,
   `quiz.tsx`, `spel/[key].tsx` - Spelen (december 2026): het weetje van de dag,
-  de quiz van de dag (tien vragen, dezelfde voor jou en je vrienden) en
-  eenendertig spelletjes met een ingenieurskant, als sectie op Home en als scherm. Welke
+  de quiz van de dag (tien vragen, sinds 12 december 2026 voor iedereen dezelfde) en
+  eenendertig spelletjes met een ingenieurskant, als sectie op Home en als scherm.
+  **Iedereen speelt dezelfde puzzels in dezelfde volgorde** (12 december 2026): ingelogd
+  vraagt elke poging haar zaadje aan de site (`POST /spel/scores/:spel/start`), en je
+  n-de poging in een periode is voor iedereen dezelfde. De teller gaat op bij het starten,
+  zodat opnieuw beginnen de volgende puzzel geeft. De periode van de ranglijst is een beurt
+  van de rotatie uit de admin, zonder rotatie een week (`boardPeriod` op de site). Een
+  uitdaging telt niet voor de ranglijst. Zonder login of zonder antwoord van de site speel
+  je met een eigen zaadje (`newSeed`). Welke
   spelletjes er zijn en hoe hun score telt, staat in het contract (`APP_GAMES`);
   welke er vandaag getoond worden (alles, of een rotatie), stelt het bestuur in
   onder Admin › Website › App › Spelletjes en komt mee als `lineup` (`lineupGames`

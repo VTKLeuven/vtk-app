@@ -20,7 +20,9 @@ import {
   type AppCudiTimeslots,
   type AppFriends,
   type AppFriendTimetable,
+  type AppGameAttempt,
   type AppGameBoard,
+  type AppGamePeriod,
   type AppGameKey,
   type AppLocale,
   type AppMyOrder,
@@ -119,6 +121,12 @@ function brusselsDateKey(offsetDays = 0): string {
   return `${y}-${m}-${day}`;
 }
 
+/** De periode van een ranglijst in de demo: deze week, maandag tot en met zondag. */
+function demoGamePeriod(): AppGamePeriod {
+  const back = (new Date(`${brusselsDateKey()}T12:00:00Z`).getUTCDay() + 6) % 7;
+  return { from: brusselsDateKey(-back), until: brusselsDateKey(6 - back) };
+}
+
 function isoAt(offsetDays: number, hour: number, minute = 0): string {
   const d = new Date();
   d.setDate(d.getDate() + offsetDays);
@@ -161,6 +169,7 @@ type DemoMutableState = {
   quizStarted: boolean;
   quizAnswers: (AppQuizAnswerResult | null)[];
   gameBests: Partial<Record<AppGameKey, number>>;
+  gameAttempts: Partial<Record<AppGameKey, number>>;
 };
 
 function createInitialState(): DemoMutableState {
@@ -230,6 +239,7 @@ function createInitialState(): DemoMutableState {
     quizStarted: false,
     quizAnswers: [null, null, null],
     gameBests: { rekenen: 42, eenheden: 35, binair: 28 },
+    gameAttempts: {},
   };
 }
 
@@ -2075,9 +2085,18 @@ export async function handleDemoRequest(
         { friendId: null, name: 'Demo Student', me: true, score: state.gameBests[game] ?? score },
         { friendId: 'demo-friend-1', name: 'Lotte Peeters', me: false, score: 38 },
       ],
+      period: demoGamePeriod(),
       record,
       weekRecord: record,
     };
+  }
+  const attemptMatch = /^\/api\/app\/v1\/spel\/scores\/([^/]+)\/start$/.exec(pathname);
+  if (attemptMatch && method === 'POST') {
+    const game = decodeURIComponent(attemptMatch[1]) as AppGameKey;
+    const attempt = (state.gameAttempts[game] ?? 0) + 1;
+    state.gameAttempts[game] = attempt;
+    const result: AppGameAttempt = { game, attempt, seed: 1_000 + attempt, period: demoGamePeriod() };
+    return result;
   }
   const scoreBoardMatch = /^\/api\/app\/v1\/spel\/scores\/([^/]+)$/.exec(pathname);
   if (scoreBoardMatch && method === 'GET') {
@@ -2087,6 +2106,7 @@ export async function handleDemoRequest(
       game,
       best,
       weekBest: best,
+      period: demoGamePeriod(),
       board: [
         ...(best !== null ? [{ friendId: null, name: 'Demo Student', me: true, score: best }] : []),
         { friendId: 'demo-friend-1', name: 'Lotte Peeters', me: false, score: 38 },

@@ -3,15 +3,16 @@ import { Swords } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
 import { Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 
-import type { AppDuel, AppGameKey, AppGameScoreResult } from '../../api/contract';
-import { createDuel, fetchFriends, fetchGameBoard, playDuel, submitGameScore } from '../../api/endpoints';
+import type { AppDuel, AppGameKey, AppGamePeriod, AppGameScoreResult } from '../../api/contract';
+import { createDuel, fetchFriends, fetchGameBoard, playDuel, startGameAttempt, submitGameScore } from '../../api/endpoints';
 import { messageFor, useResource } from '../../api/useResource';
 import { HeadScroll } from '../../components/HeadScroll';
 import { PageHead } from '../../components/PageHead';
 import { GameView } from '../../components/spel/games';
 import { Board } from '../../components/spel/SpelCards';
 import { Button, Card, Empty, InlineError, SectionHeading } from '../../components/ui';
-import { t } from '../../i18n';
+import { formatDayShort } from '../../format';
+import { LANG, t } from '../../i18n';
 import { useTabRouter } from '../../navigation';
 import { PixelSprite, PixelTileView } from '../../pixel/PixelSprite';
 import { TROPHY } from '../../pixel/sprites';
@@ -28,12 +29,21 @@ type Phase =
   | { name: 'result'; seed: number; score: number; saved: AppGameScoreResult | null; duel: AppDuel | null; error: string | null };
 
 /**
- * Eén spelletje: eerst de uitleg met je beste score en de ranglijst van de week,
- * dan het spel, dan je score. Ben je ingelogd, dan gaat die naar de server, en
- * kan je een vriend uitdagen om exact hetzelfde spel (zelfde zaadje) te spelen.
+ * Eén spelletje: eerst de uitleg met je beste score en de ranglijst van deze
+ * periode, dan het spel, dan je score. Ben je ingelogd, dan gaat die naar de
+ * server, en kan je een vriend uitdagen om exact hetzelfde spel (zelfde zaadje)
+ * te spelen.
+ *
+ * **Iedereen speelt dezelfde reeks** (december 2026): ingelogd vraagt elke poging
+ * haar zaadje aan de server (`startGameAttempt`), en je n-de poging in een periode
+ * is voor iedereen dezelfde puzzel. De periode volgt de rotatie van de spelletjes
+ * in de admin, en zonder rotatie is het een week. Lukt die vraag niet (geen
+ * netwerk, of een server die ze nog niet kent), dan speel je met een eigen zaadje,
+ * zoals vroeger.
  *
  * Met `?duel=<id>` speel je een uitdaging die je kreeg: het zaadje komt dan van
- * de uitdaging, en je score gaat ook naar de uitdager.
+ * de uitdaging, en je score gaat enkel naar de uitdaging. Ze telt niet voor de
+ * ranglijst: het is de puzzel van je vriend, niet de volgende in je reeks.
  */
 export default function SpelScreen() {
   const params = useLocalSearchParams<{ key: string; duel?: string }>();
@@ -58,8 +68,27 @@ function Game({ info, duelId }: { info: GameInfo; duelId: string | null }) {
   const duel = duelId ? (spel.data?.duels.find((candidate) => candidate.id === duelId) ?? null) : null;
   const duelOpen = duel !== null && duel.status === 'open' && duel.role === 'opponent' && duel.myScore == null;
   const [phase, setPhase] = useState<Phase>({ name: 'intro' });
+  const [starting, setStarting] = useState(false);
 
-  const start = () => setPhase({ name: 'play', seed: duelOpen ? duel.seed : newSeed(), round: Date.now() });
+  const start = async () => {
+    if (starting) return;
+    if (duelOpen) {
+      setPhase({ name: 'play', seed: duel.seed, round: Date.now() });
+      return;
+    }
+    let seed = newSeed();
+    if (viewer) {
+      setStarting(true);
+      try {
+        seed = (await startGameAttempt(info.key)).seed;
+      } catch {
+        // Zonder antwoord speel je toch, met een eigen zaadje.
+      } finally {
+        setStarting(false);
+      }
+    }
+    setPhase({ name: 'play', seed, round: Date.now() });
+  };
 
   const finish = useCallback(
     (raw: number, seed: number) => {
@@ -68,9 +97,9 @@ function Game({ info, duelId }: { info: GameInfo; duelId: string | null }) {
       if (!viewer) return;
       void (async () => {
         try {
-          // Een uitdaging telt ook voor je ranglijst; de score gaat eerst daarheen,
-          // zodat een verlopen uitdaging je score niet doet verdwijnen.
-          const saved = await submitGameScore(info.key, score);
+          // Een uitdaging telt niet voor de ranglijst: dat is de puzzel van je
+          // vriend, niet de volgende in je reeks.
+          const saved = duelOpen ? null : await submitGameScore(info.key, score);
           const playedDuel = duelOpen ? await playDuel(duel.id, score) : null;
           setPhase((current) => (current.name === 'result' && current.seed === seed ? { ...current, saved, duel: playedDuel } : current));
           void board.reload();
@@ -89,6 +118,7 @@ function Game({ info, duelId }: { info: GameInfo; duelId: string | null }) {
 
   const playing = phase.name === 'play';
   const rows = board.data?.board ?? [];
+  const period = board.data?.period;
 
   return (
     <HeadScroll
@@ -119,14 +149,26 @@ function Game({ info, duelId }: { info: GameInfo; duelId: string | null }) {
                 </Text>
               </View>
             ) : null}
-            <Button label={duelOpen ? t('Uitdaging spelen', 'Play the challenge') : t('Speel', 'Play')} onPress={start} />
+            <Button
+              label={duelOpen ? t('Uitdaging spelen', 'Play the challenge') : t('Speel', 'Play')}
+              onPress={() => void start()}
+              busy={starting}
+            />
+            {viewer && !duelOpen ? (
+              <Text style={styles.hint}>
+                {t(
+                  'Iedereen krijgt dezelfde puzzels in dezelfde volgorde: je eerste poging is voor iedereen dezelfde, je tweede ook, enzovoort.',
+                  'Everyone gets the same puzzles in the same order: your first attempt is the same for everyone, and so is your second, and so on.',
+                )}
+              </Text>
+            ) : null}
             {!viewer ? (
               <Text style={styles.hint}>{t('Log in om je scores bij te houden en vrienden uit te dagen.', 'Log in to keep your scores and challenge friends.')}</Text>
             ) : null}
           </Card>
           {viewer ? (
             <View style={styles.section}>
-              <SectionHeading>{t('Deze week', 'This week')}</SectionHeading>
+              <SectionHeading>{periodLabel(period)}</SectionHeading>
               <Card>
                 {board.data?.best != null ? (
                   <Text style={styles.best}>{t(`Je beste ooit: ${formatScore(info, board.data.best)}`, `Your best ever: ${formatScore(info, board.data.best)}`)}</Text>
@@ -134,7 +176,7 @@ function Game({ info, duelId }: { info: GameInfo; duelId: string | null }) {
                 <Board
                   rows={rows}
                   format={(row) => formatScore(info, row.score)}
-                  empty={board.loading ? t('Ranglijst ophalen...', 'Loading leaderboard...') : t('Nog niemand speelde deze week. Jij eerst?', 'Nobody played this week yet. You first?')}
+                  empty={board.loading ? t('Ranglijst ophalen...', 'Loading leaderboard...') : t('Nog niemand speelde. Jij eerst?', 'Nobody played yet. You first?')}
                 />
               </Card>
             </View>
@@ -152,7 +194,8 @@ function Game({ info, duelId }: { info: GameInfo; duelId: string | null }) {
           phase={phase}
           signedIn={Boolean(viewer)}
           fromDuel={duelOpen}
-          onAgain={start}
+          onAgain={() => void start()}
+          starting={starting}
           onLogin={() => router.push('/inloggen')}
           rows={rows}
         />
@@ -167,6 +210,7 @@ function Result({
   signedIn,
   fromDuel,
   onAgain,
+  starting,
   onLogin,
   rows,
 }: {
@@ -175,6 +219,7 @@ function Result({
   signedIn: boolean;
   fromDuel: boolean;
   onAgain: () => void;
+  starting: boolean;
   onLogin: () => void;
   rows: { friendId: string | null; name: string; me: boolean; score: number }[];
 }) {
@@ -184,7 +229,8 @@ function Result({
   else if (duel?.outcome === 'lost') headline = t(`${duel.friendName} was beter`, `${duel.friendName} did better`);
   else if (duel?.outcome === 'draw') headline = t('Gelijkspel', 'A draw');
   else if (saved?.record) headline = t('Nieuw record!', 'New record!');
-  else if (saved?.weekRecord) headline = t('Je beste van de week', 'Your best this week');
+  else if (saved?.weekRecord) headline = isWeek(saved.period) ? t('Je beste van de week', 'Your best this week') : t('Je beste van deze ronde', 'Your best this round');
+  const saving = signedIn && !error && (fromDuel ? !duel : !saved);
 
   return (
     <>
@@ -197,9 +243,12 @@ function Result({
         {saved && !saved.record && saved.best != null ? (
           <Text style={styles.hint}>{t(`Je beste ooit: ${formatScore(info, saved.best)}`, `Your best ever: ${formatScore(info, saved.best)}`)}</Text>
         ) : null}
-        {signedIn && !saved && !error ? <Text style={styles.hint}>{t('Score opslaan...', 'Saving score...')}</Text> : null}
+        {saving ? <Text style={styles.hint}>{t('Score opslaan...', 'Saving score...')}</Text> : null}
+        {fromDuel && duel ? (
+          <Text style={styles.hint}>{t('Een uitdaging telt niet voor de ranglijst.', 'A challenge does not count for the leaderboard.')}</Text>
+        ) : null}
         {error ? <InlineError>{error}</InlineError> : null}
-        <Button label={t('Nog eens', 'Play again')} onPress={onAgain} />
+        <Button label={t('Nog eens', 'Play again')} onPress={onAgain} busy={starting} />
         {!signedIn ? <Button label={t('Inloggen om je score te bewaren', 'Log in to keep your score')} variant="ghost" onPress={onLogin} /> : null}
       </Card>
 
@@ -207,14 +256,30 @@ function Result({
 
       {saved ? (
         <View style={styles.section}>
-          <SectionHeading>{t('Deze week', 'This week')}</SectionHeading>
+          <SectionHeading>{periodLabel(saved.period)}</SectionHeading>
           <Card>
-            <Board rows={saved.board.length ? saved.board : rows} format={(row) => formatScore(info, row.score)} empty={t('Nog niemand speelde deze week.', 'Nobody played this week yet.')} />
+            <Board rows={saved.board.length ? saved.board : rows} format={(row) => formatScore(info, row.score)} empty={t('Nog niemand speelde.', 'Nobody played yet.')} />
           </Card>
         </View>
       ) : null}
     </>
   );
+}
+
+/** Is de periode een week van maandag tot en met zondag? Zonder periode (een oudere server) ook. */
+function isWeek(period: AppGamePeriod | undefined): boolean {
+  if (!period) return true;
+  const from = new Date(`${period.from}T12:00:00Z`);
+  const days = Math.round((Date.parse(`${period.until}T12:00:00Z`) - from.getTime()) / 86_400_000) + 1;
+  return days === 7 && from.getUTCDay() === 1;
+}
+
+/** De kop boven de ranglijst: "Deze week", "Vandaag" of "Tot en met zo 13 dec". */
+function periodLabel(period: AppGamePeriod | undefined): string {
+  if (isWeek(period) || !period) return t('Deze week', 'This week');
+  if (period.from === period.until) return t('Vandaag', 'Today');
+  const until = formatDayShort(`${period.until}T12:00:00Z`, LANG);
+  return t(`Tot en met ${until}`, `Until ${until}`);
 }
 
 /** Een vriend uitdagen met dit spel en deze score: hij krijgt hetzelfde zaadje. */

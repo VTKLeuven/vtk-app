@@ -42,6 +42,7 @@ import type {
   AppPiano,
   AppDuel,
   AppFriendCode,
+  AppGameAttempt,
   AppGameBoard,
   AppGameKey,
   AppGameScoreResult,
@@ -923,6 +924,14 @@ export function answerQuiz(
 
 export function submitGameScore(game: AppGameKey, score: number): Promise<AppGameScoreResult> {
   return apiFetch<AppGameScoreResult>(appApi('/spel/scores'), { method: 'POST', body: { game, score } });
+}
+
+/**
+ * De volgende poging van een spel: voor iedereen dezelfde puzzel op dezelfde plaats
+ * in de reeks. De teller gaat op bij het starten, niet bij de score.
+ */
+export function startGameAttempt(game: AppGameKey): Promise<AppGameAttempt> {
+  return apiFetch<AppGameAttempt>(appApi(`/spel/scores/${encodeURIComponent(game)}/start`), { method: 'POST' });
 }
 
 export function fetchGameBoard(game: AppGameKey): Promise<AppGameBoard> {

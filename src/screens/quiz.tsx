@@ -20,7 +20,7 @@ import { COLORS, FONTS, PIXEL, RADIUS, SPACING } from '../theme/tokens';
 
 /**
  * De quiz van de dag: tien vragen, twintig seconden per vraag. Welke vragen het
- * zijn, kiest de server (dezelfde voor jou en je vrienden), en ook of je antwoord
+ * zijn, kiest de server (sinds december 2026 voor iedereen dezelfde), en ook of je antwoord
  * juist is: de app krijgt het antwoord pas nadat je koos. Daarna zie je hoe je
  * vrienden het deden.
  */
@@ -104,8 +104,8 @@ export default function QuizScreen() {
         <Text style={styles.title}>{t(`${current.questionCount} vragen over ingenieursdingen`, `${current.questionCount} engineering questions`)}</Text>
         <Text style={styles.body}>
           {t(
-            `Je hebt ${current.secondsPerQuestion} seconden per vraag. Eens begonnen, telt het. Je vrienden krijgen dezelfde vragen.`,
-            `You get ${current.secondsPerQuestion} seconds per question. Once you start, it counts. Your friends get the same questions.`,
+            `Je hebt ${current.secondsPerQuestion} seconden per vraag. Eens begonnen, telt het. Iedereen krijgt dezelfde vragen.`,
+            `You get ${current.secondsPerQuestion} seconds per question. Once you start, it counts. Everyone gets the same questions.`,
           )}
         </Text>
         <Button label={t('Starten', 'Start')} busy={busy} onPress={() => void begin()} />
