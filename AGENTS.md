@@ -630,9 +630,12 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
   bonnetjes van VTK en zijn niet te koop; houd namen en teksten nuchter.
   **Burgieclan toont dit ook** (tab Blokken, december 2026, `frontend/src/components/blokken/`
   daar): een port van deze schermen op dezelfde routes van de site, met een kopie van
-  het contract, `sprites.json`, `plans.json` en de avatars. Maak je hier nieuwe
-  tekeningen of een avatar, draai dan daar `npm run blokken:sync`; een nieuw scherm
-  of een nieuwe regel moet daar met de hand mee.
+  het contract, `sprites.json`, `plans.json`, `feest.json`, `podium.json`, de avatars en de
+  code van de figuur (`src/avatar/voxel.ts`, `png.ts`, `render.ts`, `drawing.ts`). Sinds 12
+  december 2026 heeft ze alles van hier, ook bezoek, de vogels, de figuur, tekenen, het feest
+  en de kerstman. Maak je hier nieuwe tekeningen, een avatar of iets aan die vier bestanden,
+  draai dan daar `npm run blokken:sync`; een nieuw scherm, een nieuwe regel of iets in
+  `src/avatar/catalog.ts` moet daar met de hand mee.
   Vijf grote bouwwerken (`STUDY_LANDMARKS`) bouw je met uren en niet met een timer.
   Het eiland zelf is `BlokEiland.tsx`: een stad met een ring, kromme straten en de Dijle
   (de plannen komen uit `kaart.py`, in `src/blokken/plans.json`), met verkeer en easter eggs die je kan
@@ -710,7 +713,7 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
   panorama in twee of drie rijen waar je in de kaart door veegt: het praesidium is met tachtig, en
   verkleind tot de kaart was niemand nog te herkennen;
   in de praesidiumgroep ook per post, in het blad van die post. Burgieclan toont de figuren
-  nog niet: daar staat een oude kopie van het contract.
+  ook (december 2026), met dezelfde code.
   **Je avatar tekenen** (`src/screens/tekenen.tsx`, `src/avatar/drawing.ts`, 9 december 2026):
   20 bij 20 pixels zoals de andere avatars, in de kleuren van `STUDY_DRAWING_PALETTE`, op drie
   plaatsen naast elkaar, als laatste tegel van Burgie in de winkel. Tekenen en bewaren is gratis, zodat je al tekent terwijl je spaart;
