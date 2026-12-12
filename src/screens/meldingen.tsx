@@ -87,8 +87,8 @@ const TOPICS: Record<AppNotificationTopic, { label: string; hint: string }> = {
   'study.praesidium': {
     label: t('Ook uit de praesidiumgroep', 'Also from the praesidium group'),
     hint: t(
-      'Staat uit tot je het aanzet. Dan krijg je pauze, aanmoedigen en porren ook uit die groep. Een bezoek op je eiland krijg je altijd, zolang "Iemand was op bezoek" aan staat.',
-      'Off until you turn it on. Then you also get breaks, cheers and nudges from that group. A visit to your island always comes through, as long as "Someone came by" is on.',
+      'Pauze, aanmoedigen en porren ook uit die groep. Zet je dit uit, dan krijg je die enkel nog uit je eigen groepen. Een bezoek op je eiland krijg je altijd, zolang "Iemand was op bezoek" aan staat.',
+      'Breaks, cheers and nudges from that group too. Turn this off to only get them from your own groups. A visit to your island always comes through, as long as "Someone came by" is on.',
     ),
   },
   'spel.duel': {
