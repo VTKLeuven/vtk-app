@@ -469,7 +469,7 @@ function orderForTask(orders: AppMyOrder[], task: AppTodayTask): AppMyOrder | nu
 
 /** Hoe de blokken van "Voor jou" heten in het blad om ze te schikken. */
 const FOR_YOU_ITEMS: Record<ForYouKey, ArrangeItem<ForYouKey>> = {
-  trein: { key: 'trein', label: t('Trein naar huis', 'Train home'), icon: TrainFront },
+  trein: { key: 'trein', label: t('Trein en bus', 'Train and bus'), icon: TrainFront },
   broodjes: { key: 'broodjes', label: t('Broodjes', 'Sandwiches'), icon: Sandwich },
   taken: { key: 'taken', label: t('Tickets, shiften en andere taken', 'Tickets, shifts and other tasks'), icon: ListChecks },
   bakske: { key: 'bakske', label: t('Het nieuwste Bakske', 'The latest Bakske'), icon: Newspaper },

@@ -24,7 +24,7 @@ import {
 import { BusList } from '../components/BusList';
 import { HeadScroll } from '../components/HeadScroll';
 import { CARD_SHADOW } from '../components/HomeSection';
-import { TrainHeader, TrainRow, useMinuteTick, useStationResults } from '../components/TrainCard';
+import { lessonFor, LessonLine, TrainHeader, TrainRow, useMinuteTick, useStationResults } from '../components/TrainCard';
 import { JourneySheet } from '../components/JourneySheet';
 import { Wheel } from '../components/Wheel';
 import { RoundToggle } from '../components/RoundToggle';
@@ -58,6 +58,9 @@ import {
   recentStations,
   rememberJourney,
   stationForWeek,
+  isPendel,
+  pendelDirectionToday,
+  tripTitle,
   useTrainPrefs,
   windowEndsAt,
   type Station,
@@ -94,6 +97,8 @@ function homeStation(prefs: TrainPrefs): Station | null {
 function directionToday(prefs: TrainPrefs): 'out' | 'back' {
   const live = currentTrip(prefs);
   if (live) return live.direction;
+  // Wie pendelt: voor het omslagmoment naar Leuven, daarna naar huis.
+  if (isPendel(prefs)) return pendelDirectionToday(prefs);
   const now = brusselsMoment(currentTime());
   const day = weekdayOf(now.date);
   return day === 5 || day === 6 || (day === 0 && now.minutes < 12 * 60) ? 'back' : 'out';
@@ -251,6 +256,12 @@ export default function TreinenScreen() {
   const rows = plans ? plans.map((plan) => ({ train: plan.train, plan })) : (shown.trains ?? []).map((train) => ({ train, plan: null }));
   const openedPlan = opened && allPlans ? (allPlans.find((plan) => plan.train.key === opened.key) ?? null) : null;
   const startMs = moment ? brusselsMs(moment.date, moment.minutes) : null;
+  // Wie pendelt, met "Volgens je lessen": je eerste les als lijn tussen de treinen naar
+  // Leuven, voor nu of een moment vandaag (zoals op de kaart van Voor jou).
+  const lessonDate = moment?.date ?? nowInLeuven().date;
+  const lesson = by === 'departure' ? lessonFor(prefs, trip?.direction ?? null, lessonDate, now) : null;
+  const arrivesAt = (row: (typeof rows)[number]) => (row.plan ? row.plan.endAt : trainArrives(row.train));
+  const lateFrom = lesson ? rows.findIndex((row) => arrivesAt(row) > lesson.at) : -1;
 
   const setStations = (next: { from: Station; to: Station | null }) => {
     setJourney(next);
@@ -345,7 +356,9 @@ export default function TreinenScreen() {
           label={t('Vanaf waar je nu bent', 'From where you are now')}
           hint={
             busPrefs.fromHere
-              ? t('Vertrek weer vanaf je kot', 'Leave from your room again')
+              ? isPendel(prefs)
+                ? t('Vertrek weer vanaf je campus', 'Leave from your campus again')
+                : t('Vertrek weer vanaf je kot', 'Leave from your room again')
               : t('Reken de bus naar het station vanaf je locatie', 'Plan the bus to the station from your location')
           }
           onPress={toggleHere}
@@ -370,7 +383,7 @@ export default function TreinenScreen() {
               { value: 'bussen', label: t('Bussen', 'Buses') },
             ],
             right: (
-              <YellowHeadButton label={t('Naar huis instellen', 'Set up Going home')} onPress={() => router.push('/naar-huis')}>
+              <YellowHeadButton label={t('Trein en bus instellen', 'Set up Train and bus')} onPress={() => router.push('/naar-huis')}>
                 <Settings color={HEAD.onButton} size={19} />
               </YellowHeadButton>
             ),
@@ -541,25 +554,29 @@ export default function TreinenScreen() {
                 />
               ) : null}
               {rows.map(({ train, plan }, index) => (
-                <TrainRow
-                  key={train.key}
-                  train={train}
-                  first={index === 0 && moment === null && by === 'departure'}
-                  direction={trip ? trip.direction : 'plain'}
-                  locale={locale}
-                  door={
-                    plan && (plan.first?.chosen || plan.last?.chosen)
-                      ? {
-                          leaveAt: plan.leaveAt,
-                          endAt: plan.endAt,
-                          line: plan.first?.chosen?.line ?? plan.last?.chosen?.line ?? null,
-                          lineColor: (plan.first?.chosen ?? plan.last?.chosen)?.color ?? null,
-                        }
-                      : null
-                  }
-                  onOpen={() => setOpened(train)}
-                />
+                <View key={train.key}>
+                  {lesson && index === lateFrom ? <LessonLine lesson={lesson.lesson} /> : null}
+                  <TrainRow
+                    train={train}
+                    late={lesson !== null && lateFrom !== -1 && index >= lateFrom}
+                    first={index === 0 && moment === null && by === 'departure'}
+                    direction={trip ? trip.direction : 'plain'}
+                    locale={locale}
+                    door={
+                      plan && (plan.first?.chosen || plan.last?.chosen)
+                        ? {
+                            leaveAt: plan.leaveAt,
+                            endAt: plan.endAt,
+                            line: plan.first?.chosen?.line ?? plan.last?.chosen?.line ?? null,
+                            lineColor: (plan.first?.chosen ?? plan.last?.chosen)?.color ?? null,
+                          }
+                        : null
+                    }
+                    onOpen={() => setOpened(train)}
+                  />
+                  </View>
               ))}
+              {lesson && lateFrom === -1 && rows.length > 0 ? <LessonLine lesson={lesson.lesson} /> : null}
               <Pressable
                 accessibilityRole="button"
                 onPress={() => extend('after')}
@@ -585,7 +602,7 @@ export default function TreinenScreen() {
           now={now}
           alarmActive={alarm?.key === opened.key}
           onPin={() => {
-            pinTrip(openedPlan, trip, trip.direction === 'out' ? t('Naar huis', 'Going home') : t('Terug naar Leuven', 'Back to Leuven'));
+            pinTrip(openedPlan, trip, tripTitle(prefs, trip.direction));
             setOpened(null);
           }}
           onClose={() => setOpened(null)}

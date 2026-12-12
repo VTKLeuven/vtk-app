@@ -481,7 +481,19 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
   "Voor jou" de volgende vier treinen van Leuven naar je station, enkel binnen je
   vensters (standaard vrijdag 6:00 tot 22:00, en terug van zaterdag 6:00 tot zondag
   22:00). Eén station of twee om de week (een terugrit op maandag hoort bij het weekend
-  ervoor), en een ander station voor één weekend. Alles op het toestel. **Vereenvoudigd op
+  ervoor), en een ander station voor één weekend. Alles op het toestel. **Op kot of pendel**
+  (12 december 2026, https://claude.ai/artifact/WRUVYzonqwye8j4moQ8iG5): de eerste vraag van de
+  kaart en bovenaan de instellingen, die sindsdien Trein en bus heten (`commute` in de voorkeuren).
+  Op kot is wat hierboven staat. Wie pendelt, ziet elke lesdag (standaard ma tot vr) van 6:00 tot
+  het omslagmoment de rit van thuis naar Leuven (`back`, "Naar Leuven") en daarna tot 22:00 die naar
+  huis (`out`). Het omslagmoment is een vast uur (12:00), of met "Volgens je lessen" (standaard aan)
+  het begin van je eerste les uit de planning in de leescache (`firstLessonOn`); zonder les die dag
+  het vaste uur. Die les staat dan als lijn tussen de treinen naar Leuven, op de kaart en in Treinen,
+  en een trein die je te laat brengt, staat erna, lichter. Je plek in Leuven is voor wie pendelt
+  waar je les hebt (Arenberg of Gasthuisberg als pil): `bus.leave`, met een andere naam
+  (`leuvenPlaceName`). De pijlen in de kop van de kaart draaien de rit om tot het volgende
+  omslagmoment (`flipUntil`), voor wie vroeger naar huis gaat. Een ander station of een tweede thuis
+  geldt bij pendel per dag en per week in plaats van per weekend. **Vereenvoudigd op
   9 december 2026** (https://claude.ai/artifact/Df6wG3rinCi5QzLx9iiGLm), omdat niemand de
   vorige vorm gebruikte: de eerste keer stelt de kaart zelf twee vragen (waar thuis is, als
   adres waaruit het dichtste station volgt, en van waar je in Leuven vertrekt), zonder

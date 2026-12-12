@@ -461,7 +461,7 @@ function SkipNote({ leg }: { leg: LegPlan }) {
   if (leg.skipped === 'always') {
     return (
       <Text style={timeline.small}>
-        {t('Je neemt hier nooit de bus. Dat zet je aan onder Naar huis.', 'You never take the bus here. Change that under Going home.')}
+        {t('Je neemt hier nooit de bus. Dat zet je aan onder Trein en bus.', 'You never take the bus here. Change that under Train and bus.')}
       </Text>
     );
   }

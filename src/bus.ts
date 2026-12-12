@@ -160,6 +160,8 @@ export function setHomePlace(station: Station, place: BusPlace | null): void {
  * vertrek je in Leuven?". Het kasteel; elke halte tot twintig minuten stappen telt mee.
  */
 export const CAMPUS_ARENBERG: BusPlace = { name: 'Campus Arenberg, 3001 Heverlee', lat: 50.8637, lon: 4.6787 };
+/** Campus Gasthuisberg, de onderwijsgebouwen: een pil bij "Waar heb je meestal les?" voor wie pendelt. */
+export const CAMPUS_GASTHUISBERG: BusPlace = { name: 'Campus Gasthuisberg, 3000 Leuven', lat: 50.8776, lon: 4.6731 };
 
 /**
  * Je plek in Leuven: daar vertrek je naar huis en daar ga je terug naartoe
