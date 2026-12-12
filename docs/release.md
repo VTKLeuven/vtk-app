@@ -192,6 +192,14 @@ houdt EAS daar niet bij: iOS neemt het hoogste in App Store Connect plus één,
 Android `ANDROID_BASE_VERSION_CODE` plus het runnummer. `eas build` blijft werken
 naast deze twee; beide zetten het kanaal `production` in de build.
 
+**Wissel je tussen de twee, zet dan eerst de teller van EAS gelijk.** EAS weet niets
+van wat de workflow naar Google stuurde: na 1.6.1 (versionCode 25 uit de workflow)
+stond EAS nog op 18, en Google weigert een versionCode die niet hoger is dan wat het al
+heeft. `npx eas-cli@latest build:version:set -p android -e production` op de hoogste
+versionCode in de Play Console; de build zelf telt er dan één bij (december 2026: 25,
+en 1.7.2 werd 26). Omgekeerd moet `ANDROID_BASE_VERSION_CODE` plus het volgende
+runnummer boven de laatste EAS-build liggen.
+
 ## Na de release
 
 **JavaScript-wijzigingen** blijven over de lucht gaan, maar naar de stores pas

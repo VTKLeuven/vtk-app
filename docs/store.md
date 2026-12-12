@@ -16,7 +16,7 @@ niet opnieuw moet beginnen. Pas het hier aan wanneer je het daar aanpast.
 
 **What's New in This Version** (per versie, verplicht vanaf de tweede):
 
-- **1.6.2** (9 december 2026; alles sinds 1.6.1, de laatste versie in de App Store):
+- **1.7.2** (9 december 2026 als 1.6.2 geschreven; alles sinds 1.6.1, de laatste versie in de App Store. Bij Apple heet deze versie 1.7.2, want 1.6.2 was daar al gebruikt):
 
   ```
   Maak jezelf als blokjesfiguur: kies je lichaam, gezicht, kapsel en kleren, met stukken per studierichting, en wie op het praesidium staat, krijgt het lint en de praesidiumtrui. Of teken je eigen avatar op 20 bij 20 pixels, met drie tekeningen naast elkaar. Elke groep heeft een groepsfoto voor het kasteel van Arenberg, en in het praesidium ook elke post.
@@ -28,10 +28,14 @@ niet opnieuw moet beginnen. Pas het hier aan wanneer je het daar aanpast.
   Almadle staat naast de quiz als spel van de dag: raad het Alma-gerecht in zes beurten. Je lessen staan als widget op je beginscherm, en tijdens de blok staan je examens als lijn op Home.
   ```
 
-  Voor Google (414; ook in `play-store/whatsnew/`):
+  Voor Google (474; ook in `play-store/whatsnew/`, met de Engelse ernaast). De build voor
+  Android (versionCode 26, 12 december 2026) staat op een latere commit dan die van Apple en
+  volgt op 1.6.1 (versionCode 25), dus de tekst telt ook de scores in de Alma, de haltes in de
+  buurt, de volgorde op Home en blokken zonder netwerk mee. De kaart achter een halte staat er
+  niet in: zonder `GOOGLE_MAPS_API_KEY` opent dat speldje op Android de kaart-app.
 
   ```
-  Maak jezelf als blokjesfiguur, met stukken per richting en het praesidiumlint, of teken je eigen avatar. Elke groep heeft een groepsfoto. Ga op bezoek bij je groep en laat iets achter; vogels op je dak voor wie vroeg begint. Naar huis met de trein, deur tot deur met de bus, met overstappen en de samenstelling van de trein. Almadle als spel van de dag. Je lessen als widget, en je examens op Home tijdens de blok.
+Maak jezelf als blokjesfiguur of teken je eigen avatar, en elke groep krijgt een groepsfoto. Ga op bezoek bij je groep en laat een bloem, tekening of briefje achter. Naar huis met de trein, deur tot deur met de bus, en haltes in de buurt met hun vertrekken. Geef een Alma-gerecht een score op vijf. Almadle als spel van de dag, je lessen als widget en je examens op Home tijdens de blok. Kies zelf de volgorde op Home, en je blok pauzeren of stoppen lukt ook zonder netwerk.
   ```
 - **1.6.1** (6 december 2026; alles sinds 1.5.0, want 1.6.0 ging niet naar de
   gebruikers):
