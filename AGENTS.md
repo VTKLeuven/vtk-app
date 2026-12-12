@@ -719,7 +719,9 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
   de haren vooraan uitkomt, en de grootsten staan achteraan (12 december 2026). Een neus is een
   schaduwpixel en geen blokje, lang haar hangt onder de schouder enkel achter de rug, en een
   fleece of hoodie (`los` in `TOPS`) heeft geen taille: anders vulde het logo van de praesidiumtrui
-  de hele taille. Burgieclan toont de figuren
+  de hele taille. Elk kort kapsel wordt na het tekenen afgerond (`ROND` en
+  `afronden` in `voxel.ts`), anders werd het een helm of een pet; een kuif is een heuvel en geen
+  doos, en een hanenkam een kam. Burgieclan toont de figuren
   ook (december 2026), met dezelfde code.
   **Je avatar tekenen** (`src/screens/tekenen.tsx`, `src/avatar/drawing.ts`, 9 december 2026):
   20 bij 20 pixels zoals de andere avatars, in de kleuren van `STUDY_DRAWING_PALETTE`, op drie
