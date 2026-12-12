@@ -2,7 +2,17 @@ import { ChevronRight, Pencil, UserRound } from 'lucide-react-native';
 import { useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
-import { STUDY_AVATAR_DRAWN, STUDY_AVATARS, STUDY_COIN_MINUTES, STUDY_DRAWING_PRICE, STUDY_EARNED_AVATARS, STUDY_THEMES, type AppStudyShop } from '../api/contract';
+import {
+  STUDY_AVATAR_DRAWN,
+  STUDY_AVATARS,
+  STUDY_COIN_MINUTES,
+  STUDY_DRAWING_PRICE,
+  STUDY_EARNED_AVATARS,
+  STUDY_THEMES,
+  studyAvatarBase,
+  studyAvatarVariants,
+  type AppStudyShop,
+} from '../api/contract';
 import { fetchStudyShop, updateStudyShop } from '../api/endpoints';
 import { messageFor, useResource } from '../api/useResource';
 import { PENCIL, isBlank } from '../avatar/drawing';
@@ -58,6 +68,7 @@ export default function BlokWinkelScreen() {
   const router = useTabRouter();
   const [tab, setTab] = useState<Tab>('burgie');
   const [picked, setPicked] = useState<string | null>(null);
+  const [pickedVariant, setPickedVariant] = useState<string | null>(null);
   const [fresh, setFresh] = useState<AppStudyShop | null>(null);
   const [busy, setBusy] = useState(false);
   const resource = useResource('studeren-winkel', fetchStudyShop);
@@ -89,11 +100,16 @@ export default function BlokWinkelScreen() {
   };
 
   const all = shelfOf(shop);
-  const avatar = picked ?? shop.avatar ?? STUDY_AVATARS[0].key;
+  // Wat je draagt, kan een andere tekening van een avatar zijn (`panda.bamboe`); de tegel is die van de avatar zelf.
+  const wornBase = shop.avatar ? studyAvatarBase(shop.avatar) : null;
+  const avatar = picked ?? wornBase ?? STUDY_AVATARS[0].key;
   const item = all.find((entry) => entry.key === avatar) ?? all[0];
+  const variants = studyAvatarVariants(item.key);
+  const shown =
+    pickedVariant && variants.includes(pickedVariant) ? pickedVariant : wornBase === item.key && shop.avatar ? shop.avatar : item.key;
   const owned = shop.owned.includes(`avatar:${item.key}`);
   const drawnOwned = shop.owned.includes(`avatar:${STUDY_AVATAR_DRAWN}`);
-  const wearing = shop.avatar === item.key;
+  const wearing = shop.avatar === shown;
   const tile = Math.floor((Math.min(width, 560) - SPACING.lg * 2 - 10 * 3) / 4);
 
   return (
@@ -206,14 +222,36 @@ export default function BlokWinkelScreen() {
         <>
           <Card>
             <View style={styles.preview}>
-              <AvatarImage avatar={item.key} size={72} />
+              <AvatarImage avatar={shown} size={72} />
               <View style={styles.flex}>
-                <Text style={styles.name}>{AVATARS[item.key]?.name ?? item.key}</Text>
+                <Text style={styles.name}>{AVATARS[shown]?.name ?? shown}</Text>
                 <Text style={styles.hint}>
-                  {t('Komt in je groep in de plaats van je profielfoto.', 'Replaces your profile photo in your group.')}
+                  {variants.length > 1
+                    ? t(
+                        `${variants.length} tekeningen in één: je kiest zelf welke je draagt.`,
+                        `${variants.length} drawings in one: you choose which one you wear.`,
+                      )
+                    : t('Komt in je groep in de plaats van je profielfoto.', 'Replaces your profile photo in your group.')}
                 </Text>
               </View>
             </View>
+            {variants.length > 1 ? (
+              <View style={styles.variants} accessibilityRole="radiogroup">
+                {variants.map((variant) => (
+                  <Pressable
+                    key={variant}
+                    accessibilityRole="radio"
+                    accessibilityState={{ checked: variant === shown }}
+                    accessibilityLabel={AVATARS[variant]?.name ?? variant}
+                    onPress={() => setPickedVariant(variant)}
+                    style={[styles.variant, variant === shown && styles.tileOn]}
+                  >
+                    <AvatarImage avatar={variant} size={52} />
+                    {shop.avatar === variant ? <Text style={styles.price}>{t('Aan', 'In use')}</Text> : null}
+                  </Pressable>
+                ))}
+              </View>
+            ) : null}
             <Button
               label={
                 item.earned && !owned
@@ -227,8 +265,8 @@ export default function BlokWinkelScreen() {
                   wearing
                     ? [{ avatar: null }]
                     : owned
-                      ? [{ avatar: item.key }]
-                      : [{ buy: `avatar:${item.key}` }, { avatar: item.key }],
+                      ? [{ avatar: shown }]
+                      : [{ buy: `avatar:${item.key}` }, { avatar: shown }],
                 )
               }
             />
@@ -248,10 +286,10 @@ export default function BlokWinkelScreen() {
                   style={[styles.tile, { width: tile }, entry.key === item.key && styles.tileOn]}
                 >
                   <View style={entry.earned && !has && styles.notYet}>
-                    <AvatarImage avatar={entry.key} size={Math.min(60, tile - 18)} />
+                    <AvatarImage avatar={wornBase === entry.key && shop.avatar ? shop.avatar : entry.key} size={Math.min(60, tile - 18)} />
                   </View>
                   {has ? (
-                    <Text style={styles.price}>{shop.avatar === entry.key ? t('Aan', 'In use') : t('Van jou', 'Yours')}</Text>
+                    <Text style={styles.price}>{wornBase === entry.key ? t('Aan', 'In use') : t('Van jou', 'Yours')}</Text>
                   ) : entry.earned ? (
                     <Text style={styles.price}>{t('Verdienen', 'Earn it')}</Text>
                   ) : (
@@ -347,6 +385,18 @@ const styles = StyleSheet.create({
     ...CARD_SHADOW,
   },
   tileOn: { borderColor: COLORS.selected },
+  variants: { flexDirection: 'row', gap: 10, marginBottom: SPACING.md },
+  variant: {
+    flex: 1,
+    height: 92,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    borderRadius: 16,
+    borderWidth: 3,
+    borderColor: 'transparent',
+    backgroundColor: COLORS.wash,
+  },
   price: { fontFamily: FONTS.semibold, fontSize: 13, color: COLORS.body },
   theme: { flexDirection: 'row', alignItems: 'center', gap: SPACING.lg },
   notYet: { opacity: 0.3 },

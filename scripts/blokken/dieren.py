@@ -1,6 +1,9 @@
 """Nieuwe dieren voor de winkel (december 2026): `python3 scripts/blokken/dieren.py`.
 
 Een wilde eend (woerd en vrouwtje) naast de badeend, een panda, een bij en een schildpad.
+De panda en de bij zijn op 12 december 2026 opnieuw getekend: de panda leek een alien, want
+zijn vlekken liepen schuin naar binnen. Hij kreeg er twee tekeningen bij (met bamboe, en over
+de rand), die wie de panda heeft zelf kiest (`STUDY_AVATAR_VARIANTS` in het contract).
 Zelfde stijl als de andere dieren in `avatars/`: 20 pixels, een pastel vlak, vlakke kleuren
 en enkel een donkere lijn waar dat de vorm leesbaar maakt. `maak.py` vergroot ze daarna.
 """
@@ -13,6 +16,7 @@ INK.update({
   'e': '#1f6b47', 'E': '#3aa874', 'Y': '#d9c23f', 'C': '#e4e6ec', 'q': '#8d8178', 'Q': '#6e625a',
   'h': '#c9a77c', 'H': '#9c7a52', 'j': '#5b3d26', 'O': '#ef7d2a', 'v': '#7fb069', 'V': '#557f42',
   'z': '#f4f4f2', 'Z': '#d8d8d4', 'x': '#24242c',
+  'X': '#3a3a46', 'L': '#c9e6fa', 'u': '#fffbe8', 'f': '#7fc48a',
 })
 
 
@@ -82,41 +86,115 @@ def eendvrouw():
 
 
 def panda():
-  # Van voren, de kop: wit met zwarte oren, oogvlekken die naar buiten zakken, en een neus
+  # Van voren, de kop: vlekken die naar buiten hangen zoals bij een echte panda (naar binnen
+  # werd het een alien), een glimlicht in elk oog, een neus en een lachje
   d = Doek('#d6ecd2')
-  for cx in (4.5, 15.5):
-    d.vorm(ellips(cx, 4.5, 2.6, 2.6), 'x', None)
-  d.vorm(ellips(10, 11, 8, 7), 'z', None)
-  for y in range(14, 18):
-    for x in range(3, 17):
-      if ((x - 10) / 8) ** 2 + ((y - 11) / 7) ** 2 <= 1 and y > 15:
-        d.zet(x, y, 'Z')  # de schaduw onder de kin
-  for k in (-1, 1):
-    cx = 10 + k * 3.6
-    d.vorm(lambda x, y, cx=cx, k=k: (((x - cx) * 0.9 + (y - 10.5) * 0.45 * k) / 1.9) ** 2
-           + ((-(x - cx) * 0.45 * k + (y - 10.5) * 0.9) / 2.8) ** 2 <= 1, 'x', None)
-    d.zet(int(cx + 0.5 * -k + (0 if k > 0 else -1)) + (1 if k > 0 else 1), 9, 'w')  # het glimlicht
-  d.rect(9, 13, 10, 13, 'x')
-  d.zet(8, 13, 'x'); d.zet(11, 13, 'x')
-  d.zet(9, 14, 'x'); d.zet(10, 14, 'x')
-  d.zet(8, 15, 'x'); d.zet(11, 15, 'x')  # de mond
+  d.ascii([
+    '....................',
+    '....................',
+    '...xxx........xxx...',
+    '..xxxxx......xxxxx..',
+    '..xxxxxzzzzzzxxxxx..',
+    '..xxxzzzzzzzzzzxxx..',
+    '...xzzzzzzzzzzzzx...',
+    '...zzzzzzzzzzzzzz...',
+    '..zzzzzzzzzzzzzzzz..',
+    '.zzzzzzxzzzzxzzzzzz.',
+    '.zzzzzxxxzzxxxzzzzz.',
+    '.zzzzxxwxzzxwxxzzzz.',
+    '.zzzxxxxxzzxxxxxzzz.',
+    '.zzzxxxxzzzzxxxxzzz.',
+    '.zzzzxxzxxxxzxxzzzz.',
+    '..zmmzzzzxxzzzzmmz..',
+    '..zzzzzzXzzXzzzzzz..',
+    '...ZzzzzzXXzzzzzZ...',
+    '.....ZZZZZZZZZZ.....',
+    '....................',
+  ])
+  return d
+
+
+def panda_bamboe():
+  # Het hele lijf, zittend, met een stengel bamboe in de poot
+  d = Doek('#d6ecd2')
+  d.ascii([
+    '..................f.',
+    '....xx........xx.gf.',
+    '...xxxxzzzzzzxxxxgf.',
+    '....xzzzzzzzzzzx.gf.',
+    '....zzzzzzzzzzzz.GGf',
+    '...zzzzxzzzzxzzzzgff',
+    '...zzzxxxzzxxxzzzgf.',
+    '...zzxxwxzzxwxxzzgf.',
+    '...zzxxxxzzxxxxzzgf.',
+    '...zmxxzzxxzzxxmzGG.',
+    '....zzzzzzzzzzzz.gf.',
+    '....xxxxxxxxxxxx.gf.',
+    '...xxxxxxxxxxxxxxgf.',
+    '...xxxzzzzzzzzxxxxx.',
+    '...xxzzzzzzzzzzxxxx.',
+    '...xxzzzzzzzzzzx.GG.',
+    '..xxxxzzzzzzzzxxxgf.',
+    '.xxXXxxZZZZZZxxXXxf.',
+    '.xxxxxx......xxxxxx.',
+    '....................',
+  ])
+  return d
+
+
+def panda_gluurt():
+  # Gluurt over de rand van een plank, met zijn pootjes erover
+  d = Doek('#cfe8d8')
+  d.ascii([
+    '....................',
+    '....................',
+    '....................',
+    '...xxx........xxx...',
+    '..xxxxx......xxxxx..',
+    '..xxxxxzzzzzzxxxxx..',
+    '..xxxzzzzzzzzzzxxx..',
+    '...zzzzzzzzzzzzzz...',
+    '..zzzzzzzzzzzzzzzz..',
+    '..zzzzzxzzzzxzzzzz..',
+    '.zzzzzxxxzzxxxzzzzz.',
+    '.zzzzxxwxzzxwxxzzzz.',
+    '.zzzxxxxxzzxxxxxzzz.',
+    '.zzzxxxxzzzzxxxxzzz.',
+    '.zmmzxxzxxxxzxxzmmz.',
+    '.zzzzzzzzxxzzzzzzzz.',
+    '.zxxxxzzXzzXzzxxxxz.',
+    'txxxxxxtttttttxxxxxx',
+    'nnxXxXnnnnnnnnnXxXxn',
+    'nnnnnnnnnnnnnnnnnnnn',
+  ])
   return d
 
 
 def bij():
-  # Van boven: gestreept lijf, twee vleugels, voelsprieten
+  # Vliegend, van opzij naar rechts: gestreept lijf, twee vleugels, een stippelspoor erachter
   d = Doek('#fff1b8')
-  for cx in (6.0, 14.0):
-    d.vorm(ellips(cx, 7.5, 3.6, 2.6), 'l', 'b')
-  d.vorm(ellips(10, 12, 4.2, 5.4), 'y', 'k')
-  for y in (10, 13, 16):
-    for x in range(5, 16):
-      if ((x + .5 - 10) / 4.2) ** 2 + ((y + .5 - 12) / 5.4) ** 2 <= 1:
-        d.zet(x, y, 'k')
-  d.vorm(ellips(10, 5.6, 2.4, 2.0), 'k', None)  # de kop
-  d.zet(9, 5, 'w'); d.zet(11, 5, 'w')
-  d.lijn(9, 4, 7, 1, 'k'); d.lijn(11, 4, 13, 1, 'k')
-  d.zet(10, 18, 'k')  # de angel
+  d.ascii([
+    '....................',
+    '....................',
+    '........bb.bbb......',
+    '.......bLLbuuub.....',
+    '......bLLbuuuuub....',
+    '.....bLLLbuuuuub....',
+    '.....bLLLbuuuuub.kk.',
+    '......bLkkkkuuub.k..',
+    '......kkkyykkkb.k...',
+    '.....kykkyykyykkk...',
+    '....kyykkyykykkkwk..',
+    '...kyyykkyykykkkwk..',
+    '...kyyykkyykykkkkk..',
+    '..kkyyykkyykyykkk...',
+    '....kyykkyykyyyk....',
+    '...o.kykkyykyyk.....',
+    '.o...okkkyykkk......',
+    '........kkkk.k......',
+    '....................',
+    '....................',
+  ])
   return d
 
 
@@ -145,7 +223,8 @@ def schildpad():
   d.centreer()
   return d
 
-ALLE = dict(woerd=woerd, eendvrouw=eendvrouw, panda=panda, bij=bij, schildpad=schildpad)
+ALLE = {'woerd': woerd, 'eendvrouw': eendvrouw, 'panda': panda, 'panda-bamboe': panda_bamboe, 'panda-gluurt': panda_gluurt,
+        'bij': bij, 'schildpad': schildpad}
 
 if __name__ == '__main__':
   for naam, teken in ALLE.items():

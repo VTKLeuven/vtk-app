@@ -677,6 +677,9 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
   per rij (december 2026, optie A uit https://claude.ai/artifact/9tbi1QQ8AxArFrvbrv5avN): wie
   dezelfde voornaam heeft, krijgt de eerste letter van de achternaam erbij (`shortNames`). De avatars per
   studierichting tekent `scripts/blokken/richtingen.py`; ze staan op de plank Burgie.
+  De panda heeft drie tekeningen (12 december 2026): wie hem kocht, kiest in de winkel welke hij
+  draagt (`STUDY_AVATAR_VARIANTS` in het contract, gedragen als `panda.bamboe`). Een nieuwe
+  tekening van een avatar komt daar en in `AVATARS` bij, niet als eigen avatar in `STUDY_AVATARS`.
   Angela, de camionette van VTK (`scripts/blokken/angela.py`, `vanSprite`), rijdt mee op de
   ring, even snel als de eerste auto en een halve baan erachter; de auto's zelf blijven wat ze
   waren. Werktuigkunde (`wtk`, Celestijnenlaan 300) is sinds december 2026 een gebouw van 2u45.

@@ -59,6 +59,9 @@ export const AVATARS: Record<string, { name: string; image: number }> = {
   woerd: { name: t('Wilde eend (man)', 'Mallard (male)'), image: require('../../assets/blokken/avatar-woerd.png') },
   eendvrouw: { name: t('Wilde eend (vrouw)', 'Mallard (female)'), image: require('../../assets/blokken/avatar-eendvrouw.png') },
   panda: { name: 'Panda', image: require('../../assets/blokken/avatar-panda.png') },
+  // Wie de panda heeft, kiest welke tekening (12 december 2026, `STUDY_AVATAR_VARIANTS`).
+  'panda.bamboe': { name: t('Panda met bamboe', 'Panda with bamboo'), image: require('../../assets/blokken/avatar-panda-bamboe.png') },
+  'panda.gluurt': { name: t('Gluurende panda', 'Peeking panda'), image: require('../../assets/blokken/avatar-panda-gluurt.png') },
   // Verdiend en niet te koop (december 2026), getekend door `scripts/blokken/verdiend.py`.
   bibliothecaris: { name: t('Bibliothecaris', 'Librarian'), image: require('../../assets/blokken/avatar-bibliothecaris.png') },
   chipingenieur: { name: t('Chipingenieur', 'Chip engineer'), image: require('../../assets/blokken/avatar-chipingenieur.png') },
