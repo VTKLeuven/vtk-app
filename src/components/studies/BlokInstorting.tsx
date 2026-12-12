@@ -17,8 +17,9 @@ import { PIXEL } from '../../theme/tokens';
 /**
  * De werf stort in (december 2026): wie een timer stopt voor het gebouw af is, ziet de
  * werf schudden en de bovenste stukken naar beneden vallen, met wat stof en een hoopje
- * puin. Het is enkel een beeld: je tijd en je bakstenen blijven wat de server zegt, en
- * wat er stond, blijft in je stad.
+ * puin. Het is enkel een beeld: je tijd en je bakstenen blijven wat de server zegt. Daarna
+ * wordt de werf de ruïne die op je eiland komt (`after`, `ruinSprite`), want afmaken kan
+ * niet meer.
  *
  * Vast bepaald, zodat het elke keer hetzelfde valt; met "verminder beweging" aan ligt
  * het puin er meteen.
@@ -56,35 +57,61 @@ function piecesFor(width: number, height: number, progress: number): Piece[] {
   });
 }
 
-/** `children` is de werf (`BuildingImage` met de kraan), even breed als `width`. */
-export function Instorting({ width, progress, children }: { width: number; progress: number; children: React.ReactNode }) {
+/** Wanneer de stukken liggen en de werf in de ruïne overgaat, in milliseconden. */
+const SETTLED = 1900;
+
+/**
+ * `children` is de werf (`BuildingImage` met de kraan), even breed als `width`. `after`, de
+ * ruïne, komt in haar plaats zodra de stukken liggen; onderaan, zoals elk gebouw op zijn perceel.
+ */
+export function Instorting({
+  width,
+  progress,
+  children,
+  after,
+}: {
+  width: number;
+  progress: number;
+  children: React.ReactNode;
+  after?: React.ReactNode;
+}) {
   const still = useReducedMotion();
   const shake = useSharedValue(0);
+  const ruined = Boolean(after);
+  const swap = useSharedValue(still && ruined ? 1 : 0);
   const [height, setHeight] = useState(0);
 
   useEffect(() => {
     if (still) return;
     shake.value = withSequence(...[5, -5, 4, -4, 3, -2, 0].map((x) => withTiming(x, { duration: 55 })));
+    if (ruined) swap.value = withDelay(SETTLED, withTiming(1, { duration: 600, easing: Easing.inOut(Easing.quad) }));
     const bump = setTimeout(() => void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {}), 650);
     return () => clearTimeout(bump);
-  }, [still, shake]);
+  }, [still, shake, swap, ruined]);
 
-  const shaking = useAnimatedStyle(() => ({ transform: [{ translateX: shake.value }] }));
+  const shaking = useAnimatedStyle(() => ({ transform: [{ translateX: shake.value }], opacity: 1 - swap.value }));
+  const settling = useAnimatedStyle(() => ({ opacity: 1 - swap.value }));
+  const ruin = useAnimatedStyle(() => ({ opacity: swap.value }));
 
   return (
     <View style={{ width }}>
       <Animated.View style={shaking} onLayout={(event) => setHeight(event.nativeEvent.layout.height)}>
         {children}
       </Animated.View>
+      {after ? (
+        <Animated.View style={[styles.after, ruin]} pointerEvents="none">
+          {after}
+        </Animated.View>
+      ) : null}
       {height > 0 ? (
-        <View style={StyleSheet.absoluteFill} pointerEvents="none">
+        <Animated.View style={[StyleSheet.absoluteFill, settling]} pointerEvents="none">
           {Array.from({ length: DUST }, (_, index) => (
             <Dust key={`stof-${index}`} index={index} width={width} height={height} still={still} />
           ))}
           {piecesFor(width, height, progress).map((piece, index) => (
             <Falling key={index} piece={piece} still={still} />
           ))}
-        </View>
+        </Animated.View>
       ) : null}
     </View>
   );
@@ -141,4 +168,5 @@ function Dust({ index, width, height, still }: { index: number; width: number; h
 const styles = StyleSheet.create({
   piece: { position: 'absolute', borderRadius: 1 },
   dust: { position: 'absolute', backgroundColor: PIXEL.white2, borderRadius: 2 },
+  after: { position: 'absolute', left: 0, right: 0, bottom: 0 },
 });

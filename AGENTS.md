@@ -628,6 +628,14 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
   tekeningen worden gemaakt, niet getekend**: `python3 scripts/blokken/maak.py`
   schrijft `src/blokken/sprites.json`, `src/blokken/plans.json` en `assets/blokken/`. De bakstenen (`coins` in het contract) zijn geen
   bonnetjes van VTK en zijn niet te koop; houd namen en teksten nuchter.
+  **Een werf die niet af raakte, is een ruïne** (12 december 2026, de schets op
+  https://claude.ai/artifact/NF5anWVJfR1dfHTmPyCNWP): je stopte vroeger of de app bleef drie uur
+  weg, en afmaken kan dan nooit meer. Elk gebouw op een eiland met `completed: false` staat er
+  daarom ingestort (`ruinSprite`, `Plot.ruin`), getekend door `scripts/blokken/ruine.py` op twee
+  hoogtes; de werf die nu gebouwd wordt, blijft een werf met kraan. Na het stoppen gaat de
+  instorting (`BlokInstorting.tsx`) over in die ruïne. Op Mijn Leuven ruim je ze in de kaart van
+  het perceel voor `STUDY_RUIN_CLEAR_PRICE` (10) bakstenen (`DELETE /studeren/ruines/:id`); de site
+  zet dan `clearedAt` en laat ze weg uit elk eiland, maar je tijd, muntjes en cijfers blijven.
   **Burgieclan toont dit ook** (tab Blokken, december 2026, `frontend/src/components/blokken/`
   daar): een port van deze schermen op dezelfde routes van de site, met een kopie van
   het contract, `sprites.json`, `plans.json`, `feest.json`, `podium.json`, de avatars en de

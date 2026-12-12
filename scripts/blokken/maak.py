@@ -2,7 +2,7 @@
 
 De gebouwen zijn blokjesmodellen (`vox.py`, `arenberg.py`, `leuven.py`, en
 `campus.py`, `groot.py` voor de grote bouwwerken en `straat.py` voor wie op straat loopt, en `kaart.py` voor de stadsplannen),
-hier isometrisch getekend. Elke tekening is een PNG met een palet. `src/blokken/sprites.json`
+hier isometrisch getekend. Een werf die niet af raakte, wordt een ruïne (`ruine.py`). Elke tekening is een PNG met een palet. `src/blokken/sprites.json`
 bewaart het beeld een keer, met per kleur een nummer in een gedeelde tabel; de app
 (`src/blokken/sprites.ts`) zet er het palet van het thema en van dag of nacht in. Zo
 zijn vier thema's bij dag en nacht geen acht keer zoveel bestanden.
@@ -19,7 +19,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 from groot import *
 from groot import bol
 from straat import *
-import maten, kaart, campus, angela, kerst, bezoek
+import maten, kaart, campus, angela, kerst, bezoek, ruine
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
 SCALE = 4
@@ -201,9 +201,13 @@ if __name__=='__main__':
   straat['bezoek']={k:vol(f()) for k,f in bezoek.FIGUREN.items()}
   straat['bloemen']=[vol(f()) for f in bezoek.BLOEMEN]                                                       # zestien bloemen om achter te laten
   daken={name:[dak(werf(v,q)) for q in STAGES]+[dak(v)] for name,v in list(ALL.items())+[('wtk',pad(MODELS['wtk']()))]}   # waar de haan en de uil staan                                # haan, uil, en wat een vriend achterlaat
+  # Een werf die niet af raakte, als ruïne (`ruine.py`): twee hoogtes per gebouw, met waar een vogel staat.
+  puin={name:[ruine.ruine(v,q,name,LIT) for q in ruine.RUINE_STAGES] for name,v in list(ALL.items())+[('wtk',pad(MODELS['wtk']()))]}
+  ruines={name:[encode(iso_index(w)) for w in ws] for name,ws in puin.items()}
+  ruinedaken={name:[dak(w) for w in ws] for name,ws in puin.items()}
   palettes={f'{t}-{"nacht" if k else "dag"}':''.join('%02x%02x%02x'%color(t,k,c,s) for c,s in KEYS) for t in('gewoon','herfst','lente','winter') for k in(0,1)}
   out=os.path.join(ROOT,'src','blokken','sprites.json'); os.makedirs(os.path.dirname(out),exist_ok=True)
-  json.dump(dict(stages=STAGES,bigStages=GROOT_STAGES,palettes=palettes,crane=crane,bigCrane=big,buildings=sprites,landmarks=groot,street=straat,roofs=daken),open(out,'w'),separators=(',',':'))
+  json.dump(dict(stages=STAGES,bigStages=GROOT_STAGES,palettes=palettes,crane=crane,bigCrane=big,buildings=sprites,landmarks=groot,street=straat,roofs=daken,ruinStages=ruine.RUINE_STAGES,ruins=ruines,ruinRoofs=ruinedaken),open(out,'w'),separators=(',',':'))
   kaartje=os.path.join(ROOT,'src','blokken','plans.json'); json.dump(plannen,open(kaartje,'w'),separators=(',',':')); print('plans.json',os.path.getsize(kaartje)//1024,'kB')
   print('sprites.json',os.path.getsize(out)//1024,'kB,',len(KEYS),'kleuren')
   os.makedirs(os.path.join(ROOT,'assets','blokken'),exist_ok=True)

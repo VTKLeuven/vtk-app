@@ -43,8 +43,14 @@ type Data = {
   };
   /** Per gebouw en per beeld (de vier werven en dan af): waar een vogel op het dak staat. */
   roofs: Record<string, number[][]>;
+  /** Op welke hoogte van de werf elke ruïne instortte (`RUINE_STAGES` in `ruine.py`). */
+  ruinStages: number[];
+  /** Een werf die niet af raakte, als ruïne: per gebouw een per hoogte in `ruinStages`. */
+  ruins: Record<string, Raw[]>;
+  /** Waar een vogel op die ruïne staat, zoals `roofs`. */
+  ruinRoofs: Record<string, number[][]>;
 };
-const { stages, bigStages, palettes, crane, bigCrane, buildings, landmarks, street, roofs } = data as Data;
+const { stages, bigStages, palettes, crane, bigCrane, buildings, landmarks, street, roofs, ruinStages, ruins, ruinRoofs } = data as Data;
 
 /** Wat er op een eiland van een groep of van een vriend kan staan. */
 export type FigureKey = 'haan' | 'uil' | 'specht' | 'zwaluw' | 'bloem' | 'briefje' | 'tekening';
@@ -134,6 +140,35 @@ export function roofOf(key: string, progress: number): { x: number; y: number } 
   const known = roofs[key];
   const stage = known || progress < 1 ? stageAt(progress, stages) : 0;
   const [x, y] = (known ?? roofs.bos)[stage];
+  return { x, y };
+}
+
+/** Welke ruïne bij een werf op deze voortgang hoort: die waarvan de hoogte het dichtst ligt. */
+function ruinAt(progress: number): number {
+  let best = 0;
+  ruinStages.forEach((stage, index) => {
+    if (Math.abs(stage - progress) < Math.abs(ruinStages[best] - progress)) best = index;
+  });
+  return best;
+}
+
+/**
+ * Een werf die niet af raakte en dus nooit meer af raakt (december 2026): ze is ingestort
+ * (`scripts/blokken/ruine.py`). Hoe hoger ze stond, hoe meer muur er overblijft. Een sleutel
+ * die deze app niet kent, blijft de werf die `buildingSprite` ervan maakt.
+ */
+export function ruinSprite(key: string, progress: number, look: Look): Sprite {
+  const images = ruins[key];
+  if (!images) return buildingSprite(key, Math.min(progress, 0.99), look);
+  const stage = ruinAt(progress);
+  return paint(`ruine:${key}:${stage}`, images[stage], look);
+}
+
+/** Waar een vogel op een ruïne staat, zoals `roofOf`. */
+export function ruinRoofOf(key: string, progress: number): { x: number; y: number } {
+  const known = ruinRoofs[key];
+  if (!known) return roofOf(key, Math.min(progress, 0.99));
+  const [x, y] = known[ruinAt(progress)];
   return { x, y };
 }
 

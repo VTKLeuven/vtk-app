@@ -4,8 +4,8 @@ import { ChevronRight, Maximize2, X } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
 import { Alert, Pressable, RefreshControl, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
-import { STUDY_VISITORS, type AppStudyBuild, type AppStudyCity, type AppStudyLandmark, type AppStudyCityPeriod, type AppStudyNote, type AppStudyOverview, type AppStudyVisitorFind, type AppStudyVisitorKey } from '../api/contract';
-import { fetchStudyCity, fetchStudyCollection, fetchStudyOverview, findStudyVisitor, removeStudyNote } from '../api/endpoints';
+import { STUDY_RUIN_CLEAR_PRICE, STUDY_VISITORS, type AppStudyBuild, type AppStudyCity, type AppStudyLandmark, type AppStudyCityPeriod, type AppStudyNote, type AppStudyOverview, type AppStudyVisitorFind, type AppStudyVisitorKey } from '../api/contract';
+import { clearStudyRuin, fetchStudyCity, fetchStudyCollection, fetchStudyOverview, findStudyVisitor, removeStudyNote } from '../api/endpoints';
 import { ApiError } from '../api/client';
 import { messageFor, useKeptData, useResource } from '../api/useResource';
 import { buildingName, landmarkLine, landmarkProgress } from '../blokken/buildings';
@@ -14,7 +14,7 @@ import { isChristmas, themeToday } from '../blokken/kerst';
 import { HeadScroll } from '../components/HeadScroll';
 import { YellowHead } from '../components/YellowHead';
 import { VisitorSheet } from '../components/studies/BlokBezoeker';
-import { BlokDoelen } from '../components/studies/BlokDoelen';
+import { BlokDoelen, shopErrorText } from '../components/studies/BlokDoelen';
 import { NoteRow, noteFigures, sharedGroupId } from '../components/studies/BlokBezoek';
 import { Island, type IslandFigure } from '../components/studies/BlokEiland';
 import { LandmarkCard } from '../components/studies/BlokGroot';
@@ -23,7 +23,7 @@ import { PERIODS, PeriodStepper, PeriodSwipe, rangeText } from '../components/st
 import { ShowcaseTiles } from '../components/studies/BlokTegels';
 import { MyBirdsCard, myBirds } from '../components/studies/BlokVogels';
 import { buildProgress, BuildingImage, Coins, LandmarkImage, plotsOf, ProgressBar, Segments } from '../components/studies/blokArt';
-import { Card, CardList, ErrorState, Loading, SectionHeading, StaleNotice } from '../components/ui';
+import { Button, Card, CardList, ErrorState, Loading, SectionHeading, StaleNotice } from '../components/ui';
 import { formatSpan } from '../format';
 import { IS_EN, t } from '../i18n';
 import { useTabRouter } from '../navigation';
@@ -120,6 +120,7 @@ export default function LeuvenScreen() {
       />
     ) : null;
   const pickedBuild = city?.builds.find((build) => build.id === picked) ?? null;
+  const ruins = city ? city.builds.slice(-MAX_PLOTS).filter((build) => !build.completed).length : 0;
   const pickedLandmark = city?.landmarks?.find((landmark) => landmark.key === picked) ?? null;
 
   return (
@@ -193,6 +194,19 @@ export default function LeuvenScreen() {
           ) : city.builds.length > MAX_PLOTS ? (
             <Text style={styles.hint}>{t(`Je laatste ${MAX_PLOTS} gebouwen staan erop.`, `Your last ${MAX_PLOTS} buildings are shown.`)}</Text>
           ) : null}
+          {ruins > 0 ? (
+            <Text style={styles.hint}>
+              {ruins === 1
+                ? t(
+                    'Een werf die niet af raakte, is ingestort. Tik op je eiland en dan op de ruïne om ze te ruimen.',
+                    'A site that was never finished has collapsed. Tap your island, then the ruin, to clear it.',
+                  )
+                : t(
+                    `${ruins} werven die niet af raakten, zijn ingestort. Tik op je eiland en dan op een ruïne om ze te ruimen.`,
+                    `${ruins} sites that were never finished have collapsed. Tap your island, then a ruin, to clear it.`,
+                  )}
+            </Text>
+          ) : null}
           {back === 0 && overview ? <MyBirdsCard overview={overview} /> : null}
           {city.notes && city.notes.length > 0 ? (
             <>
@@ -251,6 +265,11 @@ export default function LeuvenScreen() {
                 landmark={pickedLandmark}
                 theme={themeToday(overview?.theme)}
                 onClose={() => setPicked(null)}
+                onCleared={() => {
+                  setPicked(null);
+                  void resource.reload();
+                  void reload().then(() => setChanged(null));
+                }}
               />
             ) : null
           }
@@ -401,16 +420,50 @@ function PlotCard({
   landmark,
   theme,
   onClose,
+  onCleared,
 }: {
   build: AppStudyBuild | null;
   landmark: AppStudyLandmark | null;
   theme: string;
   onClose: () => void;
+  onCleared: () => void;
 }) {
+  const [clearing, setClearing] = useState(false);
+  const name = build ? buildingName(build.building) : '';
+  // Een ruïne ruimen kost bakstenen, dus eerst vragen. Laten staan kost niets.
+  const clear = () => {
+    if (!build) return;
+    Alert.alert(
+      t(`${name} ruimen?`, `Clear ${name}?`),
+      t(
+        `De ruïne verdwijnt van je eiland voor ${STUDY_RUIN_CLEAR_PRICE} bakstenen. Je tijd blijft meetellen.`,
+        `The ruin disappears from your island for ${STUDY_RUIN_CLEAR_PRICE} bricks. Your time still counts.`,
+      ),
+      [
+        { text: t('Laten staan', 'Keep it'), style: 'cancel' },
+        {
+          text: t('Ruimen', 'Clear'),
+          onPress: () => {
+            setClearing(true);
+            clearStudyRuin(build.id)
+              .then(onCleared)
+              .catch((error: unknown) => Alert.alert(t('Dat lukte niet', 'That did not work'), shopErrorText(error)))
+              .finally(() => setClearing(false));
+          },
+        },
+      ],
+    );
+  };
   return (
     <Card style={styles.plotCard}>
       {build ? (
-        <BuildingImage building={build.building} progress={buildProgress(build)} look={{ theme, night: false }} width={64} />
+        <BuildingImage
+          building={build.building}
+          progress={buildProgress(build)}
+          ruin={!build.completed}
+          look={{ theme, night: false }}
+          width={64}
+        />
       ) : landmark ? (
         <LandmarkImage landmark={landmark} look={{ theme, night: false }} width={64} />
       ) : null}
@@ -418,14 +471,23 @@ function PlotCard({
         {build ? (
           <>
             <Text style={styles.buildName}>
-              {buildingName(build.building)}
-              {build.completed ? '' : t(', werf', ', site')}
+              {name}
+              {build.completed ? '' : t(', ingestort', ', collapsed')}
             </Text>
             <Text style={styles.hint}>{WHEN.format(new Date(build.startedAt))}</Text>
             <Text style={styles.plotLine}>
               {build.subject ? t(`${formatSpan(build.seconds)} aan ${build.subject}`, `${formatSpan(build.seconds)} on ${build.subject}`) : formatSpan(build.seconds)}
             </Text>
             {build.coins > 0 ? <Coins amount={build.coins} prefix="+" color={COLORS.body} size={22} /> : null}
+            {build.completed ? null : (
+              <View style={styles.clear}>
+                <Button
+                  label={t(`Puin ruimen voor ${STUDY_RUIN_CLEAR_PRICE} bakstenen`, `Clear the rubble for ${STUDY_RUIN_CLEAR_PRICE} bricks`)}
+                  onPress={clear}
+                  busy={clearing}
+                />
+              </View>
+            )}
           </>
         ) : landmark ? (
           <>
@@ -451,11 +513,11 @@ function Builds({ city, theme, all, onToggle }: { city: AppStudyCity; theme: str
         .slice(0, all ? MAX_BUILDS : FEW_BUILDS)
         .map((build) => (
           <View key={build.id} style={styles.build}>
-            <BuildingImage building={build.building} progress={buildProgress(build)} look={{ theme, night: false }} width={56} />
+            <BuildingImage building={build.building} progress={buildProgress(build)} ruin={!build.completed} look={{ theme, night: false }} width={56} />
             <View style={styles.flex}>
               <Text style={styles.buildName} numberOfLines={1}>
                 {buildingName(build.building)}
-                {build.completed ? '' : t(', werf', ', site')}
+                {build.completed ? '' : t(', ingestort', ', collapsed')}
               </Text>
               <Text style={styles.hint} numberOfLines={1}>
                 {WHEN.format(new Date(build.startedAt))}
@@ -548,6 +610,7 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.surface,
   },
   plotCard: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
+  clear: { marginTop: SPACING.sm, alignSelf: 'flex-start' },
   plotLine: { ...TYPE.body, color: COLORS.ink },
   islandNight: { backgroundColor: COLORS.band },
   /** Op kerstdag een winterlucht, waar de sneeuw tegen te zien is. */

@@ -6,7 +6,7 @@ import { drawingUri } from '../../avatar/drawing';
 import { AVATARS, COIN } from '../../blokken/avatars';
 import { landmarkProgress } from '../../blokken/buildings';
 import type { Plot } from '../../blokken/layout';
-import { buildingSprite, craneSprite, landmarkSprite, type Look, type Sprite } from '../../blokken/sprites';
+import { buildingSprite, craneSprite, landmarkSprite, ruinSprite, type Look, type Sprite } from '../../blokken/sprites';
 import { t } from '../../i18n';
 import { initials } from '../../planning/friends';
 import { COLORS, FONTS, RADIUS, TYPE } from '../../theme/tokens';
@@ -19,6 +19,7 @@ export const DAY_LOOK: Look = { theme: 'gewoon', night: false };
 /**
  * Een gebouw, of de werf ervan zolang `progress` onder 1 zit. `crane` zet er een
  * kraan bij en houdt het beeld even hoog, zodat er niets verspringt terwijl je bouwt.
+ * `ruin`: een werf die niet af raakte, als ruïne (`ruinSprite`).
  */
 export function BuildingImage({
   building,
@@ -26,6 +27,7 @@ export function BuildingImage({
   look = DAY_LOOK,
   width,
   crane = false,
+  ruin = false,
   label,
 }: {
   building: string;
@@ -33,8 +35,10 @@ export function BuildingImage({
   look?: Look;
   width: number;
   crane?: boolean;
+  ruin?: boolean;
   label?: string;
 }) {
+  if (ruin) return <Picture sprite={ruinSprite(building, progress, look)} under={null} progress={progress} width={width} label={label} />;
   return <Picture sprite={buildingSprite(building, progress, look)} under={crane ? craneSprite(look) : null} progress={progress} width={width} label={label} />;
 }
 

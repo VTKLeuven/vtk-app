@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { STUDY_BUILDINGS, type AppStudyStopResult, type AppStudyTask } from '../../api/contract';
+import { STUDY_BUILDINGS, STUDY_RUIN_CLEAR_PRICE, type AppStudyStopResult, type AppStudyTask } from '../../api/contract';
 import { chooseStopwatchBuilding } from '../../api/endpoints';
 import { messageFor } from '../../api/useResource';
 import { AVATARS, EARNED_HOW } from '../../blokken/avatars';
@@ -101,8 +101,21 @@ export function BlokKlaar({
           {build.completed ? (
             <BuildingImage building={build.building} progress={1} look={{ theme, night: isNight() }} width={270} label={name} />
           ) : (
-            // Te vroeg gestopt: de werf schudt en de bovenste stukken vallen eraf (`BlokInstorting.tsx`).
-            <Instorting width={270} progress={build.seconds / (minutesOf(build.building) * 60)}>
+            // Te vroeg gestopt: de werf schudt, de bovenste stukken vallen eraf en wat overblijft, is
+            // de ruïne die op je eiland komt (`BlokInstorting.tsx`).
+            <Instorting
+              width={270}
+              progress={build.seconds / (minutesOf(build.building) * 60)}
+              after={
+                <BuildingImage
+                  building={build.building}
+                  progress={build.seconds / (minutesOf(build.building) * 60)}
+                  look={{ theme, night: isNight() }}
+                  width={270}
+                  ruin
+                />
+              }
+            >
               <BuildingImage
                 building={build.building}
                 progress={build.seconds / (minutesOf(build.building) * 60)}
@@ -117,8 +130,8 @@ export function BlokKlaar({
         {build.completed ? null : (
           <Text style={styles.note}>
             {t(
-              'Je stopte voor het einde. Wat er stond, blijft in je stad, en je tijd telt. Werk een gebouw af voor het hele gebouw en de bakstenen voor het einde.',
-              'You stopped before the end. What was standing stays in your city, and your time counts. Finish a building for the whole building and the bricks for finishing.',
+              `Je stopte voor het einde. Afmaken kan niet meer: wat er stond, ligt nu als ruïne op je eiland, en je tijd telt gewoon. Op Mijn Leuven ruim je ze voor ${STUDY_RUIN_CLEAR_PRICE} bakstenen. Werk een gebouw af voor het hele gebouw en de bakstenen voor het einde.`,
+              `You stopped before the end. It can no longer be finished: what was standing is now a ruin on your island, and your time still counts. Clear it on My Leuven for ${STUDY_RUIN_CLEAR_PRICE} bricks. Finish a building for the whole building and the bricks for finishing.`,
             )}
           </Text>
         )}

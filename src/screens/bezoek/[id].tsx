@@ -23,7 +23,7 @@ import { t } from '../../i18n';
 import { IS_DARK } from '../../theme/mode';
 import { COLORS, FONTS, PIXEL, RADIUS, SPACING, TYPE } from '../../theme/tokens';
 
-/** Een werf toont de app als een gebouw dat over de helft is; hoever precies, zie je op bezoek niet. */
+/** Hoe hoog een ruïne stond voor ze instortte, zie je op bezoek niet: ze staat er als die van een werf over de helft. */
 const WERF = 0.6;
 
 /**
@@ -90,7 +90,7 @@ export default function BezoekScreen() {
   const renderIsland = (islandWidth: number) =>
     island ? (
       <Island
-        plots={island.builds.map((build) => ({ key: build.id, building: build.building, progress: build.completed ? 1 : WERF }))}
+        plots={island.builds.map((build) => ({ key: build.id, building: build.building, progress: build.completed ? 1 : WERF, ruin: !build.completed }))}
         landmarks={island.landmarks}
         look={{ theme: themeToday(island.theme), night }}
         size={6}

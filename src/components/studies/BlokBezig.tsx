@@ -74,8 +74,8 @@ export function BlokBezig({
     Alert.alert(
       t('Stoppen?', 'Stop?'),
       t(
-        `Het gebouw is nog niet af. De werf blijft staan zoals ze nu is, en je tijd telt gewoon.`,
-        `The building is not finished. The site stays as it is now, and your time still counts.`,
+        'Het gebouw is nog niet af, en afmaken kan daarna niet meer: de werf stort in. Je tijd telt gewoon.',
+        'The building is not finished, and you cannot finish it afterwards: the site collapses. Your time still counts.',
       ),
       [
         { text: t('Verder bouwen', 'Keep building'), style: 'cancel' },

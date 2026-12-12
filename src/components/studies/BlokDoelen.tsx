@@ -21,6 +21,8 @@ const WEEKLY = [null, 300, 600, 900, 1200, 1500, 1800, 2400];
 export function shopErrorText(error: unknown): string {
   const code = error instanceof ApiError ? (error.code as AppStudyShopErrorCode | undefined) : undefined;
   switch (code) {
+    case 'NOT_A_RUIN':
+      return t('Die ruïne is er niet meer.', 'That ruin is no longer there.');
     case 'NOT_ENOUGH_COINS':
       return t('Je hebt niet genoeg bakstenen.', 'You do not have enough bricks.');
     case 'ONE_PER_WEEK':

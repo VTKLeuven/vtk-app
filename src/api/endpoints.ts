@@ -71,6 +71,7 @@ import type {
   AppStudyGroupBoard,
   AppStudyMemberStats,
   AppStudySittingChange,
+  AppStudyRuinCleared,
   AppStudyLandmarkKey,
   AppStudyMode,
   AppStudyMemberIsland,
@@ -632,6 +633,11 @@ export function findStudyVisitor(key: AppStudyVisitorKey): Promise<AppStudyVisit
 /** Een vrije dag (`yyyy-mm-dd`) kopen, zodat je reeks blijft staan. */
 export function buyStudyFreeDay(date: string): Promise<AppStudyOverview> {
   return apiFetch(appApi('/studeren/vrije-dag'), { method: 'POST', body: { date } });
+}
+
+/** Een ruïne van je eiland laten ruimen, voor `STUDY_RUIN_CLEAR_PRICE` bakstenen. */
+export function clearStudyRuin(id: string): Promise<AppStudyRuinCleared> {
+  return apiFetch(appApi(`/studeren/ruines/${encodeURIComponent(id)}`), { method: 'DELETE' });
 }
 
 export function setStudyTasks(buildId: string, tasks: AppStudyTask[]): Promise<AppStudyOverview> {

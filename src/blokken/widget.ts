@@ -14,7 +14,7 @@ import { buildingName } from './buildings';
 import { focusWindows, liveBuild, nextBuilding, type LiveBuild } from './clock';
 import { themeToday } from './kerst';
 import { buildProgress, islandLayout, plotsOf, type Plot } from './layout';
-import { BUILDING_STEPS, buildingSprite, craneSprite, type Look, type Sprite } from './sprites';
+import { BUILDING_STEPS, buildingSprite, craneSprite, ruinSprite, type Look, type Sprite } from './sprites';
 
 /**
  * De widgets van samen blokken op een iPhone (december 2026): je stad van deze week
@@ -46,7 +46,8 @@ const STOPWATCH_FRAMES = 8;
 const DEFAULT_OPEN_MS = 3 * 60 * 60 * 1000;
 const MAX_PHASES = 40;
 
-type Frame = { id: string; plots: Plot[]; site: { building: string; progress: number } };
+/** `site.ruin`: je laatste gebouw raakte niet af en is ingestort; dan staat er geen kraan bij. */
+type Frame = { id: string; plots: Plot[]; site: { building: string; progress: number; ruin?: boolean } };
 
 type Clock = { start: number; end: number; down: boolean } | { frozen: number };
 type Bar = { start: number; end: number } | { value: number };
@@ -148,7 +149,11 @@ function planOf(overview: AppStudyOverview, city: AppStudyCity | null, now: numb
 
   // Frame 0 is je stad zonder werf, de laatste is het lege eiland van volgende week.
   const frames: Frame[] = [
-    { id: 'base', plots: base, site: last ? { building: last.building, progress: buildProgress(last) } : { building: 'leeg', progress: 0 } },
+    {
+      id: 'base',
+      plots: base,
+      site: last ? { building: last.building, progress: buildProgress(last), ruin: !last.completed } : { building: 'leeg', progress: 0 },
+    },
   ];
   const marks = liveMarks(session, now);
   for (const mark of marks) {
@@ -403,7 +408,7 @@ function artOf(frames: DrawFrame[], day: Look) {
   const pieces: ArtPiece[] = [];
   // Elke werf even hoog, zodat het gebouw niet verspringt wanneer het groeit.
   const siteHeight = Math.max(
-    ...frames.flatMap(({ site }) => [buildingSprite(site.building, site.progress, day).h, hasCrane(site) ? craneSprite(day).h : 0]),
+    ...frames.flatMap(({ site }) => [siteSprite(site, day).h, hasCrane(site) ? craneSprite(day).h : 0]),
   );
 
   for (const night of [false, true]) {
@@ -424,7 +429,7 @@ function artOf(frames: DrawFrame[], day: Look) {
       pieces.push({ name: `${frame.id}-city-${suffix}`, width: ground.w, height: ground.h + room, scale: 1, maxPixels: CITY_PIXELS, layers });
 
       // De werf alleen.
-      const sprite = buildingSprite(frame.site.building, frame.site.progress, look);
+      const sprite = siteSprite(frame.site, look);
       const site = [layer(sprite, 0, siteHeight - sprite.h)];
       if (hasCrane(frame.site)) site.unshift(layer(crane, 0, siteHeight - crane.h));
       pieces.push({ name: `${frame.id}-site-${suffix}`, width: sprite.w, height: siteHeight, scale: SITE_SCALE, maxPixels: 0, layers: site });
@@ -433,7 +438,9 @@ function artOf(frames: DrawFrame[], day: Look) {
   return { sources, pieces };
 }
 
-const hasCrane = (site: Frame['site']) => site.progress < 1 && site.building !== 'leeg';
+const hasCrane = (site: Frame['site']) => site.progress < 1 && !site.ruin && site.building !== 'leeg';
+const siteSprite = (site: Frame['site'], look: Look) =>
+  site.ruin ? ruinSprite(site.building, site.progress, look) : buildingSprite(site.building, site.progress, look);
 
 // ── Hulp ────────────────────────────────────────────────────────────────────
 
