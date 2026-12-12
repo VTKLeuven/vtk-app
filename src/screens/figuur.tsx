@@ -6,7 +6,7 @@ import { Alert, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, Vi
 import { STUDY_AVATAR_FIGURE, STUDY_LOOK_DEFAULT, type AppStudyLook, type AppStudyLookPart, type AppStudyShop } from '../api/contract';
 import { fetchStudyShop, updateStudyShop } from '../api/endpoints';
 import { messageFor, useResource } from '../api/useResource';
-import { LABELS, choicesOf, cleanLook, owns, priceOf, toBuy, toggleExtra } from '../avatar/catalog';
+import { LABELS, choicesOf, cleanLook, owns, priceOf, toBuy, toggleExtra, type LookPrice } from '../avatar/catalog';
 import { lookKey, useFigureImage } from '../avatar/render';
 import { EYES, HAIR, SKINS, type FigurePart } from '../avatar/voxel';
 import { HeadScroll } from '../components/HeadScroll';
@@ -452,7 +452,7 @@ function Tile({
   name: string | null;
   label: string;
   hint?: string;
-  price?: number | 'praesidium';
+  price?: LookPrice;
   on: boolean;
   size: number;
   onPress: () => void;

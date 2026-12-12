@@ -701,7 +701,10 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
   spieren, huid) en gezicht zijn gratis; kapsels, kleuren, kleren, iets op je hoofd en extra's
   (veel per richting: labojas, fluohesje, soldeerbout, wafer, ...) koop je per stuk met
   bakstenen. Het praesidiumshirt, de praesidiumtrui en het lint zijn enkel voor wie ooit op
-  een post stond (`praesidium` in de winkel, `wasPraesidium` op de site). Wat bestaat en wat het
+  een post stond (`praesidium` in de winkel, `wasPraesidium` op de site). Als easter egg krijgt de
+  praeses van Farmaceutica, LBK en Industria het lint van zijn kring (`"kring"` in het contract,
+  `LINTEN` in `voxel.ts`); wie dat is, staat enkel op de site (`STUDY_KRING_SASHES`, op naam), en
+  de winkel geeft het als `granted`. Wat bestaat en wat het
   kost, staat in het contract (`STUDY_LOOK_ITEMS`, sleutels `look:<deel>.<naam>`); de namen en
   waar een extra zit (één per hand) staan in `src/avatar/catalog.ts`. **De figuur wordt op het
   toestel getekend**: `voxel.ts` bouwt ze uit blokjes, `png.ts` maakt er een PNG van, en
