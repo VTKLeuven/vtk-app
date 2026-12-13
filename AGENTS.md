@@ -765,7 +765,7 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
   in diezelfde admin als koppel aanduidt (`StudyCouple`), krijgt in de praesidiumgroep
   `holdsHandWith`, en staat op de foto vooraan naast elkaar, 3 px verder uit elkaar, met de
   binnenste arm schuin naar beneden tot de handen elkaar raken (`Pose` in `voxel.ts`; wie kleiner
-  is, heft de hand). Uit de handen stijgt om de vijf seconden een pixelhartje op (`RisingHearts`).
+  is, heft de hand). Uit de handen stijgt om de twintig seconden een pixelhartje op (`RisingHearts`).
   Handen omhoog vond de gebruiker dom: handjes vasthouden doe je met de armen naar beneden, en
   achteraan zou de rij ervoor ze verbergen, dus een koppel staat altijd vooraan. Vanaf `WIDE_FROM` (19) mensen is ze een
   panorama in twee of drie rijen waar je in de kaart door veegt: het praesidium is met tachtig, en

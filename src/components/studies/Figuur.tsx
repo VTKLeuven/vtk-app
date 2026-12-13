@@ -59,10 +59,10 @@ const WIDE_FACTOR = 1.75;
 
 /**
  * Een koppel op de groepsfoto (een easter egg uit de admin, december 2026): uit de handen
- * stijgt om de vijf seconden een pixelhartje op, dat na drie seconden vervaagt. Elk koppel
+ * stijgt om de twintig seconden een pixelhartje op, dat na drie seconden vervaagt. Elk koppel
  * op een eigen moment, zodat ze niet samen gaan. Wie minder beweging vraagt, ziet niets.
  */
-const HEART_EVERY = 5000;
+const HEART_EVERY = 20000;
 const HEART_RISE = 3200;
 const HEART_UP = 26;
 const HEART_PATH = 'M1 0h2v1h1V0h2v1h1v2H6v1H5v1H4v1H3V5H2V4H1V3H0V1h1z';
