@@ -6,6 +6,8 @@ import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 
+import { fetchBurgieclanFile } from '../api/endpoints';
+import { messageFor } from '../api/useResource';
 import { HeadButton, PageHead } from '../components/PageHead';
 import { Empty } from '../components/ui';
 import { useTabBarSpace } from '../components/TabBar';
@@ -21,6 +23,14 @@ import { WEBVIEW_DECELERATION } from '../webView';
  * Burgieclan is maar tien minuten geldig, en met het bestand lokaal kan je het
  * ook delen of bewaren (de knop rechtsboven).
  *
+ * **Enkel de id van het document komt mee (`?id=`), en dit scherm haalt de link
+ * zelf op** (december 2026). Tot dan kwam de ondertekende link als parameter mee,
+ * maar `useLocalSearchParams` decodeert een waarde nog eens nadat expo-router dat
+ * al deed. Van `response-content-disposition=inline%3B%20filename...` bleef dan
+ * `inline; filename...` over, met spaties en aanhalingstekens in het adres. iOS
+ * codeert die stil terug, Android (`URI.create` in expo-file-system) weigert ze:
+ * daar opende geen enkel document. Zet geen adres in een routeparameter.
+ *
  * pdf.js tekent de pagina's onder elkaar in een WebView, op iOS en Android. iOS
  * kan een pdf zelf tonen, maar die weergave klikte bij het scrollen vast op elke
  * pagina; een gewone pagina met de pagina's als afbeeldingen scrolt vloeiend.
@@ -34,33 +44,47 @@ import { WEBVIEW_DECELERATION } from '../webView';
 export default function PdfScreen() {
   // De WebView scrolt zelf en kan niet onder de zwevende tabbalk door.
   const tabSpace = useTabBarSpace();
-  const { url, title } = useLocalSearchParams<{ url?: string; title?: string }>();
+  const { id, title } = useLocalSearchParams<{ id?: string; title?: string }>();
+  const documentId = Number(id);
+  const invalid = !Number.isInteger(documentId) || documentId <= 0;
   const [file, setFile] = useState<File | null>(null);
-  const [error, setError] = useState(false);
+  /** Wat er onder "Document niet geopend" staat; `null` zolang alles goed gaat. */
+  const [error, setError] = useState<string | null>(null);
   const [rendered, setRendered] = useState(false);
   const web = useRef<React.ComponentRef<typeof WebView>>(null);
 
-  const invalid = typeof url !== 'string' || !/^https:\/\//i.test(url);
+  const failed = t('Het bestand kon niet opgehaald worden. Ga terug en probeer het opnieuw.', 'The file could not be loaded. Go back and try again.');
 
   useEffect(() => {
-    if (typeof url !== 'string' || !/^https:\/\//i.test(url)) return;
+    if (!Number.isInteger(documentId) || documentId <= 0) return;
     let cancelled = false;
-    const dir = new Directory(Paths.cache, 'pdf');
-    if (!dir.exists) dir.create({ intermediates: true });
-    const name = `${(title ?? 'document').replace(/[^\w.-]+/g, '_').slice(0, 80) || 'document'}.pdf`;
-    const target = new File(dir, name);
-    if (target.exists) target.delete();
-    File.downloadFileAsync(url, target)
-      .then(() => {
+    const load = async () => {
+      let url: string;
+      try {
+        url = (await fetchBurgieclanFile(documentId)).url;
+      } catch (reason) {
+        // Geen toegang, weg, of geen netwerk: dat zegt de server zelf het best.
+        if (!cancelled) setError(messageFor(reason instanceof Error ? reason : null));
+        return;
+      }
+      try {
+        if (!/^https:\/\//i.test(url)) throw new Error('geen https');
+        const dir = new Directory(Paths.cache, 'pdf');
+        if (!dir.exists) dir.create({ intermediates: true });
+        const name = `${(title ?? 'document').replace(/[^\w.-]+/g, '_').slice(0, 80) || 'document'}.pdf`;
+        const target = new File(dir, name);
+        if (target.exists) target.delete();
+        await File.downloadFileAsync(url, target);
         if (!cancelled) setFile(target);
-      })
-      .catch(() => {
-        if (!cancelled) setError(true);
-      });
+      } catch {
+        if (!cancelled) setError(failed);
+      }
+    };
+    void load();
     return () => {
       cancelled = true;
     };
-  }, [url, title]);
+  }, [documentId, title, failed]);
 
   /** De pdf als base64 aan pdf.js geven zodra de pagina klaar is. */
   const sendToPdfJs = async () => {
@@ -69,7 +93,7 @@ export default function PdfScreen() {
       const data = await file.base64();
       web.current?.injectJavaScript(`window.showPdf(${JSON.stringify(data)}); true;`);
     } catch {
-      setError(true);
+      setError(failed);
     }
   };
 
@@ -87,14 +111,11 @@ export default function PdfScreen() {
     />
   );
 
-  if (error || invalid) {
+  if (error !== null || invalid) {
     return (
       <View style={styles.root}>
         {head}
-        <Empty
-          title={t('Document niet geopend', 'Document not opened')}
-          hint={t('Het bestand kon niet opgehaald worden. Ga terug en probeer het opnieuw.', 'The file could not be loaded. Go back and try again.')}
-        />
+        <Empty title={t('Document niet geopend', 'Document not opened')} hint={error ?? failed} />
       </View>
     );
   }
@@ -113,9 +134,13 @@ export default function PdfScreen() {
           onLoadEnd={() => void sendToPdfJs()}
           onMessage={(event) => {
             if (event.nativeEvent.data === 'ok') setRendered(true);
-            else if (event.nativeEvent.data === 'error') setError(true);
+            else if (event.nativeEvent.data === 'error') setError(failed);
           }}
-          onError={() => setError(true)}
+          onError={() => setError(failed)}
+          // Een heel groot document kan de WebView zonder geheugen zetten; dan liever
+          // de melding dan een draaiend wieltje boven een leeg vlak.
+          onRenderProcessGone={() => setError(failed)}
+          onContentProcessDidTerminate={() => setError(failed)}
         />
       ) : null}
       {!rendered ? (

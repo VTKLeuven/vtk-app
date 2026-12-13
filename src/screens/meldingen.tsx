@@ -12,7 +12,7 @@ import {
 import { messageFor, useResource } from '../api/useResource';
 import { PageHead } from '../components/PageHead';
 import { Button, Card, ErrorState, Loading } from '../components/ui';
-import { disablePush, enablePush, hasBeenAsked, pushIsOn } from '../push';
+import { alertPushResult, disablePush, enablePush, pushIsOn } from '../push';
 import { useApp } from '../state/app';
 import { useTabRouter } from '../navigation';
 import { COLORS, RADIUS, SPACING, TYPE } from '../theme/tokens';
@@ -178,16 +178,9 @@ export default function MeldingenScreen() {
         setPushOn(false);
         return;
       }
-      const ok = await enablePush();
-      setPushOn(ok);
-      if (!ok) {
-        Alert.alert(
-          t('Pushberichten staan uit', 'Push notifications are off'),
-          hasBeenAsked()
-            ? t('Je toestel laat geen berichten toe voor deze app. Dat kan je aanzetten in de instellingen van je telefoon.', 'Your device does not allow notifications for this app. You can turn that on in your phone settings.')
-            : t('Er kon geen toestemming opgehaald worden.', 'Permission could not be obtained.'),
-        );
-      }
+      const result = await enablePush();
+      setPushOn(result === 'on');
+      if (result !== 'on') alertPushResult(result);
     } finally {
       setBusy(false);
     }
