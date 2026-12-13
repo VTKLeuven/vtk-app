@@ -216,7 +216,8 @@ def main():
   avatars = {}
   pixels = {}
   for path in sorted(glob.glob(os.path.join(HERE, 'avatars', '*.png'))):
-    key = os.path.splitext(os.path.basename(path))[0]
+    # Een variant (`panda-bamboe.png`) heet in de app `panda.bamboe` (`STUDY_AVATAR_VARIANTS`).
+    key = os.path.splitext(os.path.basename(path))[0].replace('-', '.')
     im = Image.open(path).convert('RGB')
     assert im.size == (T, T), path
     px = [[im.getpixel((x, y)) for x in range(T)] for y in range(T)]
