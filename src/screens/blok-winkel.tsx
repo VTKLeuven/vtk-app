@@ -1,3 +1,4 @@
+import { Image } from 'expo-image';
 import { ChevronRight, Pencil, UserRound } from 'lucide-react-native';
 import { useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
@@ -29,6 +30,7 @@ import { Button, Card, ErrorState, Loading } from '../components/ui';
 import { formatSpan } from '../format';
 import { t } from '../i18n';
 import { useTabRouter } from '../navigation';
+import { useApp } from '../state/app';
 import { COLORS, FONTS, HEAD, PIXEL, SPACING, TYPE } from '../theme/tokens';
 
 type Tab = 'burgie' | 'dieren' | 'verdiend' | 'themas';
@@ -71,6 +73,7 @@ export default function BlokWinkelScreen() {
   const [pickedVariant, setPickedVariant] = useState<string | null>(null);
   const [fresh, setFresh] = useState<AppStudyShop | null>(null);
   const [busy, setBusy] = useState(false);
+  const { viewer } = useApp();
   const resource = useResource('studeren-winkel', fetchStudyShop);
   const shop = fresh ?? resource.data;
 
@@ -145,6 +148,26 @@ export default function BlokWinkelScreen() {
         </View>
         <ChevronRight color={COLORS.muted} size={20} />
       </Pressable>
+      {/* Wie een avatar, figuur of tekening draagt, zet hier zijn foto van vtk.be terug. Dat kon
+          eerst enkel door de avatar die je draagt opnieuw aan te tikken, en dat vond niemand. */}
+      {shop.avatar !== null ? (
+        <Card style={styles.photo}>
+          {viewer?.avatarUrl ? (
+            <Image cachePolicy="memory-disk" source={{ uri: viewer.avatarUrl }} style={styles.photoImage} contentFit="cover" />
+          ) : (
+            <View style={styles.figureEmpty}>
+              <UserRound color={COLORS.strong} size={26} />
+            </View>
+          )}
+          <View style={[styles.flex, styles.photoText]}>
+            <Text style={styles.name}>{t('Je foto', 'Your photo')}</Text>
+            <Text style={styles.hint}>
+              {t('In je groep staat nu je avatar. Je kan altijd terug naar je foto van vtk.be.', 'Your group now shows your avatar. You can always go back to your vtk.be photo.')}
+            </Text>
+            <Button label={t('Mijn foto terugzetten', 'Use my photo again')} variant="ghost" busy={busy} onPress={() => void run([{ avatar: null }])} />
+          </View>
+        </Card>
+      ) : null}
       <Segments
         value={tab}
         options={[
@@ -370,6 +393,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   hint: { ...TYPE.small, color: COLORS.muted },
+  photo: { flexDirection: 'row', alignItems: 'flex-start', gap: SPACING.md },
+  photoImage: { width: 56, height: 56, borderRadius: 16 },
+  photoText: { gap: SPACING.xs },
   preview: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, marginBottom: SPACING.md },
   name: { fontFamily: FONTS.bold, fontSize: 19, letterSpacing: -0.4, color: COLORS.ink },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
