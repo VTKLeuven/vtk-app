@@ -24,6 +24,8 @@ import { getPref, setPref, clearPref } from './storage';
 
 const ASKED_KEY = 'push-asked';
 const TOKEN_KEY = 'push-token';
+/** Wie push zelf uitzette onder Meldingen; dan zetten we het nooit stil terug aan. */
+const OFF_KEY = 'push-off';
 
 /** Hoe een binnengekomen bericht zich gedraagt terwijl de app openstaat. */
 Notifications.setNotificationHandler({
@@ -117,6 +119,7 @@ export async function enablePush(): Promise<PushResult> {
       locale: LANG,
     });
     setPref(TOKEN_KEY, token);
+    clearPref(OFF_KEY);
     return 'on';
   } catch (error) {
     console.warn('Pushtoken registreren mislukte', error);
@@ -189,6 +192,7 @@ export async function disablePush(): Promise<void> {
     // ruimt het op zodra Expo het afkeurt.
   }
   clearPref(TOKEN_KEY);
+  setPref(OFF_KEY, 'yes');
 }
 
 /**
@@ -198,7 +202,10 @@ export async function disablePush(): Promise<void> {
  * besliste en push aan heeft, meldt zijn token (en zijn taal) opnieuw aan.
  */
 export async function askPushOnce(): Promise<void> {
-  if (hasBeenAsked()) return refreshPushRegistration();
+  if (hasBeenAsked()) {
+    if (pushIsOn()) return refreshPushRegistration();
+    return retryAndroidPush();
+  }
   try {
     // Op Android 13 en later zegt expo-notifications `denied` zolang er nog niets
     // gevraagd is (de meldingen staan dan nog uit), met `canAskAgain`. Enkel wie
@@ -222,6 +229,22 @@ export async function askPushOnce(): Promise<void> {
  * Doet niets wanneer push nooit aangezet is; dit is uitdrukkelijk geen sluipweg
  * om het alsnog te vragen.
  */
+/**
+ * Tot december 2026 zat Firebase niet in de Android-build: wie meldingen toeliet,
+ * kreeg geen token en stond nergens aangemeld. Een build met Firebase meldt die
+ * mensen stil aan, zonder iets te vragen: enkel wie de telefoon al toestemming gaf
+ * en push niet zelf uitzette. In een build zonder Firebase faalt dat meteen en stil.
+ */
+async function retryAndroidPush(): Promise<void> {
+  if (Platform.OS !== 'android' || getPref(OFF_KEY) === 'yes') return;
+  try {
+    const { granted } = await Notifications.getPermissionsAsync();
+    if (granted) await enablePush();
+  } catch {
+    // Geen pushdienst op dit toestel; de knop onder Meldingen kan het later nog.
+  }
+}
+
 export async function refreshPushRegistration(): Promise<void> {
   if (!pushIsOn()) return;
   await enablePush();

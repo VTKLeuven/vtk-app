@@ -23,6 +23,7 @@
         "backgroundColor": "#FFD23F"
       },
       "package": "be.vtk.app",
+      "googleServicesFile": "./google-services.json",
       "blockedPermissions": [
         "android.permission.ACCESS_BACKGROUND_LOCATION",
         "android.permission.READ_MEDIA_IMAGES",

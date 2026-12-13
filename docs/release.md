@@ -237,8 +237,16 @@ kant nodig heeft, niet bij een oudere store-build aan; ze wacht op de nieuwe.
 **Het slot bij samen blokken** vraagt een entitlement van Apple en een verklaring
 bij Google. Wat je daarvoor doet, staat in `docs/blokken-slot.md`.
 
-**Push op Android** heeft nog Firebase nodig (FCM): een Firebase-project,
-`google-services.json` in de app (`android.googleServicesFile`) en de
-FCM V1-sleutel bij EAS. Er wordt vandaag nog niets verstuurd (zie
-`docs/architecture.md`), dus dit hoeft niet voor de eerste release, maar het is
-een native wijziging en dus een nieuwe build wanneer het er komt.
+**Push op Android** loopt via Firebase (FCM), project `vtk-app` (sinds 13
+december 2026). Twee stukken: `google-services.json` staat in de repo en in
+`app.json` (`android.googleServicesFile`), en de sleutel om te versturen (een
+service account `firebase-adminsdk` van dat project) staat bij EAS onder
+Credentials › Android › be.vtk.app › FCM V1. Het bestand is geen geheim (het zit
+in elke APK, en zijn sleutel werkt enkel voor `be.vtk.app`) en staat bewust in de
+repo en niet als variabele bij EAS: `eas update` rekent de fingerprint op je eigen
+machine uit, en zonder het bestand daar zou elke update naast de Android-build
+vallen. De sleutel bij EAS is wel een geheim: nooit in de repo. Een Android-build
+van voor die datum heeft geen Firebase en kan geen token krijgen; de app zegt dat
+dan eerlijk (`unsupported` in `src/push.ts`), en een nieuwe build meldt wie al
+toestemming gaf stil aan (`retryAndroidPush`). In Expo Go op Android werkt push
+niet, sinds SDK 53.
