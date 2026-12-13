@@ -6,6 +6,7 @@ import {
   ChevronDown,
   ChevronUp,
   Clock,
+  Columns3,
   Eye,
   EyeOff,
   Flag,
@@ -600,11 +601,13 @@ export function ExportSheet({
   );
 }
 
-/** Instellingen van de planning: synchroniseren, verborgen lessen, de link, ontkoppelen. */
+/** Instellingen van de planning: synchroniseren, verborgen lessen, hoeveel dagen, de link, ontkoppelen. */
 export function SettingsSheet({
   visible,
   handle,
   showHidden,
+  visibleDays,
+  onVisibleDays,
   onToggleHidden,
   onChangeLink,
   onClose,
@@ -612,6 +615,9 @@ export function SettingsSheet({
   visible: boolean;
   handle: PlanningHandle;
   showHidden: boolean;
+  /** Hoeveel dagen de week naast elkaar toont, van één tot zeven. */
+  visibleDays: number;
+  onVisibleDays: (days: number) => void;
   onToggleHidden: () => void;
   onChangeLink: () => void;
   onClose: () => void;
@@ -638,6 +644,30 @@ export function SettingsSheet({
             onClose();
           }}
         />
+        <View style={styles.row}>
+          <Columns3 size={18} color={COLORS.ink} />
+          <View style={styles.rowText}>
+            <Text style={[styles.rowLabel, { color: COLORS.ink }]}>{t('Dagen naast elkaar', 'Days side by side')}</Text>
+            <View style={styles.dayCount} accessibilityRole="radiogroup">
+              {Array.from({ length: 7 }, (_, i) => i + 1).map((n) => {
+                const chosen = n === visibleDays;
+                return (
+                  <Pressable
+                    key={n}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected: chosen }}
+                    accessibilityLabel={n === 1 ? t('1 dag', '1 day') : t(`${n} dagen`, `${n} days`)}
+                    onPress={() => onVisibleDays(n)}
+                    hitSlop={4}
+                    style={({ pressed }) => [styles.dayCountOption, chosen && styles.dayCountChosen, pressed && styles.pressed]}
+                  >
+                    <Text style={[styles.dayCountText, chosen && styles.dayCountTextChosen]}>{n}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+        </View>
         <ActionRow icon={Link2} label={t('Ander lessenrooster koppelen', 'Link another timetable')} onPress={onChangeLink} />
         {planning ? (
           <ActionRow
@@ -781,6 +811,19 @@ const styles = StyleSheet.create({
   rowText: { flex: 1, gap: 2 },
   rowLabel: { fontFamily: FONTS.semibold, fontSize: 15, lineHeight: 20 },
   rowHint: { ...TYPE.small, color: COLORS.muted },
+  // Hoeveel dagen de week toont: zeven pillen in één balk, zoals de weergaven boven de week.
+  dayCount: {
+    flexDirection: 'row',
+    marginTop: SPACING.sm,
+    padding: 3,
+    borderRadius: RADIUS.pill,
+    backgroundColor: COLORS.surface,
+    ...CARD_SHADOW,
+  },
+  dayCountOption: { flex: 1, height: 32, alignItems: 'center', justifyContent: 'center', borderRadius: RADIUS.pill },
+  dayCountChosen: { backgroundColor: COLORS.selected },
+  dayCountText: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.body, fontVariant: ['tabular-nums'] },
+  dayCountTextChosen: { fontFamily: FONTS.bold, color: COLORS.onSelected },
   pressed: { opacity: 0.6 },
   disabled: { opacity: 0.45 },
   text: { ...TYPE.body, color: COLORS.body },
