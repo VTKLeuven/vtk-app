@@ -91,11 +91,13 @@ hieronder klopt:
 
 1. **De preview-update van die commit is al gepubliceerd** (regel 12), en de wijziging
    is af. Niet voor half werk.
-2. **Er veranderde niets native.** De fingerprint van nu,
-   `APP_VARIANT=production VTK_FAMILY_CONTROLS=1 npx expo-updates runtimeversion:resolve --platform ios`,
-   is gelijk aan die van de laatste store-build (`npx eas-cli@latest build:list --channel production --platform ios --limit 1`).
-   Verschilt ze, dan komt de update bij geen enkele store-build aan en is er een
-   nieuwe build nodig: zeg dat in plaats van een update voor te stellen.
+2. **Er veranderde niets native, op elk platform apart.** De fingerprint van nu,
+   `APP_VARIANT=production VTK_FAMILY_CONTROLS=1 npx expo-updates runtimeversion:resolve --platform <ios|android>`,
+   is gelijk aan die van de laatste store-build van dat platform (`npx eas-cli@latest build:list --channel production --platform <ios|android> --limit 1`).
+   Sinds 13 december 2026 verschillen ze: Firebase (`google-services.json`) zit enkel
+   in de Android-build, dus iOS en Android hebben elk hun eigen runtime. Verschilt
+   er één, dan komt de update op dat platform bij geen enkele store-build aan en is
+   daar een nieuwe build nodig: zeg dat in plaats van een update voor te stellen.
 3. **Wat de app nodig heeft van de site, staat al in productie.** Een push naar `main`
    van vtk-website-new zet enkel dev; productie is "Deploy to Production", met de hand.
    Hangt de wijziging daarvan af, zeg dan dat die deploy eerst moet.
