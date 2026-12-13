@@ -1,9 +1,10 @@
 import { ChevronRight, Minus, Plus } from 'lucide-react-native';
 import { useState } from 'react';
-import { Alert, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 
 import type { AppLibrary } from '../api/contract';
 import { LIBRARY_ZONES } from '../library';
+import { alertNotificationsDenied } from '../localNotifications';
 import {
   allowLibraryReminders,
   CHECKIN_MAX,
@@ -38,13 +39,7 @@ export function LibraryReminders() {
 
   const toggle = async (key: 'reserve' | 'checkIn', next: boolean) => {
     if (next && !(await allowLibraryReminders())) {
-      Alert.alert(
-        t('Meldingen staan uit', 'Notifications are off'),
-        t(
-          'Je toestel laat geen meldingen toe voor deze app. Dat kan je aanzetten in de instellingen van je telefoon.',
-          'Your device does not allow notifications for this app. You can turn that on in your phone settings.',
-        ),
-      );
+      alertNotificationsDenied();
       return;
     }
     updateLibraryReminders({ [key]: next });

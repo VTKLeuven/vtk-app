@@ -1,9 +1,9 @@
 import { Bell } from 'lucide-react-native';
-import { Alert, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { favoriteLabel, removeAlmaFavorite, setAlmaNotify, useAlmaFavorites } from '../almaFavorites';
 import { t } from '../i18n';
-import { allowLocalNotifications } from '../localNotifications';
+import { alertNotificationsDenied, allowLocalNotifications } from '../localNotifications';
 import { COLORS, SPACING, TYPE } from '../theme/tokens';
 import { CARD_SHADOW } from './HomeSection';
 
@@ -18,13 +18,7 @@ export function AlmaReminders() {
 
   const toggle = async (next: boolean) => {
     if (next && favorites.length > 0 && !(await allowLocalNotifications())) {
-      Alert.alert(
-        t('Meldingen staan uit', 'Notifications are off'),
-        t(
-          'Je toestel laat geen meldingen toe voor deze app. Dat kan je aanzetten in de instellingen van je telefoon.',
-          'Your device does not allow notifications for this app. You can turn that on in your phone settings.',
-        ),
-      );
+      alertNotificationsDenied();
       return;
     }
     setAlmaNotify(next);
