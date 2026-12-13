@@ -590,9 +590,9 @@ export function fetchStudyMemberStats(
   );
 }
 
-/** Een vorige keer zitten inkorten, nooit langer dan ze was. */
-export function shortenStudySitting(id: string, seconds: number): Promise<AppStudySittingChange> {
-  return apiFetch(appApi(`/studeren/sessies/${encodeURIComponent(id)}`), { method: 'PATCH', body: { seconds } });
+/** Een vorige keer zitten een ander begin en einde geven; tijd erbij levert geen bakstenen op. */
+export function editStudySitting(id: string, startedAt: string, endedAt: string): Promise<AppStudySittingChange> {
+  return apiFetch(appApi(`/studeren/sessies/${encodeURIComponent(id)}`), { method: 'PATCH', body: { startedAt, endedAt } });
 }
 
 /** Na een stopwatch zelf het gebouw kiezen, uit wat niet langer duurt dan je zat. */

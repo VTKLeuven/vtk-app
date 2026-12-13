@@ -681,8 +681,15 @@ elke zelfgemaakte veeg niet vloeiend genoeg; maak er geen nieuwe. Mijn Leuven ho
 daar blijven de vorige cijfers gedimd staan tot de nieuwe er zijn (`useKeptData`). Zet in zo'n
 pagina geen horizontale lijst. Sinds iOS 26 veegt een stack over het hele scherm terug, dus
 beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand. `blok-statistieken.tsx` is van jezelf: je ritme, een tijdlijn, hoelang je zit,
-  en elke keer apart, die je daar korter maakt (nooit langer) of weggooit, met de bakstenen erbij
-  (`BlokSessies.tsx`, `lib/app-api/studySittings.ts` op de site). Een groepsgenoot ziet een deel
+  en elke keer apart, die je daar weggooit of een ander begin en einde geeft (13 december 2026,
+  met draaiwielen; tot dan enkel korter met -15/-5/-1). Langer mag, op vertrouwen, maar **tijd
+  erbij levert nooit bakstenen op**: de site zet ze als rij zonder slot, een werf raakt er niet
+  mee af en het saldo gaat nooit omhoog; korter kost de bakstenen van die tijd (`BlokSessies.tsx`,
+  `editStudySitting` in `lib/app-api/studySittings.ts` op de site). Sinds diezelfde dag bewaart
+  de site wanneer elke pauze viel (`pauses` op `StudySession`, `NULL` bij een oudere rij): de
+  tijdlijn toont ze als dunne lijn binnen een blok, Per uur legt geen tijd in een pauze, en
+  "Langste stuk zonder pauze" is het langste stuk ertussen. Van een keer van daarvoor is enkel
+  de som bekend; die telt nog helemaal. Een groepsgenoot ziet een deel
   ervan met een tik op je naam in de ranglijst (`studiegenoot/[id]`, zoals in YeolPumTa), met de
   apps die je openliet bij het slot (`allowedAppsReport` in `src/focus.ts`; op een iPhone enkel
   hoeveel). De ranglijst van een groep opent op vandaag en is per persoon een raster van vier

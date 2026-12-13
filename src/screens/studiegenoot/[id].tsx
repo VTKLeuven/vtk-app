@@ -181,7 +181,7 @@ function Details({ stats }: { stats: AppStudyMemberStats }) {
             label={t('Gestopt om', 'Stopped at')}
             value={stats.lastEnd ? stopText(stats.firstStart, stats.lastEnd) : stats.studying ? t('Nog bezig', 'Still going') : '-'}
           />
-          <Fact label={t('Langste keer', 'Longest session')} value={formatSpan(stats.longestSeconds)} />
+          <Fact label={t('Langste stuk zonder pauze', 'Longest stretch without a break')} value={formatSpan(stats.longestSeconds)} />
           <Fact label={t('Gaan zitten', 'Sat down')} value={t(`${stats.sessions} keer`, count(stats.sessions, 'time', 'times'))} />
           <Fact label={t('Gemiddeld per keer', 'Average per session')} value={formatSpan(stats.seconds / Math.max(1, stats.sessions))} />
           <Fact label={t('Met de apps op slot', 'With apps locked')} value={`${Math.round((stats.lockedSeconds / Math.max(1, stats.seconds)) * 100)}%`} />
