@@ -40,13 +40,28 @@ const NOBODY = t(
   'Nobody received the message: notifications are off, or the app is not on their phone.',
 );
 
-/** "Lotte vraagt om pauze te nemen", naar de groep. */
-export async function askForBreak(group: AppStudyGroup): Promise<void> {
+/**
+ * "Lotte vraagt om pauze te nemen", naar de groep. Wie het kreeg, kan "Ik kom eraan!"
+ * aanduiden; `onOpen` toont wie (`pauze/[id]`, december 2026).
+ */
+export async function askForBreak(group: AppStudyGroup, onOpen?: (pauseId: string) => void): Promise<void> {
   try {
-    const { sent } = await sendStudyNudge(group.id, { kind: 'pause' });
+    const { sent, pauseId } = await sendStudyNudge(group.id, { kind: 'pause' });
+    const message = sent > 0
+      ? t(
+          `${sent} ${sent === 1 ? 'persoon kreeg' : 'mensen kregen'} het bericht. Wie eraan komt, krijg je als melding.`,
+          `${sent} ${sent === 1 ? 'person' : 'people'} received the message. You get a notification for everyone who is coming.`,
+        )
+      : NOBODY;
     Alert.alert(
       t('Pauze gevraagd', 'Break suggested'),
-      sent > 0 ? t(`${sent} ${sent === 1 ? 'persoon kreeg' : 'mensen kregen'} het bericht.`, `${sent} ${sent === 1 ? 'person' : 'people'} received the message.`) : NOBODY,
+      message,
+      pauseId && onOpen
+        ? [
+            { text: t('OK', 'OK'), style: 'cancel' },
+            { text: t('Wie komt er?', "Who's coming?"), onPress: () => onOpen(pauseId) },
+          ]
+        : undefined,
     );
   } catch (error) {
     Alert.alert(t('Dat lukte niet', 'That did not work'), nudgeErrorText(error));

@@ -67,7 +67,10 @@ const TOPICS: Record<AppNotificationTopic, { label: string; hint: string }> = {
   },
   'study.pause': {
     label: t('Iemand vraagt pauze', 'Someone suggests a break'),
-    hint: t('Van een groepsgenoot die aan het blokken is.', 'From someone in your group who is studying.'),
+    hint: t(
+      'Van een groepsgenoot die aan het blokken is. Tik erop om te zeggen dat je eraan komt; wie het vroeg, krijgt dat altijd te horen.',
+      'From someone in your group who is studying. Tap it to say you are coming; whoever asked always hears about it.',
+    ),
   },
   'study.cheer': {
     label: t('Iemand moedigt je aan', 'Someone cheers you on'),

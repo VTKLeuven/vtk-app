@@ -228,8 +228,8 @@ export default function BezoekScreen() {
                       <DrawingBoard value={drawing} onChange={setDrawing} width={boardWidth} onActive={setDrawingNow} bare />
                       <Text style={styles.hint}>
                         {t(
-                          `Het muurtje met je tekening staat een week bij het nieuwste gebouw. Enkel jij en ${island.name} zien wat erop staat.`,
-                          `The little wall with your drawing stays by the newest building for a week. Only you and ${island.name} can see what is on it.`,
+                          `Het muurtje met je tekening staat een week bij het nieuwste gebouw. Iedereen die bij ${island.name} op bezoek komt, ziet wat erop staat.`,
+                          `The little wall with your drawing stays by the newest building for a week. Everyone who visits ${island.name} can see what is on it.`,
                         )}
                       </Text>
                     </>

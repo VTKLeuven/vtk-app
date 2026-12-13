@@ -77,6 +77,7 @@ import type {
   AppStudyMode,
   AppStudyMemberIsland,
   AppStudyNoteKind,
+  AppStudyBreakRequest,
   AppStudyNudgeKind,
   AppStudyNudgeResult,
   AppStudyShop,
@@ -650,6 +651,16 @@ export function sendStudyNudge(
   input: { kind: 'pause' } | { kind: Exclude<AppStudyNudgeKind, 'pause'>; userId: string },
 ): Promise<AppStudyNudgeResult> {
   return apiFetch(appApi(`/studeren/groepen/${encodeURIComponent(groupId)}/bericht`), { method: 'POST', body: input });
+}
+
+/** Een vraag om pauze en wie eraan komt (december 2026). */
+export function fetchStudyBreak(id: string): Promise<AppStudyBreakRequest> {
+  return apiFetch(appApi(`/studeren/pauzes/${encodeURIComponent(id)}`));
+}
+
+/** "Ik kom eraan!" (`true`), of toch niet. Wie pauze vroeg, krijgt een melding. */
+export function replyToStudyBreak(id: string, coming: boolean): Promise<AppStudyBreakRequest> {
+  return apiFetch(appApi(`/studeren/pauzes/${encodeURIComponent(id)}/kom`), { method: coming ? 'POST' : 'DELETE' });
 }
 
 /** Het eiland van een groepsgenoot, zoals je het op bezoek ziet. */

@@ -688,7 +688,9 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
   `editStudySitting` in `lib/app-api/studySittings.ts` op de site). Sinds diezelfde dag bewaart
   de site wanneer elke pauze viel (`pauses` op `StudySession`, `NULL` bij een oudere rij): de
   tijdlijn toont ze als dunne lijn binnen een blok, Per uur legt geen tijd in een pauze, en
-  "Langste stuk zonder pauze" is het langste stuk ertussen. Van een keer van daarvoor is enkel
+  "Langste stuk zonder pauze" is het langste stuk ertussen, ook over gebouwen heen: begin je
+  binnen vier minuten na een keer aan de volgende, dan loopt het door (`longestFocus`,
+  `STUDY_SWITCH_GRACE_MS`; niet na een pomodoro met pauzes). Van een keer van daarvoor is enkel
   de som bekend; die telt nog helemaal. Een groepsgenoot ziet een deel
   ervan met een tik op je naam in de ranglijst (`studiegenoot/[id]`, zoals in YeolPumTa), met de
   apps die je openliet bij het slot (`allowedAppsReport` in `src/focus.ts`; op een iPhone enkel
@@ -716,8 +718,9 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
   en wie vandaag als eerste begon en gisteren als laatste stopte, krijgt de haan of de uil
   (`BlokVogels.tsx`, `studyBirds.ts`). Sinds 10 december 2026 kies je de bloem uit zestien
   (`BLOEMEN` in `bezoek.py`, de namen in `FLOWER_NAMES`; zet een nieuwe achteraan) en teken je
-  de tekening zelf, op hetzelfde blad als je avatar (`DrawingBoard.tsx`); die tekening zien
-  enkel wie ze maakte en wie ze kreeg. Zolang dat blad op het scherm staat, is de iOS-veeg
+  de tekening zelf, op hetzelfde blad als je avatar (`DrawingBoard.tsx`); die tekening ziet
+  iedereen die op bezoek komt (sinds 13 december 2026; daarvoor enkel wie ze maakte en wie ze
+  kreeg), een briefje lezen nog altijd enkel die twee. Zolang dat blad op het scherm staat, is de iOS-veeg
   terug uit: een lijn van links naar rechts bracht je anders een scherm terug. Een studiedag loopt daar van 4:00 tot 4:00: het einde van
   een sessie die voor 4:00 begon, telt voor de avond ervoor. De figuren tekent
   `scripts/blokken/bezoek.py`; hun plek op een dak staat als `roofs` in `sprites.json`.

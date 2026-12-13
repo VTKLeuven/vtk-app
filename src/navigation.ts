@@ -93,6 +93,8 @@ export const TAB_ROUTES = {
     'studiegenoot/[id]',
     // Op bezoek op het eiland van een groepsgenoot, en iets achterlaten (december 2026).
     'bezoek/[id]',
+    // Een vraag om pauze en wie eraan komt; de melding opent dit (december 2026).
+    'pauze/[id]',
     // Samen blokken: je eiland, je gebouwen en prestaties, en de winkel.
     'leuven',
     'blok-statistieken',

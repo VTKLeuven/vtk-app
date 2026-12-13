@@ -15,6 +15,7 @@ import { CARD_SHADOW } from '../../components/HomeSection';
 import { YellowHead, YellowHeadButton } from '../../components/YellowHead';
 import { Island, type IslandFigure } from '../../components/studies/BlokEiland';
 import { askForBreak, NudgeSheet } from '../../components/studies/BlokBerichten';
+import { BreakCard } from '../../components/studies/BlokPauze';
 import { BirdsCard, birdsOf } from '../../components/studies/BlokVogels';
 import { EilandViewer } from '../../components/studies/EilandViewer';
 import { MemberAvatar } from '../../components/studies/blokArt';
@@ -143,6 +144,8 @@ export default function StudiegroepScreen() {
       >
         {resource.stale ? <StaleNotice onRetry={() => void resource.refresh()} /> : null}
 
+        <BreakCard group={group} onOpen={(pauseId) => router.push(`/pauze/${pauseId}`)} onChanged={() => void reload()} />
+
         <GroupBoard
           key={group.id}
           group={group}
@@ -172,7 +175,9 @@ export default function StudiegroepScreen() {
                 disabled={asking}
                 onPress={() => {
                   setAsking(true);
-                  void askForBreak(group).finally(() => setAsking(false));
+                  void askForBreak(group, (pauseId) => router.push(`/pauze/${pauseId}`))
+                    .then(() => reload())
+                    .finally(() => setAsking(false));
                 }}
               />
             ) : null}
