@@ -1,7 +1,18 @@
 import { Image } from 'expo-image';
 import { Maximize2, UserRound } from 'lucide-react-native';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import Animated, {
+  Easing,
+  cancelAnimation,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withDelay,
+  withRepeat,
+  withTiming,
+} from 'react-native-reanimated';
+import Svg, { Path } from 'react-native-svg';
 
 import type { AppStudyLook } from '../../api/contract';
 import { useFigureImage, useGroupPhoto, type GroupPhoto } from '../../avatar/render';
@@ -30,14 +41,14 @@ export function FigurePortrait({ look, size, label }: { look: AppStudyLook; size
   );
 }
 
-type PhotoMember = { userId: string; name: string; look?: AppStudyLook | null };
+type PhotoMember = { userId: string; name: string; look?: AppStudyLook | null; holdsHandWith?: string };
 
 /** Iedereen die een figuur heeft, in een vaste volgorde: zo verspringt de foto niet. */
 function withFigure(members: PhotoMember[]) {
   return members
     .filter((member): member is PhotoMember & { look: AppStudyLook } => Boolean(member.look))
     .sort((a, b) => a.userId.localeCompare(b.userId))
-    .map((member) => ({ id: member.userId, name: member.name, look: member.look }));
+    .map((member) => ({ id: member.userId, name: member.name, look: member.look, holdsHandWith: member.holdsHandWith }));
 }
 
 /** Hoe scherp de foto getekend wordt: in de lijst, en over het hele scherm om in te zoomen. */
@@ -46,11 +57,59 @@ const zoomScale = (count: number) => (count > 30 ? 4 : 6);
 /** Hoeveel punten per pixel een panorama krijgt in de kaart: een hoofd zo'n 25 punten breed. */
 const WIDE_FACTOR = 1.75;
 
+/**
+ * Een koppel op de groepsfoto (een easter egg uit de admin, december 2026): uit de handen
+ * stijgt om de vijf seconden een pixelhartje op, dat na drie seconden vervaagt. Elk koppel
+ * op een eigen moment, zodat ze niet samen gaan. Wie minder beweging vraagt, ziet niets.
+ */
+const HEART_EVERY = 5000;
+const HEART_RISE = 3200;
+const HEART_UP = 26;
+const HEART_PATH = 'M1 0h2v1h1V0h2v1h1v2H6v1H5v1H4v1H3V5H2V4H1V3H0V1h1z';
+
+function RisingHeart({ x, y, factor, offset }: { x: number; y: number; factor: number; offset: number }) {
+  const time = useSharedValue(0);
+  useEffect(() => {
+    time.value = withDelay(offset, withRepeat(withTiming(1, { duration: HEART_EVERY, easing: Easing.linear }), -1, false));
+    return () => cancelAnimation(time);
+  }, [offset, time]);
+  const style = useAnimatedStyle(() => {
+    const p = Math.min(1, (time.value * HEART_EVERY) / HEART_RISE);
+    const fade = time.value * HEART_EVERY >= HEART_RISE ? 0 : p < 0.12 ? p / 0.12 : p > 0.7 ? (1 - p) / 0.3 : 1;
+    // In stapjes van een pixel, zoals de foto zelf.
+    return {
+      opacity: fade,
+      transform: [
+        { translateX: Math.round(Math.sin(p * Math.PI * 1.5) * 2) * factor },
+        { translateY: -Math.floor(p * HEART_UP) * factor },
+      ],
+    };
+  });
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={[{ position: 'absolute', left: (x - 3.5) * factor, top: (y - 9) * factor, width: 7 * factor, height: 6 * factor }, style]}
+    >
+      <Svg width={7 * factor} height={6 * factor} viewBox="0 0 7 6">
+        <Path d={HEART_PATH} fill="#E5486A" />
+        <Path d="M1 1h1v1H1z" fill="#FF9DB2" />
+      </Svg>
+    </Animated.View>
+  );
+}
+
+function RisingHearts({ hands, factor }: { hands: GroupPhoto['hands']; factor: number }) {
+  const still = useReducedMotion();
+  if (still) return null;
+  return hands.map((hand, i) => <RisingHeart key={`${hand.x}:${hand.y}`} x={hand.x} y={hand.y} factor={factor} offset={600 + i * 1700} />);
+}
+
 function Photo({ photo, width, onPick }: { photo: GroupPhoto; width: number; onPick?: (id: string) => void }) {
   const factor = width / photo.w;
   return (
     <View style={{ width, height: photo.h * factor }}>
       <Image source={{ uri: photo.uri }} contentFit="fill" style={StyleSheet.absoluteFill} />
+      {photo.hands.length > 0 ? <RisingHearts hands={photo.hands} factor={factor} /> : null}
       {onPick
         ? photo.people.map((person) => (
             <Pressable

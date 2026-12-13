@@ -748,8 +748,9 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
   bakstenen. Het praesidiumshirt, de praesidiumtrui en het lint zijn enkel voor wie ooit op
   een post stond (`praesidium` in de winkel, `wasPraesidium` op de site). Als easter egg krijgt de
   praeses van Farmaceutica, LBK en Industria het lint van zijn kring (`"kring"` in het contract,
-  `LINTEN` in `voxel.ts`); wie dat is, staat enkel op de site (`STUDY_KRING_SASHES`, op naam), en
-  de winkel geeft het als `granted`. Wat bestaat en wat het
+  `LINTEN` in `voxel.ts`); wie dat is, duidt het bestuur aan onder Admin › Website › App ›
+  Easter eggs (`StudyKringSash` op de site, per gebruiker: geen namen in de code), en de winkel
+  geeft het als `granted`. Wat bestaat en wat het
   kost, staat in het contract (`STUDY_LOOK_ITEMS`, sleutels `look:<deel>.<naam>`); de namen en
   waar een extra zit (één per hand) staan in `src/avatar/catalog.ts`. **De figuur wordt op het
   toestel getekend**: `voxel.ts` bouwt ze uit blokjes, `png.ts` maakt er een PNG van, en
@@ -757,7 +758,14 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
   geen JIT: een figuur kost er zo'n 20 ms, dus teken nooit tientallen tegelijk buiten die
   wachtrij. Elke groep heeft onder "Wat jullie nu bouwen" een **groepsfoto** van iedereen met
   een figuur voor het kasteel van Arenberg (`GroupPhotoCard` in `Figuur.tsx`, het kasteel getekend
-  naar de foto in `castle` in `render.ts`), om in te zoomen. Vanaf `WIDE_FROM` (19) mensen is ze een
+  naar de foto in `castle` in `render.ts`), om in te zoomen. **Koppels** (13 december 2026, een
+  easter egg; canvas https://claude.ai/artifact/X6EinFTQQgveC7kku1FdKz, variant D): wie het bestuur
+  in diezelfde admin als koppel aanduidt (`StudyCouple`), krijgt in de praesidiumgroep
+  `holdsHandWith`, en staat op de foto vooraan naast elkaar, 3 px verder uit elkaar, met de
+  binnenste arm schuin naar beneden tot de handen elkaar raken (`Pose` in `voxel.ts`; wie kleiner
+  is, heft de hand). Uit de handen stijgt om de vijf seconden een pixelhartje op (`RisingHearts`).
+  Handen omhoog vond de gebruiker dom: handjes vasthouden doe je met de armen naar beneden, en
+  achteraan zou de rij ervoor ze verbergen, dus een koppel staat altijd vooraan. Vanaf `WIDE_FROM` (19) mensen is ze een
   panorama in twee of drie rijen waar je in de kaart door veegt: het praesidium is met tachtig, en
   verkleind tot de kaart was niemand nog te herkennen;
   in de praesidiumgroep ook per post, in het blad van die post. Een rij staat 21 px hoger dan de rij ervoor, zodat elk gezicht met de schouders boven
