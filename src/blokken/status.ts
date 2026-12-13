@@ -189,10 +189,11 @@ export function useStatusStrip(
   const key = tier ? `${source?.key ?? '-'}:${tier}:${frames}:${scale}` : '';
   const [, setTick] = useState(0);
   const ready = key ? (strips.get(key) ?? null) : null;
+  const hit = ready !== null;
   useEffect(() => {
-    if (!key || strips.has(key)) return;
+    if (!key || hit) return;
     let alive = true;
-    queueDrawing(
+    const stop = queueDrawing(
       `status:${key}`,
       () => {
         if (strips.has(key)) return;
@@ -205,9 +206,10 @@ export function useStatusStrip(
     );
     return () => {
       alive = false;
+      stop();
     };
     // `key` zegt alles over de tegel, de trede, de beelden en de schaal.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
+  }, [key, hit]);
   return ready;
 }

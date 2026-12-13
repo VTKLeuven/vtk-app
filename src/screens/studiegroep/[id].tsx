@@ -2,14 +2,16 @@ import { useFestivity } from '../../blokken/feest';
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 
 import { ChevronRight, Coffee, Maximize2, MessageCircle, Settings2, X } from 'lucide-react-native';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { memo, startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, AppState, Pressable, RefreshControl, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
-import type { AppStudyGroup, AppStudyMemberState } from '../../api/contract';
+import type { AppStudyFestivity, AppStudyGroup, AppStudyMemberState, AppStudyOverview } from '../../api/contract';
 import { fetchStudyOverview, leaveStudyGroup, rejoinPraesidiumGroup } from '../../api/endpoints';
 import { messageFor, useResource } from '../../api/useResource';
 import { isNight } from '../../blokken/daylight';
 import { isChristmas, themeToday } from '../../blokken/kerst';
+import type { Plot } from '../../blokken/layout';
+import type { Look } from '../../blokken/sprites';
 import { HeadScroll } from '../../components/HeadScroll';
 import { CARD_SHADOW } from '../../components/HomeSection';
 import { YellowHead, YellowHeadButton } from '../../components/YellowHead';
@@ -36,6 +38,12 @@ const REFRESH_MS = 45_000;
 /** Zoveel percelen passen nog leesbaar op een telefoon; wie bezig is, staat vooraan in de lijst. */
 const MAX_PLOTS = 24;
 
+const EMPTY_MEMBERS: AppStudyMemberState[] = [];
+const EMPTY_FIGURES: IslandFigure[] = [];
+
+const MemoBreakCard = memo(BreakCard);
+const MemoBirdsCard = memo(BirdsCard);
+
 /**
  * Je blokgroep (december 2026; tot dan stond dit onder de teller op Blokken). Bovenaan
  * staat wat de mockup toont: wie er zit, wat jullie samen deden en de ranglijst, met
@@ -49,17 +57,16 @@ export default function StudiegroepScreen() {
   const params = useLocalSearchParams<{ id: string }>();
   const { width } = useWindowDimensions();
   const [id, setId] = useState(params.id);
-  const [asking, setAsking] = useState(false);
   const [sheet, setSheet] = useState<'groups' | 'nudge' | null>(null);
   const [zoomed, setZoomed] = useState(false);
   const [picked, setPicked] = useState<string | null>(null);
 
   const resource = useResource('studeren', () => fetchStudyOverview(), 'detail');
-  const { reload } = resource;
+  const { reload, refresh } = resource;
   // De cache kan ouder zijn dan een pas gemaakte groep: pas na een ophaling weten we of ze weg is.
   const [checked, setChecked] = useState(false);
   const overview = resource.data;
-  const group = overview?.groups.find((item) => item.id === id) ?? null;
+  const group = useMemo(() => overview?.groups.find((item) => item.id === id) ?? null, [overview, id]);
 
   useFocusEffect(
     useCallback(() => {
@@ -83,6 +90,117 @@ export default function StudiegroepScreen() {
     }
   }, [group, overview, id, router]);
 
+  const night = isNight();
+  const theme = themeToday(overview?.theme);
+  const builders = useMemo(
+    () => (group ? group.members.filter((member) => member.building).slice(0, MAX_PLOTS) : EMPTY_MEMBERS),
+    [group],
+  );
+  const islandPlots = useMemo<Plot[]>(
+    () => builders.map((member) => ({ key: member.userId, building: member.building!, progress: 0.6 })),
+    [builders],
+  );
+  const islandLook = useMemo<Look>(() => ({ theme, night }), [theme, night]);
+  const figures = useMemo<IslandFigure[]>(() => (group ? islandBirds(group) : EMPTY_FIGURES), [group]);
+  const islandSize = group ? Math.min(group.memberCount, 6) : 0;
+  const islandLabel = group
+    ? t(`${group.liveCount} van de ${group.memberCount} leden bouwen nu`, `${group.liveCount} of ${group.memberCount} members are building now`)
+    : '';
+  const pickedMember = useMemo(
+    () => (picked ? (builders.find((member) => member.userId === picked) ?? null) : null),
+    [picked, builders],
+  );
+  const needsFigure = useMemo(
+    () => Boolean(group?.members.some((member) => member.isYou && !member.look)),
+    [group],
+  );
+
+  const onRefresh = useCallback(() => {
+    void refresh();
+  }, [refresh]);
+  const onReload = useCallback(() => reload(), [reload]);
+  const onBreakChanged = useCallback(() => {
+    void reload();
+  }, [reload]);
+  const onOpenGroups = useCallback(() => setSheet('groups'), []);
+  const onOpenNudge = useCallback(() => setSheet('nudge'), []);
+  const onCloseSheet = useCallback(() => setSheet(null), []);
+  const onZoom = useCallback(() => setZoomed(true), []);
+  const onCloseZoom = useCallback(() => {
+    setZoomed(false);
+    setPicked(null);
+  }, []);
+  const onOpenSettings = useCallback(() => {
+    if (group) router.push(`/studiegroep-instellingen/${group.id}`);
+  }, [group, router]);
+  const onOpenPause = useCallback(
+    (pauseId: string) => {
+      router.push(`/pauze/${pauseId}`);
+    },
+    [router],
+  );
+  const onOpenMember = useCallback(
+    (member: AppStudyMemberState) => {
+      if (!group) return;
+      router.push(member.isYou ? '/blok-statistieken' : `/studiegenoot/${member.userId}?groep=${encodeURIComponent(group.id)}`);
+    },
+    [group, router],
+  );
+  const handleRemoveMember = useCallback(
+    (member: AppStudyMemberState) => {
+      if (group) removeMember(group, member, reload);
+    },
+    [group, reload],
+  );
+  const onRemoveMember = group && group.isOwner && group.kind !== 'praesidium' ? handleRemoveMember : undefined;
+  const pushFigure = useCallback(() => {
+    router.push('/figuur');
+  }, [router]);
+  const onMakeFigure = needsFigure ? pushFigure : undefined;
+  const onShareCode = useCallback(() => {
+    if (group) void shareGroupCode(group);
+  }, [group]);
+  const onPickGroup = useCallback(
+    (next: string) => {
+      setSheet(null);
+      if (next === id) return;
+      startTransition(() => {
+        setId(next);
+        setPicked(null);
+      });
+    },
+    [id],
+  );
+  const onNewGroup = useCallback(() => {
+    setSheet(null);
+    router.push('/studiegroep/nieuw');
+  }, [router]);
+  const handleRejoinPraesidium = useCallback(() => {
+    setSheet(null);
+    rejoinPraesidiumGroup()
+      .then(() => reload())
+      .catch((error: unknown) =>
+        Alert.alert(t('Dat lukte niet', 'That did not work'), messageFor(error instanceof Error ? error : null)),
+      );
+  }, [reload]);
+  const onRejoinPraesidium = overview?.praesidiumGroup === 'left' ? handleRejoinPraesidium : undefined;
+  const renderFullscreenIsland = useCallback(
+    (islandWidth: number) => (
+      <Island
+        plots={islandPlots}
+        look={islandLook}
+        size={islandSize}
+        width={islandWidth}
+        alive
+        festivity={festivity}
+        figures={figures}
+        onPlot={setPicked}
+        label={islandLabel}
+      />
+    ),
+    [islandPlots, islandLook, islandSize, festivity, figures, islandLabel],
+  );
+
   if (!group || !overview) {
     return (
       <>
@@ -92,170 +210,59 @@ export default function StudiegroepScreen() {
         ) : (
           <ErrorState
             message={overview ? t('Deze groep bestaat niet meer.', 'This group no longer exists.') : messageFor(resource.error)}
-            onRetry={() => void resource.refresh()}
+            onRetry={onRefresh}
           />
         )}
       </>
     );
   }
 
-  const night = isNight();
-  const goal = (group.weeklyGoalMinutes ?? 0) * 60;
-  const builders = group.members.filter((member) => member.building).slice(0, MAX_PLOTS);
-  const renderIsland = (islandWidth: number, onPlot?: (key: string) => void) => (
-    <Island
-      plots={builders.map((member) => ({ key: member.userId, building: member.building!, progress: 0.6 }))}
-      look={{ theme: themeToday(overview.theme), night }}
-      size={Math.min(group.memberCount, 6)}
-      width={islandWidth}
-      alive
-      festivity={festivity}
-      figures={islandBirds(group)}
-      onPlot={onPlot}
-      label={t(`${group.liveCount} van de ${group.memberCount} leden bouwen nu`, `${group.liveCount} of ${group.memberCount} members are building now`)}
-    />
-  );
-  const pickedMember = builders.find((member) => member.userId === picked) ?? null;
-  const hasBirds = Boolean(group.birds && (group.birds.early || group.birds.late || group.birds.long || group.birds.goal));
-
   return (
     <>
-      <HeadScroll
-        head={
-          <YellowHead
-            title={group.name}
-            back
-            onTitlePress={() => setSheet('groups')}
-            right={
-              <YellowHeadButton
-                label={t(`Instellingen van ${group.name}`, `Settings of ${group.name}`)}
-                onPress={() => router.push(`/studiegroep-instellingen/${group.id}`)}
-              >
-                <Settings2 color={HEAD.onButton} size={19} />
-              </YellowHeadButton>
-            }
-          />
-        }
-        style={styles.root}
-        contentContainerStyle={styles.content}
-        refreshControl={
-          <RefreshControl refreshing={resource.refreshing} tintColor={COLORS.strong} onRefresh={() => void resource.refresh()} />
-        }
-      >
-        {resource.stale ? <StaleNotice onRetry={() => void resource.refresh()} /> : null}
-
-        <BreakCard group={group} onOpen={(pauseId) => router.push(`/pauze/${pauseId}`)} onChanged={() => void reload()} />
-
-        <GroupBoard
-          key={group.id}
-          group={group}
-          period={overview.period ?? null}
-          onRemove={group.isOwner && group.kind !== 'praesidium' ? (member) => removeMember(group, member, reload) : undefined}
-          onOpen={(member) =>
-            router.push(member.isYou ? '/blok-statistieken' : `/studiegenoot/${member.userId}?groep=${encodeURIComponent(group.id)}`)
-          }
-        />
-        {lockRequired(overview) ? (
-          <Text style={styles.hint}>
-            {t('In de ranglijst telt enkel tijd met je andere apps op slot.', 'Only time with your other apps locked counts on the leaderboard.')}
-          </Text>
-        ) : null}
-
-        {hasBirds ? (
-          <BirdsCard group={group} />
-        ) : null}
-
-        {group.memberCount > 1 ? (
-          <View style={styles.buttons}>
-            {/* Pauze vragen aan zestig mensen die zich niet opgaven, kan niet in de praesidiumgroep (ook niet op de server). */}
-            {group.kind !== 'praesidium' && overview.session && !overview.session.paused ? (
-              <Action
-                label={t('Vraag pauze', 'Suggest a break')}
-                icon={<Coffee color={COLORS.strong} size={19} />}
-                disabled={asking}
-                onPress={() => {
-                  setAsking(true);
-                  void askForBreak(group, (pauseId) => router.push(`/pauze/${pauseId}`))
-                    .then(() => reload())
-                    .finally(() => setAsking(false));
-                }}
-              />
-            ) : null}
-            <Action label={t('Porren', 'Nudge')} icon={<MessageCircle color={COLORS.strong} size={19} />} onPress={() => setSheet('nudge')} />
-          </View>
-        ) : null}
-
-        <SectionHeading>{t('Wat jullie nu bouwen', 'What you are building now')}</SectionHeading>
-        {/* Een tik opent het eiland over het hele scherm, om in te zoomen en rond te kijken, zoals op Mijn Leuven. */}
-        <Pressable
-          accessibilityRole="button"
-          accessibilityHint={t('Opent het eiland over het hele scherm', 'Opens the island full screen')}
-          onPress={() => setZoomed(true)}
-          style={[styles.island, night && styles.islandNight, !night && !IS_DARK && isChristmas() && styles.islandChristmas]}
-        >
-          {renderIsland(Math.min(width - SPACING.lg * 4, 320))}
-          <View style={styles.zoomBadge} pointerEvents="none">
-            <Maximize2 color={COLORS.strong} size={16} />
-          </View>
-        </Pressable>
-
-        <SectionHeading>{t('Groepsfoto', 'Group photo')}</SectionHeading>
-        <GroupPhotoCard
-          title={group.name}
-          members={group.members}
-          total={group.members.length}
-          onMake={group.members.some((member) => member.isYou && !member.look) ? () => router.push('/figuur') : undefined}
-        />
-
-        {group.kind === 'praesidium' && !group.isOwner ? null : (
-        <CardList>
-          {group.kind === 'praesidium' ? null : (
-            <Row title={t('Code delen', 'Share code')} value={group.code} onPress={() => void shareGroupCode(group)} />
-          )}
-          {group.isOwner ? (
-            <Row
-              title={t('Groepsdoel', 'Group goal')}
-              value={goal > 0 ? formatSpan(goal) : t('Geen', 'None')}
-              onPress={() => router.push(`/studiegroep-instellingen/${group.id}`)}
-            />
-          ) : null}
-        </CardList>
-        )}
-      </HeadScroll>
+      <StudiegroepBody
+        group={group}
+        overview={overview}
+        festivity={festivity}
+        width={width}
+        night={night}
+        refreshing={resource.refreshing}
+        stale={resource.stale}
+        islandAlive={!zoomed}
+        islandPlots={islandPlots}
+        islandLook={islandLook}
+        islandSize={islandSize}
+        islandLabel={islandLabel}
+        figures={figures}
+        onRefresh={onRefresh}
+        onReload={onReload}
+        onBreakChanged={onBreakChanged}
+        onOpenGroups={onOpenGroups}
+        onOpenSettings={onOpenSettings}
+        onOpenPause={onOpenPause}
+        onOpenMember={onOpenMember}
+        onRemoveMember={onRemoveMember}
+        onOpenNudge={onOpenNudge}
+        onZoom={onZoom}
+        onMakeFigure={onMakeFigure}
+        onShareCode={onShareCode}
+      />
 
       {sheet === 'groups' ? (
         <GroupSheet
           groups={overview.groups}
           activeId={group.id}
-          onPick={(next) => {
-            setId(next);
-            setSheet(null);
-          }}
-          onNew={() => {
-            setSheet(null);
-            router.push('/studiegroep/nieuw');
-          }}
-          onRejoin={
-            overview.praesidiumGroup === 'left'
-              ? () => {
-                  setSheet(null);
-                  rejoinPraesidiumGroup()
-                    .then(() => reload())
-                    .catch((error: unknown) =>
-                      Alert.alert(t('Dat lukte niet', 'That did not work'), messageFor(error instanceof Error ? error : null)),
-                    );
-                }
-              : undefined
-          }
-          onClose={() => setSheet(null)}
+          onPick={onPickGroup}
+          onNew={onNewGroup}
+          onRejoin={onRejoinPraesidium}
+          onClose={onCloseSheet}
         />
       ) : null}
-      {sheet === 'nudge' ? <NudgeSheet group={group} onClose={() => setSheet(null)} /> : null}
+      {sheet === 'nudge' ? <NudgeSheet group={group} onClose={onCloseSheet} /> : null}
       {zoomed ? (
         <EilandViewer
           title={group.name}
           night={night}
-          island={(islandWidth) => renderIsland(islandWidth, setPicked)}
+          island={renderFullscreenIsland}
           footer={
             pickedMember?.building ? (
               <Card style={styles.plotCard}>
@@ -267,9 +274,7 @@ export default function StudiegroepScreen() {
                   onPress={() => {
                     setZoomed(false);
                     setPicked(null);
-                    router.push(
-                      pickedMember.isYou ? '/blok-statistieken' : `/studiegenoot/${pickedMember.userId}?groep=${encodeURIComponent(group.id)}`,
-                    );
+                    onOpenMember(pickedMember);
                   }}
                 >
                   <Text style={styles.rowTitle} numberOfLines={1}>
@@ -283,15 +288,182 @@ export default function StudiegroepScreen() {
               </Card>
             ) : null
           }
-          onClose={() => {
-            setZoomed(false);
-            setPicked(null);
-          }}
+          onClose={onCloseZoom}
         />
       ) : null}
     </>
   );
 }
+
+type StudiegroepBodyProps = {
+  group: AppStudyGroup;
+  overview: AppStudyOverview;
+  festivity: AppStudyFestivity | null;
+  width: number;
+  night: boolean;
+  refreshing: boolean;
+  stale: boolean;
+  islandAlive: boolean;
+  islandPlots: Plot[];
+  islandLook: Look;
+  islandSize: number;
+  islandLabel: string;
+  figures: IslandFigure[];
+  onRefresh: () => void;
+  onReload: () => Promise<void>;
+  onBreakChanged: () => void;
+  onOpenGroups: () => void;
+  onOpenSettings: () => void;
+  onOpenPause: (pauseId: string) => void;
+  onOpenMember: (member: AppStudyMemberState) => void;
+  onRemoveMember?: (member: AppStudyMemberState) => void;
+  onOpenNudge: () => void;
+  onZoom: () => void;
+  onMakeFigure?: () => void;
+  onShareCode: () => void;
+};
+
+/** De inhoud van het scherm, los van de bladen zodat het openen van een blad niets hertekent. */
+const StudiegroepBody = memo(function StudiegroepBody({
+  group,
+  overview,
+  festivity,
+  width,
+  night,
+  refreshing,
+  stale,
+  islandAlive,
+  islandPlots,
+  islandLook,
+  islandSize,
+  islandLabel,
+  figures,
+  onRefresh,
+  onReload,
+  onBreakChanged,
+  onOpenGroups,
+  onOpenSettings,
+  onOpenPause,
+  onOpenMember,
+  onRemoveMember,
+  onOpenNudge,
+  onZoom,
+  onMakeFigure,
+  onShareCode,
+}: StudiegroepBodyProps) {
+  const [asking, setAsking] = useState(false);
+  const goal = (group.weeklyGoalMinutes ?? 0) * 60;
+  const hasBirds = Boolean(group.birds && (group.birds.early || group.birds.late || group.birds.long || group.birds.goal));
+  const inlineIslandWidth = Math.min(width - SPACING.lg * 4, 320);
+
+  return (
+    <HeadScroll
+      head={
+        <YellowHead
+          title={group.name}
+          back
+          onTitlePress={onOpenGroups}
+          right={
+            <YellowHeadButton
+              label={t(`Instellingen van ${group.name}`, `Settings of ${group.name}`)}
+              onPress={onOpenSettings}
+            >
+              <Settings2 color={HEAD.onButton} size={19} />
+            </YellowHeadButton>
+          }
+        />
+      }
+      style={styles.root}
+      contentContainerStyle={styles.content}
+      refreshControl={<RefreshControl refreshing={refreshing} tintColor={COLORS.strong} onRefresh={onRefresh} />}
+    >
+      {stale ? <StaleNotice onRetry={onRefresh} /> : null}
+
+      <MemoBreakCard group={group} onOpen={onOpenPause} onChanged={onBreakChanged} />
+
+      <GroupBoard
+        key={group.id}
+        group={group}
+        period={overview.period ?? null}
+        onRemove={onRemoveMember}
+        onOpen={onOpenMember}
+      />
+      {lockRequired(overview) ? (
+        <Text style={styles.hint}>
+          {t('In de ranglijst telt enkel tijd met je andere apps op slot.', 'Only time with your other apps locked counts on the leaderboard.')}
+        </Text>
+      ) : null}
+
+      {hasBirds ? <MemoBirdsCard group={group} /> : null}
+
+      {group.memberCount > 1 ? (
+        <View style={styles.buttons}>
+          {/* Pauze vragen aan zestig mensen die zich niet opgaven, kan niet in de praesidiumgroep (ook niet op de server). */}
+          {group.kind !== 'praesidium' && overview.session && !overview.session.paused ? (
+            <Action
+              label={t('Vraag pauze', 'Suggest a break')}
+              icon={<Coffee color={COLORS.strong} size={19} />}
+              disabled={asking}
+              onPress={() => {
+                setAsking(true);
+                void askForBreak(group, onOpenPause)
+                  .then(() => onReload())
+                  .finally(() => setAsking(false));
+              }}
+            />
+          ) : null}
+          <Action label={t('Porren', 'Nudge')} icon={<MessageCircle color={COLORS.strong} size={19} />} onPress={onOpenNudge} />
+        </View>
+      ) : null}
+
+      <SectionHeading>{t('Wat jullie nu bouwen', 'What you are building now')}</SectionHeading>
+      {/* Een tik opent het eiland over het hele scherm, om in te zoomen en rond te kijken, zoals op Mijn Leuven. */}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityHint={t('Opent het eiland over het hele scherm', 'Opens the island full screen')}
+        onPress={onZoom}
+        style={[styles.island, night && styles.islandNight, !night && !IS_DARK && isChristmas() && styles.islandChristmas]}
+      >
+        <Island
+          plots={islandPlots}
+          look={islandLook}
+          size={islandSize}
+          width={inlineIslandWidth}
+          alive={islandAlive}
+          festivity={festivity}
+          figures={figures}
+          label={islandLabel}
+        />
+        <View style={styles.zoomBadge} pointerEvents="none">
+          <Maximize2 color={COLORS.strong} size={16} />
+        </View>
+      </Pressable>
+
+      <SectionHeading>{t('Groepsfoto', 'Group photo')}</SectionHeading>
+      <GroupPhotoCard
+        title={group.name}
+        members={group.members}
+        total={group.members.length}
+        onMake={onMakeFigure}
+      />
+
+      {group.kind === 'praesidium' && !group.isOwner ? null : (
+        <CardList>
+          {group.kind === 'praesidium' ? null : (
+            <Row title={t('Code delen', 'Share code')} value={group.code} onPress={onShareCode} />
+          )}
+          {group.isOwner ? (
+            <Row
+              title={t('Groepsdoel', 'Group goal')}
+              value={goal > 0 ? formatSpan(goal) : t('Geen', 'None')}
+              onPress={onOpenSettings}
+            />
+          ) : null}
+        </CardList>
+      )}
+    </HeadScroll>
+  );
+});
 
 /** De vogels op het dak van wie ze draagt, als die nu bouwt; wie er meer heeft, krijgt ze naast elkaar. */
 function islandBirds(group: AppStudyGroup): IslandFigure[] {

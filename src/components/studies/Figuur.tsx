@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import { Maximize2, UserRound } from 'lucide-react-native';
-import { useEffect, useState } from 'react';
+import { memo, useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, {
   Easing,
@@ -25,7 +25,7 @@ import { EilandViewer } from './EilandViewer';
  * Je figuur als avatar: het hoofd en de schouders recht van voren, op een pastel tegel
  * zoals de andere avatars. Zolang het beeld getekend wordt, staat de tegel er al.
  */
-export function FigurePortrait({ look, size, label }: { look: AppStudyLook; size: number; label?: string }) {
+export const FigurePortrait = memo(function FigurePortrait({ look, size, label }: { look: AppStudyLook; size: number; label?: string }) {
   const image = useFigureImage(look, 'portret', 4);
   const box = { width: size, height: size, borderRadius: size * 0.28 };
   return (
@@ -39,7 +39,7 @@ export function FigurePortrait({ look, size, label }: { look: AppStudyLook; size
       ) : null}
     </View>
   );
-}
+});
 
 type PhotoMember = { userId: string; name: string; look?: AppStudyLook | null; holdsHandWith?: string };
 
@@ -53,7 +53,8 @@ function withFigure(members: PhotoMember[]) {
 
 /** Hoe scherp de foto getekend wordt: in de lijst, en over het hele scherm om in te zoomen. */
 const INLINE_SCALE = 3;
-const zoomScale = (count: number) => (count > 30 ? 4 : 6);
+const zoomScale = (count: number) => (count > 30 ? INLINE_SCALE : count > 18 ? 4 : 5);
+const EMPTY_PEOPLE: ReturnType<typeof withFigure> = [];
 /** Hoeveel punten per pixel een panorama krijgt in de kaart: een hoofd zo'n 25 punten breed. */
 const WIDE_FACTOR = 1.75;
 
@@ -135,7 +136,7 @@ function Photo({ photo, width, onPick }: { photo: GroupPhoto; width: number; onP
  * het kasteel van Arenberg. Een tik opent ze over het hele scherm om in te zoomen, en
  * daar zegt een tik op iemand wie het is.
  */
-export function GroupPhotoCard({
+export const GroupPhotoCard = memo(function GroupPhotoCard({
   title,
   members,
   total,
@@ -151,9 +152,11 @@ export function GroupPhotoCard({
   const { width } = useWindowDimensions();
   const [zoomed, setZoomed] = useState(false);
   const [picked, setPicked] = useState<string | null>(null);
-  const people = withFigure(members);
+  const people = useMemo(() => withFigure(members), [members]);
   const photo = useGroupPhoto(people, INLINE_SCALE);
-  const big = useGroupPhoto(zoomed ? people : [], zoomScale(people.length));
+  const bigScale = zoomScale(people.length);
+  const zoomedPhoto = useGroupPhoto(zoomed && bigScale !== INLINE_SCALE ? people : EMPTY_PEOPLE, bigScale);
+  const big = bigScale === INLINE_SCALE ? photo : zoomedPhoto;
   const inner = Math.min(width - SPACING.lg * 2, 560) - SPACING.md * 2;
   const name = people.find((person) => person.id === picked)?.name;
 
@@ -235,7 +238,7 @@ export function GroupPhotoCard({
       ) : null}
     </>
   );
-}
+});
 
 const styles = StyleSheet.create({
   tile: { backgroundColor: PIXEL.tiles.sky, alignItems: 'center', overflow: 'hidden' },

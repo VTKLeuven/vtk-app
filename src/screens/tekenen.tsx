@@ -1,5 +1,5 @@
 import { Plus } from 'lucide-react-native';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { STUDY_AVATAR_DRAWN, STUDY_DRAWING_PRICE, STUDY_DRAWING_SLOTS, type AppStudyShop } from '../api/contract';
@@ -32,7 +32,11 @@ export default function TekenenScreen() {
   const shop = fresh ?? resource.data;
   const [slot, setSlot] = useState<number | null>(null);
   const [drafts, setDrafts] = useState<(string | null)[]>(() => Array.from({ length: STUDY_DRAWING_SLOTS }, () => null));
+  // De voorbeelden (tegels en ranglijst) wachten tot de streek klaar is, zodat elke pixelbeweging geen nieuwe PNG codeert.
+  const [previewDrafts, setPreviewDrafts] = useState<(string | null)[]>(() => Array.from({ length: STUDY_DRAWING_SLOTS }, () => null));
   const [drawingNow, setDrawingNow] = useState(false);
+  const drawingNowRef = useRef(false);
+  const latestDraftsRef = useRef<(string | null)[]>(Array.from({ length: STUDY_DRAWING_SLOTS }, () => null));
   const [busy, setBusy] = useState(false);
   // Een ander blad (of terugzetten) begint het ongedaan maken opnieuw.
   const [sheet, setSheet] = useState(0);
@@ -64,12 +68,28 @@ export default function TekenenScreen() {
   const saved = savedAll[current] ?? null;
   const draft = drafts[current];
   const drawing = draft ?? saved ?? EMPTY;
+  const previewDrawing = previewDrafts[current] ?? saved ?? EMPTY;
   const changed = draft !== null && (drawing !== (saved ?? EMPTY) || !saved);
   const owned = shop.owned.includes(KEY);
   const wearing = wornSlot === current;
-  const setDraft = (next: string | null | ((value: string | null) => string)) =>
-    setDrafts((all) => all.map((value, index) => (index === current ? (typeof next === 'function' ? next(value) : next) : value)));
+  const setDraft = (next: string | null | ((value: string | null) => string)) => {
+    const prev = latestDraftsRef.current[current];
+    const nextValue = typeof next === 'function' ? next(prev) : next;
+    if (nextValue === prev) return;
+    const updated = latestDraftsRef.current.map((value, index) => (index === current ? nextValue : value));
+    latestDraftsRef.current = updated;
+    setDrafts(updated);
+    if (!drawingNowRef.current) setPreviewDrafts(updated);
+  };
+  const handleActive = (active: boolean) => {
+    drawingNowRef.current = active;
+    setDrawingNow(active);
+    if (!active) setPreviewDrafts(latestDraftsRef.current);
+  };
   const pick = (index: number) => {
+    drawingNowRef.current = false;
+    setDrawingNow(false);
+    setPreviewDrafts(latestDraftsRef.current);
     setSheet((n) => n + 1);
     setSlot(index);
   };
@@ -138,7 +158,7 @@ export default function TekenenScreen() {
         <View style={styles.slots} accessibilityRole="tablist">
           {Array.from({ length: STUDY_DRAWING_SLOTS }, (_, index) => {
             const on = index === current;
-            const shown = drafts[index] ?? savedAll[index] ?? null;
+            const shown = previewDrafts[index] ?? savedAll[index] ?? null;
             return (
               <Pressable
                 key={index}
@@ -169,11 +189,11 @@ export default function TekenenScreen() {
           })}
         </View>
 
-        <DrawingBoard key={`${current}:${sheet}`} value={drawing} onChange={(next) => setDraft(next)} width={board} onActive={setDrawingNow} />
+        <DrawingBoard key={`${current}:${sheet}`} value={drawing} onChange={(next) => setDraft(next)} width={board} onActive={handleActive} />
 
         <View style={styles.preview}>
-          <DrawingImage drawing={drawing} size={56} />
-          <DrawingImage drawing={drawing} size={36} />
+          <DrawingImage drawing={previewDrawing} size={56} />
+          <DrawingImage drawing={previewDrawing} size={36} />
           <Text style={[styles.hint, styles.flex]}>
             {t('Zo sta je in de ranglijst van je groep.', 'This is how you appear on your group leaderboard.')}
           </Text>

@@ -1,7 +1,7 @@
 import { useFestivity } from '../blokken/feest';
 import { useFocusEffect } from 'expo-router';
 import { ChevronRight, Maximize2, X } from 'lucide-react-native';
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { Alert, Pressable, RefreshControl, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { STUDY_RUIN_CLEAR_PRICE, STUDY_VISITORS, type AppStudyBuild, type AppStudyCity, type AppStudyLandmark, type AppStudyCityPeriod, type AppStudyNote, type AppStudyOverview, type AppStudyVisitorFind, type AppStudyVisitorKey } from '../api/contract';
@@ -76,45 +76,63 @@ export default function LeuvenScreen() {
 
   // Terug uit de winkel: je saldo en je thema kunnen veranderd zijn.
   const { reload } = you;
+  const { reload: reloadCity } = resource;
+  const { reload: reloadCollection } = collection;
   useFocusEffect(
     useCallback(() => {
       void reload().then(() => setChanged(null));
     }, [reload]),
   );
 
-  const meet = (key: AppStudyVisitorKey) => {
-    findStudyVisitor(key)
-      .then((result) => {
-        setFind(result);
-        void collection.reload();
-        void reload().then(() => setChanged(null));
-      })
-      .catch((error: unknown) => {
-        // Na middernacht lopen er anderen rond.
-        const gone = error instanceof ApiError && error.status === 409;
-        if (gone) void resource.reload();
-        Alert.alert(
-          gone ? t('Net weg', 'Just left') : t('Dat lukte niet', 'That did not work'),
-          gone ? t('Die liep hier gisteren.', 'They were here yesterday.') : messageFor(error instanceof Error ? error : null),
-        );
-      });
-  };
+  const meet = useCallback(
+    (key: AppStudyVisitorKey) => {
+      findStudyVisitor(key)
+        .then((result) => {
+          setFind(result);
+          void reloadCollection();
+          void reload().then(() => setChanged(null));
+        })
+        .catch((error: unknown) => {
+          // Na middernacht lopen er anderen rond.
+          const gone = error instanceof ApiError && error.status === 409;
+          if (gone) void reloadCity();
+          Alert.alert(
+            gone ? t('Net weg', 'Just left') : t('Dat lukte niet', 'That did not work'),
+            gone ? t('Die liep hier gisteren.', 'They were here yesterday.') : messageFor(error instanceof Error ? error : null),
+          );
+        });
+    },
+    [reload, reloadCity, reloadCollection],
+  );
+
+  const theme = themeToday(overview?.theme);
+  const islandPlots = useMemo(() => (city ? plotsOf(city.builds.slice(-MAX_PLOTS)) : []), [city]);
+  const islandLook = useMemo(() => ({ theme, night }), [theme, night]);
+  const islandVisitors = useMemo(
+    () => (city ? (city.visitors ?? []).map((visitor) => visitor.key).filter((key) => STUDY_VISITORS.includes(key)) : []),
+    [city],
+  );
+  const currentOverview = back === 0 ? overview : null;
+  const islandFigures = useMemo(
+    () => (city ? buildIslandFigures(city, islandPlots, currentOverview) : []),
+    [city, islandPlots, currentOverview],
+  );
 
   /** Het eiland, op Mijn Leuven en over het hele scherm; daar tik je ook op een gebouw. */
-  const renderIsland = (islandWidth: number, onPlot?: (key: string) => void) =>
+  const renderIsland = (islandWidth: number, alive: boolean, onPlot?: (key: string) => void) =>
     city ? (
       <Island
-        plots={plotsOf(city.builds.slice(-MAX_PLOTS))}
+        plots={islandPlots}
         landmarks={city.landmarks}
-        look={{ theme: themeToday(overview?.theme), night }}
+        look={islandLook}
         size={period === 'dag' ? 4 : 6}
         width={islandWidth}
-        alive
+        alive={alive}
         festivity={festivity}
         parade={city.parade}
-        visitors={(city.visitors ?? []).map((visitor) => visitor.key).filter((key) => STUDY_VISITORS.includes(key))}
+        visitors={islandVisitors}
         onVisitor={meet}
-        figures={islandFigures(city, back === 0 ? overview : null)}
+        figures={islandFigures}
         onPlot={onPlot}
         label={t(`Je eiland met ${city.builds.length} gebouwen`, `Your island with ${city.builds.length} buildings`)}
       />
@@ -184,7 +202,7 @@ export default function LeuvenScreen() {
               stale && styles.stale,
             ]}
           >
-            {renderIsland(Math.min(width - SPACING.lg * 2 - SPACING.md * 2, 520))}
+            {renderIsland(Math.min(width - SPACING.lg * 2 - SPACING.md * 2, 520), !zoomed)}
             <View style={styles.zoomBadge} pointerEvents="none">
               <Maximize2 color={COLORS.strong} size={16} />
             </View>
@@ -257,7 +275,7 @@ export default function LeuvenScreen() {
         <EilandViewer
           title={t('Mijn Leuven', 'My Leuven')}
           night={night}
-          island={(islandWidth) => renderIsland(islandWidth, setPicked)}
+          island={(islandWidth) => renderIsland(islandWidth, true, setPicked)}
           footer={
             pickedBuild || pickedLandmark ? (
               <PlotCard
@@ -287,8 +305,12 @@ export default function LeuvenScreen() {
  * Wat er bij je gebouwen staat: wat groepsgenoten achterlieten, en de haan of de uil op je
  * nieuwste gebouw als jij die in een groep bent. Enkel in de lopende periode.
  */
-function islandFigures(city: AppStudyCity, overview: AppStudyOverview | null): IslandFigure[] {
-  const keys = plotsOf(city.builds.slice(-MAX_PLOTS)).map((plot) => plot.key);
+function buildIslandFigures(
+  city: AppStudyCity,
+  plots: ReturnType<typeof plotsOf>,
+  overview: AppStudyOverview | null,
+): IslandFigure[] {
+  const keys = plots.map((plot) => plot.key);
   // Elke vogel op een eigen dak, van je nieuwste gebouw naar achter: wie de haan en de
   // specht is, ziet ze allebei. Zijn er meer vogels dan daken, dan valt de laatste weg.
   const birds: IslandFigure[] = overview

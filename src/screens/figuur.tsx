@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import { Check, RotateCw } from 'lucide-react-native';
-import { useState } from 'react';
+import { memo, useCallback, useMemo, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { STUDY_AVATAR_FIGURE, STUDY_LOOK_DEFAULT, type AppStudyLook, type AppStudyLookPart, type AppStudyShop } from '../api/contract';
@@ -43,6 +43,25 @@ const PREVIEW: Record<AppStudyLookPart, FigurePart> = {
   extras: 'figuur',
 };
 
+const BODY_OPTIONS: { value: AppStudyLook['body']; label: string }[] = [
+  { value: 'man', label: t('Man', 'Man') },
+  { value: 'vrouw', label: t('Vrouw', 'Woman') },
+  { value: 'neutraal', label: t('Neutraal', 'Neutral') },
+];
+const SKIN_COLORS = SKINS.map((color, index) => ({
+  key: String(index),
+  color,
+  label: t(`Huidskleur ${index + 1}`, `Skin tone ${index + 1}`),
+}));
+const HEIGHT_LABELS = [t('Klein', 'Short'), t('Gemiddeld', 'Average'), t('Groot', 'Tall'), t('Heel groot', 'Very tall')];
+const BUILD_LABELS = [t('Tenger', 'Slim'), t('Gewoon', 'Regular'), t('Stevig', 'Sturdy'), t('Fors', 'Broad')];
+const MUSCLES_LABELS = [t('Gewoon', 'Regular'), t('Sportief', 'Athletic'), t('Gespierd', 'Muscular')];
+const BROWS_LABELS = [t('Dun', 'Thin'), t('Gewoon', 'Regular'), t('Dik', 'Thick')];
+const NOSE_LABELS = [t('Klein', 'Small'), t('Gewoon', 'Regular'), t('Groot', 'Large')];
+const MOUTH_LABELS = [t('Neutraal', 'Neutral'), t('Glimlach', 'Smile'), t('Lach', 'Grin')];
+const JAW_LABELS = [t('Smal', 'Narrow'), t('Gewoon', 'Regular'), t('Hoekig', 'Square')];
+const FRECKLES_LABELS = [t('Geen', 'None'), t('Wat', 'Some'), t('Veel', 'Lots')];
+
 /**
  * Je figuur maken (december 2026): jezelf als blokjesfiguur, in de stijl van de stad.
  * Lichaam en gezicht zijn gratis; wat opvalt, koop je met bakstenen. Je ziet alles
@@ -58,6 +77,59 @@ export default function FiguurScreen() {
   const [tab, setTab] = useState<Tab>('lichaam');
   const [busy, setBusy] = useState(false);
   const tabSpace = useTabBarSpace();
+
+  const shopLook = shop?.look ?? null;
+  const saved = useMemo(() => (shopLook ? cleanLook(shopLook) : null), [shopLook]);
+  const look = draft ?? saved ?? STUDY_LOOK_DEFAULT;
+  const set = useCallback(
+    (change: Partial<AppStudyLook>) => setDraft((prev) => ({ ...(prev ?? saved ?? STUDY_LOOK_DEFAULT), ...change })),
+    [saved],
+  );
+  const setBody = useCallback((body: AppStudyLook['body']) => set({ body }), [set]);
+  const setSkin = useCallback((key: string) => set({ skin: Number(key) }), [set]);
+  const setHeight = useCallback((height: number) => set({ height }), [set]);
+  const setBuild = useCallback((build: number) => set({ build }), [set]);
+  const setMuscles = useCallback((muscles: number) => set({ muscles }), [set]);
+  const setEyes = useCallback((eyes: string) => set({ eyes }), [set]);
+  const setBrows = useCallback((brows: number) => set({ brows }), [set]);
+  const setNose = useCallback((nose: number) => set({ nose }), [set]);
+  const setMouth = useCallback((mouth: number) => set({ mouth }), [set]);
+  const setJaw = useCallback((jaw: number) => set({ jaw }), [set]);
+  const setFreckles = useCallback((freckles: number) => set({ freckles }), [set]);
+  const setGlasses = useCallback((glasses: string | null) => set({ glasses }), [set]);
+  const setBeard = useCallback((beard: string | null) => set({ beard }), [set]);
+  const setHairColor = useCallback((hairColor: string) => set({ hairColor }), [set]);
+  const setHair = useCallback((hair: string | null) => set({ hair: hair ?? 'kort' }), [set]);
+  const setTop = useCallback((top: string | null) => set({ top: top ?? 'tshirt_wit' }), [set]);
+  const setBottom = useCallback((bottom: string | null) => set({ bottom: bottom ?? 'jeans' }), [set]);
+  const setShoes = useCallback((shoes: string | null) => set({ shoes: shoes ?? 'wit' }), [set]);
+  const setHead = useCallback((headwear: string | null) => set({ head: headwear }), [set]);
+  const setExtra = useCallback(
+    (extra: string | null) => {
+      if (!extra) return;
+      setDraft((prev) => {
+        const cur = prev ?? saved ?? STUDY_LOOK_DEFAULT;
+        return { ...cur, extras: toggleExtra(cur.extras, extra) };
+      });
+    },
+    [saved],
+  );
+  const eyeColors = useMemo(
+    () => (shop ? choicesOf('eyes', shop).map((key) => ({ key, color: EYES[key], label: LABELS.eyes[key].name })) : []),
+    [shop],
+  );
+  const hairColors = useMemo(
+    () =>
+      shop
+        ? choicesOf('hairColor', shop).map((key) => ({
+            key,
+            color: HAIR[key],
+            label: LABELS.hairColor[key].name,
+            price: owns(shop, 'hairColor', key) ? undefined : (priceOf('hairColor', key) as number),
+          }))
+        : [],
+    [shop],
+  );
 
   const head = (
     <YellowHead
@@ -78,13 +150,10 @@ export default function FiguurScreen() {
     );
   }
 
-  const saved = shop.look ? cleanLook(shop.look) : null;
-  const look = draft ?? saved ?? STUDY_LOOK_DEFAULT;
   const changed = !saved || lookKey(look) !== lookKey(saved);
   const { items, total } = toBuy(shop, look);
   const short = total - shop.coins;
   const wearing = shop.avatar === STUDY_AVATAR_FIGURE;
-  const set = (change: Partial<AppStudyLook>) => setDraft({ ...look, ...change });
 
   const save = async () => {
     setBusy(true);
@@ -141,31 +210,19 @@ export default function FiguurScreen() {
         {tab === 'lichaam' ? (
           <>
             <Group title={t('Lichaam', 'Body')}>
-              <Segments
-                value={look.body}
-                options={[
-                  { value: 'man', label: t('Man', 'Man') },
-                  { value: 'vrouw', label: t('Vrouw', 'Woman') },
-                  { value: 'neutraal', label: t('Neutraal', 'Neutral') },
-                ]}
-                onChange={(body) => set({ body })}
-              />
+              <Segments value={look.body} options={BODY_OPTIONS} onChange={setBody} />
             </Group>
             <Group title={t('Huidskleur', 'Skin tone')}>
-              <Swatches
-                colors={SKINS.map((color, index) => ({ key: String(index), color, label: t(`Huidskleur ${index + 1}`, `Skin tone ${index + 1}`) }))}
-                current={String(look.skin)}
-                onPick={(key) => set({ skin: Number(key) })}
-              />
+              <Swatches colors={SKIN_COLORS} current={String(look.skin)} onPick={setSkin} />
             </Group>
             <Group title={t('Lengte', 'Height')}>
-              <Steps value={look.height} labels={[t('Klein', 'Short'), t('Gemiddeld', 'Average'), t('Groot', 'Tall'), t('Heel groot', 'Very tall')]} onChange={(height) => set({ height })} />
+              <Steps value={look.height} labels={HEIGHT_LABELS} onChange={setHeight} />
             </Group>
             <Group title={t('Postuur', 'Build')}>
-              <Steps value={look.build} labels={[t('Tenger', 'Slim'), t('Gewoon', 'Regular'), t('Stevig', 'Sturdy'), t('Fors', 'Broad')]} onChange={(build) => set({ build })} />
+              <Steps value={look.build} labels={BUILD_LABELS} onChange={setBuild} />
             </Group>
             <Group title={t('Spieren', 'Muscles')}>
-              <Steps value={look.muscles} labels={[t('Gewoon', 'Regular'), t('Sportief', 'Athletic'), t('Gespierd', 'Muscular')]} onChange={(muscles) => set({ muscles })} />
+              <Steps value={look.muscles} labels={MUSCLES_LABELS} onChange={setMuscles} />
             </Group>
           </>
         ) : null}
@@ -173,60 +230,47 @@ export default function FiguurScreen() {
         {tab === 'gezicht' ? (
           <>
             <Group title={t('Ogen', 'Eyes')}>
-              <Swatches
-                colors={choicesOf('eyes', shop).map((key) => ({ key, color: EYES[key], label: LABELS.eyes[key].name }))}
-                current={look.eyes}
-                onPick={(eyes) => set({ eyes })}
-              />
+              <Swatches colors={eyeColors} current={look.eyes} onPick={setEyes} />
             </Group>
             <Group title={t('Wenkbrauwen', 'Eyebrows')}>
-              <Steps value={look.brows} labels={[t('Dun', 'Thin'), t('Gewoon', 'Regular'), t('Dik', 'Thick')]} onChange={(brows) => set({ brows })} />
+              <Steps value={look.brows} labels={BROWS_LABELS} onChange={setBrows} />
             </Group>
             <Group title={t('Neus', 'Nose')}>
-              <Steps value={look.nose} labels={[t('Klein', 'Small'), t('Gewoon', 'Regular'), t('Groot', 'Large')]} onChange={(nose) => set({ nose })} />
+              <Steps value={look.nose} labels={NOSE_LABELS} onChange={setNose} />
             </Group>
             <Group title={t('Mond', 'Mouth')}>
-              <Steps value={look.mouth} labels={[t('Neutraal', 'Neutral'), t('Glimlach', 'Smile'), t('Lach', 'Grin')]} onChange={(mouth) => set({ mouth })} />
+              <Steps value={look.mouth} labels={MOUTH_LABELS} onChange={setMouth} />
             </Group>
             <Group title={t('Kin', 'Chin')}>
-              <Steps value={look.jaw} labels={[t('Smal', 'Narrow'), t('Gewoon', 'Regular'), t('Hoekig', 'Square')]} onChange={(jaw) => set({ jaw })} />
+              <Steps value={look.jaw} labels={JAW_LABELS} onChange={setJaw} />
             </Group>
             <Group title={t('Sproeten', 'Freckles')}>
-              <Steps value={look.freckles} labels={[t('Geen', 'None'), t('Wat', 'Some'), t('Veel', 'Lots')]} onChange={(freckles) => set({ freckles })} />
+              <Steps value={look.freckles} labels={FRECKLES_LABELS} onChange={setFreckles} />
             </Group>
-            <Group title={t('Bril', 'Glasses')}>{tiles('glasses', look.glasses, (glasses) => set({ glasses }), t('Geen bril', 'No glasses'))}</Group>
-            <Group title={t('Baard', 'Beard')}>{tiles('beard', look.beard, (beard) => set({ beard }), t('Geen baard', 'No beard'))}</Group>
+            <Group title={t('Bril', 'Glasses')}>{tiles('glasses', look.glasses, setGlasses, t('Geen bril', 'No glasses'))}</Group>
+            <Group title={t('Baard', 'Beard')}>{tiles('beard', look.beard, setBeard, t('Geen baard', 'No beard'))}</Group>
           </>
         ) : null}
 
         {tab === 'haar' ? (
           <>
             <Group title={t('Haarkleur', 'Hair colour')}>
-              <Swatches
-                colors={choicesOf('hairColor', shop).map((key) => ({
-                  key,
-                  color: HAIR[key],
-                  label: LABELS.hairColor[key].name,
-                  price: owns(shop, 'hairColor', key) ? undefined : (priceOf('hairColor', key) as number),
-                }))}
-                current={look.hairColor}
-                onPick={(hairColor) => set({ hairColor })}
-              />
+              <Swatches colors={hairColors} current={look.hairColor} onPick={setHairColor} />
             </Group>
-            <Group title={t('Kapsel', 'Hairstyle')}>{tiles('hair', look.hair, (hair) => set({ hair: hair ?? 'kort' }))}</Group>
+            <Group title={t('Kapsel', 'Hairstyle')}>{tiles('hair', look.hair, setHair)}</Group>
           </>
         ) : null}
 
         {tab === 'kleren' ? (
           <>
-            <Group title={t('Bovenstuk', 'Top')}>{tiles('top', look.top, (top) => set({ top: top ?? 'tshirt_wit' }))}</Group>
-            <Group title={t('Broek', 'Trousers')}>{tiles('bottom', look.bottom, (bottom) => set({ bottom: bottom ?? 'jeans' }))}</Group>
-            <Group title={t('Schoenen', 'Shoes')}>{tiles('shoes', look.shoes, (shoes) => set({ shoes: shoes ?? 'wit' }))}</Group>
+            <Group title={t('Bovenstuk', 'Top')}>{tiles('top', look.top, setTop)}</Group>
+            <Group title={t('Broek', 'Trousers')}>{tiles('bottom', look.bottom, setBottom)}</Group>
+            <Group title={t('Schoenen', 'Shoes')}>{tiles('shoes', look.shoes, setShoes)}</Group>
           </>
         ) : null}
 
         {tab === 'hoofd' ? (
-          <Group title={t('Op je hoofd', 'On your head')}>{tiles('head', look.head, (headwear) => set({ head: headwear }), t('Niets', 'Nothing'))}</Group>
+          <Group title={t('Op je hoofd', 'On your head')}>{tiles('head', look.head, setHead, t('Niets', 'Nothing'))}</Group>
         ) : null}
 
         {tab === 'extra' ? (
@@ -234,14 +278,7 @@ export default function FiguurScreen() {
             title={t("Wat je draagt of vasthoudt", 'What you wear or hold')}
             hint={t('Eén ding per hand, en één om je hals.', 'One thing per hand, and one around your neck.')}
           >
-            <Tiles
-              part="extras"
-              look={look}
-              shop={shop}
-              current={null}
-              selected={look.extras}
-              onPick={(extra) => extra && set({ extras: toggleExtra(look.extras, extra) })}
-            />
+            <Tiles part="extras" look={look} shop={shop} current={null} selected={look.extras} onPick={setExtra} />
           </Group>
         ) : null}
 
@@ -295,7 +332,7 @@ export default function FiguurScreen() {
 }
 
 /** De figuur in het groot, schuin of recht van voren, en om te draaien. */
-function Stage({ look }: { look: AppStudyLook }) {
+const Stage = memo(function Stage({ look }: { look: AppStudyLook }) {
   const { width } = useWindowDimensions();
   const [view, setView] = useState<'figuur' | 'portret'>('figuur');
   const [turns, setTurns] = useState(0);
@@ -335,7 +372,7 @@ function Stage({ look }: { look: AppStudyLook }) {
       </View>
     </View>
   );
-}
+});
 
 function Group({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
   return (
@@ -347,17 +384,13 @@ function Group({ title, hint, children }: { title: string; hint?: string; childr
   );
 }
 
-function Steps({ value, labels, onChange }: { value: number; labels: string[]; onChange: (next: number) => void }) {
-  return (
-    <Segments
-      value={String(value)}
-      options={labels.map((label, index) => ({ value: String(index), label }))}
-      onChange={(next) => onChange(Number(next))}
-    />
-  );
-}
+const Steps = memo(function Steps({ value, labels, onChange }: { value: number; labels: string[]; onChange: (next: number) => void }) {
+  const options = useMemo(() => labels.map((label, index) => ({ value: String(index), label })), [labels]);
+  const handleChange = useCallback((next: string) => onChange(Number(next)), [onChange]);
+  return <Segments value={String(value)} options={options} onChange={handleChange} />;
+});
 
-function Swatches({
+const Swatches = memo(function Swatches({
   colors,
   current,
   onPick,
@@ -386,10 +419,10 @@ function Swatches({
       })}
     </View>
   );
-}
+});
 
 /** Tegels met elk stuk van een deel aan jouw figuur; wat je niet hebt, toont zijn prijs. */
-function Tiles({
+const Tiles = memo(function Tiles({
   part,
   look,
   shop,
@@ -410,10 +443,10 @@ function Tiles({
 }) {
   const { width } = useWindowDimensions();
   const tile = Math.floor((Math.min(width, 560) - SPACING.lg * 2 - SPACING.sm * 2) / 3);
-  const names = choicesOf(part, shop);
+  const names = useMemo(() => choicesOf(part, shop), [part, shop]);
   return (
     <View style={styles.tiles}>
-      {none ? <Tile part={part} look={look} name={null} label={none} on={current === null} size={tile} onPress={() => onPick(null)} /> : null}
+      {none ? <Tile part={part} look={look} name={null} label={none} on={current === null} size={tile} onPick={onPick} /> : null}
       {names.map((name) => {
         const price = priceOf(part, name);
         const mine = owns(shop, part, name);
@@ -428,79 +461,96 @@ function Tiles({
             price={mine ? undefined : price}
             on={selected ? selected.includes(name) : current === name}
             size={tile}
-            onPress={() => onPick(name)}
+            onPick={onPick}
           />
         );
       })}
     </View>
   );
+});
+
+function tileVariant(part: AppStudyLookPart, look: AppStudyLook, name: string | null): AppStudyLook {
+  return part === 'extras'
+    ? { ...look, extras: name ? toggleExtra(look.extras.includes(name) ? look.extras.filter((e) => e !== name) : look.extras, name) : look.extras }
+    : { ...look, [part]: name, ...(part === 'hair' ? { head: null } : {}) };
 }
 
-function Tile({
-  part,
-  look,
-  name,
-  label,
-  hint,
-  price,
-  on,
-  size,
-  onPress,
-}: {
-  part: AppStudyLookPart;
-  look: AppStudyLook;
-  name: string | null;
-  label: string;
-  hint?: string;
-  price?: LookPrice;
-  on: boolean;
-  size: number;
-  onPress: () => void;
-}) {
-  // De tegel toont jou met dit stuk aan. Bij een kapsel zonder hoed, anders zie je het niet.
-  const variant: AppStudyLook =
-    part === 'extras'
-      ? { ...look, extras: name ? toggleExtra(look.extras.includes(name) ? look.extras.filter((e) => e !== name) : look.extras, name) : look.extras }
-      : { ...look, [part]: name, ...(part === 'hair' ? { head: null } : {}) };
-  const image = useFigureImage(variant, PREVIEW[part], 3);
-  const inner = size - 16;
-  let imageSize = { width: 0, height: 0 };
-  if (image) {
-    const fit = Math.min(inner / image.w, (inner * 0.86) / image.h);
-    imageSize = { width: image.w * fit, height: image.h * fit };
-  }
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={[label, hint, typeof price === 'number' ? `${price} ${t('bakstenen', 'bricks')}` : null].filter(Boolean).join(', ')}
-      accessibilityState={{ selected: on }}
-      onPress={onPress}
-      style={({ pressed }) => [styles.tile, { width: size }, on && styles.tileOn, pressed && styles.pressed]}
-    >
-      <View style={[styles.tileImage, { height: inner * 0.9 }]}>
-        {name === null ? null : image ? <Image source={{ uri: image.uri }} contentFit="fill" style={imageSize} /> : null}
-        {on ? (
-          <View style={styles.tick}>
-            <Check color={COLORS.onSelectedAccent} size={12} strokeWidth={3} />
-          </View>
-        ) : null}
-      </View>
-      <Text style={styles.tileName} numberOfLines={2}>
-        {label}
-      </Text>
-      {hint ? (
-        <Text style={styles.tileHint} numberOfLines={1}>
-          {hint}
+const Tile = memo(
+  function Tile({
+    part,
+    look,
+    name,
+    label,
+    hint,
+    price,
+    on,
+    size,
+    onPick,
+  }: {
+    part: AppStudyLookPart;
+    look: AppStudyLook;
+    name: string | null;
+    label: string;
+    hint?: string;
+    price?: LookPrice;
+    on: boolean;
+    size: number;
+    onPick: (name: string | null) => void;
+  }) {
+    // De tegel toont jou met dit stuk aan. Bij een kapsel zonder hoed, anders zie je het niet.
+    const variant = name === null ? null : tileVariant(part, look, name);
+    const image = useFigureImage(variant, PREVIEW[part], 3);
+    const inner = size - 16;
+    let imageSize = { width: 0, height: 0 };
+    if (image) {
+      const fit = Math.min(inner / image.w, (inner * 0.86) / image.h);
+      imageSize = { width: image.w * fit, height: image.h * fit };
+    }
+    return (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={[label, hint, typeof price === 'number' ? `${price} ${t('bakstenen', 'bricks')}` : null].filter(Boolean).join(', ')}
+        accessibilityState={{ selected: on }}
+        onPress={() => onPick(name)}
+        style={({ pressed }) => [styles.tile, { width: size }, on && styles.tileOn, pressed && styles.pressed]}
+      >
+        <View style={[styles.tileImage, { height: inner * 0.9 }]}>
+          {name === null ? null : image ? <Image source={{ uri: image.uri }} contentFit="fill" style={imageSize} /> : null}
+          {on ? (
+            <View style={styles.tick}>
+              <Check color={COLORS.onSelectedAccent} size={12} strokeWidth={3} />
+            </View>
+          ) : null}
+        </View>
+        <Text style={styles.tileName} numberOfLines={2}>
+          {label}
         </Text>
-      ) : null}
-      {price === 'praesidium' ? (
-        <Text style={styles.tileHint}>{t('Praesidium', 'Praesidium')}</Text>
-      ) : typeof price === 'number' && price > 0 ? (
-        <Coins amount={price} size={16} />
-      ) : null}
-    </Pressable>
-  );
-}
+        {hint ? (
+          <Text style={styles.tileHint} numberOfLines={1}>
+            {hint}
+          </Text>
+        ) : null}
+        {price === 'praesidium' ? (
+          <Text style={styles.tileHint}>{t('Praesidium', 'Praesidium')}</Text>
+        ) : typeof price === 'number' && price > 0 ? (
+          <Coins amount={price} size={16} />
+        ) : null}
+      </Pressable>
+    );
+  },
+  (prev, next) =>
+    prev.part === next.part &&
+    prev.name === next.name &&
+    prev.label === next.label &&
+    prev.hint === next.hint &&
+    prev.price === next.price &&
+    prev.on === next.on &&
+    prev.size === next.size &&
+    prev.onPick === next.onPick &&
+    (prev.name === null ||
+      prev.look === next.look ||
+      lookKey(tileVariant(prev.part, prev.look, prev.name)) === lookKey(tileVariant(next.part, next.look, next.name))),
+);
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: COLORS.paper },

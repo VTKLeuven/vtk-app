@@ -1,6 +1,6 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react-native';
 import { useNavigation } from 'expo-router';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   ScrollView,
   StyleSheet,
@@ -186,12 +186,17 @@ export function useOlderMap(scope: string) {
   return { hasOlder, report };
 }
 
+/** Hoe lang na openen of wisselen de buurpagina's erbij komen, zodat openen en vegen vloeiend blijven. */
+const NEIGHBOUR_DELAY_MS = 200;
+
 /**
  * De periodes als pagina's naast elkaar (december 2026), zoals de tabbladen van Studies
  * (`TabPager`) en de dagen van Alma: een horizontale `ScrollView` met paging, dus de
  * inhoud volgt je vinger één op één en klikt native op haar plaats, en op en neer
  * scrollen blijft van het scherm. Er staan er hoogstens drie: vroeger, deze, later.
- * Elke pagina haalt haar eigen periode op, dus de buur staat er al terwijl je veegt.
+ * De zichtbare pagina tekent meteen; de buren volgen kort daarna zodat openen of wisselen
+ * van groep niet tegelijk twee grote ranglijsten opbouwt, maar de buur er toch staat zodra
+ * je veegt.
  *
  * Een pagina houdt haar `key` (haar `back`) wanneer ze in het midden komt, dus na het
  * vastklikken wordt niets opnieuw getekend: enkel de scroll springt naar het nieuwe
@@ -199,7 +204,7 @@ export function useOlderMap(scope: string) {
  * schuift er geanimeerd naartoe. De hoogte volgt de pagina in het midden. Geef een
  * andere `key` bij een andere soort periode.
  */
-export function PeriodPager({
+export const PeriodPager = memo(function PeriodPager({
   back,
   hasOlder,
   onBack,
@@ -216,11 +221,39 @@ export function PeriodPager({
   const [heights, setHeights] = useState<Record<number, number>>({});
   const scroller = useRef<ScrollViewInstance>(null);
   const older = hasOlder(back);
-  const pages = [...(older ? [back + 1] : []), back, ...(back > 0 ? [back - 1] : [])];
+  const olderPage = older ? back + 1 : null;
+  const newerPage = back > 0 ? back - 1 : null;
+  const pages = [...(olderPage !== null ? [olderPage] : []), back, ...(newerPage !== null ? [newerPage] : [])];
   const center = older ? 1 : 0;
   /** De periode die nu in beeld staat; na een veeg is dat al de nieuwe. */
   const visible = useRef(back);
   const [initialOffset] = useState(() => ({ x: center * Math.round(windowWidth), y: 0 }));
+
+  // Welke pagina's al getekend zijn: de zichtbare altijd meteen, de buren na een korte pauze.
+  const [mounted, setMounted] = useState<ReadonlySet<number>>(() => new Set([back]));
+  if (!mounted.has(back)) setMounted(new Set([...mounted, back]));
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setMounted((previous) => {
+        const next = new Set<number>([back]);
+        if (olderPage !== null) next.add(olderPage);
+        if (newerPage !== null) next.add(newerPage);
+        if (next.size === previous.size && [...next].every((page) => previous.has(page))) return previous;
+        return next;
+      });
+    }, NEIGHBOUR_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [back, olderPage, newerPage]);
+
+  const mountNeighbors = () => {
+    setMounted((previous) => {
+      if ((olderPage === null || previous.has(olderPage)) && (newerPage === null || previous.has(newerPage))) return previous;
+      const next = new Set(previous);
+      if (olderPage !== null) next.add(olderPage);
+      if (newerPage !== null) next.add(newerPage);
+      return next;
+    });
+  };
 
   // Sinds iOS 26 veegt een stack over het hele scherm terug, en die native veeg won van
   // deze. Vanaf de rand blijft terugvegen werken.
@@ -307,6 +340,7 @@ export function PeriodPager({
         onScrollBeginDrag={() => {
           dragging.current = true;
           gliding.current = false;
+          mountNeighbors();
         }}
         onMomentumScrollBegin={() => {
           gliding.current = true;
@@ -322,22 +356,26 @@ export function PeriodPager({
         onContentSizeChange={align}
         onLayout={align}
       >
-        {pages.map((page) => (
-          <View
-            key={page}
-            style={[styles.page, { width }]}
-            onLayout={(event: LayoutChangeEvent) => {
-              const next = Math.ceil(event.nativeEvent.layout.height);
-              setHeights((current) => (current[page] === next ? current : { ...current, [page]: next }));
-            }}
-          >
-            {renderPage(page)}
-          </View>
-        ))}
+        {pages.map((page) => {
+          const isMounted = page === back || mounted.has(page);
+          return (
+            <View
+              key={page}
+              style={[styles.page, { width }]}
+              onLayout={(event: LayoutChangeEvent) => {
+                if (!isMounted) return;
+                const next = Math.ceil(event.nativeEvent.layout.height);
+                setHeights((current) => (current[page] === next ? current : { ...current, [page]: next }));
+              }}
+            >
+              {isMounted ? renderPage(page) : null}
+            </View>
+          );
+        })}
       </ScrollView>
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   // De pager loopt tot de rand van het scherm; elke pagina zet haar eigen marge terug.

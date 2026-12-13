@@ -1,7 +1,7 @@
 import { useFestivity } from '../../blokken/feest';
 import { useLocalSearchParams } from 'expo-router';
 import { Maximize2 } from 'lucide-react-native';
-import { useState } from 'react';
+import { memo, useMemo, useState } from 'react';
 import { Alert, Pressable, RefreshControl, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 
 import { STUDY_NOTE_FLOWERS, STUDY_NOTE_KINDS, STUDY_NOTE_MAX_TEXT, type AppStudyNoteKind } from '../../api/contract';
@@ -38,14 +38,10 @@ export default function BezoekScreen() {
   const userId = params.id;
   const groupId = params.groep ?? '';
   const { width } = useWindowDimensions();
-  const [kind, setKind] = useState<AppStudyNoteKind>('briefje');
-  const [text, setText] = useState('');
-  const [flower, setFlower] = useState(0);
-  const [drawing, setDrawing] = useState(EMPTY);
   const [drawingNow, setDrawingNow] = useState(false);
-  const [busy, setBusy] = useState(false);
   const [zoomed, setZoomed] = useState(false);
   const resource = useResource('studeren-bezoek', () => fetchStudyMemberIsland(groupId, userId), `${groupId}:${userId}`);
+  const { reload } = resource;
   const island = resource.data;
   const night = isNight();
   const festivity = useFestivity();
@@ -55,52 +51,42 @@ export default function BezoekScreen() {
   const boardWidth = Math.min(inner, 360);
   const flowerSize = Math.floor((inner - SPACING.xs * 2 * 4 - SPACING.xs * 3) / 4);
 
-  const leave = () => {
-    if (kind === 'briefje' && !text.trim()) {
-      Alert.alert(t('Nog leeg', 'Still empty'), t('Schrijf eerst iets op je briefje.', 'Write something on your note first.'));
-      return;
-    }
-    if (kind === 'tekening' && isBlank(drawing)) {
-      Alert.alert(t('Nog leeg', 'Still empty'), t('Teken eerst iets op het muurtje.', 'Draw something on the wall first.'));
-      return;
-    }
-    setBusy(true);
-    leaveStudyNote(
-      groupId,
-      userId,
-      kind === 'briefje' ? { kind, text: text.trim() } : kind === 'tekening' ? { kind, drawing } : { kind, flower },
-    )
-      .then(() => {
-        setText('');
-        setDrawing(EMPTY);
-        return resource.reload();
-      })
-      .catch((error: unknown) => {
-        const code = error instanceof Error ? error.message : '';
-        Alert.alert(
-          t('Dat lukte niet', 'That did not work'),
-          code.includes('ALREADY_TODAY')
-            ? t(`Je liet vandaag al iets achter bij ${name}. Morgen kan het weer.`, `You already left something for ${name} today. Try again tomorrow.`)
-            : messageFor(error instanceof Error ? error : null),
-        );
-      })
-      .finally(() => setBusy(false));
-  };
+  const theme = themeToday(island?.theme);
+  const islandPlots = useMemo(
+    () =>
+      island
+        ? island.builds.map((build) => ({
+            key: build.id,
+            building: build.building,
+            progress: build.completed ? 1 : WERF,
+            ruin: !build.completed,
+          }))
+        : [],
+    [island],
+  );
+  const islandLook = useMemo(() => ({ theme, night }), [theme, night]);
+  const islandFigures = useMemo(
+    () =>
+      island
+        ? noteFigures(
+            island.notes,
+            island.builds.map((build) => build.id),
+          )
+        : [],
+    [island],
+  );
 
-  const renderIsland = (islandWidth: number) =>
+  const renderIsland = (islandWidth: number, alive: boolean) =>
     island ? (
       <Island
-        plots={island.builds.map((build) => ({ key: build.id, building: build.building, progress: build.completed ? 1 : WERF, ruin: !build.completed }))}
+        plots={islandPlots}
         landmarks={island.landmarks}
-        look={{ theme: themeToday(island.theme), night }}
+        look={islandLook}
         size={6}
         width={islandWidth}
-        alive
+        alive={alive}
         festivity={festivity}
-        figures={noteFigures(
-          island.notes,
-          island.builds.map((build) => build.id),
-        )}
+        figures={islandFigures}
         label={t(`Het eiland van ${island.name}`, `${island.name}'s island`)}
       />
     ) : null;
@@ -129,7 +115,7 @@ export default function BezoekScreen() {
             onPress={() => setZoomed(true)}
             style={[styles.island, night && styles.islandNight, !night && !IS_DARK && isChristmas() && styles.islandChristmas]}
           >
-            {renderIsland(Math.min(width - SPACING.lg * 2 - SPACING.md * 2, 520))}
+            {renderIsland(Math.min(width - SPACING.lg * 2 - SPACING.md * 2, 520), !zoomed)}
             <View style={styles.zoomBadge} pointerEvents="none">
               <Maximize2 color={COLORS.strong} size={16} />
             </View>
@@ -163,89 +149,15 @@ export default function BezoekScreen() {
                   {t(`Je liet vandaag al iets achter bij ${island.name}. Morgen kan het weer.`, `You already left something for ${island.name} today. Try again tomorrow.`)}
                 </Text>
               ) : (
-                <>
-                  <Text style={styles.body}>
-                    {t(
-                      `Eén ding per dag. ${island.name} ziet het de volgende keer op Mijn Leuven.`,
-                      `One thing a day. ${island.name} sees it next time on My Leuven.`,
-                    )}
-                  </Text>
-                  <View style={styles.options}>
-                    {STUDY_NOTE_KINDS.map((option) => (
-                      <Pressable
-                        key={option}
-                        accessibilityRole="button"
-                        accessibilityState={{ selected: kind === option }}
-                        onPress={() => setKind(option)}
-                        style={({ pressed }) => [
-                          styles.option,
-                          { backgroundColor: NOTE_TILES[option] },
-                          kind === option && styles.optionOn,
-                          pressed && styles.pressed,
-                        ]}
-                      >
-                        <FigureTile figure={option} tile={NOTE_TILES[option]} size={44} />
-                        <Text style={styles.optionText}>{NOTE_NAMES[option]}</Text>
-                      </Pressable>
-                    ))}
-                  </View>
-                  {kind === 'briefje' ? (
-                    <TextInput
-                      value={text}
-                      onChangeText={setText}
-                      placeholder={t('Succes morgen!', 'Good luck tomorrow!')}
-                      placeholderTextColor={COLORS.muted}
-                      maxLength={STUDY_NOTE_MAX_TEXT}
-                      accessibilityLabel={t('Je briefje', 'Your note')}
-                      returnKeyType="done"
-                      style={styles.input}
-                    />
-                  ) : kind === 'bloem' ? (
-                    <>
-                      <View style={styles.flowers}>
-                        {Array.from({ length: STUDY_NOTE_FLOWERS }, (_, index) => (
-                          <Pressable
-                            key={index}
-                            accessibilityRole="button"
-                            accessibilityLabel={FLOWER_NAMES[index]}
-                            accessibilityState={{ selected: flower === index }}
-                            onPress={() => setFlower(index)}
-                            style={({ pressed }) => [styles.flower, flower === index && styles.flowerOn, pressed && styles.pressed]}
-                          >
-                            <FlowerTile flower={index} size={flowerSize} />
-                          </Pressable>
-                        ))}
-                      </View>
-                      <Text style={styles.hint}>
-                        {t(
-                          `${FLOWER_NAMES[flower]}. Ze staat drie dagen bij het nieuwste gebouw.`,
-                          `${FLOWER_NAMES[flower]}. It stays by the newest building for three days.`,
-                        )}
-                      </Text>
-                    </>
-                  ) : (
-                    <>
-                      <DrawingBoard value={drawing} onChange={setDrawing} width={boardWidth} onActive={setDrawingNow} bare />
-                      <Text style={styles.hint}>
-                        {t(
-                          `Het muurtje met je tekening staat een week bij het nieuwste gebouw. Iedereen die bij ${island.name} op bezoek komt, ziet wat erop staat.`,
-                          `The little wall with your drawing stays by the newest building for a week. Everyone who visits ${island.name} can see what is on it.`,
-                        )}
-                      </Text>
-                    </>
-                  )}
-                  <Button
-                    label={
-                      kind === 'bloem'
-                        ? t('Bloem neerzetten', 'Leave a flower')
-                        : kind === 'tekening'
-                          ? t('Tekening achterlaten', 'Leave the drawing')
-                          : t('Briefje ophangen', 'Leave the note')
-                    }
-                    busy={busy}
-                    onPress={leave}
-                  />
-                </>
+                <LeaveForm
+                  groupId={groupId}
+                  userId={userId}
+                  name={island.name}
+                  boardWidth={boardWidth}
+                  flowerSize={flowerSize}
+                  onDrawingActive={setDrawingNow}
+                  onLeft={reload}
+                />
               )}
             </View>
           </Card>
@@ -264,11 +176,163 @@ export default function BezoekScreen() {
         </>
       )}
       {zoomed && island ? (
-        <EilandViewer title={t(`Bij ${island.name}`, `At ${island.name}'s`)} night={night} island={renderIsland} tappable={false} onClose={() => setZoomed(false)} />
+        <EilandViewer
+          title={t(`Bij ${island.name}`, `At ${island.name}'s`)}
+          night={night}
+          island={(islandWidth) => renderIsland(islandWidth, true)}
+          tappable={false}
+          onClose={() => setZoomed(false)}
+        />
       ) : null}
     </HeadScroll>
   );
 }
+
+/**
+ * Het formulier om iets achter te laten heeft zijn eigen state, zodat typen en tekenen
+ * het geanimeerde eiland erboven niet bij elke toets of pixel opnieuw tekenen.
+ */
+const LeaveForm = memo(function LeaveForm({
+  groupId,
+  userId,
+  name,
+  boardWidth,
+  flowerSize,
+  onDrawingActive,
+  onLeft,
+}: {
+  groupId: string;
+  userId: string;
+  name: string;
+  boardWidth: number;
+  flowerSize: number;
+  onDrawingActive: (active: boolean) => void;
+  onLeft: () => Promise<void> | void;
+}) {
+  const [kind, setKind] = useState<AppStudyNoteKind>('briefje');
+  const [text, setText] = useState('');
+  const [flower, setFlower] = useState(0);
+  const [drawing, setDrawing] = useState(EMPTY);
+  const [busy, setBusy] = useState(false);
+
+  const leave = () => {
+    if (kind === 'briefje' && !text.trim()) {
+      Alert.alert(t('Nog leeg', 'Still empty'), t('Schrijf eerst iets op je briefje.', 'Write something on your note first.'));
+      return;
+    }
+    if (kind === 'tekening' && isBlank(drawing)) {
+      Alert.alert(t('Nog leeg', 'Still empty'), t('Teken eerst iets op het muurtje.', 'Draw something on the wall first.'));
+      return;
+    }
+    setBusy(true);
+    leaveStudyNote(
+      groupId,
+      userId,
+      kind === 'briefje' ? { kind, text: text.trim() } : kind === 'tekening' ? { kind, drawing } : { kind, flower },
+    )
+      .then(() => {
+        setText('');
+        setDrawing(EMPTY);
+        return onLeft();
+      })
+      .catch((error: unknown) => {
+        const code = error instanceof Error ? error.message : '';
+        Alert.alert(
+          t('Dat lukte niet', 'That did not work'),
+          code.includes('ALREADY_TODAY')
+            ? t(`Je liet vandaag al iets achter bij ${name}. Morgen kan het weer.`, `You already left something for ${name} today. Try again tomorrow.`)
+            : messageFor(error instanceof Error ? error : null),
+        );
+      })
+      .finally(() => setBusy(false));
+  };
+
+  return (
+    <>
+      <Text style={styles.body}>
+        {t(
+          `Eén ding per dag. ${name} ziet het de volgende keer op Mijn Leuven.`,
+          `One thing a day. ${name} sees it next time on My Leuven.`,
+        )}
+      </Text>
+      <View style={styles.options}>
+        {STUDY_NOTE_KINDS.map((option) => (
+          <Pressable
+            key={option}
+            accessibilityRole="button"
+            accessibilityState={{ selected: kind === option }}
+            onPress={() => setKind(option)}
+            style={({ pressed }) => [
+              styles.option,
+              { backgroundColor: NOTE_TILES[option] },
+              kind === option && styles.optionOn,
+              pressed && styles.pressed,
+            ]}
+          >
+            <FigureTile figure={option} tile={NOTE_TILES[option]} size={44} />
+            <Text style={styles.optionText}>{NOTE_NAMES[option]}</Text>
+          </Pressable>
+        ))}
+      </View>
+      {kind === 'briefje' ? (
+        <TextInput
+          value={text}
+          onChangeText={setText}
+          placeholder={t('Succes morgen!', 'Good luck tomorrow!')}
+          placeholderTextColor={COLORS.muted}
+          maxLength={STUDY_NOTE_MAX_TEXT}
+          accessibilityLabel={t('Je briefje', 'Your note')}
+          returnKeyType="done"
+          style={styles.input}
+        />
+      ) : kind === 'bloem' ? (
+        <>
+          <View style={styles.flowers}>
+            {Array.from({ length: STUDY_NOTE_FLOWERS }, (_, index) => (
+              <Pressable
+                key={index}
+                accessibilityRole="button"
+                accessibilityLabel={FLOWER_NAMES[index]}
+                accessibilityState={{ selected: flower === index }}
+                onPress={() => setFlower(index)}
+                style={({ pressed }) => [styles.flower, flower === index && styles.flowerOn, pressed && styles.pressed]}
+              >
+                <FlowerTile flower={index} size={flowerSize} />
+              </Pressable>
+            ))}
+          </View>
+          <Text style={styles.hint}>
+            {t(
+              `${FLOWER_NAMES[flower]}. Ze staat drie dagen bij het nieuwste gebouw.`,
+              `${FLOWER_NAMES[flower]}. It stays by the newest building for three days.`,
+            )}
+          </Text>
+        </>
+      ) : (
+        <>
+          <DrawingBoard value={drawing} onChange={setDrawing} width={boardWidth} onActive={onDrawingActive} bare />
+          <Text style={styles.hint}>
+            {t(
+              `Het muurtje met je tekening staat een week bij het nieuwste gebouw. Iedereen die bij ${name} op bezoek komt, ziet wat erop staat.`,
+              `The little wall with your drawing stays by the newest building for a week. Everyone who visits ${name} can see what is on it.`,
+            )}
+          </Text>
+        </>
+      )}
+      <Button
+        label={
+          kind === 'bloem'
+            ? t('Bloem neerzetten', 'Leave a flower')
+            : kind === 'tekening'
+              ? t('Tekening achterlaten', 'Leave the drawing')
+              : t('Briefje ophangen', 'Leave the note')
+        }
+        busy={busy}
+        onPress={leave}
+      />
+    </>
+  );
+});
 
 const styles = StyleSheet.create({
   landmark: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },

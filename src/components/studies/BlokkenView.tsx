@@ -1,10 +1,10 @@
 import { useFocusEffect, useScrollToTop } from 'expo-router';
 
 import { ChevronRight, Settings2, Users } from 'lucide-react-native';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, AppState, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
 
-import { STUDY_POMODOROS, type AppPlanning, type AppStudyOverview, type AppStudyStopResult, type AppStudyTask } from '../../api/contract';
+import { STUDY_POMODOROS, type AppPlanning, type AppStudyGroup, type AppStudyOverview, type AppStudyStopResult, type AppStudyTask } from '../../api/contract';
 import {
   fetchPlanning,
   fetchStudyCity,
@@ -90,6 +90,7 @@ import type { StudiesTabs } from './tabs';
 const HEARTBEAT_MS = 60_000;
 /** Hoe vaak de zaal ververst wanneer er geen sessie loopt maar het scherm openstaat. */
 const ROOM_REFRESH_MS = 45_000;
+const EMPTY_GROUPS: AppStudyGroup[] = [];
 
 /**
  * Samen blokken, het eerste tabblad van Studies (`src/screens/tab-studies.tsx`).
@@ -123,6 +124,27 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
   // die iemand leest; het enige doel is opnieuw tekenen, één keer per seconde.
   const [, setTick] = useState(0);
   const anchor = useRef(0);
+  const [focused, setFocused] = useState(false);
+  const [focusCount, setFocusCount] = useState(0);
+  const [appActive, setAppActive] = useState(() => AppState.currentState === 'active');
+
+  useFocusEffect(
+    useCallback(() => {
+      setFocused(true);
+      setFocusCount((value) => value + 1);
+      setTick((value) => value + 1);
+      return () => setFocused(false);
+    }, []),
+  );
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => {
+      const active = state === 'active';
+      setAppActive(active);
+      if (active) setTick((value) => value + 1);
+    });
+    return () => subscription.remove();
+  }, []);
 
   /** Wat de server laatst zei, zonder de stappen die nog in de wachtrij staan. */
   const lastServer = useRef<AppStudyOverview | null>(null);
@@ -146,9 +168,13 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
   }, [resource.data, applyOverview]);
 
   const session = overview?.session ?? null;
-  const groups = overview?.groups ?? [];
-  const group = currentGroup(groups);
-  const present = group ? presentMembers(group) : [];
+  const groups = overview?.groups ?? EMPTY_GROUPS;
+  // `currentGroup` leest de laatst gekozen groep uit `prefs`; `focusCount` ververst die bij terugkeer.
+  const group = useMemo(() => {
+    void focusCount;
+    return currentGroup(groups);
+  }, [groups, focusCount]);
+  const present = useMemo(() => (group ? presentMembers(group) : []), [group]);
   // Je eiland van deze week, voor de tegel; hetzelfde verzoek als op Mijn Leuven.
   const city = useResource('studeren-stad', () => fetchStudyCity('week', 0), 'week:0', Boolean(viewer));
   const collection = useResource('studeren-verzameling', fetchStudyCollection, '', Boolean(viewer));
@@ -168,12 +194,16 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
     else router.push('/studiegroep/nieuw');
   };
 
-  /** De klok tikt enkel wanneer er iets te tikken valt. */
+  const onBlokken = tabs.value === 'blokken';
+
+  /** De klok tikt enkel wanneer dit tabblad openstaat, de app actief is en de sessie loopt. */
   useEffect(() => {
-    if (!session || session.paused) return;
-    const timer = setInterval(() => setTick((value) => value + 1), 1000);
+    if (!session || session.paused || !focused || !onBlokken || !appActive) return;
+    const timer = setInterval(() => {
+      if (AppState.currentState === 'active') setTick((value) => value + 1);
+    }, 1000);
     return () => clearInterval(timer);
-  }, [session]);
+  }, [session, focused, onBlokken, appActive]);
 
   const elapsed = session && !session.paused && anchor.current ? Math.floor((Date.now() - anchor.current) / 1000) : 0;
 
