@@ -126,9 +126,12 @@ function Stage({ island }: { island: (width: number) => React.ReactNode }) {
 
   const pan = Gesture.Pan()
     .maxPointers(1)
-    .onStart(() => {
-      startX.value = x.value;
-      startY.value = y.value;
+    .onStart((event) => {
+      // De verschuiving telt vanaf de eerste aanraking, niet vanaf nu. Begint het slepen pas
+      // na het knijpen (een vinger bleef liggen), dan zit daar de hele weg van die vinger al
+      // in, en schoot het eiland bij de eerste keer inzoomen uit beeld en veerde het terug.
+      startX.value = x.value - event.translationX;
+      startY.value = y.value - event.translationY;
       rebase.value = false;
     })
     .onUpdate((event) => {
