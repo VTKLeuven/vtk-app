@@ -304,6 +304,14 @@ function ZoomablePhoto({
   const touchX = useSharedValue(0);
   const touchY = useSharedValue(0);
   const mode = useSharedValue(0);
+  // Rondkijken telt vanaf hier, los van `savedX`/`savedY` van het knijpen.
+  const panX = useSharedValue(0);
+  const panY = useSharedValue(0);
+  // Of er nu geknepen wordt, of er in deze aanraking ooit twee vingers lagen, en of het
+  // slepen na het knijpen opnieuw moet beginnen vanaf waar de foto nu staat.
+  const pinching = useSharedValue(false);
+  const multi = useSharedValue(false);
+  const rebase = useSharedValue(false);
 
   const reset = useCallback(() => {
     scale.value = withTiming(1);
@@ -366,6 +374,7 @@ function ZoomablePhoto({
       savedScale.value = scale.value;
       savedX.value = x.value;
       savedY.value = y.value;
+      pinching.value = true;
       runOnJS(onZoomChange)(true);
     })
     .onUpdate((event) => {
@@ -381,6 +390,8 @@ function ZoomablePhoto({
       y.value = focusY - (originY.value - savedY.value) * ratio;
     })
     .onEnd(() => {
+      pinching.value = false;
+      rebase.value = true;
       settle();
     });
 
@@ -400,8 +411,15 @@ function ZoomablePhoto({
         touchY.value = touch.absoluteY;
       }
       mode.value = 0;
+      multi.value = event.numberOfTouches > 1;
     })
     .onTouchesMove((event, manager) => {
+      // Twee vingers is knijpen: dan niets beslissen. Zonder dit zag de eerste vinger een
+      // veeg omlaag en begon de foto weg te vegen terwijl je inzoomde.
+      if (pinching.value || event.numberOfTouches > 1) {
+        multi.value = true;
+        return;
+      }
       if (savedScale.value > 1.01) {
         mode.value = 1;
         manager.activate();
@@ -409,6 +427,11 @@ function ZoomablePhoto({
       }
       const touch = event.allTouches[0];
       if (!touch) return;
+      // Na het knijpen terug op ware grootte: de vinger die bleef liggen, veegt niets weg.
+      if (multi.value) {
+        manager.fail();
+        return;
+      }
       const dx = touch.absoluteX - touchX.value;
       const dy = touch.absoluteY - touchY.value;
       if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx) * 1.2) {
@@ -418,11 +441,16 @@ function ZoomablePhoto({
         manager.fail();
       }
     })
-    .onStart(() => {
-      savedX.value = x.value;
-      savedY.value = y.value;
+    .onStart((event) => {
+      // De verschuiving telt vanaf de eerste aanraking, niet vanaf nu. Begint het slepen pas
+      // na het knijpen (een vinger bleef liggen), dan zit daar de hele weg van die vinger al
+      // in, en schoot de foto bij de eerste keer inzoomen uit beeld en veerde ze terug.
+      panX.value = x.value - event.translationX;
+      panY.value = y.value - event.translationY;
+      rebase.value = false;
     })
     .onUpdate((event) => {
+      if (pinching.value) return;
       if (mode.value === 2) {
         x.value = event.translationX * 0.4;
         y.value = event.translationY;
@@ -430,9 +458,16 @@ function ZoomablePhoto({
         dismiss.value = event.translationY;
         return;
       }
+      if (rebase.value) {
+        // Na het knijpen bleef er een vinger liggen: verder vanaf waar de foto nu staat.
+        rebase.value = false;
+        panX.value = x.value - event.translationX;
+        panY.value = y.value - event.translationY;
+        return;
+      }
       const limits = bounds(scale.value);
-      x.value = rubber(savedX.value + event.translationX, limits.x);
-      y.value = rubber(savedY.value + event.translationY, limits.y);
+      x.value = rubber(panX.value + event.translationX, limits.x);
+      y.value = rubber(panY.value + event.translationY, limits.y);
     })
     .onEnd((event) => {
       if (mode.value === 2) {
@@ -453,6 +488,8 @@ function ZoomablePhoto({
         }
         return;
       }
+      // Lossen terwijl er nog geknepen wordt: het knijpen legt de foto zelf neer.
+      if (pinching.value) return;
       const limits = bounds(scale.value);
       // Buiten de rand: terugveren. Erbinnen: uitbollen tot de rand.
       if (Math.abs(x.value) > limits.x) x.value = withSpring(clamp(x.value, limits.x), SPRING);
@@ -461,7 +498,7 @@ function ZoomablePhoto({
       else y.value = withDecay({ velocity: event.velocityY, clamp: [-limits.y, limits.y] });
     })
     .onFinalize(() => {
-      if (mode.value !== 2) {
+      if (mode.value !== 2 && !pinching.value) {
         savedX.value = x.value;
         savedY.value = y.value;
       }
