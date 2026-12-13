@@ -6,6 +6,7 @@ import type { AppStudyGroup, AppStudyMemberState, AppStudyPeriod } from '../../a
 import { fetchStudyGroupBoard } from '../../api/endpoints';
 import { messageFor, useResource } from '../../api/useResource';
 import { buildingName } from '../../blokken/buildings';
+import { studyTier } from '../../blokken/status';
 import type { FigureKey } from '../../blokken/sprites';
 import { formatSpan } from '../../format';
 import { t } from '../../i18n';
@@ -558,8 +559,8 @@ function BoardPage({
               <InfoButton
                 title={t('Ranglijst', 'Leaderboard')}
                 text={t(
-                  'Groen randje: nu bezig. Slotje: andere apps op slot. Tik op iemand voor de cijfers; lang drukken om aan te moedigen wie bezig is, of te porren wie dat niet is. Een keer per dag per persoon.',
-                  'Green border: studying now. Lock: other apps locked. Tap someone for their statistics; long press to cheer on whoever is studying, or nudge everyone else. Once a day per person.',
+                  'Groen randje: nu bezig. Vanaf 2 uur vandaag krijg je een gele rand, en om de 2 uur meer: lijnen, vonken, navy en op 12 uur vuur. Het beweegt zolang je bezig bent. Slotje: andere apps op slot. Tik op iemand voor de cijfers; lang drukken om aan te moedigen wie bezig is, of te porren wie dat niet is. Een keer per dag per persoon.',
+                  'Green border: studying now. From 2 hours today you get a yellow border, and more every 2 hours: lines, sparks, navy and fire at 12 hours. It moves while you are studying. Lock: other apps locked. Tap someone for their statistics; long press to cheer on whoever is studying, or nudge everyone else. Once a day per person.',
                 )}
               />
             ) : null}
@@ -662,6 +663,9 @@ function MemberTile({
 }) {
   const live = now && member.studying;
   const paused = now && member.paused;
+  // Hoe lang vandaag al, rond de avatar (`StudyStatus`): enkel in de lopende periode, want
+  // het gaat over vandaag. Wie een trede heeft, draagt die in plaats van de groene rand.
+  const tier = now ? studyTier(member.todaySeconds) : 0;
   const nudge = onNudge && !nudged ? (member.studying ? t('Aanmoedigen', 'Cheer on') : t('Porren', 'Nudge')) : null;
   const more = () => {
     if (!nudge && !onRemove) return;
@@ -683,6 +687,7 @@ function MemberTile({
         formatSpan(seconds),
         state,
         live && member.locked ? t('apps op slot', 'apps locked') : null,
+        tier > 0 ? t(`vandaag al meer dan ${tier} uur`, `over ${tier} hours today`) : null,
         birdName,
       ]
         .filter(Boolean)
@@ -700,8 +705,8 @@ function MemberTile({
       onLongPress={more}
       style={({ pressed }) => [styles.tile, pressed && styles.pressed]}
     >
-      <View style={[styles.tileAvatar, live && styles.tileLive, paused && styles.tilePaused]}>
-        <MemberAvatar member={member} size={TILE_AVATAR} ring={false} />
+      <View style={[styles.tileAvatar, tier > 0 ? paused && styles.tileDim : [live && styles.tileLive, paused && styles.tilePaused]]}>
+        <MemberAvatar member={member} size={TILE_AVATAR} ring={false} status={{ tier, live }} />
         {place <= 3 ? (
           <View style={[styles.badge, styles.badgeRank]}>
             <Text style={styles.badgeText}>{place}</Text>
@@ -798,6 +803,7 @@ const styles = StyleSheet.create({
   tileAvatar: { padding: 3, borderRadius: 20, borderWidth: 3, borderColor: 'transparent' },
   tileLive: { borderColor: COLORS.okInk },
   tilePaused: { borderColor: COLORS.muted, borderStyle: 'dashed', opacity: 0.6 },
+  tileDim: { opacity: 0.6 },
   badge: {
     position: 'absolute',
     minWidth: 20,

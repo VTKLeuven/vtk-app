@@ -6,11 +6,13 @@ import { drawingUri } from '../../avatar/drawing';
 import { AVATARS, COIN } from '../../blokken/avatars';
 import { landmarkProgress } from '../../blokken/buildings';
 import type { Plot } from '../../blokken/layout';
+import type { StudyTier } from '../../blokken/status';
 import { buildingSprite, craneSprite, landmarkSprite, ruinSprite, type Look, type Sprite } from '../../blokken/sprites';
 import { t } from '../../i18n';
 import { initials } from '../../planning/friends';
 import { COLORS, FONTS, RADIUS, TYPE } from '../../theme/tokens';
 import { FigurePortrait } from './Figuur';
+import { StudyStatus } from './StudyStatus';
 
 /** De beelden en kleine bouwstenen die de schermen van Samen blokken delen. */
 
@@ -116,8 +118,34 @@ export function DrawingImage({ drawing, size, label }: { drawing: string; size: 
   return <Image source={{ uri }} accessibilityLabel={label ?? t('Getekende avatar', 'Drawn avatar')} style={[styles.avatar, shape]} />;
 }
 
-/** De gekozen avatar van een lid, anders zijn profielfoto, anders zijn initialen. `ring`: een gele rand wie bezig is. */
-export function MemberAvatar({ member, size = 36, ring = true }: { member: AppStudyMemberState; size?: number; ring?: boolean }) {
+/**
+ * De gekozen avatar van een lid, anders zijn profielfoto, anders zijn initialen. `ring`: een gele rand wie bezig is.
+ * `status`: hoe lang hij vandaag al studeerde, rond de avatar (`StudyStatus`); dan valt de ring weg.
+ */
+export function MemberAvatar({
+  member,
+  size = 36,
+  ring = true,
+  status,
+}: {
+  member: AppStudyMemberState;
+  size?: number;
+  ring?: boolean;
+  status?: { tier: StudyTier; live: boolean } | null;
+}) {
+  if (status && status.tier > 0) {
+    return (
+      <StudyStatus
+        tier={status.tier}
+        live={status.live}
+        size={size}
+        avatar={member.avatar}
+        drawing={member.avatar === STUDY_AVATAR_DRAWN ? member.drawing : null}
+      >
+        <MemberAvatar member={member} size={size} ring={false} />
+      </StudyStatus>
+    );
+  }
   const live = ring && member.studying ? styles.live : null;
   if (member.avatar === STUDY_AVATAR_FIGURE && member.look) {
     return (
