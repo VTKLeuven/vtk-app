@@ -36,8 +36,8 @@ const PREVIOUS: Record<AppStudyCityPeriod, string> = {
 };
 
 /**
- * Statistieken: je studeertijd in detail (december 2026), vanaf Mijn Leuven: je ritme,
- * een tijdlijn, hoelang je zit, en elke keer apart, die je kan inkorten of weggooien.
+ * Statistieken: je studeertijd in detail (december 2026), vanaf Mijn Leuven: een tijdlijn,
+ * elke keer apart (die je kan inkorten of weggooien), je ritme en hoelang je zit.
  * Een groepsgenoot ziet een deel hiervan (`studiegenoot/[id]`), zoals in YeolPumTa.
  */
 export default function BlokStatistiekenScreen() {
@@ -192,6 +192,12 @@ function Details({ stats, onChanged }: { stats: AppStudyStats; onChanged: () => 
         </View>
       </Card>
 
+      {stats.sittings && (oneDay || stats.period === 'week') ? (
+        <Timeline title={t('Wanneer je studeerde', 'When you studied')} days={stats.days.map((day) => day.date)} sittings={stats.sittings} />
+      ) : null}
+
+      {stats.sittings && stats.period !== 'maand' ? <SittingList sittings={stats.sittings} onChanged={onChanged} /> : null}
+
       {stats.rhythm ? (
         <Card>
           <Text style={styles.cardTitle}>{t('Je ritme', 'Your rhythm')}</Text>
@@ -211,10 +217,6 @@ function Details({ stats, onChanged }: { stats: AppStudyStats; onChanged: () => 
             )}
           </View>
         </Card>
-      ) : null}
-
-      {stats.sittings && (oneDay || stats.period === 'week') ? (
-        <Timeline title={t('Wanneer je studeerde', 'When you studied')} days={stats.days.map((day) => day.date)} sittings={stats.sittings} />
       ) : null}
 
       {stats.period === 'jaar' ? (
@@ -266,7 +268,6 @@ function Details({ stats, onChanged }: { stats: AppStudyStats; onChanged: () => 
       {stats.modes && stats.modes.length > 1 ? (
         <RowsCard title={t('Per manier', 'Per mode')} rows={stats.modes.map((entry) => ({ label: MODES[entry.mode], seconds: entry.seconds }))} />
       ) : null}
-      {stats.sittings && stats.period !== 'maand' ? <SittingList sittings={stats.sittings} onChanged={onChanged} /> : null}
     </>
   );
 }
