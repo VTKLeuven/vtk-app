@@ -1,6 +1,6 @@
-import { Check, ChevronDown, ChevronLeft, ChevronRight, MessageCircle, PencilLine, Plus, Search } from 'lucide-react-native';
-import { useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Check, ChevronLeft, ChevronRight, MessageCircle, PencilLine, Plus } from 'lucide-react-native';
+import { type ReactNode, useMemo, useState } from 'react';
+import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import type { AppStudyExam, AppStudyGroup, AppStudyGroupExams, AppStudyMemberState } from '../../api/contract';
 import { STUDY_EXAM_MESSAGE_MAX } from '../../api/contract';
@@ -21,39 +21,32 @@ import {
 import { LANG, t } from '../../i18n';
 import { useTabRouter } from '../../navigation';
 import { getPref, setPref } from '../../storage';
-import { addDays, dayNumber, daysBetween, mondayOf, shortDay, weekdayShort } from '../../planning/grid';
+import { addDays, dayNumber, daysBetween, mondayOf, monthSpan, shortDay, weekdayShort } from '../../planning/grid';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../../theme/tokens';
 import { CARD_SHADOW } from '../HomeSection';
 import { Sheet } from '../planning/PlanningSheets';
 import { Button, SectionHeading } from '../ui';
-import { MemberAvatar, Segments } from './blokArt';
+import { MemberAvatar } from './blokArt';
 import { InfoButton } from './InfoButton';
 
 /**
- * De examens van een groep (december 2026): een kalender, en daaronder de eerstvolgende
- * vier, met "Succes 🍀" en een eigen berichtje. Twee weergaven, gekozen in de kop en bewaard
- * op het toestel (ontwerpen uit https://claude.ai/artifact/16mxCiS7JifxE1ztZW7o4v):
+ * De examens van een groep (december 2026) als agenda, gekozen uit
+ * https://claude.ai/artifact/3kkSJ9QvqDKwiKHxFRUU77 (de eerste versies vond de gebruiker
+ * onoverzichtelijk: zeven weken lege vakjes, afgekapte namen, twee rijen keuzes):
  *
- * - een gewone groep: Maand (2A, enkel de blokweken, met wie per dag als avatars) of Week
- *   (2D, zoals de spreadsheet van een blokgroep: per dag "Noor · 9:00 Algebra" in zijn kleur);
- * - de praesidiumgroep (tachtig mensen): Kalender (standaard je eigen post, bij Iedereen per
- *   dag hoeveel, met de examens van die dag per post) of Lijst (3F: zoeken op naam, een pil
- *   per post, en de eerstvolgende).
+ * - een gewone groep: Maand (1), de maand zoals de agenda van je gsm, met per examen een
+ *   bolletje in de kleur van wie en de gekozen dag eronder; of Week (11), een weekstrook met
+ *   de hele week eronder als agenda. De keuze blijft op het toestel.
+ * - de praesidiumgroep (tachtig mensen): enkel de maand (13), met per dag hoeveel examens.
+ *   Een tik opent een blad met die dag per post, je eigen post eerst. Mijn post of Iedereen
+ *   kies je in de kop.
  *
  * Het klavertje is de enige emoji in de app, op uitdrukkelijke vraag (regel 6 in AGENTS.md).
  */
 
-/**
- * Hoeveel examens de lijst eerst toont; "Toon meer" voegt er zoveel bij. Vier, want het
- * scherm van een groep is al lang genoeg tot aan de groepsfoto (zo vroeg de gebruiker het).
- */
-const LIST_STEP = 4;
-/** Zoveel weken toont de kalender hoogstens, vanaf de eerste week met een examen. */
-const MAX_WEEKS = 10;
-/** Zoveel namen passen in een vakje; de rest wordt "+2". */
-const BARS = 3;
-
+type ExamView = 'maand' | 'week';
 type Scope = 'post' | 'all';
+const VIEW_PREF = 'examens-weergave';
 
 export function GroupExams({ group }: { group: AppStudyGroup }) {
   const router = useTabRouter();
@@ -63,17 +56,16 @@ export function GroupExams({ group }: { group: AppStudyGroup }) {
     group.id,
   );
   const data = resource.data;
-  const [selected, setSelected] = useState<string | null>(null);
-  const [wished, setWished] = useState<Set<string>>(new Set());
-  const [shown, setShown] = useState(LIST_STEP);
   const praesidium = group.kind === 'praesidium';
+  const [selected, setSelected] = useState<string | null>(null);
+  const [month, setMonth] = useState<string | null>(null);
+  const [sheetDay, setSheetDay] = useState<string | null>(null);
+  const [wished, setWished] = useState<Set<string>>(new Set());
   const [scope, setScope] = useState<Scope>('post');
-  const viewPref = praesidium ? VIEW_PREF_PRAESIDIUM : VIEW_PREF;
-  const [view, setViewState] = useState<ExamView>(() => readView(viewPref, praesidium));
+  const [view, setViewState] = useState<ExamView>(() => (getPref(VIEW_PREF) === 'week' ? 'week' : 'maand'));
   const setView = (next: ExamView) => {
     setViewState(next);
-    setPref(viewPref, next);
-    setShown(LIST_STEP);
+    setPref(VIEW_PREF, next);
   };
 
   const memberOf = useMemo(() => new Map(group.members.map((member) => [member.userId, member])), [group.members]);
@@ -82,7 +74,9 @@ export function GroupExams({ group }: { group: AppStudyGroup }) {
   const myPosts = useMemo(() => postsOf(me), [me]);
 
   const exams = useMemo(() => {
-    const all = (data?.exams ?? []).filter((exam) => memberOf.has(exam.userId));
+    const all = (data?.exams ?? [])
+      .filter((exam) => memberOf.has(exam.userId))
+      .sort((a, b) => a.date.localeCompare(b.date) || (a.time ?? '99').localeCompare(b.time ?? '99'));
     if (!praesidium || scope === 'all') return all;
     // Mijn post: wie een post met je deelt, en jezelf.
     return all.filter((exam) => {
@@ -94,20 +88,22 @@ export function GroupExams({ group }: { group: AppStudyGroup }) {
   const openPlanning = () =>
     router.push({ pathname: '/kalender', params: { tab: 'planning', blok: '1', n: String(Date.now()) } });
 
-  const toggle = (
+  const toggle = praesidium ? (
+    <ViewToggle
+      value={scope}
+      options={[
+        { value: 'post', label: t('Mijn post', 'My post') },
+        { value: 'all', label: t(`Iedereen (${group.members.length})`, `Everyone (${group.members.length})`) },
+      ]}
+      onChange={setScope}
+    />
+  ) : (
     <ViewToggle
       value={view}
-      options={
-        praesidium
-          ? [
-              { value: 'kalender', label: t('Kalender', 'Calendar') },
-              { value: 'lijst', label: t('Lijst', 'List') },
-            ]
-          : [
-              { value: 'maand', label: t('Maand', 'Month') },
-              { value: 'week', label: t('Week', 'Week') },
-            ]
-      }
+      options={[
+        { value: 'maand', label: t('Maand', 'Month') },
+        { value: 'week', label: t('Week', 'Week') },
+      ]}
       onChange={setView}
     />
   );
@@ -120,11 +116,12 @@ export function GroupExams({ group }: { group: AppStudyGroup }) {
       )}
     />
   );
+  const heading = <SectionHeading right={<View style={styles.headRight}>{toggle}{info}</View>}>{t('Examens', 'Exams')}</SectionHeading>;
 
   if (!data) {
     return (
       <>
-        <SectionHeading right={<View style={styles.headRight}>{toggle}{info}</View>}>{t('Examens', 'Exams')}</SectionHeading>
+        {heading}
         <View style={styles.loading}>
           {resource.error ? (
             <Text style={styles.hint}>{t('De examens konden niet geladen worden.', 'The exams could not be loaded.')}</Text>
@@ -137,45 +134,30 @@ export function GroupExams({ group }: { group: AppStudyGroup }) {
   }
 
   const today = data.today;
-  const day = selected ?? today;
   const markWished = (id: string) => setWished((previous) => new Set(previous).add(id));
   const withWish = (exam: AppStudyExam): AppStudyExam => (wished.has(exam.id) ? { ...exam, wished: true } : exam);
-
-  const select = (next: string) => {
-    setSelected(next === today ? null : next);
-    setShown(LIST_STEP);
+  const byDay = groupByDay(exams);
+  // Zonder keuze: de eerstvolgende dag met een examen, anders vandaag.
+  const upcoming = exams.find((exam) => exam.date >= today)?.date ?? today;
+  const day = selected ?? upcoming;
+  const firstDay = exams.length > 0 && exams[0].date < today ? exams[0].date : today;
+  const lastDay = exams.length > 0 && exams[exams.length - 1].date > today ? exams[exams.length - 1].date : today;
+  const shownMonth = month ?? monthOf(praesidium ? upcoming : day);
+  const pick = (date: string) => {
+    setSelected(date);
+    setMonth(monthOf(date));
   };
-  const list = (
-    <ExamList
-      exams={exams.filter((exam) => exam.date >= day).map(withWish)}
-      day={day}
-      today={today}
-      shown={shown}
-      memberOf={memberOf}
-      onMore={() => setShown((count) => count + LIST_STEP)}
-      onToday={day === today ? undefined : () => setSelected(null)}
-      onWished={markWished}
-      onOwn={openPlanning}
-    />
+
+  const own = (
+    <Pressable accessibilityRole="button" onPress={openPlanning} style={({ pressed }) => [styles.ownRow, pressed && styles.pressed]}>
+      <Text style={styles.ownText}>{t('Je eigen examens', 'Your own exams')}</Text>
+      <ChevronRight color={COLORS.muted} size={18} />
+    </Pressable>
   );
 
   return (
     <>
-      <SectionHeading right={<View style={styles.headRight}>{toggle}{info}</View>}>{t('Examens', 'Exams')}</SectionHeading>
-      {praesidium && view === 'kalender' ? (
-        <Segments
-          value={scope}
-          options={[
-            { value: 'post', label: t('Mijn post', 'My post') },
-            { value: 'all', label: t(`Iedereen (${group.members.length})`, `Everyone (${group.members.length})`) },
-          ]}
-          onChange={(next) => {
-            setScope(next);
-            setShown(LIST_STEP);
-          }}
-        />
-      ) : null}
-
+      {heading}
       {exams.length === 0 ? (
         <View style={styles.card}>
           <Text style={styles.cardTitle}>{t('Nog geen examens', 'No exams yet')}</Text>
@@ -192,48 +174,78 @@ export function GroupExams({ group }: { group: AppStudyGroup }) {
           </Text>
           <Button label={t('Naar je examens', 'Go to your exams')} variant="ghost" onPress={openPlanning} />
         </View>
-      ) : praesidium && view === 'lijst' ? (
-        <PraesidiumList
-          exams={(data?.exams ?? []).filter((exam) => memberOf.has(exam.userId)).map(withWish)}
-          today={today}
-          members={group.members}
-          memberOf={memberOf}
-          myPosts={myPosts}
-          onWished={markWished}
-          onOwn={openPlanning}
-        />
       ) : praesidium ? (
         <>
-          <ExamCalendar
-            exams={exams}
+          <MonthCalendar
+            month={shownMonth}
+            first={firstDay}
+            last={lastDay}
             today={today}
-            selected={day}
-            heat={scope === 'all'}
+            selected={sheetDay}
+            byDay={byDay}
+            counts
             memberOf={memberOf}
             colorOf={colorOf}
-            onSelect={select}
+            onMonth={setMonth}
+            onSelect={setSheetDay}
           />
-          {scope === 'all' ? (
-            <DayByPost
-              exams={exams.filter((exam) => exam.date === day).map(withWish)}
-              day={day}
+          <View style={styles.card}>
+            <Text style={styles.hint}>{t('Tik een dag om te zien wie er examen heeft, per post.', 'Tap a day to see who has an exam, by post.')}</Text>
+            {own}
+          </View>
+          {sheetDay ? (
+            <DaySheet
+              exams={(byDay.get(sheetDay) ?? []).map(withWish)}
+              day={sheetDay}
               today={today}
               memberOf={memberOf}
               myPosts={myPosts}
               onWished={markWished}
+              onClose={() => setSheetDay(null)}
             />
-          ) : (
-            list
-          )}
+          ) : null}
         </>
+      ) : view === 'week' ? (
+        <WeekAgenda
+          key={mondayOf(day)}
+          first={firstDay}
+          last={lastDay}
+          today={today}
+          selected={day}
+          byDay={byDay}
+          memberOf={memberOf}
+          colorOf={colorOf}
+          withWish={withWish}
+          onSelect={setSelected}
+          onWished={markWished}
+          footer={own}
+        />
       ) : (
         <>
-          {view === 'week' ? (
-            <WeekBars exams={exams} today={today} selected={day} memberOf={memberOf} colorOf={colorOf} onSelect={select} />
-          ) : (
-            <MonthAvatars exams={exams} today={today} selected={day} memberOf={memberOf} onSelect={select} />
-          )}
-          {list}
+          <MonthCalendar
+            month={shownMonth}
+            first={firstDay}
+            last={lastDay}
+            today={today}
+            selected={day}
+            byDay={byDay}
+            counts={false}
+            memberOf={memberOf}
+            colorOf={colorOf}
+            onMonth={setMonth}
+            onSelect={pick}
+          />
+          <DayCard
+            exams={(byDay.get(day) ?? []).map(withWish)}
+            day={day}
+            today={today}
+            next={exams.find((exam) => exam.date > day)?.date ?? null}
+            memberOf={memberOf}
+            colorOf={colorOf}
+            onSelect={pick}
+            onWished={markWished}
+            footer={own}
+          />
         </>
       )}
       {!data.shareExams && exams.length > 0 ? (
@@ -245,18 +257,8 @@ export function GroupExams({ group }: { group: AppStudyGroup }) {
   );
 }
 
-type ExamView = 'maand' | 'week' | 'kalender' | 'lijst';
-const VIEW_PREF = 'examens-weergave';
-const VIEW_PREF_PRAESIDIUM = 'examens-weergave-praesidium';
-
-function readView(pref: string, praesidium: boolean): ExamView {
-  const saved = getPref(pref);
-  if (praesidium) return saved === 'lijst' ? 'lijst' : 'kalender';
-  return saved === 'week' ? 'week' : 'maand';
-}
-
-/** Twee kleine pillen in de kop: de weergave, zonder een extra balk die het scherm langer maakt. */
-function ViewToggle({ value, options, onChange }: { value: ExamView; options: { value: ExamView; label: string }[]; onChange: (next: ExamView) => void }) {
+/** Twee kleine pillen in de kop: de weergave of wie, zonder een extra balk die het scherm langer maakt. */
+function ViewToggle<T extends string>({ value, options, onChange }: { value: T; options: { value: T; label: string }[]; onChange: (next: T) => void }) {
   return (
     <View style={styles.toggle}>
       {options.map((option) => {
@@ -287,133 +289,7 @@ function nameOf(member: AppStudyMemberState | undefined): string {
   return member.isYou ? t('Jij', 'You') : firstName(member.name);
 }
 
-// -----------------------------------------------------------------------------
-// De kalender
-// -----------------------------------------------------------------------------
-
-function ExamCalendar({
-  exams,
-  today,
-  selected,
-  heat,
-  memberOf,
-  colorOf,
-  onSelect,
-}: {
-  exams: AppStudyExam[];
-  today: string;
-  selected: string;
-  /** In de praesidiumgroep bij Iedereen: per dag hoeveel, in plaats van wie. */
-  heat: boolean;
-  memberOf: Map<string, AppStudyMemberState>;
-  colorOf: Map<string, string>;
-  onSelect: (day: string) => void;
-}) {
-  const byDay = useMemo(() => {
-    const map = new Map<string, AppStudyExam[]>();
-    for (const exam of exams) {
-      const list = map.get(exam.date);
-      if (list) list.push(exam);
-      else map.set(exam.date, [exam]);
-    }
-    return map;
-  }, [exams]);
-  const first = exams[0].date < today ? exams[0].date : today;
-  const last = exams[exams.length - 1].date > today ? exams[exams.length - 1].date : today;
-  const weeks = weeksBetween(first, last, mondayOf).slice(0, MAX_WEEKS);
-  const people = [...new Set(exams.map((exam) => exam.userId))];
-
-  return (
-    <View style={[styles.card, styles.calendar]}>
-      <View style={styles.weekRow}>
-        {weeks[0].map((date) => (
-          <Text key={date} style={styles.weekday}>
-            {weekdayShort(date)}
-          </Text>
-        ))}
-      </View>
-      {weeks.map((week) => (
-        <View key={week[0]} style={styles.weekRow}>
-          {week.map((date) => {
-            const list = byDay.get(date) ?? [];
-            const past = date < today;
-            const isSelected = date === selected;
-            const label = `${examDayLabel(date, today)}, ${
-              list.length === 0
-                ? t('geen examens', 'no exams')
-                : list.map((exam) => `${nameOf(memberOf.get(exam.userId))}: ${examLine(exam)}`).join(', ')
-            }`;
-            return (
-              <Pressable
-                key={date}
-                accessibilityRole="button"
-                accessibilityLabel={label}
-                accessibilityState={{ selected: isSelected }}
-                onPress={() => onSelect(date)}
-                style={[
-                  styles.cell,
-                  heat ? styles.heatCell : null,
-                  heat && list.length > 0 ? { backgroundColor: heatColor(list.length) } : null,
-                  isSelected && styles.cellSelected,
-                  past && styles.past,
-                ]}
-              >
-                <Text style={[styles.dayNumber, date === today && styles.dayToday]}>{dayNumber(date)}</Text>
-                {heat ? (
-                  list.length > 0 ? (
-                    <Text style={styles.heatCount}>{list.length}</Text>
-                  ) : null
-                ) : (
-                  <>
-                    {list.slice(0, BARS).map((exam) => (
-                      <View key={exam.id} style={[styles.bar, { backgroundColor: colorOf.get(exam.userId) ?? COLORS.muted }]}>
-                        <Text style={styles.barText} numberOfLines={1}>
-                          {nameOf(memberOf.get(exam.userId))}
-                        </Text>
-                      </View>
-                    ))}
-                    {list.length > BARS ? <Text style={styles.more}>+{list.length - BARS}</Text> : null}
-                  </>
-                )}
-              </Pressable>
-            );
-          })}
-        </View>
-      ))}
-      {heat ? (
-        <View style={styles.legend}>
-          <Text style={styles.legendText}>{t('minder', 'fewer')}</Text>
-          {[1, 4, 8].map((count) => (
-            <View key={count} style={[styles.heatSwatch, { backgroundColor: heatColor(count) }]} />
-          ))}
-          <Text style={styles.legendText}>{t('meer', 'more')}</Text>
-        </View>
-      ) : (
-        <View style={styles.legend}>
-          {people.map((userId) => (
-            <View key={userId} style={styles.legendItem}>
-              <View style={[styles.legendSwatch, { backgroundColor: colorOf.get(userId) ?? COLORS.muted }]} />
-              <Text style={styles.legendText}>{nameOf(memberOf.get(userId))}</Text>
-            </View>
-          ))}
-        </View>
-      )}
-    </View>
-  );
-}
-
-/** Hoe druk een dag is in de praesidiumgroep: lichtgeel, geel, dieper geel. */
-function heatColor(count: number): string {
-  if (count >= 8) return COLORS.yellowDeep;
-  if (count >= 4) return COLORS.yellow;
-  return COLORS.lowBg;
-}
-
-// -----------------------------------------------------------------------------
-// Een gewone groep: Maand (2A) en Week (2D)
-// -----------------------------------------------------------------------------
-
-/** De dagen per dag gegroepeerd. */
+/** De examens per dag. */
 function groupByDay(exams: AppStudyExam[]): Map<string, AppStudyExam[]> {
   const map = new Map<string, AppStudyExam[]>();
   for (const exam of exams) {
@@ -424,32 +300,101 @@ function groupByDay(exams: AppStudyExam[]): Map<string, AppStudyExam[]> {
   return map;
 }
 
+/** "2027-01-01" voor elke dag in januari 2027. */
+function monthOf(date: string): string {
+  return `${date.slice(0, 7)}-01`;
+}
+
+function addMonths(month: string, count: number): string {
+  const [year, number] = month.split('-').map(Number);
+  return new Date(Date.UTC(year, number - 1 + count, 1, 12)).toISOString().slice(0, 10);
+}
+
+function dayList(list: AppStudyExam[], memberOf: Map<string, AppStudyMemberState>): string {
+  return list.length === 0 ? t('geen examens', 'no exams') : list.map((exam) => `${nameOf(memberOf.get(exam.userId))}: ${examLine(exam)}`).join(', ');
+}
+
+/** Hoe druk een dag is in de praesidiumgroep: lichtgeel, geel, en donker vanaf vier. */
+function heatStyle(count: number) {
+  if (count >= 4) return { box: { backgroundColor: COLORS.band }, text: { color: COLORS.yellow } };
+  if (count >= 2) return { box: { backgroundColor: COLORS.yellow }, text: { color: COLORS.onYellow } };
+  return { box: { backgroundColor: COLORS.lowBg }, text: { color: COLORS.lowInk } };
+}
+
+// -----------------------------------------------------------------------------
+// De maand
+// -----------------------------------------------------------------------------
+
 /**
- * Maand: enkel de weken met examens (van de week van het eerste tot die van het laatste),
- * met wie per dag als avatars. Vroeger begon de kalender bij vandaag en stonden er in
- * december weken leeg boven de blok.
+ * De maand zoals in een agenda: maandag tot zondag, de dagen van de maanden ernaast
+ * gedimd. Met `counts` per dag hoeveel examens (de praesidiumgroep), anders per examen een
+ * bolletje in de kleur van wie. Bladeren kan van de maand van het eerste examen (of
+ * vandaag) tot die van het laatste.
  */
-function MonthAvatars({
-  exams,
+function MonthCalendar({
+  month,
+  first,
+  last,
   today,
   selected,
+  byDay,
+  counts,
   memberOf,
+  colorOf,
+  onMonth,
   onSelect,
 }: {
-  exams: AppStudyExam[];
+  month: string;
+  first: string;
+  last: string;
   today: string;
-  selected: string;
+  selected: string | null;
+  byDay: Map<string, AppStudyExam[]>;
+  counts: boolean;
   memberOf: Map<string, AppStudyMemberState>;
+  colorOf: Map<string, string>;
+  onMonth: (month: string) => void;
   onSelect: (day: string) => void;
 }) {
-  const byDay = useMemo(() => groupByDay(exams), [exams]);
-  const weeks = weeksBetween(exams[0].date, exams[exams.length - 1].date, mondayOf).slice(0, MAX_WEEKS);
+  const end = addDays(addMonths(month, 1), -1);
+  const weeks = weeksBetween(month, end, mondayOf);
+  const canPrev = month > monthOf(first);
+  const canNext = month < monthOf(last);
+  const total = counts ? [...byDay.entries()].filter(([date]) => date >= month && date <= end).reduce((sum, [, list]) => sum + list.length, 0) : 0;
+  const people = counts
+    ? []
+    : [...new Set([...byDay.entries()].filter(([date]) => date >= month && date <= end).flatMap(([, list]) => list.map((exam) => exam.userId)))];
+
   return (
     <View style={[styles.card, styles.calendar]}>
+      <View style={styles.monthHead}>
+        <Text style={styles.monthTitle}>{monthSpan(month, end)}</Text>
+        {counts ? <Text style={styles.monthCount}>{total === 1 ? t('1 examen', '1 exam') : t(`${total} examens`, `${total} exams`)}</Text> : null}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('Vorige maand', 'Previous month')}
+          disabled={!canPrev}
+          hitSlop={6}
+          onPress={() => onMonth(addMonths(month, -1))}
+          style={[styles.arrow, !canPrev && styles.disabled]}
+        >
+          <ChevronLeft color={COLORS.strong} size={18} />
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('Volgende maand', 'Next month')}
+          disabled={!canNext}
+          hitSlop={6}
+          onPress={() => onMonth(addMonths(month, 1))}
+          style={[styles.arrow, !canNext && styles.disabled]}
+        >
+          <ChevronRight color={COLORS.strong} size={18} />
+        </Pressable>
+      </View>
       <View style={styles.weekRow}>
         {weeks[0].map((date) => (
           <Text key={date} style={styles.weekday}>
-            {weekdayShort(date)}
+            {weekdayShort(date).toUpperCase()}
           </Text>
         ))}
       </View>
@@ -457,289 +402,341 @@ function MonthAvatars({
         <View key={week[0]} style={styles.weekRow}>
           {week.map((date) => {
             const list = byDay.get(date) ?? [];
+            const inMonth = date >= month && date <= end;
             const isSelected = date === selected;
+            const isToday = date === today;
+            const heat = heatStyle(list.length);
             return (
               <Pressable
                 key={date}
                 accessibilityRole="button"
-                accessibilityLabel={`${examDayLabel(date, today)}, ${
-                  list.length === 0 ? t('geen examens', 'no exams') : list.map((exam) => `${nameOf(memberOf.get(exam.userId))}: ${examLine(exam)}`).join(', ')
-                }`}
+                accessibilityLabel={`${examDayLabel(date, today)}, ${dayList(list, memberOf)}`}
                 accessibilityState={{ selected: isSelected }}
                 onPress={() => onSelect(date)}
-                style={[styles.avatarCell, isSelected && styles.avatarCellSelected, date < today && styles.past]}
+                style={[counts ? styles.countCell : styles.dotCell, counts && isSelected && styles.countCellSelected]}
               >
-                <Text style={[styles.avatarCellDay, date === today && styles.dayToday]}>{dayNumber(date)}</Text>
-                <View style={styles.avatarStack}>
-                  {list.slice(0, 3).map((exam, index) => {
-                    const member = memberOf.get(exam.userId);
-                    return member ? (
-                      <View key={exam.id} style={[styles.avatarRing, index > 0 && styles.avatarOverlap]}>
-                        <MemberAvatar member={member} size={16} ring={false} />
+                {counts ? (
+                  <>
+                    <Text style={[styles.countDay, !inMonth && styles.outside, isToday && styles.todayText]}>{dayNumber(date)}</Text>
+                    {list.length > 0 ? (
+                      <View style={[styles.badge, heat.box, !inMonth && styles.outsideBadge]}>
+                        <Text style={[styles.badgeText, heat.text]}>{list.length}</Text>
                       </View>
-                    ) : null;
-                  })}
-                  {list.length > 3 ? <Text style={styles.more}>+{list.length - 3}</Text> : null}
-                </View>
+                    ) : (
+                      <View style={styles.badgeGap} />
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <View style={[styles.dayCircle, isToday && styles.dayCircleToday, isSelected && styles.dayCircleSelected]}>
+                      <Text
+                        style={[
+                          styles.dayText,
+                          list.length > 0 && styles.dayTextBold,
+                          !inMonth && styles.outside,
+                          isSelected && styles.dayTextSelected,
+                        ]}
+                      >
+                        {dayNumber(date)}
+                      </Text>
+                    </View>
+                    <View style={styles.dots}>
+                      {list.slice(0, 3).map((exam) => (
+                        <View key={exam.id} style={[styles.dot, { backgroundColor: colorOf.get(exam.userId) ?? COLORS.muted }, !inMonth && styles.outsideBadge]} />
+                      ))}
+                      {list.length > 3 ? <Text style={styles.dotMore}>+</Text> : null}
+                    </View>
+                  </>
+                )}
               </Pressable>
             );
           })}
         </View>
       ))}
-    </View>
-  );
-}
-
-/**
- * Week: één week tegelijk, per dag "Noor · 9:00 Algebra" in de kleur van wie, zoals de
- * spreadsheet waarin een blokgroep haar examens bijhield. Opent op de week van de gekozen
- * dag, of de eerste week met examens als die nog moet komen.
- */
-function WeekBars({
-  exams,
-  today,
-  selected,
-  memberOf,
-  colorOf,
-  onSelect,
-}: {
-  exams: AppStudyExam[];
-  today: string;
-  selected: string;
-  memberOf: Map<string, AppStudyMemberState>;
-  colorOf: Map<string, string>;
-  onSelect: (day: string) => void;
-}) {
-  const byDay = useMemo(() => groupByDay(exams), [exams]);
-  const first = mondayOf(exams[0].date);
-  const last = mondayOf(exams[exams.length - 1].date);
-  const clamp = (monday: string) => (monday < first ? first : monday > last ? last : monday);
-  const [monday, setMonday] = useState(() => clamp(mondayOf(selected)));
-  const week = Array.from({ length: 7 }, (_, index) => addDays(monday, index));
-  const title = t(
-    `${shortDay(week[0])} tot ${shortDay(week[6])}`,
-    `${shortDay(week[0])} to ${shortDay(week[6])}`,
-  );
-  return (
-    <View style={[styles.card, styles.weekCard]}>
-      <View style={styles.weekHead}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t('Vorige week', 'Previous week')}
-          disabled={monday <= first}
-          onPress={() => setMonday(addDays(monday, -7))}
-          style={[styles.weekArrow, monday <= first && styles.disabled]}
-        >
-          <ChevronLeft color={COLORS.ink} size={20} />
-        </Pressable>
-        <Text style={styles.weekTitle}>{title}</Text>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t('Volgende week', 'Next week')}
-          disabled={monday >= last}
-          onPress={() => setMonday(addDays(monday, 7))}
-          style={[styles.weekArrow, monday >= last && styles.disabled]}
-        >
-          <ChevronRight color={COLORS.ink} size={20} />
-        </Pressable>
-      </View>
-      {week.map((date) => {
-        const list = byDay.get(date) ?? [];
-        const isSelected = date === selected;
-        return (
-          <Pressable
-            key={date}
-            accessibilityRole="button"
-            accessibilityState={{ selected: isSelected }}
-            onPress={() => onSelect(date)}
-            style={[styles.weekDay, date < today && styles.past]}
-          >
-            <Text style={[styles.weekDayLabel, (isSelected || date === today) && styles.weekDayLabelStrong]}>
-              {`${weekdayShort(date)} ${dayNumber(date)}`}
-            </Text>
-            <View style={styles.weekBars}>
-              {list.length === 0 ? (
-                <Text style={styles.weekEmpty}>{t('geen examens', 'no exams')}</Text>
-              ) : (
-                list.map((exam) => (
-                  <View key={exam.id} style={[styles.weekBar, { backgroundColor: colorOf.get(exam.userId) ?? COLORS.muted }]}>
-                    <Text style={styles.weekBarText} numberOfLines={1}>
-                      <Text style={styles.weekBarName}>{nameOf(memberOf.get(exam.userId))}</Text>
-                      {exam.time ? ` · ${shortTime(exam.time)}` : ''} {exam.subject}
-                    </Text>
-                  </View>
-                ))
-              )}
+      {people.length > 0 ? (
+        <View style={styles.legend}>
+          {people.map((userId) => (
+            <View key={userId} style={styles.legendItem}>
+              <View style={[styles.legendDot, { backgroundColor: colorOf.get(userId) ?? COLORS.muted }]} />
+              <Text style={styles.legendText}>{nameOf(memberOf.get(userId))}</Text>
             </View>
-          </Pressable>
-        );
-      })}
+          ))}
+        </View>
+      ) : null}
     </View>
   );
 }
 
-// -----------------------------------------------------------------------------
-// De praesidiumgroep: Lijst (3F)
-// -----------------------------------------------------------------------------
-
-/**
- * Zoeken op naam, vak of post, een pil per post (je eigen eerst), en de eerstvolgende
- * examens per dag, vier per keer. Voor wie in een groep van tachtig iemand zoekt.
- */
-function PraesidiumList({
-  exams,
-  today,
-  members,
-  memberOf,
-  myPosts,
-  onWished,
-  onOwn,
-}: {
-  exams: AppStudyExam[];
-  today: string;
-  members: AppStudyMemberState[];
-  memberOf: Map<string, AppStudyMemberState>;
-  myPosts: string[];
-  onWished: (id: string) => void;
-  onOwn: () => void;
-}) {
-  const [query, setQuery] = useState('');
-  const [post, setPost] = useState<string | null>(null);
-  const [shown, setShown] = useState(LIST_STEP);
-  const posts = useMemo(() => {
-    const size = new Map<string, number>();
-    for (const member of members) for (const name of postsOf(member)) size.set(name, (size.get(name) ?? 0) + 1);
-    return [...size.keys()].sort(
-      (a, b) => Number(myPosts.includes(b)) - Number(myPosts.includes(a)) || (size.get(b) ?? 0) - (size.get(a) ?? 0) || a.localeCompare(b),
-    );
-  }, [members, myPosts]);
-  const needle = query.trim().toLowerCase();
-  const filtered = exams.filter((exam) => {
-    if (exam.date < today) return false;
-    const member = memberOf.get(exam.userId);
-    const memberPosts = postsOf(member);
-    if (post && !memberPosts.includes(post)) return false;
-    if (!needle) return true;
-    return [member?.name ?? '', exam.subject, ...memberPosts].some((text) => text.toLowerCase().includes(needle));
-  });
-  const reset = () => setShown(LIST_STEP);
-  return (
-    <>
-      <View style={styles.search}>
-        <Search color={COLORS.muted} size={18} />
-        <TextInput
-          value={query}
-          onChangeText={(text) => {
-            setQuery(text);
-            reset();
-          }}
-          placeholder={t('Zoek iemand, een vak of een post', 'Search a person, course or post')}
-          placeholderTextColor={COLORS.muted}
-          accessibilityLabel={t('Zoek in de examens', 'Search the exams')}
-          autoCorrect={false}
-          style={styles.searchInput}
-        />
-      </View>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.postChips}>
-        {[null, ...posts].map((name) => {
-          const active = name === post;
-          return (
-            <Pressable
-              key={name ?? 'alle'}
-              accessibilityRole="button"
-              accessibilityState={{ selected: active }}
-              onPress={() => {
-                setPost(name);
-                reset();
-              }}
-              style={[styles.postChip, active && styles.postChipActive]}
-            >
-              <Text style={[styles.postChipText, active && styles.postChipTextActive]}>{name ?? t('Alle posten', 'All posts')}</Text>
-            </Pressable>
-          );
-        })}
-      </ScrollView>
-      <ExamList
-        exams={filtered}
-        day={today}
-        today={today}
-        shown={shown}
-        memberOf={memberOf}
-        onMore={() => setShown((count) => count + LIST_STEP)}
-        onWished={onWished}
-        onOwn={onOwn}
-        empty={t('Niemand gevonden met een examen vanaf vandaag.', 'Nobody found with an exam from today.')}
-      />
-    </>
-  );
-}
-
-// -----------------------------------------------------------------------------
-// De lijst
-// -----------------------------------------------------------------------------
-
-function ExamList({
+/** Onder de maand: de gekozen dag, elk examen op zijn uur. */
+function DayCard({
   exams,
   day,
   today,
-  shown,
+  next,
   memberOf,
-  onMore,
-  onToday,
+  colorOf,
+  onSelect,
   onWished,
-  onOwn,
-  empty,
+  footer,
 }: {
   exams: AppStudyExam[];
   day: string;
   today: string;
-  shown: number;
+  next: string | null;
   memberOf: Map<string, AppStudyMemberState>;
-  onMore: () => void;
-  onToday?: () => void;
+  colorOf: Map<string, string>;
+  onSelect: (day: string) => void;
   onWished: (id: string) => void;
-  onOwn: () => void;
-  /** De zin wanneer er niets is; standaard "vanaf die dag niets meer". */
-  empty?: string;
+  footer: ReactNode;
 }) {
-  const visible = exams.slice(0, shown);
-  const days = [...new Set(visible.map((exam) => exam.date))];
   return (
     <View style={styles.card}>
       <View style={styles.listHead}>
-        <Text style={styles.cardTitle}>
-          {day === today ? t('Eerstvolgende', 'Coming up') : t(`Vanaf ${examDayLabel(day, today).toLowerCase()}`, `From ${examDayLabel(day, today).toLowerCase()}`)}
-        </Text>
-        {onToday ? (
-          <Pressable accessibilityRole="button" hitSlop={8} onPress={onToday}>
-            <Text style={styles.link}>{t('Naar vandaag', 'Back to today')}</Text>
-          </Pressable>
+        <Text style={styles.cardTitle}>{examDayLabel(day, today)}</Text>
+        {exams.length > 0 ? (
+          <Text style={styles.rowDetail}>{exams.length === 1 ? t('1 examen', '1 exam') : t(`${exams.length} examens`, `${exams.length} exams`)}</Text>
         ) : null}
       </View>
-      {visible.length === 0 ? (
-        <Text style={styles.hint}>{empty ?? t('Vanaf die dag staan er geen examens meer.', 'No more exams from that day on.')}</Text>
-      ) : (
-        days.map((date) => (
-          <View key={date}>
-            <Text style={styles.kicker}>{examDayLabel(date, today).toUpperCase()}</Text>
-            {visible
-              .filter((exam) => exam.date === date)
-              .map((exam) => (
-                <ExamRow key={exam.id} exam={exam} member={memberOf.get(exam.userId)} today={today} onWished={onWished} />
-              ))}
-          </View>
-        ))
-      )}
-      {exams.length > shown ? (
-        <Pressable accessibilityRole="button" onPress={onMore} style={styles.moreRow}>
-          <Text style={styles.link}>{t('Toon meer', 'Show more')}</Text>
+      {exams.length === 0 ? <Text style={styles.hint}>{t('Niemand heeft die dag examen.', 'Nobody has an exam that day.')}</Text> : null}
+      {exams.map((exam) => (
+        <EventRow key={exam.id} exam={exam} member={memberOf.get(exam.userId)} color={colorOf.get(exam.userId)} today={today} boxed onWished={onWished} />
+      ))}
+      {next ? (
+        <Pressable accessibilityRole="button" hitSlop={6} onPress={() => onSelect(next)} style={styles.nextLink}>
+          <Text style={styles.link}>{t(`Volgende: ${examDayLabel(next, today).toLowerCase()}`, `Next: ${examDayLabel(next, today).toLowerCase()}`)}</Text>
+          <ChevronRight color={COLORS.strong} size={16} />
         </Pressable>
       ) : null}
-      <Pressable accessibilityRole="button" onPress={onOwn} style={({ pressed }) => [styles.footRow, pressed && styles.pressed]}>
-        <Text style={styles.footText}>{t('Je eigen examens', 'Your own exams')}</Text>
-        <ChevronRight color={COLORS.muted} size={18} />
-      </Pressable>
+      {footer}
     </View>
+  );
+}
+
+/**
+ * Een examen als afspraak: het uur links, het vak en wie, en rechts succes wensen.
+ * `boxed`: in een vlak in de kleur van wie (de maand); anders met een lijntje (de week).
+ */
+function EventRow({
+  exam,
+  member,
+  color,
+  today,
+  boxed,
+  onWished,
+}: {
+  exam: AppStudyExam;
+  member: AppStudyMemberState | undefined;
+  color: string | undefined;
+  today: string;
+  boxed: boolean;
+  onWished: (id: string) => void;
+}) {
+  const tint = color ?? COLORS.muted;
+  return (
+    <View style={styles.event}>
+      <Text style={styles.eventTime}>{exam.time ? shortTime(exam.time) : t('dag', 'day')}</Text>
+      {boxed ? null : <View style={[styles.eventLine, { backgroundColor: tint }]} />}
+      <View style={[styles.eventBody, boxed && styles.eventBox, boxed && { backgroundColor: `${tint}1F` }]}>
+        <Text style={styles.rowName}>{exam.subject}</Text>
+        <Text style={styles.rowDetail} numberOfLines={1}>
+          {nameOf(member)}
+        </Text>
+        <View style={styles.eventStatus}>
+          <ExamStatus exam={exam} name={nameOf(member)} today={today} onWished={onWished} />
+        </View>
+      </View>
+    </View>
+  );
+}
+
+// -----------------------------------------------------------------------------
+// De week
+// -----------------------------------------------------------------------------
+
+/**
+ * Bovenaan een week als strook (met een bolletje per examen), eronder de hele week als
+ * agenda. Dagen zonder examen na elkaar worden één regel.
+ */
+function WeekAgenda({
+  first,
+  last,
+  today,
+  selected,
+  byDay,
+  memberOf,
+  colorOf,
+  withWish,
+  onSelect,
+  onWished,
+  footer,
+}: {
+  first: string;
+  last: string;
+  today: string;
+  selected: string;
+  byDay: Map<string, AppStudyExam[]>;
+  memberOf: Map<string, AppStudyMemberState>;
+  colorOf: Map<string, string>;
+  withWish: (exam: AppStudyExam) => AppStudyExam;
+  onSelect: (day: string) => void;
+  onWished: (id: string) => void;
+  footer: ReactNode;
+}) {
+  const [monday, setMonday] = useState(() => mondayOf(selected));
+  const week = Array.from({ length: 7 }, (_, index) => addDays(monday, index));
+  const canPrev = monday > mondayOf(first);
+  const canNext = monday < mondayOf(last);
+
+  // De dagen van de week, met lege dagen na elkaar samen.
+  const parts: { from: string; to: string; list: AppStudyExam[] }[] = [];
+  for (const date of week) {
+    const list = byDay.get(date) ?? [];
+    const previous = parts[parts.length - 1];
+    if (list.length === 0 && previous && previous.list.length === 0) previous.to = date;
+    else parts.push({ from: date, to: date, list });
+  }
+
+  return (
+    <View style={[styles.card, styles.weekCard]}>
+      <View style={styles.strip}>
+        <View style={styles.monthHead}>
+          <Text style={styles.monthTitle}>{monthSpan(week[0], week[6])}</Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('Vorige week', 'Previous week')}
+            disabled={!canPrev}
+            hitSlop={6}
+            onPress={() => setMonday(addDays(monday, -7))}
+            style={[styles.arrow, !canPrev && styles.disabled]}
+          >
+            <ChevronLeft color={COLORS.strong} size={18} />
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('Volgende week', 'Next week')}
+            disabled={!canNext}
+            hitSlop={6}
+            onPress={() => setMonday(addDays(monday, 7))}
+            style={[styles.arrow, !canNext && styles.disabled]}
+          >
+            <ChevronRight color={COLORS.strong} size={18} />
+          </Pressable>
+        </View>
+        <View style={styles.weekRow}>
+          {week.map((date) => {
+            const list = byDay.get(date) ?? [];
+            const isSelected = date === selected;
+            return (
+              <Pressable
+                key={date}
+                accessibilityRole="button"
+                accessibilityLabel={`${examDayLabel(date, today)}, ${dayList(list, memberOf)}`}
+                accessibilityState={{ selected: isSelected }}
+                onPress={() => onSelect(date)}
+                style={styles.stripDay}
+              >
+                <Text style={styles.weekday}>{weekdayShort(date).toUpperCase()}</Text>
+                <View style={[styles.dayCircle, date === today && styles.dayCircleToday, isSelected && styles.dayCircleSelected]}>
+                  <Text style={[styles.dayText, styles.dayTextBold, isSelected && styles.dayTextSelected]}>{dayNumber(date)}</Text>
+                </View>
+                <View style={styles.dots}>
+                  {list.slice(0, 3).map((exam) => (
+                    <View key={exam.id} style={[styles.dot, { backgroundColor: colorOf.get(exam.userId) ?? COLORS.muted }]} />
+                  ))}
+                </View>
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
+      <View style={styles.agenda}>
+        {parts.map((part) =>
+          part.list.length === 0 ? (
+            <Text key={part.from} style={styles.emptyDays}>
+              {part.from === part.to
+                ? t(`${shortDay(part.from)} · geen examens`, `${shortDay(part.from)} · no exams`)
+                : t(
+                    `${weekdayShort(part.from)} ${dayNumber(part.from)} tot ${shortDay(part.to)} · geen examens`,
+                    `${weekdayShort(part.from)} ${dayNumber(part.from)} to ${shortDay(part.to)} · no exams`,
+                  )}
+            </Text>
+          ) : (
+            <View key={part.from} style={styles.agendaDay}>
+              <Text style={[styles.agendaTitle, part.from === selected && styles.agendaTitleSelected]}>{examDayLabel(part.from, today)}</Text>
+              {part.list.map((exam) => (
+                <EventRow
+                  key={exam.id}
+                  exam={withWish(exam)}
+                  member={memberOf.get(exam.userId)}
+                  color={colorOf.get(exam.userId)}
+                  today={today}
+                  boxed={false}
+                  onWished={onWished}
+                />
+              ))}
+            </View>
+          ),
+        )}
+        {footer}
+      </View>
+    </View>
+  );
+}
+
+// -----------------------------------------------------------------------------
+// De praesidiumgroep: één dag, per post, in een blad
+// -----------------------------------------------------------------------------
+
+function DaySheet({
+  exams,
+  day,
+  today,
+  memberOf,
+  myPosts,
+  onWished,
+  onClose,
+}: {
+  exams: AppStudyExam[];
+  day: string;
+  today: string;
+  memberOf: Map<string, AppStudyMemberState>;
+  myPosts: string[];
+  onWished: (id: string) => void;
+  onClose: () => void;
+}) {
+  const groups = useMemo(() => {
+    const map = new Map<string, AppStudyExam[]>();
+    for (const exam of exams) {
+      const posts = postsOf(memberOf.get(exam.userId));
+      const post = posts.find((name) => myPosts.includes(name)) ?? posts[0] ?? t('Zonder post', 'No post');
+      const list = map.get(post);
+      if (list) list.push(exam);
+      else map.set(post, [exam]);
+    }
+    // Je eigen post eerst, dan de drukste.
+    return [...map.entries()].sort(
+      ([a, x], [b, y]) => Number(myPosts.includes(b)) - Number(myPosts.includes(a)) || y.length - x.length || a.localeCompare(b),
+    );
+  }, [exams, memberOf, myPosts]);
+
+  return (
+    <Sheet visible title={examDayLabel(day, today)} onClose={onClose}>
+      <Text style={styles.hint}>
+        {exams.length === 0
+          ? t('Niemand heeft die dag examen.', 'Nobody has an exam that day.')
+          : exams.length === 1
+            ? t('1 examen', '1 exam')
+            : t(`${exams.length} examens`, `${exams.length} exams`)}
+      </Text>
+      {groups.map(([post, list]) => (
+        <View key={post} style={styles.post}>
+          <Text style={styles.kicker}>{(myPosts.includes(post) ? t(`${post}, jouw post`, `${post}, your post`) : post).toUpperCase()}</Text>
+          {list.map((exam) => (
+            <ExamRow key={exam.id} exam={exam} member={memberOf.get(exam.userId)} today={today} onWished={onWished} />
+          ))}
+        </View>
+      ))}
+    </Sheet>
   );
 }
 
@@ -797,102 +794,6 @@ export function Wished() {
     <View style={styles.wished}>
       <Check color={COLORS.okInk} size={14} strokeWidth={2.6} />
       <Text style={styles.ok}>{t('Gewenst', 'Wished')}</Text>
-    </View>
-  );
-}
-
-// -----------------------------------------------------------------------------
-// De praesidiumgroep bij Iedereen: één dag, per post
-// -----------------------------------------------------------------------------
-
-function DayByPost({
-  exams,
-  day,
-  today,
-  memberOf,
-  myPosts,
-  onWished,
-}: {
-  exams: AppStudyExam[];
-  day: string;
-  today: string;
-  memberOf: Map<string, AppStudyMemberState>;
-  myPosts: string[];
-  onWished: (id: string) => void;
-}) {
-  const [open, setOpen] = useState<Set<string>>(new Set());
-  const groups = useMemo(() => {
-    const map = new Map<string, AppStudyExam[]>();
-    for (const exam of exams) {
-      const post = postsOf(memberOf.get(exam.userId))[0] ?? t('Zonder post', 'No post');
-      const list = map.get(post);
-      if (list) list.push(exam);
-      else map.set(post, [exam]);
-    }
-    // Je eigen post eerst, dan de drukste.
-    return [...map.entries()].sort(
-      ([a, x], [b, y]) => Number(myPosts.includes(b)) - Number(myPosts.includes(a)) || y.length - x.length,
-    );
-  }, [exams, memberOf, myPosts]);
-
-  return (
-    <View style={styles.card}>
-      <View style={styles.listHead}>
-        <Text style={styles.cardTitle}>{examDayLabel(day, today)}</Text>
-        <Text style={styles.rowDetail}>
-          {exams.length === 1 ? t('1 examen', '1 exam') : t(`${exams.length} examens`, `${exams.length} exams`)}
-        </Text>
-      </View>
-      {exams.length === 0 ? <Text style={styles.hint}>{t('Niemand heeft die dag examen.', 'Nobody has an exam that day.')}</Text> : null}
-      {groups.map(([post, list]) => {
-        const mine = myPosts.includes(post);
-        const expanded = mine || open.has(post);
-        return (
-          <View key={post} style={styles.post}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityState={{ expanded }}
-              disabled={mine}
-              onPress={() =>
-                setOpen((previous) => {
-                  const next = new Set(previous);
-                  if (next.has(post)) next.delete(post);
-                  else next.add(post);
-                  return next;
-                })
-              }
-              style={styles.postHead}
-            >
-              <View style={styles.stack}>
-                {list.slice(0, 3).map((exam, index) => {
-                  const member = memberOf.get(exam.userId);
-                  return member ? (
-                    <View key={exam.id} style={[styles.stackItem, index > 0 && styles.stackOverlap]}>
-                      <MemberAvatar member={member} size={24} ring={false} />
-                    </View>
-                  ) : null;
-                })}
-              </View>
-              <View style={styles.rowText}>
-                <Text style={styles.rowName} numberOfLines={1}>
-                  {mine ? t(`${post}, jouw post`, `${post}, your post`) : post}
-                </Text>
-                {expanded ? null : (
-                  <Text style={styles.rowDetail} numberOfLines={1}>
-                    {list.map((exam) => nameOf(memberOf.get(exam.userId))).join(', ')}
-                  </Text>
-                )}
-              </View>
-              {mine ? null : expanded ? <ChevronDown color={COLORS.muted} size={18} /> : <ChevronRight color={COLORS.muted} size={18} />}
-            </Pressable>
-            {expanded
-              ? list.map((exam) => (
-                  <ExamRow key={exam.id} exam={exam} member={memberOf.get(exam.userId)} today={today} onWished={onWished} />
-                ))
-              : null}
-          </View>
-        );
-      })}
     </View>
   );
 }
@@ -1037,112 +938,84 @@ const styles = StyleSheet.create({
   toggleText: { fontFamily: FONTS.semibold, fontSize: 12.5, color: COLORS.body },
   toggleTextActive: { color: COLORS.onSelected },
   disabled: { opacity: 0.3 },
-  avatarCell: { flex: 1, height: 50, borderRadius: 12, alignItems: 'center', gap: 4, paddingTop: 5 },
-  avatarCellSelected: { backgroundColor: COLORS.paper },
-  avatarCellDay: {
-    fontFamily: FONTS.semibold,
-    fontSize: 13,
-    lineHeight: 17,
-    color: COLORS.ink,
-    paddingHorizontal: 5,
-    borderRadius: 8,
-    overflow: 'hidden',
-  },
-  avatarStack: { flexDirection: 'row', alignItems: 'center' },
-  avatarRing: { borderRadius: 6, borderWidth: 1.5, borderColor: COLORS.surface },
-  avatarOverlap: { marginLeft: -6 },
-  weekCard: { paddingTop: SPACING.xs, gap: 0 },
-  weekHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  weekArrow: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  weekTitle: { fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.ink },
-  weekDay: {
-    flexDirection: 'row',
-    gap: SPACING.sm,
-    paddingVertical: 6,
+  hint: { ...TYPE.small, color: COLORS.muted },
+  cardTitle: { ...TYPE.cardTitle, color: COLORS.ink },
+  pressed: { opacity: 0.6 },
+
+  calendar: { gap: 2, paddingHorizontal: SPACING.sm },
+  monthHead: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs, paddingHorizontal: SPACING.xs, paddingBottom: SPACING.sm },
+  monthTitle: { flex: 1, fontFamily: FONTS.bold, fontSize: 17, color: COLORS.ink },
+  monthCount: { ...TYPE.small, color: COLORS.muted, marginRight: SPACING.xs },
+  arrow: { width: 34, height: 34, borderRadius: 17, backgroundColor: COLORS.paper, alignItems: 'center', justifyContent: 'center' },
+  weekRow: { flexDirection: 'row', gap: 3 },
+  weekday: { flex: 1, textAlign: 'center', fontFamily: FONTS.semibold, fontSize: 11, color: COLORS.muted, paddingBottom: 4 },
+  dotCell: {
+    flex: 1,
+    height: 52,
+    alignItems: 'center',
+    gap: 3,
+    paddingTop: 3,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: COLORS.line,
-    minHeight: 36,
   },
-  weekDayLabel: { width: 44, fontFamily: FONTS.medium, fontSize: 13, color: COLORS.body, paddingTop: 5 },
-  weekDayLabelStrong: { fontFamily: FONTS.bold, color: COLORS.strong },
-  weekBars: { flex: 1, minWidth: 0, gap: 4, justifyContent: 'center' },
-  weekEmpty: { ...TYPE.small, fontSize: 12, color: COLORS.muted },
-  weekBar: { borderRadius: 6, paddingHorizontal: 8, paddingVertical: 5 },
-  weekBarText: { fontFamily: FONTS.regular, fontSize: 12, lineHeight: 16, color: COLORS.onDark },
-  weekBarName: { fontFamily: FONTS.semibold },
-  search: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.sm,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: COLORS.surface,
-    paddingHorizontal: SPACING.md,
-    ...CARD_SHADOW,
-  },
-  searchInput: { flex: 1, ...TYPE.body, color: COLORS.ink, paddingVertical: 0 },
-  postChips: { gap: SPACING.xs },
-  postChip: {
-    height: 36,
-    borderRadius: 18,
-    paddingHorizontal: SPACING.md,
-    justifyContent: 'center',
-    backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.line2,
-  },
-  postChipActive: { backgroundColor: COLORS.selected, borderColor: COLORS.selected },
-  postChipText: { fontFamily: FONTS.semibold, fontSize: 13, color: COLORS.body },
-  postChipTextActive: { color: COLORS.onSelected },
-  cardTitle: { ...TYPE.cardTitle, color: COLORS.ink },
-  hint: { ...TYPE.small, color: COLORS.muted },
-  calendar: { gap: 3, paddingHorizontal: SPACING.sm },
-  weekRow: { flexDirection: 'row', gap: 3 },
-  weekday: { flex: 1, textAlign: 'center', fontFamily: FONTS.semibold, fontSize: 11, color: COLORS.muted, paddingBottom: 2 },
-  cell: {
-    flex: 1,
-    minHeight: 58,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: COLORS.line,
-    padding: 2,
-    gap: 2,
-  },
-  heatCell: { minHeight: 46, alignItems: 'center' },
-  cellSelected: { borderWidth: 2, borderColor: COLORS.strong },
-  past: { opacity: 0.45 },
-  dayNumber: {
-    alignSelf: 'flex-end',
-    fontFamily: FONTS.semibold,
-    fontSize: 11,
-    lineHeight: 15,
-    color: COLORS.ink,
-    paddingHorizontal: 3,
-    borderRadius: 7,
-    overflow: 'hidden',
-  },
-  dayToday: { backgroundColor: COLORS.selected, color: COLORS.onSelectedAccent },
-  bar: { borderRadius: 4, paddingHorizontal: 3 },
-  barText: { fontFamily: FONTS.semibold, fontSize: 10, lineHeight: 14, color: COLORS.onDark },
-  more: { fontFamily: FONTS.semibold, fontSize: 10, color: COLORS.muted, paddingLeft: 2 },
-  heatCount: { fontFamily: FONTS.semibold, fontSize: 17, color: COLORS.onYellow },
-  legend: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: SPACING.sm, paddingTop: SPACING.sm },
+  dayCircle: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
+  dayCircleToday: { borderWidth: 1.5, borderColor: COLORS.strong },
+  dayCircleSelected: { backgroundColor: COLORS.selected, borderWidth: 0 },
+  dayText: { fontFamily: FONTS.regular, fontSize: 15, color: COLORS.ink },
+  dayTextBold: { fontFamily: FONTS.bold },
+  dayTextSelected: { fontFamily: FONTS.bold, color: COLORS.onSelectedAccent },
+  outside: { color: COLORS.muted, opacity: 0.6 },
+  outsideBadge: { opacity: 0.45 },
+  dots: { flexDirection: 'row', alignItems: 'center', gap: 3, height: 6 },
+  dot: { width: 6, height: 6, borderRadius: 3 },
+  dotMore: { fontFamily: FONTS.bold, fontSize: 9, lineHeight: 9, color: COLORS.muted },
+  countCell: { flex: 1, height: 50, borderRadius: RADIUS.sm, alignItems: 'center', justifyContent: 'center', gap: 3 },
+  countCellSelected: { backgroundColor: COLORS.paper, borderWidth: 2, borderColor: COLORS.strong },
+  countDay: { fontFamily: FONTS.medium, fontSize: 12, color: COLORS.body },
+  todayText: { fontFamily: FONTS.bold, color: COLORS.strong, textDecorationLine: 'underline' },
+  badge: { minWidth: 24, height: 20, borderRadius: 10, paddingHorizontal: 5, alignItems: 'center', justifyContent: 'center' },
+  badgeText: { fontFamily: FONTS.bold, fontSize: 12 },
+  badgeGap: { height: 20 },
+  legend: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: SPACING.md, paddingTop: SPACING.sm, paddingHorizontal: SPACING.xs },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  legendSwatch: { width: 10, height: 10, borderRadius: 3 },
+  legendDot: { width: 8, height: 8, borderRadius: 4 },
   legendText: { ...TYPE.small, color: COLORS.body },
-  heatSwatch: { width: 18, height: 12, borderRadius: 3 },
+
   listHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.sm },
   link: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.strong },
-  kicker: { ...TYPE.kicker, color: COLORS.muted, paddingTop: SPACING.sm, paddingBottom: 2 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, paddingVertical: 6 },
-  avatarGap: { width: 36, height: 36 },
+  nextLink: { flexDirection: 'row', alignItems: 'center', gap: 2, alignSelf: 'flex-start', paddingVertical: 4 },
+  event: { flexDirection: 'row', alignItems: 'stretch', gap: SPACING.sm },
+  eventTime: { width: 40, textAlign: 'right', paddingTop: 10, fontFamily: FONTS.semibold, fontSize: 13, color: COLORS.body },
+  eventLine: { width: 4, borderRadius: 2, marginVertical: 6 },
+  eventBody: { flex: 1, minWidth: 0, gap: 2, paddingVertical: 8 },
+  eventBox: { borderRadius: 14, paddingHorizontal: 12, paddingVertical: 10 },
+  eventStatus: { flexDirection: 'row', paddingTop: 4 },
   rowText: { flex: 1, minWidth: 0 },
   rowName: { fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.ink },
   rowDetail: { ...TYPE.small, color: COLORS.muted },
+
+  weekCard: { padding: 0, gap: 0, overflow: 'hidden' },
+  strip: { backgroundColor: COLORS.paper, paddingHorizontal: SPACING.sm, paddingTop: SPACING.md, paddingBottom: SPACING.sm },
+  stripDay: { flex: 1, alignItems: 'center', gap: 3 },
+  agenda: { paddingHorizontal: SPACING.md, paddingBottom: SPACING.md },
+  emptyDays: {
+    ...TYPE.small,
+    color: COLORS.muted,
+    paddingVertical: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: COLORS.line,
+  },
+  agendaDay: { paddingTop: SPACING.sm, paddingBottom: 4, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: COLORS.line },
+  agendaTitle: { fontFamily: FONTS.bold, fontSize: 13, color: COLORS.body },
+  agendaTitleSelected: { color: COLORS.strong, textDecorationLine: 'underline' },
+
+  post: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: COLORS.line, paddingTop: SPACING.sm, marginTop: SPACING.xs },
+  kicker: { ...TYPE.kicker, color: COLORS.muted, paddingTop: SPACING.sm, paddingBottom: 2 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, paddingVertical: 6 },
+  avatarGap: { width: 36, height: 36 },
   ok: { fontFamily: FONTS.semibold, fontSize: 13, color: COLORS.okInk },
   wished: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  moreRow: { paddingVertical: SPACING.sm },
-  footRow: {
+  ownRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -1151,13 +1024,8 @@ const styles = StyleSheet.create({
     paddingTop: SPACING.md,
     marginTop: SPACING.xs,
   },
-  footText: { fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.ink },
-  pressed: { opacity: 0.6 },
-  post: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: COLORS.line, paddingTop: SPACING.sm },
-  postHead: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, minHeight: 44 },
-  stack: { flexDirection: 'row', width: 62 },
-  stackItem: { borderRadius: 9, borderWidth: 2, borderColor: COLORS.surface },
-  stackOverlap: { marginLeft: -9 },
+  ownText: { fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.ink },
+
   wishButtons: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   wishButtonsWide: { alignSelf: 'stretch', gap: SPACING.sm },
   wish: {

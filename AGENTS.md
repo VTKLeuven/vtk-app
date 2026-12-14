@@ -748,17 +748,18 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
   planning langskomt (`StudyExam`, `mirrorExams` op de site; Home laadt die al voor je lessen).
   Je groepen zien standaard het vak, de dag en het uur (opt-out met de schakelaar in Blok,
   `ShareExams` in `BlokView.tsx`). Op de groep staat onder "Examens" (uitleg achter het
-  info-icoon) een kalender met twee weergaven, gekozen met twee pillen naast de kop en bewaard op
-  het toestel (14 december 2026, uit https://claude.ai/artifact/16mxCiS7JifxE1ztZW7o4v): Maand
-  (enkel de weken van het eerste tot het laatste examen, wie per dag als avatars) en Week (zoals
-  de spreadsheet van een blokgroep: één week, per dag "Noor · 9:00 Algebra" in de kleur van zijn
-  plaats in de groep, `COURSE_COLORS`). Daaronder de eerstvolgende **vier**, met "Succes 🍀" in
-  één tik en een rond knopje voor een eigen berichtje, en dan Toon meer (`BlokExamens.tsx`,
-  `src/exams.ts`): de groep is lang genoeg tot aan de groepsfoto, dus toon er niet meer. De
-  praesidiumgroep (tachtig mensen) heeft Kalender (standaard Mijn post, en bij Iedereen per dag
-  hoeveel, geel en dieper naarmate meer, met de examens van die dag per post, je eigen post open)
-  en Lijst (zoeken op naam, vak of post, een pil per post met de jouwe eerst, en de
-  eerstvolgende). Onder de maand in Planning › Blok staan je vakken als tijdlijn
+  info-icoon) een echte agenda (14 december 2026, nummers 1, 11 en 13 uit
+  https://claude.ai/artifact/3kkSJ9QvqDKwiKHxFRUU77; de gebruiker vond elke vorm zonder agenda
+  onoverzichtelijk, en dat is de enige eis). Een gewone groep kiest met twee pillen naast de kop,
+  bewaard op het toestel: Maand (de maand zoals de agenda van een gsm, maandag tot zondag, per
+  examen een bolletje in de kleur van zijn plaats in de groep, `COURSE_COLORS`, en eronder de
+  gekozen dag met elk examen op zijn uur) of Week (een weekstrook met bolletjes en eronder de hele
+  week als agenda; lege dagen na elkaar worden één regel). Zonder keuze staat de eerstvolgende dag
+  met een examen open. "Succes 🍀" in één tik en een rond knopje voor een eigen berichtje staan
+  bij elk examen (`BlokExamens.tsx`, `src/exams.ts`). De praesidiumgroep (tachtig mensen) heeft
+  enkel de maand, met per dag hoeveel examens (geel, en donker vanaf vier), en Mijn post of
+  Iedereen in de kop; een tik opent een blad met die dag per post, je eigen post eerst. Bouw daar
+  geen lijst, zoekveld of tweede weergave meer bij zonder dat het gevraagd is. Onder de maand in Planning › Blok staan je vakken als tijdlijn
   (`CourseTimeline` in `BlokView.tsx`): de dag groot links, een lijn in de kleur van het vak. Home toont onder Voor jou enkel vandaag en morgen (`ExamsCard`, hoogstens drie
   groepsgenoten) en wie jou succes wenste. Blokken toont je volgende examen onder de tegels en
   boven je grote bouwwerk (`NextExamCard`), of de vraag om ze in te vullen. Een examendag telt als
