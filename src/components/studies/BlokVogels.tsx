@@ -1,5 +1,7 @@
 import { Image } from 'expo-image';
-import { StyleSheet, Text, View } from 'react-native';
+import { ChevronDown } from 'lucide-react-native';
+import { useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { AppStudyGroup, AppStudyOverview } from '../../api/contract';
 import { figureSprite, type FigureKey } from '../../blokken/sprites';
@@ -50,12 +52,12 @@ export function birdLabel(bird: FigureKey | null | undefined): string | null {
   return null;
 }
 
-const TILES: Record<Bird, string> = {
-  haan: PIXEL.tiles.yellow,
-  uil: PIXEL.tiles.periwinkle,
-  specht: PIXEL.tiles.rose,
-  zwaluw: PIXEL.tiles.sky,
-};
+/**
+ * Eén vlak achter elke vogel (14 december 2026): vier kleuren onder elkaar lazen als vier
+ * soorten dingen, terwijl het vier van hetzelfde zijn.
+ */
+const TILE = PIXEL.tiles.sky;
+const TILES: Record<Bird, string> = { haan: TILE, uil: TILE, specht: TILE, zwaluw: TILE };
 
 /** De vogel als beeldje, op ware verhouding in een vierkant van `size`. */
 export function BirdImage({ bird, size }: { bird: FigureKey; size: number }) {
@@ -64,17 +66,43 @@ export function BirdImage({ bird, size }: { bird: FigureKey; size: number }) {
   return <Image source={{ uri: sprite.uri }} contentFit="fill" style={{ width: sprite.w * fit, height: sprite.h * fit }} />;
 }
 
-/** Wie vandaag welke vogel is, als rijen. Niets als er nog geen enkele is. */
+/**
+ * Wie vandaag welke vogel is, als rijen. Niets als er nog geen enkele is. Standaard dicht
+ * (14 december 2026): enkel een regel met de vogels die er zijn, en een tik toont wie.
+ */
 export function BirdsCard({ group }: { group: AppStudyGroup }) {
+  const [open, setOpen] = useState(false);
   const birds = group.birds;
   if (!birds || !BIRDS.some((bird) => holderOf(birds, bird))) return null;
+  const present = BIRDS.filter((bird) => holderOf(birds, bird));
   const nameOf = (userId: string) => {
     const member = group.members.find((entry) => entry.userId === userId);
     return member?.isYou ? t('Jij', 'You') : (member?.name.split(/\s+/)[0] ?? t('Iemand', 'Someone'));
   };
   const at = (iso: string) => formatTime(iso, LANG);
+  const head = (
+    <Pressable
+      key="head"
+      accessibilityRole="button"
+      accessibilityState={{ expanded: open }}
+      onPress={() => setOpen((value) => !value)}
+      style={({ pressed }) => [styles.head, pressed && styles.pressed]}
+    >
+      <View style={styles.heads}>
+        {present.map((bird) => (
+          <View key={bird} style={styles.headTile}>
+            <BirdImage bird={bird} size={22} />
+          </View>
+        ))}
+      </View>
+      <Text style={styles.headTitle}>{t('De vogels van vandaag', "Today's birds")}</Text>
+      <ChevronDown size={20} color={COLORS.muted} style={open ? styles.flipped : undefined} />
+    </Pressable>
+  );
+  if (!open) return <CardList>{head}</CardList>;
   return (
     <CardList>
+      {head}
       {birds.early ? (
         <Row
           bird="haan"
@@ -256,4 +284,10 @@ const styles = StyleSheet.create({
   label: { ...TYPE.small, fontFamily: FONTS.semibold, color: COLORS.muted },
   value: { fontFamily: FONTS.semibold, fontSize: 16, color: COLORS.ink },
   line: { ...TYPE.body, color: COLORS.body },
+  head: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, minHeight: 56 },
+  heads: { flexDirection: 'row', gap: 4 },
+  headTile: { width: 32, height: 32, borderRadius: 10, backgroundColor: TILE, alignItems: 'center', justifyContent: 'center' },
+  headTitle: { flex: 1, fontFamily: FONTS.semibold, fontSize: 16, color: COLORS.ink },
+  flipped: { transform: [{ rotate: '180deg' }] },
+  pressed: { opacity: 0.6 },
 });

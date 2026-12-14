@@ -3,8 +3,10 @@ import {
   ArrowRight,
   BookOpen,
   Check,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  Coffee,
   ExternalLink,
   GraduationCap,
   Pencil,
@@ -75,7 +77,6 @@ export function BlokView({
   // Je favoriete bib, zodat de kaart naar KURT meteen daar opent.
   const favorite = useFavoriteLibrary();
   const library = useLibraries().data?.libraries.find((item) => item.id === favorite) ?? null;
-  const nextLabel = view.next ? (view.course(view.next.exam.subject)?.label ?? view.next.exam.subjectLabel) : '';
 
   const select = (date: string) => {
     setSelected(date);
@@ -86,38 +87,6 @@ export function BlokView({
     <View style={styles.gap}>
       {header}
       <View style={styles.content}>
-        <View style={styles.hero}>
-          <View style={styles.heroHead}>
-            <Text style={[styles.heroTitle, styles.flexShrink]}>
-              {view.next
-                ? view.next.days === 0
-                  ? t(`Vandaag: examen ${nextLabel}`, `Today: exam ${nextLabel}`)
-                  : view.next.days === 1
-                    ? t('Morgen je volgende examen', 'Your next exam is tomorrow')
-                    : t(`Nog ${view.next.days} dagen tot je volgende examen`, `${view.next.days} days until your next exam`)
-                : t('Je blok', 'Your exam period')}
-            </Text>
-            {/* De uitleg achter een icoon (december 2026): wie ze één keer las, hoeft ze niet elke keer te zien. */}
-            {view.next && view.next.days > 0 ? null : (
-              <InfoButton
-                title={t('Je blok', 'Your exam period')}
-                text={t(
-                  'Zet je examens in de kalender en plan per dag wat je wil doen. Tik op een dag om te beginnen.',
-                  'Put your exams in the calendar and plan what you want to do each day. Tap a day to start.',
-                )}
-              />
-            )}
-          </View>
-          {view.next && view.next.days > 0 ? (
-            <Text style={styles.heroText}>
-              {t(
-                `Volgende: ${nextLabel}, ${shortDay(view.next.exam.date)}${view.next.exam.time ? ` om ${view.next.exam.time}` : ''}.`,
-                `Next: ${nextLabel}, ${shortDay(view.next.exam.date)}${view.next.exam.time ? ` at ${view.next.exam.time}` : ''}.`,
-              )}
-            </Text>
-          ) : null}
-        </View>
-
         {view.missed.length > 0 ? (
           <View style={styles.catchup}>
             <Text style={styles.catchupText}>
@@ -362,6 +331,9 @@ function DayDetails({
   const day = view.day(date);
   const isToday = date === view.today;
   const [editing, setEditing] = useState<string | null>(null);
+  // Het formulier om een taak toe te voegen staat dicht tot je erom vraagt (14 december 2026): twee
+  // lege velden en een grijze knop op elke dag vond de gebruiker niet gebruiksvriendelijk.
+  const [adding, setAdding] = useState(false);
 
   const deleteExam = (exam: AppPlanningExam) => {
     const name = view.course(exam.subject)?.label ?? exam.subjectLabel;
@@ -376,19 +348,17 @@ function DayDetails({
 
   return (
     <View style={[styles.card, styles.dayCard]}>
-      <View>
-        {isToday ? <Text style={styles.kicker}>{t('Vandaag', 'Today')}</Text> : null}
-        <Text style={styles.dayTitle}>{longDay(date).replace(/^./, (c) => c.toUpperCase())}</Text>
-      </View>
-      <View style={styles.freeRow}>
-        <Text style={styles.freeText}>{t('Vrije dag', 'Day off')}</Text>
-        <Switch
-          value={day.free}
-          disabled={handle.busy}
-          onValueChange={(value) => void handle.run({ op: 'freeDay', date, value })}
-          trackColor={{ true: COLORS.ink, false: COLORS.line2 }}
-          accessibilityLabel={t('Vrije dag', 'Day off')}
-        />
+      <View style={styles.dayHead}>
+        <View style={styles.flex}>
+          {isToday ? <Text style={styles.kicker}>{t('Vandaag', 'Today')}</Text> : null}
+          <Text style={styles.dayTitle}>{longDay(date).replace(/^./, (c) => c.toUpperCase())}</Text>
+          {day.free ? <Text style={styles.muted}>{t('Een vrije dag', 'A day off')}</Text> : null}
+        </View>
+        {onToday ? (
+          <Pressable accessibilityRole="button" onPress={onToday} hitSlop={6} style={({ pressed }) => [styles.todayPill, pressed && styles.pressed]}>
+            <Text style={styles.todayPillText}>{t('Vandaag', 'Today')}</Text>
+          </Pressable>
+        ) : null}
       </View>
 
       {day.exams.length > 0 ? (
@@ -421,8 +391,8 @@ function DayDetails({
 
       <View style={styles.stack}>
         <Text style={styles.label}>{t('Wat wil je doen?', 'What do you want to do?')}</Text>
-        {day.tasks.length === 0 ? (
-          <Text style={styles.muted}>{day.free ? (isToday ? t('Vandaag is een vrije dag. Geniet ervan.', 'Today is a day off. Enjoy it.') : t('Een vrije dag.', 'A day off.')) : t('Nog niets gepland.', 'Nothing planned yet.')}</Text>
+        {day.tasks.length === 0 && !adding ? (
+          <Text style={styles.muted}>{day.free ? (isToday ? t('Vandaag is een vrije dag. Geniet ervan.', 'Today is a day off. Enjoy it.') : t('Niets gepland: je neemt vrij.', 'Nothing planned: you take the day off.')) : t('Nog niets gepland.', 'Nothing planned yet.')}</Text>
         ) : (
           day.tasks.map((task) =>
             editing === task.id ? (
@@ -444,25 +414,46 @@ function DayDetails({
             ),
           )
         )}
-        <View style={styles.divider} />
-        <TaskForm
-          view={view}
-          date={date}
-          busy={handle.busy}
-          onSubmit={(input) => handle.run({ op: 'addTask', task: input })}
-        />
+        {adding ? (
+          <>
+            <View style={styles.divider} />
+            <TaskForm
+              view={view}
+              date={date}
+              busy={handle.busy}
+              autoFocus
+              onSubmit={(input) => handle.run({ op: 'addTask', task: input })}
+              onCancel={() => setAdding(false)}
+              cancelLabel={t('Klaar', 'Done')}
+            />
+          </>
+        ) : (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => setAdding(true)}
+            style={({ pressed }) => [styles.addTask, pressed && styles.pressed]}
+          >
+            <Plus size={18} color={COLORS.strong} />
+            <Text style={styles.addTaskText}>{t('Taak toevoegen', 'Add a task')}</Text>
+          </Pressable>
+        )}
       </View>
 
       <View style={styles.dayActions}>
         <Pressable accessibilityRole="button" onPress={onAddExam} style={({ pressed }) => [styles.smallButton, pressed && styles.pressed]}>
           <GraduationCap size={15} color={COLORS.ink} />
-          <Text style={styles.smallButtonText}>{t('Examen op deze dag', 'Exam on this day')}</Text>
+          <Text style={styles.smallButtonText}>{t('Examen toevoegen', 'Add exam')}</Text>
         </Pressable>
-        {onToday ? (
-          <Pressable accessibilityRole="button" onPress={onToday} hitSlop={6}>
-            <Text style={styles.link}>{t('Terug naar vandaag', 'Back to today')}</Text>
-          </Pressable>
-        ) : null}
+        <Pressable
+          accessibilityRole="switch"
+          accessibilityState={{ checked: day.free }}
+          disabled={handle.busy}
+          onPress={() => void handle.run({ op: 'freeDay', date, value: !day.free })}
+          style={({ pressed }) => [styles.smallButton, day.free && styles.smallButtonOn, pressed && styles.pressed]}
+        >
+          {day.free ? <Check size={15} color={COLORS.onSelected} strokeWidth={2.6} /> : <Coffee size={15} color={COLORS.ink} />}
+          <Text style={[styles.smallButtonText, day.free && styles.smallButtonTextOn]}>{t('Vrije dag', 'Day off')}</Text>
+        </Pressable>
       </View>
     </View>
   );
@@ -631,6 +622,8 @@ function TaskForm({
   busy,
   onSubmit,
   onCancel,
+  cancelLabel,
+  autoFocus,
 }: {
   view: Blok;
   date: string;
@@ -638,6 +631,8 @@ function TaskForm({
   busy: boolean;
   onSubmit: (input: { date: string; subject: string | null; title: string }) => Promise<boolean>;
   onCancel?: () => void;
+  cancelLabel?: string;
+  autoFocus?: boolean;
 }) {
   const [course, setCourse] = useState<Picked | null>(
     task?.subject ? { key: task.subject, label: view.course(task.subject)?.label ?? task.subjectLabel ?? task.subject } : null,
@@ -662,7 +657,8 @@ function TaskForm({
       <TextInput
         value={title}
         onChangeText={setTitle}
-        placeholder={t('bv. H1 - H3, lesvideo 1 - 2', 'e.g. Ch1 - Ch3, lecture video 1 - 2')}
+        placeholder={t('Wat? bv. H1 - H3, lesvideo 1 - 2', 'What? e.g. Ch1 - Ch3, lecture video 1 - 2')}
+        autoFocus={autoFocus}
         placeholderTextColor={COLORS.muted}
         style={styles.input}
         returnKeyType="done"
@@ -672,7 +668,7 @@ function TaskForm({
       <View style={styles.formActions}>
         {onCancel ? (
           <Pressable accessibilityRole="button" onPress={onCancel} hitSlop={6}>
-            <Text style={styles.link}>{t('Annuleren', 'Cancel')}</Text>
+            <Text style={styles.link}>{cancelLabel ?? t('Annuleren', 'Cancel')}</Text>
           </Pressable>
         ) : null}
         <Pressable
@@ -752,10 +748,36 @@ function ExamSheet({
  * https://claude.ai/artifact/16mxCiS7JifxE1ztZW7o4v): de dag groot links, een lijn in de kleur
  * van het vak, en de naam volledig. Daarvoor stond elk vak als losse kaart onder elkaar, en dat
  * was te lang. Een tik zet de kalender op die dag. Een vak zonder examen staat onderaan.
+ * Standaard dichtgeklapt (14 december 2026, op vraag van de gebruiker): de kalender zegt al
+ * waar je examens vallen, en open duwde de tijdlijn de dag eronder ver weg. Om dezelfde reden
+ * staat er geen "Nog 24 dagen tot je volgende examen" meer boven de kalender.
  */
 function CourseTimeline({ view, onSelect, onAdd }: { view: Blok; onSelect: (date: string) => void; onAdd: () => void }) {
+  const [open, setOpen] = useState(false);
+  const planned = view.courses.filter((c) => c.exam).length;
   return (
-    <View style={[styles.card, styles.timeline]}>
+    <View style={[styles.card, styles.timeline, !open && styles.timelineClosed]}>
+      <View style={styles.timelineHead}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ expanded: open }}
+          onPress={() => setOpen((value) => !value)}
+          style={({ pressed }) => [styles.timelineToggle, pressed && styles.pressed]}
+        >
+          <Text style={styles.timelineTitle}>{t('Je examens', 'Your exams')}</Text>
+          <Text style={styles.timelineCount}>{planned === 1 ? t('1 examen', '1 exam') : t(`${planned} examens`, `${planned} exams`)}</Text>
+          <ChevronDown size={20} color={COLORS.muted} style={open ? styles.flipped : undefined} />
+        </Pressable>
+        <InfoButton
+          title={t('Je blok', 'Your exam period')}
+          text={t(
+            'Zet je examens in de kalender en plan per dag wat je wil doen. Tik op een dag om te beginnen.',
+            'Put your exams in the calendar and plan what you want to do each day. Tap a day to start.',
+          )}
+        />
+      </View>
+      {open ? (
+        <View style={styles.timelineBody}>
       {view.courses.map((c, index) => {
         const last = index === view.courses.length - 1;
         const exam = c.exam;
@@ -807,6 +829,8 @@ function CourseTimeline({ view, onSelect, onAdd }: { view: Blok; onSelect: (date
         <Plus size={18} color={COLORS.strong} />
         <Text style={styles.timelineAddText}>{t('Examen toevoegen', 'Add exam')}</Text>
       </Pressable>
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -944,6 +968,13 @@ const styles = StyleSheet.create({
   freeLabel: { fontFamily: FONTS.medium, fontSize: 9.5, color: COLORS.muted },
 
   timeline: { paddingHorizontal: SPACING.lg, paddingTop: SPACING.lg, paddingBottom: SPACING.xs },
+  timelineClosed: { paddingBottom: SPACING.lg },
+  timelineHead: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs },
+  timelineToggle: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, minHeight: 32 },
+  timelineTitle: { flex: 1, ...TYPE.cardTitle, color: COLORS.ink },
+  timelineCount: { ...TYPE.small, color: COLORS.muted },
+  timelineBody: { paddingTop: SPACING.md },
+  flipped: { transform: [{ rotate: '180deg' }] },
   timelineRow: { flexDirection: 'row', gap: SPACING.md, minHeight: 50 },
   timelineDate: { width: 38, alignItems: 'flex-end', paddingTop: 1 },
   timelineDay: { fontFamily: FONTS.semibold, fontSize: 17, lineHeight: 20, color: COLORS.ink, fontVariant: ['tabular-nums'] },
@@ -1031,7 +1062,30 @@ const styles = StyleSheet.create({
   },
   addButtonText: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.paper },
 
-  dayActions: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.md, flexWrap: 'wrap' },
+  dayActions: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, flexWrap: 'wrap' },
+  dayHead: { flexDirection: 'row', alignItems: 'flex-start', gap: SPACING.sm },
+  todayPill: {
+    minHeight: 34,
+    justifyContent: 'center',
+    paddingHorizontal: SPACING.md,
+    borderRadius: RADIUS.pill,
+    backgroundColor: COLORS.paper,
+  },
+  todayPillText: { fontFamily: FONTS.semibold, fontSize: 13, color: COLORS.strong },
+  addTask: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: SPACING.sm,
+    minHeight: 46,
+    borderRadius: RADIUS.md,
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    borderColor: COLORS.line2,
+  },
+  addTaskText: { fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.strong },
+  smallButtonOn: { backgroundColor: COLORS.selected, borderColor: COLORS.selected },
+  smallButtonTextOn: { color: COLORS.onSelected },
   smallButton: {
     flexDirection: 'row',
     alignItems: 'center',

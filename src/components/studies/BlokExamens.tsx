@@ -24,6 +24,7 @@ import { getPref, setPref } from '../../storage';
 import { addDays, dayNumber, daysBetween, mondayOf, monthSpan, shortDay, weekdayShort } from '../../planning/grid';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../../theme/tokens';
 import { CARD_SHADOW } from '../HomeSection';
+import { MarqueeText } from '../MarqueeText';
 import { Sheet } from '../planning/PlanningSheets';
 import { Button, SectionHeading } from '../ui';
 import { MemberAvatar } from './blokArt';
@@ -803,9 +804,8 @@ function ExamRow({
         <Text style={styles.rowName} numberOfLines={1}>
           {nameOf(member)}
         </Text>
-        <Text style={styles.rowDetail} numberOfLines={1}>
-          {examLine(exam)}
-        </Text>
+        {/* Een lange vaknaam schuift, zoals bij wie nu bezig is. */}
+        <MarqueeText style={styles.rowDetail}>{examLine(exam)}</MarqueeText>
       </View>
       <ExamStatus exam={exam} name={nameOf(member)} today={today} onWished={onWished} />
     </View>

@@ -719,7 +719,8 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
   **Op bezoek en de haan en de uil** (december 2026): een groepsgenoot laat op je eiland een
   bloem, tekening of briefje achter (`bezoek/[id]`, `BlokBezoek.tsx`, `studyNotes.ts` op de site),
   en wie vandaag als eerste begon en gisteren als laatste stopte, krijgt de haan of de uil
-  (`BlokVogels.tsx`, `studyBirds.ts`). Sinds 10 december 2026 kies je de bloem uit zestien
+  (`BlokVogels.tsx`, `studyBirds.ts`). Op de groep staan de vogels in een kaart die standaard
+  dicht is ("De vogels van vandaag", 14 december 2026), en elke vogel heeft hetzelfde vlak (`TILE`). Sinds 10 december 2026 kies je de bloem uit zestien
   (`BLOEMEN` in `bezoek.py`, de namen in `FLOWER_NAMES`; zet een nieuwe achteraan) en teken je
   de tekening zelf, op hetzelfde blad als je avatar (`DrawingBoard.tsx`); die tekening ziet
   iedereen die op bezoek komt (sinds 13 december 2026; daarvoor enkel wie ze maakte en wie ze
@@ -758,7 +759,10 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
   enkel de maand, met per dag hoeveel examens (geel, en donker vanaf vier), en Iedereen
   (standaard) of Mijn post in de kop; een tik opent een blad met die dag per post, je eigen post eerst. Bouw daar
   geen lijst, zoekveld of tweede weergave meer bij zonder dat het gevraagd is. Onder de maand in Planning › Blok staan je vakken als tijdlijn
-  (`CourseTimeline` in `BlokView.tsx`): de dag groot links, een lijn in de kleur van het vak. Home toont onder Voor jou enkel vandaag en morgen (`ExamsCard`, hoogstens drie
+  (`CourseTimeline` in `BlokView.tsx`): de dag groot links, een lijn in de kleur van het vak,
+  standaard dichtgeklapt onder "Je examens". Er staat geen "Nog 24 dagen tot je volgende examen"
+  meer boven de kalender. De kaart van de dag toont je taken met één knop "Taak toevoegen" die het
+  formulier opent, en onderaan Examen toevoegen en Vrije dag als twee pillen (14 december 2026). Home toont onder Voor jou enkel vandaag en morgen (`ExamsCard`, hoogstens drie
   groepsgenoten) en wie jou succes wenste. Blokken toont je volgende examen onder de tegels en
   boven je grote bouwwerk (`NextExamCard`), of de vraag om ze in te vullen. Een examendag telt als
   vrije dag (`freeDaysOf` op de site) en heet "examen" in je week op Mijn Leuven
