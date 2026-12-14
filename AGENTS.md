@@ -82,12 +82,13 @@ houdt `exposdk:58.0.0`. Een update naar de stores gaat apart en bewust:
 `npx eas-cli@latest update --branch production --environment production`. Alles
 daarover staat in `docs/release.md`.
 
-**Stel zelf voor om een wijziging zonder nieuwe release naar de stores te sturen**
-(december 2026, op vraag van de gebruiker). Raakt een wijziging enkel JavaScript of
-assets, dan hoeft er geen build, geen nieuwe versie en geen review van Apple of Google
-bij: een EAS Update op het kanaal `production` brengt ze naar wie de app uit de store
-heeft. Vraag het na de preview-update zelf, met de lijst commits erbij, wanneer alles
-hieronder klopt:
+**Publiceer na de preview-update meteen ook naar productie, zonder het te vragen**
+(14 december 2026, uitdrukkelijk gevraagd door de gebruiker: de vraag telkens opnieuw
+stellen vond die heel vervelend). Raakt een wijziging enkel JavaScript of assets, dan
+hoeft er geen build, geen nieuwe versie en geen review van Apple of Google bij: een EAS
+Update op het kanaal `production` brengt ze naar wie de app uit de store heeft. Publiceer
+ze dus zelf na de preview-update, wanneer alles hieronder klopt, en vraag er geen OK meer
+voor:
 
 1. **De preview-update van die commit is al gepubliceerd** (regel 12), en de wijziging
    is af. Niet voor half werk.
@@ -97,20 +98,15 @@ hieronder klopt:
    Sinds 13 december 2026 verschillen ze: Firebase (`google-services.json`) zit enkel
    in de Android-build, dus iOS en Android hebben elk hun eigen runtime. Verschilt
    er één, dan komt de update op dat platform bij geen enkele store-build aan en is
-   daar een nieuwe build nodig: zeg dat in plaats van een update voor te stellen.
+   daar een nieuwe build nodig: zeg dat in plaats van te publiceren.
 3. **Wat de app nodig heeft van de site, staat al in productie.** Een push naar `main`
    van vtk-website-new zet enkel dev; productie is "Deploy to Production", met de hand.
-   Hangt de wijziging daarvan af, zeg dan dat die deploy eerst moet.
-4. **Toon wat er meegaat**: elke commit sinds de vorige productie-update, niet enkel
+   Hangt de wijziging daarvan af, zeg dan dat die deploy eerst moet, en publiceer niet.
+4. **Zeg wat er meeging**: elke commit sinds de vorige productie-update, niet enkel
    de jouwe. Die vorige vind je met `npx eas-cli@latest update:list --branch production --limit 1 --json --non-interactive`
    (veld `group`) en dan `npx eas-cli@latest update:view <group> --json` (veld
-   `gitCommitHash`); de lijst is `git log --oneline <die commit>..HEAD`. Een update is
-   een volledige bundel en niemand reviewt ze, dus die lijst is de enige controle. Zit
-   er werk van een andere sessie in, zeg dat dan uitdrukkelijk.
-5. **Publiceer pas na een uitdrukkelijk OK** van de gebruiker op die lijst. Ook als er
-   eerder gevraagd werd om "één fix" naar productie te sturen, en ook als het de vorige
-   keer mocht. Moet er maar een deel mee, publiceer dan vanuit een worktree op de commit van de
-   vorige productie-update met enkel dat deel erbovenop.
+   `gitCommitHash`); de lijst is `git log --oneline <die commit>..HEAD`. Zet die lijst in
+   je verslag. Zit er werk van een andere sessie in, zeg dat dan uitdrukkelijk.
 
 Publiceer altijd vanuit een schone worktree op die commit (`git worktree add --detach`,
 met `node_modules` als symlink), zodat half werk van een andere sessie in deze map niet
@@ -754,11 +750,13 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
   bewaard op het toestel: Maand (de maand zoals de agenda van een gsm, maandag tot zondag, per
   examen een bolletje in de kleur van zijn plaats in de groep, `COURSE_COLORS`, en eronder de
   gekozen dag met elk examen op zijn uur) of Week (een weekstrook met bolletjes en eronder de hele
-  week als agenda; lege dagen na elkaar worden één regel). Zonder keuze staat de eerstvolgende dag
-  met een examen open. "Succes 🍀" in één tik en een rond knopje voor een eigen berichtje staan
+  week als agenda; lege dagen na elkaar worden één regel; door de strook veeg je van week tot
+  week). De kalender opent op de maand van de examenperiode (januari of juni, `examPeriodMonth`),
+  niet op die van vandaag, met daarin de eerstvolgende dag met een examen. Naar je eigen examens
+  gaat een klein rond potloodknopje naast de pillen, geen rij onder de kalender. "Succes 🍀" in één tik en een rond knopje voor een eigen berichtje staan
   bij elk examen (`BlokExamens.tsx`, `src/exams.ts`). De praesidiumgroep (tachtig mensen) heeft
-  enkel de maand, met per dag hoeveel examens (geel, en donker vanaf vier), en Mijn post of
-  Iedereen in de kop; een tik opent een blad met die dag per post, je eigen post eerst. Bouw daar
+  enkel de maand, met per dag hoeveel examens (geel, en donker vanaf vier), en Iedereen
+  (standaard) of Mijn post in de kop; een tik opent een blad met die dag per post, je eigen post eerst. Bouw daar
   geen lijst, zoekveld of tweede weergave meer bij zonder dat het gevraagd is. Onder de maand in Planning › Blok staan je vakken als tijdlijn
   (`CourseTimeline` in `BlokView.tsx`): de dag groot links, een lijn in de kleur van het vak. Home toont onder Voor jou enkel vandaag en morgen (`ExamsCard`, hoogstens drie
   groepsgenoten) en wie jou succes wenste. Blokken toont je volgende examen onder de tegels en

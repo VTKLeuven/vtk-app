@@ -1,6 +1,6 @@
 import { Check, ChevronLeft, ChevronRight, MessageCircle, PencilLine, Plus } from 'lucide-react-native';
-import { type ReactNode, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, Alert, Pressable, ScrollView, type ScrollViewInstance, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import type { AppStudyExam, AppStudyGroup, AppStudyGroupExams, AppStudyMemberState } from '../../api/contract';
 import { STUDY_EXAM_MESSAGE_MAX } from '../../api/contract';
@@ -35,11 +35,13 @@ import { InfoButton } from './InfoButton';
  * onoverzichtelijk: zeven weken lege vakjes, afgekapte namen, twee rijen keuzes):
  *
  * - een gewone groep: Maand (1), de maand zoals de agenda van je gsm, met per examen een
- *   bolletje in de kleur van wie en de gekozen dag eronder; of Week (11), een weekstrook met
- *   de hele week eronder als agenda. De keuze blijft op het toestel.
+ *   bolletje in de kleur van wie en de gekozen dag eronder; of Week (11), een weekstrook om
+ *   door te vegen met de hele week eronder als agenda. De keuze blijft op het toestel.
  * - de praesidiumgroep (tachtig mensen): enkel de maand (13), met per dag hoeveel examens.
- *   Een tik opent een blad met die dag per post, je eigen post eerst. Mijn post of Iedereen
- *   kies je in de kop.
+ *   Een tik opent een blad met die dag per post, je eigen post eerst. Iedereen (standaard)
+ *   of Mijn post kies je in de kop.
+ *
+ * De kalender opent op de maand van de examenperiode, niet op die van vandaag.
  *
  * Het klavertje is de enige emoji in de app, op uitdrukkelijke vraag (regel 6 in AGENTS.md).
  */
@@ -61,7 +63,7 @@ export function GroupExams({ group }: { group: AppStudyGroup }) {
   const [month, setMonth] = useState<string | null>(null);
   const [sheetDay, setSheetDay] = useState<string | null>(null);
   const [wished, setWished] = useState<Set<string>>(new Set());
-  const [scope, setScope] = useState<Scope>('post');
+  const [scope, setScope] = useState<Scope>('all');
   const [view, setViewState] = useState<ExamView>(() => (getPref(VIEW_PREF) === 'week' ? 'week' : 'maand'));
   const setView = (next: ExamView) => {
     setViewState(next);
@@ -92,8 +94,8 @@ export function GroupExams({ group }: { group: AppStudyGroup }) {
     <ViewToggle
       value={scope}
       options={[
-        { value: 'post', label: t('Mijn post', 'My post') },
         { value: 'all', label: t(`Iedereen (${group.members.length})`, `Everyone (${group.members.length})`) },
+        { value: 'post', label: t('Mijn post', 'My post') },
       ]}
       onChange={setScope}
     />
@@ -116,7 +118,19 @@ export function GroupExams({ group }: { group: AppStudyGroup }) {
       )}
     />
   );
-  const heading = <SectionHeading right={<View style={styles.headRight}>{toggle}{info}</View>}>{t('Examens', 'Exams')}</SectionHeading>;
+  // Naar je eigen examens: een klein rond knopje naast de pillen, niet als rij onder de kalender.
+  const own = (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={t('Je eigen examens', 'Your own exams')}
+      hitSlop={6}
+      onPress={openPlanning}
+      style={({ pressed }) => [styles.ownButton, pressed && styles.pressed]}
+    >
+      <PencilLine color={COLORS.strong} size={15} />
+    </Pressable>
+  );
+  const heading = <SectionHeading right={<View style={styles.headRight}>{toggle}{own}{info}</View>}>{t('Examens', 'Exams')}</SectionHeading>;
 
   if (!data) {
     return (
@@ -137,23 +151,20 @@ export function GroupExams({ group }: { group: AppStudyGroup }) {
   const markWished = (id: string) => setWished((previous) => new Set(previous).add(id));
   const withWish = (exam: AppStudyExam): AppStudyExam => (wished.has(exam.id) ? { ...exam, wished: true } : exam);
   const byDay = groupByDay(exams);
-  // Zonder keuze: de eerstvolgende dag met een examen, anders vandaag.
-  const upcoming = exams.find((exam) => exam.date >= today)?.date ?? today;
+  // Zonder keuze: de maand van de examenperiode, en daarin de eerstvolgende dag met een examen.
+  const startMonth = examPeriodMonth(exams, today);
+  const upcoming =
+    exams.find((exam) => exam.date >= today && monthOf(exam.date) === startMonth)?.date ??
+    exams.find((exam) => exam.date >= today)?.date ??
+    today;
   const day = selected ?? upcoming;
   const firstDay = exams.length > 0 && exams[0].date < today ? exams[0].date : today;
   const lastDay = exams.length > 0 && exams[exams.length - 1].date > today ? exams[exams.length - 1].date : today;
-  const shownMonth = month ?? monthOf(praesidium ? upcoming : day);
+  const shownMonth = month ?? (selected ? monthOf(selected) : startMonth);
   const pick = (date: string) => {
     setSelected(date);
     setMonth(monthOf(date));
   };
-
-  const own = (
-    <Pressable accessibilityRole="button" onPress={openPlanning} style={({ pressed }) => [styles.ownRow, pressed && styles.pressed]}>
-      <Text style={styles.ownText}>{t('Je eigen examens', 'Your own exams')}</Text>
-      <ChevronRight color={COLORS.muted} size={18} />
-    </Pressable>
-  );
 
   return (
     <>
@@ -189,10 +200,6 @@ export function GroupExams({ group }: { group: AppStudyGroup }) {
             onMonth={setMonth}
             onSelect={setSheetDay}
           />
-          <View style={styles.card}>
-            <Text style={styles.hint}>{t('Tik een dag om te zien wie er examen heeft, per post.', 'Tap a day to see who has an exam, by post.')}</Text>
-            {own}
-          </View>
           {sheetDay ? (
             <DaySheet
               exams={(byDay.get(sheetDay) ?? []).map(withWish)}
@@ -218,7 +225,6 @@ export function GroupExams({ group }: { group: AppStudyGroup }) {
           withWish={withWish}
           onSelect={setSelected}
           onWished={markWished}
-          footer={own}
         />
       ) : (
         <>
@@ -239,12 +245,9 @@ export function GroupExams({ group }: { group: AppStudyGroup }) {
             exams={(byDay.get(day) ?? []).map(withWish)}
             day={day}
             today={today}
-            next={exams.find((exam) => exam.date > day)?.date ?? null}
             memberOf={memberOf}
             colorOf={colorOf}
-            onSelect={pick}
             onWished={markWished}
-            footer={own}
           />
         </>
       )}
@@ -303,6 +306,30 @@ function groupByDay(exams: AppStudyExam[]): Map<string, AppStudyExam[]> {
 /** "2027-01-01" voor elke dag in januari 2027. */
 function monthOf(date: string): string {
   return `${date.slice(0, 7)}-01`;
+}
+
+/**
+ * De maand die de kalender eerst toont: die van de examenperiode (januari van oktober tot
+ * januari, juni van maart tot juni), en niet de maand van vandaag, waar meestal maar een
+ * enkel examen in valt. Heeft niemand dan examen, of is het een andere tijd van het jaar,
+ * dan de drukste maand vanaf vandaag.
+ */
+function examPeriodMonth(exams: AppStudyExam[], today: string): string {
+  const [year, number] = today.split('-').map(Number);
+  const period = number >= 10 ? `${year + 1}-01-01` : number === 1 ? `${year}-01-01` : number >= 3 && number <= 6 ? `${year}-06-01` : null;
+  const ahead = exams.filter((exam) => exam.date >= today);
+  if (period && ahead.some((exam) => monthOf(exam.date) === period)) return period;
+  const counts = new Map<string, number>();
+  for (const exam of ahead) counts.set(monthOf(exam.date), (counts.get(monthOf(exam.date)) ?? 0) + 1);
+  let best = monthOf(today);
+  let most = 0;
+  for (const [key, count] of counts) {
+    if (count > most || (count === most && key < best)) {
+      best = key;
+      most = count;
+    }
+  }
+  return best;
 }
 
 function addMonths(month: string, count: number): string {
@@ -472,22 +499,16 @@ function DayCard({
   exams,
   day,
   today,
-  next,
   memberOf,
   colorOf,
-  onSelect,
   onWished,
-  footer,
 }: {
   exams: AppStudyExam[];
   day: string;
   today: string;
-  next: string | null;
   memberOf: Map<string, AppStudyMemberState>;
   colorOf: Map<string, string>;
-  onSelect: (day: string) => void;
   onWished: (id: string) => void;
-  footer: ReactNode;
 }) {
   return (
     <View style={styles.card}>
@@ -501,13 +522,6 @@ function DayCard({
       {exams.map((exam) => (
         <EventRow key={exam.id} exam={exam} member={memberOf.get(exam.userId)} color={colorOf.get(exam.userId)} today={today} boxed onWished={onWished} />
       ))}
-      {next ? (
-        <Pressable accessibilityRole="button" hitSlop={6} onPress={() => onSelect(next)} style={styles.nextLink}>
-          <Text style={styles.link}>{t(`Volgende: ${examDayLabel(next, today).toLowerCase()}`, `Next: ${examDayLabel(next, today).toLowerCase()}`)}</Text>
-          <ChevronRight color={COLORS.strong} size={16} />
-        </Pressable>
-      ) : null}
-      {footer}
     </View>
   );
 }
@@ -568,7 +582,6 @@ function WeekAgenda({
   withWish,
   onSelect,
   onWished,
-  footer,
 }: {
   first: string;
   last: string;
@@ -580,12 +593,25 @@ function WeekAgenda({
   withWish: (exam: AppStudyExam) => AppStudyExam;
   onSelect: (day: string) => void;
   onWished: (id: string) => void;
-  footer: ReactNode;
 }) {
-  const [monday, setMonday] = useState(() => mondayOf(selected));
-  const week = Array.from({ length: 7 }, (_, index) => addDays(monday, index));
-  const canPrev = monday > mondayOf(first);
-  const canNext = monday < mondayOf(last);
+  // Elke week van het eerste tot het laatste examen is een pagina in de strook: je veegt
+  // erdoor, en de agenda eronder volgt de week die in beeld staat.
+  const mondays = useMemo(() => {
+    const list: string[] = [];
+    for (let start = mondayOf(first); start <= mondayOf(last); start = addDays(start, 7)) list.push(start);
+    return list;
+  }, [first, last]);
+  const [index, setIndex] = useState(() => Math.max(0, mondays.indexOf(mondayOf(selected))));
+  const [width, setWidth] = useState(0);
+  const scroller = useRef<ScrollViewInstance>(null);
+  const monday = mondays[Math.min(index, mondays.length - 1)];
+  const week = Array.from({ length: 7 }, (_, day) => addDays(monday, day));
+  const canPrev = index > 0;
+  const canNext = index < mondays.length - 1;
+  const go = (next: number) => {
+    setIndex(next);
+    scroller.current?.scrollTo({ x: next * width, animated: true });
+  };
 
   // De dagen van de week, met lege dagen na elkaar samen.
   const parts: { from: string; to: string; list: AppStudyExam[] }[] = [];
@@ -606,7 +632,7 @@ function WeekAgenda({
             accessibilityLabel={t('Vorige week', 'Previous week')}
             disabled={!canPrev}
             hitSlop={6}
-            onPress={() => setMonday(addDays(monday, -7))}
+            onPress={() => go(index - 1)}
             style={[styles.arrow, !canPrev && styles.disabled]}
           >
             <ChevronLeft color={COLORS.strong} size={18} />
@@ -616,38 +642,58 @@ function WeekAgenda({
             accessibilityLabel={t('Volgende week', 'Next week')}
             disabled={!canNext}
             hitSlop={6}
-            onPress={() => setMonday(addDays(monday, 7))}
+            onPress={() => go(index + 1)}
             style={[styles.arrow, !canNext && styles.disabled]}
           >
             <ChevronRight color={COLORS.strong} size={18} />
           </Pressable>
         </View>
-        <View style={styles.weekRow}>
-          {week.map((date) => {
-            const list = byDay.get(date) ?? [];
-            const isSelected = date === selected;
-            return (
-              <Pressable
-                key={date}
-                accessibilityRole="button"
-                accessibilityLabel={`${examDayLabel(date, today)}, ${dayList(list, memberOf)}`}
-                accessibilityState={{ selected: isSelected }}
-                onPress={() => onSelect(date)}
-                style={styles.stripDay}
-              >
-                <Text style={styles.weekday}>{weekdayShort(date).toUpperCase()}</Text>
-                <View style={[styles.dayCircle, date === today && styles.dayCircleToday, isSelected && styles.dayCircleSelected]}>
-                  <Text style={[styles.dayText, styles.dayTextBold, isSelected && styles.dayTextSelected]}>{dayNumber(date)}</Text>
-                </View>
-                <View style={styles.dots}>
-                  {list.slice(0, 3).map((exam) => (
-                    <View key={exam.id} style={[styles.dot, { backgroundColor: colorOf.get(exam.userId) ?? COLORS.muted }]} />
-                  ))}
-                </View>
-              </Pressable>
-            );
-          })}
-        </View>
+        <ScrollView
+          ref={scroller}
+          horizontal
+          pagingEnabled
+          showsHorizontalScrollIndicator={false}
+          onLayout={(event) => {
+            const next = event.nativeEvent.layout.width;
+            if (next === width) return;
+            setWidth(next);
+            requestAnimationFrame(() => scroller.current?.scrollTo({ x: index * next, animated: false }));
+          }}
+          onMomentumScrollEnd={(event) => {
+            if (width > 0) setIndex(Math.round(event.nativeEvent.contentOffset.x / width));
+          }}
+        >
+          {width > 0
+            ? mondays.map((start) => (
+              <View key={start} style={[styles.weekRow, { width }]}>
+                {Array.from({ length: 7 }, (_, day) => addDays(start, day)).map((date) => {
+                  const list = byDay.get(date) ?? [];
+                  const isSelected = date === selected;
+                  return (
+                    <Pressable
+                      key={date}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${examDayLabel(date, today)}, ${dayList(list, memberOf)}`}
+                      accessibilityState={{ selected: isSelected }}
+                      onPress={() => onSelect(date)}
+                      style={styles.stripDay}
+                    >
+                      <Text style={styles.weekday}>{weekdayShort(date).toUpperCase()}</Text>
+                      <View style={[styles.dayCircle, date === today && styles.dayCircleToday, isSelected && styles.dayCircleSelected]}>
+                        <Text style={[styles.dayText, styles.dayTextBold, isSelected && styles.dayTextSelected]}>{dayNumber(date)}</Text>
+                      </View>
+                      <View style={styles.dots}>
+                        {list.slice(0, 3).map((exam) => (
+                          <View key={exam.id} style={[styles.dot, { backgroundColor: colorOf.get(exam.userId) ?? COLORS.muted }]} />
+                        ))}
+                      </View>
+                    </Pressable>
+                  );
+                })}
+              </View>
+              ))
+            : null}
+        </ScrollView>
       </View>
       <View style={styles.agenda}>
         {parts.map((part) =>
@@ -677,7 +723,6 @@ function WeekAgenda({
             </View>
           ),
         )}
-        {footer}
       </View>
     </View>
   );
@@ -982,8 +1027,6 @@ const styles = StyleSheet.create({
   legendText: { ...TYPE.small, color: COLORS.body },
 
   listHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.sm },
-  link: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.strong },
-  nextLink: { flexDirection: 'row', alignItems: 'center', gap: 2, alignSelf: 'flex-start', paddingVertical: 4 },
   event: { flexDirection: 'row', alignItems: 'stretch', gap: SPACING.sm },
   eventTime: { width: 40, textAlign: 'right', paddingTop: 10, fontFamily: FONTS.semibold, fontSize: 13, color: COLORS.body },
   eventLine: { width: 4, borderRadius: 2, marginVertical: 6 },
@@ -1015,16 +1058,15 @@ const styles = StyleSheet.create({
   avatarGap: { width: 36, height: 36 },
   ok: { fontFamily: FONTS.semibold, fontSize: 13, color: COLORS.okInk },
   wished: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  ownRow: {
-    flexDirection: 'row',
+  ownButton: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: COLORS.surface,
     alignItems: 'center',
-    justifyContent: 'space-between',
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: COLORS.line,
-    paddingTop: SPACING.md,
-    marginTop: SPACING.xs,
+    justifyContent: 'center',
+    marginLeft: 4,
   },
-  ownText: { fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.ink },
 
   wishButtons: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   wishButtonsWide: { alignSelf: 'stretch', gap: SPACING.sm },
