@@ -70,6 +70,8 @@ import type {
   AppStudyCityPeriod,
   AppStudyCollection,
   AppStudyGroupBoard,
+  AppStudyGroupCity,
+  AppStudyGroupCityPeriod,
   AppStudyMemberStats,
   AppStudySittingChange,
   AppStudyRuinCleared,
@@ -577,6 +579,11 @@ export function fetchStudyStats(period: AppStudyCityPeriod, back: number): Promi
 /** De ranglijst van een groep over een dag, week of maand; `back` 1 is de vorige. */
 export function fetchStudyGroupBoard(groupId: string, period: AppStudyGroupBoard['period'], back: number): Promise<AppStudyGroupBoard> {
   return apiFetch(appApi(`/studeren/groepen/${encodeURIComponent(groupId)}/stand?periode=${period}&terug=${back}`));
+}
+
+/** Wat de groep bouwde in een dag, week, maand of de lopende periode; `back` 1 is de vorige. */
+export function fetchStudyGroupCity(groupId: string, period: AppStudyGroupCityPeriod, back: number): Promise<AppStudyGroupCity> {
+  return apiFetch(appApi(`/studeren/groepen/${encodeURIComponent(groupId)}/eiland?periode=${period}&terug=${back}`));
 }
 
 /** De cijfers van een groepsgenoot, zoals in YeolPumTa. */

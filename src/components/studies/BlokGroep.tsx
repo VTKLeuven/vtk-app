@@ -248,7 +248,7 @@ type Row = {
   member?: AppStudyMemberState;
 };
 type RankedRow = Row & { place: number };
-type Scope = 'dag' | 'week' | 'maand' | 'period';
+export type Scope = 'dag' | 'week' | 'maand' | 'period';
 
 const EMPTY_POSTS: NonNullable<AppStudyGroup['posts']> = [];
 const EMPTY_NUMBER_MAP = new Map<string, number>();
@@ -281,6 +281,7 @@ export const GroupBoard = memo(function GroupBoard({
   period,
   onRemove,
   onOpen,
+  onPeriod,
 }: {
   group: AppStudyGroup;
   period: AppStudyPeriod | null;
@@ -288,6 +289,8 @@ export const GroupBoard = memo(function GroupBoard({
   onRemove?: (member: AppStudyMemberState) => void;
   /** Een tik op een naam: de cijfers van die persoon. */
   onOpen?: (member: AppStudyMemberState) => void;
+  /** Welke periode er open staat, zodat het eiland van de groep ze volgt. */
+  onPeriod?: (scope: Scope, back: number) => void;
 }) {
   // Zoals in YeolPumTa opent de ranglijst op vandaag (december 2026).
   const [scope, setScope] = useState<Scope>('dag');
@@ -304,6 +307,9 @@ export const GroupBoard = memo(function GroupBoard({
     nudgesPressRef.current(member);
   }, []);
   const older = useOlderMap(scope);
+  useEffect(() => {
+    onPeriod?.(scope, scope === 'period' ? 0 : back);
+  }, [scope, back, onPeriod]);
   const others = useMemo(() => group.members.some((member) => !member.isYou && !member.paused), [group.members]);
   const big = group.memberCount > 8;
   const periodName = period?.kind === 'blok' ? t('Blok', 'Exams') : t('Semester', 'Semester');

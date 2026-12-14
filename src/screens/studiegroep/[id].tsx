@@ -5,9 +5,16 @@ import { ChevronRight, Coffee, Maximize2, MessageCircle, Settings2, X } from 'lu
 import { memo, startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, AppState, Pressable, RefreshControl, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
-import type { AppStudyFestivity, AppStudyGroup, AppStudyMemberState, AppStudyOverview } from '../../api/contract';
-import { fetchStudyOverview, leaveStudyGroup, rejoinPraesidiumGroup } from '../../api/endpoints';
-import { messageFor, useResource } from '../../api/useResource';
+import type {
+  AppStudyFestivity,
+  AppStudyGroup,
+  AppStudyGroupBuild,
+  AppStudyGroupCity,
+  AppStudyMemberState,
+  AppStudyOverview,
+} from '../../api/contract';
+import { fetchStudyGroupCity, fetchStudyOverview, leaveStudyGroup, rejoinPraesidiumGroup } from '../../api/endpoints';
+import { messageFor, useKeptData, useResource } from '../../api/useResource';
 import { isNight } from '../../blokken/daylight';
 import { isChristmas, themeToday } from '../../blokken/kerst';
 import type { Plot } from '../../blokken/layout';
@@ -21,8 +28,9 @@ import { BreakCard } from '../../components/studies/BlokPauze';
 import { BirdsCard, birdsOf } from '../../components/studies/BlokVogels';
 import { EilandViewer } from '../../components/studies/EilandViewer';
 import { MemberAvatar } from '../../components/studies/blokArt';
-import { buildingName } from '../../blokken/buildings';
-import { GroupBoard, GroupSheet, rememberGroup, shareGroupCode } from '../../components/studies/BlokGroep';
+import { buildingName, minutesOf } from '../../blokken/buildings';
+import { GroupBoard, GroupSheet, rememberGroup, shareGroupCode, type Scope } from '../../components/studies/BlokGroep';
+import { rangeText } from '../../components/studies/BlokPeriode';
 import { lockRequired } from '../../components/studies/BlokSlot';
 import { Card, CardList, ErrorState, Loading, SectionHeading, StaleNotice } from '../../components/ui';
 import { formatSpan } from '../../format';
@@ -35,10 +43,8 @@ import { groupErrorText } from './nieuw';
 
 /** Hoe vaak de lijst ververst terwijl ze openstaat. */
 const REFRESH_MS = 45_000;
-/** Zoveel percelen passen nog leesbaar op een telefoon; wie bezig is, staat vooraan in de lijst. */
-const MAX_PLOTS = 24;
 
-const EMPTY_MEMBERS: AppStudyMemberState[] = [];
+const EMPTY_PLOTS: Plot[] = [];
 const EMPTY_FIGURES: IslandFigure[] = [];
 
 const MemoBreakCard = memo(BreakCard);
@@ -47,7 +53,7 @@ const MemoBirdsCard = memo(BirdsCard);
 /**
  * Je blokgroep (december 2026; tot dan stond dit onder de teller op Blokken). Bovenaan
  * staat wat de mockup toont: wie er zit, wat jullie samen deden en de ranglijst, met
- * naast elke naam porren. Daaronder het eiland van nu, en de code en het doel. Elke
+ * naast elke naam porren. Daaronder het eiland van de groep, en de code en het doel. Elke
  * ingang staat er één keer: een andere groep kies je met de titel, de leden staan in de
  * ranglijst, en de rest van de instellingen zit achter de ronde knop.
  */
@@ -60,6 +66,12 @@ export default function StudiegroepScreen() {
   const [sheet, setSheet] = useState<'groups' | 'nudge' | null>(null);
   const [zoomed, setZoomed] = useState(false);
   const [picked, setPicked] = useState<string | null>(null);
+  // Het eiland volgt de dag, week, maand of blok die in de ranglijst open staat (december 2026).
+  const [view, setView] = useState<{ scope: Scope; back: number }>({ scope: 'dag', back: 0 });
+  const onPeriod = useCallback((scope: Scope, back: number) => {
+    setView((prev) => (prev.scope === scope && prev.back === back ? prev : { scope, back }));
+    setPicked(null);
+  }, []);
 
   const resource = useResource('studeren', () => fetchStudyOverview(), 'detail');
   const { reload, refresh } = resource;
@@ -90,26 +102,65 @@ export default function StudiegroepScreen() {
     }
   }, [group, overview, id, router]);
 
+  // Wat de groep in die periode bouwde: wat af is, de ruïnes, en de werven van nu.
+  const cityResource = useResource(
+    'studiegroep-eiland',
+    () => fetchStudyGroupCity(id, view.scope === 'period' ? 'periode' : view.scope, view.back),
+    `${id}:${view.scope}:${view.back}`,
+    Boolean(group),
+  );
+  const { reload: reloadCity } = cityResource;
+  // Het vorige eiland blijft staan tot het volgende er is, zodat het niet leeg flitst.
+  const kept = useKeptData(cityResource.data, id);
+  // Een server zonder deze route (van voor 14 december 2026): dan de werven van nu, zoals vroeger.
+  const fallback = useMemo(
+    () => (cityResource.error && !kept.data && group && view.back === 0 ? liveCity(group) : null),
+    [cityResource.error, kept.data, group, view.back],
+  );
+  const city = kept.data ?? fallback;
+  const cityStale = kept.stale;
+  // De lopende periode ververst mee met het overzicht: een werf groeit, of raakt af.
+  const overviewAt = overview?.now;
+  const lastOverviewAt = useRef(overviewAt);
+  useEffect(() => {
+    if (lastOverviewAt.current === overviewAt) return;
+    lastOverviewAt.current = overviewAt;
+    if (view.back === 0) void reloadCity();
+  }, [overviewAt, view.back, reloadCity]);
+
   const night = isNight();
   const theme = themeToday(overview?.theme);
-  const builders = useMemo(
-    () => (group ? group.members.filter((member) => member.building).slice(0, MAX_PLOTS) : EMPTY_MEMBERS),
-    [group],
-  );
-  const islandPlots = useMemo<Plot[]>(
-    () => builders.map((member) => ({ key: member.userId, building: member.building!, progress: 0.6 })),
-    [builders],
-  );
+  const islandPlots = useMemo<Plot[]>(() => (city ? city.builds.map(groupPlot) : EMPTY_PLOTS), [city]);
   const islandLook = useMemo<Look>(() => ({ theme, night }), [theme, night]);
-  const figures = useMemo<IslandFigure[]>(() => (group ? islandBirds(group) : EMPTY_FIGURES), [group]);
-  const islandSize = group ? Math.min(group.memberCount, 6) : 0;
-  const islandLabel = group
-    ? t(`${group.liveCount} van de ${group.memberCount} leden bouwen nu`, `${group.liveCount} of ${group.memberCount} members are building now`)
-    : '';
-  const pickedMember = useMemo(
-    () => (picked ? (builders.find((member) => member.userId === picked) ?? null) : null),
-    [picked, builders],
+  const now = view.back === 0;
+  const figures = useMemo<IslandFigure[]>(
+    () => (group && city && now ? islandBirds(group, city.builds) : EMPTY_FIGURES),
+    [group, city, now],
   );
+  const islandSize = view.scope === 'dag' ? 4 : 6;
+  const islandLine = useMemo(() => {
+    const span =
+      view.scope === 'period'
+        ? overview?.period?.kind === 'blok'
+          ? t('Deze blok', 'These exams')
+          : t('Dit semester', 'This semester')
+        : view.back === 0
+          ? { dag: t('Vandaag', 'Today'), week: t('Deze week', 'This week'), maand: t('Deze maand', 'This month') }[view.scope]
+          : city
+            ? rangeText({ period: view.scope, from: city.from, to: city.to })
+            : '...';
+    return `${span}: ${cityLine(city?.builds ?? [], city?.total ?? 0)}`;
+  }, [view, overview?.period?.kind, city]);
+  const islandLabel = group ? t(`Het eiland van ${group.name}. ${islandLine}`, `The island of ${group.name}. ${islandLine}`) : '';
+  const pickedBuild = useMemo(
+    () => (picked && city ? (city.builds.find((build) => build.id === picked) ?? null) : null),
+    [picked, city],
+  );
+  const pickedMember = useMemo(
+    () => (pickedBuild && group ? (group.members.find((member) => member.userId === pickedBuild.userId) ?? null) : null),
+    [pickedBuild, group],
+  );
+  const islandFestivity = now ? festivity : null;
   const needsFigure = useMemo(
     () => Boolean(group?.members.some((member) => member.isYou && !member.look)),
     [group],
@@ -192,13 +243,13 @@ export default function StudiegroepScreen() {
         size={islandSize}
         width={islandWidth}
         alive
-        festivity={festivity}
+        festivity={islandFestivity}
         figures={figures}
         onPlot={setPicked}
         label={islandLabel}
       />
     ),
-    [islandPlots, islandLook, islandSize, festivity, figures, islandLabel],
+    [islandPlots, islandLook, islandSize, islandFestivity, figures, islandLabel],
   );
 
   if (!group || !overview) {
@@ -222,7 +273,7 @@ export default function StudiegroepScreen() {
       <StudiegroepBody
         group={group}
         overview={overview}
-        festivity={festivity}
+        festivity={islandFestivity}
         width={width}
         night={night}
         refreshing={resource.refreshing}
@@ -232,7 +283,10 @@ export default function StudiegroepScreen() {
         islandLook={islandLook}
         islandSize={islandSize}
         islandLabel={islandLabel}
+        islandLine={islandLine}
+        islandStale={cityStale}
         figures={figures}
+        onPeriod={onPeriod}
         onRefresh={onRefresh}
         onReload={onReload}
         onBreakChanged={onBreakChanged}
@@ -264,7 +318,7 @@ export default function StudiegroepScreen() {
           night={night}
           island={renderFullscreenIsland}
           footer={
-            pickedMember?.building ? (
+            pickedBuild && pickedMember ? (
               <Card style={styles.plotCard}>
                 <MemberAvatar member={pickedMember} size={44} ring={false} />
                 <Pressable
@@ -280,7 +334,7 @@ export default function StudiegroepScreen() {
                   <Text style={styles.rowTitle} numberOfLines={1}>
                     {pickedMember.isYou ? t('Jij', 'You') : pickedMember.name}
                   </Text>
-                  <Text style={styles.hint}>{buildingName(pickedMember.building)}</Text>
+                  <Text style={styles.hint}>{`${buildingName(pickedBuild.building)}, ${buildState(pickedBuild)}`}</Text>
                 </Pressable>
                 <Pressable accessibilityRole="button" accessibilityLabel={t('Sluiten', 'Close')} onPress={() => setPicked(null)} hitSlop={10}>
                   <X color={COLORS.muted} size={20} />
@@ -308,7 +362,10 @@ type StudiegroepBodyProps = {
   islandLook: Look;
   islandSize: number;
   islandLabel: string;
+  islandLine: string;
+  islandStale: boolean;
   figures: IslandFigure[];
+  onPeriod: (scope: Scope, back: number) => void;
   onRefresh: () => void;
   onReload: () => Promise<void>;
   onBreakChanged: () => void;
@@ -337,7 +394,10 @@ const StudiegroepBody = memo(function StudiegroepBody({
   islandLook,
   islandSize,
   islandLabel,
+  islandLine,
+  islandStale,
   figures,
+  onPeriod,
   onRefresh,
   onReload,
   onBreakChanged,
@@ -387,6 +447,7 @@ const StudiegroepBody = memo(function StudiegroepBody({
         period={overview.period ?? null}
         onRemove={onRemoveMember}
         onOpen={onOpenMember}
+        onPeriod={onPeriod}
       />
       {lockRequired(overview) ? (
         <Text style={styles.hint}>
@@ -416,13 +477,18 @@ const StudiegroepBody = memo(function StudiegroepBody({
         </View>
       ) : null}
 
-      <SectionHeading>{t('Wat jullie nu bouwen', 'What you are building now')}</SectionHeading>
+      <SectionHeading>{t('Wat jullie bouwden', 'What you built')}</SectionHeading>
       {/* Een tik opent het eiland over het hele scherm, om in te zoomen en rond te kijken, zoals op Mijn Leuven. */}
       <Pressable
         accessibilityRole="button"
         accessibilityHint={t('Opent het eiland over het hele scherm', 'Opens the island full screen')}
         onPress={onZoom}
-        style={[styles.island, night && styles.islandNight, !night && !IS_DARK && isChristmas() && styles.islandChristmas]}
+        style={[
+          styles.island,
+          night && styles.islandNight,
+          !night && !IS_DARK && isChristmas() && styles.islandChristmas,
+          islandStale && styles.dim,
+        ]}
       >
         <Island
           plots={islandPlots}
@@ -438,6 +504,7 @@ const StudiegroepBody = memo(function StudiegroepBody({
           <Maximize2 color={COLORS.strong} size={16} />
         </View>
       </Pressable>
+      <Text style={styles.hint}>{islandLine}</Text>
 
       <SectionHeading>{t('Groepsfoto', 'Group photo')}</SectionHeading>
       <GroupPhotoCard
@@ -465,12 +532,56 @@ const StudiegroepBody = memo(function StudiegroepBody({
   );
 });
 
-/** De vogels op het dak van wie ze draagt, als die nu bouwt; wie er meer heeft, krijgt ze naast elkaar. */
-function islandBirds(group: AppStudyGroup): IslandFigure[] {
-  // Wie de haan en de specht is, draagt ze allebei, naast elkaar op zijn dak.
-  return group.members.flatMap((member) =>
-    birdsOf(group, member.userId).map((bird, slot) => ({ key: `${bird}-${member.userId}`, plot: member.userId, figure: bird, spot: 'roof' as const, slot })),
+/** Enkel wie nu bouwt, als werf halfweg: wat het eiland toonde voor de server de periode kende. */
+function liveCity(group: AppStudyGroup): AppStudyGroupCity {
+  const builds = group.members.flatMap((member) =>
+    member.building
+      ? [{ id: `nu-${member.userId}`, userId: member.userId, building: member.building, seconds: minutesOf(member.building) * 36, completed: false, live: true }]
+      : [],
   );
+  return { period: 'dag', back: 0, from: '', to: '', hasOlder: false, total: builds.length, builds };
+}
+
+/** Een gebouw van de groep op zijn perceel: af, een werf van nu, of een ruïne. */
+function groupPlot(build: AppStudyGroupBuild): Plot {
+  if (build.completed) return { key: build.id, building: build.building, progress: 1 };
+  const progress = Math.min(0.99, build.seconds / (minutesOf(build.building) * 60));
+  return { key: build.id, building: build.building, progress, ruin: !build.live };
+}
+
+function buildState(build: AppStudyGroupBuild): string {
+  if (build.completed) return t('af', 'finished');
+  return build.live ? t('in aanbouw', 'under construction') : t('ingestort', 'collapsed');
+}
+
+/** "5 gebouwen, 2 in aanbouw": wat er op het eiland staat. */
+function cityLine(builds: AppStudyGroupBuild[], total: number): string {
+  if (total === 0) return t('nog niets gebouwd', 'nothing built yet');
+  const live = builds.filter((build) => build.live).length;
+  const done = total - live;
+  const parts = [
+    ...(done > 0 ? [done === 1 ? t('1 gebouw', '1 building') : t(`${done} gebouwen`, `${done} buildings`)] : []),
+    ...(live > 0 ? [t(`${live} in aanbouw`, `${live} under construction`)] : []),
+  ];
+  const line = parts.join(', ');
+  return total > builds.length
+    ? t(`${line}, de nieuwste ${builds.length} staan erop`, `${line}, the newest ${builds.length} are shown`)
+    : line;
+}
+
+/**
+ * De vogels op het dak van wie ze draagt, op zijn nieuwste gebouw van de periode; wie er meer
+ * heeft, krijgt ze naast elkaar.
+ */
+function islandBirds(group: AppStudyGroup, builds: AppStudyGroupBuild[]): IslandFigure[] {
+  // Oudste eerst, dus het laatste per lid is het nieuwste.
+  const newest = new Map(builds.map((build) => [build.userId, build.id]));
+  return group.members.flatMap((member) => {
+    const plot = newest.get(member.userId);
+    if (!plot) return [];
+    // Wie de haan en de specht is, draagt ze allebei, naast elkaar op zijn dak.
+    return birdsOf(group, member.userId).map((bird, slot) => ({ key: `${bird}-${member.userId}`, plot, figure: bird, spot: 'roof' as const, slot }));
+  });
 }
 
 /** Iemand uit de groep halen: lang drukken op een naam in de ranglijst, enkel voor wie de groep maakte. */
@@ -546,6 +657,7 @@ const styles = StyleSheet.create({
   buttons: { flexDirection: 'row', gap: SPACING.sm },
   pressed: { opacity: 0.6 },
   hint: { ...TYPE.small, color: COLORS.muted, marginTop: SPACING.xs },
+  dim: { opacity: 0.55 },
   island: { alignItems: 'center', padding: SPACING.lg, borderRadius: 26, backgroundColor: COLORS.paper2 },
   islandNight: { backgroundColor: COLORS.band },
   zoomBadge: {

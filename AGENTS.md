@@ -732,6 +732,12 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
   krijgt: de app stuurt `locale` mee bij `/push/register`. Wie meer dan een vogel heeft, draagt ze
   naast elkaar op hetzelfde dak, en op Mijn Leuven elk op een eigen dak. Het eiland van
   de groep en dat op bezoek openen met een tik over het hele scherm (`EilandViewer.tsx`).
+  **Het eiland van een groep is wat de groep bouwde** (14 december 2026): het volgt de dag, week,
+  maand of blok die in de ranglijst open staat (`onPeriod` van `GroupBoard`), met elk gebouw dat
+  af raakte, elke ruïne en de werven van wie nu bezig is (`GET /studeren/groepen/:id/eiland`,
+  `studyGroupCity` op de site, hoogstens `STUDY_GROUP_CITY_MAX`). Tot dan stond er enkel wat
+  iemand op dat moment bouwde, en verdween een gebouw zodra het af was; dat begreep niemand.
+  Iedereen kiest zelf wat hij bouwt: er is geen gebouw van de groep.
   **VTK-dagen op het eiland** (december 2026, https://claude.ai/artifact/Pgx5mTKoBWjqrZG66px5ck):
   op de dag van de jobfair, de 24 urenloop of het galabal staat dat evenement in elke stad, op het
   voorste vrije perceel (is er geen, dan wordt de stad een perceel groter), met wie erbij hoort op
