@@ -131,7 +131,7 @@ export function GroupExams({ group }: { group: AppStudyGroup }) {
       <PencilLine color={COLORS.strong} size={15} />
     </Pressable>
   );
-  const heading = <SectionHeading right={<View style={styles.headRight}>{toggle}{own}{info}</View>}>{t('Examens', 'Exams')}</SectionHeading>;
+  const heading = <SectionHeading right={<View style={styles.headRight}>{own}{toggle}{info}</View>}>{t('Examens', 'Exams')}</SectionHeading>;
 
   if (!data) {
     return (
@@ -1065,7 +1065,7 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.surface,
     alignItems: 'center',
     justifyContent: 'center',
-    marginLeft: 4,
+    marginRight: 4,
   },
 
   wishButtons: { flexDirection: 'row', alignItems: 'center', gap: 6 },
