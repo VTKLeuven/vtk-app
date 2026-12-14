@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import * as WebBrowser from 'expo-web-browser';
 import { useMemo } from 'react';
-import { StyleSheet, useWindowDimensions } from 'react-native';
+import { Linking, StyleSheet, useWindowDimensions } from 'react-native';
 import Markdown, { MarkdownIt } from 'react-native-markdown-display';
 
 import { baseUrl } from '../api/client';
@@ -29,15 +29,24 @@ import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../theme/tokens';
  * **Een enkele enter is een regeleinde**, zoals op de site sinds november 2026
  * (`lib/markdownBreaks.ts` daar): wat een redacteur in de editor onder elkaar
  * typte, staat ook hier onder elkaar. Een witregel blijft een nieuwe alinea.
+ *
+ * **Een los adres is een link** (`linkify`, december 2026), zoals op de site: een
+ * evenement met "https://vtk.be/bureau" in de tekst was hier gewone tekst. Een
+ * e-mailadres of telefoonnummer opent de mail- of bel-app, niet de browser.
  */
-/** Eén parser voor heel de app, met `breaks` aan; zie hierboven. */
-const markdownIt = MarkdownIt({ typographer: true, breaks: true });
+/** Eén parser voor heel de app, met `breaks` en `linkify` aan; zie hierboven. */
+const markdownIt = MarkdownIt({ typographer: true, breaks: true, linkify: true });
 
 export function Prose({ children }: { children: string }) {
   const { width } = useWindowDimensions();
 
   const onLinkPress = useMemo(
     () => (url: string) => {
+      // `mailto:` en `tel:` horen bij een andere app; een browser opent ze niet.
+      if (/^(mailto|tel):/i.test(url)) {
+        void Linking.openURL(url).catch(() => undefined);
+        return false;
+      }
       const target = /^https?:\/\//i.test(url) ? url : `${baseUrl()}${url}`;
       void WebBrowser.openBrowserAsync(target);
       // `false` betekent: wij hebben het afgehandeld, open het niet nog eens.
