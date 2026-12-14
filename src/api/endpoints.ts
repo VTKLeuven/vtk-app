@@ -608,6 +608,11 @@ export function chooseStopwatchBuilding(id: string, building: string): Promise<A
   return apiFetch(appApi(`/studeren/sessies/${encodeURIComponent(id)}`), { method: 'PATCH', body: { building } });
 }
 
+/** Na een timer of pomodoro van je overuren een tweede gebouw maken; `null` geeft de tijd terug. */
+export function chooseOvertimeBuilding(id: string, building: string | null): Promise<AppStudySittingChange> {
+  return apiFetch(appApi(`/studeren/sessies/${encodeURIComponent(id)}`), { method: 'PATCH', body: { overtime: building } });
+}
+
 /** Een vorige keer zitten weggooien. */
 export function deleteStudySitting(id: string): Promise<AppStudySittingChange> {
   return apiFetch(appApi(`/studeren/sessies/${encodeURIComponent(id)}`), { method: 'DELETE' });

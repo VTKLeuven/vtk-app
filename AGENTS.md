@@ -377,7 +377,10 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
   sinds december 2026 bovenaan als keuze, en het grote bouwwerk als pil: onder de knop
   zolang je er geen koos, onder de vier tegels zodra je er een bouwt (`LandmarkPill`).
   Dat waren de twee dingen die niemand vond. Na een stopwatch kies je zelf welk gebouw
-  je tijd werd (`BlokKlaar.tsx`, `PATCH /studeren/sessies/:id` met `{ building }`). De
+  je tijd werd (`BlokKlaar.tsx`, `PATCH /studeren/sessies/:id` met `{ building }`). Zat je
+  na een timer of pomodoro langer door, dan maak je daar van je overuren een tweede gebouw
+  (`{ overtime }`, 14 december 2026, `overtimeOfId` op `StudyBuild`): zonder bakstenen, en een
+  keer inkorten of aanpassen zet de tijd terug bij het eerste. De
   rest van de instellingen (slot, lengte van een pomodoro) zit achter de ronde knop,
   vak en taken achter de pil. De ene tegel is je groep
   (`studiegroep/[id]`, met `studiegroep-instellingen/[id]` voor de code en de leden),
