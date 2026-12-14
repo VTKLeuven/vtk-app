@@ -22,10 +22,14 @@ import {
   Users,
   X,
 } from 'lucide-react-native';
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   Linking,
+  type LayoutChangeEvent,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+  type ScrollViewInstance,
   Pressable,
   ScrollView,
   Share,
@@ -67,6 +71,7 @@ export function Sheet({
   // Het blad ligt in een eigen Modal; zonder dit verdween een tekstveld erin
   // (een lessenrooster koppelen, een examen, een eigen item) achter het klavier.
   const keyboard = useKeyboardInset();
+  const [scrollRef, onScrollLayout, onScroll] = useRevealFocused(keyboard);
   return (
     <SlideSheet
       visible={visible}
@@ -81,11 +86,72 @@ export function Sheet({
           <X size={20} color={COLORS.muted} />
         </Pressable>
       </View>
-      <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
+      <ScrollView
+        ref={scrollRef}
+        contentContainerStyle={styles.body}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        onLayout={onScrollLayout}
+        onScroll={onScroll}
+        scrollEventThrottle={32}
+      >
         {children}
       </ScrollView>
     </SlideSheet>
   );
+}
+
+/**
+ * Het tekstveld waarin je typt, in beeld boven het klavier (december 2026).
+ *
+ * Het blad groeit mee met het klavier (`useKeyboardInset`), maar zijn scroll bleef staan
+ * waar ze stond: een veld onderaan, zoals "Wat wil je afwerken?" bij Waaraan werk je, viel
+ * dan net achter het klavier en je zag niet wat je typte. Zodra het klavier er is en de
+ * scroll daardoor korter werd, schuift die tot het veld met wat marge erboven staat.
+ */
+function useRevealFocused(keyboard: number) {
+  const ref = useRef<ScrollViewInstance>(null);
+  const offset = useRef(0);
+  const height = useRef(0);
+
+  const reveal = useCallback(() => {
+    const input = TextInput.State.currentlyFocusedInput();
+    const inner = ref.current?.getInnerViewRef();
+    if (!input || !inner) return;
+    input.measureLayout(
+      inner,
+      (_x, y, _width, inputHeight) => {
+        const margin = SPACING.lg;
+        const bottom = y + inputHeight + margin;
+        if (bottom > offset.current + height.current) {
+          ref.current?.scrollTo({ y: Math.max(0, bottom - height.current), animated: true });
+        } else if (y - margin < offset.current) {
+          ref.current?.scrollTo({ y: Math.max(0, y - margin), animated: true });
+        }
+      },
+      // Het veld ligt niet in dit blad: niets te doen.
+      () => {},
+    );
+  }, []);
+
+  // Na het opkomen van het klavier, als de nieuwe paddingBottom al getekend is.
+  useEffect(() => {
+    if (keyboard <= 0) return;
+    const timer = setTimeout(reveal, 80);
+    return () => clearTimeout(timer);
+  }, [keyboard, reveal]);
+
+  const onLayout = useCallback(
+    (event: LayoutChangeEvent) => {
+      height.current = event.nativeEvent.layout.height;
+      if (keyboard > 0) reveal();
+    },
+    [keyboard, reveal],
+  );
+  const onScroll = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    offset.current = event.nativeEvent.contentOffset.y;
+  }, []);
+  return [ref, onLayout, onScroll] as const;
 }
 
 /** Een regel met een actie: icoon, tekst, en eventueel een korte uitleg eronder. */
