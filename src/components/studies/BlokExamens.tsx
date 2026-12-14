@@ -14,7 +14,6 @@ import {
   firstName,
   personColors,
   shortTime,
-  weeksBetween,
   WISH_SUGGESTIONS,
   wishProblem,
 } from '../../exams';
@@ -25,6 +24,7 @@ import { addDays, dayNumber, daysBetween, mondayOf, monthSpan, shortDay, weekday
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../../theme/tokens';
 import { CARD_SHADOW } from '../HomeSection';
 import { MarqueeText } from '../MarqueeText';
+import { MonthGrid, SplitExamBar } from '../planning/MonthGrid';
 import { Sheet } from '../planning/PlanningSheets';
 import { Button, SectionHeading } from '../ui';
 import { MemberAvatar } from './blokArt';
@@ -385,113 +385,50 @@ function MonthCalendar({
   onSelect: (day: string) => void;
 }) {
   const end = addDays(addMonths(month, 1), -1);
-  const weeks = weeksBetween(month, end, mondayOf);
-  const canPrev = month > monthOf(first);
-  const canNext = month < monthOf(last);
   const total = counts ? [...byDay.entries()].filter(([date]) => date >= month && date <= end).reduce((sum, [, list]) => sum + list.length, 0) : 0;
   const people = counts
     ? []
     : [...new Set([...byDay.entries()].filter(([date]) => date >= month && date <= end).flatMap(([, list]) => list.map((exam) => exam.userId)))];
 
+  // Dezelfde kalender als je eigen blok (`MonthGrid`): een lijntje onder een dag, gesplitst per
+  // groepsgenoot die dan examen heeft; in het praesidium het aantal in zijn plaats.
   return (
-    <View style={[styles.card, styles.calendar]}>
-      <View style={styles.monthHead}>
-        <Text style={styles.monthTitle}>{monthSpan(month, end)}</Text>
-        {counts ? <Text style={styles.monthCount}>{total === 1 ? t('1 examen', '1 exam') : t(`${total} examens`, `${total} exams`)}</Text> : null}
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t('Vorige maand', 'Previous month')}
-          disabled={!canPrev}
-          hitSlop={6}
-          onPress={() => onMonth(addMonths(month, -1))}
-          style={[styles.arrow, !canPrev && styles.disabled]}
-        >
-          <ChevronLeft color={COLORS.strong} size={18} />
-        </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t('Volgende maand', 'Next month')}
-          disabled={!canNext}
-          hitSlop={6}
-          onPress={() => onMonth(addMonths(month, 1))}
-          style={[styles.arrow, !canNext && styles.disabled]}
-        >
-          <ChevronRight color={COLORS.strong} size={18} />
-        </Pressable>
-      </View>
-      <View style={styles.weekRow}>
-        {weeks[0].map((date) => (
-          <Text key={date} style={styles.weekday}>
-            {weekdayShort(date).toUpperCase()}
-          </Text>
-        ))}
-      </View>
-      {weeks.map((week) => (
-        <View key={week[0]} style={styles.weekRow}>
-          {week.map((date) => {
-            const list = byDay.get(date) ?? [];
-            const inMonth = date >= month && date <= end;
-            const isSelected = date === selected;
-            const isToday = date === today;
-            const heat = heatStyle(list.length);
-            return (
-              <Pressable
-                key={date}
-                accessibilityRole="button"
-                accessibilityLabel={`${examDayLabel(date, today)}, ${dayList(list, memberOf)}`}
-                accessibilityState={{ selected: isSelected }}
-                onPress={() => onSelect(date)}
-                style={[counts ? styles.countCell : styles.dotCell, counts && isSelected && styles.countCellSelected]}
-              >
-                {counts ? (
-                  <>
-                    <Text style={[styles.countDay, !inMonth && styles.outside, isToday && styles.todayText]}>{dayNumber(date)}</Text>
-                    {list.length > 0 ? (
-                      <View style={[styles.badge, heat.box, !inMonth && styles.outsideBadge]}>
-                        <Text style={[styles.badgeText, heat.text]}>{list.length}</Text>
-                      </View>
-                    ) : (
-                      <View style={styles.badgeGap} />
-                    )}
-                  </>
-                ) : (
-                  <>
-                    <View style={[styles.dayCircle, isToday && styles.dayCircleToday, isSelected && styles.dayCircleSelected]}>
-                      <Text
-                        style={[
-                          styles.dayText,
-                          list.length > 0 && styles.dayTextBold,
-                          !inMonth && styles.outside,
-                          isSelected && styles.dayTextSelected,
-                        ]}
-                      >
-                        {dayNumber(date)}
-                      </Text>
-                    </View>
-                    <View style={styles.dots}>
-                      {list.slice(0, 3).map((exam) => (
-                        <View key={exam.id} style={[styles.dot, { backgroundColor: colorOf.get(exam.userId) ?? COLORS.muted }, !inMonth && styles.outsideBadge]} />
-                      ))}
-                      {list.length > 3 ? <Text style={styles.dotMore}>+</Text> : null}
-                    </View>
-                  </>
-                )}
-              </Pressable>
-            );
-          })}
-        </View>
-      ))}
-      {people.length > 0 ? (
-        <View style={styles.legend}>
-          {people.map((userId) => (
-            <View key={userId} style={styles.legendItem}>
-              <View style={[styles.legendDot, { backgroundColor: colorOf.get(userId) ?? COLORS.muted }]} />
-              <Text style={styles.legendText}>{nameOf(memberOf.get(userId))}</Text>
+    <MonthGrid
+      month={month.slice(0, 7)}
+      today={today}
+      selected={selected}
+      onMonth={(next) => onMonth(`${next}-01`)}
+      onSelect={onSelect}
+      canPrev={month > monthOf(first)}
+      canNext={month < monthOf(last)}
+      right={counts ? <Text style={styles.monthCount}>{total === 1 ? t('1 examen', '1 exam') : t(`${total} examens`, `${total} exams`)}</Text> : null}
+      labelOf={(date) => `${examDayLabel(date, today)}, ${dayList(byDay.get(date) ?? [], memberOf)}`}
+      marks={(date, inMonth) => {
+        const list = byDay.get(date) ?? [];
+        if (list.length === 0) return null;
+        if (counts) {
+          const heat = heatStyle(list.length);
+          return (
+            <View style={[styles.badge, heat.box, !inMonth && styles.outsideBadge]}>
+              <Text style={[styles.badgeText, heat.text]}>{list.length}</Text>
             </View>
-          ))}
-        </View>
-      ) : null}
-    </View>
+          );
+        }
+        return <SplitExamBar colors={list.map((exam) => colorOf.get(exam.userId) ?? COLORS.muted)} dim={!inMonth} />;
+      }}
+      footer={
+        people.length > 0 ? (
+          <View style={styles.legend}>
+            {people.map((userId) => (
+              <View key={userId} style={styles.legendItem}>
+                <View style={[styles.legendBar, { backgroundColor: colorOf.get(userId) ?? COLORS.muted }]} />
+                <Text style={styles.legendText}>{nameOf(memberOf.get(userId))}</Text>
+              </View>
+            ))}
+          </View>
+        ) : null
+      }
+    />
   );
 }
 
@@ -987,7 +924,6 @@ const styles = StyleSheet.create({
   cardTitle: { ...TYPE.cardTitle, color: COLORS.ink },
   pressed: { opacity: 0.6 },
 
-  calendar: { gap: 2, paddingHorizontal: SPACING.sm },
   monthHead: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs, paddingHorizontal: SPACING.xs, paddingBottom: SPACING.sm },
   monthTitle: { flex: 1, fontFamily: FONTS.bold, fontSize: 17, color: COLORS.ink },
   monthCount: { ...TYPE.small, color: COLORS.muted, marginRight: SPACING.xs },
@@ -1009,21 +945,14 @@ const styles = StyleSheet.create({
   dayText: { fontFamily: FONTS.regular, fontSize: 15, color: COLORS.ink },
   dayTextBold: { fontFamily: FONTS.bold },
   dayTextSelected: { fontFamily: FONTS.bold, color: COLORS.onSelectedAccent },
-  outside: { color: COLORS.muted, opacity: 0.6 },
   outsideBadge: { opacity: 0.45 },
   dots: { flexDirection: 'row', alignItems: 'center', gap: 3, height: 6 },
   dot: { width: 6, height: 6, borderRadius: 3 },
-  dotMore: { fontFamily: FONTS.bold, fontSize: 9, lineHeight: 9, color: COLORS.muted },
-  countCell: { flex: 1, height: 50, borderRadius: RADIUS.sm, alignItems: 'center', justifyContent: 'center', gap: 3 },
-  countCellSelected: { backgroundColor: COLORS.paper, borderWidth: 2, borderColor: COLORS.strong },
-  countDay: { fontFamily: FONTS.medium, fontSize: 12, color: COLORS.body },
-  todayText: { fontFamily: FONTS.bold, color: COLORS.strong, textDecorationLine: 'underline' },
   badge: { minWidth: 24, height: 20, borderRadius: 10, paddingHorizontal: 5, alignItems: 'center', justifyContent: 'center' },
   badgeText: { fontFamily: FONTS.bold, fontSize: 12 },
-  badgeGap: { height: 20 },
-  legend: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: SPACING.md, paddingTop: SPACING.sm, paddingHorizontal: SPACING.xs },
+  legend: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: SPACING.md },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  legendDot: { width: 8, height: 8, borderRadius: 4 },
+  legendBar: { width: 14, height: 5, borderRadius: 3 },
   legendText: { ...TYPE.small, color: COLORS.body },
 
   listHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.sm },

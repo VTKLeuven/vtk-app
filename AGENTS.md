@@ -748,19 +748,21 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
   info-icoon) een echte agenda (14 december 2026, nummers 1, 11 en 13 uit
   https://claude.ai/artifact/3kkSJ9QvqDKwiKHxFRUU77; de gebruiker vond elke vorm zonder agenda
   onoverzichtelijk, en dat is de enige eis). Een gewone groep kiest met twee pillen naast de kop,
-  bewaard op het toestel: Maand (de maand zoals de agenda van een gsm, maandag tot zondag, per
-  examen een bolletje in de kleur van zijn plaats in de groep, `COURSE_COLORS`, en eronder de
-  gekozen dag met elk examen op zijn uur) of Week (een weekstrook met bolletjes en eronder de hele
+  bewaard op het toestel: Maand (dezelfde kalender als je eigen blok, `MonthGrid` in
+  `src/components/planning/`, met onder een dag het lijntje van een examen, gesplitst in de kleur
+  van elke groepsgenoot die dan examen heeft, `COURSE_COLORS`, en eronder de gekozen dag met elk
+  examen op zijn uur) of Week (een weekstrook met bolletjes en eronder de hele
   week als agenda; lege dagen na elkaar worden één regel; door de strook veeg je van week tot
   week). De kalender opent op de maand van de examenperiode (januari of juni, `examPeriodMonth`),
   niet op die van vandaag, met daarin de eerstvolgende dag met een examen. Naar je eigen examens
   gaat een klein rond potloodknopje naast de pillen, geen rij onder de kalender. "Succes 🍀" in één tik en een rond knopje voor een eigen berichtje staan
   bij elk examen (`BlokExamens.tsx`, `src/exams.ts`). De praesidiumgroep (tachtig mensen) heeft
-  enkel de maand, met per dag hoeveel examens (geel, en donker vanaf vier), en Iedereen
+  enkel de maand (ook `MonthGrid`), met per dag hoeveel examens in plaats van het lijntje (geel,
+  en donker vanaf vier), en Iedereen
   (standaard) of Mijn post in de kop; een tik opent een blad met die dag per post, je eigen post eerst. Bouw daar
   geen lijst, zoekveld of tweede weergave meer bij zonder dat het gevraagd is. Onder de maand in Planning › Blok staan je vakken als tijdlijn
   (`CourseTimeline` in `BlokView.tsx`): de dag groot links, een lijn in de kleur van het vak,
-  standaard dichtgeklapt onder "Je examens". Er staat geen "Nog 24 dagen tot je volgende examen"
+  standaard dichtgeklapt onder "Je examens", boven de kalender. Er staat geen "Nog 24 dagen tot je volgende examen"
   meer boven de kalender. De kaart van de dag toont je taken met één knop "Taak toevoegen" die het
   formulier opent, en onderaan Examen toevoegen en Vrije dag als twee pillen (14 december 2026). Home toont onder Voor jou enkel vandaag en morgen (`ExamsCard`, hoogstens drie
   groepsgenoten) en wie jou succes wenste. Blokken toont je volgende examen onder de tegels en

@@ -4,7 +4,6 @@ import {
   BookOpen,
   Check,
   ChevronDown,
-  ChevronLeft,
   ChevronRight,
   Coffee,
   ExternalLink,
@@ -21,12 +20,13 @@ import { Alert, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'rea
 import type { AppPlanningExam, AppPlanningTask, AppStudyExamsSoon } from '../../api/contract';
 import { fetchStudyExamsSoon, searchBurgieclanCourses, setShareExams } from '../../api/endpoints';
 import { messageFor, useResource } from '../../api/useResource';
-import { buildBlok, dayDistance, monthWeeks, shiftMonth, type BlokView as Blok } from '../../planning/blok';
+import { buildBlok, dayDistance, type BlokView as Blok } from '../../planning/blok';
 import { shortDay, weekdayOf } from '../../planning/grid';
 import type { PlanningHandle } from '../../planning/usePlanning';
 import { useApp } from '../../state/app';
 import { COLORS, COURSE_COLORS, FONTS, PLANNING, RADIUS, SPACING, TYPE } from '../../theme/tokens';
 import { CARD_SHADOW } from '../HomeSection';
+import { ExamBar, MonthGrid } from './MonthGrid';
 import { Button } from '../ui';
 import { Sheet } from './PlanningSheets';
 import { InfoButton } from '../studies/InfoButton';
@@ -45,7 +45,6 @@ const MONTHS_LONG = IS_EN
 
 const longDay = (date: string) =>
   `${WEEKDAYS_LONG[weekdayOf(date)]} ${Number(date.slice(8, 10))} ${MONTHS_LONG[Number(date.slice(5, 7)) - 1]}`;
-const monthTitle = (month: string) => `${MONTHS_LONG[Number(month.slice(5, 7)) - 1]} ${month.slice(0, 4)}`;
 const colourOf = (index: number) => COURSE_COLORS[index % COURSE_COLORS.length];
 
 /**
@@ -115,13 +114,14 @@ export function BlokView({
           </View>
         ) : null}
 
-        <MonthCalendar view={view} month={month} selected={selected} onMonth={setMonth} onSelect={setSelected} />
-
+        {/* Je examens boven de kalender (14 december 2026, op vraag van de gebruiker). */}
         <CourseTimeline
           view={view}
           onSelect={select}
           onAdd={() => setExamSheet({ date: selected, exam: null })}
         />
+
+        <MonthCalendar view={view} month={month} selected={selected} onMonth={setMonth} onSelect={setSelected} />
 
         <DayDetails
           key={selected}
@@ -219,95 +219,63 @@ function MonthCalendar({
   onMonth: (month: string) => void;
   onSelect: (date: string) => void;
 }) {
-  const weeks = monthWeeks(month);
   return (
-    <View style={styles.card}>
-      <View style={styles.monthHead}>
-        <Text style={styles.monthTitle}>{monthTitle(month)}</Text>
-        <Pressable accessibilityRole="button" accessibilityLabel={t('Vorige maand', 'Previous month')} hitSlop={8} onPress={() => onMonth(shiftMonth(month, -1))} style={styles.monthNav}>
-          <ChevronLeft size={20} color={COLORS.ink} />
-        </Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel={t('Volgende maand', 'Next month')} hitSlop={8} onPress={() => onMonth(shiftMonth(month, 1))} style={styles.monthNav}>
-          <ChevronRight size={20} color={COLORS.ink} />
-        </Pressable>
-      </View>
-      <View style={styles.weekRow}>
-        {WEEKDAYS.map((day) => (
-          <Text key={day} style={styles.weekday}>
-            {day}
-          </Text>
-        ))}
-      </View>
-      {weeks.map((week) => (
-        <View key={week[0]} style={styles.weekRow}>
-          {week.map((date) => {
-            const day = view.day(date);
-            const inMonth = date.slice(0, 7) === month;
-            const isToday = date === view.today;
-            const isSelected = date === selected;
-            const label = [
-              longDay(date),
-              day.free ? t('vrije dag', 'day off') : null,
-              ...day.exams.map((e) => t(`examen ${view.course(e.subject)?.label ?? e.subjectLabel}`, `exam ${view.course(e.subject)?.label ?? e.subjectLabel}`)),
-              day.tasks.length > 0
-                ? `${day.tasks.length} ${day.tasks.length === 1 ? t('taak', 'task') : t('taken', 'tasks')}`
-                : null,
-            ]
-              .filter(Boolean)
-              .join(', ');
-            return (
-              <Pressable
-                key={date}
-                accessibilityRole="button"
-                accessibilityState={{ selected: isSelected }}
-                accessibilityLabel={label}
-                onPress={() => onSelect(date)}
-                style={[styles.cell, day.free && styles.cellFree, isSelected && styles.cellSelected]}
-              >
-                <View style={[styles.dayNumber, isToday && styles.dayToday]}>
-                  <Text style={[styles.dayText, !inMonth && styles.dayOutside, isToday && styles.dayTextToday]}>
-                    {Number(date.slice(8, 10))}
-                  </Text>
-                </View>
-                {day.exams.slice(0, 2).map((exam) => (
-                  <View
-                    key={exam.id}
-                    style={[styles.examBar, { backgroundColor: colourOf(view.course(exam.subject)?.colour ?? 0) }]}
-                  />
-                ))}
-                {day.tasks.length > 0 ? (
-                  <View style={styles.dots}>
-                    {day.tasks.slice(0, 4).map((task) => {
-                      const missed = !task.done && task.date < view.today;
-                      const course = view.course(task.subject);
-                      return (
-                        <View
-                          key={task.id}
-                          style={[
-                            styles.dot,
-                            {
-                              backgroundColor: task.done
-                                ? COLORS.line2
-                                : missed
-                                  ? PLANNING.catchupFill
-                                  : course
-                                    ? colourOf(course.colour)
-                                    : COLORS.muted,
-                            },
-                          ]}
-                        />
-                      );
-                    })}
-                  </View>
-                ) : day.free ? (
-                  <Text style={styles.freeLabel}>{t('vrij', 'free')}</Text>
-                ) : null}
-              </Pressable>
-            );
-          })}
-        </View>
-      ))}
-    </View>
+    <MonthGrid
+      month={month}
+      today={view.today}
+      selected={selected}
+      onMonth={onMonth}
+      onSelect={onSelect}
+      cellStyle={(date) => (view.day(date).free ? styles.cellFree : null)}
+      labelOf={(date) => {
+        const day = view.day(date);
+        return [
+          longDay(date),
+          day.free ? t('vrije dag', 'day off') : null,
+          ...day.exams.map((e) => t(`examen ${view.course(e.subject)?.label ?? e.subjectLabel}`, `exam ${view.course(e.subject)?.label ?? e.subjectLabel}`)),
+          day.tasks.length > 0 ? `${day.tasks.length} ${day.tasks.length === 1 ? t('taak', 'task') : t('taken', 'tasks')}` : null,
+        ]
+          .filter(Boolean)
+          .join(', ');
+      }}
+      marks={(date) => {
+        const day = view.day(date);
+        return (
+          <>
+            {day.exams.slice(0, 2).map((exam) => (
+              <ExamBar key={exam.id} color={colourOf(view.course(exam.subject)?.colour ?? 0)} />
+            ))}
+            {day.tasks.length > 0 ? (
+              <View style={styles.dots}>
+                {day.tasks.slice(0, 4).map((task) => {
+                  const missed = !task.done && task.date < view.today;
+                  const course = view.course(task.subject);
+                  return (
+                    <View
+                      key={task.id}
+                      style={[
+                        styles.dot,
+                        {
+                          backgroundColor: task.done
+                            ? COLORS.line2
+                            : missed
+                              ? PLANNING.catchupFill
+                              : course
+                                ? colourOf(course.colour)
+                                : COLORS.muted,
+                        },
+                      ]}
+                    />
+                  );
+                })}
+              </View>
+            ) : day.free ? (
+              <Text style={styles.freeLabel}>{t('vrij', 'free')}</Text>
+            ) : null}
+          </>
+        );
+      }}
+    />
   );
 }
 
