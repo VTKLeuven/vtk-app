@@ -26,6 +26,7 @@ import { COLORS, COURSE_COLORS, FONTS, PLANNING, RADIUS, SPACING, TYPE } from '.
 import { CARD_SHADOW } from '../HomeSection';
 import { Button } from '../ui';
 import { Sheet } from './PlanningSheets';
+import { InfoButton } from '../studies/InfoButton';
 import { useLibraries } from '../LibraryCard';
 import { kurtLinkFor, useFavoriteLibrary } from '../../library';
 import { IS_EN, t } from '../../i18n';
@@ -85,23 +86,35 @@ export function BlokView({
       {header}
       <View style={styles.content}>
         <View style={styles.hero}>
-          <Text style={styles.heroTitle}>
-            {view.next
-              ? view.next.days === 0
-                ? t(`Vandaag: examen ${nextLabel}`, `Today: exam ${nextLabel}`)
-                : view.next.days === 1
-                  ? t('Morgen je volgende examen', 'Your next exam is tomorrow')
-                  : t(`Nog ${view.next.days} dagen tot je volgende examen`, `${view.next.days} days until your next exam`)
-              : t('Je blok', 'Your exam period')}
-          </Text>
-          <Text style={styles.heroText}>
-            {view.next && view.next.days > 0
-              ? t(
-                  `Volgende: ${nextLabel}, ${shortDay(view.next.exam.date)}${view.next.exam.time ? ` om ${view.next.exam.time}` : ''}.`,
-                  `Next: ${nextLabel}, ${shortDay(view.next.exam.date)}${view.next.exam.time ? ` at ${view.next.exam.time}` : ''}.`,
-                )
-              : t('Zet je examens in de kalender en plan per dag wat je wil doen. Tik op een dag om te beginnen.', 'Put your exams in the calendar and plan what you want to do each day. Tap a day to start.')}
-          </Text>
+          <View style={styles.heroHead}>
+            <Text style={[styles.heroTitle, styles.flexShrink]}>
+              {view.next
+                ? view.next.days === 0
+                  ? t(`Vandaag: examen ${nextLabel}`, `Today: exam ${nextLabel}`)
+                  : view.next.days === 1
+                    ? t('Morgen je volgende examen', 'Your next exam is tomorrow')
+                    : t(`Nog ${view.next.days} dagen tot je volgende examen`, `${view.next.days} days until your next exam`)
+                : t('Je blok', 'Your exam period')}
+            </Text>
+            {/* De uitleg achter een icoon (december 2026): wie ze één keer las, hoeft ze niet elke keer te zien. */}
+            {view.next && view.next.days > 0 ? null : (
+              <InfoButton
+                title={t('Je blok', 'Your exam period')}
+                text={t(
+                  'Zet je examens in de kalender en plan per dag wat je wil doen. Tik op een dag om te beginnen.',
+                  'Put your exams in the calendar and plan what you want to do each day. Tap a day to start.',
+                )}
+              />
+            )}
+          </View>
+          {view.next && view.next.days > 0 ? (
+            <Text style={styles.heroText}>
+              {t(
+                `Volgende: ${nextLabel}, ${shortDay(view.next.exam.date)}${view.next.exam.time ? ` om ${view.next.exam.time}` : ''}.`,
+                `Next: ${nextLabel}, ${shortDay(view.next.exam.date)}${view.next.exam.time ? ` at ${view.next.exam.time}` : ''}.`,
+              )}
+            </Text>
+          ) : null}
         </View>
 
         {view.missed.length > 0 ? (
@@ -172,8 +185,6 @@ export function BlokView({
           </Pressable>
         </View>
 
-        <ShareExams />
-
         <DayDetails
           key={selected}
           date={selected}
@@ -183,6 +194,9 @@ export function BlokView({
           onEditExam={(exam) => setExamSheet({ date: exam.date, exam })}
           onToday={selected !== view.today ? () => select(view.today) : undefined}
         />
+
+        {/* Onder de dag, zoals de gebruiker het vroeg: het hoort bij je examens, niet bij de vakken. */}
+        <ShareExams />
 
         <LinkCard
           icon={BookOpen}
@@ -842,6 +856,7 @@ const styles = StyleSheet.create({
   card: { backgroundColor: COLORS.surface, borderRadius: 20, ...CARD_SHADOW },
 
   hero: { paddingHorizontal: SPACING.xs, gap: 2 },
+  heroHead: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs },
   heroTitle: { ...TYPE.heading, color: COLORS.ink },
   heroText: { ...TYPE.body, color: COLORS.body },
 
