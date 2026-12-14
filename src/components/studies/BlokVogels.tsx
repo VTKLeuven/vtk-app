@@ -95,7 +95,7 @@ export function BirdsCard({ group }: { group: AppStudyGroup }) {
           </View>
         ))}
       </View>
-      <Text style={styles.headTitle}>{t('De vogels van vandaag', "Today's birds")}</Text>
+      <Text style={styles.headTitle}>{t('De rare vogels', 'The odd birds')}</Text>
       <ChevronDown size={20} color={COLORS.muted} style={open ? styles.flipped : undefined} />
     </Pressable>
   );

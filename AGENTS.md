@@ -720,7 +720,7 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
   bloem, tekening of briefje achter (`bezoek/[id]`, `BlokBezoek.tsx`, `studyNotes.ts` op de site),
   en wie vandaag als eerste begon en gisteren als laatste stopte, krijgt de haan of de uil
   (`BlokVogels.tsx`, `studyBirds.ts`). Op de groep staan de vogels in een kaart die standaard
-  dicht is ("De vogels van vandaag", 14 december 2026), en elke vogel heeft hetzelfde vlak (`TILE`). Sinds 10 december 2026 kies je de bloem uit zestien
+  dicht is ("De rare vogels", 14 december 2026), en elke vogel heeft hetzelfde vlak (`TILE`). Sinds 10 december 2026 kies je de bloem uit zestien
   (`BLOEMEN` in `bezoek.py`, de namen in `FLOWER_NAMES`; zet een nieuwe achteraan) en teken je
   de tekening zelf, op hetzelfde blad als je avatar (`DrawingBoard.tsx`); die tekening ziet
   iedereen die op bezoek komt (sinds 13 december 2026; daarvoor enkel wie ze maakte en wie ze
