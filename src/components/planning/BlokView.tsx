@@ -8,6 +8,7 @@ import {
   ExternalLink,
   GraduationCap,
   Pencil,
+  Plus,
   Timer,
   Trash2,
   X,
@@ -147,43 +148,11 @@ export function BlokView({
 
         <MonthCalendar view={view} month={month} selected={selected} onMonth={setMonth} onSelect={setSelected} />
 
-        <View style={styles.courses}>
-          {view.courses.map((c) => (
-            <Pressable
-              key={c.key}
-              accessibilityRole="button"
-              disabled={!c.exam}
-              onPress={() => c.exam && select(c.exam.date)}
-              style={({ pressed }) => [styles.courseChip, pressed && styles.pressed]}
-            >
-              <View style={[styles.swatch, { backgroundColor: colourOf(c.colour) }]} />
-              <View style={styles.flexShrink}>
-                <Text style={styles.courseChipLabel} numberOfLines={1}>
-                  {c.label}
-                </Text>
-                <Text style={styles.courseChipMeta} numberOfLines={1}>
-                  {c.exam
-                    ? `${shortDay(c.exam.date)}${c.exam.date >= view.today ? `, ${dayDistance(c.exam.date, view.today)}` : ''}`
-                    : t('Geen examen ingevuld', 'No exam set')}
-                  {c.tasks > 0 ? t(` · ${c.done}/${c.tasks} gedaan`, ` · ${c.done}/${c.tasks} done`) : ''}
-                </Text>
-                {c.missed > 0 ? (
-                  <Text style={styles.missedSmall}>
-                    {c.missed === 1 ? t('1 taak in te halen', '1 task to catch up') : t(`${c.missed} taken in te halen`, `${c.missed} tasks to catch up`)}
-                  </Text>
-                ) : null}
-              </View>
-            </Pressable>
-          ))}
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => setExamSheet({ date: selected, exam: null })}
-            style={({ pressed }) => [styles.courseChip, styles.addChip, pressed && styles.pressed]}
-          >
-            <GraduationCap size={16} color={COLORS.ink} />
-            <Text style={styles.courseChipLabel}>{t('Examen toevoegen', 'Add exam')}</Text>
-          </Pressable>
-        </View>
+        <CourseTimeline
+          view={view}
+          onSelect={select}
+          onAdd={() => setExamSheet({ date: selected, exam: null })}
+        />
 
         <DayDetails
           key={selected}
@@ -779,6 +748,70 @@ function ExamSheet({
 }
 
 /**
+ * Je vakken als tijdlijn onder de kalender (december 2026, ontwerp 1B uit
+ * https://claude.ai/artifact/16mxCiS7JifxE1ztZW7o4v): de dag groot links, een lijn in de kleur
+ * van het vak, en de naam volledig. Daarvoor stond elk vak als losse kaart onder elkaar, en dat
+ * was te lang. Een tik zet de kalender op die dag. Een vak zonder examen staat onderaan.
+ */
+function CourseTimeline({ view, onSelect, onAdd }: { view: Blok; onSelect: (date: string) => void; onAdd: () => void }) {
+  return (
+    <View style={[styles.card, styles.timeline]}>
+      {view.courses.map((c, index) => {
+        const last = index === view.courses.length - 1;
+        const exam = c.exam;
+        const meta = [
+          exam ? (exam.date >= view.today ? dayDistance(exam.date, view.today) : shortDay(exam.date)) : t('Geen examen ingevuld', 'No exam set'),
+          exam?.time ?? null,
+          c.tasks > 0 ? t(`${c.done}/${c.tasks} gedaan`, `${c.done}/${c.tasks} done`) : null,
+        ]
+          .filter(Boolean)
+          .join(', ');
+        return (
+          <Pressable
+            key={c.key}
+            accessibilityRole="button"
+            accessibilityLabel={`${c.label}, ${exam ? longDay(exam.date) : ''} ${meta}`}
+            disabled={!exam}
+            onPress={() => exam && onSelect(exam.date)}
+            style={({ pressed }) => [styles.timelineRow, pressed && styles.pressed]}
+          >
+            <View style={styles.timelineDate}>
+              <Text style={[styles.timelineDay, exam && exam.date < view.today && styles.timelinePast]}>
+                {exam ? Number(exam.date.slice(8, 10)) : ''}
+              </Text>
+              <Text style={styles.timelineWeekday}>
+                {exam ? `${WEEKDAYS[weekdayOf(exam.date)]} ${MONTHS_LONG[Number(exam.date.slice(5, 7)) - 1].slice(0, 3)}` : ''}
+              </Text>
+            </View>
+            <View style={styles.timelineRail}>
+              <View style={[styles.timelineDot, { backgroundColor: colourOf(c.colour) }]} />
+              {last ? null : <View style={styles.timelineLine} />}
+            </View>
+            <View style={styles.timelineText}>
+              <Text style={styles.timelineName}>{c.label}</Text>
+              <Text style={styles.timelineMeta}>{meta}</Text>
+              {c.missed > 0 ? (
+                <Text style={styles.missedSmall}>
+                  {c.missed === 1 ? t('1 taak in te halen', '1 task to catch up') : t(`${c.missed} taken in te halen`, `${c.missed} tasks to catch up`)}
+                </Text>
+              ) : null}
+            </View>
+          </Pressable>
+        );
+      })}
+      <Pressable
+        accessibilityRole="button"
+        onPress={onAdd}
+        style={({ pressed }) => [styles.timelineAdd, pressed && styles.pressed]}
+      >
+        <Plus size={18} color={COLORS.strong} />
+        <Text style={styles.timelineAddText}>{t('Examen toevoegen', 'Add exam')}</Text>
+      </Pressable>
+    </View>
+  );
+}
+
+/**
  * Of je groepen in Samen blokken je examens zien (december 2026): standaard wel. Enkel
  * het vak, de dag en het uur; je taken niet. Staat bij je examens, want daar vul je ze in.
  */
@@ -910,23 +943,21 @@ const styles = StyleSheet.create({
   dot: { width: 6, height: 6, borderRadius: 3 },
   freeLabel: { fontFamily: FONTS.medium, fontSize: 9.5, color: COLORS.muted },
 
-  courses: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },
-  courseChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.sm,
-    maxWidth: '100%',
-    paddingHorizontal: SPACING.md,
-    paddingVertical: 8,
-    borderRadius: 16,
-    backgroundColor: COLORS.surface,
-    ...CARD_SHADOW,
-  },
-  addChip: { borderWidth: 1, borderStyle: 'dashed', borderColor: COLORS.line2, shadowOpacity: 0, elevation: 0 },
-  swatch: { width: 12, height: 12, borderRadius: 4 },
+  timeline: { paddingHorizontal: SPACING.lg, paddingTop: SPACING.lg, paddingBottom: SPACING.xs },
+  timelineRow: { flexDirection: 'row', gap: SPACING.md, minHeight: 50 },
+  timelineDate: { width: 38, alignItems: 'flex-end', paddingTop: 1 },
+  timelineDay: { fontFamily: FONTS.semibold, fontSize: 17, lineHeight: 20, color: COLORS.ink, fontVariant: ['tabular-nums'] },
+  timelinePast: { color: COLORS.muted },
+  timelineWeekday: { ...TYPE.small, fontSize: 11, lineHeight: 14, color: COLORS.muted },
+  timelineRail: { width: 12, alignItems: 'center' },
+  timelineDot: { width: 12, height: 12, borderRadius: 6, marginTop: 4 },
+  timelineLine: { flex: 1, width: 2, backgroundColor: COLORS.line2, marginTop: 2 },
+  timelineText: { flex: 1, minWidth: 0, paddingBottom: SPACING.md },
+  timelineName: { fontFamily: FONTS.semibold, fontSize: 15, lineHeight: 20, color: COLORS.ink },
+  timelineMeta: { ...TYPE.small, color: COLORS.muted },
+  timelineAdd: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, minHeight: 44, paddingLeft: 38 + SPACING.md },
+  timelineAddText: { fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.strong },
   swatchSmall: { width: 10, height: 10, borderRadius: 3 },
-  courseChipLabel: { fontFamily: FONTS.semibold, fontSize: 13.5, color: COLORS.ink },
-  courseChipMeta: { ...TYPE.small, fontSize: 12, color: COLORS.muted },
   missedSmall: { fontFamily: FONTS.medium, fontSize: 12, color: PLANNING.catchupText },
 
   dayCard: { padding: SPACING.lg, gap: SPACING.md },
