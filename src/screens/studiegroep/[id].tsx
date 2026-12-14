@@ -456,8 +456,6 @@ const StudiegroepBody = memo(function StudiegroepBody({
         </Text>
       ) : null}
 
-      {hasBirds ? <MemoBirdsCard group={group} /> : null}
-
       {group.memberCount > 1 ? (
         <View style={styles.buttons}>
           {/* Pauze vragen aan zestig mensen die zich niet opgaven, kan niet in de praesidiumgroep (ook niet op de server). */}
@@ -477,6 +475,9 @@ const StudiegroepBody = memo(function StudiegroepBody({
           <Action label={t('Porren', 'Nudge')} icon={<MessageCircle color={COLORS.strong} size={19} />} onPress={onOpenNudge} />
         </View>
       ) : null}
+
+      {/* De rare vogels onder Pauze en Porren (14 december 2026), zodat die knoppen dicht bij de ranglijst staan. */}
+      {hasBirds ? <MemoBirdsCard group={group} /> : null}
 
       {/* Wie wanneer examen heeft, en succes wensen (december 2026). */}
       <GroupExams group={group} />
