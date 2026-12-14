@@ -131,7 +131,7 @@ export function GroupExams({ group }: { group: AppStudyGroup }) {
       <PencilLine color={COLORS.strong} size={15} />
     </Pressable>
   );
-  const heading = <SectionHeading right={<View style={styles.headRight}>{own}{toggle}{info}</View>}>{t('Examens', 'Exams')}</SectionHeading>;
+  const heading = <SectionHeading after={info} right={<View style={styles.headRight}>{own}{toggle}</View>}>{t('Examens', 'Exams')}</SectionHeading>;
 
   if (!data) {
     return (

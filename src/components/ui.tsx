@@ -249,16 +249,29 @@ export function StaleNotice({ onRetry }: { onRetry: () => void }) {
 export function SectionHeading({
   children,
   right,
+  after,
 }: {
   children: string;
   /** Een link of actie rechts op dezelfde hoogte, zoals "Kalender". */
   right?: React.ReactNode;
+  /** Iets vlak naast het woord, zoals een info-icoon. */
+  after?: React.ReactNode;
 }) {
+  const text = (
+    <Text accessibilityRole="header" style={styles.headingText}>
+      {children.toUpperCase()}
+    </Text>
+  );
   return (
     <View style={styles.headingRow}>
-      <Text accessibilityRole="header" style={styles.headingText}>
-        {children.toUpperCase()}
-      </Text>
+      {after ? (
+        <View style={styles.headingStart}>
+          {text}
+          {after}
+        </View>
+      ) : (
+        text
+      )}
       {right ?? null}
     </View>
   );
@@ -353,6 +366,7 @@ const styles = StyleSheet.create({
     gap: SPACING.md,
     minHeight: 24,
   },
+  headingStart: { flexDirection: 'row', alignItems: 'center', flexShrink: 1 },
   headingText: {
     flexShrink: 1,
     fontFamily: FONTS.semibold,
