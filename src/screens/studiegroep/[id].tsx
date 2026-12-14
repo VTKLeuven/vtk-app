@@ -36,6 +36,7 @@ import { Card, CardList, ErrorState, Loading, SectionHeading, StaleNotice } from
 import { formatSpan } from '../../format';
 import { t } from '../../i18n';
 import { GroupPhotoCard } from '../../components/studies/Figuur';
+import { GroupExams } from '../../components/studies/BlokExamens';
 import { useTabRouter } from '../../navigation';
 import { IS_DARK } from '../../theme/mode';
 import { COLORS, FONTS, HEAD, PIXEL, RADIUS, SPACING, TYPE } from '../../theme/tokens';
@@ -476,6 +477,9 @@ const StudiegroepBody = memo(function StudiegroepBody({
           <Action label={t('Porren', 'Nudge')} icon={<MessageCircle color={COLORS.strong} size={19} />} onPress={onOpenNudge} />
         </View>
       ) : null}
+
+      {/* Wie wanneer examen heeft, en succes wensen (december 2026). */}
+      <GroupExams group={group} />
 
       <SectionHeading>{t('Wat jullie bouwden', 'What you built')}</SectionHeading>
       {/* Een tik opent het eiland over het hele scherm, om in te zoomen en rond te kijken, zoals op Mijn Leuven. */}

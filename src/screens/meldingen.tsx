@@ -87,6 +87,13 @@ const TOPICS: Record<AppNotificationTopic, { label: string; hint: string }> = {
       'When someone in your group left a flower, drawing or note on your island. Also from the praesidium group, and at most once a day per person.',
     ),
   },
+  'study.luck': {
+    label: t('Succes gewenst', 'Good luck wishes'),
+    hint: t(
+      'Als een groepsgenoot je succes wenst voor een examen, met of zonder eigen berichtje. Ook uit de praesidiumgroep, en één keer per examen per persoon.',
+      'When someone in your group wishes you luck for an exam, with or without a message of their own. Also from the praesidium group, and once per exam per person.',
+    ),
+  },
   'study.praesidium': {
     label: t('Ook uit de praesidiumgroep', 'Also from the praesidium group'),
     hint: t(

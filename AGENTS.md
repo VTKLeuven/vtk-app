@@ -184,7 +184,9 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
    rol `SCANNER` geven, aan de deur, aan wie komt bijspringen.
 4. **iOS en Android doen hetzelfde.** Geen platformspecifieke schermen.
 5. **Geen dependency die de Expo SDK al dekt.**
-6. **Geen emoji in de UI**; iconen komen uit `lucide-react-native`.
+6. **Geen emoji in de UI**; iconen komen uit `lucide-react-native`. De enige uitzondering
+   is het klavertje bij succes wensen voor een examen ("Succes 🍀", ook in de melding),
+   op uitdrukkelijke vraag van de gebruiker (14 december 2026).
 7. **Tweetalig: Nederlands en Engels** (eind november 2026). Nederlands is de
    standaard; bij de eerste start kies je (`LanguageChoice`), later onder Meer ›
    je naam. **Elke tekst die de app zelf toont, staat er in beide talen**, naast
@@ -741,6 +743,22 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
   `studyGroupCity` op de site, hoogstens `STUDY_GROUP_CITY_MAX`). Tot dan stond er enkel wat
   iemand op dat moment bouwde, en verdween een gebouw zodra het af was; dat begreep niemand.
   Iedereen kiest zelf wat hij bouwt: er is geen gebouw van de groep.
+  **Examens in je groep** (14 december 2026, op vraag van een lid): je examens vul je in onder
+  Kalender › Planning › Blok (op Burgieclan), en vtk.be houdt er een kopie van bij telkens je
+  planning langskomt (`StudyExam`, `mirrorExams` op de site; Home laadt die al voor je lessen).
+  Je groepen zien standaard het vak, de dag en het uur (opt-out met de schakelaar in Blok,
+  `ShareExams` in `BlokView.tsx`). Op de groep staat onder "Examens" (uitleg achter het
+  info-icoon) een examenkalender zoals de spreadsheet van een blokgroep: per dag wie, in de kleur
+  van zijn plaats in de groep (`COURSE_COLORS`), en daaronder de eerstvolgende met "Succes 🍀" in
+  één tik en een rond knopje voor een eigen berichtje (`BlokExamens.tsx`, `src/exams.ts`). De
+  praesidiumgroep (tachtig mensen) heeft een andere vorm: standaard Mijn post, en bij Iedereen per
+  dag hoeveel (geel, dieper naarmate meer) met de examens van die dag per post, je eigen post
+  open. Home toont onder Voor jou enkel vandaag en morgen (`ExamsCard`, hoogstens drie
+  groepsgenoten) en wie jou succes wenste. Blokken toont je volgende examen onder de tegels en
+  boven je grote bouwwerk (`NextExamCard`), of de vraag om ze in te vullen. Een examendag telt als
+  vrije dag (`freeDaysOf` op de site) en heet "examen" in je week op Mijn Leuven
+  (`overview.examDays`). Succes wensen kan één keer per examen per persoon tot het begint; de
+  melding volgt `study.luck`.
   **VTK-dagen op het eiland** (december 2026, https://claude.ai/artifact/Pgx5mTKoBWjqrZG66px5ck):
   op de dag van de jobfair, de 24 urenloop of het galabal staat dat evenement in elke stad, op het
   voorste vrije perceel (is er geen, dan wordt de stad een perceel groter), met wie erbij hoort op

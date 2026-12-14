@@ -1,0 +1,148 @@
+import { useFocusEffect } from 'expo-router';
+import { PencilLine } from 'lucide-react-native';
+import { useCallback, useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+
+import type { AppStudyExamsSoon } from '../api/contract';
+import { fetchStudyExamsSoon } from '../api/endpoints';
+import { useResource } from '../api/useResource';
+import { asMember, examWhen, firstName, shortTime } from '../exams';
+import { t } from '../i18n';
+import { useApp } from '../state/app';
+import { COLORS, FONTS, SPACING, TYPE } from '../theme/tokens';
+import { CARD_SHADOW } from './HomeSection';
+import { MemberAvatar } from './studies/blokArt';
+import { WishButtons, Wished } from './studies/BlokExamens';
+
+/** Zoveel groepsgenoten staan er op Home; de rest staat in de groep. Het praesidium telt er tachtig. */
+const MAX_OTHERS = 3;
+
+/**
+ * "Examens in je groepen" onder Voor jou op Home (december 2026): wie van je groepen
+ * vandaag of morgen examen heeft, met "Wens Marie succes 🍀" en een eigen berichtje, en
+ * wie jou succes wenste voor je eigen examen van vandaag of morgen. Enkel vandaag en
+ * morgen: alle examens staan in de examenkalender van de groep. Zonder iets daarvan
+ * staat er niets.
+ */
+export function ExamsCard() {
+  const { locale, viewer } = useApp();
+  const resource = useResource<AppStudyExamsSoon>('studeren-examens', () => fetchStudyExamsSoon(locale), locale, Boolean(viewer));
+  const { reload } = resource;
+  const [wished, setWished] = useState<Set<string>>(new Set());
+  useFocusEffect(
+    useCallback(() => {
+      if (viewer) void reload();
+    }, [reload, viewer]),
+  );
+  const data = resource.data;
+  if (!viewer || !data) return null;
+
+  const others = data.others.map((exam) => (wished.has(exam.id) ? { ...exam, wished: true } : exam));
+  const shown = others.slice(0, MAX_OTHERS);
+  const mine = data.mine.filter((exam) => exam.from.length > 0);
+  if (shown.length === 0 && mine.length === 0) return null;
+
+  return (
+    <View style={styles.card}>
+      <View style={styles.head}>
+        <PencilLine color={COLORS.strong} size={18} />
+        <Text style={styles.title}>{t('Examens in je groepen', 'Exams in your groups')}</Text>
+      </View>
+
+      {mine.map((exam) => {
+        const names = exam.from.map((wish) => wish.name);
+        return (
+          <View key={exam.id} style={styles.block}>
+            <Text style={styles.name}>
+              {exam.from.length === 1
+                ? t(`${names[0]} wenst je succes 🍀`, `${names[0]} wishes you luck 🍀`)
+                : t(`${exam.from.length} mensen wensen je succes 🍀`, `${exam.from.length} people wish you luck 🍀`)}
+            </Text>
+            <Text style={styles.detail}>
+              {`${exam.subject}, ${examWhen(exam, data.today)}.`}
+              {exam.from.length > 1 ? ` ${joinNames(names)}.` : ''}
+            </Text>
+            {exam.from
+              .filter((wish) => wish.message)
+              .map((wish) => (
+                <Text key={wish.userId} style={styles.quote}>
+                  {`${wish.name}: ${wish.message}`}
+                </Text>
+              ))}
+          </View>
+        );
+      })}
+
+      {shown.map((exam, index) => {
+        const name = firstName(exam.person.name);
+        return (
+          <View key={exam.id} style={[styles.block, (index > 0 || mine.length > 0) && styles.divided]}>
+            <View style={styles.person}>
+              <MemberAvatar member={asMember(exam.person)} size={44} ring={false} />
+              <View style={styles.personText}>
+                <Text style={styles.name}>
+                  {exam.date === data.today
+                    ? t(`${name} heeft vandaag examen`, `${name} has an exam today`)
+                    : t(`${name} heeft morgen examen`, `${name} has an exam tomorrow`)}
+                </Text>
+                <Text style={styles.detail} numberOfLines={2}>
+                  {`${exam.time ? t(`${exam.subject} om ${shortTime(exam.time)}`, `${exam.subject} at ${shortTime(exam.time)}`) : exam.subject}, ${exam.groupName}`}
+                </Text>
+              </View>
+            </View>
+            {exam.wished ? (
+              <Wished />
+            ) : (
+              <WishButtons
+                exam={exam}
+                name={name}
+                today={data.today}
+                onWished={(id) => setWished((previous) => new Set(previous).add(id))}
+              />
+            )}
+          </View>
+        );
+      })}
+      {others.length > shown.length ? (
+        <Text style={styles.detail}>
+          {t(
+            `En nog ${others.length - shown.length}; alle examens staan in de examenkalender van je groep.`,
+            `And ${others.length - shown.length} more; all exams are in your group's exam calendar.`,
+          )}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
+function joinNames(names: string[]): string {
+  if (names.length <= 1) return names.join('');
+  return t(`${names.slice(0, -1).join(', ')} en ${names[names.length - 1]}`, `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`);
+}
+
+const styles = StyleSheet.create({
+  card: {
+    backgroundColor: COLORS.surface,
+    borderRadius: 20,
+    padding: SPACING.lg,
+    gap: SPACING.md,
+    ...CARD_SHADOW,
+  },
+  head: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
+  title: { ...TYPE.cardTitle, color: COLORS.ink, flex: 1 },
+  block: { gap: SPACING.sm },
+  divided: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: COLORS.line, paddingTop: SPACING.md },
+  person: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
+  personText: { flex: 1, minWidth: 0 },
+  name: { fontFamily: FONTS.semibold, fontSize: 15, lineHeight: 20, color: COLORS.ink },
+  detail: { ...TYPE.small, color: COLORS.muted },
+  quote: {
+    ...TYPE.small,
+    color: COLORS.body,
+    backgroundColor: COLORS.paper,
+    borderRadius: 12,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.sm,
+    overflow: 'hidden',
+  },
+});

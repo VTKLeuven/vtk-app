@@ -71,6 +71,9 @@ import type {
   AppStudyCollection,
   AppStudyGroupBoard,
   AppStudyGroupCity,
+  AppStudyGroupExams,
+  AppStudyExamsSoon,
+  AppStudyExamWishResult,
   AppStudyGroupCityPeriod,
   AppStudyMemberStats,
   AppStudySittingChange,
@@ -584,6 +587,29 @@ export function fetchStudyGroupBoard(groupId: string, period: AppStudyGroupBoard
 /** Wat de groep bouwde in een dag, week, maand of de lopende periode; `back` 1 is de vorige. */
 export function fetchStudyGroupCity(groupId: string, period: AppStudyGroupCityPeriod, back: number): Promise<AppStudyGroupCity> {
   return apiFetch(appApi(`/studeren/groepen/${encodeURIComponent(groupId)}/eiland?periode=${period}&terug=${back}`));
+}
+
+/** De examens van een groep, voor de examenkalender (december 2026). */
+export function fetchStudyGroupExams(groupId: string, locale: AppLocale): Promise<AppStudyGroupExams> {
+  return apiFetch(appApi(`/studeren/groepen/${encodeURIComponent(groupId)}/examens?locale=${locale}`));
+}
+
+/** Examens van je groepsgenoten vandaag en morgen, en wie jou succes wenste (Home). */
+export function fetchStudyExamsSoon(locale: AppLocale): Promise<AppStudyExamsSoon> {
+  return apiFetch(appApi(`/studeren/examens?locale=${locale}`));
+}
+
+/** Of je groepen je examens zien. */
+export function setShareExams(share: boolean, locale: AppLocale): Promise<AppStudyExamsSoon> {
+  return apiFetch(appApi(`/studeren/examens?locale=${locale}`), { method: 'PUT', body: { share } });
+}
+
+/** Een groepsgenoot succes wensen; zonder `message` het standaardbericht. */
+export function wishExamLuck(examId: string, message: string | null, locale: AppLocale): Promise<AppStudyExamWishResult> {
+  return apiFetch(appApi(`/studeren/examens/succes?locale=${locale}`), {
+    method: 'POST',
+    body: message ? { examId, message } : { examId },
+  });
 }
 
 /** De cijfers van een groepsgenoot, zoals in YeolPumTa. */

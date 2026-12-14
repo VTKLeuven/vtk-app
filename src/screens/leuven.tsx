@@ -371,18 +371,20 @@ function YourWeek({ overview, onChange, onStats }: { overview: AppStudyOverview;
       <View style={styles.days}>
         {overview.week.map((day, index) => {
           const free = overview.freeDays?.includes(day.date) ?? false;
+          // Een examendag is ook vrij (je reeks breekt niet), maar heet zo.
+          const exam = overview.examDays?.includes(day.date) ?? false;
           const label = DAYS[(new Date(`${day.date}T12:00:00Z`).getUTCDay() + 6) % 7];
           return (
             <View
               key={day.date}
               style={styles.day}
               accessible
-              accessibilityLabel={`${label}, ${formatSpan(day.seconds)}${day.goalMet ? t(', doel gehaald', ', goal reached') : free ? t(', vrij', ', day off') : ''}`}
+              accessibilityLabel={`${label}, ${formatSpan(day.seconds)}${day.goalMet ? t(', doel gehaald', ', goal reached') : exam ? t(', examen', ', exam') : free ? t(', vrij', ', day off') : ''}`}
             >
               <View style={styles.dayTrack}>
                 <View style={[styles.dayFill, day.goalMet && styles.dayMet, { height: `${Math.round((day.seconds / best) * 100)}%` }]} />
               </View>
-              <Text style={[styles.dayLabel, index === today && styles.dayToday]}>{free ? t('vrij', 'off') : label}</Text>
+              <Text style={[styles.dayLabel, index === today && styles.dayToday]} numberOfLines={1} adjustsFontSizeToFit>{exam ? t('examen', 'exam') : free ? t('vrij', 'off') : label}</Text>
             </View>
           );
         })}

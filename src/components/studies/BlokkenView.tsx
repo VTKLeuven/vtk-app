@@ -52,6 +52,8 @@ import { AvatarStack, currentGroup, GroupSheet, liveLine, presentMembers } from 
 import { BlokKlaar } from './BlokKlaar';
 import { BlokStart, LandmarkPill, type StartInput } from './BlokStart';
 import { ShowcaseTiles } from './BlokTegels';
+import { NextExamCard } from './BlokExamens';
+import { todayKey } from '../../monthGrid';
 import type { StudiesTabs } from './tabs';
 
 /**
@@ -65,6 +67,8 @@ import type { StudiesTabs } from './tabs';
  * tegels: je groep (`src/screens/studiegroep/[id].tsx`) en Mijn Leuven
  * (`src/screens/leuven.tsx`, alles over jou), met
  * de verzameling en de winkel (`ShowcaseTiles`) er laag onder. Zet hier niets bij dat daar past.
+ * Daaronder staat sinds december 2026 je volgende examen (`NextExamCard`), boven je grote
+ * bouwwerk: zo vroeg de gebruiker het.
  *
  * **De klok loopt hier lokaal en de waarheid staat op de server.** De app telt elke
  * seconde door vanaf wat ze kreeg, en meldt zich elke minuut opnieuw. Blijft dat
@@ -583,6 +587,10 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
           </View>
         )}
         {session ? null : <ShowcaseTiles overview={overview} collection={collection.data} />}
+        {/* Je volgende examen, of de vraag om ze in te vullen (december 2026); onder de tegels, boven je grote bouwwerk. */}
+        {!session && planning.data?.available && planning.data.block ? (
+          <NextExamCard exams={planning.data.block.exams} today={planning.data.today || todayKey()} />
+        ) : null}
         {/* Wie al een groot bouwwerk bouwt, ziet het hier, onder de tegels; zonder staat de vraag boven (in `BlokStart`). */}
         {!session && landmark ? <LandmarkPill landmark={landmark} onPress={() => setLandmarkOpen(true)} /> : null}
       </View>

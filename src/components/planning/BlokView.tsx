@@ -15,8 +15,9 @@ import {
 import { useEffect, useMemo, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
-import type { AppPlanningExam, AppPlanningTask } from '../../api/contract';
-import { searchBurgieclanCourses } from '../../api/endpoints';
+import type { AppPlanningExam, AppPlanningTask, AppStudyExamsSoon } from '../../api/contract';
+import { fetchStudyExamsSoon, searchBurgieclanCourses, setShareExams } from '../../api/endpoints';
+import { messageFor, useResource } from '../../api/useResource';
 import { buildBlok, dayDistance, monthWeeks, shiftMonth, type BlokView as Blok } from '../../planning/blok';
 import { shortDay, weekdayOf } from '../../planning/grid';
 import type { PlanningHandle } from '../../planning/usePlanning';
@@ -170,6 +171,8 @@ export function BlokView({
             <Text style={styles.courseChipLabel}>{t('Examen toevoegen', 'Add exam')}</Text>
           </Pressable>
         </View>
+
+        <ShareExams />
 
         <DayDetails
           key={selected}
@@ -761,7 +764,66 @@ function ExamSheet({
   );
 }
 
+/**
+ * Of je groepen in Samen blokken je examens zien (december 2026): standaard wel. Enkel
+ * het vak, de dag en het uur; je taken niet. Staat bij je examens, want daar vul je ze in.
+ */
+function ShareExams() {
+  const { locale, viewer } = useApp();
+  const resource = useResource<AppStudyExamsSoon>('studeren-examens', () => fetchStudyExamsSoon(locale), locale, Boolean(viewer));
+  const [busy, setBusy] = useState(false);
+  // Wat je net koos, tot de server het bevestigt.
+  const [chosen, setChosen] = useState<boolean | null>(null);
+  const share = chosen ?? resource.data?.shareExams;
+  if (!viewer || share === undefined) return null;
+  const change = async (next: boolean) => {
+    setBusy(true);
+    setChosen(next);
+    try {
+      await setShareExams(next, locale);
+      await resource.reload();
+    } catch (error) {
+      setChosen(null);
+      Alert.alert(t('Niet gelukt', 'That did not work'), messageFor(error instanceof Error ? error : null));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <View style={styles.shareCard}>
+      <View style={styles.flexShrink}>
+        <Text style={styles.shareTitle}>{t('Je groepen zien je examens', 'Your groups see your exams')}</Text>
+        <Text style={styles.shareText}>
+          {t(
+            'In Samen blokken: het vak, de dag en het uur, zodat ze je succes kunnen wensen. Je taken niet.',
+            'In Study together: the course, the day and the time, so they can wish you luck. Not your tasks.',
+          )}
+        </Text>
+      </View>
+      <Switch
+        value={share}
+        disabled={busy}
+        onValueChange={(next) => void change(next)}
+        trackColor={{ true: COLORS.yellow, false: COLORS.line2 }}
+        thumbColor={COLORS.plate}
+        accessibilityLabel={t('Je groepen zien je examens', 'Your groups see your exams')}
+      />
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  shareCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.md,
+    backgroundColor: COLORS.surface,
+    borderRadius: 20,
+    padding: SPACING.lg,
+    ...CARD_SHADOW,
+  },
+  shareTitle: { fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.ink },
+  shareText: { ...TYPE.small, color: COLORS.muted },
   gap: { gap: 0 },
   content: { paddingHorizontal: SPACING.lg, gap: SPACING.md, paddingBottom: SPACING.xxl },
   flex: { flex: 1 },

@@ -1,5 +1,5 @@
 import { useScrollToTop } from 'expo-router';
-import { Library, ListChecks, Newspaper, Sandwich, TrainFront } from 'lucide-react-native';
+import { Library, ListChecks, Newspaper, PencilLine, Sandwich, TrainFront } from 'lucide-react-native';
 import * as WebBrowser from 'expo-web-browser';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -36,6 +36,7 @@ import { RewardCoins } from '../components/RewardCoins';
 import { ServiceList } from '../components/ServiceList';
 import { SpelHome } from '../components/spel/SpelHome';
 import { LibraryCard } from '../components/LibraryCard';
+import { ExamsCard } from '../components/ExamsCard';
 import { MagazineReader } from '../components/MagazineReader';
 import { LinkCard, TaskCard, THEOKOT_CARD_PHOTO, THEOKOT_CARD_POSITION } from '../components/TaskCard';
 import { Button, Card, ErrorState, Loading, StaleNotice } from '../components/ui';
@@ -213,6 +214,8 @@ export default function HomeScreen() {
   const theokotTask = today.tasks.some((task) => task.kind === 'theokot-order' || task.kind === 'theokot-pickup');
   const theokotOpen = (theokot.data?.sessions ?? []).some((session) => session.window === 'OPEN');
   const forYou: Record<ForYouKey, React.ReactNode> = {
+    // Wie van je groepen vandaag of morgen examen heeft, en wie jou succes wenste.
+    examens: <ExamsCard />,
     // Op vrijdag naar huis en in het weekend terug: de volgende vier treinen.
     trein: <TrainCard />,
     broodjes:
@@ -472,6 +475,7 @@ const FOR_YOU_ITEMS: Record<ForYouKey, ArrangeItem<ForYouKey>> = {
   trein: { key: 'trein', label: t('Trein en bus', 'Train and bus'), icon: TrainFront },
   broodjes: { key: 'broodjes', label: t('Broodjes', 'Sandwiches'), icon: Sandwich },
   taken: { key: 'taken', label: t('Tickets, shiften en andere taken', 'Tickets, shifts and other tasks'), icon: ListChecks },
+  examens: { key: 'examens', label: t('Examens in je groepen', 'Exams in your groups'), icon: PencilLine },
   bakske: { key: 'bakske', label: t('Het nieuwste Bakske', 'The latest Bakske'), icon: Newspaper },
   bib: { key: 'bib', label: t('Je bibliotheek', 'Your library'), icon: Library },
 };
