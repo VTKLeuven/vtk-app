@@ -1,4 +1,4 @@
-import { Check, ChevronLeft, ChevronRight, MessageCircle, PencilLine, Plus, Search, UserRound, X } from 'lucide-react-native';
+import { Check, ChevronDown, ChevronLeft, ChevronRight, MessageCircle, PencilLine, Plus, Search, UserRound, X } from 'lucide-react-native';
 import { useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, type ScrollViewInstance, StyleSheet, Text, TextInput, View } from 'react-native';
 
@@ -20,8 +20,9 @@ import {
 import { LANG, t } from '../../i18n';
 import { useTabRouter } from '../../navigation';
 import { getPref, setPref } from '../../storage';
+import { dayDistance } from '../../planning/blok';
 import { addDays, dayNumber, daysBetween, mondayOf, monthSpan, shortDay, weekdayShort } from '../../planning/grid';
-import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../../theme/tokens';
+import { COLORS, COURSE_COLORS, FONTS, RADIUS, SPACING, TYPE } from '../../theme/tokens';
 import { CARD_SHADOW } from '../HomeSection';
 import { Clover } from '../Clover';
 import { MarqueeText } from '../MarqueeText';
@@ -1145,6 +1146,10 @@ function PersonSheet({
 /**
  * De examens van één groepsgenoot (15 december 2026), bovenaan zijn cijfers: wat de groep
  * ook in de kalender ziet, met het klavertje erbij. Niets als hij er geen deelt.
+ *
+ * In dezelfde vorm als je eigen examens onder Planning › Blok (`CourseTimeline` in
+ * `BlokView.tsx`, op vraag van de gebruiker): standaard dichtgeklapt, en open een tijdlijn met
+ * de dag groot links en een lijn in een kleur per vak, met rechts het klavertje en het berichtje.
  */
 export function MemberExams({ group, userId }: { group: AppStudyGroup; userId: string }) {
   const resource = useResource<AppStudyGroupExams>(
@@ -1153,6 +1158,7 @@ export function MemberExams({ group, userId }: { group: AppStudyGroup; userId: s
     group.id,
   );
   const [wished, setWished] = useState<Set<string>>(new Set());
+  const [open, setOpen] = useState(false);
   const member = group.members.find((entry) => entry.userId === userId);
   const data = resource.data;
   if (!data || !member) return null;
@@ -1165,39 +1171,58 @@ export function MemberExams({ group, userId }: { group: AppStudyGroup; userId: s
   const name = nameOf(member);
   const onWished = (id: string) => setWished((previous) => new Set(previous).add(id));
   const upcoming = exams.filter((exam) => exam.date >= today);
+  // Een kleur per vak, zoals in je eigen blok; hetzelfde vak twee keer houdt zijn kleur.
+  const subjects = [...new Set(exams.map((exam) => exam.subject))];
+  const colorOf = (subject: string) => COURSE_COLORS[subjects.indexOf(subject) % COURSE_COLORS.length];
   return (
-    <View style={styles.card}>
-      <View style={styles.listHead}>
-        <Text style={styles.cardTitle}>{t('Examens', 'Exams')}</Text>
-        <Text style={styles.rowDetail}>
+    <View style={[styles.timeline, !open && styles.timelineClosed]}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        onPress={() => setOpen((value) => !value)}
+        style={({ pressed }) => [styles.timelineToggle, pressed && styles.pressed]}
+      >
+        <Text style={styles.timelineTitle}>{t('Examens', 'Exams')}</Text>
+        <Text style={styles.timelineCount}>
           {upcoming.length === 0
             ? t('Allemaal voorbij', 'All done')
             : upcoming.length === 1
               ? t('Nog 1', '1 to go')
               : t(`Nog ${upcoming.length}`, `${upcoming.length} to go`)}
         </Text>
-      </View>
-      <WishHintFor exams={exams} today={today} memberOf={new Map([[member.userId, member]])} />
-      {exams.map((exam) => {
-        const past = exam.date < today;
-        return (
-          <View key={exam.id} style={[styles.memberExam, past && styles.memberExamPast]}>
-            <View style={styles.memberExamDate}>
-              <Text style={styles.memberExamWeekday}>{weekdayShort(exam.date).toUpperCase()}</Text>
-              <Text style={styles.memberExamDay}>{dayNumber(exam.date)}</Text>
-            </View>
-            <View style={styles.rowText}>
-              <Text style={styles.rowName} numberOfLines={2}>
-                {exam.subject}
-              </Text>
-              <Text style={styles.rowDetail} numberOfLines={1}>
-                {examWhen(exam, today)}
-              </Text>
-            </View>
-            <ExamStatus exam={exam} name={name} today={today} onWished={onWished} />
-          </View>
-        );
-      })}
+        <ChevronDown size={20} color={COLORS.muted} style={open ? styles.flipped : undefined} />
+      </Pressable>
+      {open ? (
+        <View style={styles.timelineBody}>
+          <WishHintFor exams={exams} today={today} memberOf={new Map([[member.userId, member]])} />
+          {exams.map((exam, index) => {
+            const past = exam.date < today;
+            const last = index === exams.length - 1;
+            const meta = [past ? shortDay(exam.date) : dayDistance(exam.date, today), exam.time ? shortTime(exam.time) : null]
+              .filter(Boolean)
+              .join(', ');
+            return (
+              <View key={exam.id} style={styles.timelineRow}>
+                <View style={styles.timelineDate}>
+                  <Text style={[styles.timelineDay, past && styles.timelinePast]}>{dayNumber(exam.date)}</Text>
+                  <Text style={styles.timelineWeekday}>{`${weekdayShort(exam.date)} ${shortDay(exam.date).split(' ').at(-1)}`}</Text>
+                </View>
+                <View style={styles.timelineRail}>
+                  <View style={[styles.timelineDot, { backgroundColor: colorOf(exam.subject) }, past && styles.memberExamPast]} />
+                  {last ? null : <View style={styles.timelineLine} />}
+                </View>
+                <View style={styles.timelineText}>
+                  <Text style={[styles.timelineName, past && styles.timelinePast]}>{exam.subject}</Text>
+                  <Text style={styles.timelineMeta}>{meta}</Text>
+                </View>
+                <View style={styles.timelineActions}>
+                  <ExamStatus exam={exam} name={name} today={today} onWished={onWished} />
+                </View>
+              </View>
+            );
+          })}
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -1445,18 +1470,34 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.band,
     transform: [{ rotate: '45deg' }],
   },
-  memberExam: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, paddingVertical: SPACING.xs },
   memberExamPast: { opacity: 0.5 },
-  memberExamDate: {
-    width: 44,
-    height: 48,
-    borderRadius: 12,
-    backgroundColor: COLORS.paper,
-    alignItems: 'center',
-    justifyContent: 'center',
+  // Dezelfde maten als `CourseTimeline` in `BlokView.tsx`.
+  timeline: {
+    backgroundColor: COLORS.surface,
+    borderRadius: 20,
+    paddingHorizontal: SPACING.lg,
+    paddingTop: SPACING.lg,
+    paddingBottom: SPACING.xs,
+    ...CARD_SHADOW,
   },
-  memberExamWeekday: { fontFamily: FONTS.semibold, fontSize: 10.5, color: COLORS.muted },
-  memberExamDay: { fontFamily: FONTS.bold, fontSize: 18, color: COLORS.ink },
+  timelineClosed: { paddingBottom: SPACING.lg },
+  timelineToggle: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, minHeight: 32 },
+  timelineTitle: { flex: 1, ...TYPE.cardTitle, color: COLORS.ink },
+  timelineCount: { ...TYPE.small, color: COLORS.muted },
+  timelineBody: { paddingTop: SPACING.md },
+  flipped: { transform: [{ rotate: '180deg' }] },
+  timelineRow: { flexDirection: 'row', gap: SPACING.md, minHeight: 50 },
+  timelineDate: { width: 38, alignItems: 'flex-end', paddingTop: 1 },
+  timelineDay: { fontFamily: FONTS.semibold, fontSize: 17, lineHeight: 20, color: COLORS.ink, fontVariant: ['tabular-nums'] },
+  timelinePast: { color: COLORS.muted },
+  timelineWeekday: { ...TYPE.small, fontSize: 11, lineHeight: 14, color: COLORS.muted },
+  timelineRail: { width: 12, alignItems: 'center' },
+  timelineDot: { width: 12, height: 12, borderRadius: 6, marginTop: 4 },
+  timelineLine: { flex: 1, width: 2, backgroundColor: COLORS.line2, marginTop: 2 },
+  timelineText: { flex: 1, minWidth: 0, paddingBottom: SPACING.md },
+  timelineName: { fontFamily: FONTS.semibold, fontSize: 15, lineHeight: 20, color: COLORS.ink },
+  timelineMeta: { ...TYPE.small, color: COLORS.muted },
+  timelineActions: { paddingBottom: SPACING.md },
   wishText: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.onSelected },
   message: {
     width: 36,

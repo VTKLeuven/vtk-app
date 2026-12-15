@@ -767,7 +767,8 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
   (`BlokExamens.tsx`, `src/exams.ts`). Met een rond poppetje naast het potlood (of een tik op een naam in de legende) zie
   je enkel de examens van één persoon, in beide kalenders (15 december 2026, op vraag van de gebruiker; in het praesidium
   met een zoekveld, en dan met diens lijntjes en de dag eronder). Op de cijfers van een groepsgenoot (`studiegenoot/[id]`)
-  staan zijn examens bovenaan (`MemberExams`). De praesidiumgroep (tachtig mensen) heeft
+  staan zijn examens bovenaan (`MemberExams`), sinds 15 december 2026 in de vorm van je eigen
+  examens (`CourseTimeline`): standaard dicht, open een tijdlijn, met het klavertje en het berichtje rechts. De praesidiumgroep (tachtig mensen) heeft
   enkel de maand (ook `MonthGrid`), met per dag hoeveel examens in plaats van het lijntje (geel,
   en donker vanaf vier), en Iedereen
   (standaard) of Mijn post in de kop; een tik opent een blad met die dag per post, je eigen post eerst. Bouw daar
