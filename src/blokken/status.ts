@@ -29,14 +29,14 @@ export type StudyTier = 0 | (typeof STUDY_STATUS_TIERS)[number];
 
 /**
  * Vanaf hoeveel uur vandaag welk beeld. Tot 15 december 2026 was dat elk beeld om de twee uur
- * tot 12 uur; de gebruiker vond dat te ver om te halen. Nu staat de tegel al op 10 uur in
- * brand, en vielen de vlammen erboven (het beeld van 10) weg.
+ * tot 12 uur; de gebruiker vond dat te ver om te halen. Nu schuift elk beeld twee uur op (dat
+ * van 4 uur komt op 2 uur, ..., de tegel in brand op 10 uur) en valt het vonkje van 2 uur weg.
  */
 const STUDY_STATUS_STEPS: readonly (readonly [hours: number, tier: StudyTier])[] = [
-  [2, 2],
-  [4, 4],
-  [6, 6],
-  [8, 8],
+  [2, 4],
+  [4, 6],
+  [6, 8],
+  [8, 10],
   [10, 12],
 ];
 

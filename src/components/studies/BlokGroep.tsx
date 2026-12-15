@@ -622,8 +622,8 @@ const BoardPage = memo(function BoardPage({
               <InfoButton
                 title={t('Ranglijst', 'Leaderboard')}
                 text={t(
-                  'Groen randje: nu bezig. Vanaf 2 uur vandaag krijg je een gele rand, en om de 2 uur meer: lijnen, vonken, navy en op 10 uur vuur. Het beweegt zolang je bezig bent. Wie niet bezig is, staat grijs. Slotje: andere apps op slot. Tik op iemand voor de cijfers; lang drukken om aan te moedigen wie bezig is, of te porren wie dat niet is. Een keer per dag per persoon.',
-                  'Green border: studying now. From 2 hours today you get a yellow border, and more every 2 hours: lines, sparks, navy and fire at 10 hours. It moves while you are studying. Whoever is not studying is greyed out. Lock: other apps locked. Tap someone for their statistics; long press to cheer on whoever is studying, or nudge everyone else. Once a day per person.',
+                  'Groen randje: nu bezig. Vanaf 2 uur vandaag krijg je een gele rand met lijnen, en om de 2 uur meer: vonken, navy, vlammen en op 10 uur vuur. Het beweegt zolang je bezig bent. Wie niet bezig is, staat grijs. Slotje: andere apps op slot. Tik op iemand voor de cijfers; lang drukken om aan te moedigen wie bezig is, of te porren wie dat niet is. Een keer per dag per persoon.',
+                  'Green border: studying now. From 2 hours today you get a yellow border with lines, and more every 2 hours: sparks, navy, flames and fire at 10 hours. It moves while you are studying. Whoever is not studying is greyed out. Lock: other apps locked. Tap someone for their statistics; long press to cheer on whoever is studying, or nudge everyone else. Once a day per person.',
                 )}
               />
             ) : null}
