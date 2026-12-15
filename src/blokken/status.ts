@@ -23,14 +23,33 @@ import data from './status.json';
  * wat in de ranglijst binnen de ruimte tussen twee rijen valt.
  */
 
+/** De beelden in `status.json`, genoemd naar het uur waarop ze tot 15 december 2026 kwamen. */
 export const STUDY_STATUS_TIERS = [2, 4, 6, 8, 10, 12] as const;
 export type StudyTier = 0 | (typeof STUDY_STATUS_TIERS)[number];
+
+/**
+ * Vanaf hoeveel uur vandaag welk beeld. Tot 15 december 2026 was dat elk beeld om de twee uur
+ * tot 12 uur; de gebruiker vond dat te ver om te halen. Nu staat de tegel al op 10 uur in
+ * brand, en vielen de vlammen erboven (het beeld van 10) weg.
+ */
+const STUDY_STATUS_STEPS: readonly (readonly [hours: number, tier: StudyTier])[] = [
+  [2, 2],
+  [4, 4],
+  [6, 6],
+  [8, 8],
+  [10, 12],
+];
 
 /** De trede bij zoveel seconden vandaag: 0 tot 2 uur niets, daarna om de twee uur een trede. */
 export function studyTier(seconds: number): StudyTier {
   let tier: StudyTier = 0;
-  for (const from of STUDY_STATUS_TIERS) if (seconds >= from * 3600) tier = from;
+  for (const [hours, step] of STUDY_STATUS_STEPS) if (seconds >= hours * 3600) tier = step;
   return tier;
+}
+
+/** Het uur waarop een trede begint, voor wat je erover zegt ("vandaag al meer dan 10 uur"). */
+export function studyTierHours(tier: StudyTier): number {
+  return STUDY_STATUS_STEPS.find(([, step]) => step === tier)?.[0] ?? tier;
 }
 
 export const STATUS_W: number = data.w;

@@ -656,10 +656,12 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
   zet dan `clearedAt` en laat ze weg uit elk eiland, maar je tijd, muntjes en cijfers blijven.
   **Hoe lang je vandaag al zit, staat rond je avatar** (13 december 2026, richting A "Vuur" uit
   https://claude.ai/artifact/Wf2gjZaw2Gki7APkcq11Y9): in de ranglijst van een groep, enkel in de
-  lopende periode, uit `todaySeconds`. Zes treden op 2, 4, 6, 8, 10 en 12 uur: een vonkje,
-  concentratielijnen, opstijgende vonken, navy met vlammetjes langs de kant, vlammen erboven, en de
-  tegel in brand. Wie een trede heeft, draagt die in plaats van de groene rand; het beweegt zolang
-  hij bezig is en staat stil wie stopte. `scripts/blokken/status.py` tekent wat voor elke avatar
+  lopende periode, uit `todaySeconds`. Vijf treden op 2, 4, 6, 8 en 10 uur: een vonkje,
+  concentratielijnen, opstijgende vonken, navy met vlammetjes langs de kant, en de tegel in brand
+  (15 december 2026; tot dan zes tot 12 uur, met vlammen erboven op 10, en de gebruiker vond 12 uur
+  te ver; het beeld staat nog in `status.json`, `STUDY_STATUS_STEPS` in `status.ts` kiest). Wie een
+  trede heeft, draagt die in plaats van de groene rand; het beweegt zolang hij bezig is en staat
+  stil wie stopte. Wie in de lopende periode niet bezig is (pauze of helemaal niet), staat gedimd. `scripts/blokken/status.py` tekent wat voor elke avatar
   gelijk is in `src/blokken/status.json`; `src/blokken/status.ts` kleurt de tegel zelf (de
   hoekpixel is de achtergrond, een navy figuur krijgt een lichter vlak) en maakt er een PNG van in
   de wachtrij van de figuur. Rond een figuur of foto komt enkel de buitenkant. Het vuur blijft

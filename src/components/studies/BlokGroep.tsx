@@ -6,7 +6,7 @@ import type { AppStudyGroup, AppStudyMemberState, AppStudyPeriod } from '../../a
 import { fetchStudyGroupBoard } from '../../api/endpoints';
 import { messageFor, useResource } from '../../api/useResource';
 import { buildingName } from '../../blokken/buildings';
-import { studyTier } from '../../blokken/status';
+import { studyTier, studyTierHours } from '../../blokken/status';
 import type { FigureKey } from '../../blokken/sprites';
 import { formatSpan } from '../../format';
 import { t } from '../../i18n';
@@ -622,8 +622,8 @@ const BoardPage = memo(function BoardPage({
               <InfoButton
                 title={t('Ranglijst', 'Leaderboard')}
                 text={t(
-                  'Groen randje: nu bezig. Vanaf 2 uur vandaag krijg je een gele rand, en om de 2 uur meer: lijnen, vonken, navy en op 12 uur vuur. Het beweegt zolang je bezig bent. Slotje: andere apps op slot. Tik op iemand voor de cijfers; lang drukken om aan te moedigen wie bezig is, of te porren wie dat niet is. Een keer per dag per persoon.',
-                  'Green border: studying now. From 2 hours today you get a yellow border, and more every 2 hours: lines, sparks, navy and fire at 12 hours. It moves while you are studying. Lock: other apps locked. Tap someone for their statistics; long press to cheer on whoever is studying, or nudge everyone else. Once a day per person.',
+                  'Groen randje: nu bezig. Vanaf 2 uur vandaag krijg je een gele rand, en om de 2 uur meer: lijnen, vonken, navy en op 10 uur vuur. Het beweegt zolang je bezig bent. Wie niet bezig is, staat grijs. Slotje: andere apps op slot. Tik op iemand voor de cijfers; lang drukken om aan te moedigen wie bezig is, of te porren wie dat niet is. Een keer per dag per persoon.',
+                  'Green border: studying now. From 2 hours today you get a yellow border, and more every 2 hours: lines, sparks, navy and fire at 10 hours. It moves while you are studying. Whoever is not studying is greyed out. Lock: other apps locked. Tap someone for their statistics; long press to cheer on whoever is studying, or nudge everyone else. Once a day per person.',
                 )}
               />
             ) : null}
@@ -726,6 +726,8 @@ const MemberTile = memo(function MemberTile({
 }) {
   const live = now && member.studying;
   const paused = now && member.paused;
+  // Wie in de lopende periode niet bezig is (pauze of helemaal niet), staat gedimd (15 december 2026).
+  const idle = now && !live;
   // Hoe lang vandaag al, rond de avatar (`StudyStatus`): enkel in de lopende periode, want
   // het gaat over vandaag. Wie een trede heeft, draagt die in plaats van de groene rand.
   const tier = now ? studyTier(member.todaySeconds) : 0;
@@ -750,7 +752,7 @@ const MemberTile = memo(function MemberTile({
         formatSpan(seconds),
         state,
         live && member.locked ? t('apps op slot', 'apps locked') : null,
-        tier > 0 ? t(`vandaag al meer dan ${tier} uur`, `over ${tier} hours today`) : null,
+        tier > 0 ? t(`vandaag al meer dan ${studyTierHours(tier)} uur`, `over ${studyTierHours(tier)} hours today`) : null,
         birdName,
       ]
         .filter(Boolean)
@@ -768,7 +770,7 @@ const MemberTile = memo(function MemberTile({
       onLongPress={more}
       style={({ pressed }) => [styles.tile, pressed && styles.pressed]}
     >
-      <View style={[styles.tileAvatar, tier > 0 ? paused && styles.tileDim : [live && styles.tileLive, paused && styles.tilePaused]]}>
+      <View style={[styles.tileAvatar, tier > 0 ? idle && styles.tileDim : [live && styles.tileLive, paused && styles.tilePaused, idle && styles.tileDim]]}>
         <MemberAvatar member={member} size={TILE_AVATAR} ring={false} status={{ tier, live }} />
         {place <= 3 ? (
           <View style={[styles.badge, styles.badgeRank]}>

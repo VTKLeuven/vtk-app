@@ -2,8 +2,10 @@
 
 Hoe lang je vandaag al studeerde, staat rond je avatar in de ranglijst van je groep
 (december 2026, richting A "Vuur" uit https://claude.ai/artifact/Wf2gjZaw2Gki7APkcq11Y9):
-zes treden, op 2, 4, 6, 8, 10 en 12 uur. Een vonkje, concentratielijnen, opstijgende
-vonken, dan navy met vlammetjes langs de kant, en op 12 uur staat de tegel in brand.
+zes beelden, genoemd naar 2, 4, 6, 8, 10 en 12 uur. Een vonkje, concentratielijnen, opstijgende
+vonken, dan navy met vlammetjes langs de kant, en in het laatste staat de tegel in brand.
+Sinds 15 december 2026 komt dat laatste al op 10 uur en wordt het beeld van 10 (vlammen
+erboven) niet meer getoond: welk beeld op welk uur, kiest `STUDY_STATUS_STEPS` in `status.ts`.
 
 Wat voor elke avatar gelijk is, staat hier al getekend in `src/blokken/status.json`: de
 randen, het vuur, de vonken (`outer`, per trede acht beelden) en de concentratielijnen
