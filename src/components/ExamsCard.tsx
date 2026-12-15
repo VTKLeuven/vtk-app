@@ -91,7 +91,7 @@ export function ExamsCard() {
               </View>
             </View>
             {exam.wished ? (
-              <Wished />
+              <Wished name={name} />
             ) : (
               <WishButtons
                 exam={exam}

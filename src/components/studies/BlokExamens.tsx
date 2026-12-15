@@ -581,7 +581,7 @@ function EventRow({
           {nameOf(member)}
         </Text>
         <View style={styles.eventStatus}>
-          <ExamStatus exam={exam} name={nameOf(member)} today={today} onWished={onWished} />
+          <ExamStatus exam={exam} name={nameOf(member)} today={today} wide onWished={onWished} />
         </View>
       </View>
     </View>
@@ -838,16 +838,21 @@ function ExamRow({
   );
 }
 
-/** Rechts in een rij: "2 wensen" bij je eigen examen, "Gewenst", of de knoppen. */
+/**
+ * Rechts in een rij: "2 wensen" bij je eigen examen, "Gewenst", of de knoppen. `wide`: op een
+ * eigen regel, en dan voluit "Je hebt Bram al succes gewenst!".
+ */
 function ExamStatus({
   exam,
   name,
   today,
+  wide = false,
   onWished,
 }: {
   exam: AppStudyExam;
   name: string;
   today: string;
+  wide?: boolean;
   onWished: (id: string) => void;
 }) {
   if (exam.wishes !== undefined) {
@@ -855,16 +860,19 @@ function ExamStatus({
       <Text style={styles.ok}>{exam.wishes === 1 ? t('1 wens', '1 wish') : t(`${exam.wishes} wensen`, `${exam.wishes} wishes`)}</Text>
     ) : null;
   }
-  if (exam.wished) return <Wished />;
+  if (exam.wished) return <Wished name={wide ? name : undefined} />;
   if (examStarted(exam, today)) return null;
   return <WishButtons exam={exam} name={name} today={today} compact onWished={onWished} />;
 }
 
-export function Wished() {
+/** Dat je al succes wenste: voluit met een naam (15 december 2026), anders kort in een smalle rij. */
+export function Wished({ name }: { name?: string }) {
   return (
     <View style={styles.wished}>
       <Check color={COLORS.okInk} size={14} strokeWidth={2.6} />
-      <Text style={styles.ok}>{t('Gewenst', 'Wished')}</Text>
+      <Text style={[styles.ok, styles.flexShrink]}>
+        {name ? t(`Je hebt ${name} al succes gewenst!`, `You already wished ${name} luck!`) : t('Gewenst', 'Wished')}
+      </Text>
     </View>
   );
 }
@@ -1391,6 +1399,7 @@ const styles = StyleSheet.create({
   },
   searchInput: { flex: 1, paddingVertical: 10, ...TYPE.body, color: COLORS.ink },
   flex: { flex: 1 },
+  flexShrink: { flexShrink: 1 },
   hintBalloon: {
     backgroundColor: COLORS.band,
     borderRadius: 18,
