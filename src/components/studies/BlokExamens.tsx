@@ -543,7 +543,7 @@ function DayCard({
         ) : null}
       </View>
       {exams.length === 0 ? <Text style={styles.hint}>{t('Niemand heeft die dag examen.', 'Nobody has an exam that day.')}</Text> : null}
-      <WishHintFor exams={exams} today={today} side="left" />
+      <WishHintFor exams={exams} today={today} memberOf={memberOf} side="left" />
       {exams.map((exam) => (
         <EventRow key={exam.id} exam={exam} member={memberOf.get(exam.userId)} color={colorOf.get(exam.userId)} today={today} boxed onWished={onWished} />
       ))}
@@ -721,7 +721,7 @@ function WeekAgenda({
         </ScrollView>
       </View>
       <View style={styles.agenda}>
-        <WishHintFor exams={week.flatMap((date) => (byDay.get(date) ?? []).map(withWish))} today={today} side="left" />
+        <WishHintFor exams={week.flatMap((date) => (byDay.get(date) ?? []).map(withWish))} today={today} memberOf={memberOf} side="left" />
         {parts.map((part) =>
           part.list.length === 0 ? (
             <Text key={part.from} style={styles.emptyDays}>
@@ -799,7 +799,7 @@ function DaySheet({
             ? t('1 examen', '1 exam')
             : t(`${exams.length} examens`, `${exams.length} exams`)}
       </Text>
-      <WishHintFor exams={exams} today={today} />
+      <WishHintFor exams={exams} today={today} memberOf={memberOf} />
       {groups.map(([post, list]) => (
         <View key={post} style={styles.post}>
           <Text style={styles.kicker}>{(myPosts.includes(post) ? t(`${post}, jouw post`, `${post}, your post`) : post).toUpperCase()}</Text>
@@ -979,9 +979,22 @@ function canWish(exam: AppStudyExam, today: string): boolean {
 }
 
 /** De ballon, enkel als hij nog moet komen en er in deze lijst iemand te wensen valt. */
-function WishHintFor({ exams, today, side = 'right' }: { exams: AppStudyExam[]; today: string; side?: 'left' | 'right' }) {
+function WishHintFor({
+  exams,
+  today,
+  memberOf,
+  side = 'right',
+}: {
+  exams: AppStudyExam[];
+  today: string;
+  memberOf: Map<string, AppStudyMemberState>;
+  side?: 'left' | 'right';
+}) {
   const seen = useSyncExternalStore(subscribeWishHint, isWishHintSeen);
-  if (seen || !exams.some((exam) => canWish(exam, today))) return null;
+  // De titel noemt wie de eerste knoppen eronder heeft.
+  const first = exams.find((exam) => canWish(exam, today));
+  if (seen || !first) return null;
+  const name = nameOf(memberOf.get(first.userId));
   return (
     <View style={styles.hintBalloon}>
       <View style={styles.hintRow}>
@@ -989,11 +1002,11 @@ function WishHintFor({ exams, today, side = 'right' }: { exams: AppStudyExam[]; 
           <Text style={styles.hintClover}>🍀</Text>
         </View>
         <View style={styles.flex}>
-          <Text style={styles.hintTitle}>{t('Succes wensen', 'Wishing luck')}</Text>
+          <Text style={styles.hintTitle}>{t(`Wens ${name} succes!`, `Wish ${name} luck!`)}</Text>
           <Text style={styles.hintBody}>
             {t(
-              'Het klavertje wenst iemand in één tik succes; die krijgt het als melding. Met het ballonnetje ernaast schrijf je een eigen berichtje. Het kan één keer per examen, tot het begint.',
-              'The clover wishes someone luck in one tap; they get it as a notification. With the speech bubble next to it you write a message of your own. You can do it once per exam, until it starts.',
+              'Het klavertje 4 stuurt een melding naar de persoon dat je hem succes wenst. Je kan ook op het message icoontje klikken om een eigen succes tekstje te sturen. Je kan dit 1 keer doen per examen.',
+              'The four-leaf clover sends the person a notification that you wish them luck. You can also tap the message icon to send your own good-luck message. You can do this once per exam.',
             )}
           </Text>
         </View>
@@ -1148,7 +1161,7 @@ export function MemberExams({ group, userId }: { group: AppStudyGroup; userId: s
               : t(`Nog ${upcoming.length}`, `${upcoming.length} to go`)}
         </Text>
       </View>
-      <WishHintFor exams={exams} today={today} />
+      <WishHintFor exams={exams} today={today} memberOf={new Map([[member.userId, member]])} />
       {exams.map((exam) => {
         const past = exam.date < today;
         return (
