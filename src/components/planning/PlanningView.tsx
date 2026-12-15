@@ -55,6 +55,7 @@ import { ModeBar, PLANNING_MODES, ToolbarButton, type PlanningMode } from './Vie
 import { YellowRoundButton } from '../YellowHead';
 import { t } from '../../i18n';
 import { TabBarSpacer, useTabBarSpace } from '../TabBar';
+import { usePagerLock } from '../TabPager';
 
 const GUTTER = 44;
 /** De hoogte van een uur in de week waarmee ze de eerste keer opent. Knijpen verandert ze; zie `usePinchZoom`. */
@@ -697,6 +698,10 @@ function Grid({
 
 
   const onSettle = (x: number) => setFirst(Math.max(0, Math.min(days.length - 1, Math.round(x / column))));
+  // De pager van Kalender (Planning, Evenementen, Mijn lijst) houdt stil zolang je vinger op de
+  // week ligt (15 december 2026). Op Android ziet een ouder een horizontale veeg voor het kind,
+  // dus nam de pager ze soms over en kwam je niet verder in de week (gemeld op een S24 Ultra).
+  const pagerLock = usePagerLock();
 
   return (
     <View style={styles.root}>
@@ -803,8 +808,15 @@ function Grid({
                 useNativeDriver: true,
                 listener: drag.onHorizontalScroll,
               })}
+              onTouchStart={pagerLock.onTouchStart}
+              onTouchEnd={pagerLock.onTouchEnd}
+              onTouchCancel={pagerLock.onTouchCancel}
+              onScrollBeginDrag={pagerLock.onScrollBeginDrag}
               onMomentumScrollEnd={(e) => onSettle(e.nativeEvent.contentOffset.x)}
-              onScrollEndDrag={(e) => onSettle(e.nativeEvent.contentOffset.x)}
+              onScrollEndDrag={(e) => {
+                pagerLock.onScrollEndDrag();
+                onSettle(e.nativeEvent.contentOffset.x);
+              }}
               extraData={`${now.date}:${now.minutes}:${content.size}:${drag.movingKey ?? ''}:${draft?.date ?? ''}:${draft?.startMin ?? ''}:${hour}`}
               renderItem={({ item }) => (
                 <DayColumn
