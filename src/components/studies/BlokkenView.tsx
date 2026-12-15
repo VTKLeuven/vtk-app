@@ -353,6 +353,10 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
 
   const skipBreak = () => call(() => updateStudySession({ action: 'skipBreak', ...lockReport(session) }));
 
+  /** Van vak wisselen zonder te stoppen: de server knipt de sessie, het gebouw loopt door. */
+  const switchSubject = (subject: string) =>
+    call(() => updateStudySession({ action: 'heartbeat', subject, ...lockReport(session) }));
+
   /** Het slot gaat er meteen af, ook zonder netwerk: niemand blijft opgesloten. */
   const stop = async () => {
     if (!viewerId || !session) return;
@@ -512,6 +516,8 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
           onSkipBreak={() => void skipBreak()}
           onStop={() => void stop()}
           onTasks={saveTasks}
+          planning={planning.data ?? null}
+          onSubject={(subject) => void switchSubject(subject)}
           footer={
             group ? (
               <Pressable

@@ -1,8 +1,8 @@
 import { ChevronDown, Lock, LockOpen, Pause, Play, SkipForward, Square } from 'lucide-react-native';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import type { AppStudyOverview, AppStudySession, AppStudyTask } from '../../api/contract';
+import type { AppPlanning, AppStudyOverview, AppStudySession, AppStudyTask } from '../../api/contract';
 import { buildingName } from '../../blokken/buildings';
 import { liveBuild, nextBuilding, type LiveBuild } from '../../blokken/clock';
 import { isNight } from '../../blokken/daylight';
@@ -13,10 +13,12 @@ import { t } from '../../i18n';
 import { IS_DARK, IS_NAVY } from '../../theme/mode';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../../theme/tokens';
 import { CARD_SHADOW } from '../HomeSection';
+import { Sheet } from '../planning/PlanningSheets';
 import { CardList } from '../ui';
 import { BuildingImage } from './blokArt';
 import { CANNOT_LOCK, LockLine, lockRequired } from './BlokSlot';
 import { TaskList } from './BlokTaken';
+import { SubjectPicker } from './BlokVak';
 import { FocusSheet } from './FocusSheet';
 
 /** "54:12", en "1:04:12" boven het uur. */
@@ -42,6 +44,8 @@ export function BlokBezig({
   onSkipBreak,
   onStop,
   onTasks,
+  planning,
+  onSubject,
   footer,
 }: {
   overview: AppStudyOverview;
@@ -54,11 +58,20 @@ export function BlokBezig({
   onSkipBreak: () => void;
   onStop: () => void;
   onTasks: (buildId: string, tasks: AppStudyTask[]) => void;
+  /** Je lessenrooster, voor de vakken in het blad; null zonder. */
+  planning: AppPlanning | null;
+  /** Van vak wisselen zonder te stoppen; de tijd tot nu blijft bij het vorige vak. */
+  onSubject: (subject: string) => void;
   /** Je groep, als rij onder je taken. */
   footer?: React.ReactNode;
 }) {
   const [focusSheet, setFocusSheet] = useState(false);
   const [showTasks, setShowTasks] = useState(false);
+  const [subjectSheet, setSubjectSheet] = useState(false);
+  // Het blad meldt elke letter die je tikt; pas bij het sluiten gaat het vak naar de server.
+  const [draft, setDraft] = useState('');
+  const draftRef = useRef('');
+  const subject = session.subject?.trim() ?? '';
   const tasks = session.build?.tasks ?? [];
   const night = isNight();
   const live = liveBuild(session, elapsed);
@@ -67,6 +80,20 @@ export function BlokBezig({
   // In het navy thema is het vlak altijd navy, zodat het één geheel is met de kop.
   const dark = night || IS_DARK || IS_NAVY;
   const { big, line } = clockText(session, live, elapsed);
+
+  const chooseDraft = (value: string) => {
+    draftRef.current = value;
+    setDraft(value);
+  };
+  const openSubjects = () => {
+    chooseDraft(subject);
+    setSubjectSheet(true);
+  };
+  const closeSubjects = () => {
+    setSubjectSheet(false);
+    const next = draftRef.current.trim();
+    if (next !== subject) onSubject(next);
+  };
 
   const stop = () => {
     const unfinished = live && session.build?.targetSeconds && !live.finished && live.seconds >= 300;
@@ -118,6 +145,22 @@ export function BlokBezig({
             ) : null}
             <Text style={styles.line}>{line}</Text>
           </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={
+              subject
+                ? t(`Vak: ${subject}. Tik om van vak te wisselen`, `Course: ${subject}. Tap to switch course`)
+                : t('Vak kiezen', 'Choose a course')
+            }
+            disabled={busy}
+            onPress={openSubjects}
+            style={({ pressed }) => [styles.pill, (pressed || busy) && styles.pressed]}
+          >
+            <Text style={styles.pillText} numberOfLines={1}>
+              {subject || t('Vak kiezen', 'Choose a course')}
+            </Text>
+            <ChevronDown color={COLORS.muted} size={17} />
+          </Pressable>
         </View>
 
         {session.locked ? null : CAN_LOCK && !session.paused ? (
@@ -172,6 +215,24 @@ export function BlokBezig({
         </CardList>
       </View>
 
+      {subjectSheet ? (
+        <Sheet visible title={t('Waaraan werk je nu?', 'What are you working on now?')} onClose={closeSubjects}>
+          <Text style={styles.sheetHint}>
+            {t(
+              'Je gebouw bouwt gewoon verder. De tijd tot nu blijft bij het vorige vak.',
+              'Your building keeps growing. The time so far stays with the previous course.',
+            )}
+          </Text>
+          <SubjectPicker
+            value={draft}
+            onChange={chooseDraft}
+            subjects={overview.subjects}
+            planning={planning}
+            onDone={closeSubjects}
+          />
+        </Sheet>
+      ) : null}
+
       {focusSheet ? (
         <FocusSheet
           onClose={() => setFocusSheet(false)}
@@ -186,10 +247,10 @@ export function BlokBezig({
   );
 }
 
+/** Het vak staat niet in de regel: dat is de pil eronder, waarmee je wisselt. */
 function clockText(session: AppStudySession, live: LiveBuild | null, elapsed: number): { big: string; line: string } {
-  const at = session.subject ? t(`, aan ${session.subject}`, `, on ${session.subject}`) : '';
   if (!live || !session.build) {
-    return { big: shortClock(session.seconds + (session.paused ? 0 : elapsed)), line: session.subject ?? t('Bezig', 'Busy') };
+    return { big: shortClock(session.seconds + (session.paused ? 0 : elapsed)), line: t('Bezig', 'Busy') };
   }
   const target = session.build.targetSeconds;
   const paused = session.paused ? t('Gepauzeerd. ', 'Paused. ') : '';
@@ -202,14 +263,14 @@ function clockText(session: AppStudySession, live: LiveBuild | null, elapsed: nu
       line:
         paused +
         (next
-          ? t(`Nog ${left} min tot je ${live.finished ? 'volgende' : 'eerste'} gebouw${at}`, `${left} min to your ${live.finished ? 'next' : 'first'} building${at}`)
-          : t(`Groter wordt het niet${at}`, `It does not get bigger${at}`)),
+          ? t(`Nog ${left} min tot je ${live.finished ? 'volgende' : 'eerste'} gebouw`, `${left} min to your ${live.finished ? 'next' : 'first'} building`)
+          : t(`Groter wordt het niet`, `It does not get bigger`)),
     };
   }
   if (live.finished) {
     return {
       big: shortClock(live.seconds),
-      line: paused + t(`Het gebouw is af. Je tijd telt verder tot je stopt${at}`, `The building is finished. Your time counts until you stop${at}`),
+      line: paused + t(`Het gebouw is af. Je tijd telt verder tot je stopt`, `The building is finished. Your time counts until you stop`),
     };
   }
   if (live.pomodoro) {
@@ -220,12 +281,12 @@ function clockText(session: AppStudySession, live: LiveBuild | null, elapsed: nu
         paused +
         (resting
           ? t(`Pauze, daarna ronde ${round + 1} van ${rounds}`, `Break, then round ${round + 1} of ${rounds}`)
-          : t(`Ronde ${round} van ${rounds}${at}`, `Round ${round} of ${rounds}${at}`)),
+          : t(`Ronde ${round} van ${rounds}`, `Round ${round} of ${rounds}`)),
     };
   }
   return {
     big: shortClock(target - live.seconds),
-    line: paused + t(`nog te gaan van ${formatSpan(target)}${at}`, `to go of ${formatSpan(target)}${at}`),
+    line: paused + t(`nog te gaan van ${formatSpan(target)}`, `to go of ${formatSpan(target)}`),
   };
 }
 
@@ -287,6 +348,21 @@ const styles = StyleSheet.create({
   rowValue: { ...TYPE.body, color: COLORS.body },
   flipped: { transform: [{ rotate: '180deg' }] },
   hint: { ...TYPE.small, color: COLORS.muted, textAlign: 'center' },
+  pill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'center',
+    gap: 6,
+    maxWidth: '100%',
+    minHeight: 44,
+    marginTop: SPACING.sm,
+    paddingLeft: 18,
+    paddingRight: 14,
+    borderRadius: RADIUS.pill,
+    backgroundColor: COLORS.wash,
+  },
+  pillText: { flexShrink: 1, fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.strong },
+  sheetHint: { ...TYPE.small, color: COLORS.muted },
   controls: { flexDirection: 'row', gap: SPACING.md },
   control: {
     flex: 1,

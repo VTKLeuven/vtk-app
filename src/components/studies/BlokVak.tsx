@@ -37,6 +37,9 @@ const SECTION_TITLES: Record<SubjectSection['key'], string> = {
  *
  * Bovenaan staat het vrije veld, dan je favorieten (de ster, bewaard op dit toestel), en daaronder de
  * rest per semester, met het lopende open (`subjectSections`).
+ *
+ * Zonder `tasks` is het enkel het vak: zo wissel je tijdens het bouwen van vak (`BlokBezig`),
+ * en daar staan je taken al onder de klok.
  */
 export function SubjectPicker({
   value,
@@ -54,9 +57,9 @@ export function SubjectPicker({
   subjects: string[];
   /** Je lessenrooster, zodat je niets hoeft over te typen; null zonder. */
   planning: AppPlanning | null;
-  tasks: string[];
-  onTasks: (tasks: string[]) => void;
-  onManage: () => void;
+  tasks?: string[];
+  onTasks?: (tasks: string[]) => void;
+  onManage?: () => void;
   onDone: () => void;
 }) {
   const sections = subjectSections(planning, subjects, nowInLeuven().date);
@@ -153,10 +156,14 @@ export function SubjectPicker({
           </CardList>
         );
       })}
-      <Text style={styles.heading}>{t('Wat wil je afwerken?', 'What do you want to finish?')}</Text>
-      <TaskInputs tasks={tasks} onChange={onTasks} />
+      {tasks && onTasks ? (
+        <>
+          <Text style={styles.heading}>{t('Wat wil je afwerken?', 'What do you want to finish?')}</Text>
+          <TaskInputs tasks={tasks} onChange={onTasks} />
+        </>
+      ) : null}
       <Button label={t('Klaar', 'Done')} onPress={onDone} />
-      <Button label={t('Vakken beheren', 'Manage courses')} variant="ghost" onPress={onManage} />
+      {onManage ? <Button label={t('Vakken beheren', 'Manage courses')} variant="ghost" onPress={onManage} /> : null}
     </>
   );
 }
