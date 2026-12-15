@@ -180,9 +180,12 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
    rol `SCANNER` geven, aan de deur, aan wie komt bijspringen.
 4. **iOS en Android doen hetzelfde.** Geen platformspecifieke schermen.
 5. **Geen dependency die de Expo SDK al dekt.**
-6. **Geen emoji in de UI**; iconen komen uit `lucide-react-native`. De enige uitzondering
-   is het klavertje bij succes wensen voor een examen ("Succes 🍀", ook in de melding),
-   op uitdrukkelijke vraag van de gebruiker (14 december 2026).
+6. **Geen emoji in de UI**; iconen komen uit `lucide-react-native`. Het klavertje bij
+   succes wensen voor een examen is een eigen tekening (`src/components/Clover.tsx`, 15
+   december 2026, optie 20 uit https://claude.ai/artifact/REcDC5Z21sSDXDxCVatpzQ): schuin
+   als een X met een steel, want een plus leest als een bloem, en de emoji van Apple stond
+   niet in het midden van de knop. Enkel in tekst die als bericht vertrekt (de melding, de
+   voorstellen voor een eigen berichtje) blijft het 🍀.
 7. **Tweetalig: Nederlands en Engels** (eind november 2026). Nederlands is de
    standaard; bij de eerste start kies je (`LanguageChoice`), later onder Meer ›
    je naam. **Elke tekst die de app zelf toont, staat er in beide talen**, naast
@@ -695,7 +698,7 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
   binnen vier minuten na een keer aan de volgende, dan loopt het door (`longestFocus`,
   `STUDY_SWITCH_GRACE_MS`; niet na een pomodoro met pauzes). Van een keer van daarvoor is enkel
   de som bekend; die telt nog helemaal. Een groepsgenoot ziet een deel
-  ervan met een tik op je naam in de ranglijst (`studiegenoot/[id]`, zoals in YeolPumTa), met de
+  ervan met een tik op je naam in de ranglijst (`studiegenoot/[id]`, zoals in YeolPumTa); een tik op de avatar daar toont hem in het groot (`AvatarZoom`, 15 december 2026), met de
   apps die je openliet bij het slot (`allowedAppsReport` in `src/focus.ts`; op een iPhone enkel
   hoeveel). De ranglijst van een groep opent op vandaag en is per persoon een raster van vier
   per rij (december 2026, optie A uit https://claude.ai/artifact/9tbi1QQ8AxArFrvbrv5avN): wie
@@ -755,8 +758,8 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
   week als agenda; lege dagen na elkaar worden één regel; door de strook veeg je van week tot
   week). De kalender opent op de maand van de examenperiode (januari of juni, `examPeriodMonth`),
   niet op die van vandaag, met daarin de eerstvolgende dag met een examen. Naar je eigen examens
-  gaat een klein rond potloodknopje naast de pillen, geen rij onder de kalender. Een rond klavertje (enkel 🍀, sinds 15
-  december 2026; op Home blijft het "Wens Marie succes 🍀") wenst in één tik succes, en een rond knopje ernaast stuurt een
+  gaat een klein rond potloodknopje naast de pillen, geen rij onder de kalender. Een rond klavertje (enkel het klavertje, `Clover`, sinds 15
+  december 2026; op Home "Wens Marie succes" met het klavertje erachter) wenst in één tik succes, en een rond knopje ernaast stuurt een
   eigen berichtje; een navy ballon zegt de eerste keer wat de twee doen (`WishHintFor`). Ze staan bij elk examen
   (`BlokExamens.tsx`, `src/exams.ts`). Met een rond poppetje naast het potlood (of een tik op een naam in de legende) zie
   je enkel de examens van één persoon, in beide kalenders (15 december 2026, op vraag van de gebruiker; in het praesidium

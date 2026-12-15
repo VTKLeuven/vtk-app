@@ -23,6 +23,7 @@ import { getPref, setPref } from '../../storage';
 import { addDays, dayNumber, daysBetween, mondayOf, monthSpan, shortDay, weekdayShort } from '../../planning/grid';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../../theme/tokens';
 import { CARD_SHADOW } from '../HomeSection';
+import { Clover } from '../Clover';
 import { MarqueeText } from '../MarqueeText';
 import { MonthGrid, SplitExamBar } from '../planning/MonthGrid';
 import { Sheet } from '../planning/PlanningSheets';
@@ -883,7 +884,7 @@ export function Wished({ name }: { name?: string }) {
 
 /**
  * Succes wensen in één tik, en ernaast een rond knopje voor een eigen berichtje.
- * `compact`: een rond klavertje in een rij; anders "Wens Marie succes 🍀" over de breedte (Home).
+ * `compact`: een rond klavertje in een rij; anders "Wens Marie succes" met het klavertje over de breedte (Home).
  */
 export function WishButtons({
   exam,
@@ -924,9 +925,16 @@ export function WishButtons({
         style={({ pressed }) => [styles.wish, compact ? styles.wishRound : styles.wishWide, (pressed || busy) && styles.pressed]}
       >
         {/* In een rij enkel het klavertje (15 december 2026); wat het doet, zegt `WishHint` één keer. */}
-        <Text style={[styles.wishText, compact && styles.wishClover]} numberOfLines={1}>
-          {compact ? '🍀' : t(`Wens ${name} succes 🍀`, `Wish ${name} luck 🍀`)}
-        </Text>
+        {compact ? (
+          <Clover size={22} />
+        ) : (
+          <View style={styles.wishLabel}>
+            <Text style={styles.wishText} numberOfLines={1}>
+              {t(`Wens ${name} succes`, `Wish ${name} luck`)}
+            </Text>
+            <Clover size={18} />
+          </View>
+        )}
       </Pressable>
       <Pressable
         accessibilityRole="button"
@@ -1007,7 +1015,7 @@ function WishHintFor({
     <View style={styles.hintBalloon}>
       <View style={styles.hintRow}>
         <View style={styles.hintIcon}>
-          <Text style={styles.hintClover}>🍀</Text>
+          <Clover size={22} />
         </View>
         <View style={styles.flex}>
           <Text style={styles.hintTitle}>{t(`Wens ${name} succes!`, `Wish ${name} luck!`)}</Text>
@@ -1241,7 +1249,7 @@ function WishSheet({
           {text.length}/{STUDY_EXAM_MESSAGE_MAX}
         </Text>
       </View>
-      <Button label={t('Stuur 🍀', 'Send 🍀')} busy={busy} disabled={clean.length === 0} onPress={() => onSend(clean)} />
+      <Button label={t('Stuur', 'Send')} busy={busy} disabled={clean.length === 0} onPress={() => onSend(clean)} />
     </Sheet>
   );
 }
@@ -1351,7 +1359,7 @@ const styles = StyleSheet.create({
   },
   wishWide: { flex: 1, height: 44, borderRadius: 22 },
   wishRound: { width: 36, paddingHorizontal: 0 },
-  wishClover: { fontSize: 17, lineHeight: 21 },
+  wishLabel: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 },
   ownButtonActive: { backgroundColor: COLORS.selected },
   personChip: {
     flexDirection: 'row',
@@ -1416,7 +1424,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  hintClover: { fontSize: 17, lineHeight: 21 },
   hintTitle: { fontFamily: FONTS.semibold, fontSize: 16, lineHeight: 21, color: COLORS.yellow },
   hintBody: { ...TYPE.small, fontSize: 14, lineHeight: 20, color: COLORS.onDark, marginTop: 3 },
   hintButton: {

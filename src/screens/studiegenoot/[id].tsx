@@ -1,9 +1,9 @@
 import { useLocalSearchParams } from 'expo-router';
 import { LockKeyhole } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, RefreshControl, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
-import type { AppStudyMemberStats } from '../../api/contract';
+import type { AppStudyMemberState, AppStudyMemberStats } from '../../api/contract';
 import { fetchStudyMemberStats, fetchStudyOverview } from '../../api/endpoints';
 import { messageFor, useResource } from '../../api/useResource';
 import { HeadScroll } from '../../components/HeadScroll';
@@ -60,7 +60,7 @@ export default function StudiegenootScreen() {
     >
       {member ? (
         <View style={styles.who}>
-          <MemberAvatar member={member} size={52} />
+          <AvatarZoom member={member} />
           <View style={styles.flex}>
             <Text style={styles.name} numberOfLines={1}>
               {member.name}
@@ -115,6 +115,43 @@ export default function StudiegenootScreen() {
 }
 
 /** Eén periode: het totaal met de pijlen, de cijfers en de apps. Haalt zichzelf op. */
+/**
+ * De avatar bovenaan; een tik toont hem in het groot (15 december 2026, op vraag van de
+ * gebruiker), of het nu een foto, een figuur, een tekening of een avatar uit de winkel is.
+ * Een tik ernaast of terug sluit hem.
+ */
+function AvatarZoom({ member }: { member: AppStudyMemberState }) {
+  const [open, setOpen] = useState(false);
+  const { width } = useWindowDimensions();
+  const size = Math.min(width - SPACING.xl * 2, 320);
+  return (
+    <>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={t(`Avatar van ${member.name} in het groot`, `${member.name}'s avatar, enlarged`)}
+        hitSlop={6}
+        onPress={() => setOpen(true)}
+        style={({ pressed }) => pressed && styles.pressed}
+      >
+        <MemberAvatar member={member} size={52} />
+      </Pressable>
+      <Modal visible={open} transparent animationType="fade" statusBarTranslucent onRequestClose={() => setOpen(false)}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('Sluiten', 'Close')}
+          onPress={() => setOpen(false)}
+          style={styles.zoom}
+        >
+          <MemberAvatar member={member} size={size} ring={false} />
+          <Text style={styles.zoomName} numberOfLines={1}>
+            {member.name}
+          </Text>
+        </Pressable>
+      </Modal>
+    </>
+  );
+}
+
 function MemberPage({
   groupId,
   userId,
@@ -306,6 +343,10 @@ const styles = StyleSheet.create({
   stale: { opacity: 0.45 },
   flex: { flex: 1, minWidth: 0 },
   who: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
+  pressed: { opacity: 0.7 },
+  // Hetzelfde zwart als de fotoviewer (`PhotoViewer`).
+  zoom: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: SPACING.lg, padding: SPACING.xl, backgroundColor: 'rgba(0,0,0,0.94)' },
+  zoomName: { fontFamily: FONTS.bold, fontSize: 20, color: COLORS.onDark },
   name: { fontFamily: FONTS.bold, fontSize: 18, color: COLORS.ink },
   live: { color: COLORS.okInk },
   cardTitle: { ...TYPE.cardTitle, color: COLORS.ink, marginBottom: SPACING.sm },

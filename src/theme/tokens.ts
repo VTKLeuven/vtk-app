@@ -425,6 +425,17 @@ const TRAIN_KIND_DARK: { [K in keyof typeof TRAIN_KIND_LIGHT]: string } = {
 };
 export const TRAIN_KIND = IS_DARK ? TRAIN_KIND_DARK : TRAIN_KIND_LIGHT;
 
+/**
+ * Het klavertje bij succes wensen (`Clover`, 15 december 2026, optie 20 uit
+ * https://claude.ai/artifact/REcDC5Z21sSDXDxCVatpzQ): twee groenen om en om en een
+ * donkerder steel. Gelijk in elk thema; het staat op navy en op geel.
+ */
+export const CLOVER = {
+  leaf: '#2FA84F',
+  leafLight: '#62D37F',
+  stem: '#2A9446',
+};
+
 export const SPACING = {
   xs: 4,
   sm: 8,

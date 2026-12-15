@@ -10,6 +10,7 @@ import { asMember, examWhen, firstName, shortTime } from '../exams';
 import { t } from '../i18n';
 import { useApp } from '../state/app';
 import { COLORS, FONTS, SPACING, TYPE } from '../theme/tokens';
+import { Clover } from './Clover';
 import { CARD_SHADOW } from './HomeSection';
 import { MemberAvatar } from './studies/blokArt';
 import { WishButtons, Wished } from './studies/BlokExamens';
@@ -19,7 +20,7 @@ const MAX_OTHERS = 3;
 
 /**
  * "Examens in je groepen" onder Voor jou op Home (december 2026): wie van je groepen
- * vandaag of morgen examen heeft, met "Wens Marie succes 🍀" en een eigen berichtje, en
+ * vandaag of morgen examen heeft, met "Wens Marie succes" en het klavertje en een eigen berichtje, en
  * wie jou succes wenste voor je eigen examen van vandaag of morgen. Enkel vandaag en
  * morgen: alle examens staan in de examenkalender van de groep. Zonder iets daarvan
  * staat er niets.
@@ -53,11 +54,14 @@ export function ExamsCard() {
         const names = exam.from.map((wish) => wish.name);
         return (
           <View key={exam.id} style={styles.block}>
-            <Text style={styles.name}>
-              {exam.from.length === 1
-                ? t(`${names[0]} wenst je succes 🍀`, `${names[0]} wishes you luck 🍀`)
-                : t(`${exam.from.length} mensen wensen je succes 🍀`, `${exam.from.length} people wish you luck 🍀`)}
-            </Text>
+            <View style={styles.nameRow}>
+              <Text style={styles.nameFlex}>
+                {exam.from.length === 1
+                  ? t(`${names[0]} wenst je succes`, `${names[0]} wishes you luck`)
+                  : t(`${exam.from.length} mensen wensen je succes`, `${exam.from.length} people wish you luck`)}
+              </Text>
+              <Clover size={18} />
+            </View>
             <Text style={styles.detail}>
               {`${exam.subject}, ${examWhen(exam, data.today)}.`}
               {exam.from.length > 1 ? ` ${joinNames(names)}.` : ''}
@@ -135,6 +139,8 @@ const styles = StyleSheet.create({
   person: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
   personText: { flex: 1, minWidth: 0 },
   name: { fontFamily: FONTS.semibold, fontSize: 15, lineHeight: 20, color: COLORS.ink },
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  nameFlex: { fontFamily: FONTS.semibold, fontSize: 15, lineHeight: 20, color: COLORS.ink, flexShrink: 1 },
   detail: { ...TYPE.small, color: COLORS.muted },
   quote: {
     ...TYPE.small,
