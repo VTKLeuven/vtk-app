@@ -1,6 +1,8 @@
 """Nieuwe dieren voor de winkel (december 2026): `python3 scripts/blokken/dieren.py`.
 
-Een wilde eend (woerd en vrouwtje) naast de badeend, een panda, een bij en een schildpad.
+Een wilde eend (woerd en vrouwtje) naast de badeend, een panda, een bij, een schildpad en
+Meimei (15 december 2026, op vraag van een student naar haar eigen tekening): een grijze kat
+van voren, met strepen, donkere oorpuntjes en een pootafdruk op haar buik.
 De panda en de bij zijn op 12 december 2026 opnieuw getekend: de panda leek een alien, want
 zijn vlekken liepen schuin naar binnen. Hij kreeg er twee tekeningen bij (met bamboe, en over
 de rand), die wie de panda heeft zelf kiest (`STUDY_AVATAR_VARIANTS` in het contract).
@@ -223,8 +225,37 @@ def schildpad():
   d.centreer()
   return d
 
+def meimei():
+  # Van voren, zittend: lichtgrijs met donkere strepen op het voorhoofd en de wangen, zwarte
+  # oorpuntjes, grote ogen met een glimlicht, een witte buik met een pootafdruk
+  INK.update({'i': '#dcdde3', 'I': '#b3b5c0', 'D': '#6b6d78'})
+  d = Doek('#cfe0ee')
+  d.ascii([
+    '....................',
+    '..xx............xx..',
+    '..xDD..........DDx..',
+    '..xDID........DIDx..',
+    '..DIiIDDDDDDDDIiID..',
+    '..DiiiiDiDDiDiiiiD..',
+    '..DiiiiiiDDiiiiiiD..',
+    '.DDiixwiiiiiixwiiDD.',
+    '..DiixxiiiiiixxiiD..',
+    '.DDiiiiiixxiiiiiiDD.',
+    '..DiiiiiiDDiiiiiiD..',
+    '...DiiiiDiiDiiiiD...',
+    '....DIIIIIIIIIID....',
+    '...DiDiiiiiiiiDiD...',
+    '..DDiiizzzzzziiiDD..',
+    '..DiiiizxzzxziiiiD..',
+    '..DDiiixzxxzxiiiDD..',
+    '..DiiiizxxxxziiiiD..',
+    '..DiiiIzzxxzzIiiiD..',
+    '..DiiiIiiDDiiIiiiD..',
+  ])
+  return d
+
 ALLE = {'woerd': woerd, 'eendvrouw': eendvrouw, 'panda': panda, 'panda-bamboe': panda_bamboe, 'panda-gluurt': panda_gluurt,
-        'bij': bij, 'schildpad': schildpad}
+        'bij': bij, 'schildpad': schildpad, 'meimei': meimei}
 
 if __name__ == '__main__':
   for naam, teken in ALLE.items():
