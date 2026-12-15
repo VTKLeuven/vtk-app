@@ -40,6 +40,8 @@ export function brussels(iso: string): { date: string; minutes: number } {
 
 /** "9:05"; na middernacht van de dag ervoor "1:30 +1". */
 export function clockText(minutes: number): string {
+  // Tot middernacht, en niet "0:00 +1": sinds 15 december 2026 stopt een dag daar.
+  if (minutes === 1440) return '24:00';
   const day = Math.floor(minutes / 1440);
   const rest = ((minutes % 1440) + 1440) % 1440;
   const text = `${Math.floor(rest / 60)}:${String(rest % 60).padStart(2, '0')}`;
@@ -63,17 +65,31 @@ const minutesBetween = (from: string, to: string) => (new Date(to).getTime() - n
 export function Timeline({ title, days, sittings }: { title: string; days: string[]; sittings: TimelineSitting[] }) {
   if (sittings.length === 0) return null;
   const now = new Date().toISOString();
-  const blocks = sittings.map((sitting) => {
+  // Een keer over middernacht staat op twee dagen (15 december 2026): tot dan hield ze op de
+  // eerste dag op aan 24u, en stond ze op de dag erna nergens.
+  const blocks = sittings.flatMap((sitting) => {
     const start = brussels(sitting.startedAt);
-    const span = minutesBetween(sitting.startedAt, sitting.endedAt ?? now);
-    const to = Math.min(1440, start.minutes + Math.max(span, 4));
-    const pauses = (sitting.pauses ?? [])
-      .map((pause) => ({
-        from: Math.max(start.minutes, start.minutes + minutesBetween(sitting.startedAt, pause.from)),
-        to: Math.min(to, start.minutes + minutesBetween(sitting.startedAt, pause.to)),
-      }))
-      .filter((pause) => pause.to > pause.from);
-    return { date: start.date, from: start.minutes, to, open: !sitting.endedAt, pauses };
+    const end = start.minutes + Math.max(minutesBetween(sitting.startedAt, sitting.endedAt ?? now), 4);
+    const pauses = (sitting.pauses ?? []).map((pause) => ({
+      from: start.minutes + minutesBetween(sitting.startedAt, pause.from),
+      to: start.minutes + minutesBetween(sitting.startedAt, pause.to),
+    }));
+    const pieces = [];
+    for (let day = 0; day * 1440 < end; day += 1) {
+      const from = Math.max(start.minutes, day * 1440);
+      const to = Math.min(end, (day + 1) * 1440);
+      if (to <= from) continue;
+      pieces.push({
+        date: addDays(start.date, day),
+        from: from - day * 1440,
+        to: to - day * 1440,
+        open: !sitting.endedAt && to === end,
+        pauses: pauses
+          .map((pause) => ({ from: Math.max(from, pause.from) - day * 1440, to: Math.min(to, pause.to) - day * 1440 }))
+          .filter((pause) => pause.to > pause.from),
+      });
+    }
+    return pieces;
   });
   const single = days.length === 1;
   const paused = blocks.some((block) => block.pauses.length > 0);
