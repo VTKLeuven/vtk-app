@@ -755,8 +755,13 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
   week als agenda; lege dagen na elkaar worden één regel; door de strook veeg je van week tot
   week). De kalender opent op de maand van de examenperiode (januari of juni, `examPeriodMonth`),
   niet op die van vandaag, met daarin de eerstvolgende dag met een examen. Naar je eigen examens
-  gaat een klein rond potloodknopje naast de pillen, geen rij onder de kalender. "Succes 🍀" in één tik en een rond knopje voor een eigen berichtje staan
-  bij elk examen (`BlokExamens.tsx`, `src/exams.ts`). De praesidiumgroep (tachtig mensen) heeft
+  gaat een klein rond potloodknopje naast de pillen, geen rij onder de kalender. Een rond klavertje (enkel 🍀, sinds 15
+  december 2026; op Home blijft het "Wens Marie succes 🍀") wenst in één tik succes, en een rond knopje ernaast stuurt een
+  eigen berichtje; een navy ballon zegt de eerste keer wat de twee doen (`WishHintFor`). Ze staan bij elk examen
+  (`BlokExamens.tsx`, `src/exams.ts`). Met een rond poppetje naast het potlood (of een tik op een naam in de legende) zie
+  je enkel de examens van één persoon, in beide kalenders (15 december 2026, op vraag van de gebruiker; in het praesidium
+  met een zoekveld, en dan met diens lijntjes en de dag eronder). Op de cijfers van een groepsgenoot (`studiegenoot/[id]`)
+  staan zijn examens bovenaan (`MemberExams`). De praesidiumgroep (tachtig mensen) heeft
   enkel de maand (ook `MonthGrid`), met per dag hoeveel examens in plaats van het lijntje (geel,
   en donker vanaf vier), en Iedereen
   (standaard) of Mijn post in de kop; een tik opent een blad met die dag per post, je eigen post eerst. Bouw daar

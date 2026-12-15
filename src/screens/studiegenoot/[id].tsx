@@ -9,6 +9,7 @@ import { messageFor, useResource } from '../../api/useResource';
 import { HeadScroll } from '../../components/HeadScroll';
 import { YellowHead } from '../../components/YellowHead';
 import { MemberAvatar, Segments } from '../../components/studies/blokArt';
+import { MemberExams } from '../../components/studies/BlokExamens';
 import { BarCard, RowsCard } from '../../components/studies/BlokGrafiek';
 import { PeriodPager, PeriodStepper, rangeText, useOlderMap } from '../../components/studies/BlokPeriode';
 import { Timeline, brussels, clockText } from '../../components/studies/BlokSessies';
@@ -80,6 +81,9 @@ export default function StudiegenootScreen() {
       {member && !member.isYou && group ? (
         <Button label={t('Op bezoek', 'Visit')} variant="ghost" onPress={() => router.push(`/bezoek/${userId}?groep=${encodeURIComponent(groupId)}`)} />
       ) : null}
+
+      {/* Zijn examens, zoals de groep ze in de kalender ziet (15 december 2026). */}
+      {group ? <MemberExams group={group} userId={userId} /> : null}
 
       <Segments
         value={period}

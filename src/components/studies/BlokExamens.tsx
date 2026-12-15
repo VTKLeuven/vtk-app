@@ -1,5 +1,5 @@
-import { Check, ChevronLeft, ChevronRight, MessageCircle, PencilLine, Plus } from 'lucide-react-native';
-import { useMemo, useRef, useState } from 'react';
+import { Check, ChevronLeft, ChevronRight, MessageCircle, PencilLine, Plus, Search, UserRound, X } from 'lucide-react-native';
+import { useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, type ScrollViewInstance, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import type { AppStudyExam, AppStudyGroup, AppStudyGroupExams, AppStudyMemberState } from '../../api/contract';
@@ -65,6 +65,15 @@ export function GroupExams({ group }: { group: AppStudyGroup }) {
   const [sheetDay, setSheetDay] = useState<string | null>(null);
   const [wished, setWished] = useState<Set<string>>(new Set());
   const [scope, setScope] = useState<Scope>('all');
+  // Enkel de examens van één persoon (15 december 2026), in beide kalenders.
+  const [person, setPersonState] = useState<string | null>(null);
+  const [picking, setPicking] = useState(false);
+  const setPerson = (next: string | null) => {
+    setPersonState(next);
+    setSelected(null);
+    setMonth(null);
+    setSheetDay(null);
+  };
   const [view, setViewState] = useState<ExamView>(() => (getPref(VIEW_PREF) === 'week' ? 'week' : 'maand'));
   const setView = (next: ExamView) => {
     setViewState(next);
@@ -80,25 +89,38 @@ export function GroupExams({ group }: { group: AppStudyGroup }) {
     const all = (data?.exams ?? [])
       .filter((exam) => memberOf.has(exam.userId))
       .sort((a, b) => a.date.localeCompare(b.date) || (a.time ?? '99').localeCompare(b.time ?? '99'));
+    if (person) return all.filter((exam) => exam.userId === person);
     if (!praesidium || scope === 'all') return all;
     // Mijn post: wie een post met je deelt, en jezelf.
     return all.filter((exam) => {
       const member = memberOf.get(exam.userId);
       return member?.isYou || postsOf(member).some((post) => myPosts.includes(post));
     });
-  }, [data, memberOf, praesidium, scope, myPosts]);
+  }, [data, memberOf, praesidium, scope, myPosts, person]);
+  // Wie er examens heeft, voor de keuze van één persoon: jezelf eerst, dan op naam.
+  const examCount = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const exam of data?.exams ?? []) if (memberOf.has(exam.userId)) map.set(exam.userId, (map.get(exam.userId) ?? 0) + 1);
+    return map;
+  }, [data, memberOf]);
+  const chosen = person ? memberOf.get(person) : undefined;
+  // Eén persoon in het praesidium: diens lijntjes en de dag eronder, zoals in een gewone groep.
+  const counts = praesidium && !person;
 
   const openPlanning = () =>
     router.push({ pathname: '/kalender', params: { tab: 'planning', blok: '1', n: String(Date.now()) } });
 
   const toggle = praesidium ? (
     <ViewToggle
-      value={scope}
+      value={person ? null : scope}
       options={[
         { value: 'all', label: t(`Iedereen (${group.members.length})`, `Everyone (${group.members.length})`) },
         { value: 'post', label: t('Mijn post', 'My post') },
       ]}
-      onChange={setScope}
+      onChange={(next) => {
+        setScope(next);
+        if (person) setPerson(null);
+      }}
     />
   ) : (
     <ViewToggle
@@ -131,7 +153,57 @@ export function GroupExams({ group }: { group: AppStudyGroup }) {
       <PencilLine color={COLORS.strong} size={15} />
     </Pressable>
   );
-  const heading = <SectionHeading after={info} right={<View style={styles.headRight}>{own}{toggle}</View>}>{t('Examens', 'Exams')}</SectionHeading>;
+  // Wiens examens: een rond knopje met een poppetje, gevuld zolang er iemand gekozen is.
+  const who = (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={t('Examens van één persoon', 'Exams of one person')}
+      accessibilityState={{ selected: person !== null }}
+      hitSlop={6}
+      onPress={() => setPicking(true)}
+      style={({ pressed }) => [styles.ownButton, person !== null && styles.ownButtonActive, pressed && styles.pressed]}
+    >
+      <UserRound color={person !== null ? COLORS.onSelected : COLORS.strong} size={15} />
+    </Pressable>
+  );
+  const heading = (
+    <SectionHeading after={info} right={<View style={styles.headRight}>{who}{own}{toggle}</View>}>
+      {t('Examens', 'Exams')}
+    </SectionHeading>
+  );
+  const picker = picking ? (
+    <PersonSheet
+      members={group.members.filter((member) => examCount.has(member.userId))}
+      counts={examCount}
+      colorOf={colorOf}
+      praesidium={praesidium}
+      chosen={person}
+      onPick={(next) => {
+        setPerson(next);
+        setPicking(false);
+      }}
+      onClose={() => setPicking(false)}
+    />
+  ) : null;
+  const personChip = chosen ? (
+    <View style={styles.personChip}>
+      <MemberAvatar member={chosen} size={26} ring={false} />
+      <Text style={styles.personChipText} numberOfLines={1}>
+        {chosen.isYou
+          ? t('Enkel jouw examens', 'Only your exams')
+          : t(`Enkel de examens van ${firstName(chosen.name)}`, `Only ${firstName(chosen.name)}'s exams`)}
+      </Text>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={t('Iedereen tonen', 'Show everyone')}
+        hitSlop={8}
+        onPress={() => setPerson(null)}
+        style={({ pressed }) => [styles.personChipClose, pressed && styles.pressed]}
+      >
+        <X color={COLORS.muted} size={16} />
+      </Pressable>
+    </View>
+  ) : null;
 
   if (!data) {
     return (
@@ -170,6 +242,8 @@ export function GroupExams({ group }: { group: AppStudyGroup }) {
   return (
     <>
       {heading}
+      {picker}
+      {personChip}
       {exams.length === 0 ? (
         <View style={styles.card}>
           <Text style={styles.cardTitle}>{t('Nog geen examens', 'No exams yet')}</Text>
@@ -186,7 +260,7 @@ export function GroupExams({ group }: { group: AppStudyGroup }) {
           </Text>
           <Button label={t('Naar je examens', 'Go to your exams')} variant="ghost" onPress={openPlanning} />
         </View>
-      ) : praesidium ? (
+      ) : counts ? (
         <>
           <MonthCalendar
             month={shownMonth}
@@ -213,7 +287,7 @@ export function GroupExams({ group }: { group: AppStudyGroup }) {
             />
           ) : null}
         </>
-      ) : view === 'week' ? (
+      ) : view === 'week' && !praesidium ? (
         <WeekAgenda
           key={mondayOf(day)}
           first={firstDay}
@@ -241,6 +315,7 @@ export function GroupExams({ group }: { group: AppStudyGroup }) {
             colorOf={colorOf}
             onMonth={setMonth}
             onSelect={pick}
+            onPerson={(userId) => setPerson(person === userId ? null : userId)}
           />
           <DayCard
             exams={(byDay.get(day) ?? []).map(withWish)}
@@ -262,7 +337,7 @@ export function GroupExams({ group }: { group: AppStudyGroup }) {
 }
 
 /** Twee kleine pillen in de kop: de weergave of wie, zonder een extra balk die het scherm langer maakt. */
-function ViewToggle<T extends string>({ value, options, onChange }: { value: T; options: { value: T; label: string }[]; onChange: (next: T) => void }) {
+function ViewToggle<T extends string>({ value, options, onChange }: { value: T | null; options: { value: T; label: string }[]; onChange: (next: T) => void }) {
   return (
     <View style={styles.toggle}>
       {options.map((option) => {
@@ -371,6 +446,7 @@ function MonthCalendar({
   colorOf,
   onMonth,
   onSelect,
+  onPerson,
 }: {
   month: string;
   first: string;
@@ -383,6 +459,8 @@ function MonthCalendar({
   colorOf: Map<string, string>;
   onMonth: (month: string) => void;
   onSelect: (day: string) => void;
+  /** Een tik op een naam in de legende: enkel die examens, of weer iedereen. */
+  onPerson?: (userId: string) => void;
 }) {
   const end = addDays(addMonths(month, 1), -1);
   const total = counts ? [...byDay.entries()].filter(([date]) => date >= month && date <= end).reduce((sum, [, list]) => sum + list.length, 0) : 0;
@@ -420,10 +498,18 @@ function MonthCalendar({
         people.length > 0 ? (
           <View style={styles.legend}>
             {people.map((userId) => (
-              <View key={userId} style={styles.legendItem}>
+              <Pressable
+                key={userId}
+                accessibilityRole="button"
+                accessibilityHint={t('Enkel de examens van deze persoon, of weer iedereen', 'Only this person\'s exams, or everyone again')}
+                disabled={!onPerson}
+                hitSlop={6}
+                onPress={() => onPerson?.(userId)}
+                style={({ pressed }) => [styles.legendItem, pressed && styles.pressed]}
+              >
                 <View style={[styles.legendBar, { backgroundColor: colorOf.get(userId) ?? COLORS.muted }]} />
                 <Text style={styles.legendText}>{nameOf(memberOf.get(userId))}</Text>
-              </View>
+              </Pressable>
             ))}
           </View>
         ) : null
@@ -457,6 +543,7 @@ function DayCard({
         ) : null}
       </View>
       {exams.length === 0 ? <Text style={styles.hint}>{t('Niemand heeft die dag examen.', 'Nobody has an exam that day.')}</Text> : null}
+      <WishHintFor exams={exams} today={today} side="left" />
       {exams.map((exam) => (
         <EventRow key={exam.id} exam={exam} member={memberOf.get(exam.userId)} color={colorOf.get(exam.userId)} today={today} boxed onWished={onWished} />
       ))}
@@ -634,6 +721,7 @@ function WeekAgenda({
         </ScrollView>
       </View>
       <View style={styles.agenda}>
+        <WishHintFor exams={week.flatMap((date) => (byDay.get(date) ?? []).map(withWish))} today={today} side="left" />
         {parts.map((part) =>
           part.list.length === 0 ? (
             <Text key={part.from} style={styles.emptyDays}>
@@ -711,6 +799,7 @@ function DaySheet({
             ? t('1 examen', '1 exam')
             : t(`${exams.length} examens`, `${exams.length} exams`)}
       </Text>
+      <WishHintFor exams={exams} today={today} />
       {groups.map(([post, list]) => (
         <View key={post} style={styles.post}>
           <Text style={styles.kicker}>{(myPosts.includes(post) ? t(`${post}, jouw post`, `${post}, your post`) : post).toUpperCase()}</Text>
@@ -785,8 +874,8 @@ export function Wished() {
 // -----------------------------------------------------------------------------
 
 /**
- * "Succes 🍀" in één tik, en ernaast een rond knopje voor een eigen berichtje.
- * `compact`: "Succes 🍀" in een rij; anders "Wens Marie succes 🍀" over de breedte (Home).
+ * Succes wensen in één tik, en ernaast een rond knopje voor een eigen berichtje.
+ * `compact`: een rond klavertje in een rij; anders "Wens Marie succes 🍀" over de breedte (Home).
  */
 export function WishButtons({
   exam,
@@ -808,6 +897,7 @@ export function WishButtons({
     try {
       await wishExamLuck(exam.id, message, LANG);
       setWriting(false);
+      dismissWishHint();
       onWished(exam.id);
     } catch (error) {
       Alert.alert(t('Niet verstuurd', 'Not sent'), wishProblem(error));
@@ -823,10 +913,11 @@ export function WishButtons({
         accessibilityState={{ busy, disabled: busy }}
         disabled={busy}
         onPress={() => void send(null)}
-        style={({ pressed }) => [styles.wish, !compact && styles.wishWide, (pressed || busy) && styles.pressed]}
+        style={({ pressed }) => [styles.wish, compact ? styles.wishRound : styles.wishWide, (pressed || busy) && styles.pressed]}
       >
-        <Text style={styles.wishText} numberOfLines={1}>
-          {compact ? t('Succes 🍀', 'Good luck 🍀') : t(`Wens ${name} succes 🍀`, `Wish ${name} luck 🍀`)}
+        {/* In een rij enkel het klavertje (15 december 2026); wat het doet, zegt `WishHint` één keer. */}
+        <Text style={[styles.wishText, compact && styles.wishClover]} numberOfLines={1}>
+          {compact ? '🍀' : t(`Wens ${name} succes 🍀`, `Wish ${name} luck 🍀`)}
         </Text>
       </Pressable>
       <Pressable
@@ -848,6 +939,236 @@ export function WishButtons({
           onClose={() => setWriting(false)}
         />
       ) : null}
+    </View>
+  );
+}
+
+// -----------------------------------------------------------------------------
+// De uitleg bij de twee knoppen, één keer
+// -----------------------------------------------------------------------------
+
+/**
+ * Sinds het klavertje geen "Succes" meer naast zich heeft (15 december 2026), zegt een navy
+ * ballon één keer wat de twee knoppen doen, boven de eerste rij waar je iemand succes kan
+ * wensen. Weg na "Begrepen" of na je eerste wens, overal tegelijk.
+ */
+const WISH_HINT_PREF = 'examens.wensUitlegGezien';
+let wishHintSeen: boolean | null = null;
+const wishHintListeners = new Set<() => void>();
+
+function isWishHintSeen(): boolean {
+  if (wishHintSeen === null) wishHintSeen = getPref(WISH_HINT_PREF) !== null;
+  return wishHintSeen;
+}
+
+function subscribeWishHint(listener: () => void): () => void {
+  wishHintListeners.add(listener);
+  return () => wishHintListeners.delete(listener);
+}
+
+export function dismissWishHint(): void {
+  if (isWishHintSeen()) return;
+  wishHintSeen = true;
+  setPref(WISH_HINT_PREF, '1');
+  wishHintListeners.forEach((listener) => listener());
+}
+
+/** Of je dit examen nu succes kan wensen: niet het jouwe, nog niet gewenst en nog niet begonnen. */
+function canWish(exam: AppStudyExam, today: string): boolean {
+  return exam.wishes === undefined && !exam.wished && !examStarted(exam, today);
+}
+
+/** De ballon, enkel als hij nog moet komen en er in deze lijst iemand te wensen valt. */
+function WishHintFor({ exams, today, side = 'right' }: { exams: AppStudyExam[]; today: string; side?: 'left' | 'right' }) {
+  const seen = useSyncExternalStore(subscribeWishHint, isWishHintSeen);
+  if (seen || !exams.some((exam) => canWish(exam, today))) return null;
+  return (
+    <View style={styles.hintBalloon}>
+      <View style={styles.hintRow}>
+        <View style={styles.hintIcon}>
+          <Text style={styles.hintClover}>🍀</Text>
+        </View>
+        <View style={styles.flex}>
+          <Text style={styles.hintTitle}>{t('Succes wensen', 'Wishing luck')}</Text>
+          <Text style={styles.hintBody}>
+            {t(
+              'Het klavertje wenst iemand in één tik succes; die krijgt het als melding. Met het ballonnetje ernaast schrijf je een eigen berichtje. Het kan één keer per examen, tot het begint.',
+              'The clover wishes someone luck in one tap; they get it as a notification. With the speech bubble next to it you write a message of your own. You can do it once per exam, until it starts.',
+            )}
+          </Text>
+        </View>
+      </View>
+      <Pressable
+        accessibilityRole="button"
+        onPress={dismissWishHint}
+        hitSlop={6}
+        style={({ pressed }) => [styles.hintButton, pressed && styles.pressed]}
+      >
+        <Text style={styles.hintButtonText}>{t('Begrepen', 'Got it')}</Text>
+      </Pressable>
+      <View style={[styles.hintArrow, side === 'left' ? styles.hintArrowLeft : styles.hintArrowRight]} />
+    </View>
+  );
+}
+
+// -----------------------------------------------------------------------------
+// Eén persoon
+// -----------------------------------------------------------------------------
+
+/** Wiens examens je ziet: iedereen, of één persoon uit wie er examens heeft. */
+function PersonSheet({
+  members,
+  counts,
+  colorOf,
+  praesidium,
+  chosen,
+  onPick,
+  onClose,
+}: {
+  members: AppStudyMemberState[];
+  counts: Map<string, number>;
+  colorOf: Map<string, string>;
+  praesidium: boolean;
+  chosen: string | null;
+  onPick: (userId: string | null) => void;
+  onClose: () => void;
+}) {
+  const [query, setQuery] = useState('');
+  const needle = query.trim().toLowerCase();
+  const list = members
+    .filter((member) => !needle || member.name.toLowerCase().includes(needle) || (member.post ?? '').toLowerCase().includes(needle))
+    .sort((a, b) => Number(b.isYou) - Number(a.isYou) || a.name.localeCompare(b.name, 'nl'));
+  const row = (key: string, active: boolean, onPress: () => void, left: React.ReactNode, title: string, sub: string | null) => (
+    <Pressable
+      key={key}
+      accessibilityRole="button"
+      accessibilityState={{ selected: active }}
+      onPress={onPress}
+      style={({ pressed }) => [styles.personRow, pressed && styles.pressed]}
+    >
+      {left}
+      <View style={styles.rowText}>
+        <Text style={styles.rowName} numberOfLines={1}>
+          {title}
+        </Text>
+        {sub ? (
+          <Text style={styles.rowDetail} numberOfLines={1}>
+            {sub}
+          </Text>
+        ) : null}
+      </View>
+      {active ? <Check color={COLORS.strong} size={18} strokeWidth={2.6} /> : null}
+    </Pressable>
+  );
+  return (
+    <Sheet visible title={t('Wiens examens?', 'Whose exams?')} onClose={onClose}>
+      {/* Een zoekveld enkel waar het lang is: in het praesidium staan er tachtig. */}
+      {members.length > 10 ? (
+        <View style={styles.search}>
+          <Search color={COLORS.muted} size={16} />
+          <TextInput
+            value={query}
+            onChangeText={setQuery}
+            placeholder={praesidium ? t('Zoek een naam of post', 'Search a name or post') : t('Zoek een naam', 'Search a name')}
+            placeholderTextColor={COLORS.muted}
+            accessibilityLabel={t('Zoek een naam', 'Search a name')}
+            autoCorrect={false}
+            style={styles.searchInput}
+          />
+        </View>
+      ) : null}
+      {needle
+        ? null
+        : row(
+            'iedereen',
+            chosen === null,
+            () => onPick(null),
+            <View style={styles.everyoneIcon}>
+              <UserRound color={COLORS.strong} size={18} />
+            </View>,
+            t('Iedereen', 'Everyone'),
+            null,
+          )}
+      {list.map((member) => {
+        const count = counts.get(member.userId) ?? 0;
+        const amount = count === 1 ? t('1 examen', '1 exam') : t(`${count} examens`, `${count} exams`);
+        return row(
+          member.userId,
+          chosen === member.userId,
+          () => onPick(member.userId),
+          <View>
+            <MemberAvatar member={member} size={36} ring={false} />
+            {praesidium ? null : <View style={[styles.personColor, { backgroundColor: colorOf.get(member.userId) ?? COLORS.muted }]} />}
+          </View>,
+          member.isYou ? t(`${member.name} (jij)`, `${member.name} (you)`) : member.name,
+          praesidium && member.post ? `${member.post}, ${amount}` : amount,
+        );
+      })}
+      {list.length === 0 ? <Text style={styles.hint}>{t('Niemand gevonden met examens.', 'Nobody with exams found.')}</Text> : null}
+    </Sheet>
+  );
+}
+
+// -----------------------------------------------------------------------------
+// De examens van een groepsgenoot, op zijn statistieken
+// -----------------------------------------------------------------------------
+
+/**
+ * De examens van één groepsgenoot (15 december 2026), bovenaan zijn cijfers: wat de groep
+ * ook in de kalender ziet, met het klavertje erbij. Niets als hij er geen deelt.
+ */
+export function MemberExams({ group, userId }: { group: AppStudyGroup; userId: string }) {
+  const resource = useResource<AppStudyGroupExams>(
+    'studiegroep-examens',
+    () => fetchStudyGroupExams(group.id, LANG),
+    group.id,
+  );
+  const [wished, setWished] = useState<Set<string>>(new Set());
+  const member = group.members.find((entry) => entry.userId === userId);
+  const data = resource.data;
+  if (!data || !member) return null;
+  const today = data.today;
+  const exams = data.exams
+    .filter((exam) => exam.userId === userId)
+    .map((exam) => (wished.has(exam.id) ? { ...exam, wished: true } : exam))
+    .sort((a, b) => a.date.localeCompare(b.date) || (a.time ?? '99').localeCompare(b.time ?? '99'));
+  if (exams.length === 0) return null;
+  const name = nameOf(member);
+  const onWished = (id: string) => setWished((previous) => new Set(previous).add(id));
+  const upcoming = exams.filter((exam) => exam.date >= today);
+  return (
+    <View style={styles.card}>
+      <View style={styles.listHead}>
+        <Text style={styles.cardTitle}>{t('Examens', 'Exams')}</Text>
+        <Text style={styles.rowDetail}>
+          {upcoming.length === 0
+            ? t('Allemaal voorbij', 'All done')
+            : upcoming.length === 1
+              ? t('Nog 1', '1 to go')
+              : t(`Nog ${upcoming.length}`, `${upcoming.length} to go`)}
+        </Text>
+      </View>
+      <WishHintFor exams={exams} today={today} />
+      {exams.map((exam) => {
+        const past = exam.date < today;
+        return (
+          <View key={exam.id} style={[styles.memberExam, past && styles.memberExamPast]}>
+            <View style={styles.memberExamDate}>
+              <Text style={styles.memberExamWeekday}>{weekdayShort(exam.date).toUpperCase()}</Text>
+              <Text style={styles.memberExamDay}>{dayNumber(exam.date)}</Text>
+            </View>
+            <View style={styles.rowText}>
+              <Text style={styles.rowName} numberOfLines={2}>
+                {exam.subject}
+              </Text>
+              <Text style={styles.rowDetail} numberOfLines={1}>
+                {examWhen(exam, today)}
+              </Text>
+            </View>
+            <ExamStatus exam={exam} name={name} today={today} onWished={onWished} />
+          </View>
+        );
+      })}
     </View>
   );
 }
@@ -1008,6 +1329,105 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   wishWide: { flex: 1, height: 44, borderRadius: 22 },
+  wishRound: { width: 36, paddingHorizontal: 0 },
+  wishClover: { fontSize: 17, lineHeight: 21 },
+  ownButtonActive: { backgroundColor: COLORS.selected },
+  personChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.sm,
+    alignSelf: 'flex-start',
+    maxWidth: '100%',
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.pill,
+    paddingLeft: 4,
+    paddingRight: SPACING.sm,
+    paddingVertical: 4,
+    ...CARD_SHADOW,
+  },
+  personChipText: { flexShrink: 1, fontFamily: FONTS.semibold, fontSize: 13.5, color: COLORS.ink },
+  personChipClose: { width: 24, height: 24, alignItems: 'center', justifyContent: 'center' },
+  personRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, paddingVertical: SPACING.sm },
+  personColor: {
+    position: 'absolute',
+    right: -2,
+    bottom: -2,
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+    borderWidth: 2,
+    borderColor: COLORS.paper,
+  },
+  everyoneIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: COLORS.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  search: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.sm,
+    borderWidth: 1,
+    borderColor: COLORS.controlBorder,
+    borderRadius: RADIUS.pill,
+    paddingHorizontal: SPACING.md,
+    marginBottom: SPACING.sm,
+  },
+  searchInput: { flex: 1, paddingVertical: 10, ...TYPE.body, color: COLORS.ink },
+  flex: { flex: 1 },
+  hintBalloon: {
+    backgroundColor: COLORS.band,
+    borderRadius: 18,
+    padding: SPACING.lg,
+    gap: SPACING.md,
+    marginBottom: SPACING.sm,
+  },
+  hintRow: { flexDirection: 'row', alignItems: 'flex-start', gap: SPACING.md },
+  hintIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: COLORS.yellow,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  hintClover: { fontSize: 17, lineHeight: 21 },
+  hintTitle: { fontFamily: FONTS.semibold, fontSize: 16, lineHeight: 21, color: COLORS.yellow },
+  hintBody: { ...TYPE.small, fontSize: 14, lineHeight: 20, color: COLORS.onDark, marginTop: 3 },
+  hintButton: {
+    alignSelf: 'flex-end',
+    backgroundColor: COLORS.yellow,
+    borderRadius: RADIUS.pill,
+    paddingHorizontal: 18,
+    paddingVertical: 10,
+  },
+  hintButtonText: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.onYellow },
+  // De punt naar de knoppen: rechts in een rij, links onder het vak in de agenda.
+  hintArrowRight: { right: 48 },
+  hintArrowLeft: { left: 64 },
+  hintArrow: {
+    position: 'absolute',
+    bottom: -7,
+    width: 14,
+    height: 14,
+    backgroundColor: COLORS.band,
+    transform: [{ rotate: '45deg' }],
+  },
+  memberExam: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, paddingVertical: SPACING.xs },
+  memberExamPast: { opacity: 0.5 },
+  memberExamDate: {
+    width: 44,
+    height: 48,
+    borderRadius: 12,
+    backgroundColor: COLORS.paper,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  memberExamWeekday: { fontFamily: FONTS.semibold, fontSize: 10.5, color: COLORS.muted },
+  memberExamDay: { fontFamily: FONTS.bold, fontSize: 18, color: COLORS.ink },
   wishText: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.onSelected },
   message: {
     width: 36,
