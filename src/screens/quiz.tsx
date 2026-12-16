@@ -8,6 +8,7 @@ import { answerQuiz, fetchQuiz, startQuiz } from '../api/endpoints';
 import { messageFor, useResource } from '../api/useResource';
 import { HeadScroll } from '../components/HeadScroll';
 import { PageHead } from '../components/PageHead';
+import { QuestionText } from '../components/spel/QuestionText';
 import { Board } from '../components/spel/SpelCards';
 import { Button, Card, ErrorState, InlineError, Loading, SectionHeading } from '../components/ui';
 import { IS_EN, t } from '../i18n';
@@ -192,7 +193,7 @@ function Question({ quiz, index, busy, onAnswer }: { quiz: AppQuiz; index: numbe
         <View style={styles.timeTrack}>
           <View style={[styles.timeFill, { width: `${(left / total) * 100}%` }, seconds <= 5 && styles.timeLow]} />
         </View>
-        <Text style={styles.questionText}>{question.question}</Text>
+        <QuestionText style={styles.questionText} text={question.question} />
       </Card>
       <View style={styles.options}>
         {question.options.map((option, choice) => (
@@ -228,7 +229,7 @@ function Feedback({ quiz, index, answer, onNext, last }: { quiz: AppQuiz; index:
             {answer.correct ? t('Juist!', 'Correct!') : answer.choice === -1 ? t('Te laat', 'Too late') : t('Helaas', 'Nope')}
           </Text>
         </View>
-        <Text style={styles.questionText}>{question.question}</Text>
+        <QuestionText style={styles.questionText} text={question.question} />
         <Text style={styles.right}>{question.options[answer.answer]}</Text>
         {answer.explanation ? <Text style={styles.body}>{answer.explanation}</Text> : null}
       </Card>
