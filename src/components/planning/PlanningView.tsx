@@ -696,11 +696,14 @@ function Grid({
   const scrolling = !drag.active && !zoom.pinching;
   const hoursInView = zoom.viewport > 0 ? Math.round(zoom.viewport / hour) : null;
 
+  // Zoveel regels als de dagen die je nu ziet nodig hebben, niet de drukste dag van het hele
+  // rooster: sinds je blok in de week staat (december 2026), had bijna elke week anders twee lege
+  // regels boven de uren.
   const chipRows = useMemo(() => {
     let most = 0;
-    for (const day of content.values()) most = Math.max(most, day.chips.length);
+    for (const date of days.slice(first, first + visibleDays)) most = Math.max(most, content.get(date)?.chips.length ?? 0);
     return Math.min(most, 2);
-  }, [content]);
+  }, [content, days, first, visibleDays]);
 
   const headStart = Math.max(0, first - HEAD_BUFFER);
   const headEnd = Math.min(days.length, first + visibleDays + HEAD_BUFFER);

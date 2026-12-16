@@ -21,8 +21,9 @@ import type { AppPlanningExam, AppPlanningTask, AppStudyExamsSoon } from '../../
 import { fetchStudyExamsSoon, searchBurgieclanCourses, setShareExams } from '../../api/endpoints';
 import { messageFor, useResource } from '../../api/useResource';
 import { buildBlok, dayDistance, type BlokView as Blok } from '../../planning/blok';
-import { shortDay, weekdayOf } from '../../planning/grid';
+import { addDays, shortDay, weekdayOf } from '../../planning/grid';
 import type { PlanningHandle } from '../../planning/usePlanning';
+import { getPref, setPref } from '../../storage';
 import { useApp } from '../../state/app';
 import { COLORS, COURSE_COLORS, FONTS, ON_COURSE, PLANNING, RADIUS, SPACING, TYPE } from '../../theme/tokens';
 import { CARD_SHADOW } from '../HomeSection';
@@ -46,6 +47,10 @@ const MONTHS_LONG = IS_EN
 const longDay = (date: string) =>
   `${WEEKDAYS_LONG[weekdayOf(date)]} ${Number(date.slice(8, 10))} ${MONTHS_LONG[Number(date.slice(5, 7)) - 1]}`;
 const colourOf = (index: number) => COURSE_COLORS[index % COURSE_COLORS.length];
+
+/** Maand of lijst, onthouden op dit toestel: wie liever met de lijst werkt, krijgt die meteen. */
+type Layout = 'month' | 'list';
+const LAYOUT_KEY = 'planning.blok.layout';
 
 /**
  * Het tabblad Blok van de planner van Burgieclan: een kalender die je zelf
@@ -76,6 +81,11 @@ export function BlokView({
   const [selected, setSelected] = useState(initialDate ?? view.today);
   const [month, setMonth] = useState((initialDate ?? view.today).slice(0, 7));
   const [examSheet, setExamSheet] = useState<{ date: string; exam: AppPlanningExam | null } | null>(null);
+  const [layout, setLayoutState] = useState<Layout>(() => (getPref(LAYOUT_KEY) === 'list' ? 'list' : 'month'));
+  const setLayout = (next: Layout) => {
+    setPref(LAYOUT_KEY, next);
+    setLayoutState(next);
+  };
   // Je favoriete bib, zodat de kaart naar KURT meteen daar opent.
   const favorite = useFavoriteLibrary();
   const library = useLibraries().data?.libraries.find((item) => item.id === favorite) ?? null;
@@ -124,17 +134,30 @@ export function BlokView({
           onAdd={() => setExamSheet({ date: selected, exam: null })}
         />
 
-        <MonthCalendar view={view} month={month} selected={selected} onMonth={setMonth} onSelect={setSelected} />
+        <LayoutSwitch layout={layout} onChange={setLayout} />
 
-        <DayDetails
-          key={selected}
-          date={selected}
-          view={view}
-          handle={handle}
-          onAddExam={() => setExamSheet({ date: selected, exam: null })}
-          onEditExam={(exam) => setExamSheet({ date: exam.date, exam })}
-          onToday={selected !== view.today ? () => select(view.today) : undefined}
-        />
+        {layout === 'list' ? (
+          <BlokList
+            view={view}
+            handle={handle}
+            onAddExam={(date) => setExamSheet({ date, exam: null })}
+            onEditExam={(exam) => setExamSheet({ date: exam.date, exam })}
+          />
+        ) : (
+          <>
+            <MonthCalendar view={view} month={month} selected={selected} onMonth={setMonth} onSelect={setSelected} />
+
+            <DayDetails
+              key={selected}
+              date={selected}
+              view={view}
+              handle={handle}
+              onAddExam={() => setExamSheet({ date: selected, exam: null })}
+              onEditExam={(exam) => setExamSheet({ date: exam.date, exam })}
+              onToday={selected !== view.today ? () => select(view.today) : undefined}
+            />
+          </>
+        )}
 
         {/* Onder de dag, zoals de gebruiker het vroeg: het hoort bij je examens, niet bij de vakken. */}
         <ShareExams />
@@ -171,6 +194,258 @@ export function BlokView({
           }}
         />
       ) : null}
+    </View>
+  );
+}
+
+// ── Lijst ───────────────────────────────────────────────────────────────────
+
+function LayoutSwitch({ layout, onChange }: { layout: Layout; onChange: (layout: Layout) => void }) {
+  const options: { value: Layout; label: string }[] = [
+    { value: 'month', label: t('Maand', 'Month') },
+    { value: 'list', label: t('Lijst', 'List') },
+  ];
+  return (
+    <View style={styles.switch} accessibilityRole="tablist">
+      {options.map((option) => {
+        const active = option.value === layout;
+        return (
+          <Pressable
+            key={option.value}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: active }}
+            onPress={() => onChange(option.value)}
+            style={[styles.switchOption, active && styles.switchOptionActive]}
+          >
+            <Text style={[styles.switchText, active && styles.switchTextActive]}>{option.label}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+/** Dagen vooruit als er nog geen examen zo ver staat, en het meeste dat de lijst toont. */
+const LIST_AHEAD = 13;
+const LIST_MAX = 120;
+
+/**
+ * Je blok als lijst, zoals een examenrooster in een spreadsheet (16 december 2026, zoals de
+ * lijst op Burgieclan): elke dag van vandaag tot je laatste examen onder elkaar, met een
+ * tussenkop per maand. Tik op wat je wil doen en typ; Klaar op het klavier of ernaast tikken
+ * bewaart. Het vakje vinkt af, het vak opent de hele taak, + zet er een taak bij.
+ */
+function BlokList({
+  view,
+  handle,
+  onAddExam,
+  onEditExam,
+}: {
+  view: Blok;
+  handle: PlanningHandle;
+  onAddExam: (date: string) => void;
+  onEditExam: (exam: AppPlanningExam) => void;
+}) {
+  const block = handle.data?.block;
+  const [past, setPast] = useState(false);
+  const [adding, setAdding] = useState<string | null>(null);
+
+  const dates = useMemo(() => {
+    const all = [...(block?.exams ?? []).map((e) => e.date), ...(block?.tasks ?? []).map((x) => x.date), ...(block?.freeDays ?? [])].sort();
+    const ahead = addDays(view.today, LIST_AHEAD);
+    const last = all.length > 0 && all[all.length - 1] > ahead ? all[all.length - 1] : ahead;
+    const start = past && all.length > 0 && all[0] < view.today ? all[0] : view.today;
+    const list: string[] = [];
+    for (let date = start; date <= last && list.length < LIST_MAX; date = addDays(date, 1)) list.push(date);
+    return list;
+  }, [block, view.today, past]);
+  const hasPast = (block?.exams ?? []).some((e) => e.date < view.today) || (block?.tasks ?? []).some((x) => x.date < view.today);
+
+  return (
+    <View style={[styles.card, styles.list]}>
+      {hasPast ? (
+        <Pressable accessibilityRole="button" onPress={() => setPast((value) => !value)} style={({ pressed }) => [styles.listPast, pressed && styles.pressed]}>
+          <ChevronDown size={16} color={COLORS.muted} style={past ? undefined : styles.flipped} />
+          <Text style={styles.muted}>{past ? t('Eerdere dagen verbergen', 'Hide earlier days') : t('Eerdere dagen tonen', 'Show earlier days')}</Text>
+        </Pressable>
+      ) : null}
+      {dates.map((date, index) => {
+        const day = view.day(date);
+        const month = date.slice(0, 7);
+        const newMonth = index === 0 || dates[index - 1].slice(0, 7) !== month;
+        const isToday = date === view.today;
+        const weekend = weekdayOf(date) >= 5;
+        return (
+          <View key={date}>
+            {newMonth ? (
+              <Text style={styles.listMonth}>
+                {MONTHS_LONG[Number(date.slice(5, 7)) - 1]} {date.slice(0, 4)}
+              </Text>
+            ) : null}
+            <View style={[styles.listDay, isToday && styles.listToday, day.exams.length > 0 && styles.listExamDay]}>
+              <View style={styles.listDate}>
+                <Text style={[styles.listDayNumber, weekend && !isToday && styles.listWeekend]}>{Number(date.slice(8, 10))}</Text>
+                <Text style={[styles.listWeekday, isToday && styles.listWeekdayToday]}>{isToday ? t('vandaag', 'today') : WEEKDAYS[weekdayOf(date)]}</Text>
+              </View>
+              <View style={styles.listItems}>
+                {day.exams.map((exam) => (
+                  <Pressable
+                    key={exam.id}
+                    accessibilityRole="button"
+                    accessibilityLabel={t(`Examen ${view.course(exam.subject)?.label ?? exam.subjectLabel} wijzigen`, `Edit exam ${view.course(exam.subject)?.label ?? exam.subjectLabel}`)}
+                    onPress={() => onEditExam(exam)}
+                    style={({ pressed }) => [styles.listExam, { backgroundColor: colourOf(view.course(exam.subject)?.colour ?? 0) }, pressed && styles.pressed]}
+                  >
+                    <GraduationCap size={14} color={ON_COURSE} />
+                    <Text style={styles.listExamText} numberOfLines={1}>
+                      {view.course(exam.subject)?.label ?? exam.subjectLabel}
+                    </Text>
+                    {exam.time ? <Text style={styles.listExamTime}>{exam.time}</Text> : null}
+                  </Pressable>
+                ))}
+                {day.tasks.map((task) => (
+                  <ListTask key={task.id} task={task} view={view} handle={handle} />
+                ))}
+                {adding === date ? (
+                  <TaskForm
+                    view={view}
+                    date={date}
+                    busy={handle.busy}
+                    autoFocus
+                    onSubmit={(input) => handle.run({ op: 'addTask', task: input })}
+                    onCancel={() => setAdding(null)}
+                    cancelLabel={t('Klaar', 'Done')}
+                  />
+                ) : day.free && day.tasks.length === 0 && day.exams.length === 0 ? (
+                  <Text style={[styles.muted, styles.listEmpty]}>{t('Vrije dag', 'Day off')}</Text>
+                ) : null}
+              </View>
+              {adding === date ? null : (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={t(`Taak op ${longDay(date)}`, `Task on ${longDay(date)}`)}
+                  onPress={() => setAdding(date)}
+                  onLongPress={() => onAddExam(date)}
+                  hitSlop={4}
+                  style={({ pressed }) => [styles.listAdd, pressed && styles.pressed]}
+                >
+                  <Plus size={17} color={COLORS.muted} />
+                </Pressable>
+              )}
+            </View>
+          </View>
+        );
+      })}
+      <Pressable accessibilityRole="button" onPress={() => onAddExam(view.today)} style={({ pressed }) => [styles.listFoot, pressed && styles.pressed]}>
+        <GraduationCap size={16} color={COLORS.strong} />
+        <Text style={styles.timelineAddText}>{t('Examen toevoegen', 'Add exam')}</Text>
+      </Pressable>
+    </View>
+  );
+}
+
+/** Een taak in de lijst: afvinken, de titel meteen typen, het vak opent de hele taak. */
+function ListTask({ task, view, handle }: { task: AppPlanningTask; view: Blok; handle: PlanningHandle }) {
+  const course = view.course(task.subject);
+  const courseLabel = course?.label ?? task.subjectLabel ?? '';
+  // Zonder eigen titel bewaart Burgieclan de naam van het vak als titel.
+  const ownTitle = courseLabel && task.title === courseLabel ? '' : task.title;
+  const [editing, setEditing] = useState<'title' | 'all' | null>(null);
+  const [text, setText] = useState(ownTitle);
+  // Wat net getypt is, tot de planning terugkomt met de nieuwe titel.
+  const [pending, setPending] = useState<string | null>(null);
+  const shown = pending ?? ownTitle;
+  const missed = !task.done && task.date < view.today;
+  const label = courseLabel && ownTitle ? `${courseLabel}: ${ownTitle}` : courseLabel || ownTitle;
+
+  if (editing === 'all') {
+    return (
+      <TaskForm
+        view={view}
+        date={task.date}
+        task={task}
+        busy={handle.busy}
+        onSubmit={async (input) => {
+          const ok = await handle.run({ op: 'updateTask', id: task.id, task: input });
+          if (ok) setEditing(null);
+          return ok;
+        }}
+        onCancel={() => setEditing(null)}
+      />
+    );
+  }
+
+  const save = () => {
+    setEditing(null);
+    const title = text.trim();
+    // Een taak heeft een vak of een titel nodig; de enige leegmaken zet de oude terug.
+    if (title === ownTitle || (!title && !task.subject)) {
+      setText(ownTitle);
+      return;
+    }
+    setPending(title);
+    void handle.run({ op: 'updateTask', id: task.id, task: { date: task.date, subject: task.subject, title } }).finally(() => setPending(null));
+  };
+
+  return (
+    <View style={[styles.listTask, missed && styles.taskMissed]}>
+      <Pressable
+        accessibilityRole="checkbox"
+        accessibilityState={{ checked: task.done }}
+        accessibilityLabel={label}
+        disabled={handle.busy}
+        onPress={() => void handle.run({ op: 'taskDone', id: task.id, value: !task.done })}
+        hitSlop={8}
+        style={styles.listCheckHit}
+      >
+        <View style={[styles.taskCheck, task.done && styles.taskCheckDone, missed && { borderColor: PLANNING.catchupFill }]}>
+          {task.done ? <Check size={13} color={COLORS.surface} strokeWidth={3} /> : null}
+        </View>
+      </Pressable>
+      <View style={styles.listTaskBody}>
+        {courseLabel ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t(`${label} wijzigen`, `Edit ${label}`)}
+            onPress={() => setEditing('all')}
+            hitSlop={4}
+            style={[styles.listCourse, { backgroundColor: course ? colourOf(course.colour) : COLORS.line2 }, task.done && styles.listCourseDone]}
+          >
+            <Text style={[styles.listCourseText, !course && { color: COLORS.ink }]} numberOfLines={1}>
+              {courseLabel}
+            </Text>
+          </Pressable>
+        ) : null}
+        {editing === 'title' ? (
+          <TextInput
+            value={text}
+            onChangeText={setText}
+            autoFocus
+            selectTextOnFocus
+            onBlur={save}
+            onSubmitEditing={save}
+            returnKeyType="done"
+            placeholder={t('bv. H1 - H3', 'e.g. Ch1 - Ch3')}
+            placeholderTextColor={COLORS.muted}
+            style={styles.listInput}
+            accessibilityLabel={t('Wat wil je doen?', 'What do you want to do?')}
+          />
+        ) : (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t(`Wat voor ${label}`, `What for ${label}`)}
+            onPress={() => {
+              setText(ownTitle);
+              setEditing('title');
+            }}
+            style={styles.listTitleHit}
+          >
+            <Text style={[styles.listTitle, !shown && styles.listTitleEmpty, task.done && styles.struck]}>
+              {shown || t('wat?', 'what?')}
+            </Text>
+          </Pressable>
+        )}
+      </View>
     </View>
   );
 }
@@ -938,13 +1213,14 @@ const styles = StyleSheet.create({
   dot: { width: 6, height: 6, borderRadius: 3 },
   freeLabel: { fontFamily: FONTS.medium, fontSize: 9.5, color: COLORS.muted },
 
-  timeline: { paddingHorizontal: SPACING.lg, paddingTop: SPACING.lg, paddingBottom: SPACING.xs },
-  timelineClosed: { paddingBottom: SPACING.lg },
+  // Dicht zo laag mogelijk (16 december 2026): de dag eronder moet zonder scrollen in beeld komen.
+  timeline: { paddingHorizontal: SPACING.md, paddingTop: SPACING.xs, paddingBottom: SPACING.xs },
+  timelineClosed: { paddingBottom: SPACING.xs },
   timelineHead: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs },
-  timelineToggle: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, minHeight: 32 },
+  timelineToggle: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, minHeight: 40 },
   timelineTitle: { flex: 1, ...TYPE.cardTitle, color: COLORS.ink },
   timelineCount: { ...TYPE.small, color: COLORS.muted },
-  timelineBody: { paddingTop: SPACING.md },
+  timelineBody: { paddingTop: SPACING.xs },
   flipped: { transform: [{ rotate: '180deg' }] },
   timelineRow: { flexDirection: 'row', gap: SPACING.md, minHeight: 50 },
   timelineDate: { width: 38, alignItems: 'flex-end', paddingTop: 1 },
@@ -960,6 +1236,41 @@ const styles = StyleSheet.create({
   timelineAdd: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, minHeight: 44, paddingLeft: 38 + SPACING.md },
   timelineAddText: { fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.strong },
   swatchSmall: { width: 10, height: 10, borderRadius: 3 },
+
+  switch: { flexDirection: 'row', alignSelf: 'flex-start', padding: 3, gap: 2, borderRadius: 999, backgroundColor: COLORS.paper2 },
+  switchOption: { minHeight: 32, paddingHorizontal: SPACING.md, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
+  switchOptionActive: { backgroundColor: COLORS.surface, ...CARD_SHADOW },
+  switchText: { fontFamily: FONTS.medium, fontSize: 13.5, color: COLORS.muted },
+  switchTextActive: { fontFamily: FONTS.semibold, color: COLORS.ink },
+
+  list: { paddingVertical: SPACING.xs, overflow: 'hidden' },
+  listPast: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 40, paddingHorizontal: SPACING.md },
+  listMonth: { paddingHorizontal: SPACING.md, paddingTop: SPACING.md, paddingBottom: SPACING.xs, fontFamily: FONTS.bold, fontSize: 13, color: COLORS.muted, textTransform: 'capitalize' },
+  listDay: { flexDirection: 'row', alignItems: 'flex-start', gap: SPACING.sm, paddingLeft: SPACING.sm, paddingVertical: 6, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: COLORS.line },
+  listToday: { backgroundColor: COLORS.lowBg },
+  listExamDay: { borderLeftWidth: 3, borderLeftColor: COLORS.ink, paddingLeft: SPACING.sm - 3 },
+  listDate: { width: 40, alignItems: 'center', paddingTop: 4 },
+  listDayNumber: { fontFamily: FONTS.semibold, fontSize: 16, lineHeight: 19, color: COLORS.ink, fontVariant: ['tabular-nums'] },
+  listWeekend: { color: COLORS.muted },
+  listWeekday: { fontFamily: FONTS.medium, fontSize: 11, lineHeight: 13, color: COLORS.muted },
+  listWeekdayToday: { color: COLORS.ink, fontFamily: FONTS.semibold },
+  listItems: { flex: 1, minWidth: 0, gap: 4, paddingVertical: 2 },
+  listEmpty: { paddingTop: 6 },
+  listExam: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 32, paddingHorizontal: 10, borderRadius: 8 },
+  listExamText: { flex: 1, fontFamily: FONTS.semibold, fontSize: 14, color: ON_COURSE },
+  listExamTime: { fontFamily: FONTS.medium, fontSize: 13, color: ON_COURSE, fontVariant: ['tabular-nums'] },
+  listTask: { flexDirection: 'row', alignItems: 'flex-start', borderRadius: 8, minHeight: 32 },
+  listCheckHit: { width: 30, minHeight: 32, alignItems: 'flex-start', justifyContent: 'center' },
+  listTaskBody: { flex: 1, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 6, rowGap: 2, paddingVertical: 3 },
+  listCourse: { maxWidth: '100%', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999 },
+  listCourseDone: { opacity: 0.5 },
+  listCourseText: { fontFamily: FONTS.semibold, fontSize: 12.5, color: ON_COURSE },
+  listTitleHit: { flexGrow: 1, flexShrink: 1, minHeight: 26, justifyContent: 'center' },
+  listTitle: { ...TYPE.body, color: COLORS.ink },
+  listTitleEmpty: { color: COLORS.line2 },
+  listInput: { flexGrow: 1, flexBasis: 140, minHeight: 34, paddingHorizontal: SPACING.sm, borderRadius: 8, borderWidth: 1, borderColor: COLORS.controlBorder, backgroundColor: COLORS.surface, ...TYPE.body, color: COLORS.ink },
+  listAdd: { width: 40, minHeight: 36, alignItems: 'center', justifyContent: 'center' },
+  listFoot: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, minHeight: 44, paddingHorizontal: SPACING.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: COLORS.line },
   missedSmall: { fontFamily: FONTS.medium, fontSize: 12, color: PLANNING.catchupText },
 
   dayCard: { padding: SPACING.lg, gap: SPACING.md },
