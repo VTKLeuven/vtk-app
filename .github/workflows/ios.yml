@@ -1,0 +1,29 @@
+name: iOS naar App Store
+
+# Een nieuwe versie naar TestFlight: vul de versie in en klaar. Het buildnummer vraagt
+# de build aan App Store Connect (het hoogste plus één). Daarna koppel je de build in
+# App Store Connect aan de versie en dien je ze in.
+#
+# Faalt de run met "The job was not acquired by Runner", dan had GitHub geen Mac vrij:
+# start hem gewoon opnieuw.
+
+run-name: iOS ${{ inputs.version }} naar App Store
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Versie, bijvoorbeeld 1.7.4
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    uses: ./.github/workflows/ios-release.yml
+    with:
+      version_name: ${{ inputs.version }}
+      upload_to_testflight: true
+    secrets: inherit

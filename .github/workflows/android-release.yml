@@ -1,10 +1,24 @@
-name: Android Release (Google Play)
+name: Android, alle opties (vtk.be)
+
+# Alle knoppen van een Android-release. Met de hand gebruik je "Android naar Google
+# Play" (android.yml): enkel de versie, de rest gaat vanzelf. Deze blijft voor
+# Admin › App › App releases op vtk.be, dat haar met deze inputs start; haal er dus
+# geen input weg zonder de site (lib/app-releases.ts) mee te nemen.
 
 run-name: Android ${{ inputs.version_name || 'versie uit app.json' }}${{ inputs.upload_to_play && format(' naar {0} ({1})', inputs.track || 'internal', inputs.release_status || 'draft') || '' }}
 
 on:
   release:
     types: [published]
+  workflow_call:
+    inputs:
+      upload_to_play: { type: boolean, default: false }
+      track: { type: string, default: internal }
+      release_status: { type: string, default: draft }
+      changes_not_sent_for_review: { type: boolean, default: false }
+      release_notes: { type: string, required: false }
+      version_name: { type: string, required: false }
+      version_code: { type: string, required: false }
   workflow_dispatch:
     inputs:
       upload_to_play:
@@ -38,7 +52,7 @@ on:
         type: string
         required: false
       version_code:
-        description: Override Android versionCode (defaults to ANDROID_BASE_VERSION_CODE + github.run_number)
+        description: Override Android versionCode (defaults to the highest in Google Play + 1)
         type: string
         required: false
 
@@ -73,7 +87,6 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-          ANDROID_BASE_VERSION_CODE: ${{ vars.ANDROID_BASE_VERSION_CODE }}
           INPUT_VERSION_CODE: ${{ inputs.version_code }}
           GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
         run: |
@@ -85,17 +98,9 @@ jobs:
             fi
           done
 
-          if [ -z "$INPUT_VERSION_CODE" ]; then
-            if [ -z "$ANDROID_BASE_VERSION_CODE" ]; then
-              echo "::error::Missing repository variable ANDROID_BASE_VERSION_CODE (set >= 20 in Settings -> Variables -> Actions)."
-              missing=1
-            elif ! [[ "$ANDROID_BASE_VERSION_CODE" =~ ^[0-9]+$ ]]; then
-              echo "::error::ANDROID_BASE_VERSION_CODE must be a non-negative integer, got: $ANDROID_BASE_VERSION_CODE"
-              missing=1
-            fi
-          fi
-
-          if [ "$EVENT_NAME" = "release" ] || [ "$UPLOAD_TO_PLAY" = "true" ]; then
+          # Zonder opgegeven versionCode vragen we het aan Google Play, en daarvoor
+          # is de serviceaccount nodig, ook voor een build zonder upload.
+          if [ "$EVENT_NAME" = "release" ] || [ "$UPLOAD_TO_PLAY" = "true" ] || [ -z "$INPUT_VERSION_CODE" ]; then
             if [ -z "$GOOGLE_PLAY_SERVICE_ACCOUNT_JSON" ]; then
               echo "::error::Missing required secret GOOGLE_PLAY_SERVICE_ACCOUNT_JSON for Google Play upload."
               missing=1
@@ -156,9 +161,14 @@ jobs:
           REF_NAME: ${{ github.ref_name }}
           INPUT_VERSION_NAME: ${{ inputs.version_name }}
           INPUT_VERSION_CODE: ${{ inputs.version_code }}
-          BASE_VERSION_CODE: ${{ vars.ANDROID_BASE_VERSION_CODE }}
-          RUN_NUMBER: ${{ github.run_number }}
+          GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
         run: |
+          # Het hoogste versionCode dat Google Play al kent, plus één (december 2026):
+          # base + runnummer liep uit de pas met EAS en faalde met "already been used".
+          if [ -z "$INPUT_VERSION_CODE" ]; then
+            PLAY_VERSION_CODE="$(node scripts/play-version-code.mjs "$MIN_EXISTING_VERSION_CODE")"
+            export PLAY_VERSION_CODE
+          fi
           node - <<'EOF'
           const fs = require('node:fs');
           const appJson = JSON.parse(fs.readFileSync('app.json', 'utf8'));
@@ -171,9 +181,7 @@ jobs:
           }
 
           const minExisting = Number(process.env.MIN_EXISTING_VERSION_CODE || '14');
-          const computed = process.env.INPUT_VERSION_CODE
-            ? Number(process.env.INPUT_VERSION_CODE)
-            : Number(process.env.BASE_VERSION_CODE) + Number(process.env.RUN_NUMBER);
+          const computed = Number(process.env.INPUT_VERSION_CODE || process.env.PLAY_VERSION_CODE);
 
           if (!Number.isInteger(computed) || computed <= minExisting) {
             throw new Error(
@@ -403,7 +411,9 @@ jobs:
           EOF
 
       - name: Upload to Google Play
+        id: upload
         if: github.event_name == 'release' || inputs.upload_to_play
+        continue-on-error: ${{ !inputs.changes_not_sent_for_review }}
         uses: r0adkll/upload-google-play@v1
         with:
           serviceAccountJsonPlainText: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
@@ -413,4 +423,20 @@ jobs:
           tracks: ${{ inputs.track || env.RELEASE_TRACK }}
           status: ${{ inputs.release_status || env.RELEASE_STATUS }}
           changesNotSentForReview: ${{ inputs.changes_not_sent_for_review || false }}
+          whatsNewDirectory: play-store/whatsnew
+
+      # Wil Google de wijziging niet vanzelf indienen (de app heeft een afgekeurde of
+      # lopende review), dan nog een keer zonder indienen; indienen doe je dan in de
+      # Play Console. Mislukt ook dat, dan faalt de run.
+      - name: Upload to Google Play without sending for review
+        if: steps.upload.outcome == 'failure'
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: ${{ env.PACKAGE_NAME }}
+          releaseFiles: android/app/build/outputs/bundle/release/app-release.aab
+          releaseName: ${{ steps.version.outputs.version_name }} (${{ steps.version.outputs.version_code }})
+          tracks: ${{ inputs.track || env.RELEASE_TRACK }}
+          status: ${{ inputs.release_status || env.RELEASE_STATUS }}
+          changesNotSentForReview: true
           whatsNewDirectory: play-store/whatsnew

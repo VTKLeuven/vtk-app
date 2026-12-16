@@ -5,8 +5,9 @@ macOS-runner van GitHub en zet ze in TestFlight. Zo telt een build niet mee voor
 de limiet van EAS (15 per platform per maand), en voor een publieke repo zijn die
 runners gratis. Android doet hetzelfde in `android-release.yml`.
 
-Starten doe je op vtk.be onder **Admin › App › App releases**, of hier onder
-Actions › iOS Release › Run workflow.
+Met de hand start je **Actions › iOS naar App Store** (`ios.yml`): enkel de versie.
+Vanuit vtk.be (**Admin › App › App releases**) start de site `ios-release.yml` zelf,
+met al haar inputs.
 
 ## Wat de workflow doet
 

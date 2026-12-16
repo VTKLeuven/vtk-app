@@ -186,19 +186,30 @@ runners van GitHub Actions, die voor een publieke repo gratis zijn:
   laadt op naar TestFlight. Wat er eenmalig voor nodig is, staat in
   `scripts/ios-release/README.md`.
 
-Starten doe je op vtk.be onder **Admin › App › App releases** (recht
-`app.release`), of in GitHub onder Actions. Het buildnummer en de `versionCode`
-houdt EAS daar niet bij: iOS neemt het hoogste in App Store Connect plus één,
-Android `ANDROID_BASE_VERSION_CODE` plus het runnummer. `eas build` blijft werken
-naast deze twee; beide zetten het kanaal `production` in de build.
+**Met de hand: Actions › "Android naar Google Play" of "iOS naar App Store"**
+(december 2026). Je vult enkel de versie in (`1.7.4`) en drukt op Run. Android gaat naar
+productie en wordt ingediend; wil Google dat niet vanzelf (een afgekeurde of lopende
+review), dan probeert de build het nog eens zonder indienen, en dien je in de Play
+Console zelf in. iOS gaat naar TestFlight; koppelen aan de versie en indienen doe je in
+App Store Connect. `android.yml` en `ios.yml` roepen de workflows hierboven aan.
 
-**Wissel je tussen de twee, zet dan eerst de teller van EAS gelijk.** EAS weet niets
-van wat de workflow naar Google stuurde: na 1.6.1 (versionCode 25 uit de workflow)
-stond EAS nog op 18, en Google weigert een versionCode die niet hoger is dan wat het al
-heeft. `npx eas-cli@latest build:version:set -p android -e production` op de hoogste
-versionCode in de Play Console; de build zelf telt er dan één bij (december 2026: 25,
-en 1.7.2 werd 26). Omgekeerd moet `ANDROID_BASE_VERSION_CODE` plus het volgende
-runnummer boven de laatste EAS-build liggen.
+Die twee met alle opties ("Android, alle opties" en "iOS, alle opties") blijven voor
+vtk.be: **Admin › App › App releases** (recht `app.release`) start ze met hun inputs
+(`lib/app-releases.ts` op de site, ook voor SchussElo). Haal daar geen input weg zonder
+de site mee te nemen: GitHub weigert een input die de workflow niet kent.
+
+**De nummers gaan vanzelf.** iOS neemt het hoogste buildnummer in App Store Connect plus
+één, Android het hoogste versionCode dat Google Play kent plus één
+(`scripts/play-version-code.mjs`: elke bundle die ooit opgeladen werd en wat er op een
+track staat). Tot 16 december 2026 was dat voor Android `ANDROID_BASE_VERSION_CODE` plus
+het runnummer, en dat liep uit de pas met EAS ("Version code 26 has already been used").
+`eas build` blijft werken naast deze twee; beide zetten het kanaal `production` in de
+build. Bouw je met EAS, zet dan de teller van EAS eerst gelijk met wat de stores al
+hebben: `npx eas-cli@latest build:version:set -p android -e production` op de hoogste
+versionCode in de Play Console (en voor iOS hetzelfde met het buildnummer).
+
+**"The job was not acquired by Runner"** bij iOS: GitHub had geen Mac vrij. Dat ligt niet
+aan de app; start de run opnieuw, of bouw die keer met EAS.
 
 ## Na de release
 
