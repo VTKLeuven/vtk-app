@@ -198,8 +198,8 @@ export function BlokBezig({
         {fragile ? (
           <Text style={styles.warn}>
             {t(
-              'Is de app tijdens je pauze langer dan 3 uur dicht, dan stort je werf in.',
-              'If the app stays closed for more than 3 hours during your break, your site collapses.',
+              'Pas op: als je meer dan 3 uur pauzeert stort je werf in!',
+              'Careful: if you pause for more than 3 hours, your site collapses!',
             )}
           </Text>
         ) : null}
