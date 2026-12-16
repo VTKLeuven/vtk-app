@@ -407,14 +407,14 @@ export const PLANNING = IS_DARK ? PLANNING_DARK : PLANNING_LIGHT;
 
 /**
  * De kleur van een vak in de blokkalender, in de volgorde waarin de vakken er
- * staan (`--color-course-1` tot `8` bij Burgieclan). Een vak heeft daar en hier
- * dezelfde kleur. Acht tinten ver uit elkaar (december 2026: de vorige leken te
- * hard op elkaar), in een volgorde waarin buren nooit gelijken; geen roze, want
- * dat is "in te halen". Donker genoeg voor witte tekst, in het donker lichter met
+ * staan (`--color-course-1` tot `12` bij Burgieclan). Een vak heeft daar en hier
+ * dezelfde kleur. Twaalf tinten ver uit elkaar (december 2026: de vorige leken te
+ * hard op elkaar, en een blok kan meer dan acht examens hebben), in een volgorde
+ * waarin buren nooit gelijken; geen roze, want dat is "in te halen", en geen bruin. Donker genoeg voor witte tekst, in het donker lichter met
  * donkere tekst (`ON_COURSE`).
  */
-const COURSE_COLORS_LIGHT = ['#1d5fd1', '#c2510c', '#1a8a3c', '#7c3aed', '#94690a', '#0f7c8c', '#a3372a', '#3f4fb8'] as const;
-const COURSE_COLORS_DARK = ['#5b9bf0', '#f08a3c', '#4cbf6a', '#a685f5', '#d9ad2b', '#3cb8c8', '#e0705e', '#8190ea'] as const;
+const COURSE_COLORS_LIGHT = ['#1d5fd1', '#c2510c', '#1a8a3c', '#7c3aed', '#a3229a', '#0f7c8c', '#a3372a', '#3f4fb8', '#4d7c0f', '#0369a1', '#9333ea', '#047857'] as const;
+const COURSE_COLORS_DARK = ['#5b9bf0', '#f08a3c', '#4cbf6a', '#a685f5', '#dd72d2', '#3cb8c8', '#e0705e', '#8190ea', '#9acd4c', '#45b0ea', '#c084fc', '#34c08f'] as const;
 export const COURSE_COLORS: readonly string[] = IS_DARK ? COURSE_COLORS_DARK : COURSE_COLORS_LIGHT;
 /** De tekst op een vlak in de kleur van een vak. */
 export const ON_COURSE = IS_DARK ? '#16161a' : '#FFFFFF';

@@ -48,7 +48,7 @@ export function examWhen(exam: Pick<AppStudyExam, 'date' | 'time'>, today: strin
 
 /**
  * De kleur van een groepsgenoot in de examenkalender, naar zijn plaats in de groep: dezelfde
- * acht kleuren als de vakken in de blokkalender (`COURSE_COLORS`), zoals in de spreadsheet
+ * twaalf kleuren als de vakken in de blokkalender (`COURSE_COLORS`), zoals in de spreadsheet
  * waar een blokgroep ze eerder bijhield.
  */
 export function personColors(members: { userId: string }[]): Map<string, string> {
