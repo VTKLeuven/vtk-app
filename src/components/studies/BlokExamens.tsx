@@ -2,6 +2,7 @@ import { Check, ChevronDown, ChevronLeft, ChevronRight, MessageCircle, PencilLin
 import { useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, type ScrollViewInstance, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { usePagerLock } from '../TabPager';
 import type { AppStudyExam, AppStudyGroup, AppStudyGroupExams, AppStudyMemberState } from '../../api/contract';
 import { STUDY_EXAM_MESSAGE_MAX } from '../../api/contract';
 import { fetchStudyGroupExams, wishExamLuck } from '../../api/endpoints';
@@ -640,6 +641,8 @@ function WeekAgenda({
     scroller.current?.scrollTo({ x: next * width, animated: true });
   };
 
+  // In de kamer Groep van Blokken ligt deze strook in de pager van Studies.
+  const lock = usePagerLock();
   // De dagen van de week, met lege dagen na elkaar samen.
   const parts: { from: string; to: string; list: AppStudyExam[] }[] = [];
   for (const date of week) {
@@ -680,6 +683,7 @@ function WeekAgenda({
           horizontal
           pagingEnabled
           showsHorizontalScrollIndicator={false}
+          {...lock}
           onLayout={(event) => {
             const next = event.nativeEvent.layout.width;
             if (next === width) return;

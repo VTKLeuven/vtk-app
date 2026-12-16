@@ -373,25 +373,35 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
   tabbladen als pillen in de kop: Blokken (samen blokken), Cursusdienst en
   Burgieclan. Elk tabblad is een weergave in `src/components/studies/` die zijn
   eigen gele kop (`YellowHead`, zoals Kalender) tekent met dezelfde pillen.
-  **Blokken doet één ding: beginnen** (december 2026): een gebouw waar je door
-  veegt, de tijd, je vak, de knop, en twee tegels. Timer, stopwatch of pomodoro staat
-  sinds december 2026 bovenaan als keuze, en het grote bouwwerk als pil: onder de knop
-  zolang je er geen koos, onder de vier tegels zodra je er een bouwt (`LandmarkPill`).
-  Dat waren de twee dingen die niemand vond. Na een stopwatch kies je zelf welk gebouw
-  je tijd werd (`BlokKlaar.tsx`, `PATCH /studeren/sessies/:id` met `{ building }`). Zat je
+  **Blokken heeft vier kamers** (16 december 2026, "A, ronde 2" uit
+  https://claude.ai/artifact/SPibTXmHTqTLqo6cdX9335): onder de gele kop staan Bouwen, Groep,
+  Leuven en Jij als woorden met een streep eronder (`RoomBar` in `BlokKamers.tsx`), geen
+  tweede pillenbalk: drie balken onder elkaar vond de gebruiker te heftig. Elke functie staat in
+  precies één kamer met een naam; de kamer waar je laatst was, blijft bewaard, en een lopende
+  sessie zet je op Bouwen (met een geel bolletje bij Bouwen in een andere kamer).
+  **Bouwen** doet één ding, beginnen: een gebouw waar je door veegt, de tijd, één rij met twee
+  pillen (de manier, Timer, Stopwatch of Pomodoro met de lengte van een ronde in het blad, naast
+  je vak en taken), de knop, en een regel met wie er nu zit die de kamer Groep opent. Je vak en
+  taken wonen in `BlokkenView`, zodat ze een kamerwissel overleven. Na een stopwatch kies je zelf
+  welk gebouw je tijd werd (`BlokKlaar.tsx`, `PATCH /studeren/sessies/:id` met `{ building }`). Zat je
   na een timer of pomodoro langer door, dan maak je daar van je overuren een tweede gebouw
   (`{ overtime }`, 14 december 2026, `overtimeOfId` op `StudyBuild`): zonder bakstenen, en een
-  keer inkorten of aanpassen zet de tijd terug bij het eerste. De
-  rest van de instellingen (slot, lengte van een pomodoro) zit achter de ronde knop,
-  vak en taken achter de pil. De ene tegel is je groep
-  (`studiegroep/[id]`, met `studiegroep-instellingen/[id]` voor de code en de leden),
-  de andere Mijn Leuven (`leuven`: alles over jou, met doelen, verzameling en winkel).
-  Onder "Waaraan werk je?" staan je favorieten (ster, op het toestel) boven de vakken
-  per semester, met het lopende open (`src/blokken/subjects.ts`).
-  Onder die twee tegels staan Verzameling en Winkel (`ShowcaseTiles`), laag op Blokken
-  en groot op Mijn Leuven. Zet op Blokken zelf niets meer bij; de gebruiker vond de
-  eerste versie veel te druk. Maar **verstop of schrap op de groep en Mijn Leuven
-  niets**: die twee dragen alles wat vroeger onder de teller stond. (Wie op een
+  keer inkorten of aanpassen zet de tijd terug bij het eerste. Onder "Waaraan werk je?" staan je
+  favorieten (ster, op het toestel) boven de vakken per semester, met het lopende open
+  (`src/blokken/subjects.ts`). **Groep** (`GroupRoom` in `GroepKamer.tsx`) heeft de naam met
+  "Andere groep" en vier hoofdstukken als pillen: Ranglijst (pauze, ranglijst met de periode als
+  kleine pil, Pauze, Porren en Op bezoek, de rare vogels), Examens, Eiland (met een eigen periode
+  en de groepsfoto) en Leden (de gezichten, de code, het doel, de instellingen). **Leuven**
+  (`LeuvenRoom` in `LeuvenKamer.tsx`) is je stad zonder hoofdstukken: het eiland met de periode
+  erop, je grote bouwwerk als kaart, wat je bouwde als strook (een ruïne ruim je daar), wie op
+  bezoek kwam, en je tijd per vak. **Jij** (`JijRoom`) is je profiel, je volgende examen
+  (`NextExamCard`), je cijfers met doelen, vier tegels (Verzameling, Winkel, Je figuur, Tekenen)
+  en de instellingen (`SettingsList`: slot, toegelaten apps, pomodoro). De ronde knop in de kop
+  opent die instellingen, en in de kamer Groep die van de groep. De schermen `studiegroep/[id]`
+  en `leuven` bestaan nog voor links en meldingen en tonen dezelfde kamers. Zet in een kamer geen
+  derde balk: een keuze die zelden verandert, is een kleine pil met een blad (`ScopeMenu`).
+  **Verstop of schrap niets** dat vroeger op de groep of Mijn Leuven stond; het staat nu in een
+  kamer. (Wie op een
   post van het praesidium staat, zit vanzelf in de groep "Praesidium", zonder
   code, met een ranglijst per persoon en per post, het gemiddelde per lid, voor
   deze week of sinds de blok; de server rekent dat, zie `studyGroups.ts` op de site.) De knop
@@ -685,9 +695,11 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
 (of weken, maanden) als pagina's naast elkaar (`PeriodPager` in `BlokPeriode.tsx`, 10 december
 2026): een horizontale `ScrollView` met paging, zoals de tabbladen van Studies en de dagen van
 Alma, met vroeger, deze en later, en elke pagina haalt haar eigen periode op. De gebruiker vond
-elke zelfgemaakte veeg niet vloeiend genoeg; maak er geen nieuwe. Mijn Leuven houdt `PeriodSwipe`
-(een Pan van react-native-gesture-handler), omdat drie eilanden tegelijk tekenen te zwaar is;
-daar blijven de vorige cijfers gedimd staan tot de nieuwe er zijn (`useKeptData`). Zet in zo'n
+elke zelfgemaakte veeg niet vloeiend genoeg; maak er geen nieuwe. Het eiland van Leuven heeft
+enkel pijlen (`PeriodStepper`), omdat drie eilanden tegelijk tekenen te zwaar is en de kamer in de
+pager van Studies ligt (tot 16 december 2026 een eigen veeg, `PeriodSwipe`); daar blijven de
+vorige cijfers gedimd staan tot de nieuwe er zijn (`useKeptData`). Een horizontale lijst in een
+kamer (`PeriodPager`, de strook van wat je bouwde, de groepsfoto) draagt `usePagerLock`. Zet in zo'n
 pagina geen horizontale lijst. Sinds iOS 26 veegt een stack over het hele scherm terug, dus
 beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand. `blok-statistieken.tsx` is van jezelf: je ritme, een tijdlijn, hoelang je zit,
   en elke keer apart, die je daar weggooit of een ander begin en einde geeft (13 december 2026,
@@ -777,8 +789,8 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
   standaard dichtgeklapt onder "Je examens", boven de kalender. Er staat geen "Nog 24 dagen tot je volgende examen"
   meer boven de kalender. De kaart van de dag toont je taken met één knop "Taak toevoegen" die het
   formulier opent, en onderaan Examen toevoegen en Vrije dag als twee pillen (14 december 2026). Home toont onder Voor jou enkel vandaag en morgen (`ExamsCard`, hoogstens drie
-  groepsgenoten) en wie jou succes wenste. Blokken toont je volgende examen onder de tegels en
-  boven je grote bouwwerk (`NextExamCard`), of de vraag om ze in te vullen. Een examendag telt als
+  groepsgenoten) en wie jou succes wenste. De kamer Jij van Blokken toont je volgende examen
+  (`NextExamCard`), of de vraag om ze in te vullen. Een examendag telt als
   vrije dag (`freeDaysOf` op de site) en heet "examen" in je week op Mijn Leuven
   (`overview.examDays`). Succes wensen kan één keer per examen per persoon tot het begint; de
   melding volgt `study.luck`.

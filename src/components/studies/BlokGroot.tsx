@@ -1,31 +1,22 @@
-import { ChevronRight } from 'lucide-react-native';
 import { useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
-import { STUDY_LANDMARKS, studyLandmarkSeconds, type AppStudyLandmark, type AppStudyLandmarkKey, type AppStudyOverview } from '../../api/contract';
+import { studyLandmarkSeconds, type AppStudyLandmark, type AppStudyLandmarkKey, type AppStudyOverview } from '../../api/contract';
 import { chooseStudyLandmark } from '../../api/endpoints';
 import { messageFor } from '../../api/useResource';
-import { buildingName, landmarkLine, landmarkProgress } from '../../blokken/buildings';
-import type { Look } from '../../blokken/sprites';
+import { buildingName, landmarkLine } from '../../blokken/buildings';
 import { formatSpan } from '../../format';
 import { t } from '../../i18n';
 import { COLORS, FONTS, SPACING, TYPE } from '../../theme/tokens';
 import { CARD_SHADOW } from '../HomeSection';
-import { Sheet, SHEET_SIDE } from '../planning/PlanningSheets';
-import { Button, Card } from '../ui';
-import { LandmarkImage, ProgressBar } from './blokArt';
+import { SHEET_SIDE } from '../planning/PlanningSheets';
+import { LandmarkImage } from './blokArt';
 
 /**
  * De grote bouwwerken (december 2026): de universiteitsbibliotheek, imec, Gasthuisberg, de Oude Markt,
  * het kasteel en het stadhuis. Je kiest er één als doel, en alles wat je daarna studeert telt mee,
  * naast het gewone gebouw van je sessie.
  */
-
-/** "50 tot 250": uit het contract, zodat de zin meeloopt wanneer een prijs verandert. */
-const HOURS = t(
-  `${Math.min(...STUDY_LANDMARKS.map((landmark) => landmark.hours))} tot ${Math.max(...STUDY_LANDMARKS.map((landmark) => landmark.hours))}`,
-  `${Math.min(...STUDY_LANDMARKS.map((landmark) => landmark.hours))} to ${Math.max(...STUDY_LANDMARKS.map((landmark) => landmark.hours))}`,
-);
 
 export const LANDMARK_TITLE = t('Groot bouwwerk', 'Landmark');
 
@@ -99,57 +90,6 @@ export function LandmarkPicker({
         })}
       </View>
     </>
-  );
-}
-
-/** Op Mijn Leuven: de werf in het groot, hoever ze staat, en kiezen. */
-export function LandmarkCard({ overview, look, onChange }: { overview: AppStudyOverview; look: Look; onChange: (next: AppStudyOverview) => void }) {
-  const { width } = useWindowDimensions();
-  const [picking, setPicking] = useState(false);
-  const landmark = currentLandmark(overview);
-  if (!landmark && !canChooseLandmark(overview)) return null;
-
-  return (
-    <Card>
-      {landmark ? (
-        <>
-          <View style={styles.center}>
-            <LandmarkImage
-              landmark={landmark}
-              look={{ ...look, night: false }}
-              width={Math.min(width - SPACING.lg * 4, 300)}
-              crane
-              label={t(`${buildingName(landmark.key)} in aanbouw`, `${buildingName(landmark.key)} under construction`)}
-            />
-          </View>
-          <View style={styles.head}>
-            <Text style={styles.title}>{buildingName(landmark.key)}</Text>
-            <Text style={styles.line}>{landmarkLine(landmark)}</Text>
-          </View>
-          <ProgressBar share={landmarkProgress(landmark)} />
-          <Pressable accessibilityRole="button" onPress={() => setPicking(true)} style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
-            <Text style={styles.rowTitle}>{t('Ander bouwwerk kiezen', 'Choose another landmark')}</Text>
-            <ChevronRight color={COLORS.muted} size={18} />
-          </Pressable>
-        </>
-      ) : (
-        <View style={styles.invite}>
-          <Text style={styles.title}>{t('Bouw iets groots', 'Build something big')}</Text>
-          <Text style={styles.explain}>
-            {t(
-              `De bib, imec, Gasthuisberg, de Oude Markt, het kasteel of het stadhuis: je studeert er ${HOURS} uur naartoe, sessie na sessie.`,
-              `The library, imec, Gasthuisberg, the Oude Markt, the castle or the town hall: ${HOURS} hours of studying, session after session.`,
-            )}
-          </Text>
-          <Button label={t('Kies je bouwwerk', 'Choose your landmark')} onPress={() => setPicking(true)} />
-        </View>
-      )}
-      {picking ? (
-        <Sheet visible title={LANDMARK_TITLE} onClose={() => setPicking(false)}>
-          <LandmarkPicker overview={overview} onChange={onChange} onDone={() => setPicking(false)} />
-        </Sheet>
-      ) : null}
-    </Card>
   );
 }
 

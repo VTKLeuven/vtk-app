@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronRight, Lock } from 'lucide-react-native';
+import { Check, ChevronDown, ChevronRight, Lock } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -6,7 +6,6 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Switch,
   Text,
   useWindowDimensions,
   View,
@@ -16,7 +15,7 @@ import {
 import { STUDY_BUILDINGS, STUDY_POMODOROS, type AppPlanning, type AppStudyMode, type AppStudyOverview, type AppStudyTask } from '../../api/contract';
 import { fetchStudyOverview, updateStudyShop } from '../../api/endpoints';
 import { buildingName, landmarkLine, minutesOf } from '../../blokken/buildings';
-import { CAN_LOCK, allowedCount, focusChoice, missingPermissions, setFocusChoice } from '../../focus';
+import { CAN_LOCK, missingPermissions } from '../../focus';
 import { formatSpan } from '../../format';
 import { t } from '../../i18n';
 import { getPref, setPref } from '../../storage';
@@ -24,7 +23,8 @@ import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../../theme/tokens';
 import { usePagerLock } from '../TabPager';
 import { Sheet, SHEET_SIDE } from '../planning/PlanningSheets';
 import { Button, CardList } from '../ui';
-import { BuildingImage, Choices, Coins, LandmarkImage, Segments } from './blokArt';
+import { BuildingImage, Coins, LandmarkImage } from './blokArt';
+import { chooseLock, PomodoroChoices, SettingsList, useLockChoice, usePomodoro } from './BlokInstellingen';
 import { shopErrorText } from './BlokDoelen';
 import { LANDMARK_TITLE, LandmarkPicker, canChooseLandmark, currentLandmark } from './BlokGroot';
 import { CANNOT_LOCK, LockLine, lockRequired } from './BlokSlot';
@@ -40,9 +40,11 @@ export type StartInput = {
   tasks: AppStudyTask[];
 };
 
+/** Je vak en je taken, voor je begint. */
+export type Draft = { subject: string; tasks: string[] };
+
 const MODE_PREF = 'blok.mode';
 const BUILDING_PREF = 'blok.building';
-const POMODORO_PREF = 'blok.pomodoro';
 
 /** De breedte van één gebouw in de rij; wat ernaast ligt, steekt er half uit. */
 const STEP = 220;
@@ -57,15 +59,25 @@ function savedBuilding(): string {
   return STUDY_BUILDINGS.some((entry) => entry.key === key) ? key! : 'cba';
 }
 
+const MODES: AppStudyMode[] = ['timer', 'stopwatch', 'pomodoro'];
+const MODE_NAMES: Record<AppStudyMode, string> = { timer: 'Timer', stopwatch: 'Stopwatch', pomodoro: 'Pomodoro' };
+
+/** Wat een manier doet, in één regel. */
+function modeLine(mode: AppStudyMode, cycle: { focus: number; rest: number }): string {
+  if (mode === 'stopwatch') return t('Zolang je wil. Op het einde kies je zelf het gebouw.', 'As long as you like. At the end you choose the building.');
+  if (mode === 'pomodoro') return t(`Rondes van ${cycle.focus} min met ${cycle.rest} min pauze.`, `Rounds of ${cycle.focus} min with ${cycle.rest} min breaks.`);
+  return t('Het gebouw bepaalt de tijd. Veeg voor een ander.', 'The building sets the time. Swipe for another.');
+}
+
 const indexOf = (key: string) => Math.max(0, STUDY_BUILDINGS.findIndex((entry) => entry.key === key));
 
 /** Welk blad open staat. Er is er altijd maar één: een blad boven een blad loopt op iOS vast. */
-type Open = 'settings' | 'focus' | 'start' | 'subject' | 'subjects' | 'buildings' | 'landmark';
+type Open = 'settings' | 'mode' | 'focus' | 'start' | 'subject' | 'subjects' | 'buildings' | 'landmark';
 
 /**
  * Kiezen wat je bouwt. **Eén gebouw, je vak en de knop** (voorstel A, december
  * 2026): alles wat je zelden verandert, zit in een blad. De ronde knop in de kop
- * opent Instellingen (`settingsOpen`), de pil je vak en je taken, en een tik op het
+ * opent Instellingen (in `BlokkenView`), de pil je vak en je taken, en een tik op het
  * gebouw de lijst met alle gebouwen.
  *
  * Het gebouw bepaalt de tijd: een timer van 45 minuten is de CBA. Bij een stopwatch
@@ -75,36 +87,37 @@ export function BlokStart({
   overview,
   planning,
   busy,
-  settingsOpen,
-  onCloseSettings,
-  landmarkOpen = false,
-  onCloseLandmark,
   onStart,
   onSaveSubjects,
   onOverview,
+  draft,
+  onDraft,
 }: {
   overview: AppStudyOverview;
   planning: AppPlanning | null;
   busy: boolean;
-  settingsOpen: boolean;
-  onCloseSettings: () => void;
-  /** Het blad met de grote bouwwerken, geopend van onder de tegels. */
-  landmarkOpen?: boolean;
-  onCloseLandmark?: () => void;
   onStart: (input: StartInput, withLock: boolean) => void;
   onSaveSubjects: (subjects: string[]) => Promise<void>;
   /** Je koos een ander groot bouwwerk. */
   onOverview: (next: AppStudyOverview) => void;
+  /**
+   * Je vak en je taken. Ze wonen in `BlokkenView`, want dit deel verdwijnt in een andere kamer,
+   * en wie even naar de groep keek, wil bij terugkeer zijn vak nog hebben.
+   */
+  draft: Draft;
+  onDraft: (update: (prev: Draft) => Draft) => void;
 }) {
   const { height } = useWindowDimensions();
   const [mode, setMode] = useState<AppStudyMode>(savedMode);
   const [building, setBuilding] = useState(savedBuilding);
-  const [pomodoro, setPomodoro] = useState(() => (getPref(POMODORO_PREF) === '1' ? 1 : 0));
-  const [subject, setSubject] = useState('');
-  const [tasks, setTasks] = useState<string[]>([]);
-  const [choice, setChoice] = useState(focusChoice);
+  const pomodoro = usePomodoro();
+  const { subject, tasks } = draft;
+  // Met een functie: de vakkiezer zet soms het vak en de taken na elkaar.
+  const setSubject = (next: string) => onDraft((prev) => ({ ...prev, subject: next }));
+  const setTasks = (next: string[]) => onDraft((prev) => ({ ...prev, tasks: next }));
+  const choice = useLockChoice();
   const [sheet, setSheet] = useState<Open | null>(null);
-  const open: Open | null = sheet ?? (settingsOpen ? 'settings' : landmarkOpen ? 'landmark' : null);
+  const open: Open | null = sheet;
   const required = lockRequired(overview);
   const landmark = currentLandmark(overview);
 
@@ -117,8 +130,6 @@ export function BlokStart({
 
   const close = () => {
     setSheet(null);
-    onCloseSettings();
-    onCloseLandmark?.();
   };
 
   // Een gebouw dat het bestuur vergrendelde (Admin › Website › App › Gebouwen), met zijn prijs.
@@ -165,12 +176,6 @@ export function BlokStart({
       locked,
     );
 
-  const chooseLock = (locked: boolean) => {
-    const next = locked ? 'on' : 'off';
-    setFocusChoice(next);
-    setChoice(next);
-  };
-
   const pickBuilding = (key: string) => {
     setBuilding(key);
     setPref(BUILDING_PREF, key);
@@ -178,6 +183,7 @@ export function BlokStart({
 
   const titles: Record<Open, string> = {
     settings: t('Instellingen', 'Settings'),
+    mode: t('Hoe wil je studeren?', 'How do you want to study?'),
     focus: FOCUS_TITLE,
     start: FOCUS_TITLE,
     subject: t('Waaraan werk je?', 'What are you working on?'),
@@ -193,25 +199,6 @@ export function BlokStart({
 
   return (
     <View style={styles.root}>
-      {/* Drie manieren van studeren, zichtbaar en niet weggestopt in Instellingen (december 2026). */}
-      <View style={styles.modes}>
-        <Segments
-          value={mode}
-          options={[
-            { value: 'timer', label: 'Timer' },
-            { value: 'stopwatch', label: 'Stopwatch' },
-            { value: 'pomodoro', label: 'Pomodoro' },
-          ]}
-          onChange={chooseMode}
-        />
-        <Text style={styles.modeLine}>
-          {mode === 'stopwatch'
-            ? t('Zolang je wil. Op het einde kies je zelf het gebouw.', 'As long as you like. At the end you choose the building.')
-            : mode === 'pomodoro'
-              ? t(`Rondes van ${cycle.focus} min met ${cycle.rest} min pauze.`, `Rounds of ${cycle.focus} min with ${cycle.rest} min breaks.`)
-              : t('Het gebouw bepaalt de tijd. Veeg voor een ander.', 'The building sets the time. Swipe for another.')}
-        </Text>
-      </View>
       {mode === 'stopwatch' ? (
         <View style={[styles.growing, { height: image * 1.12 }]}>
           <BuildingImage building="bos" progress={0} width={image} />
@@ -233,24 +220,39 @@ export function BlokStart({
         </Text>
       </View>
 
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={
-          subject.trim()
-            ? t(`Vak: ${subject.trim()}. Tik om te wijzigen`, `Course: ${subject.trim()}. Tap to change`)
-            : t('Vak kiezen', 'Choose a course')
-        }
-        onPress={() => setSheet('subject')}
-        style={({ pressed }) => [styles.pill, pressed && styles.pressed]}
-      >
-        <Text style={styles.pillText} numberOfLines={1}>
-          {subject.trim() || t('Vak kiezen', 'Choose a course')}
-        </Text>
-        {taskCount > 0 ? (
-          <Text style={styles.pillCount}>{`${taskCount} ${taskCount === 1 ? t('taak', 'task') : t('taken', 'tasks')}`}</Text>
-        ) : null}
-        <ChevronDown color={COLORS.muted} size={17} />
-      </Pressable>
+      {/* De manier staat naast je vak (16 december 2026): tot dan stond er een balk Timer, Stopwatch,
+          Pomodoro bovenaan, en met de pillen van Studies en de kamers erboven waren dat drie balken. */}
+      <View style={styles.pills}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t(`Manier: ${MODE_NAMES[mode]}. Tik om te wijzigen`, `Mode: ${MODE_NAMES[mode]}. Tap to change`)}
+          onPress={() => setSheet('mode')}
+          style={({ pressed }) => [styles.pill, pressed && styles.pressed]}
+        >
+          <Text style={styles.pillText} numberOfLines={1}>
+            {MODE_NAMES[mode]}
+          </Text>
+          <ChevronDown color={COLORS.muted} size={17} />
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={
+            subject.trim()
+              ? t(`Vak: ${subject.trim()}. Tik om te wijzigen`, `Course: ${subject.trim()}. Tap to change`)
+              : t('Vak kiezen', 'Choose a course')
+          }
+          onPress={() => setSheet('subject')}
+          style={({ pressed }) => [styles.pill, styles.pillGrow, pressed && styles.pressed]}
+        >
+          <Text style={styles.pillText} numberOfLines={1}>
+            {subject.trim() || t('Vak kiezen', 'Choose a course')}
+          </Text>
+          {taskCount > 0 ? (
+            <Text style={styles.pillCount}>{`${taskCount} ${taskCount === 1 ? t('taak', 'task') : t('taken', 'tasks')}`}</Text>
+          ) : null}
+          <ChevronDown color={COLORS.muted} size={17} />
+        </Pressable>
+      </View>
 
       <Pressable
         accessibilityRole="button"
@@ -274,8 +276,6 @@ export function BlokStart({
         )}
       </Pressable>
 
-      {/* Nog geen groot bouwwerk: hier, zodat je ziet dat het kan. Wie er een bouwt, ziet het onder de tegels (`BlokkenView`). */}
-      {!landmark && canChooseLandmark(overview) ? <LandmarkPill landmark={null} onPress={() => setSheet('landmark')} /> : null}
 
       {/* Enkel wanneer het gevolgen heeft voor de ranglijst; de rest staat in Instellingen. */}
       {required && !CAN_LOCK ? <Text style={styles.warning}>{CANNOT_LOCK}</Text> : null}
@@ -291,45 +291,41 @@ export function BlokStart({
         <Sheet visible title={titles[open]} onClose={close}>
           {open === 'settings' ? (
             <>
-              {/* Timer, stopwatch of pomodoro staat sinds december 2026 op Blokken zelf; hier enkel de lengte van een pomodoro. */}
-              {mode === 'pomodoro' ? (
-                <Choices
-                  value={pomodoro}
-                  options={STUDY_POMODOROS.map((entry, index) => ({ value: index, label: `${entry.focus} / ${entry.rest}` }))}
-                  onChange={(next) => {
-                    setPomodoro(next);
-                    setPref(POMODORO_PREF, String(next));
-                  }}
-                />
-              ) : null}
-              {CAN_LOCK ? (
-                <CardList>
-                  <View style={styles.row}>
-                    <View style={styles.flex}>
-                      <Text style={styles.rowTitle}>{t('Andere apps op slot', 'Lock other apps')}</Text>
-                      <Text style={styles.rowSub}>{t('Nodig voor bakstenen', 'Needed for bricks')}</Text>
-                    </View>
-                    <Switch
-                      value={withLock}
-                      // Ontbreekt er een toestemming, dan eerst de uitleg waarvoor ze dient.
-                      onValueChange={(next) => (next && missingPermissions().length > 0 ? setSheet('focus') : chooseLock(next))}
-                      trackColor={{ true: COLORS.yellow, false: COLORS.line2 }}
-                      thumbColor={COLORS.plate}
-                      accessibilityLabel={t('Andere apps op slot', 'Lock other apps')}
-                    />
-                  </View>
-                  <Pressable accessibilityRole="button" onPress={() => setSheet('focus')} style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
-                    <Text style={[styles.rowTitle, styles.flex]}>{t('Toegelaten apps', 'Allowed apps')}</Text>
-                    {allowedCount() > 0 ? <Text style={styles.rowValue}>{allowedCount()}</Text> : null}
-                    <ChevronRight color={COLORS.muted} size={18} />
-                  </Pressable>
-                </CardList>
-              ) : (
-                <Text style={styles.explain}>
-                  {t('Bakstenen verdien je in een versie van de app met het slot.', 'You earn bricks in a version of the app with the lock.')}
-                </Text>
-              )}
+              <SettingsList onOpenFocus={() => setSheet('focus')} />
               <Button label={t('Klaar', 'Done')} onPress={close} />
+            </>
+          ) : open === 'mode' ? (
+            <>
+              <CardList>
+                {MODES.map((option) => {
+                  const active = option === mode;
+                  return (
+                    <Pressable
+                      key={option}
+                      accessibilityRole="radio"
+                      accessibilityState={{ checked: active }}
+                      onPress={() => {
+                        chooseMode(option);
+                        if (option !== 'pomodoro') close();
+                      }}
+                      style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+                    >
+                      <View style={styles.flex}>
+                        <Text style={styles.rowTitle}>{MODE_NAMES[option]}</Text>
+                        <Text style={styles.rowSub}>{modeLine(option, cycle)}</Text>
+                      </View>
+                      {active ? <Check color={COLORS.strong} size={20} /> : null}
+                    </Pressable>
+                  );
+                })}
+              </CardList>
+              {mode === 'pomodoro' ? (
+                <>
+                  <Text style={styles.rowTitle}>{t('Lengte van een ronde', 'Length of a round')}</Text>
+                  <PomodoroChoices />
+                  <Button label={t('Klaar', 'Done')} onPress={close} />
+                </>
+              ) : null}
             </>
           ) : open === 'focus' || open === 'start' ? (
             <FocusContent
@@ -537,29 +533,6 @@ function BuildingGrid({ value, locked, onPick }: { value: string; locked: Readon
   );
 }
 
-/** Het grote bouwwerk als pil: wat je bouwt en hoever, of de vraag om er een te kiezen. */
-export function LandmarkPill({ landmark, onPress }: { landmark: ReturnType<typeof currentLandmark>; onPress: () => void }) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={
-        landmark
-          ? t(`Groot bouwwerk: ${buildingName(landmark.key)}, ${landmarkLine(landmark)}. Tik om te wijzigen`, `Landmark: ${buildingName(landmark.key)}, ${landmarkLine(landmark)}. Tap to change`)
-          : t('Kies een groot bouwwerk', 'Choose a landmark')
-      }
-      onPress={onPress}
-      style={({ pressed }) => [styles.landmarkLine, pressed && styles.pressed]}
-    >
-      {landmark ? <LandmarkImage landmark={landmark} width={30} /> : null}
-      <Text style={styles.landmarkText} numberOfLines={1}>
-        {landmark
-          ? `${buildingName(landmark.key)}, ${landmarkLine(landmark)}`
-          : t('Kies een groot bouwwerk om naartoe te studeren', 'Choose a landmark to study towards')}
-      </Text>
-      <ChevronRight color={COLORS.muted} size={16} />
-    </Pressable>
-  );
-}
 
 const styles = StyleSheet.create({
   root: { gap: SPACING.md + 2 },
@@ -623,8 +596,8 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.7 },
 
   explain: { ...TYPE.small, fontSize: 14, color: COLORS.body },
-  modes: { gap: 6 },
-  modeLine: { ...TYPE.small, color: COLORS.muted, textAlign: 'center' },
+  pills: { flexDirection: 'row', justifyContent: 'center', gap: SPACING.sm },
+  pillGrow: { flexShrink: 1, alignSelf: 'auto' },
   landmarkLine: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -11,15 +11,12 @@ import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
   type ScrollViewInstance,
-  type StyleProp,
-  type ViewStyle,
 } from 'react-native';
-import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import Animated, { Easing, runOnJS, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import type { AppStudyCityPeriod } from '../../api/contract';
 import { IS_EN, t } from '../../i18n';
 import { COLORS, FONTS, SPACING, TYPE } from '../../theme/tokens';
+import { usePagerLock } from '../TabPager';
 import { YellowRoundButton } from '../YellowHead';
 
 /** Een dag, week, maand of academiejaar, en terugbladeren: Mijn Leuven en Statistieken. */
@@ -81,95 +78,6 @@ export function PeriodStepper({
 }
 
 /** Zoveel pixels opzij (of een snelle veeg), en een periode verder of terug. */
-const SWIPE = 64;
-const FLICK = 650;
-/** Hoever de inhoud wegglijdt bij het wisselen, als deel van de breedte. */
-const SLIDE = 0.28;
-
-/**
- * Opzij vegen over de cijfers bladert door de periodes, zoals de pijlen van
- * `PeriodStepper` (december 2026): naar rechts is vroeger, naar links later.
- *
- * Met react-native-gesture-handler en niet met een PanResponder: de eerste versie greep
- * ook een schuine scroll en gaf hem niet meer terug, zodat de inhoud bij gewoon op en
- * neer scrollen opzij schoof en van dag wisselde. Nu wordt de veeg pas actief na 24
- * punten opzij en faalt ze zodra je 12 punten op of neer gaat: dan scrollt het scherm.
- * Bij een geldige veeg glijdt de inhoud weg en komt de nieuwe periode van de andere kant
- * binnen; laat het scherm intussen de vorige cijfers gedimd staan (`stale`), anders
- * springt alles bij het laden. Zet er geen horizontale lijst in: die hoort zelf te scrollen.
- */
-export function PeriodSwipe({
-  back,
-  hasOlder,
-  onBack,
-  style,
-  children,
-}: {
-  back: number;
-  hasOlder: boolean;
-  onBack: (next: number) => void;
-  style?: StyleProp<ViewStyle>;
-  children: React.ReactNode;
-}) {
-  const { width } = useWindowDimensions();
-  const x = useSharedValue(0);
-  const fade = useSharedValue(1);
-  const canOlder = useSharedValue(hasOlder);
-  const canNewer = useSharedValue(back > 0);
-  useEffect(() => {
-    canOlder.value = hasOlder;
-    canNewer.value = back > 0;
-  }, [canOlder, canNewer, hasOlder, back]);
-  // Sinds iOS 26 veegt een stack over het hele scherm terug, en die native veeg won van
-  // deze: je stond dan een scherm terug in plaats van een dag eerder. Vanaf de rand blijft
-  // terugvegen werken.
-  const navigation = useNavigation();
-  useLayoutEffect(() => {
-    navigation.setOptions({ fullScreenGestureEnabled: false });
-    return () => navigation.setOptions({ fullScreenGestureEnabled: undefined });
-  }, [navigation]);
-  // De veeg leest de laatste waarden uit deze houder, op de JS-kant.
-  const [latest] = useState(() => ({ current: { back, onBack } }));
-  useEffect(() => {
-    latest.current = { back, onBack };
-  }, [latest, back, onBack]);
-  const [step] = useState(() => (direction: number) => latest.current.onBack(latest.current.back + direction));
-
-  const distance = width * SLIDE;
-  const pan = Gesture.Pan()
-    .activeOffsetX([-24, 24])
-    .failOffsetY([-12, 12])
-    .onUpdate((event) => {
-      const allowed = event.translationX > 0 ? canOlder.value : canNewer.value;
-      // Waar niets meer is, geeft de inhoud nauwelijks mee.
-      x.value = event.translationX * (allowed ? 0.55 : 0.12);
-    })
-    .onEnd((event) => {
-      const direction = event.translationX > 0 ? 1 : -1;
-      const allowed = direction > 0 ? canOlder.value : canNewer.value;
-      const far = Math.abs(event.translationX) > SWIPE || Math.abs(event.velocityX) > FLICK;
-      if (!allowed || !far) {
-        x.value = withTiming(0, { duration: 180, easing: Easing.out(Easing.cubic) });
-        return;
-      }
-      fade.value = withTiming(0, { duration: 130 });
-      x.value = withTiming(direction * distance, { duration: 130, easing: Easing.in(Easing.quad) }, (done) => {
-        if (!done) return;
-        runOnJS(step)(direction);
-        x.value = -direction * distance;
-        x.value = withTiming(0, { duration: 240, easing: Easing.out(Easing.cubic) });
-        fade.value = withTiming(1, { duration: 240 });
-      });
-    });
-
-  const moving = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }], opacity: fade.value }));
-  return (
-    <GestureDetector gesture={pan}>
-      <Animated.View style={[style, moving]}>{children}</Animated.View>
-    </GestureDetector>
-  );
-}
-
 /**
  * Of er vóór een periode nog iets is, zoals elke pagina van een `PeriodPager` het meldt:
  * pas dan komt er links een vroegere pagina bij. `scope` is de soort periode (dag, week);
@@ -228,6 +136,9 @@ export const PeriodPager = memo(function PeriodPager({
   /** De periode die nu in beeld staat; na een veeg is dat al de nieuwe. */
   const visible = useRef(back);
   const [initialOffset] = useState(() => ({ x: center * Math.round(windowWidth), y: 0 }));
+  // Sinds de groep een kamer van Blokken is (16 december 2026), ligt deze pager in die van
+  // Studies: aan de rand mag een veeg niet doorlopen naar Cursusdienst.
+  const lock = usePagerLock();
 
   // Welke pagina's al getekend zijn: de zichtbare altijd meteen, de buren na een korte pauze.
   const [mounted, setMounted] = useState<ReadonlySet<number>>(() => new Set([back]));
@@ -337,15 +248,20 @@ export const PeriodPager = memo(function PeriodPager({
         contentOffset={initialOffset}
         contentContainerStyle={styles.pagerContent}
         style={height ? { height } : null}
+        onTouchStart={lock.onTouchStart}
+        onTouchEnd={lock.onTouchEnd}
+        onTouchCancel={lock.onTouchCancel}
         onScrollBeginDrag={() => {
           dragging.current = true;
           gliding.current = false;
+          lock.onScrollBeginDrag();
           mountNeighbors();
         }}
         onMomentumScrollBegin={() => {
           gliding.current = true;
         }}
         onScrollEndDrag={(event: NativeSyntheticEvent<NativeScrollEvent>) => {
+          lock.onScrollEndDrag();
           // Precies op een pagina losgelaten: dan glijdt er niets uit en komt er geen einde.
           const x = event.nativeEvent.contentOffset.x;
           setTimeout(() => {

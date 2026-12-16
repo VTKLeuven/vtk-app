@@ -16,7 +16,8 @@ import { MarqueeText } from '../MarqueeText';
 import { Sheet } from '../planning/PlanningSheets';
 import { GroupPhotoCard } from './Figuur';
 import { Button, Card, CardList } from '../ui';
-import { MemberAvatar, ProgressBar, Segments } from './blokArt';
+import { MemberAvatar, ProgressBar } from './blokArt';
+import { ScopeMenu } from './BlokKamers';
 import { NudgeButton, useNudges } from './BlokBerichten';
 import { PeriodPager, PeriodStepper, rangeText, useOlderMap } from './BlokPeriode';
 import { InfoButton } from './InfoButton';
@@ -361,7 +362,9 @@ export const GroupBoard = memo(function GroupBoard({
     <>
       {big ? <PresentRow group={group} /> : null}
 
-      <Segments value={scope} options={scopes} onChange={onScopeChange} />
+      {/* Een kleine pil in plaats van een balk (16 december 2026): de groep is een kamer van Blokken, en
+          met de pillen van Studies en de hoofdstukken erboven werden het anders drie balken. */}
+      <ScopeMenu value={scope} options={scopes} onChange={onScopeChange} title={t('Periode', 'Period')} style={styles.scopeMenu} />
       {/* De dagen als pagina's: opzij vegen zoals tussen de tabbladen van Studies (december 2026). */}
       {scope === 'period' ? (
         <View style={styles.swipe}>{page(0)}</View>
@@ -828,6 +831,7 @@ function ByToggle({ value, onChange }: { value: 'person' | 'post'; onChange: (ne
 }
 
 const styles = StyleSheet.create({
+  scopeMenu: { alignSelf: 'flex-end' },
   option: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, minHeight: 56, paddingVertical: SPACING.xs },
   flex: { flex: 1, minWidth: 0 },
   pressed: { opacity: 0.6 },

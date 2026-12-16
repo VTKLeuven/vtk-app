@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { Alert, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { rememberGroup } from '../../components/studies/BlokGroep';
 import { createStudyGroup, joinStudyGroup } from '../../api/endpoints';
 import { PageHead } from '../../components/PageHead';
 import { Button, Card } from '../../components/ui';
@@ -26,7 +27,8 @@ export default function NieuweStudiegroepScreen() {
   const create = async () => {
     setBusy(true);
     try {
-      await createStudyGroup(name.trim());
+      // De nieuwe groep is die van de kamer Groep (16 december 2026).
+      rememberGroup((await createStudyGroup(name.trim())).groupId);
       router.back();
     } catch (error) {
       Alert.alert(t('Dat lukte niet', 'That did not work'), groupErrorText(error));
@@ -38,7 +40,7 @@ export default function NieuweStudiegroepScreen() {
   const join = async () => {
     setBusy(true);
     try {
-      await joinStudyGroup(code.trim());
+      rememberGroup((await joinStudyGroup(code.trim())).groupId);
       router.back();
     } catch (error) {
       Alert.alert(t('Dat lukte niet', 'That did not work'), groupErrorText(error));

@@ -1,6 +1,6 @@
 import { useFocusEffect, useScrollToTop } from 'expo-router';
 
-import { ChevronRight, Settings2, Users } from 'lucide-react-native';
+import { ChevronRight, Settings2 } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, AppState, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
 
@@ -10,14 +10,12 @@ import {
   fetchStudyCity,
   fetchStudyCollection,
   fetchStudyOverview,
-  rejoinPraesidiumGroup,
   setStudySubjects,
   setStudyTasks,
   startStudySession,
   updateStudySession,
 } from '../../api/endpoints';
 import { messageFor, useResource } from '../../api/useResource';
-import { buildingName, landmarkLine } from '../../blokken/buildings';
 import { focusWindows, windowsFrom } from '../../blokken/clock';
 import { themeToday } from '../../blokken/kerst';
 import {
@@ -37,21 +35,22 @@ import { widgetCity, widgetOverview } from '../../blokken/widget';
 import { YellowHead, YellowHeadButton } from '../../components/YellowHead';
 import { Button, Card, ErrorState, Loading, StaleNotice } from '../../components/ui';
 import { allowedAppsReport, lockApps, lockReport, ownsLock, syncFocus, unlockApps } from '../../focus';
-import { formatSpan } from '../../format';
 import { t } from '../../i18n';
 import { useTabRouter } from '../../navigation';
 import { useApp } from '../../state/app';
-import { COLORS, FONTS, HEAD, SPACING, TYPE } from '../../theme/tokens';
+import { COLORS, FONTS, HEAD, RADIUS, SPACING, TYPE } from '../../theme/tokens';
 import { CARD_SHADOW } from '../HomeSection';
 import { TabBarSpacer } from '../TabBar';
-import { LandmarkImage, plotsOf } from './blokArt';
-import { Island } from './BlokEiland';
-import { canChooseLandmark, currentLandmark } from './BlokGroot';
 import { BlokBezig } from './BlokBezig';
-import { AvatarStack, currentGroup, GroupSheet, liveLine, presentMembers } from './BlokGroep';
+import { AvatarStack, currentGroup, liveLine, presentMembers, rememberGroup } from './BlokGroep';
+import { RoomBar, saveRoom, savedRoom, type Room } from './BlokKamers';
+import { GroupRoom, NoGroup } from './GroepKamer';
+import { JijRoom, LeuvenRoom } from './LeuvenKamer';
 import { BlokKlaar } from './BlokKlaar';
-import { BlokStart, LandmarkPill, type StartInput } from './BlokStart';
-import { ShowcaseTiles } from './BlokTegels';
+import { BlokStart, type Draft, type StartInput } from './BlokStart';
+import { chooseLock, SettingsList } from './BlokInstellingen';
+import { FocusContent, FOCUS_TITLE } from './FocusSheet';
+import { Sheet } from '../planning/PlanningSheets';
 import { NextExamCard } from './BlokExamens';
 import { todayKey } from '../../monthGrid';
 import type { StudiesTabs } from './tabs';
@@ -62,13 +61,11 @@ import type { StudiesTabs } from './tabs';
  * **Je bouwt een gebouw uit Leuven door te studeren** (december 2026, de pixelstad):
  * `BlokStart` kiest wat, `BlokBezig` is de werf, `BlokKlaar` wat het opleverde.
  *
- * **Dit scherm doet één ding: beginnen.** In de eerste versie stonden de groep, de
- * ranglijsten en je cijfers eronder, en dat was veel te druk. Nu zijn dat
- * tegels: je groep (`src/screens/studiegroep/[id].tsx`) en Mijn Leuven
- * (`src/screens/leuven.tsx`, alles over jou), met
- * de verzameling en de winkel (`ShowcaseTiles`) er laag onder. Zet hier niets bij dat daar past.
- * Daaronder staat sinds december 2026 je volgende examen (`NextExamCard`), boven je grote
- * bouwwerk: zo vroeg de gebruiker het.
+ * **Vier kamers** (16 december 2026, `BlokKamers.tsx`): Bouwen (`BlokStart`, of `BlokBezig`
+ * tijdens een sessie), Groep (`GroepKamer.tsx`), Leuven en Jij (`LeuvenKamer.tsx`). Elke functie
+ * staat in precies één kamer. Bouwen doet één ding, beginnen: zet daar niets bij dat in een andere
+ * kamer past. De sessie, de klok en je vak voor je begint wonen hier, want een kamer verdwijnt
+ * zodra je een andere opent.
  *
  * **De klok loopt hier lokaal en de waarheid staat op de server.** De app telt elke
  * seconde door vanaf wat ze kreeg, en meldt zich elke minuut opnieuw. Blijft dat
@@ -94,6 +91,7 @@ import type { StudiesTabs } from './tabs';
 const HEARTBEAT_MS = 60_000;
 /** Hoe vaak de zaal ververst wanneer er geen sessie loopt maar het scherm openstaat. */
 const ROOM_REFRESH_MS = 45_000;
+const EMPTY_DRAFT: Draft = { subject: '', tasks: [] };
 const EMPTY_GROUPS: AppStudyGroup[] = [];
 
 /**
@@ -115,9 +113,10 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
   );
 
   const [overview, setOverview] = useState<AppStudyOverview | null>(null);
-  const [pickingGroup, setPickingGroup] = useState(false);
-  const [settingsOpen, setSettingsOpen] = useState(false);
-  const [landmarkOpen, setLandmarkOpen] = useState(false);
+  const [room, setRoom] = useState<Room>(savedRoom);
+  const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
+  // Het blad achter de ronde knop: de instellingen, of de uitleg over het slot.
+  const [settingsOpen, setSettingsOpen] = useState<'list' | 'focus' | null>(null);
   const [finished, setFinished] = useState<AppStudyStopResult | null>(null);
   /** Of wat er net stopte een stopwatch was: dan kies je daarna zelf het gebouw. */
   const [finishedStopwatch, setFinishedStopwatch] = useState(false);
@@ -172,6 +171,17 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
   }, [resource.data, applyOverview]);
 
   const session = overview?.session ?? null;
+  // Loopt er een sessie, dan opent Blokken op de werf, ook als je laatst in een andere kamer zat.
+  const sessionId = session?.id ?? null;
+  const [roomFor, setRoomFor] = useState<string | null>(null);
+  if (sessionId && roomFor !== sessionId) {
+    setRoomFor(sessionId);
+    // Enkel bij openen of een sessie die je hier begon, niet wanneer de server een lopende
+    // sessie een nieuwe id geeft terwijl je in een andere kamer kijkt.
+    if (roomFor === null) setRoom('bouwen');
+    // Een nieuwe sessie: het vak en de taken gingen erin mee.
+    setDraft(EMPTY_DRAFT);
+  }
   const groups = overview?.groups ?? EMPTY_GROUPS;
   // `currentGroup` leest de laatst gekozen groep uit `prefs`; `focusCount` ververst die bij terugkeer.
   const group = useMemo(() => {
@@ -191,23 +201,28 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
     if (viewer && city.data) widgetCity(viewer.id, city.data);
   }, [viewer, city.data]);
 
-  const openGroup = () => {
-    if (group) router.push(`/studiegroep/${group.id}`);
-    // Wie uit de praesidiumgroep stapte, moet er ook zonder andere groep weer in kunnen.
-    else if (overview?.praesidiumGroup === 'left') setPickingGroup(true);
-    else router.push('/studiegroep/nieuw');
-  };
+  const changeRoom = useCallback(
+    (next: Room) => {
+      setRoom(next);
+      saveRoom(next);
+      // Een andere kamer begint bovenaan, onder de kop.
+      topRef.current?.scrollTo({ y: 0, animated: false });
+    },
+    [topRef],
+  );
 
   const onBlokken = tabs.value === 'blokken';
+  // In een andere kamer staat de klok niet in beeld; dan tekent ze die kamer ook niet elke seconde opnieuw.
+  const onClock = onBlokken && room === 'bouwen';
 
-  /** De klok tikt enkel wanneer dit tabblad openstaat, de app actief is en de sessie loopt. */
+  /** De klok tikt enkel wanneer de werf in beeld is, de app actief is en de sessie loopt. */
   useEffect(() => {
-    if (!session || session.paused || !focused || !onBlokken || !appActive) return;
+    if (!session || session.paused || !focused || !onClock || !appActive) return;
     const timer = setInterval(() => {
       if (AppState.currentState === 'active') setTick((value) => value + 1);
     }, 1000);
     return () => clearInterval(timer);
-  }, [session, focused, onBlokken, appActive]);
+  }, [session, focused, onClock, appActive]);
 
   const elapsed = session && !session.paused && anchor.current ? Math.floor((Date.now() - anchor.current) / 1000) : 0;
 
@@ -479,7 +494,19 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
     );
   }
 
-  const landmark = currentLandmark(overview);
+  const pickGroup = (id: string) => {
+    rememberGroup(id);
+    setFocusCount((count) => count + 1);
+  };
+  const exam =
+    planning.data?.available && planning.data.block ? (
+      <NextExamCard exams={planning.data.block.exams} today={planning.data.today || todayKey()} />
+    ) : null;
+  const roomBar = (
+    <View style={styles.roomBar}>
+      <RoomBar value={room} onChange={changeRoom} live={session ? 'bouwen' : null} />
+    </View>
+  );
   return (
     <ScrollView
       ref={topRef}
@@ -497,7 +524,14 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
           right={
             // Tijdens het bouwen valt er niets in te stellen; de plaats blijft vrij (`keepRight`).
             session ? undefined : (
-              <YellowHeadButton label={t('Instellingen', 'Settings')} onPress={() => setSettingsOpen(true)}>
+              <YellowHeadButton
+                label={room === 'groep' && group ? t(`Instellingen van ${group.name}`, `Settings of ${group.name}`) : t('Instellingen', 'Settings')}
+                onPress={() => {
+                  // In de kamer Groep: die van de groep, zoals de ronde knop op het groepsscherm.
+                  if (room === 'groep' && group) router.push(`/studiegroep-instellingen/${group.id}`);
+                  else setSettingsOpen('list');
+                }}
+              >
                 <Settings2 color={HEAD.onButton} size={19} />
               </YellowHeadButton>
             )
@@ -505,7 +539,11 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
         />
       </View>
 
-      {session ? (
+      {/* De vier kamers op papier, onder de kop (16 december 2026, `BlokKamers.tsx`). Tijdens een
+          sessie schuift de werf onder de kop door, dus staan ze daar onder de werf. */}
+      {session && room === 'bouwen' ? null : roomBar}
+
+      {session && room === 'bouwen' ? (
         <BlokBezig
           overview={overview}
           session={session}
@@ -518,12 +556,13 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
           onTasks={saveTasks}
           planning={planning.data ?? null}
           onSubject={(subject) => void switchSubject(subject)}
+          rooms={roomBar}
           footer={
             group ? (
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={`${group.name}, ${liveLine(group)}`}
-                onPress={openGroup}
+                onPress={() => changeRoom('groep')}
                 style={({ pressed }) => [styles.groupRow, pressed && styles.pressed]}
               >
                 <Text style={styles.groupRowTitle} numberOfLines={1}>
@@ -540,86 +579,52 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
       <View style={styles.content}>
         {resource.stale ? <StaleNotice onRetry={() => void resource.refresh()} /> : null}
 
-        {session ? null : (
-          <BlokStart
-            overview={overview}
-            planning={planning.data ?? null}
-            busy={busy}
-            settingsOpen={settingsOpen}
-            onCloseSettings={() => setSettingsOpen(false)}
-            landmarkOpen={landmarkOpen}
-            onCloseLandmark={() => setLandmarkOpen(false)}
-            onStart={(input, withLock) => void start(input, withLock)}
-            onSaveSubjects={(subjects) => call(() => setStudySubjects(subjects))}
-            onOverview={applyOverview}
-          />
+        {room === 'bouwen' ? (
+          <>
+            {session ? null : (
+              <BlokStart
+                overview={overview}
+                planning={planning.data ?? null}
+                busy={busy}
+                draft={draft}
+                onDraft={setDraft}
+                onStart={(input, withLock) => void start(input, withLock)}
+                onSaveSubjects={(subjects) => call(() => setStudySubjects(subjects))}
+                onOverview={applyOverview}
+              />
+            )}
+            {problem ? <Text style={styles.problem}>{problem}</Text> : null}
+            {/* Wie er nu zit, in één regel; een tik opent de kamer Groep. Geen tegels meer: elke kamer heeft een naam. */}
+            {session || !group ? null : (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`${group.name}, ${liveLine(group)}`}
+                accessibilityHint={t('Opent je groep', 'Opens your group')}
+                onPress={() => changeRoom('groep')}
+                style={({ pressed }) => [styles.live, pressed && styles.pressed]}
+              >
+                {present.length > 0 ? <AvatarStack members={present} size={24} /> : null}
+                <Text style={styles.liveText} numberOfLines={1}>
+                  {liveLine(group)}
+                </Text>
+                <Text style={styles.liveLink}>{t('Groep', 'Group')}</Text>
+                <ChevronRight color={COLORS.strong} size={16} />
+              </Pressable>
+            )}
+          </>
+        ) : room === 'groep' ? (
+          group ? (
+            <GroupRoom overview={overview} group={group} onReload={resource.reload} onPickGroup={pickGroup} />
+          ) : (
+            <NoGroup overview={overview} onReload={resource.reload} />
+          )
+        ) : room === 'leuven' ? (
+          <LeuvenRoom overview={overview} onChanged={applyOverview} onReload={() => void resource.reload()} />
+        ) : (
+          <JijRoom overview={overview} name={viewer.name} exam={exam} onChanged={applyOverview} />
         )}
-
-        {problem ? <Text style={styles.problem}>{problem}</Text> : null}
-
-        {session ? null : (
-          <View style={styles.doors}>
-            <Door
-              picture={
-                group && present.length > 0 ? <AvatarStack members={present} /> : <Users color={COLORS.strong} size={26} />
-              }
-              title={group?.name ?? t('Blok samen', 'Study together')}
-              line={group ? liveLine(group) : t('Maak een groep', 'Create a group')}
-              onPress={openGroup}
-            />
-            <Door
-              picture={
-                landmark ? (
-                  <LandmarkImage landmark={landmark} look={{ theme: themeToday(overview.theme), night: false }} width={34} />
-                ) : (
-                  <Island
-                    plots={plotsOf((city.data?.builds ?? []).slice(-12))}
-                    look={{ theme: themeToday(overview.theme), night: false }}
-                    width={48}
-                    label=""
-                  />
-                )
-              }
-              title={t('Mijn Leuven', 'My Leuven')}
-              line={
-                landmark
-                  ? `${buildingName(landmark.key)}, ${landmarkLine(landmark)}`
-                  : canChooseLandmark(overview)
-                    ? t('Kies een groot bouwwerk', 'Choose a landmark')
-                    : t(`${formatSpan(overview.weekSeconds)} deze week`, `${formatSpan(overview.weekSeconds)} this week`)
-              }
-              onPress={() => router.push('/leuven')}
-            />
-          </View>
-        )}
-        {session ? null : <ShowcaseTiles overview={overview} collection={collection.data} />}
-        {/* Je volgende examen, of de vraag om ze in te vullen (december 2026); onder de tegels, boven je grote bouwwerk. */}
-        {!session && planning.data?.available && planning.data.block ? (
-          <NextExamCard exams={planning.data.block.exams} today={planning.data.today || todayKey()} />
-        ) : null}
-        {/* Wie al een groot bouwwerk bouwt, ziet het hier, onder de tegels; zonder staat de vraag boven (in `BlokStart`). */}
-        {!session && landmark ? <LandmarkPill landmark={landmark} onPress={() => setLandmarkOpen(true)} /> : null}
       </View>
 
-      {pickingGroup ? (
-        <GroupSheet
-          groups={groups}
-          activeId={null}
-          onPick={(id) => {
-            setPickingGroup(false);
-            router.push(`/studiegroep/${id}`);
-          }}
-          onNew={() => {
-            setPickingGroup(false);
-            router.push('/studiegroep/nieuw');
-          }}
-          onRejoin={() => {
-            setPickingGroup(false);
-            void call(rejoinPraesidiumGroup);
-          }}
-          onClose={() => setPickingGroup(false)}
-        />
-      ) : null}
       {finished ? (
         <BlokKlaar
           result={finished}
@@ -631,35 +636,32 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
           onTasks={saveTasks}
           onCity={() => {
             setFinished(null);
-            router.push('/leuven');
+            changeRoom('leuven');
           }}
           onClose={() => setFinished(null)}
         />
       ) : null}
+      {/* Eén blad, met de lijst of de uitleg erin: een blad boven een blad loopt op iOS vast. */}
+      {settingsOpen ? (
+        <Sheet visible title={settingsOpen === 'focus' ? FOCUS_TITLE : t('Instellingen', 'Settings')} onClose={() => setSettingsOpen(null)}>
+          {settingsOpen === 'focus' ? (
+            <FocusContent
+              starting={false}
+              onChoose={(locked) => {
+                chooseLock(locked);
+                setSettingsOpen(null);
+              }}
+            />
+          ) : (
+            <>
+              <SettingsList onOpenFocus={() => setSettingsOpen('focus')} pomodoro />
+              <Button label={t('Klaar', 'Done')} onPress={() => setSettingsOpen(null)} />
+            </>
+          )}
+        </Sheet>
+      ) : null}
       <TabBarSpacer />
     </ScrollView>
-  );
-}
-
-/** Een witte tegel onderaan: een beeld, een naam en één regel stand. */
-function Door({ picture, title, line, onPress }: { picture: React.ReactNode; title: string; line: string; onPress: () => void }) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`${title}, ${line}`}
-      onPress={onPress}
-      style={({ pressed }) => [styles.door, pressed && styles.pressed]}
-    >
-      <View style={styles.doorPicture}>{picture}</View>
-      <View>
-        <Text style={styles.doorTitle} numberOfLines={1}>
-          {title}
-        </Text>
-        <Text style={styles.doorLine} numberOfLines={1}>
-          {line}
-        </Text>
-      </View>
-    </Pressable>
   );
 }
 
@@ -681,11 +683,19 @@ const styles = StyleSheet.create({
   body: { ...TYPE.body, color: COLORS.body },
   problem: { ...TYPE.small, color: COLORS.ink, textAlign: 'center' },
   pressed: { opacity: 0.6 },
-  doors: { flexDirection: 'row', gap: SPACING.md },
-  door: { flex: 1, minWidth: 0, gap: 6, paddingHorizontal: 14, paddingVertical: SPACING.md, borderRadius: 20, backgroundColor: COLORS.raised, ...CARD_SHADOW },
-  doorPicture: { height: 36, flexDirection: 'row', alignItems: 'center' },
-  doorTitle: { fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.strong },
-  doorLine: { ...TYPE.small, color: COLORS.muted },
+  roomBar: { paddingHorizontal: SPACING.lg, paddingTop: SPACING.xs },
+  live: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.sm,
+    minHeight: 48,
+    paddingHorizontal: 14,
+    borderRadius: RADIUS.pill,
+    backgroundColor: COLORS.raised,
+    ...CARD_SHADOW,
+  },
+  liveText: { flex: 1, ...TYPE.small, fontSize: 14, color: COLORS.body },
+  liveLink: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.strong },
   groupRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, minHeight: 58 },
   groupRowTitle: { flex: 1, fontFamily: FONTS.semibold, fontSize: 16, color: COLORS.ink },
 });

@@ -14,6 +14,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 
+import { usePagerLock } from '../TabPager';
 import type { AppStudyLook } from '../../api/contract';
 import { useFigureImage, useGroupPhoto, type GroupPhoto } from '../../avatar/render';
 import { t } from '../../i18n';
@@ -151,6 +152,8 @@ export const GroupPhotoCard = memo(function GroupPhotoCard({
 }) {
   const { width } = useWindowDimensions();
   const [zoomed, setZoomed] = useState(false);
+  // In de kamer Groep van Blokken ligt het panorama in de pager van Studies.
+  const lock = usePagerLock();
   const [picked, setPicked] = useState<string | null>(null);
   const people = useMemo(() => withFigure(members), [members]);
   const photo = useGroupPhoto(people, INLINE_SCALE);
@@ -185,7 +188,7 @@ export const GroupPhotoCard = memo(function GroupPhotoCard({
       >
         <View style={[styles.frame, { width: inner }]}>
           {photo?.wide ? (
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ width: inner }}>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ width: inner }} {...lock}>
               <Photo photo={photo} width={photo.w * WIDE_FACTOR} />
             </ScrollView>
           ) : photo ? (

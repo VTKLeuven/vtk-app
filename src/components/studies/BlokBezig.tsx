@@ -7,7 +7,8 @@ import { buildingName } from '../../blokken/buildings';
 import { liveBuild, nextBuilding, type LiveBuild } from '../../blokken/clock';
 import { isNight } from '../../blokken/daylight';
 import { themeToday } from '../../blokken/kerst';
-import { CAN_LOCK, missingPermissions, setFocusChoice } from '../../focus';
+import { CAN_LOCK, missingPermissions } from '../../focus';
+import { chooseLock } from './BlokInstellingen';
 import { formatSpan } from '../../format';
 import { t } from '../../i18n';
 import { IS_DARK, IS_NAVY } from '../../theme/mode';
@@ -47,6 +48,7 @@ export function BlokBezig({
   planning,
   onSubject,
   footer,
+  rooms,
 }: {
   overview: AppStudyOverview;
   session: AppStudySession;
@@ -64,6 +66,8 @@ export function BlokBezig({
   onSubject: (subject: string) => void;
   /** Je groep, als rij onder je taken. */
   footer?: React.ReactNode;
+  /** De kamerbalk, onder het gele vlak. */
+  rooms?: React.ReactNode;
 }) {
   const [focusSheet, setFocusSheet] = useState(false);
   const [showTasks, setShowTasks] = useState(false);
@@ -133,6 +137,8 @@ export function BlokBezig({
           />
         </View>
       ) : null}
+      {/* De kamers van Blokken, meteen onder de werf (16 december 2026). */}
+      {rooms}
 
       <View style={styles.body}>
         <View style={styles.time}>
@@ -250,7 +256,7 @@ export function BlokBezig({
         <FocusSheet
           onClose={() => setFocusSheet(false)}
           onChoose={(locked) => {
-            setFocusChoice(locked ? 'on' : 'off');
+            chooseLock(locked);
             setFocusSheet(false);
             if (locked) onLock();
           }}
