@@ -35,6 +35,7 @@ import {
   type DayContent,
   type Ref,
 } from '../../planning/grid';
+import { buildBlok } from '../../planning/blok';
 import { nowInLeuven } from '../../planning/now';
 import { buildSemester, defaultSemester, semesterKeys, semesterName, type Totals } from '../../planning/overview';
 import { firstName, type FriendLesson } from '../../planning/friends';
@@ -43,7 +44,7 @@ import { usePlanning } from '../../planning/usePlanning';
 import { getPref, setPref } from '../../storage';
 import { useTrackView } from '../../usage';
 import { IS_DARK } from '../../theme/mode';
-import { COLORS, FONTS, PLANNING, RADIUS, SPACING, TYPE } from '../../theme/tokens';
+import { COLORS, COURSE_COLORS, FONTS, ON_COURSE, PLANNING, RADIUS, SPACING, TYPE } from '../../theme/tokens';
 import { Empty, ErrorState, Loading, StaleNotice } from '../ui';
 import { DetailSheet, ExportSheet, selectionOf, SettingsSheet, SetupForm, Sheet, type Selection } from './PlanningSheets';
 import { CARD_SHADOW } from '../HomeSection';
@@ -186,6 +187,8 @@ export const PlanningView = memo(function PlanningView({
   const [choosingFriends, setChoosingFriends] = useState(false);
   const [friendLesson, setFriendLesson] = useState<FriendLesson | null>(null);
   const [chosenMode, setChosenMode] = useState<PlanningMode | null>(storedMode);
+  // De dag die Blok opent nadat je in de week op een examen of taak tikte.
+  const [blokDate, setBlokDate] = useState<{ date: string; nonce: number } | null>(null);
   // Een eigen item om in te vullen: een nieuw blok dat iemand in de week neerzette door
   // lang te drukken, of een bestaand item waarop getikt werd.
   const [personal, setPersonal] = useState<PersonalTarget | null>(null);
@@ -194,7 +197,11 @@ export const PlanningView = memo(function PlanningView({
   const [openCourse, setOpenCourse] = useState<string | null>(null);
   const handleSelect = useCallback(
     (ref: Ref) => {
-      if (ref.kind === 'personal') setPersonal({ kind: 'edit', item: ref.item });
+      if (ref.kind === 'blok') {
+        // Niet bewaard als voorkeur, zoals de examenlijn op Home: de volgende keer opent de week weer.
+        setBlokDate({ date: ref.date, nonce: Date.now() });
+        setChosenMode('blok');
+      } else if (ref.kind === 'personal') setPersonal({ kind: 'edit', item: ref.item });
       else if (ref.kind === 'friend') setFriendLesson(ref.lesson);
       else setSelection(selectionOf(ref));
     },
@@ -253,9 +260,10 @@ export const PlanningView = memo(function PlanningView({
 
   const days = useMemo(() => (data ? dayRange(data) : []), [data]);
   const friendView = friends.view;
+  const blok = useMemo(() => (data ? buildBlok(data) : null), [data]);
   const content = useMemo(
-    () => (data ? contentByDay(data, showHidden, friendView) : new Map<string, DayContent>()),
-    [data, showHidden, friendView],
+    () => (data ? contentByDay(data, showHidden, friendView, blok) : new Map<string, DayContent>()),
+    [data, showHidden, friendView, blok],
   );
   const keys = useMemo(() => (data ? semesterKeys(data) : []), [data]);
   const fallbackSemester = data ? defaultSemester(data, keys) : null;
@@ -370,6 +378,8 @@ export const PlanningView = memo(function PlanningView({
         >
           <View style={styles.overscroll} />
           <BlokView
+            key={blokDate?.nonce ?? 'blok'}
+            initialDate={blokDate?.date}
             handle={handle}
             onOpenStudies={onOpenStudies}
             header={
@@ -1255,11 +1265,30 @@ const DayHead = memo(function DayHead({
               accessibilityRole="button"
               accessibilityLabel={chip.label}
               onPress={() => onSelect(chip.ref)}
-              style={[styles.chip, chip.vtk && styles.chipVtk, chip.done && styles.done]}
+              style={[
+                styles.chip,
+                chip.vtk && styles.chipVtk,
+                chip.colour !== undefined && {
+                  backgroundColor: COURSE_COLORS[chip.colour % COURSE_COLORS.length],
+                  borderColor: COURSE_COLORS[chip.colour % COURSE_COLORS.length],
+                },
+                chip.done && styles.done,
+              ]}
             >
-              <Text numberOfLines={1} style={[styles.chipText, chip.done && styles.struck]}>
-                {chip.label}
-              </Text>
+              <View style={styles.chipRow}>
+                {chip.exam ? <GraduationCap size={11} color={ON_COURSE} /> : null}
+                <Text
+                  numberOfLines={1}
+                  style={[
+                    styles.chipText,
+                    chip.colour !== undefined && { color: ON_COURSE },
+                    chip.exam && styles.chipExam,
+                    chip.done && styles.struck,
+                  ]}
+                >
+                  {chip.label}
+                </Text>
+              </View>
             </Pressable>
           ))}
           {more > 0 ? (
@@ -1599,7 +1628,9 @@ const styles = StyleSheet.create({
     borderColor: COLORS.line2,
   },
   chipVtk: { backgroundColor: COLORS.lowBg, borderColor: COLORS.yellowDeep },
-  chipText: { fontFamily: FONTS.medium, fontSize: 11, color: COLORS.ink },
+  chipText: { flexShrink: 1, fontFamily: FONTS.medium, fontSize: 11, color: COLORS.ink },
+  chipRow: { flexDirection: 'row', alignItems: 'center', gap: 3 },
+  chipExam: { fontFamily: FONTS.semibold },
 
   body: { flexDirection: 'row' },
   gutter: { width: GUTTER },

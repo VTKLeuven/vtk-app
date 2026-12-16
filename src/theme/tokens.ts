@@ -408,9 +408,16 @@ export const PLANNING = IS_DARK ? PLANNING_DARK : PLANNING_LIGHT;
 /**
  * De kleur van een vak in de blokkalender, in de volgorde waarin de vakken er
  * staan (`--color-course-1` tot `8` bij Burgieclan). Een vak heeft daar en hier
- * dezelfde kleur.
+ * dezelfde kleur. Acht tinten ver uit elkaar (december 2026: de vorige leken te
+ * hard op elkaar), in een volgorde waarin buren nooit gelijken; geen roze, want
+ * dat is "in te halen". Donker genoeg voor witte tekst, in het donker lichter met
+ * donkere tekst (`ON_COURSE`).
  */
-export const COURSE_COLORS = ['#2477c9', '#129278', '#6b5fd6', '#b98900', '#0e8fb3', '#3e9a45', '#33478f', '#9b4fb0'] as const;
+const COURSE_COLORS_LIGHT = ['#1d5fd1', '#c2510c', '#1a8a3c', '#7c3aed', '#94690a', '#0f7c8c', '#a3372a', '#3f4fb8'] as const;
+const COURSE_COLORS_DARK = ['#5b9bf0', '#f08a3c', '#4cbf6a', '#a685f5', '#d9ad2b', '#3cb8c8', '#e0705e', '#8190ea'] as const;
+export const COURSE_COLORS: readonly string[] = IS_DARK ? COURSE_COLORS_DARK : COURSE_COLORS_LIGHT;
+/** De tekst op een vlak in de kleur van een vak. */
+export const ON_COURSE = IS_DARK ? '#16161a' : '#FFFFFF';
 
 /**
  * Het lijntje naast het uur van een trein bij Naar huis en Treinen (december 2026),

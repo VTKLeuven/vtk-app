@@ -7,6 +7,7 @@ import type {
   AppPlanningVtkEvent,
 } from '../api/contract';
 import { IS_EN, t } from '../i18n';
+import type { BlokView } from './blok';
 import { asSession, badgeFor, sameLesson, type FriendLesson, type FriendView } from './friends';
 
 /**
@@ -42,7 +43,9 @@ export type Ref =
   | { kind: 'item'; item: AppPlanningItem }
   | { kind: 'vtk'; event: AppPlanningVtkEvent; occurrence: AppPlanningOccurrence }
   | { kind: 'personal'; item: AppPlanningPersonal }
-  | { kind: 'friend'; lesson: FriendLesson };
+  | { kind: 'friend'; lesson: FriendLesson }
+  /** Een examen of taak van de blokkalender: tikken opent die dag in Blok. */
+  | { kind: 'blok'; date: string };
 
 /** Een blok in het tijdsraster. */
 export type Block = {
@@ -66,7 +69,16 @@ export type Block = {
 };
 
 /** Een regel in de strook bovenaan een dag: een deadline, of iets dat de hele dag duurt. */
-export type Chip = { key: string; label: string; vtk: boolean; done: boolean; ref: Ref };
+export type Chip = {
+  key: string;
+  label: string;
+  vtk: boolean;
+  done: boolean;
+  ref: Ref;
+  /** Een examen of taak van de blokkalender: de index in `COURSE_COLORS` van het vak. */
+  colour?: number;
+  exam?: boolean;
+};
 
 export type Placed = Block & { lane: number; lanes: number };
 
@@ -176,7 +188,12 @@ export type DayContent = { blocks: Block[]; chips: Chip[] };
  * plaats ervan. Een les waar jullie allebei in zitten, staat er één keer, met hun
  * initialen erop: zo zie je meteen wie er mee in de zaal zit.
  */
-export function contentByDay(planning: AppPlanning, showHidden: boolean, view: FriendView | null = null): Map<string, DayContent> {
+export function contentByDay(
+  planning: AppPlanning,
+  showHidden: boolean,
+  view: FriendView | null = null,
+  blok: BlokView | null = null,
+): Map<string, DayContent> {
   if (view?.mode === 'only') return friendsByDay(view);
   const days = new Map<string, DayContent>();
   const day = (date: string) => {
@@ -187,6 +204,34 @@ export function contentByDay(planning: AppPlanning, showHidden: boolean, view: F
     }
     return content;
   };
+
+  // De examens en taken van de blokkalender bovenaan hun dag, in de kleur van hun vak
+  // (december 2026, zoals de week van Burgieclan): ze hebben een dag, geen uur.
+  for (const exam of planning.block?.exams ?? []) {
+    const course = blok?.course(exam.subject);
+    day(exam.date).chips.push({
+      key: `be:${exam.id}`,
+      label: `${t('Examen', 'Exam')} ${course?.label ?? exam.subjectLabel}${exam.time ? ` ${exam.time}` : ''}`,
+      vtk: false,
+      done: false,
+      ref: { kind: 'blok', date: exam.date },
+      colour: course?.colour ?? 0,
+      exam: true,
+    });
+  }
+  for (const task of planning.block?.tasks ?? []) {
+    const course = blok?.course(task.subject) ?? null;
+    const name = course?.label ?? task.subjectLabel ?? '';
+    const title = name && task.title === name ? '' : task.title;
+    day(task.date).chips.push({
+      key: `bt:${task.id}`,
+      label: name && title ? `${name}: ${title}` : name || title,
+      vtk: false,
+      done: task.done,
+      ref: { kind: 'blok', date: task.date },
+      colour: course?.colour,
+    });
+  }
 
   for (const session of planning.sessions) {
     const hidden = session.hidden !== null;

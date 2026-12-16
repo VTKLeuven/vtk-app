@@ -24,7 +24,7 @@ import { buildBlok, dayDistance, type BlokView as Blok } from '../../planning/bl
 import { shortDay, weekdayOf } from '../../planning/grid';
 import type { PlanningHandle } from '../../planning/usePlanning';
 import { useApp } from '../../state/app';
-import { COLORS, COURSE_COLORS, FONTS, PLANNING, RADIUS, SPACING, TYPE } from '../../theme/tokens';
+import { COLORS, COURSE_COLORS, FONTS, ON_COURSE, PLANNING, RADIUS, SPACING, TYPE } from '../../theme/tokens';
 import { CARD_SHADOW } from '../HomeSection';
 import { ExamBar, MonthGrid } from './MonthGrid';
 import { Button } from '../ui';
@@ -62,16 +62,19 @@ export function BlokView({
   handle,
   header,
   onOpenStudies,
+  initialDate,
 }: {
   handle: PlanningHandle;
+  /** De dag die eerst openstaat: die van een examen of taak waarop je in de week tikte. */
+  initialDate?: string;
   /** De werkbalk, die meeschuift met de rest. */
   header: React.ReactNode;
   onOpenStudies: () => void;
 }) {
   const data = handle.data!;
   const view = useMemo(() => buildBlok(data), [data]);
-  const [selected, setSelected] = useState(view.today);
-  const [month, setMonth] = useState(view.today.slice(0, 7));
+  const [selected, setSelected] = useState(initialDate ?? view.today);
+  const [month, setMonth] = useState((initialDate ?? view.today).slice(0, 7));
   const [examSheet, setExamSheet] = useState<{ date: string; exam: AppPlanningExam | null } | null>(null);
   // Je favoriete bib, zodat de kaart naar KURT meteen daar opent.
   const favorite = useFavoriteLibrary();
@@ -334,13 +337,13 @@ function DayDetails({
           <Text style={styles.label}>{t('Examens', 'Exams')}</Text>
           {day.exams.map((exam) => (
             <View key={exam.id} style={[styles.exam, { backgroundColor: colourOf(view.course(exam.subject)?.colour ?? 0) }]}>
-              <GraduationCap size={17} color={COLORS.plate} />
+              <GraduationCap size={17} color={ON_COURSE} />
               <Text style={styles.examText} numberOfLines={2}>
                 {view.course(exam.subject)?.label ?? exam.subjectLabel}
                 {exam.time ? <Text style={styles.examTime}>  {exam.time}</Text> : null}
               </Text>
               <Pressable accessibilityRole="button" accessibilityLabel={t('Examen wijzigen', 'Edit exam')} hitSlop={8} onPress={() => onEditExam(exam)} style={styles.examAction}>
-                <Pencil size={15} color={COLORS.plate} />
+                <Pencil size={15} color={ON_COURSE} />
               </Pressable>
               <Pressable
                 accessibilityRole="button"
@@ -350,7 +353,7 @@ function DayDetails({
                 onPress={() => deleteExam(exam)}
                 style={styles.examAction}
               >
-                <Trash2 size={15} color={COLORS.plate} />
+                <Trash2 size={15} color={ON_COURSE} />
               </Pressable>
             </View>
           ))}
@@ -964,7 +967,7 @@ const styles = StyleSheet.create({
   freeRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   freeText: { ...TYPE.body, color: COLORS.body },
   exam: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, paddingHorizontal: SPACING.md, paddingVertical: 10, borderRadius: 12 },
-  examText: { flex: 1, fontFamily: FONTS.semibold, fontSize: 14.5, color: COLORS.plate },
+  examText: { flex: 1, fontFamily: FONTS.semibold, fontSize: 14.5, color: ON_COURSE },
   examTime: { fontFamily: FONTS.regular, opacity: 0.85 },
   examAction: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
 

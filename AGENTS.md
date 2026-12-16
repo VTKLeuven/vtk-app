@@ -776,7 +776,7 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
   (`CourseTimeline` in `BlokView.tsx`): de dag groot links, een lijn in de kleur van het vak,
   standaard dichtgeklapt onder "Je examens", boven de kalender. Er staat geen "Nog 24 dagen tot je volgende examen"
   meer boven de kalender. De kaart van de dag toont je taken met één knop "Taak toevoegen" die het
-  formulier opent, en onderaan Examen toevoegen en Vrije dag als twee pillen (14 december 2026). Home toont onder Voor jou enkel vandaag en morgen (`ExamsCard`, hoogstens drie
+  formulier opent, en onderaan Examen toevoegen en Vrije dag als twee pillen (14 december 2026). Je examens en taken staan ook bovenaan hun dag in Planning › Week, als chips in de kleur van het vak (`contentByDay` met `buildBlok`, december 2026, zoals de week van Burgieclan); een tik opent Blok op die dag. De vakkleuren (`COURSE_COLORS`) zijn dezelfde als `--color-course-1` tot `8` op Burgieclan, met `ON_COURSE` als tekstkleur erop. Home toont onder Voor jou enkel vandaag en morgen (`ExamsCard`, hoogstens drie
   groepsgenoten) en wie jou succes wenste. Blokken toont je volgende examen onder de tegels en
   boven je grote bouwwerk (`NextExamCard`), of de vraag om ze in te vullen. Een examendag telt als
   vrije dag (`freeDaysOf` op de site) en heet "examen" in je week op Mijn Leuven

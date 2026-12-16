@@ -207,6 +207,8 @@ export function selectionOf(ref: Ref): Selection {
   if (ref.kind === 'personal') return null;
   // Een les van een vriend ook (`FriendLessonSheet`).
   if (ref.kind === 'friend') return null;
+  // Een examen of taak van de blokkalender opent Blok op die dag.
+  if (ref.kind === 'blok') return null;
   if (ref.kind === 'session') return { kind: 'session', id: ref.session.uid };
   if (ref.kind === 'item') return { kind: 'item', id: ref.item.id };
   return { kind: 'vtk', id: ref.event.id, occurrence: ref.occurrence.key };
@@ -338,7 +340,7 @@ export function DetailSheet({
     );
   }
 
-  if (ref.kind === 'personal' || ref.kind === 'friend') return <Sheet visible={false} title="" onClose={onClose}>{null}</Sheet>;
+  if (ref.kind === 'personal' || ref.kind === 'friend' || ref.kind === 'blok') return <Sheet visible={false} title="" onClose={onClose}>{null}</Sheet>;
 
   return (
     <SessionSheet
