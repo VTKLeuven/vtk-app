@@ -943,9 +943,19 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
   de deur (`deur.tsx` kiest het event, `scan/[eventId].tsx` scant). Zie
   `docs/scanner.md`.
 - `src/deviceCalendar.ts` - een evenement in de agenda van de telefoon zetten.
-  Er wordt **niets gelezen**; de module maakt één afspraak wanneer je erom
-  vraagt. Dat is iets anders dan de ICS-feed op de site, die je op alles
-  abonneert.
+  Deze module leest niets; ze maakt één afspraak wanneer je erom vraagt. Dat is
+  iets anders dan de ICS-feed op de site, die je op alles abonneert.
+- `src/phoneAgenda.ts`, `src/components/planning/PhoneSheets.tsx` - de agenda's van je
+  gsm in de planning (16 december 2026, feedback 31 en 32, "zoals in Quiver"): onder
+  Planning › Instellingen › Agenda's van je gsm kies je per agenda (gegroepeerd per
+  account) wat meedoet, en die afspraken staan dan wit met een bolletje in de kleur van hun
+  agenda in de week, een hele dag bovenaan. Een tik toont ze, enkel om te lezen, met "Open in
+  je agenda". **Alles blijft op het toestel**: niets gaat naar vtk.be, Burgieclan of je
+  vrienden, en ze staan niet op Home of in de export. De toestemming wordt enkel in dat blad
+  gevraagd. Wat al in de planning staat (de geabonneerde export, een VTK-evenement via "In
+  agenda") komt er niet dubbel bij (`addPhoneEvents` in `grid.ts`). De tekst van de
+  systeemvraag (`calendarPermission` in `app.json`) zegt sindsdien dat er gelezen wordt; dat
+  veranderde de fingerprint van productie.
 - `src/markdown.ts` - Markdown naar platte tekst, voor waar opmaak niet past (de
   notitie bij een agenda-afspraak).
 - `src/savePhoto.ts` - een foto bewaren in de fotobibliotheek of delen via het

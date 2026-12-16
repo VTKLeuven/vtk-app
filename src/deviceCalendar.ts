@@ -11,10 +11,10 @@ import { t } from './i18n';
  * een evenement kijkt, en dan wil je niet naar je account, een token maken, en
  * dat in een agenda-app plakken. Eén tik, en het staat erin met een herinnering.
  *
- * Er wordt **niets gelezen**. De toestemming die het besturingssysteem vraagt is
- * er een voor lezen én schrijven (daar valt niet aan te ontkomen), maar deze
- * module zoekt niets op, haalt niets op en verwijdert niets. Ze maakt één afspraak
- * op het moment dat je erom vraagt.
+ * Deze module **leest niets**: ze maakt één afspraak op het moment dat je erom
+ * vraagt. Sinds december 2026 leest `phoneAgenda.ts` wel de agenda's die je zelf
+ * aanduidt onder Planning › Instellingen, om ze in de planning te tonen; dat blijft
+ * op het toestel.
  */
 
 export type AddResult =

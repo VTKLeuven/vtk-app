@@ -2,6 +2,7 @@ import * as WebBrowser from 'expo-web-browser';
 import {
   BookOpen,
   CalendarCheck,
+  CalendarDays,
   Check,
   ChevronDown,
   ChevronUp,
@@ -209,6 +210,8 @@ export function selectionOf(ref: Ref): Selection {
   if (ref.kind === 'friend') return null;
   // Een examen of taak van de blokkalender opent Blok op die dag.
   if (ref.kind === 'blok') return null;
+  // Een afspraak van je toestel (`PhoneEventSheet`).
+  if (ref.kind === 'phone') return null;
   if (ref.kind === 'session') return { kind: 'session', id: ref.session.uid };
   if (ref.kind === 'item') return { kind: 'item', id: ref.item.id };
   return { kind: 'vtk', id: ref.event.id, occurrence: ref.occurrence.key };
@@ -340,7 +343,7 @@ export function DetailSheet({
     );
   }
 
-  if (ref.kind === 'personal' || ref.kind === 'friend' || ref.kind === 'blok') return <Sheet visible={false} title="" onClose={onClose}>{null}</Sheet>;
+  if (ref.kind === 'personal' || ref.kind === 'friend' || ref.kind === 'blok' || ref.kind === 'phone') return <Sheet visible={false} title="" onClose={onClose}>{null}</Sheet>;
 
   return (
     <SessionSheet
@@ -622,7 +625,7 @@ export function ExportSheet({
   return (
     <Sheet visible={visible} title={t('Je planning in je eigen agenda', 'Your planning in your own calendar')} onClose={onClose}>
       <Text style={styles.text}>
-        {t('Een link waarop Apple Agenda, Google Agenda of Outlook zich kan abonneren. Je lessen zonder de verborgen, verplichte lessen als MANDATORY, je deadlines, en de VTK-evenementen die je in je planning zette. Het is dezelfde link als op Burgieclan.', 'A link that Apple Calendar, Google Calendar or Outlook can subscribe to. Your classes without the hidden ones, mandatory classes as MANDATORY, your deadlines, and the VTK events you added to your planning. It is the same link as on Burgieclan.')}
+        {t('Je lessen, deadlines en VTK-evenementen in Apple Agenda, Google Agenda of Outlook.', 'Your classes, deadlines and VTK events in Apple Calendar, Google Calendar or Outlook.')}
       </Text>
       {feed ? (
         <Text selectable style={styles.link}>
@@ -645,18 +648,18 @@ export function ExportSheet({
         ) : null}
       </View>
       <Text style={styles.hint}>
-        {t('Zeg je abonnement op het KU Leuven-rooster op, anders staat elke les er twee keer. Google Agenda ververst een geabonneerde agenda maar om de paar uur.', 'Cancel your subscription to the KU Leuven timetable, or every class will show up twice. Google Calendar only refreshes a subscribed calendar every few hours.')}
+        {t('Heb je het rooster van KU Leuven al in je agenda? Haal het weg, anders zie je alles dubbel.', 'Already have the KU Leuven timetable in your calendar? Remove it, or you will see everything twice.')}
       </Text>
       <View style={styles.actions}>
         <ActionRow
           icon={Link2}
           label={t('Maak een nieuwe link', 'Create a new link')}
-          hint={t('Iedereen met de link kan je planning zien.', 'Anyone with the link can see your planning.')}
+          hint={t('De oude link werkt dan niet meer.', 'The old link stops working.')}
           disabled={handle.busy}
           onPress={() =>
             Alert.alert(
               t('Een nieuwe link maken?', 'Create a new link?'),
-              t('De huidige link werkt meteen niet meer, ook niet in een agenda die erop geabonneerd is. Je planning zelf blijft zoals ze is.', 'The current link stops working right away, also in a calendar subscribed to it. Your planning itself stays as it is.'),
+              t('De oude link stopt meteen, ook in je agenda. Daar abonneer je dan opnieuw.', 'The old link stops right away, also in your calendar. Subscribe there again.'),
               [
                 { text: t('Annuleren', 'Cancel'), style: 'cancel' },
                 { text: t('Nieuwe link', 'New link'), style: 'destructive', onPress: () => void handle.rotateFeed() },
@@ -678,6 +681,7 @@ export function SettingsSheet({
   onVisibleDays,
   onToggleHidden,
   onChangeLink,
+  onPhoneCalendars,
   onClose,
 }: {
   visible: boolean;
@@ -688,6 +692,8 @@ export function SettingsSheet({
   onVisibleDays: (days: number) => void;
   onToggleHidden: () => void;
   onChangeLink: () => void;
+  /** Welke agenda's van je toestel in de planning staan (`PhoneCalendarsSheet`). */
+  onPhoneCalendars: () => void;
   onClose: () => void;
 }) {
   const planning = handle.data;
@@ -736,6 +742,12 @@ export function SettingsSheet({
             </View>
           </View>
         </View>
+        <ActionRow
+          icon={CalendarDays}
+          label={t("Agenda's van je gsm", 'Calendars on your phone')}
+          hint={t('Je eigen afspraken tussen je lessen.', 'Your own events between your classes.')}
+          onPress={onPhoneCalendars}
+        />
         <ActionRow icon={Link2} label={t('Ander lessenrooster koppelen', 'Link another timetable')} onPress={onChangeLink} />
         {planning ? (
           <ActionRow

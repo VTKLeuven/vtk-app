@@ -51,6 +51,8 @@ import { CARD_SHADOW } from '../HomeSection';
 import { BlokView } from './BlokView';
 import { FriendLessonSheet, FriendsCorner, FriendsSheet } from './FriendSheets';
 import { PersonalSheet, type ItemDraft, type PersonalTarget } from './PersonalSheet';
+import { PhoneCalendarsSheet, PhoneEventSheet } from './PhoneSheets';
+import { usePhoneEvents, type PhoneEvent } from '../../phoneAgenda';
 import { CourseList, SemesterGrid } from './OverviewViews';
 import { ModeBar, PLANNING_MODES, ToolbarButton, type PlanningMode } from './ViewPicker';
 import { YellowRoundButton } from '../YellowHead';
@@ -128,6 +130,8 @@ const BLOCK_STYLE = {
   // De les van een vriend over je eigen rooster heen: wit met een volle rand en zijn
   // initialen. Geen kleur van een les, want je hebt ze zelf niet.
   friend: { backgroundColor: COLORS.surface, borderColor: COLORS.controlBorder, edge: COLORS.controlBorder, color: COLORS.body, title: COLORS.ink },
+  // Een afspraak uit een agenda van je toestel: wit, met de kleur van die agenda als bolletje.
+  phone: { backgroundColor: COLORS.surface, borderColor: COLORS.controlBorder, edge: COLORS.controlBorder, color: COLORS.body, title: COLORS.ink },
 } as const;
 
 /**
@@ -186,6 +190,8 @@ export const PlanningView = memo(function PlanningView({
   const friends = useFriends(hasFriends);
   const [choosingFriends, setChoosingFriends] = useState(false);
   const [friendLesson, setFriendLesson] = useState<FriendLesson | null>(null);
+  const [phoneEvent, setPhoneEvent] = useState<PhoneEvent | null>(null);
+  const [choosingCalendars, setChoosingCalendars] = useState(false);
   const [chosenMode, setChosenMode] = useState<PlanningMode | null>(storedMode);
   // De dag die Blok opent nadat je in de week op een examen of taak tikte.
   const [blokDate, setBlokDate] = useState<{ date: string; nonce: number } | null>(null);
@@ -201,7 +207,8 @@ export const PlanningView = memo(function PlanningView({
         // Niet bewaard als voorkeur, zoals de examenlijn op Home: de volgende keer opent de week weer.
         setBlokDate({ date: ref.date, nonce: Date.now() });
         setChosenMode('blok');
-      } else if (ref.kind === 'personal') setPersonal({ kind: 'edit', item: ref.item });
+      } else if (ref.kind === 'phone') setPhoneEvent(ref.event);
+      else if (ref.kind === 'personal') setPersonal({ kind: 'edit', item: ref.item });
       else if (ref.kind === 'friend') setFriendLesson(ref.lesson);
       else setSelection(selectionOf(ref));
     },
@@ -247,22 +254,27 @@ export const PlanningView = memo(function PlanningView({
   // Terug op dit scherm (na een evenement in je planning gezet te hebben): opnieuw.
   const reload = resource.reload;
   const reloadFriends = friends.reload;
+  // De afspraken uit je eigen agenda's, voor dezelfde dagen als het raster. Enkel wie
+  // een planning heeft: de keuze staat in haar instellingen.
+  const days = useMemo(() => (data ? dayRange(data) : []), [data]);
+  const phone = usePhoneEvents(data?.subscribed ? (days[0] ?? null) : null, data?.subscribed ? (days[days.length - 1] ?? null) : null);
+  const reloadPhone = phone.reload;
   const focusedOnce = useRef(false);
   useFocusEffect(
     useCallback(() => {
       if (focusedOnce.current) {
         void reload();
         reloadFriends();
+        reloadPhone();
       }
       focusedOnce.current = true;
-    }, [reload, reloadFriends]),
+    }, [reload, reloadFriends, reloadPhone]),
   );
 
-  const days = useMemo(() => (data ? dayRange(data) : []), [data]);
   const friendView = friends.view;
   const blok = useMemo(() => (data ? buildBlok(data) : null), [data]);
   const content = useMemo(
-    () => (data ? contentByDay(data, showHidden, friendView, blok) : new Map<string, DayContent>()),
+    () => (data ? contentByDay(data, showHidden, friendView, blok, phone.events) : new Map<string, DayContent>()),
     [data, showHidden, friendView, blok],
   );
   const keys = useMemo(() => (data ? semesterKeys(data) : []), [data]);
@@ -303,6 +315,8 @@ export const PlanningView = memo(function PlanningView({
         onManage={onOpenFriends}
       />
       <ExportSheet visible={exporting} handle={handle} onClose={() => setExporting(false)} />
+      <PhoneEventSheet event={phoneEvent} onClose={() => setPhoneEvent(null)} />
+      <PhoneCalendarsSheet visible={choosingCalendars} onClose={() => setChoosingCalendars(false)} />
       <SettingsSheet
         visible={settings}
         handle={handle}
@@ -321,6 +335,10 @@ export const PlanningView = memo(function PlanningView({
         onChangeLink={() => {
           setSettings(false);
           setRelinking(true);
+        }}
+        onPhoneCalendars={() => {
+          setSettings(false);
+          setChoosingCalendars(true);
         }}
         onClose={() => setSettings(false)}
       />
@@ -1280,6 +1298,7 @@ const DayHead = memo(function DayHead({
             >
               <View style={styles.chipRow}>
                 {chip.exam ? <GraduationCap size={11} color={ON_COURSE} /> : null}
+                {chip.dot ? <View style={[styles.phoneDot, { backgroundColor: chip.dot }]} /> : null}
                 <Text
                   numberOfLines={1}
                   style={[
@@ -1408,6 +1427,7 @@ const DayColumn = memo(function DayColumn({
                 />
               ) : null}
               {course ? <GraduationCap size={11} color={ON_COURSE} /> : null}
+              {block.dot ? <View style={[styles.phoneDot, { backgroundColor: block.dot }]} /> : null}
               {block.time ? <Text style={[styles.blockTime, { color: look.color }]}>{block.time}</Text> : null}
               {block.mandatory ? <Flag size={10} color={PLANNING.danger} /> : null}
               {block.done ? <Check size={11} color={look.color} /> : null}
@@ -1667,6 +1687,7 @@ const styles = StyleSheet.create({
   },
   blockVtk: { borderWidth: 1.5 },
   blockPersonal: { borderWidth: 1.5, borderStyle: 'dashed' },
+  phoneDot: { width: 7, height: 7, borderRadius: 3.5 },
   blockLogo: { width: 18, height: 10 },
   blockMandatory: { borderLeftWidth: 3, borderLeftColor: PLANNING.danger },
   blockHidden: { borderStyle: 'dashed', opacity: 0.5 },

@@ -9,6 +9,7 @@ import type {
 import { IS_EN, t } from '../i18n';
 import type { BlokView } from './blok';
 import { asSession, badgeFor, sameLesson, type FriendLesson, type FriendView } from './friends';
+import type { PhoneEvent } from '../phoneAgenda';
 
 /**
  * Wat de planning van de app uit een `AppPlanning` berekent: welke dagen het
@@ -45,7 +46,9 @@ export type Ref =
   | { kind: 'personal'; item: AppPlanningPersonal }
   | { kind: 'friend'; lesson: FriendLesson }
   /** Een examen of taak van de blokkalender: tikken opent die dag in Blok. */
-  | { kind: 'blok'; date: string };
+  | { kind: 'blok'; date: string }
+  /** Een afspraak uit een agenda van je toestel (`phoneAgenda.ts`): enkel om te lezen. */
+  | { kind: 'phone'; event: PhoneEvent };
 
 /** Een blok in het tijdsraster. */
 export type Block = {
@@ -57,7 +60,7 @@ export type Block = {
   title: string;
   place: string | null;
   /** `friend`: een les van een vriend over je eigen rooster heen. */
-  tone: Tone | 'vtk' | 'personal' | 'friend';
+  tone: Tone | 'vtk' | 'personal' | 'friend' | 'phone';
   /** De vrienden die in deze les zitten: "LV", of "LV +1". */
   badge?: string;
   /** Dezelfde namen voluit, voor de schermlezer. */
@@ -68,6 +71,8 @@ export type Block = {
   ref: Ref;
   /** Een examen van de blokkalender: de index in `COURSE_COLORS` van het vak, in plaats van de toon. */
   colour?: number;
+  /** Een afspraak van je toestel: de kleur van haar agenda, als bolletje. */
+  dot?: string | null;
 };
 
 /** Een regel in de strook bovenaan een dag: een deadline, of iets dat de hele dag duurt. */
@@ -80,6 +85,8 @@ export type Chip = {
   /** Een examen of taak van de blokkalender: de index in `COURSE_COLORS` van het vak. */
   colour?: number;
   exam?: boolean;
+  /** Een afspraak van je toestel: de kleur van haar agenda, als bolletje. */
+  dot?: string | null;
 };
 
 export type Placed = Block & { lane: number; lanes: number };
@@ -200,6 +207,7 @@ export function contentByDay(
   showHidden: boolean,
   view: FriendView | null = null,
   blok: BlokView | null = null,
+  phone: PhoneEvent[] = [],
 ): Map<string, DayContent> {
   if (view?.mode === 'only') return friendsByDay(view);
   const days = new Map<string, DayContent>();
@@ -418,7 +426,61 @@ export function contentByDay(
     }
   }
 
+  addPhoneEvents(phone, day);
   return days;
+}
+
+const same = (a: string, b: string) => {
+  const x = a.trim().toLowerCase();
+  const y = b.trim().toLowerCase();
+  return x.length > 0 && y.length > 0 && (x.includes(y) || y.includes(x));
+};
+
+/**
+ * De afspraken uit je eigen agenda's, na al de rest. Wat er al staat, komt er niet
+ * nog eens bij: wie op de export van zijn planning geabonneerd is, of een
+ * VTK-evenement met "In agenda" in zijn agenda zette, zou anders alles dubbel zien.
+ */
+function addPhoneEvents(events: PhoneEvent[], day: (date: string) => DayContent) {
+  for (const event of events) {
+    const ref: Ref = { kind: 'phone', event };
+    const title = event.title || t('Afspraak', 'Event');
+    const span = Math.max(0, daysBetween(event.date, event.endDate));
+    if (event.allDay) {
+      for (let i = 0; i <= span; i++) {
+        const chips = day(addDays(event.date, i)).chips;
+        if (chips.some((chip) => chip.ref.kind !== 'phone' && same(chip.label, title))) continue;
+        chips.push({ key: `t:${event.key}:${i}`, label: title, vtk: false, done: false, ref, dot: event.color });
+      }
+      continue;
+    }
+    const known = day(event.date).blocks.some(
+      (block) =>
+        block.ref.kind !== 'phone' &&
+        block.startMin === event.startMin &&
+        (span > 0 || block.endMin === event.endMin) &&
+        same(block.title, title),
+    );
+    if (known) continue;
+    for (let i = 0; i <= span; i++) {
+      const first = i === 0;
+      const last = i === span;
+      day(addDays(event.date, i)).blocks.push({
+        key: `t:${event.key}:${i}`,
+        startMin: first ? event.startMin : 0,
+        endMin: Math.max(last ? event.endMin : 1440, (first ? event.startMin : 0) + 15),
+        time: first ? event.start : '',
+        title,
+        place: event.location,
+        tone: 'phone',
+        mandatory: false,
+        done: false,
+        hidden: false,
+        ref,
+        dot: event.color,
+      });
+    }
+  }
 }
 
 function friendBlock(lesson: FriendLesson, tone: Block['tone']): Block {
