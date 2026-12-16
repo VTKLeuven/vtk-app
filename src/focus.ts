@@ -256,8 +256,23 @@ export function unlockApps(): void {
   else setPref(UNLOCKED_PREF, String(Date.now()));
 }
 
+/**
+ * Wie het slot heeft, hangt aan het gebouw en niet aan de sessie (16 december 2026,
+ * feedback 33). De server knipt een sessie in twee wanneer je van vak wisselt of
+ * achteraf een vak geeft, en het nieuwe stuk heeft een ander id. Hing het slot aan dat
+ * id, dan dacht dit toestel na de knip dat het niet meer de eigenaar was: het haalde
+ * het slot eraf en zette het bij hervatten niet terug, terwijl de app "op slot" bleef
+ * tonen. Het gebouw blijft over een knip hetzelfde.
+ */
+function ownerKey(session: AppStudySession): string {
+  return session.build?.id ?? session.id;
+}
+
 export function ownsLock(session: AppStudySession | null): boolean {
-  return session !== null && getPref(OWNER_PREF) === session.id;
+  if (session === null) return false;
+  const owner = getPref(OWNER_PREF);
+  // `session.id`: wat een vorige versie bewaarde, voor een sessie die nog loopt.
+  return owner === ownerKey(session) || owner === session.id;
 }
 
 /**
@@ -295,7 +310,9 @@ export function syncFocus(overview: AppStudyOverview, claim = false): void {
   const windows = session ? focusWindows(session, Date.now(), closesAt).flat() : [];
 
   if (CAN_LOCK) {
-    if (claim && session?.locked) setPref(OWNER_PREF, session.id);
+    if (session?.locked && (claim || ownsLock(session)) && getPref(OWNER_PREF) !== ownerKey(session)) {
+      setPref(OWNER_PREF, ownerKey(session));
+    }
     if (!session?.locked || !ownsLock(session)) {
       // Gestopt, gesloten door de server, of verdergezet zonder slot.
       if (getPref(OWNER_PREF) !== null) {

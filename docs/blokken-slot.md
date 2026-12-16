@@ -59,7 +59,10 @@ geen knop bij die de vraag overslaat.
 - **Pauze haalt het slot eraf** en telt volledig als pauze.
 - **Valt het slot weg** (toestemming ingetrokken, service gestopt), dan knipt de
   server de sessie op dat moment; de rest loopt verder zonder slot.
-- **Enkel het toestel dat het slot zette**, meldt er iets over.
+- **Enkel het toestel dat het slot zette**, meldt er iets over. Dat toestel onthoudt het
+  gebouw (`focus.owner`, `ownerKey` in `src/focus.ts`), niet de sessie: van vak wisselen
+  knipt de sessie in twee met een nieuw id, en tot 16 december 2026 ging het slot daardoor
+  stil open en bij hervatten niet terug aan (feedback 33).
 
 ## De widgets op een iPhone
 
