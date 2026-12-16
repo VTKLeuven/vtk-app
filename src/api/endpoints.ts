@@ -639,6 +639,11 @@ export function chooseOvertimeBuilding(id: string, building: string | null): Pro
   return apiFetch(appApi(`/studeren/sessies/${encodeURIComponent(id)}`), { method: 'PATCH', body: { overtime: building } });
 }
 
+/** Een vorige keer achteraf een vak geven; een lege tekst haalt het weg. */
+export function setStudySittingSubject(id: string, subject: string): Promise<AppStudySittingChange> {
+  return apiFetch(appApi(`/studeren/sessies/${encodeURIComponent(id)}`), { method: 'PATCH', body: { subject } });
+}
+
 /** Een vorige keer zitten weggooien. */
 export function deleteStudySitting(id: string): Promise<AppStudySittingChange> {
   return apiFetch(appApi(`/studeren/sessies/${encodeURIComponent(id)}`), { method: 'DELETE' });

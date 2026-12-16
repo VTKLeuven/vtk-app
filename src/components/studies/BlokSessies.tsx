@@ -3,18 +3,20 @@ import { useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { ApiError } from '../../api/client';
-import type { AppStudyPause, AppStudySitting } from '../../api/contract';
-import { deleteStudySitting, editStudySitting } from '../../api/endpoints';
-import { messageFor } from '../../api/useResource';
+import type { AppPlanning, AppStudyOverview, AppStudyPause, AppStudySitting } from '../../api/contract';
+import { deleteStudySitting, editStudySitting, setStudySittingSubject } from '../../api/endpoints';
+import { cachedResource, messageFor } from '../../api/useResource';
 import { buildingName } from '../../blokken/buildings';
 import { addDays, brusselsInstant } from '../../brussels';
 import { formatSpan, formatTime } from '../../format';
 import { IS_EN, LANG, t } from '../../i18n';
 import { shortDay } from '../../planning/grid';
+import { useApp } from '../../state/app';
 import { COLORS, FONTS, PLANNING, RADIUS, SPACING, TYPE } from '../../theme/tokens';
 import { Sheet } from '../planning/PlanningSheets';
 import { Wheel } from '../planning/Wheel';
 import { Button, Card, CardList } from '../ui';
+import { SubjectPicker } from './BlokVak';
 
 /**
  * Elke keer dat iemand ging zitten (december 2026): de tijdlijn van een dag of een week,
@@ -182,7 +184,9 @@ export function SittingList({ sittings, onChanged }: { sittings: AppStudySitting
                   <Pressable
                     key={sitting.id}
                     accessibilityRole="button"
-                    accessibilityHint={sitting.endedAt ? t('Begin en einde aanpassen of verwijderen', 'Change the start and end, or delete') : undefined}
+                    accessibilityHint={
+                      sitting.endedAt ? t('Vak, begin en einde aanpassen of verwijderen', 'Change the course, start and end, or delete') : undefined
+                    }
                     disabled={!sitting.endedAt}
                     onPress={() => setOpen(sitting)}
                     style={({ pressed }) => [styles.row, pressed && styles.pressed]}
@@ -208,8 +212,8 @@ export function SittingList({ sittings, onChanged }: { sittings: AppStudySitting
       ))}
       <Text style={styles.hint}>
         {t(
-          'Een timer vergeten starten of stoppen? Tik op die keer om het begin en het einde aan te passen, of om ze weg te gooien.',
-          'Forgot to start or stop a timer? Tap that session to change when it started and ended, or to delete it.',
+          'Een timer vergeten starten of stoppen, of geen vak gekozen? Tik op die keer om het vak, het begin en het einde aan te passen, of om ze weg te gooien.',
+          'Forgot to start or stop a timer, or to pick a course? Tap that session to change its course, when it started and ended, or to delete it.',
         )}
       </Text>
       {open ? (
@@ -285,6 +289,16 @@ function SittingSheet({ sitting, onClose, onChanged }: { sitting: AppStudySittin
   const [end, setEnd] = useState(last.minutes);
   const [open, setOpen] = useState<'start' | 'end' | null>(null);
   const [busy, setBusy] = useState(false);
+  // Het vak, ook achteraf (16 december 2026: wie het vergat te kiezen, kon het nergens meer
+  // zetten). Je vakken en je rooster komen uit de leescache van Blokken en de planning.
+  const { viewer, locale } = useApp();
+  const [subject, setSubject] = useState(sitting.subject ?? '');
+  const [picking, setPicking] = useState(false);
+  const [lists] = useState(() => ({
+    subjects: cachedResource<AppStudyOverview>('studeren', viewer?.id ?? 'anon')?.subjects ?? [],
+    planning: cachedResource<AppPlanning>('planning', locale),
+  }));
+  const subjectChanged = subject.trim() !== (sitting.subject ?? '').trim();
   // Het moment dat het blad openging volstaat om een einde in de toekomst te weigeren.
   const [openedAt] = useState(() => Date.now());
 
@@ -301,6 +315,7 @@ function SittingSheet({ sitting, onClose, onChanged }: { sitting: AppStudySittin
   const tooLong = result.seconds > MAX_SECONDS && result.seconds > sitting.seconds;
   const empty = start === end;
   const valid = changed && !future && !tooLong && !empty;
+  const canSave = subjectChanged ? !changed || valid : valid;
 
   const done = (lost: number) => {
     if (lost > 0) {
@@ -315,8 +330,9 @@ function SittingSheet({ sitting, onClose, onChanged }: { sitting: AppStudySittin
   const save = async () => {
     setBusy(true);
     try {
-      const change = await editStudySitting(sitting.id, from.toISOString(), to.toISOString());
-      done(change.coinsLost);
+      if (subjectChanged) await setStudySittingSubject(sitting.id, subject.trim());
+      const change = changed ? await editStudySitting(sitting.id, from.toISOString(), to.toISOString()) : null;
+      done(change?.coinsLost ?? 0);
     } catch (error) {
       Alert.alert(t('Dat lukte niet', 'That did not work'), sittingError(error));
     } finally {
@@ -406,8 +422,37 @@ function SittingSheet({ sitting, onClose, onChanged }: { sitting: AppStudySittin
       <View style={styles.group}>
         <Pressable
           accessibilityRole="button"
+          accessibilityState={{ expanded: picking }}
+          onPress={() => {
+            setOpen(null);
+            setPicking((current) => !current);
+          }}
+          style={styles.whenRow}
+        >
+          <Text style={styles.whenLabel}>{t('Vak', 'Course')}</Text>
+          <Text style={[styles.whenPill, styles.subjectPill, picking && styles.whenPillOpen]} numberOfLines={1}>
+            {subject.trim() || t('Kies een vak', 'Pick a course')}
+          </Text>
+        </Pressable>
+        {picking ? (
+          <View style={styles.picker}>
+            <SubjectPicker
+              value={subject}
+              onChange={setSubject}
+              subjects={lists.subjects}
+              planning={lists.planning}
+              onDone={() => setPicking(false)}
+            />
+          </View>
+        ) : null}
+        <View style={styles.groupLine} />
+        <Pressable
+          accessibilityRole="button"
           accessibilityState={{ expanded: open === 'start' }}
-          onPress={() => setOpen(open === 'start' ? null : 'start')}
+          onPress={() => {
+            setPicking(false);
+            setOpen(open === 'start' ? null : 'start');
+          }}
           style={styles.whenRow}
         >
           <Text style={styles.whenLabel}>{t('Begonnen', 'Started')}</Text>
@@ -418,7 +463,10 @@ function SittingSheet({ sitting, onClose, onChanged }: { sitting: AppStudySittin
         <Pressable
           accessibilityRole="button"
           accessibilityState={{ expanded: open === 'end' }}
-          onPress={() => setOpen(open === 'end' ? null : 'end')}
+          onPress={() => {
+            setPicking(false);
+            setOpen(open === 'end' ? null : 'end');
+          }}
           style={styles.whenRow}
         >
           <Text style={styles.whenLabel}>{t('Gestopt', 'Stopped')}</Text>
@@ -430,7 +478,7 @@ function SittingSheet({ sitting, onClose, onChanged }: { sitting: AppStudySittin
       </View>
       {error ? <Text style={styles.error}>{error}</Text> : null}
       {notes.length > 0 ? <Text style={styles.hint}>{notes.join(' ')}</Text> : null}
-      <Button label={t('Bewaren', 'Save')} onPress={() => void save()} busy={busy} disabled={!valid} />
+      <Button label={t('Bewaren', 'Save')} onPress={() => void save()} busy={busy} disabled={!canSave} />
       <Button label={t('Deze keer verwijderen', 'Delete this session')} variant="ghost" onPress={remove} disabled={busy} />
     </Sheet>
   );
@@ -483,6 +531,8 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   whenPillOpen: { color: PLANNING.lectureText, backgroundColor: PLANNING.lectureBg },
+  subjectPill: { maxWidth: '65%' },
+  picker: { paddingHorizontal: SPACING.md, paddingBottom: SPACING.md },
   wheels: { flexDirection: 'row', justifyContent: 'center', gap: SPACING.sm, paddingVertical: SPACING.sm },
   error: { ...TYPE.small, color: COLORS.dangerInk, paddingHorizontal: SPACING.xs },
 });

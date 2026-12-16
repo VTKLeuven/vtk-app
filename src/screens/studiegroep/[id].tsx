@@ -458,8 +458,9 @@ const StudiegroepBody = memo(function StudiegroepBody({
 
       {group.memberCount > 1 ? (
         <View style={styles.buttons}>
-          {/* Pauze vragen aan zestig mensen die zich niet opgaven, kan niet in de praesidiumgroep (ook niet op de server). */}
-          {group.kind !== 'praesidium' && overview.session && !overview.session.paused ? (
+          {/* Pauze vragen aan zestig mensen die zich niet opgaven, kan niet in de praesidiumgroep. Elders sinds
+              16 december 2026 ook wie niet bezig is of zelf pauzeert: net dan zoek je gezelschap. */}
+          {group.kind !== 'praesidium' ? (
             <Action
               label={t('Vraag pauze', 'Suggest a break')}
               icon={<Coffee color={COLORS.strong} size={19} />}
