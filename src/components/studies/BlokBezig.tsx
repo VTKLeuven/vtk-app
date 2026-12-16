@@ -77,6 +77,10 @@ export function BlokBezig({
   const live = liveBuild(session, elapsed);
   const required = lockRequired(overview);
   const resting = Boolean(live?.pomodoro?.resting) && !session.paused;
+  // Een pauze telt niet door, dus een gebouw met een doel raakt dan niet af. Blijft de app
+  // drie uur stil (`STUDY_AWAY_SECONDS` op de site), dan sluit de server de sessie en is de
+  // werf een ruïne. Een lid verloor zo zijn gebouw zonder het te weten; zeg het dus hier.
+  const fragile = session.paused && Boolean(session.build?.targetSeconds) && Boolean(live && !live.finished);
   // In het navy thema is het vlak altijd navy, zodat het één geheel is met de kop.
   const dark = night || IS_DARK || IS_NAVY;
   const { big, line } = clockText(session, live, elapsed);
@@ -190,6 +194,15 @@ export function BlokBezig({
           )}
           <Control label={t('Stoppen', 'Stop')} icon={Square} primary disabled={busy} onPress={stop} />
         </View>
+
+        {fragile ? (
+          <Text style={styles.warn}>
+            {t(
+              'Is de app tijdens je pauze langer dan 3 uur dicht, dan stort je werf in.',
+              'If the app stays closed for more than 3 hours during your break, your site collapses.',
+            )}
+          </Text>
+        ) : null}
 
         <CardList>
           {tasks.length > 0 ? (
@@ -348,6 +361,7 @@ const styles = StyleSheet.create({
   rowValue: { ...TYPE.body, color: COLORS.body },
   flipped: { transform: [{ rotate: '180deg' }] },
   hint: { ...TYPE.small, color: COLORS.muted, textAlign: 'center' },
+  warn: { ...TYPE.small, color: COLORS.body, textAlign: 'center', paddingHorizontal: SPACING.md },
   pill: {
     flexDirection: 'row',
     alignItems: 'center',

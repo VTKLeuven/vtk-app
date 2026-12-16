@@ -410,11 +410,11 @@ function YourWeek({ overview, onChange, onStats }: { overview: AppStudyOverview;
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <View style={styles.stat}>
+    <View style={styles.stat} accessible accessibilityLabel={`${label}: ${value}`}>
+      <Text style={styles.hint}>{label}</Text>
       <Text style={styles.statValue} numberOfLines={1} adjustsFontSizeToFit>
         {value}
       </Text>
-      <Text style={styles.hint}>{label}</Text>
     </View>
   );
 }

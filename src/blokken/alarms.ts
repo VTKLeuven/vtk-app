@@ -6,8 +6,8 @@ import { buildingName } from './buildings';
 import { focusWindows, liveBuild } from './clock';
 
 /**
- * Een melding wanneer je gebouw af is (of wanneer je teller eerder dreigt te stoppen), en bij het begin en het einde van de pauze
- * van een pomodoro. Lokaal, dus ook zonder netwerk en in Expo Go.
+ * Een melding wanneer je gebouw af is (of wanneer je teller eerder dreigt te stoppen), bij het begin en het einde van de pauze
+ * van een pomodoro, en tijdens een pauze voor je werf instort. Lokaal, dus ook zonder netwerk en in Expo Go.
  *
  * Er wordt hier geen toestemming gevraagd: dat doet `askPushOnce` op Home, of je zet
  * ze aan onder Meldingen. De tijden schuiven nauwelijks tussen twee levenstekens, en
@@ -31,7 +31,7 @@ let current: Alarm[] = [];
 let queue: Promise<void> = Promise.resolve();
 
 export function syncAlarms(session: AppStudySession | null, closesAt: number): void {
-  const next = session && !session.paused ? alarmsFor(session, closesAt) : [];
+  const next = !session ? [] : session.paused ? pausedAlarms(session, closesAt) : alarmsFor(session, closesAt);
   const same =
     next.length === current.length &&
     next.length > 0 &&
@@ -40,6 +40,29 @@ export function syncAlarms(session: AppStudySession | null, closesAt: number): v
   current = next;
   // Na elkaar, zodat een oudere stand nooit na een nieuwere klaar is.
   queue = queue.then(() => replace(next)).catch(() => undefined);
+}
+
+/**
+ * Tijdens een pauze telt er niets, dus komt er ook geen "Klaar". Maar blijft de app drie uur
+ * stil, dan sluit de server de sessie en stort een gebouw dat nog niet af was in. Een lid
+ * verloor zo zijn werf zonder het te weten (december 2026); dit is het seintje vooraf.
+ */
+function pausedAlarms(session: AppStudySession, closesAt: number): Alarm[] {
+  const build = session.build;
+  const live = liveBuild(session, 0);
+  if (!build?.targetSeconds || !live || live.finished) return [];
+  const name = buildingName(build.building);
+  return [
+    {
+      at: closesAt - REMIND_MS,
+      title: t('Je pauze duurt lang', 'Your break is running long'),
+      body: t(
+        `Open de app even, anders stort ${name} binnen een kwartier in.`,
+        `Open the app for a moment, or ${name} collapses within fifteen minutes.`,
+      ),
+      slack: 5 * 60_000,
+    },
+  ];
 }
 
 function alarmsFor(session: AppStudySession, closesAt: number): Alarm[] {

@@ -328,10 +328,10 @@ function AllowedApps({ stats }: { stats: AppStudyMemberStats }) {
 function Fact({ label, value }: { label: string; value: string }) {
   return (
     <View style={styles.fact} accessible accessibilityLabel={`${label}: ${value}`}>
+      <Text style={styles.hint}>{label}</Text>
       <Text style={styles.factValue} numberOfLines={1} adjustsFontSizeToFit>
         {value}
       </Text>
-      <Text style={styles.hint}>{label}</Text>
     </View>
   );
 }
@@ -352,7 +352,9 @@ const styles = StyleSheet.create({
   cardTitle: { ...TYPE.cardTitle, color: COLORS.ink, marginBottom: SPACING.sm },
   body: { ...TYPE.body, color: COLORS.body },
   grid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: SPACING.lg },
-  fact: { width: '50%', paddingRight: SPACING.sm },
+  // Eerst wat het is, dan het getal (een lid vond het omgekeerd niet vlot lezen). Naar onder
+  // uitgelijnd, zodat twee getallen naast elkaar gelijk staan ook als een uitleg twee regels is.
+  fact: { width: '50%', paddingRight: SPACING.sm, justifyContent: 'flex-end' },
   factValue: { fontFamily: FONTS.bold, fontSize: 20, letterSpacing: -0.5, color: COLORS.strong },
   hint: { ...TYPE.small, color: COLORS.muted },
   row: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, minHeight: 56 },
