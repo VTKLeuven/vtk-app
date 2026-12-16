@@ -5,7 +5,8 @@ name: iOS, alle opties (vtk.be)
 # kan hier met de hand of vanuit Admin › App › App releases op vtk.be. Wat er
 # eenmalig voor nodig is, staat in scripts/ios-release/README.md.
 #
-# Met de hand gebruik je "iOS naar App Store" (ios.yml): enkel de versie. Deze blijft
+# Met de hand gebruik je "App naar de stores" (release.yml): enkel de versie, iOS en
+# Android samen. Deze blijft
 # voor vtk.be, dat haar met deze inputs start.
 
 run-name: iOS ${{ inputs.version_name || 'versie uit app.json' }}${{ inputs.upload_to_testflight && ' naar TestFlight' || '' }}

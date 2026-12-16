@@ -1,0 +1,48 @@
+name: App naar de stores
+
+# Een nieuwe versie naar Google Play en de App Store tegelijk: vul de versie in en
+# klaar. De nummers gaan vanzelf (Google Play en App Store Connect, het hoogste plus
+# één).
+#
+# - Android gaat naar productie en wordt ingediend. Wil Google het niet vanzelf
+#   indienen (een lopende of afgekeurde review), dan staat de release klaar in de
+#   Play Console en dien je daar in.
+# - iOS gaat naar TestFlight; koppelen aan de versie en indienen doe je in App Store
+#   Connect.
+#
+# Faalt één platform, bijvoorbeeld iOS met "The job was not acquired by Runner" (GitHub
+# had geen Mac vrij), open dan de run en kies "Re-run failed jobs": het andere platform
+# draait niet opnieuw. Voor één platform apart of andere opties: "Android, alle opties"
+# en "iOS, alle opties".
+
+run-name: VTK ${{ inputs.version }} naar de stores
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Versie, bijvoorbeeld 1.7.4
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    name: Android
+    uses: ./.github/workflows/android-release.yml
+    with:
+      version_name: ${{ inputs.version }}
+      upload_to_play: true
+      track: production
+      release_status: completed
+    secrets: inherit
+
+  ios:
+    name: iOS
+    uses: ./.github/workflows/ios-release.yml
+    with:
+      version_name: ${{ inputs.version }}
+      upload_to_testflight: true
+    secrets: inherit

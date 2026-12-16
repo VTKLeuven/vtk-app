@@ -1,7 +1,7 @@
 name: Android, alle opties (vtk.be)
 
-# Alle knoppen van een Android-release. Met de hand gebruik je "Android naar Google
-# Play" (android.yml): enkel de versie, de rest gaat vanzelf. Deze blijft voor
+# Alle knoppen van een Android-release. Met de hand gebruik je "App naar de stores"
+# (release.yml): enkel de versie, Android en iOS samen, de rest gaat vanzelf. Deze blijft voor
 # Admin › App › App releases op vtk.be, dat haar met deze inputs start; haal er dus
 # geen input weg zonder de site (lib/app-releases.ts) mee te nemen.
 

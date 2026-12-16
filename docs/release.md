@@ -186,12 +186,12 @@ runners van GitHub Actions, die voor een publieke repo gratis zijn:
   laadt op naar TestFlight. Wat er eenmalig voor nodig is, staat in
   `scripts/ios-release/README.md`.
 
-**Met de hand: Actions › "Android naar Google Play" of "iOS naar App Store"**
-(december 2026). Je vult enkel de versie in (`1.7.4`) en drukt op Run. Android gaat naar
-productie en wordt ingediend; wil Google dat niet vanzelf (een afgekeurde of lopende
-review), dan probeert de build het nog eens zonder indienen, en dien je in de Play
-Console zelf in. iOS gaat naar TestFlight; koppelen aan de versie en indienen doe je in
-App Store Connect. `android.yml` en `ios.yml` roepen de workflows hierboven aan.
+**Met de hand: Actions › "App naar de stores"** (`release.yml`, december 2026). Je vult
+enkel de versie in (`1.7.4`) en drukt op Run; Android en iOS bouwen tegelijk. Android gaat
+naar productie en wordt ingediend; wil Google dat niet vanzelf (een afgekeurde of lopende
+review), dan probeert de build het nog eens zonder indienen, en dien je in de Play Console
+zelf in. iOS gaat naar TestFlight; koppelen aan de versie en indienen doe je in App Store
+Connect. Faalt één platform, dan herstart "Re-run failed jobs" enkel dat ene.
 
 Die twee met alle opties ("Android, alle opties" en "iOS, alle opties") blijven voor
 vtk.be: **Admin › App › App releases** (recht `app.release`) start ze met hun inputs
@@ -209,7 +209,7 @@ hebben: `npx eas-cli@latest build:version:set -p android -e production` op de ho
 versionCode in de Play Console (en voor iOS hetzelfde met het buildnummer).
 
 **"The job was not acquired by Runner"** bij iOS: GitHub had geen Mac vrij. Dat ligt niet
-aan de app; start de run opnieuw, of bouw die keer met EAS.
+aan de app; kies "Re-run failed jobs", of bouw die keer met EAS.
 
 ## Na de release
 
