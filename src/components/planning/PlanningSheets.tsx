@@ -608,14 +608,20 @@ function Toggle({
   );
 }
 
-/** De geëxporteerde agenda: lessen, deadlines en VTK-evenementen in één abonnement. */
+/**
+ * Je planning en je eigen agenda, in beide richtingen: de export (lessen, deadlines en
+ * VTK-evenementen in één abonnement) en de agenda's van je gsm in de planning.
+ */
 export function ExportSheet({
   visible,
   handle,
+  onPhoneCalendars,
   onClose,
 }: {
   visible: boolean;
   handle: PlanningHandle;
+  /** Welke agenda's van je toestel in de planning staan (`PhoneCalendarsSheet`). */
+  onPhoneCalendars: () => void;
   onClose: () => void;
 }) {
   const planning = handle.data;
@@ -623,7 +629,7 @@ export function ExportSheet({
   const webcal = planning?.webcalUrl ?? null;
 
   return (
-    <Sheet visible={visible} title={t('Je planning in je eigen agenda', 'Your planning in your own calendar')} onClose={onClose}>
+    <Sheet visible={visible} title={t('Je planning en je agenda', 'Your planning and your calendar')} onClose={onClose}>
       <Text style={styles.text}>
         {t('Je lessen, deadlines en VTK-evenementen in Apple Agenda, Google Agenda of Outlook.', 'Your classes, deadlines and VTK events in Apple Calendar, Google Calendar or Outlook.')}
       </Text>
@@ -651,6 +657,12 @@ export function ExportSheet({
         {t('Heb je het rooster van KU Leuven al in je agenda? Haal het weg, anders zie je alles dubbel.', 'Already have the KU Leuven timetable in your calendar? Remove it, or you will see everything twice.')}
       </Text>
       <View style={styles.actions}>
+        <ActionRow
+          icon={CalendarDays}
+          label={t("Agenda's van je gsm", 'Calendars on your phone')}
+          hint={t('Je eigen afspraken tussen je lessen.', 'Your own events between your classes.')}
+          onPress={onPhoneCalendars}
+        />
         <ActionRow
           icon={Link2}
           label={t('Maak een nieuwe link', 'Create a new link')}
@@ -681,7 +693,6 @@ export function SettingsSheet({
   onVisibleDays,
   onToggleHidden,
   onChangeLink,
-  onPhoneCalendars,
   onClose,
 }: {
   visible: boolean;
@@ -692,8 +703,6 @@ export function SettingsSheet({
   onVisibleDays: (days: number) => void;
   onToggleHidden: () => void;
   onChangeLink: () => void;
-  /** Welke agenda's van je toestel in de planning staan (`PhoneCalendarsSheet`). */
-  onPhoneCalendars: () => void;
   onClose: () => void;
 }) {
   const planning = handle.data;
@@ -742,12 +751,6 @@ export function SettingsSheet({
             </View>
           </View>
         </View>
-        <ActionRow
-          icon={CalendarDays}
-          label={t("Agenda's van je gsm", 'Calendars on your phone')}
-          hint={t('Je eigen afspraken tussen je lessen.', 'Your own events between your classes.')}
-          onPress={onPhoneCalendars}
-        />
         <ActionRow icon={Link2} label={t('Ander lessenrooster koppelen', 'Link another timetable')} onPress={onChangeLink} />
         {planning ? (
           <ActionRow

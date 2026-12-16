@@ -314,7 +314,15 @@ export const PlanningView = memo(function PlanningView({
         onClose={() => setChoosingFriends(false)}
         onManage={onOpenFriends}
       />
-      <ExportSheet visible={exporting} handle={handle} onClose={() => setExporting(false)} />
+      <ExportSheet
+        visible={exporting}
+        handle={handle}
+        onPhoneCalendars={() => {
+          setExporting(false);
+          setChoosingCalendars(true);
+        }}
+        onClose={() => setExporting(false)}
+      />
       <PhoneEventSheet event={phoneEvent} onClose={() => setPhoneEvent(null)} />
       <PhoneCalendarsSheet visible={choosingCalendars} onClose={() => setChoosingCalendars(false)} />
       <SettingsSheet
@@ -335,10 +343,6 @@ export const PlanningView = memo(function PlanningView({
         onChangeLink={() => {
           setSettings(false);
           setRelinking(true);
-        }}
-        onPhoneCalendars={() => {
-          setSettings(false);
-          setChoosingCalendars(true);
         }}
         onClose={() => setSettings(false)}
       />
@@ -599,7 +603,7 @@ export const PlanningView = memo(function PlanningView({
         }
         toolbarRight={
           <>
-            <ToolbarButton label={t('Exporteren naar je agenda', 'Export to your calendar')} onPress={() => setExporting(true)}>
+            <ToolbarButton label={t('Je planning en je agenda', 'Your planning and your calendar')} onPress={() => setExporting(true)}>
               <CalendarPlus size={17} color={COLORS.ink} />
             </ToolbarButton>
             <ToolbarButton label={t('Instellingen van de planning', 'Planning settings')} onPress={() => setSettings(true)}>

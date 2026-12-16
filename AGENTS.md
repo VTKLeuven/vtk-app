@@ -947,7 +947,7 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
   iets anders dan de ICS-feed op de site, die je op alles abonneert.
 - `src/phoneAgenda.ts`, `src/components/planning/PhoneSheets.tsx` - de agenda's van je
   gsm in de planning (16 december 2026, feedback 31 en 32, "zoals in Quiver"): onder
-  Planning › Instellingen › Agenda's van je gsm kies je per agenda (gegroepeerd per
+  Planning › het agenda-icoon (het blad met de export) › Agenda's van je gsm kies je per agenda (gegroepeerd per
   account) wat meedoet, en die afspraken staan dan wit met een bolletje in de kleur van hun
   agenda in de week, een hele dag bovenaan. Een tik toont ze, enkel om te lezen, met "Open in
   je agenda". **Alles blijft op het toestel**: niets gaat naar vtk.be, Burgieclan of je
