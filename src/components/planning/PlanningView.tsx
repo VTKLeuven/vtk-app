@@ -154,7 +154,6 @@ export const PlanningView = memo(function PlanningView({
   renderHead,
   onOpenEvent,
   onOpenCourse,
-  onOpenStudies,
   onOpenFriends,
   onOpenRoom,
   focus,
@@ -176,8 +175,6 @@ export const PlanningView = memo(function PlanningView({
   onOpenEvent: (id: string) => void;
   /** Een vak uit de catalogus van Burgieclan (`/vak/<id>`). */
   onOpenCourse: (id: string) => void;
-  /** Studies › Samen blokken, voor de studietimer. */
-  onOpenStudies: () => void;
   /** Je vriendencode tonen of scannen (`/vrienden`). */
   onOpenFriends: () => void;
   /** De weg naar het lokaal van een les (`/lokalen?waar=...`). */
@@ -273,9 +270,10 @@ export const PlanningView = memo(function PlanningView({
 
   const friendView = friends.view;
   const blok = useMemo(() => (data ? buildBlok(data) : null), [data]);
+  const phoneEvents = phone.events;
   const content = useMemo(
-    () => (data ? contentByDay(data, showHidden, friendView, blok, phone.events) : new Map<string, DayContent>()),
-    [data, showHidden, friendView, blok],
+    () => (data ? contentByDay(data, showHidden, friendView, blok, phoneEvents) : new Map<string, DayContent>()),
+    [data, showHidden, friendView, blok, phoneEvents],
   );
   const keys = useMemo(() => (data ? semesterKeys(data) : []), [data]);
   const fallbackSemester = data ? defaultSemester(data, keys) : null;
@@ -403,7 +401,6 @@ export const PlanningView = memo(function PlanningView({
             key={blokDate?.nonce ?? 'blok'}
             initialDate={blokDate?.date}
             handle={handle}
-            onOpenStudies={onOpenStudies}
             header={
               <>
                 {renderHead(null)}

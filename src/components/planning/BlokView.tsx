@@ -12,7 +12,6 @@ import {
   List,
   Pencil,
   Plus,
-  Timer,
   Trash2,
   X,
 } from 'lucide-react-native';
@@ -60,15 +59,15 @@ const LAYOUT_KEY = 'planning.blok.layout';
  * (afvinken als het gedaan is), en vrije dagen. Er wordt niets voor je gepland,
  * en het werkt ook zonder lessenrooster.
  *
- * De studietimer van Burgieclan staat hier niet: in de app is dat Samen blokken
- * (Studies), en een kaart verwijst ernaar. Een bibplaats reserveer je in KURT van
+ * De studietimer van Burgieclan staat hier niet: in de app is dat Samen blokken, een
+ * eigen tab (Studies), en die is duidelijk genoeg zonder kaart hier (16 december 2026).
+ * Een bibplaats reserveer je in KURT van
  * KU Leuven; dat is een andere site en opent dus in de browser, meteen bij je
  * favoriete bib (`src/library.ts`).
  */
 export function BlokView({
   handle,
   header,
-  onOpenStudies,
   initialDate,
 }: {
   handle: PlanningHandle;
@@ -76,7 +75,6 @@ export function BlokView({
   initialDate?: string;
   /** De werkbalk, die meeschuift met de rest. */
   header: React.ReactNode;
-  onOpenStudies: () => void;
 }) {
   const data = handle.data!;
   const view = useMemo(() => buildBlok(data), [data]);
@@ -180,12 +178,6 @@ export function BlokView({
           }
           external
           onPress={() => void WebBrowser.openBrowserAsync(library ? kurtLinkFor(library.id, library.kurtUrl) : kurtLinkFor(favorite))}
-        />
-        <LinkCard
-          icon={Timer}
-          title={t('Samen blokken', 'Study together')}
-          text={t('Zet de studietimer aan en zie wie van je studiegroep nu ook zit.', 'Start the study timer and see who in your study group is studying too.')}
-          onPress={onOpenStudies}
         />
       </View>
 
@@ -1137,12 +1129,6 @@ function ShareExams() {
     <View style={styles.shareCard}>
       <View style={styles.flexShrink}>
         <Text style={styles.shareTitle}>{t('Je groepen zien je examens', 'Your groups see your exams')}</Text>
-        <Text style={styles.shareText}>
-          {t(
-            'In Samen blokken: het vak, de dag en het uur, zodat ze je succes kunnen wensen. Je taken niet.',
-            'In Study together: the course, the day and the time, so they can wish you luck. Not your tasks.',
-          )}
-        </Text>
       </View>
       <Switch
         value={share}
@@ -1167,7 +1153,6 @@ const styles = StyleSheet.create({
     ...CARD_SHADOW,
   },
   shareTitle: { fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.ink },
-  shareText: { ...TYPE.small, color: COLORS.muted },
   gap: { gap: 0 },
   content: { paddingHorizontal: SPACING.lg, gap: SPACING.md, paddingBottom: SPACING.xxl },
   flex: { flex: 1 },
