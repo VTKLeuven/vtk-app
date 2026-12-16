@@ -66,6 +66,8 @@ export type Block = {
   done: boolean;
   hidden: boolean;
   ref: Ref;
+  /** Een examen van de blokkalender: de index in `COURSE_COLORS` van het vak, in plaats van de toon. */
+  colour?: number;
 };
 
 /** Een regel in de strook bovenaan een dag: een deadline, of iets dat de hele dag duurt. */
@@ -179,6 +181,11 @@ export function dayRange(planning: AppPlanning): string[] {
   return Array.from({ length: count }, (_, i) => addDays(first, i));
 }
 
+/** Hoe lang een examen duurt als er niets ingevuld is: drie uur. */
+export const EXAM_MINUTES = 180;
+
+const hhmm = (minutes: number) => `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+
 export type DayContent = { blocks: Block[]; chips: Chip[] };
 
 /**
@@ -209,6 +216,29 @@ export function contentByDay(
   // (december 2026, zoals de week van Burgieclan): ze hebben een dag, geen uur.
   for (const exam of planning.block?.exams ?? []) {
     const course = blok?.course(exam.subject);
+    // Met een uur staat het examen in de uren, zo lang als het duurt: drie uur tenzij anders
+    // ingevuld (16 december 2026). Zonder uur blijft het bovenaan de dag.
+    const [h, m] = (exam.time ?? '').split(':').map(Number);
+    if (exam.time && Number.isFinite(h) && Number.isFinite(m)) {
+      const startMin = h * 60 + m;
+      const endMin = Math.min(24 * 60, startMin + (exam.duration ?? EXAM_MINUTES));
+      const name = course?.label ?? exam.subjectLabel;
+      day(exam.date).blocks.push({
+        key: `be:${exam.id}`,
+        startMin,
+        endMin,
+        time: `${exam.time}–${hhmm(endMin)}`,
+        title: `${t('Examen', 'Exam')} ${name}`,
+        place: null,
+        tone: 'other',
+        mandatory: false,
+        done: false,
+        hidden: false,
+        ref: { kind: 'blok', date: exam.date },
+        colour: course?.colour ?? 0,
+      });
+      continue;
+    }
     day(exam.date).chips.push({
       key: `be:${exam.id}`,
       label: `${t('Examen', 'Exam')} ${course?.label ?? exam.subjectLabel}${exam.time ? ` ${exam.time}` : ''}`,

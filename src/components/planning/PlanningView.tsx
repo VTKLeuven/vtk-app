@@ -1346,7 +1346,11 @@ const DayColumn = memo(function DayColumn({
         const height = Math.max(Math.min(24, hour / 2 + 6), ((block.endMin - block.startMin) / 60) * hour - 2);
         // Te laag voor het uur en de titel onder elkaar: dan staan ze op één regel.
         const compact = height < 34;
-        const look = BLOCK_STYLE[block.tone];
+        // Een examen in de kleur van zijn vak, zoals in Blok.
+        const course = block.colour !== undefined ? COURSE_COLORS[block.colour % COURSE_COLORS.length] : null;
+        const look = course
+          ? { backgroundColor: course, borderColor: course, edge: course, color: ON_COURSE, title: ON_COURSE }
+          : BLOCK_STYLE[block.tone];
         const laneWidth = width / block.lanes;
         const lines = Math.max(1, Math.floor((height - 18) / 15));
         return (
@@ -1403,6 +1407,7 @@ const DayColumn = memo(function DayColumn({
                   accessible={false}
                 />
               ) : null}
+              {course ? <GraduationCap size={11} color={ON_COURSE} /> : null}
               {block.time ? <Text style={[styles.blockTime, { color: look.color }]}>{block.time}</Text> : null}
               {block.mandatory ? <Flag size={10} color={PLANNING.danger} /> : null}
               {block.done ? <Check size={11} color={look.color} /> : null}

@@ -2,12 +2,14 @@ import * as WebBrowser from 'expo-web-browser';
 import {
   ArrowRight,
   BookOpen,
+  CalendarDays,
   Check,
   ChevronDown,
   ChevronRight,
   Coffee,
   ExternalLink,
   GraduationCap,
+  List,
   Pencil,
   Plus,
   Timer,
@@ -21,7 +23,7 @@ import type { AppPlanningExam, AppPlanningTask, AppStudyExamsSoon } from '../../
 import { fetchStudyExamsSoon, searchBurgieclanCourses, setShareExams } from '../../api/endpoints';
 import { messageFor, useResource } from '../../api/useResource';
 import { buildBlok, dayDistance, type BlokView as Blok } from '../../planning/blok';
-import { addDays, shortDay, weekdayOf } from '../../planning/grid';
+import { addDays, EXAM_MINUTES, shortDay, weekdayOf } from '../../planning/grid';
 import type { PlanningHandle } from '../../planning/usePlanning';
 import { getPref, setPref } from '../../storage';
 import { useApp } from '../../state/app';
@@ -134,18 +136,24 @@ export function BlokView({
           onAdd={() => setExamSheet({ date: selected, exam: null })}
         />
 
-        <LayoutSwitch layout={layout} onChange={setLayout} />
-
         {layout === 'list' ? (
           <BlokList
             view={view}
             handle={handle}
+            onLayout={() => setLayout('month')}
             onAddExam={(date) => setExamSheet({ date, exam: null })}
             onEditExam={(exam) => setExamSheet({ date: exam.date, exam })}
           />
         ) : (
           <>
-            <MonthCalendar view={view} month={month} selected={selected} onMonth={setMonth} onSelect={setSelected} />
+            <MonthCalendar
+              view={view}
+              month={month}
+              selected={selected}
+              onMonth={setMonth}
+              onSelect={setSelected}
+              right={<LayoutButton to="list" onPress={() => setLayout('list')} />}
+            />
 
             <DayDetails
               key={selected}
@@ -200,28 +208,21 @@ export function BlokView({
 
 // ── Lijst ───────────────────────────────────────────────────────────────────
 
-function LayoutSwitch({ layout, onChange }: { layout: Layout; onChange: (layout: Layout) => void }) {
-  const options: { value: Layout; label: string }[] = [
-    { value: 'month', label: t('Maand', 'Month') },
-    { value: 'list', label: t('Lijst', 'List') },
-  ];
+/** Naar de andere weergave: een kleine knop in de kop van de maand of van de lijst, geen regel apart. */
+function LayoutButton({ to, onPress }: { to: Layout; onPress: () => void }) {
+  const Icon = to === 'list' ? List : CalendarDays;
+  const label = to === 'list' ? t('Lijst', 'List') : t('Maand', 'Month');
   return (
-    <View style={styles.switch} accessibilityRole="tablist">
-      {options.map((option) => {
-        const active = option.value === layout;
-        return (
-          <Pressable
-            key={option.value}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: active }}
-            onPress={() => onChange(option.value)}
-            style={[styles.switchOption, active && styles.switchOptionActive]}
-          >
-            <Text style={[styles.switchText, active && styles.switchTextActive]}>{option.label}</Text>
-          </Pressable>
-        );
-      })}
-    </View>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={to === 'list' ? t('Als lijst tonen', 'Show as a list') : t('Als maand tonen', 'Show as a month')}
+      onPress={onPress}
+      hitSlop={6}
+      style={({ pressed }) => [styles.layoutButton, pressed && styles.pressed]}
+    >
+      <Icon size={15} color={COLORS.ink} />
+      <Text style={styles.layoutButtonText}>{label}</Text>
+    </Pressable>
   );
 }
 
@@ -230,19 +231,21 @@ const LIST_AHEAD = 13;
 const LIST_MAX = 120;
 
 /**
- * Je blok als lijst, zoals een examenrooster in een spreadsheet (16 december 2026, zoals de
- * lijst op Burgieclan): elke dag van vandaag tot je laatste examen onder elkaar, met een
- * tussenkop per maand. Tik op wat je wil doen en typ; Klaar op het klavier of ernaast tikken
- * bewaart. Het vakje vinkt af, het vak opent de hele taak, + zet er een taak bij.
+ * Je blok als lijst, zoals een examenrooster in een spreadsheet (16 december 2026): elke dag van
+ * vandaag tot je laatste examen onder elkaar. Per taak het vak klein in zijn kleur, wat je wil doen
+ * eronder over de volle breedte, en rechts het vakje. Tik op de tekst en typ; de dag links zet er
+ * een taak bij. Zo compact mogelijk: op een gsm moet je meerdere dagen tegelijk zien.
  */
 function BlokList({
   view,
   handle,
+  onLayout,
   onAddExam,
   onEditExam,
 }: {
   view: Blok;
   handle: PlanningHandle;
+  onLayout: () => void;
   onAddExam: (date: string) => void;
   onEditExam: (exam: AppPlanningExam) => void;
 }) {
@@ -263,30 +266,48 @@ function BlokList({
 
   return (
     <View style={[styles.card, styles.list]}>
-      {hasPast ? (
-        <Pressable accessibilityRole="button" onPress={() => setPast((value) => !value)} style={({ pressed }) => [styles.listPast, pressed && styles.pressed]}>
-          <ChevronDown size={16} color={COLORS.muted} style={past ? undefined : styles.flipped} />
-          <Text style={styles.muted}>{past ? t('Eerdere dagen verbergen', 'Hide earlier days') : t('Eerdere dagen tonen', 'Show earlier days')}</Text>
-        </Pressable>
-      ) : null}
       {dates.map((date, index) => {
         const day = view.day(date);
         const month = date.slice(0, 7);
         const newMonth = index === 0 || dates[index - 1].slice(0, 7) !== month;
         const isToday = date === view.today;
         const weekend = weekdayOf(date) >= 5;
+        const empty = day.exams.length === 0 && day.tasks.length === 0;
         return (
           <View key={date}>
             {newMonth ? (
-              <Text style={styles.listMonth}>
-                {MONTHS_LONG[Number(date.slice(5, 7)) - 1]} {date.slice(0, 4)}
-              </Text>
-            ) : null}
-            <View style={[styles.listDay, isToday && styles.listToday, day.exams.length > 0 && styles.listExamDay]}>
-              <View style={styles.listDate}>
-                <Text style={[styles.listDayNumber, weekend && !isToday && styles.listWeekend]}>{Number(date.slice(8, 10))}</Text>
-                <Text style={[styles.listWeekday, isToday && styles.listWeekdayToday]}>{isToday ? t('vandaag', 'today') : WEEKDAYS[weekdayOf(date)]}</Text>
+              <View style={styles.listMonthRow}>
+                <Text style={styles.listMonth}>
+                  {MONTHS_LONG[Number(date.slice(5, 7)) - 1]} {date.slice(0, 4)}
+                </Text>
+                {index === 0 ? (
+                  <>
+                    {hasPast ? (
+                      <Pressable accessibilityRole="button" onPress={() => setPast((value) => !value)} hitSlop={6} style={({ pressed }) => [styles.listPast, pressed && styles.pressed]}>
+                        <Text style={styles.listPastText}>{past ? t('Vanaf vandaag', 'From today') : t('Eerdere dagen', 'Earlier days')}</Text>
+                      </Pressable>
+                    ) : null}
+                    <LayoutButton to="month" onPress={onLayout} />
+                  </>
+                ) : null}
               </View>
+            ) : null}
+            <View style={[styles.listDay, index > 0 && !newMonth && styles.listDayLine]}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t(`Taak op ${longDay(date)}`, `Task on ${longDay(date)}`)}
+                onPress={() => setAdding(adding === date ? null : date)}
+                onLongPress={() => onAddExam(date)}
+                style={({ pressed }) => [styles.listDate, pressed && styles.pressed]}
+              >
+                <View style={[styles.listDayNumberWrap, isToday && styles.listToday]}>
+                  <Text style={[styles.listDayNumber, isToday && styles.listDayNumberToday, weekend && !isToday && styles.listWeekend]}>
+                    {Number(date.slice(8, 10))}
+                  </Text>
+                </View>
+                <Text style={[styles.listWeekday, weekend && styles.listWeekend]}>{WEEKDAYS[weekdayOf(date)]}</Text>
+                {adding === date ? null : <Plus size={13} color={COLORS.line2} style={styles.listPlus} />}
+              </Pressable>
               <View style={styles.listItems}>
                 {day.exams.map((exam) => (
                   <Pressable
@@ -296,7 +317,7 @@ function BlokList({
                     onPress={() => onEditExam(exam)}
                     style={({ pressed }) => [styles.listExam, { backgroundColor: colourOf(view.course(exam.subject)?.colour ?? 0) }, pressed && styles.pressed]}
                   >
-                    <GraduationCap size={14} color={ON_COURSE} />
+                    <GraduationCap size={15} color={ON_COURSE} />
                     <Text style={styles.listExamText} numberOfLines={1}>
                       {view.course(exam.subject)?.label ?? exam.subjectLabel}
                     </Text>
@@ -316,35 +337,26 @@ function BlokList({
                     onCancel={() => setAdding(null)}
                     cancelLabel={t('Klaar', 'Done')}
                   />
-                ) : day.free && day.tasks.length === 0 && day.exams.length === 0 ? (
-                  <Text style={[styles.muted, styles.listEmpty]}>{t('Vrije dag', 'Day off')}</Text>
+                ) : empty ? (
+                  <Text style={styles.listEmpty}>{day.free ? t('Vrije dag', 'Day off') : '–'}</Text>
                 ) : null}
               </View>
-              {adding === date ? null : (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={t(`Taak op ${longDay(date)}`, `Task on ${longDay(date)}`)}
-                  onPress={() => setAdding(date)}
-                  onLongPress={() => onAddExam(date)}
-                  hitSlop={4}
-                  style={({ pressed }) => [styles.listAdd, pressed && styles.pressed]}
-                >
-                  <Plus size={17} color={COLORS.muted} />
-                </Pressable>
-              )}
             </View>
           </View>
         );
       })}
       <Pressable accessibilityRole="button" onPress={() => onAddExam(view.today)} style={({ pressed }) => [styles.listFoot, pressed && styles.pressed]}>
         <GraduationCap size={16} color={COLORS.strong} />
-        <Text style={styles.timelineAddText}>{t('Examen toevoegen', 'Add exam')}</Text>
+        <Text style={styles.listFootText}>{t('Examen toevoegen', 'Add exam')}</Text>
       </Pressable>
     </View>
   );
 }
 
-/** Een taak in de lijst: afvinken, de titel meteen typen, het vak opent de hele taak. */
+/**
+ * Een taak in de lijst: het vak klein in zijn kleur (tik: de hele taak wijzigen), wat je wil doen
+ * eronder (tik: meteen typen), en rechts het vakje om af te vinken.
+ */
 function ListTask({ task, view, handle }: { task: AppPlanningTask; view: Blok; handle: PlanningHandle }) {
   const course = view.course(task.subject);
   const courseLabel = course?.label ?? task.subjectLabel ?? '';
@@ -357,6 +369,7 @@ function ListTask({ task, view, handle }: { task: AppPlanningTask; view: Blok; h
   const shown = pending ?? ownTitle;
   const missed = !task.done && task.date < view.today;
   const label = courseLabel && ownTitle ? `${courseLabel}: ${ownTitle}` : courseLabel || ownTitle;
+  const colour = course ? colourOf(course.colour) : COLORS.line2;
 
   if (editing === 'all') {
     return (
@@ -389,29 +402,11 @@ function ListTask({ task, view, handle }: { task: AppPlanningTask; view: Blok; h
 
   return (
     <View style={[styles.listTask, missed && styles.taskMissed]}>
-      <Pressable
-        accessibilityRole="checkbox"
-        accessibilityState={{ checked: task.done }}
-        accessibilityLabel={label}
-        disabled={handle.busy}
-        onPress={() => void handle.run({ op: 'taskDone', id: task.id, value: !task.done })}
-        hitSlop={8}
-        style={styles.listCheckHit}
-      >
-        <View style={[styles.taskCheck, task.done && styles.taskCheckDone, missed && { borderColor: PLANNING.catchupFill }]}>
-          {task.done ? <Check size={13} color={COLORS.surface} strokeWidth={3} /> : null}
-        </View>
-      </Pressable>
+      <View style={[styles.listBar, { backgroundColor: colour }, task.done && styles.listDone]} />
       <View style={styles.listTaskBody}>
         {courseLabel ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t(`${label} wijzigen`, `Edit ${label}`)}
-            onPress={() => setEditing('all')}
-            hitSlop={4}
-            style={[styles.listCourse, { backgroundColor: course ? colourOf(course.colour) : COLORS.line2 }, task.done && styles.listCourseDone]}
-          >
-            <Text style={[styles.listCourseText, !course && { color: COLORS.ink }]} numberOfLines={1}>
+          <Pressable accessibilityRole="button" accessibilityLabel={t(`${label} wijzigen`, `Edit ${label}`)} onPress={() => setEditing('all')} hitSlop={4}>
+            <Text style={[styles.listCourseText, { color: course ? colour : COLORS.muted }, task.done && styles.listDone]} numberOfLines={1}>
               {courseLabel}
             </Text>
           </Pressable>
@@ -425,7 +420,7 @@ function ListTask({ task, view, handle }: { task: AppPlanningTask; view: Blok; h
             onBlur={save}
             onSubmitEditing={save}
             returnKeyType="done"
-            placeholder={t('bv. H1 - H3', 'e.g. Ch1 - Ch3')}
+            placeholder={t('Wat wil je doen?', 'What do you want to do?')}
             placeholderTextColor={COLORS.muted}
             style={styles.listInput}
             accessibilityLabel={t('Wat wil je doen?', 'What do you want to do?')}
@@ -438,14 +433,28 @@ function ListTask({ task, view, handle }: { task: AppPlanningTask; view: Blok; h
               setText(ownTitle);
               setEditing('title');
             }}
-            style={styles.listTitleHit}
+            hitSlop={{ top: 2, bottom: 6 }}
           >
             <Text style={[styles.listTitle, !shown && styles.listTitleEmpty, task.done && styles.struck]}>
-              {shown || t('wat?', 'what?')}
+              {shown || t('Wat wil je doen?', 'What do you want to do?')}
             </Text>
           </Pressable>
         )}
+        {missed ? <Text style={styles.missedSmall}>{t('in te halen', 'to catch up')}</Text> : null}
       </View>
+      <Pressable
+        accessibilityRole="checkbox"
+        accessibilityState={{ checked: task.done }}
+        accessibilityLabel={label}
+        disabled={handle.busy}
+        onPress={() => void handle.run({ op: 'taskDone', id: task.id, value: !task.done })}
+        hitSlop={8}
+        style={styles.listCheckHit}
+      >
+        <View style={[styles.listCheck, task.done && styles.taskCheckDone, missed && { borderColor: PLANNING.catchupFill }]}>
+          {task.done ? <Check size={12} color={COLORS.surface} strokeWidth={3} /> : null}
+        </View>
+      </Pressable>
     </View>
   );
 }
@@ -490,15 +499,18 @@ function MonthCalendar({
   selected,
   onMonth,
   onSelect,
+  right,
 }: {
   view: Blok;
   month: string;
   selected: string;
   onMonth: (month: string) => void;
   onSelect: (date: string) => void;
+  right?: React.ReactNode;
 }) {
   return (
     <MonthGrid
+      right={right}
       month={month}
       today={view.today}
       selected={selected}
@@ -949,14 +961,18 @@ function ExamSheet({
     exam ? { key: exam.subject, label: view.course(exam.subject)?.label ?? exam.subjectLabel } : null,
   );
   const [time, setTime] = useState(exam?.time ?? '');
+  // In uren, zoals mensen het zeggen; drie tenzij anders ingevuld (16 december 2026).
+  const [hours, setHours] = useState(String((exam?.duration ?? EXAM_MINUTES) / 60).replace('.', IS_EN ? '.' : ','));
+  const minutes = Math.round(Number(hours.trim().replace(',', '.')) * 60);
+  const hoursInvalid = !Number.isFinite(minutes) || minutes < 15 || minutes > 720;
   const trimmed = time.trim();
   const match = TIME.exec(trimmed);
   const timeValue = match ? `${match[1].padStart(2, '0')}:${match[2]}` : null;
   const timeInvalid = trimmed !== '' && !timeValue;
 
   const save = async () => {
-    if (!course || timeInvalid) return;
-    const input = { subject: course.key, date, time: timeValue };
+    if (!course || timeInvalid || hoursInvalid) return;
+    const input = { subject: course.key, date, time: timeValue, duration: minutes === EXAM_MINUTES ? null : minutes };
     const ok = await handle.run(exam ? { op: 'updateExam', id: exam.id, exam: input } : { op: 'addExam', exam: input });
     if (ok) onDone(date);
   };
@@ -984,7 +1000,18 @@ function ExamSheet({
         accessibilityLabel={t('Uur van het examen', 'Time of the exam')}
       />
       {timeInvalid ? <Text style={styles.error}>{t('Schrijf het uur als 09:00.', 'Write the time as 09:00.')}</Text> : null}
-      <Button label={exam ? t('Opslaan', 'Save') : t('Examen toevoegen', 'Add exam')} busy={handle.busy} disabled={!course || timeInvalid} onPress={() => void save()} />
+      <Text style={styles.label}>{t('Duur in uren', 'Length in hours')}</Text>
+      <TextInput
+        value={hours}
+        onChangeText={setHours}
+        placeholder="3"
+        placeholderTextColor={COLORS.muted}
+        keyboardType="decimal-pad"
+        style={[styles.input, hoursInvalid && styles.inputInvalid]}
+        accessibilityLabel={t('Hoe lang het examen duurt, in uren', 'How long the exam takes, in hours')}
+      />
+      {hoursInvalid ? <Text style={styles.error}>{t('Tussen een kwartier en twaalf uur, bv. 3 of 2,5.', 'Between a quarter of an hour and twelve hours, e.g. 3 or 2.5.')}</Text> : null}
+      <Button label={exam ? t('Opslaan', 'Save') : t('Examen toevoegen', 'Add exam')} busy={handle.busy} disabled={!course || timeInvalid || hoursInvalid} onPress={() => void save()} />
     </Sheet>
   );
 }
@@ -1237,40 +1264,41 @@ const styles = StyleSheet.create({
   timelineAddText: { fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.strong },
   swatchSmall: { width: 10, height: 10, borderRadius: 3 },
 
-  switch: { flexDirection: 'row', alignSelf: 'flex-start', padding: 3, gap: 2, borderRadius: 999, backgroundColor: COLORS.paper2 },
-  switchOption: { minHeight: 32, paddingHorizontal: SPACING.md, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
-  switchOptionActive: { backgroundColor: COLORS.surface, ...CARD_SHADOW },
-  switchText: { fontFamily: FONTS.medium, fontSize: 13.5, color: COLORS.muted },
-  switchTextActive: { fontFamily: FONTS.semibold, color: COLORS.ink },
+  layoutButton: { flexDirection: 'row', alignItems: 'center', gap: 5, height: 30, paddingHorizontal: 10, borderRadius: 999, backgroundColor: COLORS.paper2 },
+  layoutButtonText: { fontFamily: FONTS.semibold, fontSize: 13, color: COLORS.ink },
 
-  list: { paddingVertical: SPACING.xs, overflow: 'hidden' },
-  listPast: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 40, paddingHorizontal: SPACING.md },
-  listMonth: { paddingHorizontal: SPACING.md, paddingTop: SPACING.md, paddingBottom: SPACING.xs, fontFamily: FONTS.bold, fontSize: 13, color: COLORS.muted, textTransform: 'capitalize' },
-  listDay: { flexDirection: 'row', alignItems: 'flex-start', gap: SPACING.sm, paddingLeft: SPACING.sm, paddingVertical: 6, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: COLORS.line },
-  listToday: { backgroundColor: COLORS.lowBg },
-  listExamDay: { borderLeftWidth: 3, borderLeftColor: COLORS.ink, paddingLeft: SPACING.sm - 3 },
-  listDate: { width: 40, alignItems: 'center', paddingTop: 4 },
-  listDayNumber: { fontFamily: FONTS.semibold, fontSize: 16, lineHeight: 19, color: COLORS.ink, fontVariant: ['tabular-nums'] },
+  list: { paddingBottom: SPACING.xs, overflow: 'hidden' },
+  listMonthRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, paddingLeft: SPACING.md, paddingRight: SPACING.sm, paddingTop: SPACING.md, paddingBottom: 6 },
+  listMonth: { flex: 1, fontFamily: FONTS.bold, fontSize: 17, color: COLORS.ink, textTransform: 'capitalize' },
+  listPast: { height: 30, justifyContent: 'center', paddingHorizontal: 4 },
+  listPastText: { fontFamily: FONTS.medium, fontSize: 13, color: COLORS.muted },
+  listDay: { flexDirection: 'row', alignItems: 'flex-start', paddingVertical: 7, paddingRight: SPACING.sm },
+  listDayLine: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: COLORS.line },
+  listDate: { width: 50, alignItems: 'center', paddingTop: 1 },
+  listDayNumberWrap: { minWidth: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  listToday: { backgroundColor: COLORS.yellow },
+  listDayNumber: { fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.ink, fontVariant: ['tabular-nums'] },
+  listDayNumberToday: { color: COLORS.onYellow },
   listWeekend: { color: COLORS.muted },
   listWeekday: { fontFamily: FONTS.medium, fontSize: 11, lineHeight: 13, color: COLORS.muted },
-  listWeekdayToday: { color: COLORS.ink, fontFamily: FONTS.semibold },
-  listItems: { flex: 1, minWidth: 0, gap: 4, paddingVertical: 2 },
-  listEmpty: { paddingTop: 6 },
-  listExam: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 32, paddingHorizontal: 10, borderRadius: 8 },
+  listPlus: { marginTop: 3 },
+  listItems: { flex: 1, minWidth: 0, gap: 6 },
+  listEmpty: { ...TYPE.small, color: COLORS.line2, paddingTop: 5 },
+  listExam: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 30, paddingHorizontal: 10, borderRadius: 8 },
   listExamText: { flex: 1, fontFamily: FONTS.semibold, fontSize: 14, color: ON_COURSE },
   listExamTime: { fontFamily: FONTS.medium, fontSize: 13, color: ON_COURSE, fontVariant: ['tabular-nums'] },
-  listTask: { flexDirection: 'row', alignItems: 'flex-start', borderRadius: 8, minHeight: 32 },
-  listCheckHit: { width: 30, minHeight: 32, alignItems: 'flex-start', justifyContent: 'center' },
-  listTaskBody: { flex: 1, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 6, rowGap: 2, paddingVertical: 3 },
-  listCourse: { maxWidth: '100%', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999 },
-  listCourseDone: { opacity: 0.5 },
-  listCourseText: { fontFamily: FONTS.semibold, fontSize: 12.5, color: ON_COURSE },
-  listTitleHit: { flexGrow: 1, flexShrink: 1, minHeight: 26, justifyContent: 'center' },
-  listTitle: { ...TYPE.body, color: COLORS.ink },
+  listTask: { flexDirection: 'row', alignItems: 'stretch', gap: 8, borderRadius: 6 },
+  listBar: { width: 3, borderRadius: 2 },
+  listDone: { opacity: 0.4 },
+  listTaskBody: { flex: 1, minWidth: 0, paddingVertical: 1 },
+  listCourseText: { fontFamily: FONTS.semibold, fontSize: 12, lineHeight: 15 },
+  listTitle: { fontFamily: FONTS.regular, fontSize: 14.5, lineHeight: 19, color: COLORS.ink },
   listTitleEmpty: { color: COLORS.line2 },
-  listInput: { flexGrow: 1, flexBasis: 140, minHeight: 34, paddingHorizontal: SPACING.sm, borderRadius: 8, borderWidth: 1, borderColor: COLORS.controlBorder, backgroundColor: COLORS.surface, ...TYPE.body, color: COLORS.ink },
-  listAdd: { width: 40, minHeight: 36, alignItems: 'center', justifyContent: 'center' },
+  listInput: { minHeight: 32, marginTop: 2, paddingHorizontal: SPACING.sm, borderRadius: 8, borderWidth: 1, borderColor: COLORS.controlBorder, backgroundColor: COLORS.surface, fontFamily: FONTS.regular, fontSize: 14.5, color: COLORS.ink },
+  listCheckHit: { width: 32, alignItems: 'center', justifyContent: 'center' },
+  listCheck: { width: 22, height: 22, borderRadius: 6, borderWidth: 1.5, borderColor: COLORS.controlBorder, alignItems: 'center', justifyContent: 'center' },
   listFoot: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, minHeight: 44, paddingHorizontal: SPACING.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: COLORS.line },
+  listFootText: { fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.strong },
   missedSmall: { fontFamily: FONTS.medium, fontSize: 12, color: PLANNING.catchupText },
 
   dayCard: { padding: SPACING.lg, gap: SPACING.md },
