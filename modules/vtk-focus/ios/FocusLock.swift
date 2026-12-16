@@ -142,26 +142,40 @@ enum FocusLock {
     let start = min(Date(), until.addingTimeInterval(-minimumInterval))
     let parts: Set<Calendar.Component> = [.year, .month, .day, .hour, .minute, .second]
     let calendar = Calendar.current
+    let plan = DeviceActivitySchedule(
+      intervalStart: calendar.dateComponents(parts, from: start),
+      intervalEnd: calendar.dateComponents(parts, from: until),
+      repeats: false
+    )
+    let center = DeviceActivityCenter()
     do {
-      try DeviceActivityCenter().startMonitoring(
-        activity,
-        during: DeviceActivitySchedule(
-          intervalStart: calendar.dateComponents(parts, from: start),
-          intervalEnd: calendar.dateComponents(parts, from: until),
-          repeats: false
-        )
-      )
+      do {
+        try center.startMonitoring(activity, during: plan)
+      } catch DeviceActivityCenter.MonitoringError.excessiveActivities {
+        // Plannen die bleven hangen: alles weg en opnieuw. De rondes plant `planRounds`
+        // daarna opnieuw, omdat hun bewaarde tijden ook weg zijn.
+        center.stopMonitoring()
+        defaults?.removeObject(forKey: "lockWindows")
+        try center.startMonitoring(activity, during: plan)
+      }
     } catch {
       defaults?.set(previous, forKey: "lockUntil")
-      throw error
+      // Een naam in plaats van een nummer: de app toont ze en telt ze (feedback 34).
+      throw FocusError.schedule(String(describing: error))
     }
   }
 }
 
 enum FocusError: LocalizedError {
   case permission
+  case schedule(String)
 
-  var errorDescription: String? { "PERMISSION" }
+  var errorDescription: String? {
+    switch self {
+    case .permission: return "PERMISSION"
+    case .schedule(let reason): return "SCHEDULE:\(reason)"
+    }
+  }
 }
 
 /// Het keuzevenster van Apple, met een knop om te bewaren.

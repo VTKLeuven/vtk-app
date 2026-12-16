@@ -36,7 +36,7 @@ import {
 import { widgetCity, widgetOverview } from '../../blokken/widget';
 import { YellowHead, YellowHeadButton } from '../../components/YellowHead';
 import { Button, Card, ErrorState, Loading, StaleNotice } from '../../components/ui';
-import { allowedAppsReport, lockApps, lockReport, ownsLock, syncFocus, unlockApps } from '../../focus';
+import { allowedAppsReport, lockApps, lockError, lockReport, ownsLock, syncFocus, unlockApps } from '../../focus';
 import { formatSpan } from '../../format';
 import { t } from '../../i18n';
 import { useTabRouter } from '../../navigation';
@@ -55,6 +55,14 @@ import { ShowcaseTiles } from './BlokTegels';
 import { NextExamCard } from './BlokExamens';
 import { todayKey } from '../../monthGrid';
 import type { StudiesTabs } from './tabs';
+
+/** Waarom het slot niet aan kon, met de code erbij: die vraagt de gebruiker in Feedback App mee te sturen. */
+function lockFailed(): string {
+  const code = lockError();
+  return code
+    ? t(`Het slot kon niet aan (${code}).`, `The lock could not be turned on (${code}).`)
+    : t('Het slot kon niet aan.', 'The lock could not be turned on.');
+}
 
 /**
  * Samen blokken.
@@ -316,6 +324,8 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
       const cycle = entry && { focusSeconds: entry.focus * 60, restSeconds: entry.rest * 60 };
       const now = Date.now();
       const locked = withLock && (await lockApps(null, cycle ? (until) => windowsFrom(now, cycle, now, until) : undefined));
+      // Je teller loopt dan zonder slot; zeg dat, anders denk je dat je apps dicht zijn.
+      if (withLock && !locked && lockError()) setProblem(lockFailed());
       try {
         return await startStudySession({ ...input, locked, ...(locked ? await allowedAppsReport() : {}) });
       } catch (error) {
@@ -332,7 +342,7 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
   const lockNow = () =>
     call(async () => {
       const locked = await lockApps(session?.closesAt, windows);
-      if (!locked) throw new Error(t('Het slot kon niet aan.', 'The lock could not be turned on.'));
+      if (!locked) throw new Error(lockFailed());
       try {
         return await updateStudySession({ action: 'heartbeat', locked: true, ...(await allowedAppsReport()) });
       } catch (error) {

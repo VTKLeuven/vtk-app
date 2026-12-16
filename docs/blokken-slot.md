@@ -41,6 +41,14 @@ geen knop bij die de vraag overslaat.
 
 ## Regels van het slot
 
+- **Lukt het slot niet, dan zeg je waarom** (16 december 2026, feedback 34: een iPhone
+  met Schermtijd aan, en toch "Het slot kon niet aan"). `lockApps` vraagt op iOS eerst
+  de toestemming opnieuw (zonder venster wanneer ze er is) en probeert nog een keer. Lukt
+  het dan nog niet, dan staat de code in de melding en gaat ze als gebeurtenis
+  `slot:<code>` naar de gebruiksteller (`AppAction` op de site). `FocusLock.swift` geeft
+  sinds die dag de naam van de fout van Schermtijd mee (`SCHEDULE:excessiveActivities`), en
+  ruimt bij te veel plannen alles op en probeert opnieuw; een oudere build geeft enkel een
+  nummer (`monitoringerror-0`).
 - **Het gaat altijd vanzelf open**, op `session.closesAt`. Op Android stopt de
   service dan, op iOS maakt het systeem `FocusMonitor` wakker. Kan iOS dat niet
   inplannen, dan komt er geen slot.

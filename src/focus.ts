@@ -7,6 +7,7 @@ import { buildingName } from './blokken/buildings';
 import { focusWindows } from './blokken/clock';
 import { t } from './i18n';
 import { clearPref, getPref, setPref } from './storage';
+import { trackEvent } from './usage';
 
 /**
  * De andere apps op slot zolang je blokt, en de widget met de teller.
@@ -229,19 +230,62 @@ export async function lockApps(
   until?: string | null,
   windowsUntil?: (until: number) => [number, number][],
 ): Promise<boolean> {
-  if (!native || !CAN_LOCK || missingPermissions().length > 0) return false;
-  holdUntil = Date.now() + 30_000;
-  if (getPref(OWNER_PREF) === null) setPref(OWNER_PREF, PENDING);
-  try {
-    const end = until ? new Date(until).getTime() : Date.now() + FIRST_LOCK_MS;
-    await native.lock(end, (windowsUntil?.(end) ?? []).flat());
-    clearPref(UNLOCKED_PREF);
-    return true;
-  } catch {
-    holdUntil = 0;
-    if (getPref(OWNER_PREF) === PENDING) clearPref(OWNER_PREF);
+  lastLockError = null;
+  if (!native || !CAN_LOCK) return false;
+  if (missingPermissions().length > 0) {
+    lastLockError = 'toestemming';
     return false;
   }
+  holdUntil = Date.now() + 30_000;
+  if (getPref(OWNER_PREF) === null) setPref(OWNER_PREF, PENDING);
+  const attempt = async () => {
+    const end = until ? new Date(until).getTime() : Date.now() + FIRST_LOCK_MS;
+    await native.lock(end, (windowsUntil?.(end) ?? []).flat());
+  };
+  try {
+    try {
+      await attempt();
+    } catch (error) {
+      // Feedback 34 (16 december 2026): op een iPhone met Schermtijd aan lukte het slot
+      // niet. Soms kent Schermtijd de toestemming nog niet in deze run van de app; ze
+      // opnieuw vragen toont geen venster wanneer ze er al is. Dan één keer opnieuw.
+      if (Platform.OS !== 'ios') throw error;
+      await native.requestPermission().catch(() => false);
+      await attempt();
+    }
+    clearPref(UNLOCKED_PREF);
+    return true;
+  } catch (error) {
+    holdUntil = 0;
+    if (getPref(OWNER_PREF) === PENDING) clearPref(OWNER_PREF);
+    lastLockError = lockErrorCode(error);
+    // Zonder crashrapporten is dit de enige weg om te zien waarom: de gebruiksteller.
+    trackEvent(`slot:${lastLockError}`.slice(0, 40));
+    return false;
+  }
+}
+
+/** Waarom het laatste slot niet aan kon, als korte code; `null` als het lukte. */
+let lastLockError: string | null = null;
+
+export function lockError(): string | null {
+  return lastLockError;
+}
+
+/**
+ * Een korte code uit de fout van de module, enkel `[a-z0-9-]`: de server weigert een
+ * gebeurtenis met iets anders, en dan het hele rapport. Een build van na december 2026
+ * zegt welke fout Schermtijd gaf (`SCHEDULE:excessiveActivities`); een oudere geeft de
+ * tekst van iOS, met een nummer.
+ */
+function lockErrorCode(error: unknown): string {
+  const message = error instanceof Error ? error.message : String(error);
+  if (message.includes('PERMISSION')) return 'toestemming';
+  const named = /SCHEDULE:(\w+)/.exec(message);
+  if (named) return named[1].toLowerCase().slice(0, 30);
+  const numbered = /(\w+)\s+error\s+(-?\d+)/i.exec(message);
+  const code = numbered ? `${numbered[1]}-${numbered[2]}` : 'onbekend';
+  return code.toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 30) || 'onbekend';
 }
 
 /**
