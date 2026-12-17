@@ -4,6 +4,7 @@ import { fetchBootstrap } from '../api/bootstrap';
 import { NetworkError } from '../api/client';
 import type { AppBootstrap, AppLocale, AppViewer } from '../api/contract';
 import { pendingGate } from '../auth/session';
+import { keepSessionAlive } from '../blokken/keepAlive';
 import { applyLanguage, LANG } from '../i18n';
 import { readCache, writeCache } from '../storage';
 
@@ -72,6 +73,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     void load(locale);
   }, [load, locale]);
+
+  // Een lopende sessie van Blokken meldt zich bij elke start en terugkeer, waar je ook
+  // staat; anders stort de werf drie uur na het begin in (`src/blokken/keepAlive.ts`).
+  const viewerId = bootstrap?.viewer?.id ?? null;
+  useEffect(() => (viewerId ? keepSessionAlive(viewerId) : undefined), [viewerId]);
 
   const setLocale = useCallback((next: AppLocale) => {
     void applyLanguage(next);

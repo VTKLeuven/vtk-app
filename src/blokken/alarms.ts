@@ -43,6 +43,24 @@ export function syncAlarms(session: AppStudySession | null, closesAt: number): v
 }
 
 /**
+ * Wanneer de server de sessie sluit zonder dat de werf af is: ze is dan een ruïne
+ * (17 december 2026). Tot dan zei niets het, en een lid vond pas bij het openen dat zijn
+ * gebouw weg was. De app openen schuift `closesAt` op (`src/blokken/keepAlive.ts`), en dan
+ * plant `syncAlarms` deze opnieuw, later.
+ */
+function collapsed(name: string, closesAt: number): Alarm {
+  return {
+    at: closesAt,
+    title: t(`${name} is ingestort`, `${name} collapsed`),
+    body: t(
+      'De app liet drie uur niets van zich horen, dus je teller stopte. Je tijd tot dan telt wel.',
+      'The app was silent for three hours, so your timer stopped. Your time until then still counts.',
+    ),
+    slack: 5 * 60_000,
+  };
+}
+
+/**
  * Tijdens een pauze telt er niets, dus komt er ook geen "Klaar". Maar blijft de app drie uur
  * stil, dan sluit de server de sessie en stort een gebouw dat nog niet af was in. Een lid
  * verloor zo zijn werf zonder het te weten (december 2026); dit is het seintje vooraf.
@@ -62,6 +80,7 @@ function pausedAlarms(session: AppStudySession, closesAt: number): Alarm[] {
       ),
       slack: 5 * 60_000,
     },
+    collapsed(name, closesAt),
   ];
 }
 
@@ -93,7 +112,7 @@ function alarmsFor(session: AppStudySession, closesAt: number): Alarm[] {
   if (!build.pomodoro) {
     if (live.finished) return [];
     const end = now + (build.targetSeconds - live.seconds) * 1000;
-    return [end <= closesAt + MARGIN_SECONDS * 1000 ? done(end) : reminder];
+    return end <= closesAt + MARGIN_SECONDS * 1000 ? [done(end)] : [reminder, collapsed(name, closesAt)];
   }
 
   const rest = Math.round(build.pomodoro.restSeconds / 60);
@@ -125,7 +144,7 @@ function alarmsFor(session: AppStudySession, closesAt: number): Alarm[] {
     left -= seconds;
   }
   // Vooraan, zodat `MAX` nooit net deze laat vallen.
-  if (left > MARGIN_SECONDS) alarms.unshift(reminder);
+  if (left > MARGIN_SECONDS) alarms.unshift(reminder, collapsed(name, closesAt));
   return alarms.slice(0, MAX);
 }
 

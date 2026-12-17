@@ -1,0 +1,88 @@
+import { AppState } from 'react-native';
+
+import type { AppStudyOverview, AppStudySession } from '../api/contract';
+import { updateStudySession } from '../api/endpoints';
+import { lockReport, syncFocus } from '../focus';
+import { readCache, writeCache } from '../storage';
+import { pendingSteps } from './offline';
+
+/**
+ * Het levensteken van een lopende sessie, ook buiten Blokken (17 december 2026).
+ *
+ * De server sluit een sessie drie uur na het laatste levensteken (`STUDY_AWAY_SECONDS` op
+ * de site). Tot nu kwam dat teken enkel van `BlokkenView`: elke minuut zolang je daar
+ * stond, en bij het terugkomen in de app als dat scherm al geladen was. Na een koude
+ * start (de app weggeveegd, of door Android opgeruimd terwijl ze in de achtergrond lag)
+ * kwam er geen, tot je een volle minuut op Blokken bleef. Wie zo elk uur even keek,
+ * meldde zich dus nooit, en drie uur na het begin stortte de werf in. Een lid op Android
+ * verloor zo twee keer zijn gebouw, telkens net na het heropenen.
+ *
+ * Nu meldt de app zich bij de start en bij elke terugkeer, waar je ook staat, zolang de
+ * laatste stand van Blokken op het toestel een sessie heeft. De app openen schuift de
+ * grens dus op, zoals de melding vooraf ook belooft (`src/blokken/alarms.ts`).
+ */
+
+/** Wanneer het laatste levensteken vertrok, in milliseconden. */
+let lastBeat = 0;
+/** Zo kort na het vorige sturen we er geen tweede. */
+const MIN_GAP_MS = 20_000;
+
+/** Een levensteken vertrekt nu; `BlokkenView` zegt dat ook voor de zijne. */
+export function markBeat(): void {
+  lastBeat = Date.now();
+}
+
+/** Hoelang het vorige levensteken geleden vertrok. */
+export function sinceBeat(): number {
+  return Date.now() - lastBeat;
+}
+
+let inFlight: Promise<AppStudyOverview> | null = null;
+
+/**
+ * Eén levensteken. Vragen er twee tegelijk (de start van de app en `BlokkenView`), dan
+ * krijgen ze hetzelfde antwoord: twee tegelijk met een weggevallen slot zouden de sessie
+ * op de server twee keer knippen.
+ */
+export function sendBeat(session: AppStudySession): Promise<AppStudyOverview> {
+  if (!inFlight) {
+    markBeat();
+    inFlight = updateStudySession({ action: 'heartbeat', ...lockReport(session) }).finally(() => {
+      inFlight = null;
+    });
+  }
+  return inFlight;
+}
+
+/** De sleutel van `useResource('studeren', ..., viewer.id)` in `BlokkenView`. */
+function cacheKey(viewerId: string): string {
+  return `studeren:${viewerId}`;
+}
+
+/**
+ * Stuurt een levensteken als de laatst bewaarde stand een sessie heeft. Staat er nog een
+ * stap in de wachtrij, dan niet: die gaat eerst (`BlokkenView` doet dat), anders schuift het
+ * moment van een pauze zonder netwerk op naar later en telt er tijd bij.
+ */
+export async function beatIfRunning(viewerId: string): Promise<void> {
+  if (sinceBeat() < MIN_GAP_MS) return;
+  const cached = readCache<AppStudyOverview>(cacheKey(viewerId))?.value;
+  const session = cached?.session;
+  if (!session || pendingSteps(viewerId).length > 0) return;
+  try {
+    const next = await sendBeat(session);
+    writeCache(cacheKey(viewerId), next);
+    syncFocus(next);
+  } catch {
+    // Geen netwerk: dan volgt het volgende teken bij de volgende keer openen.
+  }
+}
+
+/** Bij de start en bij elke terugkeer in de app. Geeft de opruimfunctie terug. */
+export function keepSessionAlive(viewerId: string): () => void {
+  void beatIfRunning(viewerId);
+  const subscription = AppState.addEventListener('change', (state) => {
+    if (state === 'active') void beatIfRunning(viewerId);
+  });
+  return () => subscription.remove();
+}

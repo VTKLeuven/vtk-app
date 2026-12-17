@@ -19,6 +19,7 @@ import {
 import { messageFor, useResource } from '../../api/useResource';
 import { buildingName, landmarkLine } from '../../blokken/buildings';
 import { focusWindows, windowsFrom } from '../../blokken/clock';
+import { markBeat, sendBeat, sinceBeat } from '../../blokken/keepAlive';
 import { themeToday } from '../../blokken/kerst';
 import {
   flushPending,
@@ -79,7 +80,8 @@ function lockFailed(): string {
  * bouwwerk: zo vroeg de gebruiker het.
  *
  * **De klok loopt hier lokaal en de waarheid staat op de server.** De app telt elke
- * seconde door vanaf wat ze kreeg, en meldt zich elke minuut opnieuw. Blijft dat
+ * seconde door vanaf wat ze kreeg, en meldt zich elke minuut opnieuw, en bij elke start
+ * en terugkeer in de app, ook buiten Blokken (`src/blokken/keepAlive.ts`). Blijft dat
  * levensteken weg, dan telt de server de sessie tot het laatste moment waarop hij
  * wist dat ze liep; zie `lib/app-api/study.ts` aan de andere kant.
  *
@@ -401,17 +403,23 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
   useEffect(() => {
     if (!viewer) return;
     const period = session ? HEARTBEAT_MS : ROOM_REFRESH_MS;
-    const timer = setInterval(() => {
+    const tick = () => {
       if (AppState.currentState !== 'active') return;
       // Eerst wat zonder netwerk gebeurde; het antwoord daarop is ook het levensteken.
       if (pendingSteps(viewer.id).length > 0) {
+        markBeat();
         void flush().catch(() => {});
       } else if (session) {
-        void updateStudySession({ action: 'heartbeat', ...lockReport(session) }).then((next) => applyOverview(next)).catch(() => {});
+        void sendBeat(session).then((next) => applyOverview(next)).catch(() => {});
       } else {
         void fetchStudyOverview().then((next) => applyOverview(next)).catch(() => {});
       }
-    }, period);
+    };
+    // Dit effect begint opnieuw bij elk antwoord, dus de tijdklok alleen haalde de minuut
+    // niet wie kort keek. Is het laatste teken een minuut oud (net geopend na een koude
+    // start), dan vertrekt er meteen een (`src/blokken/keepAlive.ts`).
+    if (session && sinceBeat() >= HEARTBEAT_MS) tick();
+    const timer = setInterval(tick, period);
     return () => clearInterval(timer);
   }, [viewer, session, applyOverview, flush]);
 
@@ -426,7 +434,7 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
       if (state !== 'active') return;
       if (pendingSteps(viewerId).length > 0) void flush().catch(() => {});
       else if (session) {
-        void updateStudySession({ action: 'heartbeat', ...lockReport(session) }).then((next) => applyOverview(next)).catch(() => {});
+        void sendBeat(session).then((next) => applyOverview(next)).catch(() => {});
       }
     });
     return () => subscription.remove();
