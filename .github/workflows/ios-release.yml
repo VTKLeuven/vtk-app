@@ -43,7 +43,6 @@ env:
   APP_VARIANT: production
   EXPO_PUBLIC_VTK_URL: https://vtk.be
   VTK_FAMILY_CONTROLS: '1'
-  UPDATES_CHANNEL: production
 
 jobs:
   build-and-upload:
@@ -110,12 +109,8 @@ jobs:
 
           appJson.expo.version = version;
           appJson.expo.ios = { ...appJson.expo.ios, buildNumber };
-          // EAS zet het kanaal van expo-updates in de build; zonder EAS doen we
-          // het zelf, anders vraagt de app nooit om een update van `production`.
-          appJson.expo.updates = {
-            ...appJson.expo.updates,
-            requestHeaders: { ...appJson.expo.updates?.requestHeaders, 'expo-channel-name': process.env.UPDATES_CHANNEL },
-          };
+          // Het kanaal `production` komt uit `app.config.ts` en niet van hier: wat hier in
+          // `app.json` komt, telt mee in de fingerprint, en `eas update` ziet het niet.
           fs.writeFileSync('app.json', JSON.stringify(appJson, null, 2) + '\n');
           fs.appendFileSync(process.env.GITHUB_OUTPUT, `version_name=${version}\nbuild_number=${buildNumber}\n`);
           console.log(`iOS build ${version} (${buildNumber}) for ${appJson.expo.ios.bundleIdentifier}`);

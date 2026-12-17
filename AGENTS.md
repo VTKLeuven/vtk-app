@@ -94,11 +94,24 @@ voor:
    is af. Niet voor half werk.
 2. **Er veranderde niets native, op elk platform apart.** De fingerprint van nu,
    `APP_VARIANT=production VTK_FAMILY_CONTROLS=1 npx expo-updates runtimeversion:resolve --platform <ios|android>`,
-   is gelijk aan die van de laatste store-build van dat platform (`npx eas-cli@latest build:list --channel production --platform <ios|android> --limit 1`).
+   is gelijk aan die van de laatste store-build van dat platform. Sinds 1.7.3 (16
+   december 2026) bouwt GitHub Actions die (`release.yml`) en niet EAS, dus
+   `eas build:list` kent ze niet: de runtime staat in het artefact van die run
+   (`gh run download <run> -n ios-<versie>-<build>` of `vtk-android-<versie>-<code>`),
+   in `Payload/VTK.app/EXUpdates.bundle/fingerprint` van de IPA en in
+   `base/assets/fingerprint` van het AAB. Een build van EAS vind je nog met
+   `npx eas-cli@latest build:list --channel production --platform <ios|android> --limit 1`.
    Sinds 13 december 2026 verschillen ze: Firebase (`google-services.json`) zit enkel
    in de Android-build, dus iOS en Android hebben elk hun eigen runtime. Verschilt
    er één, dan komt de update op dat platform bij geen enkele store-build aan en is
    daar een nieuwe build nodig: zeg dat in plaats van te publiceren.
+   **Android 1.7.3 is de uitzondering** (versionCode 28, runtime `267d0680…`): die werd
+   gebouwd voor het kanaal in `app.config.ts` stond en zonder `VTK_FAMILY_CONTROLS`, dus
+   een gewone update komt er niet aan. Tot de volgende Android-build publiceer je voor
+   Android uit een wegwerp-worktree met `updates.requestHeaders` (`expo-channel-name:
+   production`) in `app.json`, zonder dat blok in `app.config.ts` en met
+   `familyControls = false`, met `--platform android`. Reken vooraf na dat dat
+   `267d0680…` geeft.
 3. **Wat de app nodig heeft van de site, staat al in productie.** Een push naar `main`
    van vtk-website-new zet enkel dev; productie is "Deploy to Production", met de hand.
    Hangt de wijziging daarvan af, zeg dan dat die deploy eerst moet, en publiceer niet.

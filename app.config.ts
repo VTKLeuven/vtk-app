@@ -1,8 +1,8 @@
 import type { ConfigContext, ExpoConfig } from 'expo/config';
 
 /**
- * Bovenop `app.json`: enkel de `runtimeVersion` hangt af van waarvoor er gebouwd
- * wordt. Al de rest staat in `app.json`.
+ * Bovenop `app.json`: de `runtimeVersion` en het kanaal hangen af van waarvoor er
+ * gebouwd wordt. Al de rest staat in `app.json`.
  *
  * - **Preview en Expo Go** houden `exposdk:58.0.0`. Expo Go laadt enkel een update
  *   met een `exposdk`-runtime, en zonder die waarde kan niemand de preview nog op
@@ -17,6 +17,14 @@ import type { ConfigContext, ExpoConfig } from 'expo/config';
  * build`) en als EAS-omgevingsvariabele in de omgeving `production` (voor `eas
  * update --environment production`). Beide moeten kloppen, anders krijgt een
  * update een andere runtime dan de build en komt ze nergens aan.
+ *
+ * **Het kanaal `production` staat hier en niet in de workflow** (17 december 2026). Een
+ * build uit GitHub Actions (`release.yml`) heeft geen EAS om het kanaal in te zetten.
+ * Tot dan schreef de workflow het vlak voor het bouwen in `app.json`; dat telt mee in de
+ * fingerprint, en `eas update` zag het niet, dus geen enkele update kwam bij 1.7.3 aan.
+ * Hier zien build en update dezelfde config. Om dezelfde reden zetten beide workflows
+ * `VTK_FAMILY_CONTROLS=1`, net als de EAS-omgeving `production`: de vlag verandert de
+ * config, ook voor Android.
  *
  * **`VTK_FAMILY_CONTROLS=1`** zet op iOS het slot op de andere apps in de build
  * (samen blokken). Dat vraagt een entitlement dat Apple eerst goedkeurt; zonder
@@ -34,6 +42,8 @@ const familyControls = process.env.VTK_FAMILY_CONTROLS === '1';
  * en update dezelfde `extra.androidMaps` zien.
  */
 const mapsKey = process.env.GOOGLE_MAPS_API_KEY;
+
+const production = process.env.APP_VARIANT === 'production';
 
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...(config as ExpoConfig),
@@ -53,5 +63,13 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     ['react-native-maps', mapsKey ? { androidGoogleMapsApiKey: mapsKey } : {}],
   ],
   extra: { ...config.extra, androidMaps: Boolean(mapsKey) },
-  runtimeVersion: process.env.APP_VARIANT === 'production' ? { policy: 'fingerprint' } : 'exposdk:58.0.0',
+  runtimeVersion: production ? { policy: 'fingerprint' } : 'exposdk:58.0.0',
+  ...(production
+    ? {
+        updates: {
+          ...config.updates,
+          requestHeaders: { ...config.updates?.requestHeaders, 'expo-channel-name': 'production' },
+        },
+      }
+    : {}),
 });

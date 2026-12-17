@@ -204,7 +204,18 @@ de site mee te nemen: GitHub weigert een input die de workflow niet kent.
 track staat). Tot 16 december 2026 was dat voor Android `ANDROID_BASE_VERSION_CODE` plus
 het runnummer, en dat liep uit de pas met EAS ("Version code 26 has already been used").
 `eas build` blijft werken naast deze twee; beide zetten het kanaal `production` in de
-build. Bouw je met EAS, zet dan de teller van EAS eerst gelijk met wat de stores al
+build.
+
+**Build en update moeten dezelfde config zien** (17 december 2026). Met de
+`fingerprint`-policy komt een update enkel aan bij een build waarvan de hele Expo-config
+gelijk is, en `eas update --environment production` rekent die op je eigen machine met de
+EAS-omgeving `production` (`APP_VARIANT`, `VTK_FAMILY_CONTROLS=1`). Daarom staat het kanaal
+(`updates.requestHeaders`) in `app.config.ts` en niet in een stap van de workflow, en
+zetten beide workflows `VTK_FAMILY_CONTROLS=1`, ook Android: die vlag verandert de config
+voor beide platformen. Tot die dag schreef de workflow het kanaal in `app.json` en zette
+Android de vlag niet, en geen enkele update kwam bij 1.7.3 aan. Zet een nieuwe
+omgevingsvariabele die `app.config.ts` leest dus in de workflow én bij EAS. Versie,
+versionCode en buildnummer tellen niet mee. Bouw je met EAS, zet dan de teller van EAS eerst gelijk met wat de stores al
 hebben: `npx eas-cli@latest build:version:set -p android -e production` op de hoogste
 versionCode in de Play Console (en voor iOS hetzelfde met het buildnummer).
 
