@@ -7,7 +7,7 @@ import { buildingName } from '../../blokken/buildings';
 import { liveBuild, nextBuilding, type LiveBuild } from '../../blokken/clock';
 import { isNight } from '../../blokken/daylight';
 import { themeToday } from '../../blokken/kerst';
-import { CAN_LOCK, missingPermissions, setFocusChoice } from '../../focus';
+import { CAN_LOCK, missingPermissions, ownsLock, setFocusChoice } from '../../focus';
 import { formatSpan } from '../../format';
 import { t } from '../../i18n';
 import { IS_DARK, IS_NAVY } from '../../theme/mode';
@@ -167,7 +167,18 @@ export function BlokBezig({
           </Pressable>
         </View>
 
-        {session.locked ? null : CAN_LOCK && !session.paused ? (
+        {session.locked ? (
+          // Feedback 36 (17 december 2026): de server zegt "op slot", maar dit toestel houdt
+          // het slot niet vast (ooit verloren, zie `ownsLock`, of gezet op een ander toestel).
+          // Tot dan stond hier niets, en kon je het niet zelf terug aanzetten.
+          CAN_LOCK && !session.paused && !ownsLock(session) ? (
+            <LockLine
+              locked={false}
+              text={t('Op dit toestel staan je apps niet op slot', 'Your apps are not locked on this phone')}
+              onPress={() => (missingPermissions().length === 0 ? onLock() : setFocusSheet(true))}
+            />
+          ) : null
+        ) : CAN_LOCK && !session.paused ? (
           <LockLine
             locked={false}
             text={

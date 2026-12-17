@@ -71,6 +71,10 @@ geen knop bij die de vraag overslaat.
   gebouw (`focus.owner`, `ownerKey` in `src/focus.ts`), niet de sessie: van vak wisselen
   knipt de sessie in twee met een nieuw id, en tot 16 december 2026 ging het slot daardoor
   stil open en bij hervatten niet terug aan (feedback 33).
+- **Zegt de server "op slot" en houdt dit toestel het slot niet vast** (`ownsLock` is
+  onwaar), dan staat op de werf "Op dit toestel staan je apps niet op slot", met een tik
+  om het terug aan te zetten (feedback 36, 17 december 2026). Tot dan stond daar niets
+  zolang de sessie op slot heette, en kon wie het slot kwijt was het niet zelf herstellen.
 
 ## De widgets op een iPhone
 
