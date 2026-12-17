@@ -2,9 +2,11 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback } from 'react';
 
 import { fetchStudyOverview, updateStudySession } from '../api/endpoints';
-import { lockApps, lockReport, ownsLock, syncFocus } from '../focus';
+import { lockApps, lockReport, ownsLock, syncFocus, unlockApps } from '../focus';
+import { useApp } from '../state/app';
 import { clearPref, getPref, setPref } from '../storage';
 import { focusWindows } from './clock';
+import { cacheStudyOverview } from './keepAlive';
 
 /**
  * De teller van Blokken staat op pauze zolang je een spelletje of de quiz speelt
@@ -27,39 +29,50 @@ const enqueue = (step: () => Promise<void>) => {
   queue = queue.then(step).catch(() => {});
 };
 
-async function pauseForGame(): Promise<void> {
+async function pauseForGame(viewerId: string): Promise<void> {
   const overview = await fetchStudyOverview();
   const session = overview.session;
   if (!session || session.paused) return;
   const next = await updateStudySession({ action: 'pause', ...lockReport(session) });
-  setPref(PAUSED_PREF, session.id);
+  setPref(PAUSED_PREF, next.session?.build?.id ?? next.session?.id ?? session.id);
+  cacheStudyOverview(viewerId, next);
   syncFocus(next);
 }
 
-async function resumeAfterGame(): Promise<void> {
-  const id = getPref(PAUSED_PREF);
-  if (!id) return;
+async function resumeAfterGame(viewerId: string): Promise<void> {
+  const key = getPref(PAUSED_PREF);
+  if (!key) return;
   clearPref(PAUSED_PREF);
   const overview = await fetchStudyOverview();
   const session = overview.session;
   // Intussen gestopt, hervat of een andere sessie begonnen: niets aan doen.
-  if (!session || session.id !== id || !session.paused) return;
+  if (!session || (session.id !== key && session.build?.id !== key) || !session.paused) return;
   if (!session.locked || !ownsLock(session)) {
-    syncFocus(await updateStudySession({ action: 'resume' }));
+    const next = await updateStudySession({ action: 'resume' });
+    cacheStudyOverview(viewerId, next);
+    syncFocus(next);
     return;
   }
   const now = Date.now();
   const locked = await lockApps(null, (until) => focusWindows({ ...session, paused: false }, now, until));
-  syncFocus(await updateStudySession({ action: 'resume', locked }), locked);
+  try {
+    const next = await updateStudySession({ action: 'resume', locked });
+    cacheStudyOverview(viewerId, next);
+    syncFocus(next, locked);
+  } catch (error) {
+    if (locked) unlockApps();
+    throw error;
+  }
 }
 
 /** Zet de teller op pauze zolang dit scherm open staat. Wie niet ingelogd is (`enabled` uit), merkt er niets van. */
 export function usePauseWhilePlaying(enabled: boolean): void {
+  const viewerId = useApp().viewer?.id ?? '';
   useFocusEffect(
     useCallback(() => {
       if (!enabled) return;
-      enqueue(pauseForGame);
-      return () => enqueue(resumeAfterGame);
-    }, [enabled]),
+      enqueue(() => pauseForGame(viewerId));
+      return () => enqueue(() => resumeAfterGame(viewerId));
+    }, [enabled, viewerId]),
   );
 }

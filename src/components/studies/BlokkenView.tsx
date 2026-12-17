@@ -19,7 +19,7 @@ import {
 import { messageFor, useResource } from '../../api/useResource';
 import { buildingName, landmarkLine } from '../../blokken/buildings';
 import { focusWindows, windowsFrom } from '../../blokken/clock';
-import { markBeat, sendBeat, sinceBeat } from '../../blokken/keepAlive';
+import { cacheStudyOverview, markBeat, sendBeat, sinceBeat } from '../../blokken/keepAlive';
 import { themeToday } from '../../blokken/kerst';
 import {
   flushPending,
@@ -37,7 +37,19 @@ import {
 import { widgetCity, widgetOverview } from '../../blokken/widget';
 import { YellowHead, YellowHeadButton } from '../../components/YellowHead';
 import { Button, Card, ErrorState, Loading, StaleNotice } from '../../components/ui';
-import { allowedAppsReport, lockApps, lockError, lockReport, ownsLock, syncFocus, unlockApps } from '../../focus';
+import {
+  allowedAppsReport,
+  isFocusTransitioning,
+  isLockedHere,
+  lockApps,
+  lockError,
+  lockReport,
+  ownsLock,
+  pauseApps,
+  releaseFocusHold,
+  syncFocus,
+  unlockApps,
+} from '../../focus';
 import { formatSpan } from '../../format';
 import { t } from '../../i18n';
 import { useTabRouter } from '../../navigation';
@@ -167,9 +179,14 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
   // `claim`: dit toestel zette net het slot voor deze sessie.
   const applyOverview = useCallback(
     (next: AppStudyOverview, claim = false) => {
+      const nextAt = new Date(next.now).getTime();
+      const prevAt = lastServer.current ? new Date(lastServer.current.now).getTime() : 0;
+      // Een traag levensteken van voor een pauze of hervatting mag het scherm niet terugdraaien.
+      if (!claim && nextAt < prevAt) return;
       lastServer.current = next;
+      if (viewerId) cacheStudyOverview(viewerId, next);
       const shown = viewerId ? withPending(next, viewerId) : next;
-      syncFocus(shown, claim);
+      syncFocus(shown, claim, shown !== next);
       setOverview(shown);
       anchor.current = Date.now();
       setTick((value) => value + 1);
@@ -182,6 +199,21 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
   }, [resource.data, applyOverview]);
 
   const session = overview?.session ?? null;
+  const [lockCheck, setLockCheck] = useState(0);
+  // Controleert de echte staat van het slot bij sessiewissel, terugkeer en na de Android-startmarge,
+  // zonder elke seconde van de klok over de native brug te gaan.
+  const lockedHere = useMemo(() => {
+    void appActive;
+    void focusCount;
+    void lockCheck;
+    return isLockedHere(session);
+  }, [session, appActive, focusCount, lockCheck]);
+
+  useEffect(() => {
+    if (!session?.locked || session.paused || !appActive) return;
+    const timer = setTimeout(() => setLockCheck((value) => value + 1), 3_000);
+    return () => clearTimeout(timer);
+  }, [session, appActive]);
   const groups = overview?.groups ?? EMPTY_GROUPS;
   // `currentGroup` leest de laatst gekozen groep uit `prefs`; `focusCount` ververst die bij terugkeer.
   const group = useMemo(() => {
@@ -282,10 +314,10 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
   /**
    * Pauzeren, hervatten of stoppen: meteen doorgestuurd, of zonder netwerk eerst op het
    * toestel en later naar de server (`src/blokken/offline.ts`). Wat het slot moet doen,
-   * gebeurde al voor dit opgeroepen wordt.
+   * gebeurde al voor dit opgeroepen wordt. Geeft `false` wanneer de server weigerde.
    */
-  const act = async (action: StepAction, claim = false) => {
-    if (!viewerId || !session) return;
+  const act = async (action: StepAction, claim = false): Promise<boolean> => {
+    if (!viewerId || !session) return false;
     setBusy(true);
     setProblem(null);
     const step = { ...action, userId: viewerId, key: sessionKey(session), build: session.build?.id, at: Date.now() } as PendingStep;
@@ -293,16 +325,21 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
     const queued = pendingSteps(viewerId).length > 0;
     if (queued) queueStep(step);
     try {
-      if (queued) settle(await flushPending(viewerId), claim);
-      else settle(await sendStep(step, false), claim, Boolean(session.build));
+      const result = queued ? await flushPending(viewerId) : await sendStep(step, false);
+      releaseFocusHold();
+      settle(result, claim, !queued && Boolean(session.build));
+      return true;
     } catch (error) {
       if (!shouldWait(error)) {
+        releaseFocusHold();
         // De server weigerde het hervatten: dan hoort het slot er ook niet op.
-        if (action.kind === 'update' && action.input.locked) unlockApps();
+        if (action.kind === 'update' && action.input.action === 'resume' && action.input.locked) unlockApps();
+        else if (action.kind === 'update' && action.input.action === 'pause') void resource.reload();
         setProblem(messageFor(error instanceof Error ? error : null));
-        return;
+        return false;
       }
       if (!queued) queueStep(step);
+      releaseFocusHold();
       if (lastServer.current) applyOverview(lastServer.current, claim);
       setProblem(
         isOffline(error)
@@ -312,6 +349,7 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
             )
           : messageFor(error instanceof Error ? error : null),
       );
+      return true;
     } finally {
       setBusy(false);
     }
@@ -343,7 +381,7 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
   /** De apps alsnog op slot, terwijl de teller al loopt. */
   const lockNow = () =>
     call(async () => {
-      const locked = await lockApps(session?.closesAt, windows);
+      const locked = await lockApps(null, windows);
       if (!locked) throw new Error(lockFailed());
       try {
         return await updateStudySession({ action: 'heartbeat', locked: true, ...(await allowedAppsReport()) });
@@ -355,12 +393,29 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
 
   /** Ook zonder netwerk: het slot gaat er bij een pauze meteen af en bij hervatten weer op. */
   const pauseOrResume = async () => {
-    if (!session) return;
-    if (!session.paused) return act({ kind: 'update', input: { action: 'pause', ...lockReport(session) } });
+    if (!session || busy) return;
+    if (!session.paused) {
+      const report = lockReport(session);
+      if (ownsLock(session)) pauseApps();
+      await act({ kind: 'update', input: { action: 'pause', ...report } });
+      return;
+    }
     // Enkel wie het slot had, houdt het; een tweede toestel neemt het niet over.
-    if (!session.locked || !ownsLock(session)) return act({ kind: 'update', input: { action: 'resume' } });
-    const locked = await lockApps(null, windows);
-    return act({ kind: 'update', input: { action: 'resume', locked } }, true);
+    if (!session.locked || !ownsLock(session)) {
+      await act({ kind: 'update', input: { action: 'resume' } });
+      return;
+    }
+    setBusy(true);
+    setProblem(null);
+    let locked = false;
+    try {
+      locked = await lockApps(null, windows);
+    } finally {
+      setBusy(false);
+    }
+    const failed = !locked && lockError() ? lockFailed() : null;
+    const ok = await act({ kind: 'update', input: { action: 'resume', locked } }, locked);
+    if (ok && failed) setProblem(failed);
   };
 
   const skipBreak = () => call(() => updateStudySession({ action: 'skipBreak', ...lockReport(session) }));
@@ -404,7 +459,7 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
     if (!viewer) return;
     const period = session ? HEARTBEAT_MS : ROOM_REFRESH_MS;
     const tick = () => {
-      if (AppState.currentState !== 'active') return;
+      if (AppState.currentState !== 'active' || isFocusTransitioning()) return;
       // Eerst wat zonder netwerk gebeurde; het antwoord daarop is ook het levensteken.
       if (pendingSteps(viewer.id).length > 0) {
         markBeat();
@@ -431,7 +486,7 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
   useEffect(() => {
     if (!viewerId) return;
     const subscription = AppState.addEventListener('change', (state) => {
-      if (state !== 'active') return;
+      if (state !== 'active' || isFocusTransitioning()) return;
       if (pendingSteps(viewerId).length > 0) void flush().catch(() => {});
       else if (session) {
         void sendBeat(session).then((next) => applyOverview(next)).catch(() => {});
@@ -527,6 +582,7 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
         <BlokBezig
           overview={overview}
           session={session}
+          lockedHere={lockedHere}
           elapsed={elapsed}
           busy={busy}
           onLock={() => void lockNow()}

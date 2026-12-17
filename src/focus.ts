@@ -99,11 +99,46 @@ const PENDING = 'pending';
 const FIRST_LOCK_MS = 3 * 60 * 60 * 1000;
 
 /**
- * Tot wanneer een gewone verversing van het slot afblijft. Tussen het zetten van
- * het slot en het antwoord op "start" kan er nog een oudere stand binnenkomen, en
- * die zou het er meteen weer afhalen.
+ * Tot wanneer een gewone verversing van het slot afblijft. Tussen het zetten of
+ * pauzeren van het slot en het antwoord van de server kan er nog een oudere stand
+ * binnenkomen, en die zou het slot meteen weer kunnen omzetten.
  */
 let holdUntil = 0;
+/** Of deze run van de app het slot zelf gezet heeft en nog niet ontgrendeld. */
+let lockActive = false;
+/** Wanneer `native.unlock()` laatst aangeroepen werd (ms), tegen de asynchrone `clearAllSettings()` op iOS. */
+let lastUnlockAt = 0;
+/** Korte marge na `lockApps` (ms): op Android start `FocusService` asynchroon. */
+let lockedUntilGrace = 0;
+
+/** Of de app nu net bezig is met het slot aan- of uit te zetten. */
+export function isFocusTransitioning(): boolean {
+  return Date.now() < holdUntil;
+}
+
+/** Laat verversingen weer door zodra een pauze- of hervatstap afgerond is. */
+export function releaseFocusHold(): void {
+  holdUntil = 0;
+}
+
+function nativeUnlock(): void {
+  if (!native || !CAN_LOCK) return;
+  native.unlock();
+  lockActive = false;
+  lockedUntilGrace = 0;
+  lastUnlockAt = Date.now();
+}
+
+/**
+ * Ontgrendelt enkel wanneer het slot ook echt staat. Op iOS werkt `clearAllSettings()`
+ * asynchroon door in `FamilyControlsAgent`; tijdens een pauze bij elk levensteken opnieuw
+ * ontgrendelen kan een slot dat je vlak daarna bij hervatten zet weer wegvegen.
+ */
+function unlockIfLocked(): void {
+  if (!native || !CAN_LOCK) return;
+  if (!lockActive && !native.lockState().locked) return;
+  nativeUnlock();
+}
 
 native?.setLabels({
   'widget.idle': t('Tik om te beginnen', 'Tap to start'),
@@ -238,6 +273,12 @@ export async function lockApps(
   }
   holdUntil = Date.now() + 30_000;
   if (getPref(OWNER_PREF) === null) setPref(OWNER_PREF, PENDING);
+  // Op iOS werkt `clearAllSettings()` asynchroon door in `FamilyControlsAgent`: vlak na
+  // ontgrendelen wachten we even zodat dat wissen het nieuwe slot niet overschrijft.
+  if (Platform.OS === 'ios') {
+    const wait = 400 - (Date.now() - lastUnlockAt);
+    if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
+  }
   const attempt = async () => {
     const end = until ? new Date(until).getTime() : Date.now() + FIRST_LOCK_MS;
     await native.lock(end, (windowsUntil?.(end) ?? []).flat());
@@ -253,6 +294,8 @@ export async function lockApps(
       await native.requestPermission().catch(() => false);
       await attempt();
     }
+    lockActive = true;
+    lockedUntilGrace = Date.now() + 2_500;
     clearPref(UNLOCKED_PREF);
     return true;
   } catch (error) {
@@ -289,13 +332,23 @@ function lockErrorCode(error: unknown): string {
 }
 
 /**
+ * Haalt het slot er voor een pauze meteen af (ook zonder netwerk), zonder het eigendom of
+ * het verliesmoment te wissen. Houdt tussentijdse levenstekens tegen tot de pauze klaar is.
+ */
+export function pauseApps(): void {
+  if (!native || !CAN_LOCK) return;
+  holdUntil = Date.now() + 30_000;
+  unlockIfLocked();
+}
+
+/**
  * Haalt het slot eraf, ook zonder netwerk: stoppen moet altijd kunnen. Het moment
  * blijft bewaard, zodat het volgende levensteken zegt tot wanneer het er stond.
  */
 export function unlockApps(): void {
   if (!native || !CAN_LOCK) return;
   holdUntil = 0;
-  native.unlock();
+  nativeUnlock();
   if (getPref(OWNER_PREF) === PENDING) clearPref(OWNER_PREF);
   else setPref(UNLOCKED_PREF, String(Date.now()));
 }
@@ -320,12 +373,24 @@ export function ownsLock(session: AppStudySession | null): boolean {
 }
 
 /**
+ * Of het slot op dit toestel ook echt actief is, en niet enkel eigendom op papier.
+ * Net na `lockApps` krijgt Android even marge omdat `FocusService` asynchroon start.
+ */
+export function isLockedHere(session: AppStudySession | null): boolean {
+  if (!native || !CAN_LOCK || !session || !session.locked || !ownsLock(session)) return false;
+  if (Date.now() < lockedUntilGrace) return true;
+  return native.lockState().locked;
+}
+
+/**
  * Wat dit toestel bij een levensteken over het slot meldt. Viel het weg zonder dat
  * we weten wanneer, dan sturen we een heel oud moment; de server knipt dan op het
  * laatste levensteken, toen het er zeker nog stond.
  */
 export function lockReport(session: AppStudySession | null): { locked?: boolean; lockLostAt?: string } {
   if (!native || !session || session.paused || !session.locked || !ownsLock(session)) return {};
+  if (Date.now() < holdUntil) return {};
+  if (Date.now() < lockedUntilGrace) return { locked: true };
   const state = native.lockState();
   if (state.locked) return { locked: true };
   const lostAt = state.lostAt || Number(getPref(UNLOCKED_PREF) ?? 0);
@@ -335,16 +400,21 @@ export function lockReport(session: AppStudySession | null): { locked?: boolean;
 /**
  * Na elk antwoord van de server: het slot en de widget gelijk met de sessie.
  * `claim` zet dit toestel als eigenaar van het slot van deze sessie.
+ * `local`: de stand bevat nog lokale offline stappen (`withPending`), dus haar klok
+ * komt van het toestel en mag `SYNCED_PREF` (servertijd) niet opschuiven.
  *
  * Een stand die niet nieuwer is dan de vorige (de leescache, een traag antwoord)
  * doet niets; die zou een slot van daarna openen.
  */
-export function syncFocus(overview: AppStudyOverview, claim = false): void {
+export function syncFocus(overview: AppStudyOverview, claim = false, local = false): void {
   if (claim) holdUntil = 0;
   else if (Date.now() < holdUntil) return;
-  const at = new Date(overview.now).getTime();
-  if (at <= Number(getPref(SYNCED_PREF) ?? 0)) return;
-  setPref(SYNCED_PREF, String(at));
+  if (!local) {
+    const at = new Date(overview.now).getTime();
+    const prev = Number(getPref(SYNCED_PREF) ?? 0);
+    if (!claim && at <= prev) return;
+    if (at > prev) setPref(SYNCED_PREF, String(at));
+  }
 
   const session = overview.session;
   const closesAt = session?.closesAt ? new Date(session.closesAt).getTime() : Date.now() + FIRST_LOCK_MS;
@@ -361,10 +431,10 @@ export function syncFocus(overview: AppStudyOverview, claim = false): void {
       // Gestopt, gesloten door de server, of verdergezet zonder slot.
       if (getPref(OWNER_PREF) !== null) {
         clearPref(OWNER_PREF);
-        native.unlock();
+        nativeUnlock();
       }
     } else if (session.paused) {
-      native.unlock();
+      unlockIfLocked();
     } else {
       native.extend(closesAt, windows);
     }
@@ -419,6 +489,7 @@ export function lessonsWidgetBridge() {
 export function resetFocus(): void {
   syncAlarms(null, 0);
   clearPref(SYNCED_PREF);
+  lastUnlockAt = 0;
   if (!native) return;
   unlockApps();
   clearPref(OWNER_PREF);

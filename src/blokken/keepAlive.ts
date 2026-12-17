@@ -2,7 +2,7 @@ import { AppState } from 'react-native';
 
 import type { AppStudyOverview, AppStudySession } from '../api/contract';
 import { updateStudySession } from '../api/endpoints';
-import { lockReport, syncFocus } from '../focus';
+import { isFocusTransitioning, lockReport, syncFocus } from '../focus';
 import { readCache, writeCache } from '../storage';
 import { pendingSteps } from './offline';
 
@@ -60,18 +60,31 @@ function cacheKey(viewerId: string): string {
 }
 
 /**
+ * Houdt de cache van Blokken gelijk met elke nieuwe serverstand (`BlokkenView`, `gamePause`).
+ * Zonder dit las `beatIfRunning` bij terugkeer uit een andere app nog `paused: false` na een
+ * pauze, zag dat het slot open was, en meldde de sessie ten onrechte als ontgrendeld.
+ */
+export function cacheStudyOverview(viewerId: string, overview: AppStudyOverview): void {
+  if (!viewerId) return;
+  const key = cacheKey(viewerId);
+  const existing = readCache<AppStudyOverview>(key)?.value;
+  if (existing && new Date(overview.now).getTime() < new Date(existing.now).getTime()) return;
+  writeCache(key, overview);
+}
+
+/**
  * Stuurt een levensteken als de laatst bewaarde stand een sessie heeft. Staat er nog een
  * stap in de wachtrij, dan niet: die gaat eerst (`BlokkenView` doet dat), anders schuift het
  * moment van een pauze zonder netwerk op naar later en telt er tijd bij.
  */
 export async function beatIfRunning(viewerId: string): Promise<void> {
-  if (sinceBeat() < MIN_GAP_MS) return;
+  if (sinceBeat() < MIN_GAP_MS || isFocusTransitioning()) return;
   const cached = readCache<AppStudyOverview>(cacheKey(viewerId))?.value;
   const session = cached?.session;
   if (!session || pendingSteps(viewerId).length > 0) return;
   try {
     const next = await sendBeat(session);
-    writeCache(cacheKey(viewerId), next);
+    cacheStudyOverview(viewerId, next);
     syncFocus(next);
   } catch {
     // Geen netwerk: dan volgt het volgende teken bij de volgende keer openen.

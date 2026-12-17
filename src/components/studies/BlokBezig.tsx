@@ -7,7 +7,7 @@ import { buildingName } from '../../blokken/buildings';
 import { liveBuild, nextBuilding, type LiveBuild } from '../../blokken/clock';
 import { isNight } from '../../blokken/daylight';
 import { themeToday } from '../../blokken/kerst';
-import { CAN_LOCK, missingPermissions, ownsLock, setFocusChoice } from '../../focus';
+import { CAN_LOCK, missingPermissions, setFocusChoice } from '../../focus';
 import { formatSpan } from '../../format';
 import { t } from '../../i18n';
 import { IS_DARK, IS_NAVY } from '../../theme/mode';
@@ -37,6 +37,7 @@ export function shortClock(seconds: number): string {
 export function BlokBezig({
   overview,
   session,
+  lockedHere,
   elapsed,
   busy,
   onLock,
@@ -50,6 +51,8 @@ export function BlokBezig({
 }: {
   overview: AppStudyOverview;
   session: AppStudySession;
+  /** Of het slot op dit toestel nu echt actief is (`isLockedHere`). */
+  lockedHere: boolean;
   /** Seconden sinds het laatste antwoord van de server. */
   elapsed: number;
   busy: boolean;
@@ -141,7 +144,7 @@ export function BlokBezig({
           </Text>
           <View style={styles.lineRow}>
             {session.locked ? (
-              session.paused || resting ? (
+              session.paused || resting || (CAN_LOCK && !lockedHere) ? (
                 <LockOpen color={COLORS.body} size={16} accessibilityLabel={t('Je apps zijn open', 'Your apps are open')} />
               ) : (
                 <Lock color={COLORS.body} size={16} accessibilityLabel={t('Je andere apps staan op slot', 'Your other apps are locked')} />
@@ -168,10 +171,11 @@ export function BlokBezig({
         </View>
 
         {session.locked ? (
-          // Feedback 36 (17 december 2026): de server zegt "op slot", maar dit toestel houdt
-          // het slot niet vast (ooit verloren, zie `ownsLock`, of gezet op een ander toestel).
-          // Tot dan stond hier niets, en kon je het niet zelf terug aanzetten.
-          CAN_LOCK && !session.paused && !ownsLock(session) ? (
+          // Feedback 36 (17 december 2026): de server zegt "op slot", maar op dit toestel
+          // staat het slot niet echt aan (ooit verloren, weggevallen bij het systeem, of
+          // gezet op een ander toestel). Tot dan stond hier niets, en kon je het niet zelf
+          // terug aanzetten.
+          CAN_LOCK && !session.paused && !lockedHere ? (
             <LockLine
               locked={false}
               text={t('Op dit toestel staan je apps niet op slot', 'Your apps are not locked on this phone')}
