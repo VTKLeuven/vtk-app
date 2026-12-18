@@ -462,7 +462,6 @@ function Menu({ restaurant, date }: { restaurant: AppAlmaRestaurant; date: strin
           canFavorite(section, dish) ? { on: starred.has(dishKey(dish.name)), onPress: () => starDish(dish, notify) } : null
         }
         loggedIn={Boolean(viewer)}
-        future={date > todayKey()}
         onRate={(score) => void rateDish(restaurant.slug, date, dish, score)}
         onLogin={() => {
           setViewing(null);
@@ -608,7 +607,13 @@ function Dish({
         onPress={onPress}
         disabled={!onPress}
         accessibilityRole={onPress ? 'button' : undefined}
-        accessibilityHint={onPress ? t('Toont de foto in het groot, en daar geef je een score', 'Shows the photo large, where you can rate it') : undefined}
+        accessibilityHint={
+          !onPress
+            ? undefined
+            : dish.imageUrl
+              ? t('Toont de foto in het groot, en daar geef je een score', 'Shows the photo large, where you can rate it')
+              : t('Opent het gerecht, en daar geef je een score', 'Opens the dish, where you can rate it')
+        }
         accessibilityLabel={[
           dish.name,
           price,

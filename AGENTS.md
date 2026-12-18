@@ -491,10 +491,16 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
   vergrootglas op de foto en één keer een navy ballon boven het menu (`useScoreHint` in
   `src/almaRatings.ts`, optie 4 uit https://claude.ai/artifact/1jAHLUrBLUCguraZLeWuen) zeggen dat
   een tik de foto opent en dat je daar scoort: met vijf scores en niets eronder vond niemand het.
-  Wat te scoren valt (wat wisselt, geen gratis extra), dat je pas vanaf de dag zelf en tot
-  een week erna scoort, en het gemiddelde zelf, beslist de site (`lib/alma/ratings.ts`,
+  Wat te scoren valt en het gemiddelde beslist de site (`lib/alma/ratings.ts`,
   `POST /alma/score`, tabel `AlmaRating`). Een gerecht telt daar op zijn Nederlandse naam,
   ook wie de app in het Engels heeft. De app toont wat je net gaf meteen (`src/almaRatings.ts`).
+  **Sinds 18 december 2026 scoor je elk gerecht met een prijs, op elke dag** (feedback van een
+  student: "hoezo kun je enkel dingen raten als er een foto van is"). Tot dan enkel de warme
+  maaltijden en de soep, en die hadden bijna altijd een foto, en enkel vanaf de dag zelf tot een
+  week erna. Nu ook broodjes, salades, snacks en desserts, met of zonder foto; geen drank, niets
+  uit Diversen en geen gratis extra. Een score hoort bij het gerecht, niet bij de dag, dus ook op
+  het menu van volgende week. Een gerecht zonder foto opent in de viewer als een stil vlak met
+  het blad eronder. De bel volgt nog de oude regel (`canFavorite`).
 - `src/trains.ts`, `src/components/TrainCard.tsx`, `src/screens/naar-huis.tsx`, `treinen.tsx` -
   naar huis met de trein (december 2026, voorstel A uit het canvas hierboven): bovenaan
   "Voor jou" de volgende vier treinen van Leuven naar je station, enkel binnen je

@@ -23,7 +23,6 @@ export function AlmaDishPanel({
   rating,
   bell,
   loggedIn,
-  future,
   onRate,
   onLogin,
 }: {
@@ -34,8 +33,6 @@ export function AlmaDishPanel({
   /** De bel; `null` voor wat geen melding kan krijgen. */
   bell: { on: boolean; onPress: () => void } | null;
   loggedIn: boolean;
-  /** Het menu ligt nog in de toekomst: dan kan je nog niet scoren. */
-  future: boolean;
   onRate: (score: number) => void;
   onLogin: () => void;
 }) {
@@ -47,9 +44,7 @@ export function AlmaDishPanel({
     : !loggedIn
       ? t('Log in om te scoren.', 'Log in to rate.')
       : !rating.open
-        ? future
-          ? t('Scoren kan vanaf de dag zelf.', 'You can rate from the day itself.')
-          : t('Dit menu is te lang geleden om nog te scoren.', 'This menu is too long ago to rate.')
+        ? t('Dit gerecht valt nu niet te scoren.', 'This dish cannot be rated right now.')
         : mine
           ? t(`${RATING_WORDS[mine]}. Tik nog eens op dezelfde ster om je score te wissen.`, `${RATING_WORDS[mine]}. Tap the same star again to clear your rating.`)
           : t('Tik een ster. Je kan het later nog aanpassen.', 'Tap a star. You can change it later.');
