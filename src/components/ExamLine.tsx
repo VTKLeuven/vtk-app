@@ -1,17 +1,21 @@
 import { Image } from 'expo-image';
 import { Check, ChevronRight } from 'lucide-react-native';
-import { Fragment } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
+import { Fragment, useRef } from 'react';
+import { Pressable, ScrollView, type ScrollViewInstance, StyleSheet, Text, View } from 'react-native';
 
 import type { AppPlanningExam } from '../api/contract';
 import { addDays, daysBetween, dayNumber, mondayOf, shortDay } from '../planning/grid';
 import { COLORS, FONTS, HEAD, RADIUS, SPACING } from '../theme/tokens';
 import { IS_EN, t } from '../i18n';
+import { HERO_SIDE } from './WeekHero';
 
 /**
  * De examenlijn in de gele kop van Home (voorstel D uit
- * https://claude.ai/artifact/XfeHPrGnrnwffTkWG4wf5V, december 2026).
+ * https://claude.ai/artifact/XfeHPrGnrnwffTkWG4wf5V, december 2026). Sinds
+ * 18 december 2026 is ze één rechte lijn waar je opzij door veegt (voorstel F
+ * uit https://claude.ai/artifact/46px3yos5QPiS29cTvPVwP): de S-bocht las op de
+ * tweede regel van rechts naar links en kapte de namen af. De titel is "Je
+ * examens", zonder regel eronder, en de eindhalte heet "Lesvrije week!!!".
  *
  * Tussen half december en eind januari (en in juni en augustus) zijn er geen
  * evenementen van VTK, en stond de strook van de week er leeg. Dan staan je
@@ -28,8 +32,6 @@ const AHEAD = 60;
 const BEHIND = 35;
 /** Zo lang na je laatste examen staat de lijn er nog, helemaal ingekleurd. */
 const AFTER = 10;
-/** Zoveel haltes staan er hoogstens op één regel. */
-const PER_ROW = 4;
 
 /**
  * Wanneer er geblokt wordt, ook voor wie nog niets invulde: dan vraagt de kop
@@ -78,15 +80,6 @@ export function examLineOf(exams: AppPlanningExam[] | undefined, today: string, 
   return { kind: 'line', today, exams: sorted, done, back };
 }
 
-/** "vandaag", "morgen", "maandag", of "ma 18 jan" voor wat verder ligt. */
-function whenShort(date: string, today: string): string {
-  const days = daysBetween(today, date);
-  if (days === 0) return t('vandaag', 'today');
-  if (days === 1) return t('morgen', 'tomorrow');
-  if (days > 1 && days < 7) return weekdayLong(date);
-  return shortDay(date);
-}
-
 const WEEKDAYS_LONG = IS_EN
   ? ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
   : ['maandag', 'dinsdag', 'woensdag', 'donderdag', 'vrijdag', 'zaterdag', 'zondag'];
@@ -111,70 +104,28 @@ function distance(date: string, today: string): string {
   return t(`over ${days} dagen`, `in ${days} days`);
 }
 
-/* De maten van de lijn, zoals in het voorstel: haltes op 90 punten onder elkaar. */
-const TOP = 20;
-const ROW_GAP = 90;
-const RADIUS_TURN = ROW_GAP / 2;
-const EDGE = 24;
-const LABEL_TOP = 20;
-const LABEL_HEIGHT = 34;
+/* De maten van de lijn, zoals in voorstel F. */
+/** Waar de lijn begint, vanaf de rand van het scherm: daar staat JIJ vandaag. */
+const START = HERO_SIDE + 24;
+/** De eerste halte staat zo ver na het begin, de volgende telkens `STEP` verder. */
+const FIRST = 80;
+const STEP = 104;
+const LINE_Y = 26;
 const STROKE = 10;
-
-type Stop = { x: number; y: number; row: number };
-
-/**
- * Waar elke halte staat. De lijn loopt als een S: de eerste regel van links
- * naar rechts, met een bocht naar de volgende, die van rechts naar links loopt.
- * De eerste regel heeft een halte aan beide uiteinden; elke volgende begint na
- * de bocht en eindigt aan de overkant.
- */
-function layout(count: number, width: number) {
-  const rows = count <= PER_ROW ? 1 : Math.ceil(count / PER_ROW);
-  // Bij drie regels is er links ook een bocht, en die heeft plaats nodig.
-  const left = rows > 2 ? RADIUS_TURN + 6 : EDGE;
-  const right = width - (rows > 1 ? RADIUS_TURN + 6 : EDGE);
-  const base = Math.floor(count / rows);
-  const extra = count % rows;
-  const stops: Stop[] = [];
-  const steps: number[] = [];
-  for (let row = 0; row < rows; row++) {
-    const m = base + (row < extra ? 1 : 0);
-    const y = TOP + row * ROW_GAP;
-    const ltr = row % 2 === 0;
-    const from = ltr ? left : right;
-    const to = ltr ? right : left;
-    for (let j = 0; j < m; j++) {
-      const f = row === 0 ? (m === 1 ? 0 : j / (m - 1)) : (j + 1) / m;
-      stops.push({ x: from + (to - from) * f, y, row });
-    }
-    steps.push(Math.abs(to - from) / Math.max(1, row === 0 ? m - 1 : m));
-  }
-  return { rows, left, right, stops, step: Math.min(...steps) };
-}
-
-/** Het pad van het begin tot `x` op regel `row`. */
-function pathTo(row: number, x: number, left: number, right: number, start: number): string {
-  let d = `M${start} ${TOP}`;
-  for (let r = 0; r < row; r++) {
-    const y = TOP + r * ROW_GAP;
-    const ltr = r % 2 === 0;
-    const end = ltr ? right : left;
-    d += ` H${end} A${RADIUS_TURN} ${RADIUS_TURN} 0 0 ${ltr ? 1 : 0} ${end} ${y + ROW_GAP}`;
-  }
-  return `${d} H${x}`;
-}
+const LABEL_TOP = 48;
+const LABEL_WIDTH = 96;
+const HEIGHT = 104;
 
 export function ExamLine({
   data,
-  width,
   onOpenBlok,
 }: {
   data: ExamLineData;
-  /** De breedte binnen de kop. */
-  width: number;
   /** Kalender › Planning › Blok, waar je examens invult. */
   onOpenBlok: () => void;
 }) {
+  const scroll = useRef<ScrollViewInstance>(null);
+
   if (data.kind === 'empty') {
     return (
       <View style={styles.wrap}>
@@ -184,8 +135,8 @@ export function ExamLine({
         <View style={styles.empty}>
           <Text style={styles.emptyText}>
             {t(
-              'Zet je examens in je blokkalender, dan staan ze hier als lijn tot VTK terug is.',
-              'Add your exams to your exam calendar and they show up here as a line until VTK is back.',
+              'Zet je examens in je blokkalender, dan staan ze hier als lijn tot de lesvrije week.',
+              'Add your exams to your exam calendar and they show up here as a line until your week off.',
             )}
           </Text>
           <Pressable
@@ -202,33 +153,13 @@ export function ExamLine({
 
   const { exams, done, today, back } = data;
   const next = exams[done] ?? null;
-  const count = exams.length + 1;
-  const { rows, left, right, stops, step } = layout(count, width);
-  const height = TOP + (rows - 1) * ROW_GAP + LABEL_TOP + LABEL_HEIGHT;
-  const start = stops[0].x;
-  const last = stops[count - 1];
-  const track = pathTo(last.row, last.x, left, right, start);
-
-  // "JIJ" staat tussen het laatste gedane examen en het volgende (of de eindhalte).
-  let you: { x: number; y: number; row: number } | null = null;
-  if (done > 0) {
-    const target = stops[done];
-    const previous = stops[done - 1];
-    const from = previous.row === target.row ? previous.x : target.row % 2 === 0 ? left : right;
-    you = { x: (from + target.x) / 2, y: target.y, row: target.row };
-  }
-  const progress = you ? pathTo(you.row, you.x, left, right, start) : null;
-  const labelWidth = Math.min(Math.max(step - 6, 60), 104);
+  const x = (i: number) => START + FIRST + i * STEP;
+  const endIndex = exams.length;
+  // JIJ staat vandaag aan het begin, en na een examen tussen het laatste gedane en het volgende.
+  const you = done === 0 ? START : (x(done - 1) + x(done)) / 2;
+  const contentWidth = x(endIndex) + LABEL_WIDTH / 2 + HERO_SIDE;
   const end = back ?? addDays(exams[exams.length - 1].date, 1);
-
-  const summary = next
-    ? t(
-        `Volgende examen: ${next.subjectLabel}, ${whenShort(next.date, today)}`,
-        `Next exam: ${next.subjectLabel}, ${whenShort(next.date, today)}`,
-      )
-    : back
-      ? t(`Alles gedaan. VTK is terug ${whenShort(back, today)}.`, `All done. VTK is back ${whenShort(back, today)}.`)
-      : t('Alles gedaan.', 'All done.');
+  const endLabel = t('Lesvrije week!!!', 'Week off!!!');
 
   const a11y = [
     exams
@@ -238,79 +169,82 @@ export function ExamLine({
           : `${exam.subjectLabel}, ${shortDay(exam.date)}`,
       )
       .join('; '),
-    back ? t(`VTK is terug op ${shortDay(back)}`, `VTK is back on ${shortDay(back)}`) : null,
-  ]
-    .filter(Boolean)
-    .join('. ');
+    `${endLabel} ${shortDay(end)}`,
+  ].join('. ');
 
   return (
     <View style={styles.wrap}>
-      <View style={styles.head}>
-        <Text accessibilityRole="header" style={styles.title}>
-          {t('Je examenlijn', 'Your exam line')}
-        </Text>
-        <Text style={styles.summary} numberOfLines={2}>
-          {summary}
-        </Text>
-      </View>
+      <Text accessibilityRole="header" style={styles.title}>
+        {t('Je examens', 'Your exams')}
+      </Text>
 
-      <View style={{ width, height }} accessible accessibilityLabel={a11y}>
-        <Svg width={width} height={height} style={StyleSheet.absoluteFill}>
-          <Path d={track} stroke={HEAD.line} strokeWidth={STROKE} strokeLinecap="round" fill="none" />
-          {progress ? (
-            <Path d={progress} stroke={HEAD.selected} strokeWidth={STROKE} strokeLinecap="round" fill="none" />
-          ) : null}
-        </Svg>
+      <ScrollView
+        ref={scroll}
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={styles.scroller}
+        onContentSizeChange={() => scroll.current?.scrollTo({ x: Math.max(0, you - START), animated: false })}
+      >
+        <View style={{ width: contentWidth, height: HEIGHT }} accessible accessibilityLabel={a11y}>
+          <View style={[styles.track, { left: START, width: x(endIndex) - START }]} />
+          {you > START ? <View style={[styles.track, styles.trackDone, { left: START, width: you - START }]} /> : null}
 
-        {stops.map((stop, i) => {
-          const isEnd = i === count - 1;
-          const exam = exams[i];
-          const isDone = !isEnd && i < done;
-          const isNext = !isEnd && i === done;
-          const labelLeft = Math.min(Math.max(stop.x - labelWidth / 2, -SPACING.sm), width + SPACING.sm - labelWidth);
-          return (
-            <Fragment key={isEnd ? 'vtk' : exam.id}>
-              {isEnd ? (
-                <View style={[styles.endStop, { left: stop.x - 18, top: stop.y - 16 }]}>
-                  <Image
-                    source={require('../../assets/vtk-logo.png')}
-                    style={styles.endLogo}
-                    contentFit="contain"
-                    tintColor={HEAD.onSelectedAccent}
-                  />
+          {exams.map((exam, i) => {
+            const isDone = i < done;
+            const isNext = i === done;
+            return (
+              <Fragment key={exam.id}>
+                {isDone ? (
+                  <View style={[styles.doneStop, { left: x(i) - 10 }]}>
+                    <Check color={HEAD.onSelectedAccent} size={12} strokeWidth={3.5} />
+                  </View>
+                ) : isNext ? (
+                  <View style={[styles.nextStop, { left: x(i) - 15 }]}>
+                    <View style={styles.nextDot} />
+                  </View>
+                ) : (
+                  <View style={[styles.stop, { left: x(i) - 10 }]} />
+                )}
+                <View style={[styles.label, { left: x(i) - LABEL_WIDTH / 2 }, isDone && styles.labelDone]}>
+                  <Text style={[styles.labelName, isNext && styles.labelNameNext]} numberOfLines={2}>
+                    {exam.subjectLabel}
+                  </Text>
+                  <Text style={[styles.labelDay, isNext && styles.labelDayNext]} numberOfLines={1}>
+                    {shortDay(exam.date)}
+                  </Text>
                 </View>
-              ) : isDone ? (
-                <View style={[styles.doneStop, { left: stop.x - 10, top: stop.y - 10 }]}>
-                  <Check color={HEAD.onSelectedAccent} size={12} strokeWidth={3.5} />
-                </View>
-              ) : isNext ? (
-                <View style={[styles.nextStop, { left: stop.x - 14, top: stop.y - 14 }]}>
-                  <View style={styles.nextDot} />
-                </View>
-              ) : (
-                <View style={[styles.stop, { left: stop.x - 9, top: stop.y - 9 }]} />
-              )}
-              <View style={[styles.label, { left: labelLeft, top: stop.y + LABEL_TOP, width: labelWidth }]}>
-                <Text
-                  style={[styles.labelName, isNext && styles.labelNameNext, isDone && styles.labelDone]}
-                  numberOfLines={1}
-                >
-                  {isEnd ? (back ? t('Terug', 'Back') : t('Vrij', 'Free')) : exam.subjectLabel}
-                </Text>
-                <Text style={[styles.labelDay, isNext && styles.labelDayNext, isDone && styles.labelDone]} numberOfLines={1}>
-                  {shortDay(isEnd ? end : exam.date).split(' ').slice(0, 2).join(' ')}
-                </Text>
-              </View>
-            </Fragment>
-          );
-        })}
+              </Fragment>
+            );
+          })}
 
-        {you ? (
-          <View style={[styles.you, { left: you.x - 18, top: you.y - 10 }]}>
+          <View style={[styles.endStop, { left: x(endIndex) - 19 }]}>
+            <Image
+              source={require('../../assets/vtk-logo.png')}
+              style={styles.endLogo}
+              contentFit="contain"
+              tintColor={COLORS.strong}
+            />
+          </View>
+          <View style={[styles.label, { left: x(endIndex) - LABEL_WIDTH / 2 }]}>
+            <Text style={styles.labelName} numberOfLines={2}>
+              {endLabel}
+            </Text>
+            <Text style={styles.labelDay} numberOfLines={1}>
+              {shortDay(end)}
+            </Text>
+          </View>
+
+          <View style={[styles.you, { left: you - 21 }]}>
             <Text style={styles.youText}>{t('JIJ', 'YOU')}</Text>
           </View>
-        ) : null}
-      </View>
+          {done === 0 ? (
+            <View style={[styles.todayLabel, { left: START - 32 }]}>
+              <Text style={styles.labelName}>{t('Vandaag', 'Today')}</Text>
+              <Text style={styles.labelDay}>{shortDay(today)}</Text>
+            </View>
+          ) : null}
+        </View>
+      </ScrollView>
 
       {next ? (
         <Pressable
@@ -341,22 +275,33 @@ export function ExamLine({
 
 const styles = StyleSheet.create({
   wrap: { gap: SPACING.lg },
-  head: { gap: 4 },
   title: { fontFamily: FONTS.bold, fontSize: 34, lineHeight: 38, letterSpacing: -1.3, color: HEAD.title },
-  summary: { fontFamily: FONTS.medium, fontSize: 14, color: HEAD.ink },
   pressed: { opacity: 0.7 },
+
+  // De lijn loopt tot aan de randen van het scherm, zodat je ziet dat er meer is.
+  scroller: { marginHorizontal: -HERO_SIDE },
+  track: {
+    position: 'absolute',
+    top: LINE_Y - STROKE / 2,
+    height: STROKE,
+    borderRadius: STROKE / 2,
+    backgroundColor: HEAD.line,
+  },
+  trackDone: { backgroundColor: HEAD.selected },
 
   stop: {
     position: 'absolute',
-    width: 18,
-    height: 18,
-    borderRadius: 9,
+    top: LINE_Y - 10,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
     borderWidth: 3,
     borderColor: HEAD.selected,
     backgroundColor: HEAD.raised,
   },
   doneStop: {
     position: 'absolute',
+    top: LINE_Y - 10,
     width: 20,
     height: 20,
     borderRadius: 10,
@@ -366,9 +311,10 @@ const styles = StyleSheet.create({
   },
   nextStop: {
     position: 'absolute',
-    width: 28,
-    height: 28,
-    borderRadius: 14,
+    top: LINE_Y - 15,
+    width: 30,
+    height: 30,
+    borderRadius: 15,
     borderWidth: 4,
     borderColor: HEAD.selected,
     backgroundColor: HEAD.raised,
@@ -378,33 +324,38 @@ const styles = StyleSheet.create({
   nextDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: HEAD.selected },
   endStop: {
     position: 'absolute',
-    width: 36,
-    height: 32,
+    top: LINE_Y - 15,
+    width: 38,
+    height: 30,
     borderRadius: 9,
-    backgroundColor: HEAD.selected,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  endLogo: { width: 24, height: 14 },
-  you: {
-    position: 'absolute',
-    width: 36,
-    height: 20,
-    borderRadius: 10,
     borderWidth: 2,
     borderColor: HEAD.selected,
     backgroundColor: HEAD.raised,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  // Op het witte vlak van de pil: `COLORS.strong`, want `HEAD.ink` is in het navy thema wit.
-  youText: { fontFamily: FONTS.bold, fontSize: 10, letterSpacing: 0.6, color: COLORS.strong },
+  endLogo: { width: 24, height: 14 },
+  you: {
+    position: 'absolute',
+    top: LINE_Y - 14,
+    width: 42,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: HEAD.selected,
+    alignItems: 'center',
+    justifyContent: 'center',
+    // Een rand in de kleur van de kop, zodat JIJ los van de lijn staat.
+    borderWidth: 3,
+    borderColor: HEAD.bg,
+  },
+  youText: { fontFamily: FONTS.bold, fontSize: 10, letterSpacing: 0.8, color: HEAD.onSelectedAccent },
 
-  label: { position: 'absolute', alignItems: 'center' },
-  labelName: { fontFamily: FONTS.bold, fontSize: 11, color: HEAD.ink },
-  labelNameNext: { fontSize: 12 },
-  labelDay: { fontFamily: FONTS.regular, fontSize: 11, color: HEAD.ink },
-  labelDayNext: { fontFamily: FONTS.semibold },
+  label: { position: 'absolute', top: LABEL_TOP, width: LABEL_WIDTH, alignItems: 'center' },
+  todayLabel: { position: 'absolute', top: LABEL_TOP, width: 64, alignItems: 'center' },
+  labelName: { fontFamily: FONTS.bold, fontSize: 12, lineHeight: 15, color: HEAD.ink, textAlign: 'center' },
+  labelNameNext: { fontSize: 13 },
+  labelDay: { fontFamily: FONTS.regular, fontSize: 12, lineHeight: 16, marginTop: 2, color: HEAD.ink },
+  labelDayNext: { fontFamily: FONTS.bold },
   labelDone: { opacity: 0.55 },
 
   card: {

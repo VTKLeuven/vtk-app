@@ -8,7 +8,6 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  useWindowDimensions,
   View,
   type ScrollViewInstance,
 } from 'react-native';
@@ -40,7 +39,7 @@ import { ExamsCard } from '../components/ExamsCard';
 import { MagazineReader } from '../components/MagazineReader';
 import { LinkCard, TaskCard, THEOKOT_CARD_PHOTO, THEOKOT_CARD_POSITION } from '../components/TaskCard';
 import { Button, Card, ErrorState, Loading, StaleNotice } from '../components/ui';
-import { HERO_SIDE, WEEK_DAYS, WeekHero } from '../components/WeekHero';
+import { WEEK_DAYS, WeekHero } from '../components/WeekHero';
 import { QuickLinks } from '../components/QuickLinks';
 import { TrainCard } from '../components/TrainCard';
 import { TicketZoom } from './tab-tickets';
@@ -101,7 +100,6 @@ export default function HomeScreen() {
   const resource = useResource('vandaag', () => fetchToday(locale), locale);
   const planningOn = Boolean(viewer) && bootstrap?.abilities?.planning === true;
   const upcoming = useUpcomingLessons(locale, planningOn);
-  const { width } = useWindowDimensions();
 
   // Vandaag op de klok van de server: een telefoon die op de verkeerde dag staat,
   // zou anders een andere week tonen.
@@ -298,7 +296,6 @@ export default function HomeScreen() {
             examLine ? (
               <ExamLine
                 data={examLine}
-                width={width - HERO_SIDE * 2}
                 onOpenBlok={() =>
                   router.push({ pathname: '/kalender', params: { tab: 'planning', blok: '1', n: String(Date.now()) } })
                 }
