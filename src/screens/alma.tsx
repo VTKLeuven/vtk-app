@@ -1151,13 +1151,17 @@ const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.md },
   // Een tegel van een warme maaltijd: tegels op één rij rekken mee tot dezelfde hoogte.
   tile: { backgroundColor: COLORS.surface, borderRadius: 20, ...CARD_SHADOW },
-  tilePress: { flex: 1 },
+  // `flexGrow` en geen `flex: 1`: dat laatste begint bij hoogte 0 en krimpt mee. Op een
+  // dag die pas na het meten van de pager zijn menu kreeg, bleef een tegel zo 0 hoog en
+  // lag alles over elkaar (18 december 2026). Zo begint een tegel bij zijn inhoud en rekt
+  // hij enkel mee tot de hoogste tegel van de rij.
+  tilePress: { flexGrow: 1 },
   tilePhoto: { height: 112, alignItems: 'center', justifyContent: 'center' },
   tileImage: { width: '76%', height: 96 },
   tileZoom: { position: 'absolute', right: 12, bottom: 4 },
   tileBadge: { position: 'absolute', left: 10, top: 10 },
   tileBell: { position: 'absolute', right: 2, top: 2, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  tileBody: { flex: 1, justifyContent: 'space-between', gap: SPACING.sm, paddingHorizontal: SPACING.md, paddingTop: SPACING.xs, paddingBottom: SPACING.md },
+  tileBody: { flexGrow: 1, justifyContent: 'space-between', gap: SPACING.sm, paddingHorizontal: SPACING.md, paddingTop: SPACING.xs, paddingBottom: SPACING.md },
   // Altijd twee regels plaats, zodat een korte naam de prijs niet hoger zet.
   tileName: { fontFamily: FONTS.semibold, fontSize: 14, lineHeight: 18, minHeight: 36, color: COLORS.ink },
   tileFoot: { gap: 2 },
