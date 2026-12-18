@@ -270,9 +270,6 @@ function DayPage({
       ) : (
         <>
           <WeekHours restaurant={restaurant} selected={date} open={hoursOpen} onToggle={onToggleHours} />
-          <Text accessibilityRole="header" style={styles.dayHeading}>
-            {dayHeading(date)}
-          </Text>
           <Menu restaurant={restaurant} date={date} key={`${restaurant.slug}:${date}`} />
           <MarginRegister
             title={t('Meer', 'More')}
@@ -1002,7 +999,7 @@ function WeekHours({
   const selectedText = windowsText(windowsOf(primary, selected));
 
   return (
-    <View style={styles.section}>
+    <View style={styles.hoursWrap}>
       <View style={styles.hoursCard}>
         <Pressable
           accessibilityRole="button"
@@ -1096,15 +1093,6 @@ const styles = StyleSheet.create({
   squareDay: { fontFamily: FONTS.bold, fontSize: 18, color: COLORS.strong, fontVariant: ['tabular-nums'] },
   squareTextOff: { color: HEAD.ink },
   squareTextActive: { color: HEAD.onSelectedAccent },
-  dayHeading: {
-    fontFamily: FONTS.bold,
-    fontSize: 22,
-    letterSpacing: -0.5,
-    color: COLORS.strong,
-    paddingHorizontal: SPACING.lg + SPACING.xs,
-    // De eerste categorie van het menu brengt haar eigen lucht mee.
-    marginBottom: -SPACING.xl,
-  },
   root: { flex: 1, backgroundColor: COLORS.paper },
   outer: { paddingBottom: SPACING.xxl },
   // Wat boven de kop verschijnt als je op iOS omlaag trekt: geel, zoals de kop.
@@ -1113,8 +1101,10 @@ const styles = StyleSheet.create({
   // van die lijst, en die hoogte komt uit deze meting. Werd een dag gemeten terwijl
   // hij nog laadde, dan bleef de lijst zo laag en werd het menu afgesneden zodra
   // het binnenkwam (december 2026; enkel zonder cache, dus zelden na te spelen).
-  content: { alignSelf: 'flex-start', paddingTop: SPACING.sm, paddingBottom: SPACING.xxl * 2, gap: SPACING.xl },
-  menu: {},
+  // Weinig lucht rond de openingsuren, zodat je meteen meer van het menu ziet (18 december 2026).
+  content: { alignSelf: 'flex-start', paddingBottom: SPACING.xxl * 2 },
+  hoursWrap: { paddingHorizontal: SPACING.lg, paddingTop: SPACING.md },
+  menu: { marginTop: -SPACING.sm },
   section: {
     paddingHorizontal: SPACING.lg,
     paddingTop: SPACING.xl,
@@ -1231,7 +1221,7 @@ const styles = StyleSheet.create({
   scoreValue: { fontFamily: FONTS.semibold, fontSize: 12, color: COLORS.ink, fontVariant: ['tabular-nums'] },
   meta: { ...TYPE.small, fontSize: 12, color: COLORS.muted, flexShrink: 1 },
   hoursCard: { backgroundColor: COLORS.surface, borderRadius: 20, ...CARD_SHADOW },
-  hoursHead: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, padding: SPACING.lg },
+  hoursHead: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, paddingHorizontal: SPACING.lg, paddingVertical: SPACING.md },
   hoursTitle: { fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.ink },
   hoursSummary: { ...TYPE.small, color: COLORS.muted, marginTop: 2, fontVariant: ['tabular-nums'] },
   chevronOpen: { transform: [{ rotate: '180deg' }] },
