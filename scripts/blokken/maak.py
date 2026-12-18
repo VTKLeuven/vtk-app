@@ -1,7 +1,7 @@
 """Maakt de tekeningen van Samen blokken: `python3 scripts/blokken/maak.py`.
 
 De gebouwen zijn blokjesmodellen (`vox.py`, `arenberg.py`, `leuven.py`, en
-`campus.py`, `groot.py` voor de grote bouwwerken en `straat.py` voor wie op straat loopt, en `kaart.py` voor de stadsplannen),
+`campus.py`, `stad.py`, `groot.py` voor de grote bouwwerken en `straat.py` voor wie op straat loopt, en `kaart.py` voor de stadsplannen),
 hier isometrisch getekend. Een werf die niet af raakte, wordt een ruïne (`ruine.py`). Elke tekening is een PNG met een palet. `src/blokken/sprites.json`
 bewaart het beeld een keer, met per kleur een nummer in een gedeelde tabel; de app
 (`src/blokken/sprites.ts`) zet er het palet van het thema en van dag of nacht in. Zo
@@ -19,7 +19,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 from groot import *
 from groot import bol
 from straat import *
-import maten, kaart, campus, angela, kerst, bezoek, ruine
+import maten, kaart, campus, angela, kerst, bezoek, ruine, stad
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
 SCALE = 4
@@ -66,7 +66,7 @@ MODELS=maten.maak({**M,**campus.N,'bos':bos}); ALL={n:pad(MODELS[n]()) for n in 
 
 def werf(v,q):
   """Het gebouw tot op `q` van zijn hoogte, met een steiger. De kraan is een eigen beeld."""
-  X,Y=v.X,v.Y; w=W(X,Y,v.Z+2 if X>60 else 78); cut=max(G+1,int((v.Z-G)*q)+G); w.a[:,:,:cut]=v.a[:,:,:cut]
+  X,Y=v.X,v.Y; w=W(X,Y,v.Z+2 if X>60 else max(78,v.Z+2)); cut=max(G+1,int((v.Z-G)*q)+G); w.a[:,:,:cut]=v.a[:,:,:cut]
   occ=w.a[:,:,cut-1,3]>0
   for x in range(X):
     for y in range(Y):
@@ -205,6 +205,11 @@ if __name__=='__main__':
   puin={name:[ruine.ruine(v,q,name,LIT) for q in ruine.RUINE_STAGES] for name,v in list(ALL.items())+[('wtk',pad(MODELS['wtk']()))]}
   ruines={name:[encode(iso_index(w)) for w in ws] for name,ws in puin.items()}
   ruinedaken={name:[dak(w) for w in ws] for name,ws in puin.items()}
+  # De vijfentwintig van december 2026 (`stad.py`), na al de rest: zo houdt elk ander beeld zijn kleurnummers.
+  for name,f in stad.N.items():
+    v=f(); sprites[name]=[encode(iso_index(werf(v,q))) for q in STAGES]+[encode(iso_index(v))]
+    daken[name]=[dak(werf(v,q)) for q in STAGES]+[dak(v)]
+    ws=[ruine.ruine(v,q,name,LIT) for q in ruine.RUINE_STAGES]; ruines[name]=[encode(iso_index(w)) for w in ws]; ruinedaken[name]=[dak(w) for w in ws]
   palettes={f'{t}-{"nacht" if k else "dag"}':''.join('%02x%02x%02x'%color(t,k,c,s) for c,s in KEYS) for t in('gewoon','herfst','lente','winter') for k in(0,1)}
   out=os.path.join(ROOT,'src','blokken','sprites.json'); os.makedirs(os.path.dirname(out),exist_ok=True)
   json.dump(dict(stages=STAGES,bigStages=GROOT_STAGES,palettes=palettes,crane=crane,bigCrane=big,buildings=sprites,landmarks=groot,street=straat,roofs=daken,ruinStages=ruine.RUINE_STAGES,ruins=ruines,ruinRoofs=ruinedaken),open(out,'w'),separators=(',',':'))

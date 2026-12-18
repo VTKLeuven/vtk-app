@@ -16,6 +16,7 @@ import {
 import { STUDY_BUILDINGS, STUDY_POMODOROS, type AppPlanning, type AppStudyMode, type AppStudyOverview, type AppStudyTask } from '../../api/contract';
 import { fetchStudyOverview, updateStudyShop } from '../../api/endpoints';
 import { buildingName, landmarkLine, minutesOf } from '../../blokken/buildings';
+import { buildingSprite } from '../../blokken/sprites';
 import { CAN_LOCK, allowedCount, focusChoice, missingPermissions, setFocusChoice } from '../../focus';
 import { formatSpan } from '../../format';
 import { t } from '../../i18n';
@@ -24,7 +25,7 @@ import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../../theme/tokens';
 import { usePagerLock } from '../TabPager';
 import { Sheet, SHEET_SIDE } from '../planning/PlanningSheets';
 import { Button, CardList } from '../ui';
-import { BuildingImage, Choices, Coins, LandmarkImage, Segments } from './blokArt';
+import { BuildingImage, Choices, Coins, DAY_LOOK, LandmarkImage, Segments } from './blokArt';
 import { shopErrorText } from './BlokDoelen';
 import { LANDMARK_TITLE, LandmarkPicker, canChooseLandmark, currentLandmark } from './BlokGroot';
 import { CANNOT_LOCK, LockLine, lockRequired } from './BlokSlot';
@@ -68,7 +69,7 @@ type Open = 'settings' | 'focus' | 'start' | 'subject' | 'subjects' | 'buildings
  * opent Instellingen (`settingsOpen`), de pil je vak en je taken, en een tik op het
  * gebouw de lijst met alle gebouwen.
  *
- * Het gebouw bepaalt de tijd: een timer van 45 minuten is de CBA. Bij een stopwatch
+ * Het gebouw bepaalt de tijd: een timer van 60 minuten is de CBA. Bij een stopwatch
  * kies je niets en krijg je wat je tijd waard is.
  */
 export function BlokStart({
@@ -485,7 +486,7 @@ function BuildingPager({
             style={[styles.page, !active && styles.neighbour]}
           >
             <View style={locked.has(entry.key) && styles.closed}>
-              <BuildingImage building={entry.key} width={image} />
+              <BuildingImage building={entry.key} width={fitWidth(entry.key, image)} />
             </View>
             {locked.has(entry.key) ? <LockBadge price={locked.get(entry.key) ?? 0} /> : null}
           </Pressable>
@@ -493,6 +494,15 @@ function BuildingPager({
       })}
     </ScrollView>
   );
+}
+
+/**
+ * Zo breed dat het gebouw in de rij past (`image * 1.12` hoog). Enkel Sint-Maartensdal is
+ * hoger; het wordt wat kleiner in plaats van bovenaan afgeknipt (Android knipt een `ScrollView`).
+ */
+function fitWidth(key: string, image: number): number {
+  const sprite = buildingSprite(key, 1, DAY_LOOK);
+  return Math.min(image, Math.floor((image * 1.12 * sprite.w) / sprite.h));
 }
 
 /** Op een gebouw dat nog dicht is: een slotje en wat ontgrendelen kost. */

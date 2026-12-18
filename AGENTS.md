@@ -657,7 +657,14 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
   bakstenen voor avatars en thema's. De regels en prijzen staan op de site
   (`lib/app-api/studyRewards.ts`); wat bestaat, staat in het contract. **De
   tekeningen worden gemaakt, niet getekend**: `python3 scripts/blokken/maak.py`
-  schrijft `src/blokken/sprites.json`, `src/blokken/plans.json` en `assets/blokken/`. De bakstenen (`coins` in het contract) zijn geen
+  schrijft `src/blokken/sprites.json`, `src/blokken/plans.json` en `assets/blokken/`.
+  **Er zijn 53 gebouwen** (18 december 2026): de 25 uit het canvas
+  https://claude.ai/artifact/TQVPq7Kgc3N9Sqjj5D4foK (Lerkeveld tot De Waaiberg) staan in
+  `scripts/blokken/stad.py` en komen als laatste in `sprites.json`, zodat elk ouder beeld zijn
+  kleurnummers houdt. Toen ging elke duur maal 4/3: de Universiteitshal duurt 8 uur en blijft het
+  langste, net zo lang als de langste sessie (`STUDY_MAX_SECONDS`). Een gebouw dat voor die dag
+  begon, houdt op de site zijn oude duur (`builtMinutes` in het contract, `StudyBuild.minutes`);
+  verander je de tijden nog eens, dan doet `minutes` dat vanzelf. De bakstenen (`coins` in het contract) zijn geen
   bonnetjes van VTK en zijn niet te koop; houd namen en teksten nuchter.
   **Een werf die niet af raakte, is een ruïne** (12 december 2026, de schets op
   https://claude.ai/artifact/NF5anWVJfR1dfHTmPyCNWP): je stopte vroeger of de app bleef drie uur
@@ -725,7 +732,7 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
   tekening van een avatar komt daar en in `AVATARS` bij, niet als eigen avatar in `STUDY_AVATARS`.
   Angela, de camionette van VTK (`scripts/blokken/angela.py`, `vanSprite`), rijdt mee op de
   ring, even snel als de eerste auto en een halve baan erachter; de auto's zelf blijven wat ze
-  waren. Werktuigkunde (`wtk`, Celestijnenlaan 300) is sinds december 2026 een gebouw van 2u45.
+  waren. Werktuigkunde (`wtk`, Celestijnenlaan 300) is sinds december 2026 een gebouw van 3u40.
   Er zijn zes grote bouwwerken (bib, imec, Gasthuisberg, Oude Markt, kasteel, stadhuis); komt
   er een bij, zet dan ook dat aantal in `GROTE` in `kaart.py`, anders valt het laatste van het eiland.
   **Op kerstdag** (25 december in Brussel, `isChristmas` in `src/blokken/kerst.ts`) ligt elke stad
