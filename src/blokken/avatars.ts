@@ -64,6 +64,16 @@ export const AVATARS: Record<string, { name: string; image: number }> = {
   // Wie de panda heeft, kiest welke tekening (12 december 2026, `STUDY_AVATAR_VARIANTS`).
   'panda.bamboe': { name: t('Panda met bamboe', 'Panda with bamboo'), image: require('../../assets/blokken/avatar-panda-bamboe.png') },
   'panda.gluurt': { name: t('Gluurende panda', 'Peeking panda'), image: require('../../assets/blokken/avatar-panda-gluurt.png') },
+  // De eenden (18 december 2026), getekend door `scripts/blokken/eenden.py`.
+  'eend.zonnebril': { name: t('Badeend met zonnebril', 'Rubber duck with sunglasses'), image: require('../../assets/blokken/avatar-eend-zonnebril.png') },
+  'eend.piraat': { name: t('Badeend als piraat', 'Pirate rubber duck'), image: require('../../assets/blokken/avatar-eend-piraat.png') },
+  'eend.cowboy': { name: t('Badeend als cowboy', 'Cowboy rubber duck'), image: require('../../assets/blokken/avatar-eend-cowboy.png') },
+  'woerd.heer': { name: t('Wilde eend met hoge hoed (man)', 'Mallard with top hat (male)'), image: require('../../assets/blokken/avatar-woerd-heer.png') },
+  'woerd.piloot': { name: t('Wilde eend als piloot (man)', 'Mallard pilot (male)'), image: require('../../assets/blokken/avatar-woerd-piloot.png') },
+  'woerd.koning': { name: t('Wilde eend met kroon (man)', 'Mallard with crown (male)'), image: require('../../assets/blokken/avatar-woerd-koning.png') },
+  'eendvrouw.heer': { name: t('Wilde eend met hoge hoed (vrouw)', 'Mallard with top hat (female)'), image: require('../../assets/blokken/avatar-eendvrouw-heer.png') },
+  'eendvrouw.piloot': { name: t('Wilde eend als piloot (vrouw)', 'Mallard pilot (female)'), image: require('../../assets/blokken/avatar-eendvrouw-piloot.png') },
+  'eendvrouw.koning': { name: t('Wilde eend met kroon (vrouw)', 'Mallard with crown (female)'), image: require('../../assets/blokken/avatar-eendvrouw-koning.png') },
   // Verdiend en niet te koop (december 2026), getekend door `scripts/blokken/verdiend.py`.
   bibliothecaris: { name: t('Bibliothecaris', 'Librarian'), image: require('../../assets/blokken/avatar-bibliothecaris.png') },
   chipingenieur: { name: t('Chipingenieur', 'Chip engineer'), image: require('../../assets/blokken/avatar-chipingenieur.png') },

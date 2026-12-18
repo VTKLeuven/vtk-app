@@ -730,6 +730,9 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
   De panda heeft drie tekeningen (12 december 2026): wie hem kocht, kiest in de winkel welke hij
   draagt (`STUDY_AVATAR_VARIANTS` in het contract, gedragen als `panda.bamboe`). Een nieuwe
   tekening van een avatar komt daar en in `AVATARS` bij, niet als eigen avatar in `STUDY_AVATARS`.
+  Sinds 18 december 2026 hebben ook de eenden er zo: de badeend met een zonnebril, als piraat of
+  als cowboy, en de woerd en het vrouwtje als heer, piloot of koning (`scripts/blokken/eenden.py`,
+  gekozen uit vijftien voorstellen per eend). Draai daarna `status.py`, en vergroot ze zoals `maak.py`.
   Angela, de camionette van VTK (`scripts/blokken/angela.py`, `vanSprite`), rijdt mee op de
   ring, even snel als de eerste auto en een halve baan erachter; de auto's zelf blijven wat ze
   waren. Werktuigkunde (`wtk`, Celestijnenlaan 300) is sinds december 2026 een gebouw van 3u40.
