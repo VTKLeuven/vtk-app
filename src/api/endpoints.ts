@@ -105,6 +105,7 @@ import type {
   AppVoucherRedeemResult,
   AppVouchers,
 } from './contract';
+import { studyBuildingMinutes } from './contract';
 
 /**
  * De endpoints van de app-API. Eén regel per aanroep, zodat de schermen niets van
@@ -438,7 +439,10 @@ export function startStudySession(input: {
   pomodoro?: number;
   tasks?: AppStudyTask[];
 } & AllowedApps): Promise<AppStudyOverview> {
-  return apiFetch(appApi('/studeren/sessie'), { method: 'POST', body: input });
+  // De duur die de app bij het gebouw toont, zodat de timer daarmee loopt: een app van voor
+  // 18 december 2026 stuurt ze niet, en krijgt dan de duur van toen (intake #38).
+  const minutes = input.building && input.mode !== 'stopwatch' ? (studyBuildingMinutes(input.building) ?? undefined) : undefined;
+  return apiFetch(appApi('/studeren/sessie'), { method: 'POST', body: { ...input, minutes } });
 }
 
 /**
