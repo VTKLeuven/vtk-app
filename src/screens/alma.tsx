@@ -638,8 +638,11 @@ function Zoom({ style }: { style: object }) {
   );
 }
 
-/** "★ 4,0", "☆ Scoor", of niets wanneer er niet (meer) te scoren valt. */
-function RatingTag({ dish, count = false }: { dish: AppAlmaDish; count?: boolean }) {
+/**
+ * "★ 4,0 (8)": het gemiddelde met tussen haakjes van hoeveel studenten (18 december 2026,
+ * op vraag van de gebruiker). Anders "☆ Scoor", of niets wanneer er niet (meer) te scoren valt.
+ */
+function RatingTag({ dish }: { dish: AppAlmaDish }) {
   const rating = ratingOf(dish);
   if (!rating) return null;
   if (rating.average !== null && rating.count > 0) {
@@ -647,7 +650,7 @@ function RatingTag({ dish, count = false }: { dish: AppAlmaDish; count?: boolean
       <View style={styles.score}>
         <Star size={12} color={COLORS.yellowDeep} fill={COLORS.yellow} />
         <Text style={styles.scoreValue}>{formatRating(rating.average)}</Text>
-        {count ? <Text style={styles.meta}>({rating.count})</Text> : null}
+        <Text style={styles.meta}>({rating.count})</Text>
       </View>
     );
   }
