@@ -280,9 +280,16 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
    dagen (vierkante dagjes) en de evenementen van de gekozen dag als kaarten die
    je opzij veegt. **Is er de komende zeven dagen niets van VTK en is het blok**,
    dan staan daar je examens als lijn (`ExamLine`, december 2026, voorstel D uit
-   https://claude.ai/artifact/XfeHPrGnrnwffTkWG4wf5V): de haltes uit je blokkalender,
-   "JIJ" waar je staat, VTK als eindhalte, en "Volgende examen" als kaart; zonder
-   examens een knop naar Kalender › Planning › Blok. De volgorde daaronder ligt vast: openingsuren (drie witte
+   https://claude.ai/artifact/XfeHPrGnrnwffTkWG4wf5V; sinds 18 december 2026 voorstel F uit
+   https://claude.ai/artifact/46px3yos5QPiS29cTvPVwP): onder de titel "Je examens", zonder
+   regel eronder, één rechte lijn waar je opzij door veegt, met de haltes uit je blokkalender
+   en hun volledige naam, "JIJ" waar je staat (vandaag aan het begin) en "Lesvrije week!!!" als
+   eindhalte, en het volgende examen als kaart. Geen S-bocht meer: die las op de tweede regel
+   van rechts naar links en kapte de namen af. Zonder examens staat er een knop naar
+   Kalender › Planning › Blok en "Nee bedankt", dat de vraag die examenperiode wegzet (op het
+   toestel). **Is er deze week niets van VTK en geen examenlijn**, dan springt de strook naar
+   de week van het eerstvolgende evenement ("Week van 8 februari"; de kop kijkt daarvoor 120
+   dagen vooruit), en komt er niets meer, dan is de kop enkel het logo, je naam en de knoppen. De volgorde daaronder ligt vast: openingsuren (drie witte
    tegels met het logo van de plek, `ServiceList`; de naam staat er enkel in het
    Engels onder, want een international weet niet dat cudi de course shop is),
    je lessen, "Voor jou", Alma, "Ook binnenkort" (de evenementen vanaf morgen als

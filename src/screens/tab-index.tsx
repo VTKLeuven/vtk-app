@@ -26,7 +26,7 @@ import { messageFor, useResource } from '../api/useResource';
 import { AlmaToday } from '../components/AlmaToday';
 import { ArrangeSheet, type ArrangeItem } from '../components/ArrangeSheet';
 import { CroppedPhoto } from '../components/CroppedPhoto';
-import { ExamLine, examLineOf } from '../components/ExamLine';
+import { ExamLine, examLineOf, useExamPromptDeclined } from '../components/ExamLine';
 import { HomeShortcut } from '../components/HomeShortcut';
 import { HomeSection } from '../components/HomeSection';
 import { UpcomingLessonsList, useUpcomingLessons } from '../components/planning/UpcomingLessons';
@@ -58,8 +58,14 @@ import { TabBarSpacer } from '../components/TabBar';
 
 /** Zoveel evenementen staan er onder "Ook binnenkort"; de rest staat in Kalender. */
 const MAX_LATER = 30;
-/** Zo ver kijkt Home vooruit: de strook toont er zeven dagen van, "Ook binnenkort" de rest. */
+/** Zo ver kijkt "Ook binnenkort" vooruit. */
 const AHEAD_DAYS = 60;
+/**
+ * Zo ver kijkt de kop vooruit: is er deze week niets, dan springt de strook naar de
+ * week van het volgende evenement (na de blok in januari is dat pas februari), en
+ * komt er binnen deze tijd niets, dan is de kop enkel je naam en de knoppen.
+ */
+const HERO_AHEAD_DAYS = 120;
 
 /**
  * Home: **vandaag**.
@@ -109,7 +115,7 @@ export default function HomeScreen() {
   // drukke week viel de rest van de strook weg, en de schuiflijst stopte na acht.
   const week = useResource(
     'home-week',
-    () => fetchCalendar(locale, { tot: addDays(day, Math.max(WEEK_DAYS, AHEAD_DAYS)) }),
+    () => fetchCalendar(locale, { tot: addDays(day, Math.max(WEEK_DAYS, HERO_AHEAD_DAYS)) }),
     `${locale}:${day}`,
   );
 
@@ -154,7 +160,10 @@ export default function HomeScreen() {
   const later = useMemo(
     () =>
       [...(week.data?.events ?? resource.data?.upcomingEvents ?? [])]
-        .filter((event) => dayKeyOf(displayStart(event)) > day)
+        .filter((event) => {
+          const key = dayKeyOf(displayStart(event));
+          return key > day && key <= addDays(day, AHEAD_DAYS);
+        })
         .sort((a, b) => displayStart(a).localeCompare(displayStart(b)))
         .slice(0, MAX_LATER),
     [week.data, resource.data, day],
@@ -163,11 +172,13 @@ export default function HomeScreen() {
   // In de blok: je examens als lijn in de kop, wanneer er die week niets van VTK
   // is (`WeekHero` beslist dat). De eindhalte is de eerste dag dat VTK weer iets doet.
   const planning = planningOn ? upcoming.resource.data : null;
+  // "Nee bedankt" onder de vraag om je examens: dan deze examenperiode niet meer vragen.
+  const [examPromptDeclined, declineExamPrompt] = useExamPromptDeclined(day);
   const examLine = useMemo(() => {
     if (!planning?.available) return null;
     const eventDays = (week.data?.events ?? []).flatMap((event) => eventDayKeys(event));
-    return examLineOf(planning.block?.exams, day, eventDays);
-  }, [planning, week.data, day]);
+    return examLineOf(planning.block?.exams, day, eventDays, examPromptDeclined);
+  }, [planning, week.data, day, examPromptDeclined]);
 
   if (resource.loading) return <Loading label={t('VTK openen', 'Open VTK')} />;
   if (!resource.data) {
@@ -296,6 +307,7 @@ export default function HomeScreen() {
             examLine ? (
               <ExamLine
                 data={examLine}
+                onDecline={declineExamPrompt}
                 onOpenBlok={() =>
                   router.push({ pathname: '/kalender', params: { tab: 'planning', blok: '1', n: String(Date.now()) } })
                 }

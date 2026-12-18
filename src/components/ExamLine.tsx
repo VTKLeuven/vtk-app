@@ -1,12 +1,13 @@
 import { Image } from 'expo-image';
 import { Check, ChevronRight } from 'lucide-react-native';
-import { Fragment, useRef } from 'react';
+import { Fragment, useRef, useState } from 'react';
 import { Pressable, ScrollView, type ScrollViewInstance, StyleSheet, Text, View } from 'react-native';
 
 import type { AppPlanningExam } from '../api/contract';
 import { addDays, daysBetween, dayNumber, mondayOf, shortDay } from '../planning/grid';
 import { COLORS, FONTS, HEAD, RADIUS, SPACING } from '../theme/tokens';
 import { IS_EN, t } from '../i18n';
+import { getPref, setPref } from '../storage';
 import { HERO_SIDE } from './WeekHero';
 
 /**
@@ -45,8 +46,38 @@ const PERIODS: [string, string][] = [
 ];
 
 function inExamPeriod(today: string): boolean {
+  return examPeriodOf(today) !== null;
+}
+
+/** De examenperiode waarin `today` valt, als de dag waarop ze begon ("2026-12-15"), of `null`. */
+function examPeriodOf(today: string): string | null {
   const md = today.slice(5);
-  return PERIODS.some(([from, to]) => (from <= to ? md >= from && md <= to : md >= from || md <= to));
+  const year = Number(today.slice(0, 4));
+  for (const [from, to] of PERIODS) {
+    if (from <= to ? md >= from && md <= to : md >= from || md <= to) {
+      // Een periode over nieuwjaar begon het jaar ervoor.
+      return `${from > to && md <= to ? year - 1 : year}-${from}`;
+    }
+  }
+  return null;
+}
+
+const DECLINED_KEY = 'examLine.declined';
+
+/**
+ * Of je bij de vraag om je examens "Nee bedankt" tikte, deze examenperiode. De
+ * keuze staat op het toestel, met de periode erbij: de volgende blok vragen we het
+ * opnieuw. Vul je toch examens in, dan staat de lijn er gewoon.
+ */
+export function useExamPromptDeclined(today: string): [boolean, () => void] {
+  const period = examPeriodOf(today);
+  const [stored, setStored] = useState(() => getPref(DECLINED_KEY));
+  const decline = () => {
+    if (!period) return;
+    setPref(DECLINED_KEY, period);
+    setStored(period);
+  };
+  return [period !== null && stored === period, decline];
 }
 
 export type ExamLineData =
@@ -68,14 +99,20 @@ export type ExamLineData =
  * `eventDays` zijn de dagen met een evenement in de komende twee maanden: de
  * eerste na je laatste examen is de eindhalte.
  */
-export function examLineOf(exams: AppPlanningExam[] | undefined, today: string, eventDays: string[]): ExamLineData | null {
+export function examLineOf(
+  exams: AppPlanningExam[] | undefined,
+  today: string,
+  eventDays: string[],
+  /** "Nee bedankt" getikt: dan geen vraag om je examens, maar de week van het volgende evenement. */
+  declined = false,
+): ExamLineData | null {
   const sorted = [...(exams ?? [])]
     .filter((exam) => exam.date >= addDays(today, -BEHIND) && exam.date <= addDays(today, AHEAD))
     .sort((a, b) => a.date.localeCompare(b.date) || (a.time ?? '').localeCompare(b.time ?? ''));
   const done = sorted.filter((exam) => exam.date < today).length;
   const last = sorted.at(-1);
   const current = last !== undefined && (done < sorted.length || daysBetween(last.date, today) <= AFTER);
-  if (!current) return inExamPeriod(today) && sorted.length === 0 ? { kind: 'empty' } : null;
+  if (!current) return !declined && inExamPeriod(today) && sorted.length === 0 ? { kind: 'empty' } : null;
   const back = [...eventDays].sort().find((day) => day > last.date) ?? null;
   return { kind: 'line', today, exams: sorted, done, back };
 }
@@ -119,10 +156,13 @@ const HEIGHT = 104;
 export function ExamLine({
   data,
   onOpenBlok,
+  onDecline,
 }: {
   data: ExamLineData;
   /** Kalender › Planning › Blok, waar je examens invult. */
   onOpenBlok: () => void;
+  /** "Nee bedankt": niet meer vragen, en de week van het volgende evenement tonen. */
+  onDecline: () => void;
 }) {
   const scroll = useRef<ScrollViewInstance>(null);
 
@@ -139,13 +179,23 @@ export function ExamLine({
               'Add your exams to your exam calendar and they show up here as a line until your week off.',
             )}
           </Text>
-          <Pressable
-            accessibilityRole="button"
-            onPress={onOpenBlok}
-            style={({ pressed }) => [styles.emptyButton, pressed && styles.pressed]}
-          >
-            <Text style={styles.emptyButtonText}>{t('Examens invullen', 'Add exams')}</Text>
-          </Pressable>
+          <View style={styles.emptyActions}>
+            <Pressable
+              accessibilityRole="button"
+              onPress={onOpenBlok}
+              style={({ pressed }) => [styles.emptyButton, pressed && styles.pressed]}
+            >
+              <Text style={styles.emptyButtonText}>{t('Examens invullen', 'Add exams')}</Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityHint={t('Toont de volgende evenementen van VTK', 'Shows the next VTK events')}
+              onPress={onDecline}
+              style={({ pressed }) => [styles.declineButton, pressed && styles.pressed]}
+            >
+              <Text style={styles.declineText}>{t('Nee bedankt', 'No thanks')}</Text>
+            </Pressable>
+          </View>
         </View>
       </View>
     );
@@ -389,8 +439,8 @@ const styles = StyleSheet.create({
     borderColor: HEAD.line,
   },
   emptyText: { fontFamily: FONTS.medium, fontSize: 14, lineHeight: 20, color: HEAD.ink },
+  emptyActions: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
   emptyButton: {
-    alignSelf: 'flex-start',
     height: 44,
     paddingHorizontal: 18,
     borderRadius: RADIUS.pill,
@@ -398,4 +448,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   emptyButtonText: { fontFamily: FONTS.bold, fontSize: 15, color: HEAD.onButton },
+  // Een gewone tekstknop naast de navy knop, even hoog, zodat ze even makkelijk te raken is.
+  declineButton: { height: 44, paddingHorizontal: 14, justifyContent: 'center' },
+  declineText: { fontFamily: FONTS.semibold, fontSize: 15, color: HEAD.ink },
 });
