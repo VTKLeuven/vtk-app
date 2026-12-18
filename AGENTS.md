@@ -472,7 +472,16 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
   je lessen enkel de vier op campus Arenberg (Alma 3, Quadrivium, De Moete,
   ESAT2); het Alma-scherm vraagt er met `?alle=1` ook Alma 1, Alma 2 en
   Gasthuisberg bij, als extra pillen. Een tik op een gerecht toont de foto in het
-  groot. Alma heeft geen API; vtk.be leest hun pagina's (`lib/alma/` op de
+  groot. **Het menu is tegels** (18 december 2026, voorstel B uit
+  https://claude.ai/artifact/2ZUUW59keUrPWXfpYMgdha): de warme maaltijden als even grote tegels,
+  twee naast elkaar (foto met vergrootglas, de soort linksboven, de bel rechtsboven), de soep als
+  kleine tegels, en wat er elke dag is (snacks, salades, broodjes, drank) als raster van knoppen
+  die hun lijst openen, met rijen van gelijke hoogte. De groepen van Alma ("Maaltijd I",
+  "Optioneel", "Bowl") staan er niet meer als tweede kop, en een gratis extra (de geraspte kaas)
+  staat er niet op: dat zei niets. De soort heeft overal dezelfde vorm, een icoon en een woord in
+  haar eigen kleur (`almaKind` in `src/alma.ts`, `ALMA_KIND` in de tokens); tot dan was
+  vegetarisch een groene pil en varken grijze tekst. Houd tegels en rijen even hoog: dat was de
+  klacht. Alma heeft geen API; vtk.be leest hun pagina's (`lib/alma/` op de
   site, een half uur in de cache) en geeft ze door via `/api/app/v1/alma`. Wijzigt
   alma.be zijn opmaak, dan valt het menu weg tot `lib/alma/parse.ts` mee is; de
   app praat nooit zelf met alma.be.
@@ -486,8 +495,8 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
   warme maaltijd of een soep opent de foto met een wit blad eronder (`AlmaDishPanel`, de
   `footer` van `PhotoViewer`): de bel, het gemiddelde van studenten en jouw score als vijf
   sterren. De ster betekent in de Alma dus enkel nog een score; zet er geen favoriet meer
-  mee. In het menu staat onder elk gerecht dat te scoren valt altijd een ster: het gemiddelde met het aantal
-  vanaf `ALMA_RATING_MIN` (sinds 10 december 2026 één score), anders "Scoor als eerste". Een
+  mee. In het menu staat bij elk gerecht dat te scoren valt altijd een ster: het gemiddelde
+  vanaf `ALMA_RATING_MIN` (sinds 10 december 2026 één score), anders "Scoor". Een
   vergrootglas op de foto en één keer een navy ballon boven het menu (`useScoreHint` in
   `src/almaRatings.ts`, optie 4 uit https://claude.ai/artifact/1jAHLUrBLUCguraZLeWuen) zeggen dat
   een tik de foto opent en dat je daar scoort: met vijf scores en niets eronder vond niemand het.

@@ -433,6 +433,32 @@ const TRAIN_KIND_DARK: { [K in keyof typeof TRAIN_KIND_LIGHT]: string } = {
 export const TRAIN_KIND = IS_DARK ? TRAIN_KIND_DARK : TRAIN_KIND_LIGHT;
 
 /**
+ * Wat een Alma-gerecht is (`almaKind` in `src/alma.ts`, 18 december 2026, voorstel B uit
+ * https://claude.ai/artifact/2ZUUW59keUrPWXfpYMgdha): elke soort dezelfde vorm, een icoon
+ * en een woord in haar eigen kleur. Tot dan was vegetarisch een groene pil en varken grijze
+ * tekst. `ink` op `bg` haalt 4,5:1.
+ */
+const ALMA_KIND_LIGHT = {
+  vegan: { ink: '#16663F', bg: '#E2F1E8' },
+  vegetarian: { ink: '#16663F', bg: '#E2F1E8' },
+  fish: { ink: '#1D5FA6', bg: '#E3EDF9' },
+  poultry: { ink: '#8F4D00', bg: '#FBEBD5' },
+  beef: { ink: '#9B2C2C', bg: '#F8E3E1' },
+  pork: { ink: '#9E3660', bg: '#F8E2EB' },
+  meat: { ink: '#9B2C2C', bg: '#F8E3E1' },
+} as const;
+const ALMA_KIND_DARK: { [K in keyof typeof ALMA_KIND_LIGHT]: { ink: string; bg: string } } = {
+  vegan: { ink: '#6FD39A', bg: '#0E2A1B' },
+  vegetarian: { ink: '#6FD39A', bg: '#0E2A1B' },
+  fish: { ink: '#8FBCF0', bg: '#0F2238' },
+  poultry: { ink: '#F0B470', bg: '#2E1F0C' },
+  beef: { ink: '#F29A92', bg: '#331514' },
+  pork: { ink: '#F09CC0', bg: '#331624' },
+  meat: { ink: '#F29A92', bg: '#331514' },
+};
+export const ALMA_KIND = IS_DARK ? ALMA_KIND_DARK : ALMA_KIND_LIGHT;
+
+/**
  * Het klavertje bij succes wensen (`Clover`, 15 december 2026, optie 20 uit
  * https://claude.ai/artifact/REcDC5Z21sSDXDxCVatpzQ): twee groenen om en om en een
  * donkerder steel. Gelijk in elk thema; het staat op navy en op geel.

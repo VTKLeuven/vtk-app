@@ -69,6 +69,27 @@ export function almaHighlights(restaurant: AppAlmaRestaurant): { kind: 'warm' | 
   return null;
 }
 
+export type AlmaKind = 'vegan' | 'vegetarian' | 'fish' | 'poultry' | 'beef' | 'pork' | 'meat';
+
+/**
+ * Wat een gerecht is, als één soort met één woord: vegan of vegetarisch uit `diet`,
+ * anders uit wat Alma als `protein` schrijft ("Vis", "Gevogelte", "Varken", "Mix vlees
+ * en vis"), in de taal van de app. Zonder een van beide: `null`.
+ */
+export function almaKind(dish: AppAlmaDish): { kind: AlmaKind; label: string } | null {
+  if (dish.diet === 'vegan') return { kind: 'vegan', label: 'Vegan' };
+  if (dish.diet === 'vegetarian') return { kind: 'vegetarian', label: t('Vegetarisch', 'Vegetarian') };
+  const protein = dish.protein?.trim();
+  if (!protein) return null;
+  const label = protein.charAt(0).toUpperCase() + protein.slice(1);
+  if (/vlees|meat/i.test(protein)) return { kind: 'meat', label };
+  if (/vis|fish/i.test(protein)) return { kind: 'fish', label };
+  if (/gevogelte|kip|poultry|chicken/i.test(protein)) return { kind: 'poultry', label };
+  if (/varken|pork/i.test(protein)) return { kind: 'pork', label };
+  if (/rund|beef/i.test(protein)) return { kind: 'beef', label };
+  return { kind: 'meat', label };
+}
+
 /** Eurocent naar "€6,15". */
 export function almaPrice(cents: number | null): string | null {
   if (cents === null) return null;

@@ -1,5 +1,5 @@
 import { Image } from 'expo-image';
-import { Bell, ChevronDown, Clock, Search, Star } from 'lucide-react-native';
+import { Beef, Bell, ChevronDown, Clock, Drumstick, Fish, Ham, Leaf, Search, Sprout, Star } from 'lucide-react-native';
 import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -21,7 +21,7 @@ import {
 import type { AppAlma, AppAlmaDish, AppAlmaRestaurant } from '../api/contract';
 import { fetchAlma } from '../api/endpoints';
 import { messageFor, useResource, type Resource } from '../api/useResource';
-import { almaClock, almaPrice, almaStatusLine } from '../alma';
+import { almaClock, almaKind, almaPrice, almaRotates, almaStatusLine, isExtra, type AlmaKind } from '../alma';
 import { canFavorite, dishKey, toggleAlmaFavorite, useAlmaFavorites, warnedOnce } from '../almaFavorites';
 import { dismissScoreHint, formatRating, rateDish, ratingOf, useAlmaRatingsVersion, useScoreHint } from '../almaRatings';
 import { AlmaDishPanel } from '../components/AlmaDishPanel';
@@ -30,9 +30,9 @@ import { allowLocalNotifications } from '../localNotifications';
 import { CARD_SHADOW } from '../components/HomeSection';
 import { YellowHead } from '../components/YellowHead';
 import { PhotoViewer, type ViewerPhoto } from '../components/PhotoViewer';
-import { CardList, Empty, ErrorState, Loading, MarginRegister, SectionHeading, StaleNotice } from '../components/ui';
+import { CardList, Empty, ErrorState, Loading, MarginRegister, StaleNotice } from '../components/ui';
 import { useApp } from '../state/app';
-import { COLORS, FONTS, HEAD, RADIUS, SPACING, TYPE } from '../theme/tokens';
+import { ALMA_KIND, COLORS, FONTS, HEAD, RADIUS, SPACING, TYPE } from '../theme/tokens';
 import { t } from '../i18n';
 import { TabBarSpacer } from '../components/TabBar';
 
@@ -44,15 +44,6 @@ const SLUGS: Slug[] = ['alma-3', 'alma-quadrivium', 'de-moete', 'esat2', 'alma-1
 const SHOWN_DAYS = 10;
 /** Zo ver moet je over de kop naar rechts vegen om terug te gaan. */
 const BACK_SWIPE_PX = 80;
-
-/** Zoveel gerechten toont een lange sectie (drank, broodjes) voor "Toon alle". */
-const FOLD = 5;
-
-const DIET: Record<NonNullable<AppAlmaDish['diet']>, string | null> = {
-  vegan: 'Vegan',
-  vegetarian: t('Vegetarisch', 'Vegetarian'),
-  meat: null,
-};
 
 /**
  * De Alma's: de vier op campus Arenberg, Alma 1 en 2 in het centrum en
@@ -416,18 +407,48 @@ function DaySquares({
   );
 }
 
+/**
+ * Het menu van één dag (voorstel B, 18 december 2026, uit
+ * https://claude.ai/artifact/2ZUUW59keUrPWXfpYMgdha): wat wisselt (de warme maaltijden en
+ * de soep) als tegels van gelijke grootte, en wat er elke dag staat (snacks, broodjes,
+ * drank, ...) als een raster van knoppen die hun lijst openen. Tot dan was elke categorie
+ * een kop met daaronder nog eens de groepen van Alma ("Diverse snacks" boven "Snacks",
+ * "Warm buffet" boven "Maaltijd I"), en had elke rij een andere hoogte. De groepen van
+ * Alma tonen we niet meer, en een gratis extra (de geraspte kaas) ook niet: dat zei niets.
+ */
 function Menu({ restaurant, date }: { restaurant: AppAlmaRestaurant; date: string }) {
   const { viewer } = useApp();
   const tabRouter = useTabRouter();
-  const [unfolded, setUnfolded] = useState<Set<string>>(new Set());
-  // Elk gerecht met een foto of een score, zodat je in de viewer naar het volgende
-  // veegt. Een gerecht zonder foto maar met een score toont een stil vlak.
-  const shown = useMemo(
+  const { width } = useWindowDimensions();
+  const tileWidth = Math.floor((width - SPACING.lg * 2 - SPACING.md) / 2);
+  // Welke lijst van "Elke dag" openstaat; standaard geen.
+  const [openList, setOpenList] = useState<string | null>(null);
+  const sections = useMemo(
     () =>
       restaurant.menu
-        .flatMap((section) => section.groups.flatMap((group) => group.dishes.map((dish) => ({ dish, section: section.title }))))
-        .filter(({ dish }) => dish.imageUrl || dish.rating),
+        .map((section) => ({
+          title: section.title,
+          rotates: almaRotates(section.title),
+          soup: /^so(e|u)p/i.test(section.title),
+          dishes: section.groups.flatMap((group) => group.dishes).filter((dish) => !isExtra(dish)),
+        }))
+        .filter((section) => section.dishes.length > 0),
     [restaurant.menu],
+  );
+  const rotating = sections.filter((section) => section.rotates);
+  const everyday = sections.filter((section) => !section.rotates);
+  // Elk gerecht met een foto of een score dat op het scherm staat, in die volgorde, zodat je in
+  // de viewer naar het volgende veegt. Een gerecht zonder foto maar met een score toont
+  // een stil vlak.
+  // Van "Elke dag" enkel de lijst die openstaat.
+  const shown = useMemo(
+    () =>
+      sections
+        .filter((section) => section.rotates || section.title === openList)
+        .sort((a, b) => Number(b.rotates) - Number(a.rotates))
+        .flatMap((section) => section.dishes.map((dish) => ({ dish, section: section.title })))
+        .filter(({ dish }) => dish.imageUrl || dish.rating),
+    [sections, openList],
   );
   const photos = useMemo<ViewerPhoto[]>(
     () => shown.map(({ dish }) => ({ id: dish.id, url: dish.imageUrl ?? '', filename: dish.name })),
@@ -440,13 +461,20 @@ function Menu({ restaurant, date }: { restaurant: AppAlmaRestaurant; date: strin
     // Wie een gerecht opent, heeft de uitleg niet meer nodig.
     dismissScoreHint();
   };
-  // De uitleg staat boven de eerste groep met iets om te scoren.
+  const pressFor = (dish: AppAlmaDish) => (dish.imageUrl || dish.rating ? () => openPhoto(dish) : undefined);
+  // De uitleg staat boven de eerste tegels met iets om te scoren, en anders boven "Elke dag".
   const hint = useScoreHint();
-  const hintAt = hint ? hintPlace(restaurant) : null;
+  const hintSection = !hint
+    ? null
+    : (rotating.find((section) => section.dishes.some((dish) => dish.rating))?.title ??
+      (everyday.some((section) => section.dishes.some((dish) => dish.rating)) ? EVERYDAY : null));
   const { favorites, notify } = useAlmaFavorites();
   const starred = useMemo(() => new Set(favorites.map((favorite) => favorite.key)), [favorites]);
   // Hertekent zodra je een score geeft, ook in het blad van de viewer.
   useAlmaRatingsVersion();
+
+  const bellFor = (section: string, dish: AppAlmaDish) =>
+    canFavorite(section, dish) ? { on: starred.has(dishKey(dish.name)), onPress: () => starDish(dish, notify) } : null;
 
   const panel = (index: number) => {
     const entry = shown[index];
@@ -458,9 +486,7 @@ function Menu({ restaurant, date }: { restaurant: AppAlmaRestaurant; date: strin
         name={dish.name}
         detail={[restaurant.shortName, price].filter(Boolean).join(' · ')}
         rating={ratingOf(dish)}
-        bell={
-          canFavorite(section, dish) ? { on: starred.has(dishKey(dish.name)), onPress: () => starDish(dish, notify) } : null
-        }
+        bell={bellFor(section, dish)}
         loggedIn={Boolean(viewer)}
         onRate={(score) => void rateDish(restaurant.slug, date, dish, score)}
         onLogin={() => {
@@ -479,68 +505,88 @@ function Menu({ restaurant, date }: { restaurant: AppAlmaRestaurant; date: strin
       />
     );
   }
-  if (restaurant.menuDate !== date || restaurant.menu.length === 0) {
+  if (restaurant.menuDate !== date || sections.length === 0) {
     return <Empty title={t('Geen menu', 'No menu')} hint={t(`${restaurant.name} heeft voor deze dag geen menu online gezet.`, `${restaurant.name} has not put a menu online for this day.`)} />;
   }
 
+  const open = everyday.find((section) => section.title === openList) ?? null;
+
   return (
     <View style={styles.menu}>
-      {restaurant.menu.map((section) => {
-        const all = section.groups.flatMap((group) => group.dishes);
-        // Een categorie zonder gerechten (Warm buffet op een dag zonder warme
-        // maaltijd) staat er niet als lege kop.
-        if (all.length === 0) return null;
-        const folded = all.length > FOLD + 1 && !unfolded.has(section.title);
-        let budget = folded ? FOLD : Infinity;
-        return (
-          <View key={section.title} style={styles.section}>
-            <SectionHeading>{section.title}</SectionHeading>
-            {section.groups.map((group, groupIndex) => {
-              if (budget <= 0 || group.dishes.length === 0) return null;
-              const dishes = group.dishes.slice(0, budget);
-              budget -= dishes.length;
-              // Een kolom voor de ster zodra iets in de groep er een kan krijgen, zodat
-              // de prijzen onder elkaar blijven staan naast de gratis kaas.
-              const stars = group.dishes.some((dish) => canFavorite(section.title, dish));
-              return (
-                <View key={`${group.title ?? ''}-${groupIndex}`} style={styles.group}>
-                  {group.title ? <Text style={styles.groupTitle}>{group.title.toUpperCase()}</Text> : null}
-                  {hint && hintAt?.section === section.title && hintAt.group === groupIndex ? (
-                    <ScoreHint onDismiss={dismissScoreHint} />
-                  ) : null}
-                  <CardList>
-                    {dishes.map((dish) => (
-                      <Dish
-                        key={dish.id}
-                        dish={dish}
-                        thumb={group.dishes.some((candidate) => candidate.imageUrl)}
-                        onPress={dish.imageUrl || dish.rating ? () => openPhoto(dish) : undefined}
-                        star={
-                          !stars
-                            ? undefined
-                            : canFavorite(section.title, dish)
-                              ? { on: starred.has(dishKey(dish.name)), onPress: () => starDish(dish, notify) }
-                              : null
-                        }
-                      />
-                    ))}
-                  </CardList>
-                </View>
-              );
-            })}
-            {folded ? (
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => setUnfolded((current) => new Set(current).add(section.title))}
-                hitSlop={8}
-                style={styles.more}
-              >
-                <Text style={styles.moreText}>{t('Toon alle', 'Show all')} {all.length}</Text>
-              </Pressable>
-            ) : null}
+      {rotating.map((section) => (
+        <View key={section.title} style={styles.section}>
+          <Text accessibilityRole="header" style={styles.sectionTitle}>
+            {section.title}
+          </Text>
+          {hintSection === section.title ? (
+            <ScoreHint onDismiss={dismissScoreHint} arrowLeft={section.soup ? 8 + 28 - 7 : tileWidth / 2 - 7} />
+          ) : null}
+          <View style={styles.grid}>
+            {section.dishes.map((dish) =>
+              section.soup ? (
+                <SoupTile
+                  key={dish.id}
+                  dish={dish}
+                  width={tileWidth}
+                  onPress={pressFor(dish)}
+                  bellOn={starred.has(dishKey(dish.name))}
+                />
+              ) : (
+                <DishTile
+                  key={dish.id}
+                  dish={dish}
+                  width={tileWidth}
+                  onPress={pressFor(dish)}
+                  bell={bellFor(section.title, dish)}
+                />
+              ),
+            )}
           </View>
-        );
-      })}
+        </View>
+      ))}
+
+      {everyday.length > 0 ? (
+        <View style={styles.section}>
+          <View>
+            <Text accessibilityRole="header" style={styles.sectionTitle}>
+              {t('Elke dag', 'Every day')}
+            </Text>
+            <Text style={styles.sectionHint}>
+              {t(
+                `Wat ${restaurant.shortName} altijd heeft. Tik om de lijst te zien.`,
+                `What ${restaurant.shortName} always has. Tap to see the list.`,
+              )}
+            </Text>
+          </View>
+          {hintSection === EVERYDAY ? <ScoreHint onDismiss={dismissScoreHint} arrowLeft={null} /> : null}
+          <View style={styles.grid}>
+            {everyday.map((section) => (
+              <CategoryTile
+                key={section.title}
+                title={section.title}
+                dishes={section.dishes}
+                width={tileWidth}
+                open={section.title === openList}
+                onPress={() => setOpenList((current) => (current === section.title ? null : section.title))}
+              />
+            ))}
+          </View>
+          {open ? (
+            <CardList inset={SPACING.md}>
+              {open.dishes.map((dish) => (
+                <DishRow
+                  key={dish.id}
+                  dish={dish}
+                  thumb={open.dishes.some((candidate) => candidate.imageUrl)}
+                  kind={!/^(drank|dranken|drinks?)$/i.test(open.title.trim())}
+                  onPress={pressFor(dish)}
+                />
+              ))}
+            </CardList>
+          ) : null}
+        </View>
+      ) : null}
+
       <PhotoViewer
         photos={photos}
         index={viewing}
@@ -549,6 +595,300 @@ function Menu({ restaurant, date }: { restaurant: AppAlmaRestaurant; date: strin
         footer={panel}
       />
     </View>
+  );
+}
+
+/** De plaats van de uitleg over scoren wanneer er niets wisselt om te scoren. */
+const EVERYDAY = '\u0000elke-dag';
+
+const KIND_ICON: Record<AlmaKind, typeof Leaf> = {
+  vegan: Sprout,
+  vegetarian: Leaf,
+  fish: Fish,
+  poultry: Drumstick,
+  beef: Beef,
+  pork: Ham,
+  meat: Beef,
+};
+
+/** Het icoon van de soort in een rond vlakje in haar kleur. */
+function KindBadge({ kind, size = 28, style }: { kind: AlmaKind; size?: number; style?: object }) {
+  const Icon = KIND_ICON[kind];
+  return (
+    <View
+      style={[
+        styles.kindBadge,
+        { width: size, height: size, borderRadius: size / 2, backgroundColor: ALMA_KIND[kind].bg },
+        style,
+      ]}
+      // Een tik op het rondje is een tik op de tegel eronder.
+      pointerEvents="none"
+    >
+      <Icon size={Math.round(size * 0.57)} color={ALMA_KIND[kind].ink} strokeWidth={2.2} />
+    </View>
+  );
+}
+
+/** Het vergrootglas: een tik toont de foto in het groot, en daar scoor je. */
+function Zoom({ style }: { style: object }) {
+  return (
+    <View style={[styles.zoom, style]}>
+      <Search size={11} strokeWidth={3} color={COLORS.yellow} />
+    </View>
+  );
+}
+
+/** "★ 4,0", "☆ Scoor", of niets wanneer er niet (meer) te scoren valt. */
+function RatingTag({ dish, count = false }: { dish: AppAlmaDish; count?: boolean }) {
+  const rating = ratingOf(dish);
+  if (!rating) return null;
+  if (rating.average !== null && rating.count > 0) {
+    return (
+      <View style={styles.score}>
+        <Star size={12} color={COLORS.yellowDeep} fill={COLORS.yellow} />
+        <Text style={styles.scoreValue}>{formatRating(rating.average)}</Text>
+        {count ? <Text style={styles.meta}>({rating.count})</Text> : null}
+      </View>
+    );
+  }
+  if (!rating.open) return null;
+  return (
+    <View style={styles.score}>
+      <Star size={12} color={COLORS.muted} />
+      <Text style={styles.meta}>{t('Scoor', 'Rate')}</Text>
+    </View>
+  );
+}
+
+function dishLabel(dish: AppAlmaDish): string {
+  const rating = ratingOf(dish);
+  return [
+    dish.name,
+    almaPrice(dish.prices.kuleuven),
+    almaKind(dish)?.label,
+    rating?.average != null && rating.count > 0
+      ? t(`gemiddeld ${formatRating(rating.average)} op 5`, `rated ${formatRating(rating.average)} out of 5`)
+      : null,
+  ]
+    .filter(Boolean)
+    .join(', ');
+}
+
+function dishHint(dish: AppAlmaDish): string {
+  return dish.imageUrl
+    ? t('Toont de foto in het groot, en daar geef je een score', 'Shows the photo large, where you can rate it')
+    : t('Opent het gerecht, en daar geef je een score', 'Opens the dish, where you can rate it');
+}
+
+/** De foto van een gerecht: Alma's PNG's hebben een doorzichtige achtergrond. */
+function DishPhoto({ uri }: { uri: string }) {
+  return <Image cachePolicy="memory-disk" source={{ uri }} style={StyleSheet.absoluteFill} contentFit="contain" transition={120} />;
+}
+
+/**
+ * Een warme maaltijd als tegel: de foto met het vergrootglas, de soort linksboven, de bel
+ * rechtsboven, de naam op twee regels en de prijs met de score. Twee naast elkaar, en
+ * tegels op één rij zijn even hoog.
+ */
+function DishTile({
+  dish,
+  width,
+  onPress,
+  bell,
+}: {
+  dish: AppAlmaDish;
+  width: number;
+  onPress?: () => void;
+  bell: { on: boolean; onPress: () => void } | null;
+}) {
+  const kind = almaKind(dish);
+  const price = almaPrice(dish.prices.kuleuven);
+  return (
+    <View style={[styles.tile, { width }]}>
+      <Pressable
+        onPress={onPress}
+        disabled={!onPress}
+        accessibilityRole={onPress ? 'button' : undefined}
+        accessibilityLabel={dishLabel(dish)}
+        accessibilityHint={onPress ? dishHint(dish) : undefined}
+        style={({ pressed }) => [styles.tilePress, pressed && onPress ? styles.pressed : null]}
+      >
+        <View style={styles.tilePhoto}>
+          <View style={styles.tileImage}>{dish.imageUrl ? <DishPhoto uri={dish.imageUrl} /> : null}</View>
+          {dish.imageUrl && onPress ? <Zoom style={styles.tileZoom} /> : null}
+        </View>
+        <View style={styles.tileBody}>
+          <Text style={styles.tileName} numberOfLines={2}>
+            {dish.name}
+          </Text>
+          <View style={styles.tileFoot}>
+            <Text style={[styles.kindText, kind ? { color: ALMA_KIND[kind.kind].ink } : null]} numberOfLines={1}>
+              {kind?.label ?? ' '}
+            </Text>
+            <View style={styles.tilePriceRow}>
+              {price ? <Text style={styles.tilePrice}>{price}</Text> : <View />}
+              <RatingTag dish={dish} />
+            </View>
+          </View>
+        </View>
+      </Pressable>
+      {kind ? <KindBadge kind={kind.kind} style={styles.tileBadge} /> : null}
+      {bell ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ selected: bell.on }}
+          accessibilityLabel={bell.on ? t(`${dish.name}: melding uitzetten`, `${dish.name}: turn off notification`) : t(`${dish.name}: melding aanzetten`, `${dish.name}: turn on notification`)}
+          accessibilityHint={bell.on ? undefined : t('Je krijgt een melding wanneer het weer op het menu staat', 'You get a notification when it is on the menu again')}
+          hitSlop={4}
+          onPress={bell.onPress}
+          style={({ pressed }) => [styles.tileBell, pressed && styles.pressed]}
+        >
+          <Bell size={19} color={bell.on ? COLORS.strong : COLORS.muted} fill={bell.on ? COLORS.strong : 'transparent'} />
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
+/**
+ * Een soep als kleine tegel: foto, naam, prijs en soort. De bel staat in het blad dat
+ * een tik opent; staat ze aan, dan zie je ze hier naast de prijs.
+ */
+function SoupTile({
+  dish,
+  width,
+  onPress,
+  bellOn,
+}: {
+  dish: AppAlmaDish;
+  width: number;
+  onPress?: () => void;
+  bellOn: boolean;
+}) {
+  const kind = almaKind(dish);
+  const price = almaPrice(dish.prices.kuleuven);
+  const Icon = kind ? KIND_ICON[kind.kind] : null;
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={!onPress}
+      accessibilityRole={onPress ? 'button' : undefined}
+      accessibilityLabel={dishLabel(dish)}
+      accessibilityHint={onPress ? dishHint(dish) : undefined}
+      style={({ pressed }) => [styles.soup, { width }, pressed && onPress ? styles.pressed : null]}
+    >
+      <View style={styles.soupPhoto}>
+        {dish.imageUrl ? <DishPhoto uri={dish.imageUrl} /> : null}
+        {dish.imageUrl && onPress ? <Zoom style={styles.soupZoom} /> : null}
+      </View>
+      <View style={styles.soupText}>
+        <Text style={styles.soupName} numberOfLines={2}>
+          {dish.name}
+        </Text>
+        <View style={styles.soupFoot}>
+          {price ? <Text style={styles.soupPrice}>{price}</Text> : null}
+          {kind && Icon ? <Icon size={14} color={ALMA_KIND[kind.kind].ink} strokeWidth={2.2} /> : null}
+          {bellOn ? <Bell size={13} color={COLORS.strong} fill={COLORS.strong} /> : null}
+        </View>
+        <RatingTag dish={dish} />
+      </View>
+    </Pressable>
+  );
+}
+
+/** Een categorie van "Elke dag": de naam, hoeveel en vanaf welke prijs. Een tik opent de lijst. */
+function CategoryTile({
+  title,
+  dishes,
+  width,
+  open,
+  onPress,
+}: {
+  title: string;
+  dishes: AppAlmaDish[];
+  width: number;
+  open: boolean;
+  onPress: () => void;
+}) {
+  const prices = dishes.map((dish) => dish.prices.kuleuven).filter((price): price is number => price !== null && price > 0);
+  const low = prices.length ? Math.min(...prices) : null;
+  const high = prices.length ? Math.max(...prices) : null;
+  const from = low === null ? null : low === high ? almaPrice(low) : t(`vanaf ${almaPrice(low)}`, `from ${almaPrice(low)}`);
+  const meta = [t(`${dishes.length} keuzes`, `${dishes.length} choices`), from].filter(Boolean).join(', ');
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ expanded: open }}
+      accessibilityLabel={`${title}, ${meta}`}
+      onPress={onPress}
+      style={({ pressed }) => [styles.category, { width }, open && styles.categoryOpen, pressed && styles.pressed]}
+    >
+      <View style={styles.flex}>
+        <Text style={[styles.categoryTitle, open && styles.categoryTitleOpen]} numberOfLines={2}>
+          {title}
+        </Text>
+        <Text style={[styles.categoryMeta, open && styles.categoryMetaOpen]} numberOfLines={1}>
+          {meta}
+        </Text>
+      </View>
+      <ChevronDown size={16} color={open ? COLORS.onSelectedAccent : COLORS.muted} style={open ? styles.chevronOpen : undefined} />
+    </Pressable>
+  );
+}
+
+/**
+ * Een gerecht in de lijst van een categorie: elke rij even hoog, met de naam op hoogstens
+ * twee regels en de soort eronder zoals op de tegels.
+ */
+function DishRow({
+  dish,
+  thumb,
+  kind: showKind,
+  onPress,
+}: {
+  dish: AppAlmaDish;
+  /** Of er een vakje voor de foto staat: enkel wanneer iets in de lijst een foto heeft. */
+  thumb: boolean;
+  /** De soort tonen; bij drank zegt "Vegan" niets. */
+  kind: boolean;
+  onPress?: () => void;
+}) {
+  const kind = showKind ? almaKind(dish) : null;
+  const Icon = kind ? KIND_ICON[kind.kind] : null;
+  const price = almaPrice(dish.prices.kuleuven);
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={!onPress}
+      accessibilityRole={onPress ? 'button' : undefined}
+      accessibilityLabel={dishLabel(dish)}
+      accessibilityHint={onPress ? dishHint(dish) : undefined}
+      style={({ pressed }) => [styles.row, pressed && onPress ? styles.pressed : null]}
+    >
+      {thumb ? (
+        <View style={styles.rowThumb}>
+          {dish.imageUrl ? <DishPhoto uri={dish.imageUrl} /> : null}
+          {dish.imageUrl && onPress ? <Zoom style={styles.rowZoom} /> : null}
+        </View>
+      ) : null}
+      <View style={styles.rowText}>
+        <Text style={styles.rowName} numberOfLines={2}>
+          {dish.name}
+        </Text>
+        {kind || ratingOf(dish)?.count ? (
+          <View style={styles.rowMeta}>
+            {kind && Icon ? (
+              <View style={styles.rowKind}>
+                <Icon size={13} color={ALMA_KIND[kind.kind].ink} strokeWidth={2.2} />
+                <Text style={[styles.kindText, { color: ALMA_KIND[kind.kind].ink }]}>{kind.label}</Text>
+              </View>
+            ) : null}
+            {ratingOf(dish)?.count ? <RatingTag dish={dish} /> : null}
+          </View>
+        ) : null}
+      </View>
+      {price ? <Text style={styles.rowPrice}>{price}</Text> : null}
+    </Pressable>
   );
 }
 
@@ -572,143 +912,11 @@ function starDish(dish: AppAlmaDish, notify: boolean) {
   });
 }
 
-function Dish({
-  dish,
-  thumb,
-  onPress,
-  star,
-}: {
-  dish: AppAlmaDish;
-  /** Of er een vakje voor de foto staat: enkel wanneer iets in de groep een foto heeft. */
-  thumb: boolean;
-  onPress?: () => void;
-  /** De ster: `null` laat de kolom leeg, `undefined` laat ze weg. */
-  star?: { on: boolean; onPress: () => void } | null;
-}) {
-  const price = almaPrice(dish.prices.kuleuven);
-  const diet = dish.diet ? DIET[dish.diet] : null;
-  const meta = dish.protein ?? '';
-  // Bij alles wat te scoren valt staat altijd een ster, ook zonder scores: met
-  // niets erbij vond niemand dat je kon scoren (10 december 2026).
-  const rating = ratingOf(dish);
-  const average = rating?.average ?? null;
-  const unrated = !rating
-    ? null
-    : rating.count > 0
-      ? t(`${rating.count} ${rating.count === 1 ? 'score' : 'scores'}`, `${rating.count} ${rating.count === 1 ? 'rating' : 'ratings'}`)
-      : rating.open
-        ? t('Scoor als eerste', 'Be the first to rate')
-        : t('Nog geen scores', 'No ratings yet');
-
-  return (
-    <View style={styles.dishRow}>
-      <Pressable
-        style={({ pressed }) => [styles.dish, pressed && onPress ? styles.pressed : null]}
-        onPress={onPress}
-        disabled={!onPress}
-        accessibilityRole={onPress ? 'button' : undefined}
-        accessibilityHint={
-          !onPress
-            ? undefined
-            : dish.imageUrl
-              ? t('Toont de foto in het groot, en daar geef je een score', 'Shows the photo large, where you can rate it')
-              : t('Opent het gerecht, en daar geef je een score', 'Opens the dish, where you can rate it')
-        }
-        accessibilityLabel={[
-          dish.name,
-          price,
-          average !== null ? t(`gemiddeld ${formatRating(average)} op 5`, `rated ${formatRating(average)} out of 5`) : unrated,
-          diet,
-          meta,
-        ]
-          .filter(Boolean)
-          .join(', ')}
-      >
-        {/* Alma's foto's zijn meestal PNG's met een doorzichtige achtergrond: daar
-            hoort geen grijs vlak achter. Zonder foto blijft het vakje leeg, zodat
-            de namen onder elkaar blijven staan; heeft niets in de groep een foto
-            (drank, broodjes), dan staat er geen vakje en begint de naam links. */}
-        {thumb ? (
-        <View style={[styles.thumb, dish.imageUrl && !/\.png(?:$|\?)/i.test(dish.imageUrl) ? styles.thumbFilled : null]}>
-          {dish.imageUrl ? (
-            <Image cachePolicy="memory-disk"
-              source={{ uri: dish.imageUrl }}
-              style={StyleSheet.absoluteFill}
-              contentFit="contain"
-              transition={120}
-            />
-          ) : null}
-          {dish.imageUrl && onPress ? (
-            <View style={styles.zoom}>
-              <Search size={11} strokeWidth={3} color={COLORS.yellow} />
-            </View>
-          ) : null}
-        </View>
-        ) : null}
-        <View style={styles.dishText}>
-          <Text style={styles.dishName}>{dish.name}</Text>
-          {diet || meta || rating ? (
-            <View style={styles.metaRow}>
-              {rating && average !== null ? (
-                <View style={styles.score}>
-                  <Star size={12} color={COLORS.yellowDeep} fill={COLORS.yellow} />
-                  <Text style={styles.scoreValue}>{formatRating(average)}</Text>
-                  <Text style={styles.meta}>({rating.count})</Text>
-                </View>
-              ) : rating ? (
-                <View style={styles.score}>
-                  <Star size={12} color={COLORS.muted} />
-                  <Text style={styles.meta}>{unrated}</Text>
-                </View>
-              ) : null}
-              {diet ? (
-                <View style={styles.diet}>
-                  <Text style={styles.dietText}>{diet}</Text>
-                </View>
-              ) : null}
-              {meta ? (
-                <Text style={styles.meta} numberOfLines={1}>
-                  {meta}
-                </Text>
-              ) : null}
-            </View>
-          ) : null}
-        </View>
-        {price ? <Text style={styles.price}>{price}</Text> : null}
-      </Pressable>
-      {star ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityState={{ selected: star.on }}
-          accessibilityLabel={star.on ? t(`${dish.name}: melding uitzetten`, `${dish.name}: turn off notification`) : t(`${dish.name}: melding aanzetten`, `${dish.name}: turn on notification`)}
-          accessibilityHint={star.on ? undefined : t('Je krijgt een melding wanneer het weer op het menu staat', 'You get a notification when it is on the menu again')}
-          hitSlop={6}
-          onPress={star.onPress}
-          style={({ pressed }) => [styles.star, pressed && styles.starPressed]}
-        >
-          <Bell size={19} color={star.on ? COLORS.strong : COLORS.muted} fill={star.on ? COLORS.strong : 'transparent'} />
-        </Pressable>
-      ) : star === null ? (
-        <View style={styles.star} />
-      ) : null}
-    </View>
-  );
-}
-
-/** Waar de uitleg over scoren staat: boven de eerste groep met iets om te scoren. */
-function hintPlace(restaurant: AppAlmaRestaurant): { section: string; group: number } | null {
-  for (const section of restaurant.menu) {
-    const at = section.groups.findIndex((group) => group.dishes.some((dish) => dish.rating));
-    if (at >= 0) return { section: section.title, group: at };
-  }
-  return null;
-}
-
 /**
  * De uitleg over scoren, één keer (`useScoreHint`): een navy ballon boven de eerste
- * groep met iets om te scoren, met een punt naar de foto van het eerste gerecht.
+ * tegels met iets om te scoren, met een punt naar de foto van het eerste gerecht.
  */
-function ScoreHint({ onDismiss }: { onDismiss: () => void }) {
+function ScoreHint({ onDismiss, arrowLeft }: { onDismiss: () => void; arrowLeft: number | null }) {
   return (
     <View style={styles.hint}>
       <View style={styles.hintRow}>
@@ -733,7 +941,7 @@ function ScoreHint({ onDismiss }: { onDismiss: () => void }) {
       >
         <Text style={styles.hintButtonText}>{t('Begrepen', 'Got it')}</Text>
       </Pressable>
-      <View style={styles.hintArrow} />
+      {arrowLeft !== null ? <View style={[styles.hintArrow, { left: arrowLeft }]} /> : null}
     </View>
   );
 }
@@ -808,7 +1016,7 @@ function WeekHours({
             <Text style={styles.hoursTitle}>{t('Openingsuren', 'Opening hours')}</Text>
             {!open ? (
               <Text style={styles.hoursSummary} numberOfLines={1}>
-                {dayHeading(selected)}: {selectedText ?? 'gesloten'}
+                {dayHeading(selected)}: {selectedText ?? t('gesloten', 'closed')}
               </Text>
             ) : null}
           </View>
@@ -903,56 +1111,11 @@ const styles = StyleSheet.create({
   // hij nog laadde, dan bleef de lijst zo laag en werd het menu afgesneden zodra
   // het binnenkwam (december 2026; enkel zonder cache, dus zelden na te spelen).
   content: { alignSelf: 'flex-start', paddingTop: SPACING.sm, paddingBottom: SPACING.xxl * 2, gap: SPACING.xl },
-  // Open in het groen, dicht in het grijs; geen geel bolletje meer.
   menu: {},
   section: {
     paddingHorizontal: SPACING.lg,
     paddingTop: SPACING.xl,
     gap: SPACING.sm,
-  },
-  group: { marginTop: SPACING.xs },
-  groupTitle: {
-    ...TYPE.kicker,
-    color: COLORS.muted,
-    paddingTop: SPACING.sm,
-    paddingBottom: SPACING.xs,
-  },
-  dishRow: { flexDirection: 'row', alignItems: 'stretch' },
-  dish: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingVertical: 12,
-  },
-  // Tot in de rand van de kaart, zodat de ster een ruim doel is.
-  star: {
-    width: 44,
-    marginRight: -SPACING.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  starPressed: { opacity: 0.6 },
-  // Groot genoeg om te zien wat het is, maar niet zo breed dat de namen ver van
-  // de rand beginnen (tot eind november 2026 84 breed).
-  thumb: {
-    width: 64,
-    height: 52,
-    borderRadius: RADIUS.sm,
-    overflow: 'hidden',
-  },
-  thumbFilled: { backgroundColor: COLORS.paper },
-  // Het vergrootglas: een tik toont de foto in het groot (en daar scoor je).
-  zoom: {
-    position: 'absolute',
-    right: 0,
-    bottom: 0,
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    backgroundColor: COLORS.band,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   hint: {
     backgroundColor: COLORS.band,
@@ -985,38 +1148,85 @@ const styles = StyleSheet.create({
   hintArrow: {
     position: 'absolute',
     bottom: -7,
-    left: SPACING.lg + 32 - 7,
     width: 14,
     height: 14,
     backgroundColor: COLORS.band,
     transform: [{ rotate: '45deg' }],
   },
-  dishText: { flex: 1, gap: 3 },
-  dishName: {
-    fontFamily: FONTS.medium,
-    fontSize: 15,
-    lineHeight: 20,
-    color: COLORS.ink,
+  sectionTitle: { fontFamily: FONTS.bold, fontSize: 18, letterSpacing: -0.3, color: COLORS.strong },
+  sectionHint: { ...TYPE.small, color: COLORS.muted, marginTop: 2 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.md },
+  // Een tegel van een warme maaltijd: tegels op één rij rekken mee tot dezelfde hoogte.
+  tile: { backgroundColor: COLORS.surface, borderRadius: 20, ...CARD_SHADOW },
+  tilePress: { flex: 1 },
+  tilePhoto: { height: 112, alignItems: 'center', justifyContent: 'center' },
+  tileImage: { width: '76%', height: 96 },
+  tileZoom: { position: 'absolute', right: 12, bottom: 4 },
+  tileBadge: { position: 'absolute', left: 10, top: 10 },
+  tileBell: { position: 'absolute', right: 2, top: 2, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  tileBody: { flex: 1, justifyContent: 'space-between', gap: SPACING.sm, paddingHorizontal: SPACING.md, paddingTop: SPACING.xs, paddingBottom: SPACING.md },
+  // Altijd twee regels plaats, zodat een korte naam de prijs niet hoger zet.
+  tileName: { fontFamily: FONTS.semibold, fontSize: 14, lineHeight: 18, minHeight: 36, color: COLORS.ink },
+  tileFoot: { gap: 2 },
+  tilePriceRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  tilePrice: { fontFamily: FONTS.bold, fontSize: 16, color: COLORS.ink, fontVariant: ['tabular-nums'] },
+  kindText: { fontFamily: FONTS.semibold, fontSize: 12, color: COLORS.muted },
+  kindBadge: { alignItems: 'center', justifyContent: 'center' },
+  zoom: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: COLORS.band,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  metaRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 6, rowGap: 3 },
+  soup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.sm,
+    minHeight: 96,
+    paddingLeft: SPACING.sm,
+    paddingRight: SPACING.md,
+    paddingVertical: SPACING.sm,
+    backgroundColor: COLORS.surface,
+    borderRadius: 20,
+    ...CARD_SHADOW,
+  },
+  soupPhoto: { width: 56, height: 56 },
+  soupZoom: { position: 'absolute', right: -2, bottom: -2 },
+  soupText: { flex: 1, gap: 3 },
+  soupName: { fontFamily: FONTS.semibold, fontSize: 13.5, lineHeight: 17, color: COLORS.ink },
+  soupFoot: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  soupPrice: { fontFamily: FONTS.bold, fontSize: 14, color: COLORS.ink, fontVariant: ['tabular-nums'] },
+  category: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.xs,
+    minHeight: 68,
+    paddingLeft: SPACING.lg,
+    paddingRight: SPACING.md,
+    paddingVertical: SPACING.sm,
+    backgroundColor: COLORS.surface,
+    borderRadius: 18,
+    ...CARD_SHADOW,
+  },
+  categoryOpen: { backgroundColor: COLORS.selected },
+  categoryTitle: { fontFamily: FONTS.bold, fontSize: 15, color: COLORS.strong },
+  categoryTitleOpen: { color: COLORS.onSelectedAccent },
+  categoryMeta: { ...TYPE.small, fontSize: 12, color: COLORS.muted, marginTop: 2 },
+  categoryMetaOpen: { color: COLORS.onSelected },
+  // Elke rij even hoog: plaats voor twee regels naam en de soort eronder.
+  row: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, minHeight: 76, paddingVertical: SPACING.sm },
+  rowThumb: { width: 48, height: 48 },
+  rowZoom: { position: 'absolute', right: -4, bottom: -4 },
+  rowText: { flex: 1, gap: 3 },
+  rowName: { fontFamily: FONTS.medium, fontSize: 14.5, lineHeight: 19, color: COLORS.ink },
+  rowMeta: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  rowKind: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  rowPrice: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.ink, fontVariant: ['tabular-nums'] },
   score: { flexDirection: 'row', alignItems: 'center', gap: 3 },
   scoreValue: { fontFamily: FONTS.semibold, fontSize: 12, color: COLORS.ink, fontVariant: ['tabular-nums'] },
-  diet: {
-    paddingHorizontal: 6,
-    paddingVertical: 1,
-    borderRadius: RADIUS.pill,
-    backgroundColor: COLORS.okBg,
-  },
-  dietText: { fontFamily: FONTS.semibold, fontSize: 11, color: COLORS.okInk },
   meta: { ...TYPE.small, fontSize: 12, color: COLORS.muted, flexShrink: 1 },
-  price: {
-    fontFamily: FONTS.semibold,
-    fontSize: 14,
-    color: COLORS.ink,
-    fontVariant: ['tabular-nums'],
-  },
-  more: { paddingVertical: SPACING.sm },
-  moreText: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.strong },
   hoursCard: { backgroundColor: COLORS.surface, borderRadius: 20, ...CARD_SHADOW },
   hoursHead: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, padding: SPACING.lg },
   hoursTitle: { fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.ink },
