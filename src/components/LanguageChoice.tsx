@@ -9,6 +9,7 @@ import { applyLanguage, LANG, type Lang } from '../i18n';
 import { restartApp } from '../restart';
 import { storeTheme, THEME, type ThemeMode } from '../theme/mode';
 import { FONTS, RADIUS, SPACING, THEME_COLORS } from '../theme/tokens';
+import { useHeadFrame, useWide } from '../layout';
 import { ThemeOption } from './ThemeChoice';
 
 /**
@@ -24,6 +25,9 @@ import { ThemeOption } from './ThemeChoice';
  */
 export function LanguageChoice({ onDone }: { onDone: () => void }) {
   const insets = useSafeAreaInsets();
+  // Breed (app.vtk.be op een laptop) een smalle kolom in het midden, met de kop als kaart.
+  const wide = useWide();
+  const frame = useHeadFrame();
   const [language, setLanguage] = useState<Lang>('nl');
   const [theme, setTheme] = useState<ThemeMode>(THEME);
   const { colors, head } = THEME_COLORS[theme];
@@ -51,74 +55,76 @@ export function LanguageChoice({ onDone }: { onDone: () => void }) {
 
   return (
     <View style={[StyleSheet.absoluteFill, styles.root]}>
-      <StatusBar style={head.statusBar} />
-      <View style={[styles.head, { paddingTop: insets.top + SPACING.xl }]}>
-        <Image
-          source={require('../../assets/vtk-logo.png')}
-          style={styles.logo}
-          contentFit="contain"
-          tintColor={head.title}
-          accessibilityLabel="VTK"
-        />
-        <Text accessibilityRole="header" style={styles.title}>
-          Welkom bij VTK
-        </Text>
-        <Text style={styles.subtitle}>Welcome to VTK</Text>
-      </View>
+      <View style={[styles.flex, wide && styles.wideColumn]}>
+        <StatusBar style={head.statusBar} />
+        <View style={[styles.head, { paddingTop: insets.top + SPACING.xl }, frame && { ...frame, paddingTop: SPACING.xl }]}>
+          <Image
+            source={require('../../assets/vtk-logo.png')}
+            style={styles.logo}
+            contentFit="contain"
+            tintColor={head.title}
+            accessibilityLabel="VTK"
+          />
+          <Text accessibilityRole="header" style={styles.title}>
+            Welkom bij VTK
+          </Text>
+          <Text style={styles.subtitle}>Welcome to VTK</Text>
+        </View>
 
-      <ScrollView style={styles.flex} contentContainerStyle={styles.body}>
-        <Text style={styles.section}>TAAL · LANGUAGE</Text>
-        <View accessibilityRole="radiogroup" style={styles.options}>
-          {languages.map((option) => {
-            const active = option.value === language;
-            return (
-              <Pressable
+        <ScrollView style={styles.flex} contentContainerStyle={styles.body}>
+          <Text style={styles.section}>TAAL · LANGUAGE</Text>
+          <View accessibilityRole="radiogroup" style={styles.options}>
+            {languages.map((option) => {
+              const active = option.value === language;
+              return (
+                <Pressable
+                  key={option.value}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: active }}
+                  onPress={() => setLanguage(option.value)}
+                  style={({ pressed }) => [styles.option, active && styles.optionActive, pressed && styles.pressed]}
+                >
+                  <View style={styles.optionText}>
+                    <Text style={styles.optionLabel}>{option.label}</Text>
+                    <Text style={styles.optionHint}>{option.hint}</Text>
+                  </View>
+                  <View style={[styles.radio, active && styles.radioActive]}>
+                    {active ? <Check color={colors.onSelectedAccent} size={16} strokeWidth={3} /> : null}
+                  </View>
+                </Pressable>
+              );
+            })}
+          </View>
+
+          <Text style={[styles.section, styles.sectionNext]}>KLEUR · COLOUR</Text>
+          <View accessibilityRole="radiogroup" style={styles.options}>
+            {themes.map((option) => (
+              <ThemeOption
                 key={option.value}
-                accessibilityRole="radio"
-                accessibilityState={{ selected: active }}
-                onPress={() => setLanguage(option.value)}
-                style={({ pressed }) => [styles.option, active && styles.optionActive, pressed && styles.pressed]}
-              >
-                <View style={styles.optionText}>
-                  <Text style={styles.optionLabel}>{option.label}</Text>
-                  <Text style={styles.optionHint}>{option.hint}</Text>
-                </View>
-                <View style={[styles.radio, active && styles.radioActive]}>
-                  {active ? <Check color={colors.onSelectedAccent} size={16} strokeWidth={3} /> : null}
-                </View>
-              </Pressable>
-            );
-          })}
+                mode={option.value}
+                label={option.label}
+                hint={option.hint}
+                active={option.value === theme}
+                shown={theme}
+                onPress={() => setTheme(option.value)}
+              />
+            ))}
+          </View>
+
+          <Text style={styles.note}>
+            {'Je kan dit later wijzigen onder Meer.\nYou can change this later under More.'}
+          </Text>
+        </ScrollView>
+
+        <View style={[styles.footer, { paddingBottom: insets.bottom + SPACING.lg }]}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={go}
+            style={({ pressed }) => [styles.button, pressed && styles.pressed]}
+          >
+            <Text style={styles.buttonLabel}>{language === 'en' ? 'Continue' : 'Verder'}</Text>
+          </Pressable>
         </View>
-
-        <Text style={[styles.section, styles.sectionNext]}>KLEUR · COLOUR</Text>
-        <View accessibilityRole="radiogroup" style={styles.options}>
-          {themes.map((option) => (
-            <ThemeOption
-              key={option.value}
-              mode={option.value}
-              label={option.label}
-              hint={option.hint}
-              active={option.value === theme}
-              shown={theme}
-              onPress={() => setTheme(option.value)}
-            />
-          ))}
-        </View>
-
-        <Text style={styles.note}>
-          {'Je kan dit later wijzigen onder Meer.\nYou can change this later under More.'}
-        </Text>
-      </ScrollView>
-
-      <View style={[styles.footer, { paddingBottom: insets.bottom + SPACING.lg }]}>
-        <Pressable
-          accessibilityRole="button"
-          onPress={go}
-          style={({ pressed }) => [styles.button, pressed && styles.pressed]}
-        >
-          <Text style={styles.buttonLabel}>{language === 'en' ? 'Continue' : 'Verder'}</Text>
-        </Pressable>
       </View>
     </View>
   );
@@ -128,6 +134,7 @@ const makeStyles = ({ colors: COLORS, head: HEAD }: (typeof THEME_COLORS)[ThemeM
   StyleSheet.create({
     root: { backgroundColor: COLORS.paper, zIndex: 10 },
     flex: { flex: 1 },
+    wideColumn: { width: '100%', maxWidth: 600, alignSelf: 'center' },
     head: {
       backgroundColor: HEAD.bg,
       paddingHorizontal: SPACING.xl,
