@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { Maximize2, UserRound } from 'lucide-react-native';
 import { memo, useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, {
   Easing,
   cancelAnimation,
@@ -20,6 +20,7 @@ import { t } from '../../i18n';
 import { COLORS, FONTS, PIXEL, RADIUS, SPACING, TYPE } from '../../theme/tokens';
 import { CARD_SHADOW } from '../HomeSection';
 import { EilandViewer } from './EilandViewer';
+import { useScreenSize } from '../../layout';
 
 /**
  * Je figuur als avatar: het hoofd en de schouders recht van voren, op een pastel tegel
@@ -149,7 +150,7 @@ export const GroupPhotoCard = memo(function GroupPhotoCard({
   /** Wie zelf nog geen figuur heeft, kan er hier een maken. */
   onMake?: () => void;
 }) {
-  const { width } = useWindowDimensions();
+  const { width } = useScreenSize();
   const [zoomed, setZoomed] = useState(false);
   const [picked, setPicked] = useState<string | null>(null);
   const people = useMemo(() => withFigure(members), [members]);

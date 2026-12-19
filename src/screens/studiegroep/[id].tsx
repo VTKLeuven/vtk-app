@@ -3,7 +3,7 @@ import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 
 import { ChevronRight, Coffee, Maximize2, MessageCircle, Settings2, X } from 'lucide-react-native';
 import { memo, startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, AppState, Pressable, RefreshControl, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Alert, AppState, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 
 import type {
   AppStudyFestivity,
@@ -41,6 +41,7 @@ import { useTabRouter } from '../../navigation';
 import { IS_DARK } from '../../theme/mode';
 import { COLORS, FONTS, HEAD, PIXEL, RADIUS, SPACING, TYPE } from '../../theme/tokens';
 import { groupErrorText } from './nieuw';
+import { useScreenSize } from '../../layout';
 
 /** Hoe vaak de lijst ververst terwijl ze openstaat. */
 const REFRESH_MS = 45_000;
@@ -62,7 +63,7 @@ export default function StudiegroepScreen() {
   const router = useTabRouter();
   const festivity = useFestivity();
   const params = useLocalSearchParams<{ id: string }>();
-  const { width } = useWindowDimensions();
+  const { width } = useScreenSize();
   const [id, setId] = useState(params.id);
   const [sheet, setSheet] = useState<'groups' | 'nudge' | null>(null);
   const [zoomed, setZoomed] = useState(false);

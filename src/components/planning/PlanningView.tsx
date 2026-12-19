@@ -4,21 +4,7 @@ import { AlertTriangle, CalendarPlus, Check, ChevronLeft, ChevronRight, Flag, Gr
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Reanimated, { runOnJS, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import {
-  Animated,
-  type FlatList,
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  type ScrollViewInstance,
-  StyleSheet,
-  Text,
-  useWindowDimensions,
-  View,
-  type LayoutChangeEvent,
-  type NativeScrollEvent,
-  type NativeSyntheticEvent,
-} from 'react-native';
+import { Animated, type FlatList, Pressable, RefreshControl, ScrollView, type ScrollViewInstance, StyleSheet, Text, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 
 import type { AppLocale, AppPlanningPersonal } from '../../api/contract';
 import { messageFor } from '../../api/useResource';
@@ -59,6 +45,7 @@ import { YellowRoundButton } from '../YellowHead';
 import { t } from '../../i18n';
 import { TabBarSpacer, useTabBarSpace } from '../TabBar';
 import { usePagerLock } from '../TabPager';
+import { useScreenSize } from '../../layout';
 
 const GUTTER = 44;
 /** De hoogte van een uur in de week waarmee ze de eerste keer opent. Knijpen verandert ze; zie `usePinchZoom`. */
@@ -660,7 +647,7 @@ function Grid({
   /** Wiens rooster je ziet, zolang er een vriend gekozen is. */
   legend: React.ReactNode;
 }) {
-  const { width } = useWindowDimensions();
+  const { width } = useScreenSize();
   // Het raster staat in een witte kaart met een marge links en rechts.
   const column = (width - GRID_MARGIN * 2 - GUTTER) / visibleDays;
   const startIndex = startDate ? days.indexOf(startDate) : -1;

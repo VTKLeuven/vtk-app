@@ -22,6 +22,7 @@ import { AppProvider, useApp } from '../src/state/app';
 import { trackEvent, UsageTracker } from '../src/usage';
 import { useAppUpdates } from '../src/updates';
 import { COLORS, HEAD, SCANNER } from '../src/theme/tokens';
+import { WebRoot } from '../src/web/root';
 
 void SplashScreen.preventAutoHideAsync();
 
@@ -128,6 +129,7 @@ export default function RootLayout() {
             />
           </Stack>
           {askLanguage ? <LanguageChoice onDone={() => setAskLanguage(false)} /> : null}
+          <WebRoot />
         </AppProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>

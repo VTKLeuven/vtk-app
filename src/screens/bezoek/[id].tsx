@@ -2,7 +2,7 @@ import { useFestivity } from '../../blokken/feest';
 import { useLocalSearchParams } from 'expo-router';
 import { Maximize2 } from 'lucide-react-native';
 import { memo, useMemo, useState } from 'react';
-import { Alert, Pressable, RefreshControl, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { Alert, Pressable, RefreshControl, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { STUDY_NOTE_FLOWERS, STUDY_NOTE_KINDS, STUDY_NOTE_MAX_TEXT, type AppStudyNoteKind } from '../../api/contract';
 import { EMPTY, isBlank } from '../../avatar/drawing';
@@ -22,6 +22,7 @@ import { Button, Card, CardList, ErrorState, Loading, SectionHeading, StaleNotic
 import { t } from '../../i18n';
 import { IS_DARK } from '../../theme/mode';
 import { COLORS, FONTS, PIXEL, RADIUS, SPACING, TYPE } from '../../theme/tokens';
+import { useScreenSize } from '../../layout';
 
 /** Hoe hoog een ruïne stond voor ze instortte, zie je op bezoek niet: ze staat er als die van een werf over de helft. */
 const WERF = 0.6;
@@ -37,7 +38,7 @@ export default function BezoekScreen() {
   const params = useLocalSearchParams<{ id: string; groep?: string }>();
   const userId = params.id;
   const groupId = params.groep ?? '';
-  const { width } = useWindowDimensions();
+  const { width } = useScreenSize();
   const [drawingNow, setDrawingNow] = useState(false);
   const [zoomed, setZoomed] = useState(false);
   const resource = useResource('studeren-bezoek', () => fetchStudyMemberIsland(groupId, userId), `${groupId}:${userId}`);

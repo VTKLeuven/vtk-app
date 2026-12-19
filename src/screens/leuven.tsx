@@ -2,7 +2,7 @@ import { useFestivity } from '../blokken/feest';
 import { useFocusEffect } from 'expo-router';
 import { ChevronRight, Maximize2, X } from 'lucide-react-native';
 import { useCallback, useMemo, useState } from 'react';
-import { Alert, Pressable, RefreshControl, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Alert, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 
 import { STUDY_RUIN_CLEAR_PRICE, STUDY_VISITORS, type AppStudyBuild, type AppStudyCity, type AppStudyLandmark, type AppStudyCityPeriod, type AppStudyNote, type AppStudyOverview, type AppStudyVisitorFind, type AppStudyVisitorKey } from '../api/contract';
 import { clearStudyRuin, fetchStudyCity, fetchStudyCollection, fetchStudyOverview, findStudyVisitor, removeStudyNote } from '../api/endpoints';
@@ -29,6 +29,7 @@ import { IS_EN, t } from '../i18n';
 import { useTabRouter } from '../navigation';
 import { IS_DARK } from '../theme/mode';
 import { COLORS, FONTS, PIXEL, SPACING, TYPE } from '../theme/tokens';
+import { useScreenSize } from '../layout';
 
 /** Meer percelen worden te klein om nog iets te zien; dan staan de nieuwste er. */
 const MAX_PLOTS = 120;
@@ -56,7 +57,7 @@ const WHEN = new Intl.DateTimeFormat(IS_EN ? 'en-GB' : 'nl-BE', {
 export default function LeuvenScreen() {
   const router = useTabRouter();
   const festivity = useFestivity();
-  const { width } = useWindowDimensions();
+  const { width } = useScreenSize();
   const [period, setPeriod] = useState<AppStudyCityPeriod>('week');
   const [back, setBack] = useState(0);
   const [allBuilds, setAllBuilds] = useState(false);

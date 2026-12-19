@@ -1,7 +1,7 @@
 import { useLocalSearchParams } from 'expo-router';
 import { LockKeyhole } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { Modal, Pressable, RefreshControl, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Modal, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 
 import type { AppStudyMemberState, AppStudyMemberStats } from '../../api/contract';
 import { fetchStudyMemberStats, fetchStudyOverview } from '../../api/endpoints';
@@ -19,6 +19,7 @@ import { IS_EN, LANG, t } from '../../i18n';
 import { useTabRouter } from '../../navigation';
 import { shortDay } from '../../planning/grid';
 import { COLORS, FONTS, SPACING, TYPE } from '../../theme/tokens';
+import { useScreenSize } from '../../layout';
 
 type Period = AppStudyMemberStats['period'];
 
@@ -122,7 +123,7 @@ export default function StudiegenootScreen() {
  */
 function AvatarZoom({ member }: { member: AppStudyMemberState }) {
   const [open, setOpen] = useState(false);
-  const { width } = useWindowDimensions();
+  const { width } = useScreenSize();
   const size = Math.min(width - SPACING.xl * 2, 320);
   return (
     <>

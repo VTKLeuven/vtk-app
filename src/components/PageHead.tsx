@@ -12,6 +12,7 @@ import type { AppImageCrop } from '../api/contract';
 import { CroppedPhoto } from './CroppedPhoto';
 import { CARD_SHADOW } from './HomeSection';
 import { t } from '../i18n';
+import { useHeadFrame } from '../layout';
 
 export type HeadTab<T extends string> = {
   value: T;
@@ -89,6 +90,7 @@ export function PageHead<T extends string = string>({
   children?: React.ReactNode;
 }) {
   const insets = useSafeAreaInsets();
+  const frame = useHeadFrame();
   const router = useRouter();
   const showBack = back && router.canGoBack();
   useStatusBar(HEAD.statusBar);
@@ -99,7 +101,7 @@ export function PageHead<T extends string = string>({
   if (inline || (showBack && !compact)) {
     const long = title.length > LONG_TITLE;
     return (
-      <View style={[styles.head, styles.headInline, { paddingTop: insets.top + SPACING.xs }]}>
+      <View style={[styles.head, styles.headInline, { paddingTop: insets.top + SPACING.xs }, frame]}>
         <View style={styles.inlineRow}>
           {showBack ? (
             <Pressable
@@ -167,6 +169,7 @@ export function PageHead<T extends string = string>({
         styles.head,
         compact && styles.headCompact,
         { paddingTop: insets.top + (compact ? SPACING.xs : SPACING.sm) },
+        frame,
       ]}
     >
       {showBack ? (
@@ -289,13 +292,14 @@ export function PhotoHead({
   children?: React.ReactNode;
 }) {
   const insets = useSafeAreaInsets();
+  const frame = useHeadFrame();
   const router = useRouter();
   const showBack = back && router.canGoBack();
   useStatusBar('light');
 
   return (
     <View>
-      <View style={[photo.frame, { height: height + insets.top }]}>
+      <View style={[photo.frame, { height: height + insets.top }, frame ? { ...frame, paddingTop: 0, overflow: 'hidden' } : null]}>
         {/* Een foto uit de app zelf staat er meteen; enkel een foto van het net vloeit in. */}
         <CroppedPhoto source={image} crop={crop} kind="hero" />
         {showBack ? (

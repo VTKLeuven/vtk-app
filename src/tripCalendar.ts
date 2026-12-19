@@ -1,4 +1,4 @@
-import { Alert } from 'react-native';
+import { Alert, Platform } from 'react-native';
 
 import { planningOperation } from './api/endpoints';
 import { messageFor } from './api/useResource';
@@ -22,7 +22,7 @@ export function chooseTripCalendar(train: Train, plan: TripPlan | null, trip: Tr
   }
   Alert.alert(t('Waar zetten?', 'Add where?'), t('Kies waar deze rit komt te staan.', 'Choose where this journey goes.'), [
     { text: t('VTK-planning', 'VTK planning'), onPress: () => void addTripToPlanning(train, plan, trip, locale) },
-    { text: t('Agenda van je gsm', 'Phone calendar'), onPress: () => void addTripToCalendar(train, plan, trip, locale) },
+    { text: Platform.OS === 'web' ? t('Agendabestand (.ics)', 'Calendar file (.ics)') : t('Agenda van je gsm', 'Phone calendar'), onPress: () => void addTripToCalendar(train, plan, trip, locale) },
     { text: t('Annuleer', 'Cancel'), style: 'cancel' },
   ]);
 }

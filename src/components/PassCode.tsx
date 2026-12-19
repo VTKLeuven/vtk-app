@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
 import { fetchVouchers } from '../api/endpoints';
 import { COLORS, RADIUS, SPACING, TYPE } from '../theme/tokens';
 import { Button } from './ui';
 import { VtkQr } from './VtkQr';
 import { t } from '../i18n';
+import { useScreenSize } from '../layout';
 
 /**
  * Jouw pas: één code voor alles wat je aan een balie toont.
@@ -24,7 +25,7 @@ import { t } from '../i18n';
  * achter een telefoonhoesje te weinig.
  */
 export function PassCode({ caption }: { caption?: string }) {
-  const { width } = useWindowDimensions();
+  const { width } = useScreenSize();
   const [pass, setPass] = useState<string | null>(null);
   const [expiresAt, setExpiresAt] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);

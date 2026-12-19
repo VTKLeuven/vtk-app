@@ -1931,6 +1931,9 @@ export async function handleDemoRequest(
     if (Array.isArray(body.subjects)) state.studySubjects = body.subjects;
     return buildStudyOverview();
   }
+  if (pathname === '/api/app/v1/studeren/examens') {
+    return { today: isoAt(0, 12, 0).slice(0, 10), others: [], mine: [], shareExams: true };
+  }
   if (pathname.startsWith('/api/app/v1/studeren/')) {
     if (pathname.endsWith('/bericht')) return { sent: 0 };
     if (pathname.endsWith('/bezoeker')) {

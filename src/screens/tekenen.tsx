@@ -1,6 +1,6 @@
 import { Plus } from 'lucide-react-native';
 import { useRef, useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { STUDY_AVATAR_DRAWN, STUDY_DRAWING_PRICE, STUDY_DRAWING_SLOTS, type AppStudyShop } from '../api/contract';
 import { fetchStudyShop, updateStudyShop } from '../api/endpoints';
@@ -16,6 +16,7 @@ import { Coins, DrawingImage } from '../components/studies/blokArt';
 import { Button, ErrorState, Loading } from '../components/ui';
 import { t } from '../i18n';
 import { COLORS, FONTS, HEAD, SPACING, TYPE } from '../theme/tokens';
+import { useScreenSize } from '../layout';
 
 const KEY = `avatar:${STUDY_AVATAR_DRAWN}`;
 
@@ -26,7 +27,7 @@ const KEY = `avatar:${STUDY_AVATAR_DRAWN}`;
  * tekenblad (`STUDY_DRAWING_PRICE`).
  */
 export default function TekenenScreen() {
-  const { width } = useWindowDimensions();
+  const { width } = useScreenSize();
   const resource = useResource('studeren-winkel', fetchStudyShop);
   const [fresh, setFresh] = useState<AppStudyShop | null>(null);
   const shop = fresh ?? resource.data;

@@ -55,6 +55,7 @@ import { IS_NAVY } from '../theme/mode';
 import { COLORS, FONTS, HEAD, RADIUS, SPACING, TYPE } from '../theme/tokens';
 import { t } from '../i18n';
 import { TabBarSpacer } from '../components/TabBar';
+import { TWO_COLUMNS_MIN, useScreenSize, useWide } from '../layout';
 
 /** Zoveel evenementen staan er onder "Ook binnenkort"; de rest staat in Kalender. */
 const MAX_LATER = 30;
@@ -98,6 +99,10 @@ const HERO_AHEAD_DAYS = 120;
  * voor dit ene scherm en geen nieuwe regel voor de rest van de app.
  */
 export default function HomeScreen() {
+  // Breed staan de delen onder de kop in twee kolommen (`src/layout.ts`).
+  const wide = useWide();
+  const columnWidth = useScreenSize().width;
+  const twoColumns = wide && columnWidth >= TWO_COLUMNS_MIN;
   // Een tik op de tab waar je al staat, scrolt naar boven.
   const topRef = useRef<ScrollViewInstance>(null);
   useScrollToTop(topRef);
@@ -276,6 +281,151 @@ export default function HomeScreen() {
     bib: <LibraryCard />,
   };
 
+  // De delen onder de kop, als blokken: op een telefoon onder elkaar in deze
+  // volgorde, breed (app.vtk.be, een tablet liggend) in twee kolommen.
+  const lessonsPart = (
+      <>
+        {/* Je volgende lessen, voor wie een lessenrooster koppelde. Zonder
+            rooster of zonder komende lessen tekent dit niets. */}
+        <UpcomingLessonsList
+          upcoming={upcoming}
+          onOpen={(uid) =>
+            // Altijd Planning in de week, ook wie Kalender op Evenementen liet staan.
+            router.push({
+              pathname: '/kalender',
+              params: { tab: 'planning', week: '1', n: String(Date.now()), les: uid ?? '' },
+            })
+          }
+        />
+      </>
+  );
+  const forYouPart = (
+      <>
+        {/* Wat op jou wacht, tussen je lessen en de Alma's: na "wat heb ik nu"
+            komt "wat moet ik nog doen". De volgorde kies je zelf (`src/homeLayout.ts`). */}
+        <HomeSection
+          title={t('Voor jou', 'For you')}
+          link={{
+            label: t('Aanpassen', 'Edit'),
+            accessibilityLabel: t('Voor jou aanpassen', 'Edit For you'),
+            onPress: () => setArranging(true),
+          }}
+        >
+          <View style={styles.stack}>
+            {forYouShown.map((key) => (
+              <Fragment key={key}>{forYou[key]}</Fragment>
+            ))}
+          </View>
+          <ArrangeSheet
+            visible={arranging}
+            title={t('Voor jou', 'For you')}
+            hint={t(
+              'Kies wat er staat en in welke volgorde. Wat er op een dag niet is (geen verkoop, geen treinen), valt gewoon weg.',
+              'Choose what shows and in what order. What is not there on a given day (no sale, no trains) simply drops out.',
+            )}
+            items={forYouShown.map((key) => FOR_YOU_ITEMS[key])}
+            hidden={forYouOrder.filter((key) => forYouHidden.includes(key)).map((key) => FOR_YOU_ITEMS[key])}
+            minimum={0}
+            onChange={setForYouShown}
+            onReset={() => setForYouShown([...FOR_YOU_KEYS])}
+            onClose={() => setArranging(false)}
+          />
+        </HomeSection>
+      </>
+  );
+  const almaPart = (
+      <>
+        {/* De Alma's op campus: open of niet, en wat er warm op het menu staat. */}
+        <AlmaToday />
+      </>
+  );
+  const announcePart = (
+      <>
+        {today.announcement ? (
+          <View style={styles.block}>
+            <Card featured>
+              <Text style={styles.cardTitle}>{today.announcement.title}</Text>
+              <Prose>{today.announcement.body}</Prose>
+              {today.announcement.ctaUrl ? (
+                <Button
+                  label={today.announcement.ctaLabel ?? t('Meer weten', 'Learn more')}
+                  variant="ghost"
+                  onPress={() =>
+                    void WebBrowser.openBrowserAsync(today.announcement!.ctaUrl as string)
+                  }
+                />
+              ) : null}
+            </Card>
+          </View>
+        ) : null}
+      </>
+  );
+  const laterPart = (
+      <>
+        {later.length > 0 ? (
+          <HomeSection
+            title={t('Ook binnenkort', 'Coming up')}
+            bleed
+            link={{
+              label: t('Kalender', 'Calendar'),
+              accessibilityLabel: t('Naar de evenementen in de kalender', 'To the events in the calendar'),
+              // Het tabblad Evenementen, en niet de planning waarop Kalender opent.
+              onPress: () => router.push({ pathname: '/kalender', params: { tab: 'agenda', n: String(Date.now()) } }),
+            }}
+          >
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.laterList}
+            >
+              {later.map((event) => (
+                <LaterCard
+                  key={event.id}
+                  event={event}
+                  today={day}
+                  locale={locale}
+                  onPress={() => router.push(`/evenement/${event.id}`)}
+                />
+              ))}
+            </ScrollView>
+          </HomeSection>
+        ) : null}
+      </>
+  );
+  const spelPart = (
+      <>
+        <SpelHome />
+      </>
+  );
+  const quickPart = (
+      <>
+        <QuickLinks
+          onOpen={(route) => {
+            // `/studies?tab=cudi`: de query als parameter, anders komt het vraagteken in het pad.
+            const [pathname, query] = route.split('?');
+            router.push(query ? { pathname, params: Object.fromEntries(new URLSearchParams(query)) } : pathname);
+          }}
+          mediaCover={bakske?.coverUrl ? mediaUrl(bakske.coverUrl) : null}
+        />
+      </>
+  );
+  const loginPart = (
+      <>
+        {!viewer ? (
+          <View style={styles.block}>
+            <Card featured>
+              <Text style={styles.cardTitle}>{t('Log in met je VTK-account', 'Log in with your VTK account')}</Text>
+              <Text style={styles.cardBody}>
+                Zonder inloggen kan je alles lezen. Broodjes, tickets, je bonnetjes en je shiften
+                vragen een account; hetzelfde als op de site, KU Leuven-login inbegrepen.
+              </Text>
+              <Button label={t('Inloggen', 'Log in')} onPress={() => router.push('/inloggen')} />
+            </Card>
+          </View>
+        ) : null}
+      </>
+  );
+
   return (
     <View style={styles.root}>
       <ScrollView ref={topRef}
@@ -325,123 +475,35 @@ export default function HomeScreen() {
           </View>
         ) : null}
 
-        {/* Je volgende lessen, voor wie een lessenrooster koppelde. Zonder
-            rooster of zonder komende lessen tekent dit niets. */}
-        <UpcomingLessonsList
-          upcoming={upcoming}
-          onOpen={(uid) =>
-            // Altijd Planning in de week, ook wie Kalender op Evenementen liet staan.
-            router.push({
-              pathname: '/kalender',
-              params: { tab: 'planning', week: '1', n: String(Date.now()), les: uid ?? '' },
-            })
-          }
-        />
-
-        {/* Wat op jou wacht, tussen je lessen en de Alma's: na "wat heb ik nu"
-            komt "wat moet ik nog doen". De volgorde kies je zelf (`src/homeLayout.ts`). */}
-        <HomeSection
-          title={t('Voor jou', 'For you')}
-          link={{
-            label: t('Aanpassen', 'Edit'),
-            accessibilityLabel: t('Voor jou aanpassen', 'Edit For you'),
-            onPress: () => setArranging(true),
-          }}
-        >
-          <View style={styles.stack}>
-            {forYouShown.map((key) => (
-              <Fragment key={key}>{forYou[key]}</Fragment>
-            ))}
-          </View>
-          <ArrangeSheet
-            visible={arranging}
-            title={t('Voor jou', 'For you')}
-            hint={t(
-              'Kies wat er staat en in welke volgorde. Wat er op een dag niet is (geen verkoop, geen treinen), valt gewoon weg.',
-              'Choose what shows and in what order. What is not there on a given day (no sale, no trains) simply drops out.',
-            )}
-            items={forYouShown.map((key) => FOR_YOU_ITEMS[key])}
-            hidden={forYouOrder.filter((key) => forYouHidden.includes(key)).map((key) => FOR_YOU_ITEMS[key])}
-            minimum={0}
-            onChange={setForYouShown}
-            onReset={() => setForYouShown([...FOR_YOU_KEYS])}
-            onClose={() => setArranging(false)}
-          />
-        </HomeSection>
-
-        {/* De Alma's op campus: open of niet, en wat er warm op het menu staat. */}
-        <AlmaToday />
-
-        {today.announcement ? (
-          <View style={styles.block}>
-            <Card featured>
-              <Text style={styles.cardTitle}>{today.announcement.title}</Text>
-              <Prose>{today.announcement.body}</Prose>
-              {today.announcement.ctaUrl ? (
-                <Button
-                  label={today.announcement.ctaLabel ?? t('Meer weten', 'Learn more')}
-                  variant="ghost"
-                  onPress={() =>
-                    void WebBrowser.openBrowserAsync(today.announcement!.ctaUrl as string)
-                  }
-                />
-              ) : null}
-            </Card>
-          </View>
-        ) : null}
-
-        {later.length > 0 ? (
-          <HomeSection
-            title={t('Ook binnenkort', 'Coming up')}
-            bleed
-            link={{
-              label: t('Kalender', 'Calendar'),
-              accessibilityLabel: t('Naar de evenementen in de kalender', 'To the events in the calendar'),
-              // Het tabblad Evenementen, en niet de planning waarop Kalender opent.
-              onPress: () => router.push({ pathname: '/kalender', params: { tab: 'agenda', n: String(Date.now()) } }),
-            }}
-          >
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.laterList}
-            >
-              {later.map((event) => (
-                <LaterCard
-                  key={event.id}
-                  event={event}
-                  today={day}
-                  locale={locale}
-                  onPress={() => router.push(`/evenement/${event.id}`)}
-                />
-              ))}
-            </ScrollView>
-          </HomeSection>
-        ) : null}
-
-        <SpelHome />
-
-        <QuickLinks
-          onOpen={(route) => {
-            // `/studies?tab=cudi`: de query als parameter, anders komt het vraagteken in het pad.
-            const [pathname, query] = route.split('?');
-            router.push(query ? { pathname, params: Object.fromEntries(new URLSearchParams(query)) } : pathname);
-          }}
-          mediaCover={bakske?.coverUrl ? mediaUrl(bakske.coverUrl) : null}
-        />
-
-        {!viewer ? (
-          <View style={styles.block}>
-            <Card featured>
-              <Text style={styles.cardTitle}>{t('Log in met je VTK-account', 'Log in with your VTK account')}</Text>
-              <Text style={styles.cardBody}>
-                Zonder inloggen kan je alles lezen. Broodjes, tickets, je bonnetjes en je shiften
-                vragen een account; hetzelfde als op de site, KU Leuven-login inbegrepen.
-              </Text>
-              <Button label={t('Inloggen', 'Log in')} onPress={() => router.push('/inloggen')} />
-            </Card>
-          </View>
-        ) : null}
+        {twoColumns ? (
+          <>
+            <View style={styles.columns}>
+              <View style={styles.columnMain}>
+                {lessonsPart}
+                {forYouPart}
+                {announcePart}
+              </View>
+              <View style={styles.columnSide}>
+                {almaPart}
+                {spelPart}
+                {quickPart}
+              </View>
+            </View>
+            {laterPart}
+            {loginPart}
+          </>
+        ) : (
+          <>
+            {lessonsPart}
+            {forYouPart}
+            {almaPart}
+            {announcePart}
+            {laterPart}
+            {spelPart}
+            {quickPart}
+            {loginPart}
+          </>
+        )}
 
         <TabBarSpacer />
       </ScrollView>
@@ -577,6 +639,10 @@ const styles = StyleSheet.create({
   pressedHead: { opacity: 0.7 },
 
   services: { marginTop: SPACING.xl - 4, paddingHorizontal: SPACING.lg },
+  // Breed: links wat op jou wacht, rechts de Alma, spelen en snel naar.
+  columns: { flexDirection: 'row', alignItems: 'flex-start' },
+  columnMain: { flex: 3, minWidth: 0 },
+  columnSide: { flex: 2, minWidth: 0 },
   stack: { gap: 10 },
   block: { marginTop: SPACING.xl + 2, paddingHorizontal: SPACING.lg },
   pressed: { opacity: 0.7 },

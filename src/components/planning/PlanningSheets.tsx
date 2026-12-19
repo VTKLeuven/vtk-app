@@ -24,21 +24,7 @@ import {
   X,
 } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  Alert,
-  Linking,
-  type LayoutChangeEvent,
-  type NativeScrollEvent,
-  type NativeSyntheticEvent,
-  type ScrollViewInstance,
-  Pressable,
-  ScrollView,
-  Share,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { Alert, Linking, Platform, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { AppPlanning, AppPlanningSession, AppRooms } from '../../api/contract';
@@ -657,12 +643,15 @@ export function ExportSheet({
         {t('Heb je het rooster van KU Leuven al in je agenda? Haal het weg, anders zie je alles dubbel.', 'Already have the KU Leuven timetable in your calendar? Remove it, or you will see everything twice.')}
       </Text>
       <View style={styles.actions}>
-        <ActionRow
-          icon={CalendarDays}
-          label={t("Agenda's van je gsm", 'Calendars on your phone')}
-          hint={t('Je eigen afspraken tussen je lessen.', 'Your own events between your classes.')}
-          onPress={onPhoneCalendars}
-        />
+        {/* Een browser kan de agenda's van je toestel niet lezen (app.vtk.be). */}
+        {Platform.OS === 'web' ? null : (
+          <ActionRow
+            icon={CalendarDays}
+            label={t("Agenda's van je gsm", 'Calendars on your phone')}
+            hint={t('Je eigen afspraken tussen je lessen.', 'Your own events between your classes.')}
+            onPress={onPhoneCalendars}
+          />
+        )}
         <ActionRow
           icon={Link2}
           label={t('Maak een nieuwe link', 'Create a new link')}

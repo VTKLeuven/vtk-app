@@ -66,12 +66,15 @@ export function setChosenCalendars(ids: string[]): void {
 }
 
 export async function calendarAccess(): Promise<Access> {
+  // In de browser (app.vtk.be) is er geen agenda van het toestel.
+  if (Platform.OS === 'web') return 'denied';
   const permission = await Calendar.getCalendarPermissionsAsync().catch(() => null);
   if (permission?.status === 'granted') return 'granted';
   return permission?.canAskAgain === false ? 'denied' : 'ask';
 }
 
 export async function askCalendarAccess(): Promise<Access> {
+  if (Platform.OS === 'web') return 'denied';
   const permission = await Calendar.requestCalendarPermissionsAsync().catch(() => null);
   if (permission?.status === 'granted') return 'granted';
   return permission?.canAskAgain === false ? 'denied' : 'ask';

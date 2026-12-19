@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react';
 
 import { IS_EN } from '../i18n';
 import { getPref, setPref } from '../storage';
+import { externalOrigin } from '../layout';
 
 /**
  * Almadle (december 2026): raad het Alma-gerecht van vandaag in zes beurten, zoals op
@@ -19,6 +20,8 @@ import { getPref, setPref } from '../storage';
  */
 
 const ORIGIN = 'https://almadle.be';
+/** Voor `fetch`: op het web via app.vtk.be (`externalOrigin`); de foto blijft rechtstreeks. */
+const API = externalOrigin(ORIGIN, 'almadle');
 
 export type AlmadleDish = {
   id: number;
@@ -32,7 +35,7 @@ export type AlmadleDish = {
 export type AlmadleDay = { date: string; targetId: number; maxAttempts: number; dishes: AlmadleDish[] };
 
 export async function fetchAlmadle(date: string): Promise<AlmadleDay> {
-  const response = await fetch(`${ORIGIN}/api/app/daily?date=${encodeURIComponent(date)}`, { headers: { Accept: 'application/json' } });
+  const response = await fetch(`${API}/api/app/daily?date=${encodeURIComponent(date)}`, { headers: { Accept: 'application/json' } });
   if (!response.ok) throw new Error(`Almadle ${response.status}`);
   const body = (await response.json()) as AlmadleDay;
   if (!Array.isArray(body.dishes) || !body.dishes.some((dish) => dish.id === body.targetId)) throw new Error('Almadle: geen gerecht');
@@ -46,7 +49,7 @@ export function almadleImage(date: string, stage: number): string {
 
 /** Een uitslag voor de telling van Almadle. Mag mislukken. */
 export function trackAlmadle(result: 'started' | 'won' | 'lost', guesses: number, targetId: number, date: string): void {
-  void fetch(`${ORIGIN}/api/track`, {
+  void fetch(`${API}/api/track`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ mode: 'daily', result, guesses, targetId, seed: date }),

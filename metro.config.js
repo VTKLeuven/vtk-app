@@ -35,4 +35,25 @@ function commit() {
 
 if (!process.env.EXPO_PUBLIC_COMMIT) process.env.EXPO_PUBLIC_COMMIT = commit();
 
-module.exports = getDefaultConfig(__dirname);
+const config = getDefaultConfig(__dirname);
+
+/**
+ * **De webversie** (app.vtk.be, december 2026, zie `docs/web.md`). Voor het web
+ * komen een paar pakketten uit `src/web/` in de plaats van hun eigen webkant:
+ * `expo-web-browser` opent daar anders een popupvenster in plaats van een tabblad,
+ * en `expo-notifications` meldt dat er in een browser geen meldingen zijn.
+ * Voor iOS en Android verandert er niets.
+ */
+const WEB_SHIMS = {
+  'expo-web-browser': 'src/web/webBrowser.ts',
+  'expo-notifications': 'src/web/notifications.ts',
+};
+const defaultResolve = config.resolver.resolveRequest;
+config.resolver.resolveRequest = (context, moduleName, platform) => {
+  if (platform === 'web' && WEB_SHIMS[moduleName]) {
+    return { type: 'sourceFile', filePath: require('path').join(__dirname, WEB_SHIMS[moduleName]) };
+  }
+  return (defaultResolve ?? context.resolveRequest)(context, moduleName, platform);
+};
+
+module.exports = config;

@@ -1,6 +1,6 @@
 import { useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
-import { useWindowDimensions, StyleSheet, Text, View } from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 
 import { HeadScroll } from '../../components/HeadScroll';
@@ -10,6 +10,7 @@ import { songById, type SongBlock, type SongLine } from '../../liederboek';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../../theme/tokens';
 import { t } from '../../i18n';
 import { WEBVIEW_DECELERATION } from '../../webView';
+import { useScreenSize } from '../../layout';
 
 /**
  * Eén lied uit het liederboek: de paginanummers, wie het schreef, de tekst per
@@ -130,23 +131,34 @@ function Line({ line, chorus }: { line: SongLine; chorus: boolean }) {
  * de link eronder YouTube zelf.
  */
 function Video({ id, title }: { id: string; title: string }) {
-  const { width } = useWindowDimensions();
+  const { width } = useScreenSize();
   const height = Math.round(((width - SPACING.lg * 2) * 9) / 16);
   const page = `<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><style>html,body{margin:0;background:#0E1A36;height:100%}iframe{border:0;width:100%;height:100%}</style></head><body><iframe src="https://www.youtube-nocookie.com/embed/${id}?playsinline=1&rel=0" title="${title.replace(/"/g, '&quot;')}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></body></html>`;
   return (
     <View style={styles.video}>
       <Text style={styles.videoTitle}>Video</Text>
       <View style={[styles.player, { height }]}>
-        <WebView
-          source={{ html: page, baseUrl: 'https://vtk.be' }}
-          originWhitelist={['*']}
-          allowsInlineMediaPlayback
-          allowsFullscreenVideo
-          mediaPlaybackRequiresUserAction
-          scrollEnabled={false}
-          decelerationRate={WEBVIEW_DECELERATION}
-          style={styles.web}
-        />
+        {Platform.OS === 'web' ? (
+          // In de browser (app.vtk.be) gewoon het frame van YouTube zelf.
+          <iframe
+            src={`https://www.youtube-nocookie.com/embed/${id}?rel=0`}
+            title={title}
+            allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+            allowFullScreen
+            style={{ border: 0, width: '100%', height: '100%' }}
+          />
+        ) : (
+          <WebView
+            source={{ html: page, baseUrl: 'https://vtk.be' }}
+            originWhitelist={['*']}
+            allowsInlineMediaPlayback
+            allowsFullscreenVideo
+            mediaPlaybackRequiresUserAction
+            scrollEnabled={false}
+            decelerationRate={WEBVIEW_DECELERATION}
+            style={styles.web}
+          />
+        )}
       </View>
       <Text
         style={styles.videoLink}

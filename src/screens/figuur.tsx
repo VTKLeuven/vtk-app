@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { Check, RotateCw } from 'lucide-react-native';
 import { memo, useCallback, useMemo, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { STUDY_AVATAR_FIGURE, STUDY_LOOK_DEFAULT, type AppStudyLook, type AppStudyLookPart, type AppStudyShop } from '../api/contract';
 import { fetchStudyShop, updateStudyShop } from '../api/endpoints';
@@ -18,6 +18,7 @@ import { Coins, Segments } from '../components/studies/blokArt';
 import { Button, ErrorState, Loading } from '../components/ui';
 import { t } from '../i18n';
 import { COLORS, FONTS, HEAD, PIXEL, RADIUS, SPACING, TYPE } from '../theme/tokens';
+import { useScreenSize } from '../layout';
 
 type Tab = 'lichaam' | 'gezicht' | 'haar' | 'kleren' | 'hoofd' | 'extra';
 const TABS: { value: Tab; label: string }[] = [
@@ -333,7 +334,7 @@ export default function FiguurScreen() {
 
 /** De figuur in het groot, schuin of recht van voren, en om te draaien. */
 const Stage = memo(function Stage({ look }: { look: AppStudyLook }) {
-  const { width } = useWindowDimensions();
+  const { width } = useScreenSize();
   const [view, setView] = useState<'figuur' | 'portret'>('figuur');
   const [turns, setTurns] = useState(0);
   const image = useFigureImage(look, view, 4, view === 'figuur' ? turns : 0, true);
@@ -441,7 +442,7 @@ const Tiles = memo(function Tiles({
   /** Een tegel om dit deel leeg te laten, met deze naam. */
   none?: string;
 }) {
-  const { width } = useWindowDimensions();
+  const { width } = useScreenSize();
   const tile = Math.floor((Math.min(width, 560) - SPACING.lg * 2 - SPACING.sm * 2) / 3);
   const names = useMemo(() => choicesOf(part, shop), [part, shop]);
   return (

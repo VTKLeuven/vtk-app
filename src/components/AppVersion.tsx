@@ -1,5 +1,5 @@
 import Constants, { ExecutionEnvironment } from 'expo-constants';
-import { StyleSheet, Text, View } from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 
 import type { AppLocale } from '../api/contract';
 import { formatDayShort, formatTime } from '../format';
@@ -28,6 +28,7 @@ export function AppVersion({ locale }: { locale: AppLocale }) {
 }
 
 function source(locale: AppLocale): string {
+  if (Platform.OS === 'web') return t('Webversie · app.vtk.be', 'Web version · app.vtk.be');
   if (Constants.executionEnvironment === ExecutionEnvironment.StoreClient) return 'Expo Go';
   try {
     // Laat geladen, zoals in `src/usage.ts`: lukt het ergens niet, dan valt enkel deze regel weg.

@@ -3,20 +3,7 @@ import { Beef, Bell, ChevronDown, Clock, Drumstick, Fish, Ham, Leaf, Search, Spr
 import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import {
-  Alert,
-  FlatList,
-  Linking,
-  PanResponder,
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  Text,
-  useWindowDimensions,
-  View,
-  type ScrollViewInstance,
-} from 'react-native';
+import { Alert, FlatList, Linking, PanResponder, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
 
 import type { AppAlma, AppAlmaDish, AppAlmaRestaurant } from '../api/contract';
 import { fetchAlma } from '../api/endpoints';
@@ -35,6 +22,7 @@ import { useApp } from '../state/app';
 import { ALMA_KIND, COLORS, FONTS, HEAD, RADIUS, SPACING, TYPE } from '../theme/tokens';
 import { t } from '../i18n';
 import { TabBarSpacer } from '../components/TabBar';
+import { useScreenSize } from '../layout';
 
 type Slug = AppAlmaRestaurant['slug'];
 
@@ -61,7 +49,7 @@ export default function AlmaScreen() {
   const { locale } = useApp();
   const router = useRouter();
   const navigation = useNavigation();
-  const { width } = useWindowDimensions();
+  const { width } = useScreenSize();
   // `dag`: de dag waarop het scherm opent. Home zet daar morgen in wanneer de Alma
   // vandaag niet meer opengaat; vandaag blijft dan één veeg terug.
   const params = useLocalSearchParams<{ restaurant?: string; dag?: string }>();
@@ -416,7 +404,7 @@ function DaySquares({
 function Menu({ restaurant, date }: { restaurant: AppAlmaRestaurant; date: string }) {
   const { viewer } = useApp();
   const tabRouter = useTabRouter();
-  const { width } = useWindowDimensions();
+  const { width } = useScreenSize();
   const tileWidth = Math.floor((width - SPACING.lg * 2 - SPACING.md) / 2);
   // Welke lijst van "Elke dag" openstaat; standaard geen.
   const [openList, setOpenList] = useState<string | null>(null);

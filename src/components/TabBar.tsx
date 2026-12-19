@@ -2,12 +2,17 @@ import { requireOptionalNativeModule } from 'expo';
 import type { GlassView as GlassViewComponent } from 'expo-glass-effect';
 import { BottomTabBarHeightCallbackContext, BottomTabBarHeightContext, type BottomTabBarProps } from 'expo-router/tabs';
 import { useContext, useEffect, useRef, useState } from 'react';
-import { Keyboard, Platform, Pressable, StyleSheet, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
+import { Image } from 'expo-image';
+import { useRouter } from 'expo-router';
+import { Keyboard, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { t } from '../i18n';
+import { SIDEBAR_LABELS_MIN, sidebarWidth, useWide } from '../layout';
+import { useApp } from '../state/app';
 import { IS_DARK } from '../theme/mode';
-import { COLORS, SPACING, TAB_GLASS } from '../theme/tokens';
+import { COLORS, FONTS, RADIUS, SPACING, TAB_GLASS } from '../theme/tokens';
 
 /**
  * De tabbalk: een zwevende capsule van glas (optie A uit de ontwerpronde van
@@ -67,7 +72,104 @@ export function TabBarSpacer() {
   return <View style={{ height: space }} />;
 }
 
-export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTabBarProps) {
+export function TabBar(props: BottomTabBarProps) {
+  const wide = useWide();
+  return wide ? <SideBar {...props} /> : <FloatingBar {...props} />;
+}
+
+/**
+ * Breed (de webversie, een tablet liggend; zie `src/layout.ts`) staat de navigatie
+ * als zijbalk links: het logo, de vijf tabs met hun naam, en onderaan wie je bent.
+ * Smaller dan `SIDEBAR_LABELS_MIN` enkel de iconen. Een scherm hoeft er niets voor
+ * te doen: onderaan is er dan geen balk en dus ook geen plaats nodig.
+ */
+function SideBar({ state, descriptors, emitter, navigateToTab }: BottomTabBarProps) {
+  const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const labels = width >= SIDEBAR_LABELS_MIN;
+  const router = useRouter();
+  const { viewer } = useApp();
+
+  return (
+    <View
+      style={[
+        side.wrap,
+        { width: sidebarWidth(width), paddingTop: insets.top + SPACING.xl, paddingBottom: insets.bottom + SPACING.lg },
+        labels ? null : side.rail,
+      ]}
+    >
+      <View style={[side.brand, labels ? null : side.brandRail]}>
+        <Image
+          source={require('../../assets/vtk-logo.png')}
+          style={labels ? side.logo : side.logoRail}
+          contentFit="contain"
+          tintColor={COLORS.strong}
+          accessibilityLabel="VTK"
+        />
+      </View>
+      <View role="tablist" style={side.list}>
+        {state.routes.map((route, index) => {
+          const { options } = descriptors[route.key];
+          const focused = index === state.index;
+          const color = focused ? COLORS.onTabActive : COLORS.body;
+          const label = typeof options.title === 'string' ? options.title : route.name;
+          return (
+            <Pressable
+              key={route.key}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: focused }}
+              accessibilityLabel={options.tabBarAccessibilityLabel ?? label}
+              testID={options.tabBarButtonTestID}
+              onPress={() => {
+                const event = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
+                if (!focused && !event.defaultPrevented) navigateToTab(route.key);
+              }}
+              style={(s) => [
+                side.item,
+                labels ? null : side.itemRail,
+                focused ? side.itemActive : (s as { hovered?: boolean }).hovered ? side.itemHover : null,
+              ]}
+            >
+              {options.tabBarIcon?.({ focused, color, size: 22 })}
+              {labels ? (
+                <Text style={[side.label, { color }, focused ? side.labelActive : null]} numberOfLines={1}>
+                  {label}
+                </Text>
+              ) : null}
+            </Pressable>
+          );
+        })}
+      </View>
+      <View style={side.flex} />
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={viewer ? t('Je profiel', 'Your profile') : t('Inloggen', 'Log in')}
+        onPress={() => router.push(viewer ? '/meer/profiel' : '/inloggen')}
+        style={(s) => [side.item, labels ? null : side.itemRail, (s as { hovered?: boolean }).hovered ? side.itemHover : null]}
+      >
+        <View style={side.avatar}>
+          {viewer?.avatarUrl ? (
+            <Image source={{ uri: viewer.avatarUrl }} style={side.avatarImage} contentFit="cover" />
+          ) : (
+            <Text style={side.avatarText}>{viewer ? initials(viewer.name) : '?'}</Text>
+          )}
+        </View>
+        {labels ? (
+          <Text style={side.label} numberOfLines={1}>
+            {viewer ? viewer.name : t('Inloggen', 'Log in')}
+          </Text>
+        ) : null}
+      </Pressable>
+    </View>
+  );
+}
+
+function initials(name: string): string {
+  const parts = name.trim().split(/\s+/);
+  return ((parts[0]?.[0] ?? '') + (parts.length > 1 ? (parts[parts.length - 1][0] ?? '') : '')).toUpperCase();
+}
+
+function FloatingBar({ state, descriptors, emitter, navigateToTab }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
   const { width: screenWidth } = useWindowDimensions();
   const bottom = Math.max(insets.bottom - SPACING.sm, SPACING.md);
@@ -194,4 +296,45 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+});
+
+const side = StyleSheet.create({
+  wrap: {
+    height: '100%',
+    paddingHorizontal: SPACING.md,
+    backgroundColor: COLORS.surface,
+    borderRightWidth: StyleSheet.hairlineWidth,
+    borderRightColor: COLORS.line2,
+  },
+  rail: { paddingHorizontal: SPACING.sm, alignItems: 'center' },
+  brand: { paddingHorizontal: SPACING.md, paddingBottom: SPACING.xl },
+  brandRail: { paddingHorizontal: 0, alignItems: 'center' },
+  logo: { width: 64, height: 36 },
+  logoRail: { width: 44, height: 26 },
+  list: { gap: SPACING.xs },
+  flex: { flex: 1 },
+  item: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.md,
+    height: 46,
+    paddingHorizontal: SPACING.md,
+    borderRadius: RADIUS.pill,
+  },
+  itemRail: { width: 56, paddingHorizontal: 0, justifyContent: 'center' },
+  itemActive: { backgroundColor: COLORS.tabActive },
+  itemHover: { backgroundColor: COLORS.wash },
+  label: { flexShrink: 1, fontFamily: FONTS.medium, fontSize: 15, color: COLORS.body },
+  labelActive: { fontFamily: FONTS.semibold },
+  avatar: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: COLORS.band,
+  },
+  avatarImage: { width: 30, height: 30 },
+  avatarText: { fontFamily: FONTS.semibold, fontSize: 12, color: COLORS.yellow },
 });

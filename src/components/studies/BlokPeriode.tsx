@@ -1,19 +1,7 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react-native';
 import { useNavigation } from 'expo-router';
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import {
-  ScrollView,
-  StyleSheet,
-  Text,
-  useWindowDimensions,
-  View,
-  type LayoutChangeEvent,
-  type NativeScrollEvent,
-  type NativeSyntheticEvent,
-  type ScrollViewInstance,
-  type StyleProp,
-  type ViewStyle,
-} from 'react-native';
+import { ScrollView, StyleSheet, Text, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance, type StyleProp, type ViewStyle } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { Easing, runOnJS, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
@@ -21,6 +9,7 @@ import type { AppStudyCityPeriod } from '../../api/contract';
 import { IS_EN, t } from '../../i18n';
 import { COLORS, FONTS, SPACING, TYPE } from '../../theme/tokens';
 import { YellowRoundButton } from '../YellowHead';
+import { useScreenSize } from '../../layout';
 
 /** Een dag, week, maand of academiejaar, en terugbladeren: Mijn Leuven en Statistieken. */
 
@@ -111,7 +100,7 @@ export function PeriodSwipe({
   style?: StyleProp<ViewStyle>;
   children: React.ReactNode;
 }) {
-  const { width } = useWindowDimensions();
+  const { width } = useScreenSize();
   const x = useSharedValue(0);
   const fade = useSharedValue(1);
   const canOlder = useSharedValue(hasOlder);
@@ -216,7 +205,7 @@ export const PeriodPager = memo(function PeriodPager({
   onBack: (next: number) => void;
   renderPage: (back: number) => React.ReactNode;
 }) {
-  const { width: windowWidth } = useWindowDimensions();
+  const { width: windowWidth } = useScreenSize();
   const [width, setWidth] = useState(Math.round(windowWidth));
   const [heights, setHeights] = useState<Record<number, number>>({});
   const scroller = useRef<ScrollViewInstance>(null);

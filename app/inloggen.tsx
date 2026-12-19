@@ -1,7 +1,7 @@
 import { useRouter } from 'expo-router';
 import { X } from 'lucide-react-native';
 import { useState } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { isLoginDoneUrl, loginUrl } from '../src/auth/session';
@@ -35,6 +35,16 @@ export default function LoginScreen() {
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<'invalid' | 'use-web' | null>(null);
+
+  // Op het web: gewoon naar de weblogin, en daarna terug naar waar je was. Het
+  // sessiecookie hoort bij `.vtk.be` en geldt dus meteen ook op app.vtk.be.
+  const startLogin = (next: 'web-kul' | 'web-email') => {
+    if (Platform.OS === 'web') {
+      window.location.assign(loginUrl({ passwordFirst: next === 'web-email', next: `${window.location.origin}/` }));
+      return;
+    }
+    setMode(next);
+  };
 
   if (mode === 'web-kul' || mode === 'web-email') {
     return (
@@ -99,12 +109,12 @@ export default function LoginScreen() {
           </Text>
           <Button
             label={t('Inloggen met KU Leuven', 'Log in with KU Leuven')}
-            onPress={() => setMode('web-kul')}
+            onPress={() => startLogin('web-kul')}
           />
           <Button
             label={t('Inloggen met wachtwoord op vtk.be', 'Log in with password on vtk.be')}
             variant="ghost"
-            onPress={() => setMode('web-email')}
+            onPress={() => startLogin('web-email')}
           />
         </Card>
 

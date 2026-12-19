@@ -7,6 +7,7 @@ import { COLORS, FONTS, HEAD, RADIUS, SPACING } from '../theme/tokens';
 import { useStatusBar } from './PageHead';
 import { usePagerHeadShift } from './TabPager';
 import { t } from '../i18n';
+import { useHeadFrame } from '../layout';
 
 const SIDE = SPACING.xl - 4;
 /**
@@ -77,6 +78,7 @@ export function YellowHead<T extends string>({
   children?: React.ReactNode;
 }) {
   const insets = useSafeAreaInsets();
+  const frame = useHeadFrame();
   const router = useRouter();
   const showBack = back && router.canGoBack();
   useStatusBar(HEAD.statusBar);
@@ -115,7 +117,7 @@ export function YellowHead<T extends string>({
     );
   });
   return (
-    <Animated.View style={[styles.head, !back && styles.headCompact, { paddingTop: insets.top + SPACING.sm }, shift]}>
+    <Animated.View style={[styles.head, !back && styles.headCompact, { paddingTop: insets.top + SPACING.sm }, frame, shift]}>
       {back ? (
         // De titel naast de terugknop (eind november 2026, zoals Beheer): geen
         // aparte regel meer voor de knop. De regel eronder staat over de volle breedte.

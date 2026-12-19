@@ -3,6 +3,7 @@ import {
   Animated,
   Easing,
   Modal,
+  Platform,
   Pressable,
   StyleSheet,
   useWindowDimensions,
@@ -13,6 +14,7 @@ import {
 } from 'react-native';
 
 import { t } from '../i18n';
+import { useWide } from '../layout';
 
 /**
  * Openen is een veer zonder doorschieten, zoals een blad op iOS: ze vertrekt
@@ -86,6 +88,8 @@ export function SlideSheet({
   children: React.ReactNode;
 }) {
   const { height: screenHeight } = useWindowDimensions();
+  // Breed (app.vtk.be, een tablet liggend) is een blad een venster in het midden.
+  const wide = useWide();
   // Een ander blad dat nog weggaat: dan komt dit pas daarna op (zie `leaving`).
   const othersLeaving = useSyncExternalStore(subscribeLeaving, leavingNow, leavingNow);
   // Blijft staan tot het sluiten afgespeeld is.
@@ -166,6 +170,16 @@ export function SlideSheet({
   // Verdwijnt het blad helemaal terwijl het dichtging, dan houdt het niemand meer op.
   useEffect(() => () => release(), []);
 
+  // Op het web sluit Escape het blad, zoals elk venster in een browser.
+  useEffect(() => {
+    if (Platform.OS !== 'web' || !visible) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [visible, onClose]);
+
   const onLayout = (event: LayoutChangeEvent) => {
     const next = Math.round(event.nativeEvent.layout.height);
     const first = sheetHeight.current === 0;
@@ -185,10 +199,10 @@ export function SlideSheet({
           accessibilityLabel={t('Sluiten', 'Close')}
         />
       </Animated.View>
-      <View pointerEvents="box-none" style={styles.root}>
+      <View pointerEvents="box-none" style={[styles.root, wide ? styles.rootWide : null]}>
         <Animated.View
           onLayout={onLayout}
-          style={[style, { transform: [{ translateY }] }]}
+          style={[style, wide ? styles.sheetWide : null, { transform: [{ translateY }] }]}
         >
           {children}
         </Animated.View>
@@ -199,4 +213,6 @@ export function SlideSheet({
 
 const styles = StyleSheet.create({
   root: { flex: 1, justifyContent: 'flex-end' },
+  rootWide: { justifyContent: 'center', alignItems: 'center', padding: 24 },
+  sheetWide: { width: '100%', maxWidth: 560, maxHeight: '88%', borderRadius: 24, overflow: 'hidden' },
 });

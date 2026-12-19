@@ -1,16 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import {
-  Animated,
-  StyleSheet,
-  View,
-  type LayoutChangeEvent,
-  type NativeScrollEvent,
-  type NativeSyntheticEvent,
-  type ScrollViewInstance,
-  type StyleProp,
-  type ViewStyle,
-  useWindowDimensions,
-} from 'react-native';
+import { Animated, StyleSheet, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance, type StyleProp, type ViewStyle } from 'react-native';
+import { useScreenSize } from '../layout';
 
 /** Hoe lang na het openen de buren van het open tabblad erbij komen. */
 const NEIGHBOUR_DELAY_MS = 250;
@@ -133,7 +123,7 @@ export function TabPager<T extends string>({
 }) {
   const scroller = useRef<ScrollViewInstance>(null);
   // Een tabscherm is zo breed als het scherm; `onLayout` zet het recht als dat niet zo is.
-  const { width: windowWidth } = useWindowDimensions();
+  const { width: windowWidth } = useScreenSize();
   const [width, setWidth] = useState(() => Math.round(windowWidth));
   const index = Math.max(0, options.indexOf(value));
 

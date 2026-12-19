@@ -13,6 +13,7 @@ import type { ExportedBooth, ExportedFloorplanData } from '../floorplan/types';
 import { getPref, setPref } from '../storage';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../theme/tokens';
 import { t } from '../i18n';
+import { externalOrigin } from '../layout';
 
 /** De jobfair op de site van Career; het grondplan komt van daar. */
 const CAREER = 'https://www.career.vtk.be';
@@ -48,7 +49,7 @@ export default function WegwijzerScreen() {
   useEffect(() => {
     let cancelled = false;
     const cached = readCache();
-    fetch(`${CAREER}/api/events/${EVENT}/floorplan`, { headers: { Accept: 'application/json' } })
+    fetch(`${externalOrigin(CAREER, 'career')}/api/events/${EVENT}/floorplan`, { headers: { Accept: 'application/json' } })
       .then(async (response) => {
         if (!response.ok) throw new Error(String(response.status));
         const data = (await response.json()) as ExportedFloorplanData;

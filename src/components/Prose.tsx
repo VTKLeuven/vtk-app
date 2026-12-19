@@ -1,11 +1,12 @@
 import { Image } from 'expo-image';
 import * as WebBrowser from 'expo-web-browser';
 import { useMemo } from 'react';
-import { Linking, StyleSheet, useWindowDimensions } from 'react-native';
+import { Linking, StyleSheet } from 'react-native';
 import Markdown, { MarkdownIt } from 'react-native-markdown-display';
 
 import { baseUrl } from '../api/client';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../theme/tokens';
+import { useScreenSize } from '../layout';
 
 /**
  * Markdown, in de typografie van de site.
@@ -38,7 +39,7 @@ import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../theme/tokens';
 const markdownIt = MarkdownIt({ typographer: true, breaks: true, linkify: true });
 
 export function Prose({ children }: { children: string }) {
-  const { width } = useWindowDimensions();
+  const { width } = useScreenSize();
 
   const onLinkPress = useMemo(
     () => (url: string) => {

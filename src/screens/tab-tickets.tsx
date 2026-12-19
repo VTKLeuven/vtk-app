@@ -5,18 +5,7 @@ import { Image } from 'expo-image';
 import { useKeepAwake } from 'expo-keep-awake';
 import { ChevronDown, CircleCheck, Clock, FileText, History, MapPin, Maximize2, ScanLine, Ticket, Wallet, X } from 'lucide-react-native';
 import { useRef, useState } from 'react';
-import {
-  Modal,
-  Platform,
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  type ScrollViewInstance,
-  StyleSheet,
-  Text,
-  View,
-  useWindowDimensions,
-} from 'react-native';
+import { Modal, Platform, Pressable, RefreshControl, ScrollView, type ScrollViewInstance, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { AppMyOrder, AppMyTicket, AppTicketEvent } from '../api/contract';
@@ -37,6 +26,7 @@ import { useTabParam } from '../useTabParam';
 import { useTrackView } from '../usage';
 import { t } from '../i18n';
 import { TabBarSpacer } from '../components/TabBar';
+import { useScreenSize } from '../layout';
 
 type Tab = 'kopen' | 'mijne';
 /** In de volgorde van de pillen, voor het opzij vegen. */
@@ -622,7 +612,7 @@ function TicketZoomBody({
   onClose: () => void;
 }) {
   useKeepAwake();
-  const { width, height } = useWindowDimensions();
+  const { width, height } = useScreenSize();
   const insets = useSafeAreaInsets();
   const [current, setCurrent] = useState(index);
   const pager = useRef<ScrollViewInstance>(null);

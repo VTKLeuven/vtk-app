@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { Ticket } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { AppCalendarEvent, AppEventMoment, AppLocale } from '../api/contract';
@@ -14,6 +14,7 @@ import { COLORS, FONTS, HEAD, RADIUS, SPACING } from '../theme/tokens';
 import { CroppedPhoto } from './CroppedPhoto';
 import { useStatusBar } from './PageHead';
 import { t } from '../i18n';
+import { useScreenSize, useHeadFrame } from '../layout';
 
 /** Zoveel dagen toont de strook, vandaag inbegrepen. */
 export const WEEK_DAYS = 7;
@@ -68,7 +69,8 @@ export function WeekHero({
   onOpen: (id: string) => void;
 }) {
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
+  const frame = useHeadFrame();
+  const { width } = useScreenSize();
   // `null` zolang je zelf niets aantikte.
   const [selected, setSelected] = useState<string | null>(null);
   // De eerste dag vanaf vandaag waarop VTK iets doet, of `null` als er niets meer komt.
@@ -119,7 +121,7 @@ export function WeekHero({
   const cardWidth = single ? width - SIDE * 2 : width - SIDE * 2 - PEEK;
 
   return (
-    <View style={[styles.hero, { paddingTop: insets.top + SPACING.sm }]}>
+    <View style={[styles.hero, { paddingTop: insets.top + SPACING.sm }, frame]}>
       <View style={styles.top}>
         <View style={styles.brand}>
           <Image

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { RefreshControl, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { RefreshControl, StyleSheet, Text, View } from 'react-native';
 
 import { STUDY_BUILDINGS, STUDY_VISITORS_PER_DAY, type AppStudyCollection, type AppStudyTier } from '../api/contract';
 import { fetchStudyCollection } from '../api/endpoints';
@@ -16,6 +16,7 @@ import { Card, ErrorState, Loading, SectionHeading, StaleNotice } from '../compo
 import { formatShortDate, formatSpan } from '../format';
 import { LANG, t } from '../i18n';
 import { COLORS, FONTS, PIXEL, SPACING, TYPE } from '../theme/tokens';
+import { useScreenSize } from '../layout';
 
 type Tab = 'gebouwen' | 'figuren' | 'prestaties';
 
@@ -65,7 +66,7 @@ export default function VerzamelingScreen() {
 }
 
 function Buildings({ data }: { data: AppStudyCollection }) {
-  const { width } = useWindowDimensions();
+  const { width } = useScreenSize();
   const image = Math.min(150, (width - SPACING.lg * 3) / 2 - SPACING.md * 2);
   const counts = new Map(data.buildings.map((entry) => [entry.key, entry]));
   const done = STUDY_BUILDINGS.filter((entry) => (counts.get(entry.key)?.count ?? 0) > 0).length;

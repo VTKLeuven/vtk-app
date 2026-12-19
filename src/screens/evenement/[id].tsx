@@ -3,7 +3,7 @@ import { useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { CalendarCheck, CalendarPlus, Info, Smartphone, Star } from 'lucide-react-native';
 import { useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { baseUrl } from '../../api/client';
 import { fetchCalendarEvent, fetchTicketEvent, setEventInterest } from '../../api/endpoints';
@@ -26,6 +26,9 @@ import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../../theme/tokens';
 import { CARD_SHADOW } from '../../components/HomeSection';
 import { t } from '../../i18n';
 import { TabBarSpacer } from '../../components/TabBar';
+
+/** In de browser (app.vtk.be) wordt "In agenda" een .ics-bestand (`deviceCalendar.web.ts`). */
+const WEB = Platform.OS === 'web';
 
 /**
  * Eén evenement.
@@ -300,8 +303,12 @@ export function EventView({ id }: { id: string }) {
             <CardList>
               <SaveRow
                 icon={Smartphone}
-                label={t('In de agenda van je telefoon', 'In your phone calendar')}
-                hint={t('Eén afspraak in Apple of Google Agenda, met een herinnering. Daarna staat ze los van de app.', 'One event in Apple or Google Calendar, with a reminder. After that it is separate from the app.')}
+                label={WEB ? t('In je agenda', 'In your calendar') : t('In de agenda van je telefoon', 'In your phone calendar')}
+                hint={
+                  WEB
+                    ? t('Een agendabestand (.ics) voor Agenda, Outlook of Google Agenda, met een herinnering.', 'A calendar file (.ics) for Calendar, Outlook or Google Calendar, with a reminder.')
+                    : t('Eén afspraak in Apple of Google Agenda, met een herinnering. Daarna staat ze los van de app.', 'One event in Apple or Google Calendar, with a reminder. After that it is separate from the app.')
+                }
                 action={t('Toevoegen', 'Add')}
                 busy={addingToCalendar}
                 onPress={() => void addToCalendar()}
@@ -337,7 +344,7 @@ export function EventView({ id }: { id: string }) {
             <View style={styles.saveButtons}>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={t('In de agenda van je telefoon zetten', 'Add to your phone calendar')}
+                accessibilityLabel={WEB ? t('In je agenda zetten', 'Add to your calendar') : t('In de agenda van je telefoon zetten', 'Add to your phone calendar')}
                 accessibilityState={{ busy: addingToCalendar }}
                 disabled={addingToCalendar}
                 onPress={() => void addToCalendar()}

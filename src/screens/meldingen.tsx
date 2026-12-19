@@ -1,7 +1,7 @@
 
 import { Bell } from 'lucide-react-native';
 import { useState } from 'react';
-import { Alert, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { Alert, Platform, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 
 import type { AppNotificationSettings, AppNotificationTopic } from '../api/contract';
 import {
@@ -220,23 +220,40 @@ export default function MeldingenScreen() {
   return (
     <>
       <HeadScroll head={<PageHead title={t('Meldingen', 'Notifications')} subtitle={t('Waarvoor je telefoon afgaat', 'What your phone notifies you about')} />} contentContainerStyle={styles.content} style={styles.root}>
-        <Card featured={!pushOn}>
-          <View style={styles.headRow}>
-            <Bell color={COLORS.strong} size={20} />
-            <Text style={styles.title}>{t('Pushberichten', 'Push notifications')}</Text>
-          </View>
-          <Text style={styles.body}>
-            {pushOn
-              ? t('Dit toestel staat aangemeld. Hieronder kies je welke berichten je wil.', 'This device is registered. Choose below which notifications you want.')
-              : t('Zonder dit komt er niets binnen, hoe je het hieronder ook instelt.', 'Without this nothing comes in, no matter how you set it up below.')}
-          </Text>
-          <Button
-            label={pushOn ? t('Uitzetten op dit toestel', 'Turn off on this device') : t('Aanzetten', 'Turn on')}
-            variant={pushOn ? 'ghost' : 'primary'}
-            busy={busy}
-            onPress={() => void togglePush()}
-          />
-        </Card>
+        {Platform.OS === 'web' ? (
+          // In de browser (app.vtk.be) komen er geen pushberichten; wat je hier kiest,
+          // geldt voor de app op je telefoon.
+          <Card>
+            <View style={styles.headRow}>
+              <Bell color={COLORS.strong} size={20} />
+              <Text style={styles.title}>{t('Op je telefoon', 'On your phone')}</Text>
+            </View>
+            <Text style={styles.body}>
+              {t(
+                'Meldingen komen binnen in de app op je telefoon, niet in de browser. Wat je hieronder kiest, geldt daar.',
+                'Notifications arrive in the app on your phone, not in the browser. What you choose below applies there.',
+              )}
+            </Text>
+          </Card>
+        ) : (
+          <Card featured={!pushOn}>
+            <View style={styles.headRow}>
+              <Bell color={COLORS.strong} size={20} />
+              <Text style={styles.title}>{t('Pushberichten', 'Push notifications')}</Text>
+            </View>
+            <Text style={styles.body}>
+              {pushOn
+                ? t('Dit toestel staat aangemeld. Hieronder kies je welke berichten je wil.', 'This device is registered. Choose below which notifications you want.')
+                : t('Zonder dit komt er niets binnen, hoe je het hieronder ook instelt.', 'Without this nothing comes in, no matter how you set it up below.')}
+            </Text>
+            <Button
+              label={pushOn ? t('Uitzetten op dit toestel', 'Turn off on this device') : t('Aanzetten', 'Turn on')}
+              variant={pushOn ? 'ghost' : 'primary'}
+              busy={busy}
+              onPress={() => void togglePush()}
+            />
+          </Card>
+        )}
 
         <Text style={styles.sectionTitle}>{t('Soorten bericht', 'Kinds of notification')}</Text>
         {topicList(settings.topics.filter((entry) => !isStudy(entry.topic)))}
@@ -251,11 +268,16 @@ export default function MeldingenScreen() {
           </>
         ) : null}
 
-        <Text style={styles.sectionTitle}>{t('Bibliotheek', 'Library')}</Text>
-        <LibraryReminders />
+        {/* Dit zijn meldingen die het toestel zelf plant; die bestaan niet in een browser. */}
+        {Platform.OS === 'web' ? null : (
+          <>
+            <Text style={styles.sectionTitle}>{t('Bibliotheek', 'Library')}</Text>
+            <LibraryReminders />
 
-        <Text style={styles.sectionTitle}>Alma</Text>
-        <AlmaReminders />
+            <Text style={styles.sectionTitle}>Alma</Text>
+            <AlmaReminders />
+          </>
+        )}
 
         <Text style={styles.sectionTitle}>{t('Categorieën volgen', 'Follow categories')}</Text>
         <Text style={styles.hint}>

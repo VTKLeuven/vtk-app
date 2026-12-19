@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { ChevronRight, Pencil, UserRound } from 'lucide-react-native';
 import { useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import {
   STUDY_AVATAR_DRAWN,
@@ -32,6 +32,7 @@ import { t } from '../i18n';
 import { useTabRouter } from '../navigation';
 import { useApp } from '../state/app';
 import { COLORS, FONTS, HEAD, PIXEL, SPACING, TYPE } from '../theme/tokens';
+import { useScreenSize } from '../layout';
 
 type Tab = 'burgie' | 'dieren' | 'verdiend' | 'themas';
 
@@ -66,7 +67,7 @@ function shownDrawing(shop: AppStudyShop): string {
 }
 
 export default function BlokWinkelScreen() {
-  const { width } = useWindowDimensions();
+  const { width } = useScreenSize();
   const router = useTabRouter();
   const [tab, setTab] = useState<Tab>('burgie');
   const [picked, setPicked] = useState<string | null>(null);

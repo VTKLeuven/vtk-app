@@ -1,10 +1,11 @@
 import { Image } from 'expo-image';
-import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { podiumPlaceSprite, postEmblemSprite } from '../../blokken/podium';
 import { formatSpan } from '../../format';
 import { t } from '../../i18n';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../../theme/tokens';
+import { useScreenSize } from '../../layout';
 
 /**
  * Het podium van de praesidiumgroep bij "Per post" (december 2026):
@@ -42,7 +43,7 @@ export function PostEmblem({ slug, size = 32 }: { slug: string; size?: number })
 
 /** De drie blokken (plaats 2, 1, 3) naast elkaar op een licht vlak. */
 export function PostPodium({ top, onOpen }: { top: PostStanding[]; onOpen: (post: PostStanding) => void }) {
-  const { width } = useWindowDimensions();
+  const { width } = useScreenSize();
   // Twee marges buiten de kaart + twee marges binnen de kaart + lucht tussen de drie blokken.
   const stageWidth = Math.min(width - SPACING.lg * 4, 520);
   const scale = Math.min(2.6, Math.max(1.8, (stageWidth - SPACING.md * 4) / (3 * 36)));

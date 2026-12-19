@@ -1,7 +1,7 @@
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { Trash2 } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, Share, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, Share, StyleSheet, Text, View } from 'react-native';
 
 import { ApiError } from '../api/client';
 import type { AppFriend, AppFriendCode, AppFriendError, AppFriendLink, AppFriends } from '../api/contract';
@@ -28,6 +28,7 @@ import { useApp } from '../state/app';
 import { writeCache } from '../storage';
 import { COLORS, RADIUS, SPACING, TYPE } from '../theme/tokens';
 import { LANG, t } from '../i18n';
+import { useScreenSize } from '../layout';
 
 /** Hoe vaak we kijken of iemand je code scande, zolang ze op het scherm staat. */
 const POLL_MS = 3_000;
@@ -311,7 +312,7 @@ function FriendLinkCard() {
 
 /** Je eigen code; ze vernieuwt zichzelf een halve minuut voor ze vervalt. */
 function FriendCode() {
-  const { width } = useWindowDimensions();
+  const { width } = useScreenSize();
   const size = Math.min(240, width - SPACING.lg * 6);
   const [code, setCode] = useState<AppFriendCode | null>(null);
   const [error, setError] = useState<string | null>(null);

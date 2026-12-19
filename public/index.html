@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="nl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>%WEB_TITLE%</title>
+    <meta name="description" content="De app van VTK Leuven in je browser: je planning, samen blokken, de Alma, treinen, tickets en alles van VTK." />
+    <meta name="theme-color" content="#FFD23F" />
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <!-- De reset van react-native-web: het venster is het scherm, en elke ScrollView scrollt zelf. -->
+    <style id="expo-reset">
+      html,
+      body {
+        height: 100%;
+        background: #eff2f8;
+      }
+      body {
+        overflow: hidden;
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+      }
+      #root {
+        display: flex;
+        height: 100%;
+        flex: 1;
+      }
+    </style>
+  </head>
+  <body>
+    <noscript>Zet JavaScript aan om VTK te gebruiken. Enable JavaScript to use VTK.</noscript>
+    <div id="root"></div>
+  </body>
+</html>

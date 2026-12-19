@@ -43,6 +43,15 @@ const familyControls = process.env.VTK_FAMILY_CONTROLS === '1';
  */
 const mapsKey = process.env.GOOGLE_MAPS_API_KEY;
 
+/**
+ * **`VTK_WEB=1`**: de webversie op app.vtk.be (december 2026, `node scripts/web.mjs` en
+ * `node scripts/web.mjs build`). Enkel dan staat `web` bij de platformen. Bewust niet in
+ * `app.json`: de config hoort bij de fingerprint, en een `web`-sleutel daar gaf
+ * iOS en Android een andere runtime dan de builds in de stores, zodat geen enkele
+ * productie-update nog aankwam. Zie `docs/web.md`.
+ */
+const web = process.env.VTK_WEB === '1';
+
 const production = process.env.APP_VARIANT === 'production';
 
 export default ({ config }: ConfigContext): ExpoConfig => ({
@@ -63,6 +72,12 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     ['react-native-maps', mapsKey ? { androidGoogleMapsApiKey: mapsKey } : {}],
   ],
   extra: { ...config.extra, androidMaps: Boolean(mapsKey) },
+  ...(web
+    ? {
+        platforms: [...(config.platforms ?? []), 'web'],
+        web: { bundler: 'metro', output: 'single', favicon: './assets/favicon.png', name: 'VTK' },
+      }
+    : {}),
   runtimeVersion: production ? { policy: 'fingerprint' } : 'exposdk:58.0.0',
   ...(production
     ? {

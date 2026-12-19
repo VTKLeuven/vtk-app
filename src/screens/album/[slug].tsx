@@ -1,14 +1,7 @@
 import { useLocalSearchParams } from 'expo-router';
 import { Check, Download, Share2 } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
-import {
-  ActivityIndicator,
-  Alert,
-  Pressable,
-  StyleSheet,
-  View,
-  useWindowDimensions,
-} from 'react-native';
+import { ActivityIndicator, Alert, Pressable, StyleSheet, View } from 'react-native';
 
 import { fetchAlbum } from '../../api/endpoints';
 import { messageFor, useResource } from '../../api/useResource';
@@ -22,6 +15,7 @@ import { savePhotoToLibrary, sharePhoto, type SaveOutcome } from '../../savePhot
 import { useApp } from '../../state/app';
 import { COLORS, SPACING } from '../../theme/tokens';
 import { t } from '../../i18n';
+import { useScreenSize } from '../../layout';
 
 /**
  * Eén fotoalbum.
@@ -40,7 +34,7 @@ import { t } from '../../i18n';
 export default function AlbumScreen() {
   const { locale } = useApp();
   const { slug } = useLocalSearchParams<{ slug: string }>();
-  const { width } = useWindowDimensions();
+  const { width } = useScreenSize();
   const [openIndex, setOpenIndex] = useState<number | null>(null);
   const [busy, setBusy] = useState<'bewaren' | 'delen' | null>(null);
   // Kort vinkje na het bewaren. Een melding wegklikken voor elke foto die je

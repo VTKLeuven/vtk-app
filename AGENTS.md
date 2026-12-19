@@ -28,6 +28,16 @@ zijn wachtrij en zijn feedback over het hele beeld. Tot november 2026 was dat ee
 vtk-scanner-app; die staat nu enkel nog als archief. Enkel wie iets te scannen
 heeft, ziet hem. Alles daarover staat in `docs/scanner.md`.
 
+**De app draait ook in de browser, op app.vtk.be** (december 2026): dezelfde code via
+react-native-web, als statische site, met `/api` op dezelfde origin. Een breed scherm
+(vanaf 768 punten, ook een tablet) krijgt de tabs als zijbalk en de inhoud als kolom in
+het midden. Gebruik daarom **`useScreenSize()` uit `src/layout.ts` en niet
+`useWindowDimensions()`** voor alles wat zich naar de breedte schikt. Wat op het web
+anders moet, staat in een eigen `x.web.ts(x)` naast het bestand; `Alert.alert` wordt daar
+vanzelf een venster. **Zet `web` nooit in `app.json` en voeg geen npm-script voor het web
+toe**: allebei zitten ze in de fingerprint, en dan komt geen productie-update nog aan. Alles
+daarover staat in `docs/web.md`.
+
 **Lees `docs/` voor je plant of schrijft.** `docs/plan.md` is het plan én het
 logboek (welke fase waar staat), `docs/architecture.md` legt uit hoe de app met
 de site praat.

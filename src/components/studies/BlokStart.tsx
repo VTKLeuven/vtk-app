@@ -1,17 +1,6 @@
 import { ChevronDown, ChevronRight, Lock } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
-import {
-  ActivityIndicator,
-  Alert,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Switch,
-  Text,
-  useWindowDimensions,
-  View,
-  type ScrollViewInstance,
-} from 'react-native';
+import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Switch, Text, View, type ScrollViewInstance } from 'react-native';
 
 import { STUDY_BUILDINGS, STUDY_POMODOROS, type AppPlanning, type AppStudyMode, type AppStudyOverview, type AppStudyTask } from '../../api/contract';
 import { fetchStudyOverview, updateStudyShop } from '../../api/endpoints';
@@ -31,6 +20,7 @@ import { LANDMARK_TITLE, LandmarkPicker, canChooseLandmark, currentLandmark } fr
 import { CANNOT_LOCK, LockLine, lockRequired } from './BlokSlot';
 import { SubjectPicker, SubjectsEditor } from './BlokVak';
 import { FocusContent, FOCUS_TITLE } from './FocusSheet';
+import { useScreenSize } from '../../layout';
 
 /** Wat je koos om te beginnen. */
 export type StartInput = {
@@ -97,7 +87,7 @@ export function BlokStart({
   /** Je koos een ander groot bouwwerk. */
   onOverview: (next: AppStudyOverview) => void;
 }) {
-  const { height } = useWindowDimensions();
+  const { height } = useScreenSize();
   const [mode, setMode] = useState<AppStudyMode>(savedMode);
   const [building, setBuilding] = useState(savedBuilding);
   const [pomodoro, setPomodoro] = useState(() => (getPref(POMODORO_PREF) === '1' ? 1 : 0));
@@ -415,7 +405,7 @@ function BuildingPager({
   onChange: (key: string) => void;
   onOpen: () => void;
 }) {
-  const { width } = useWindowDimensions();
+  const { width } = useScreenSize();
   const scroller = useRef<ScrollViewInstance>(null);
   // Aan het laatste gebouw mag een veeg niet doorlopen naar Cursusdienst.
   const lock = usePagerLock();
@@ -516,7 +506,7 @@ function LockBadge({ price }: { price: number }) {
 }
 
 function BuildingGrid({ value, locked, onPick }: { value: string; locked: ReadonlyMap<string, number>; onPick: (key: string) => void }) {
-  const { width } = useWindowDimensions();
+  const { width } = useScreenSize();
   const tile = Math.floor((Math.min(width, 560) - SHEET_SIDE * 2 - SPACING.sm * 2) / 3);
   return (
     <View style={styles.grid}>

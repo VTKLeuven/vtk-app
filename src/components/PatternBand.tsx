@@ -1,8 +1,9 @@
 import { memo } from 'react';
-import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { parse, SvgAst, type JsxAST } from 'react-native-svg';
 
 import { TECHNISCH_PATTERN } from '../theme/pattern';
+import { useScreenSize } from '../layout';
 
 /** Zo groot staat één tegel van het patroon; op de site is dat 880 px op een breed scherm. */
 const TILE = 620;
@@ -39,7 +40,7 @@ type PatternBandProps = {
  */
 export const PatternBand = memo(
   function PatternBand({ offset = [0, 0], opacity = 0.34, fullHeight = false }: PatternBandProps) {
-    const { width, height } = useWindowDimensions();
+    const { width, height } = useScreenSize();
     const ast = patternAst();
     if (!ast) return null;
 

@@ -3,6 +3,7 @@ import { BookOpen, CalendarDays, House, LayoutGrid, Ticket, type LucideIcon } fr
 import { type ColorValue } from 'react-native';
 
 import { TabBar } from '../../src/components/TabBar';
+import { CONTENT_MAX, useWide } from '../../src/layout';
 import { COLORS } from '../../src/theme/tokens';
 import { t } from '../../src/i18n';
 
@@ -46,6 +47,9 @@ import { t } from '../../src/i18n';
  * elk scherm onderaan plaats moet laten (`useTabBarSpace`, `TabBarSpacer`).
  */
 export default function TabsLayout() {
+  // Breed staat de balk links als zijbalk, en elk scherm in een kolom in het
+  // midden (`src/layout.ts`).
+  const wide = useWide();
   return (
     <Tabs
       /**
@@ -57,7 +61,10 @@ export default function TabsLayout() {
       tabBar={(props) => <TabBar {...props} />}
       screenOptions={{
         headerShown: false,
-        sceneStyle: { backgroundColor: COLORS.paper },
+        tabBarPosition: wide ? 'left' : 'bottom',
+        sceneStyle: wide
+          ? { backgroundColor: COLORS.paper, width: '100%', maxWidth: CONTENT_MAX, marginHorizontal: 'auto' }
+          : { backgroundColor: COLORS.paper },
       }}
     >
       <Tabs.Screen
