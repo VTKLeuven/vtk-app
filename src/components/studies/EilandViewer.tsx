@@ -4,6 +4,7 @@ import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-g
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { skyColor } from '../../blokken/daylight';
 import { t } from '../../i18n';
 import { COLORS, FONTS, PIXEL, RADIUS, SPACING, TYPE } from '../../theme/tokens';
 
@@ -18,17 +19,20 @@ const RENDER = 2.5;
 /** Op ware grootte past het eiland in de breedte; zover kan je inzoomen. */
 const MAX_ZOOM = 5;
 const SPRING = { damping: 22, stiffness: 220 };
+/** Vanaf hier is de lucht paars genoeg voor lichte tekst. */
+const LIGHT_TEXT_FROM = 0.6;
 
 export function EilandViewer({
   title,
-  night,
+  dusk,
   island,
   footer,
   tappable = true,
   onClose,
 }: {
   title: string;
-  night: boolean;
+  /** Hoe donker het is, van 0 tot 1 (`useDarkness`): de lucht volgt de zon. */
+  dusk: number;
   /** Het eiland op de gegeven breedte. */
   island: (width: number) => React.ReactNode;
   /** Wat onderaan over het eiland ligt, zoals het gebouw dat je aantikte. */
@@ -40,9 +44,9 @@ export function EilandViewer({
   return (
     <Modal visible animationType="fade" onRequestClose={onClose} statusBarTranslucent>
       {/* Een modal is een eigen venster: zonder een eigen root komen de gebaren er niet aan (`PhotoViewer.tsx`). */}
-      <GestureHandlerRootView style={[styles.root, night && styles.rootNight]}>
+      <GestureHandlerRootView style={[styles.root, { backgroundColor: skyColor(PIXEL.tiles.sky, COLORS.band, dusk, true) }]}>
         <Stage island={island} />
-        <Chrome title={title} night={night} footer={footer} tappable={tappable} onClose={onClose} />
+        <Chrome title={title} night={dusk >= LIGHT_TEXT_FROM} footer={footer} tappable={tappable} onClose={onClose} />
       </GestureHandlerRootView>
     </Modal>
   );
@@ -201,8 +205,7 @@ function Chrome({
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: PIXEL.tiles.sky },
-  rootNight: { backgroundColor: COLORS.band },
+  root: { flex: 1 },
   stage: { flex: 1, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   content: { alignItems: 'center' },
   bar: { position: 'absolute', left: SPACING.lg, right: SPACING.lg, flexDirection: 'row', alignItems: 'flex-start', gap: SPACING.md },

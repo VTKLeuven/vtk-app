@@ -703,4 +703,16 @@ export const FEEST = {
   confetti: ['#F2C94C', '#FFF1C2'],
 } as const;
 
+/**
+ * Zonsondergang en zonsopgang op het eiland (19 december 2026, `darkness` in
+ * `src/blokken/daylight.ts`). Zoals `PIXEL` hoort het bij de tekening, niet bij het thema.
+ */
+export const SCHEMER = {
+  /** Waarmee de stad bij zonsondergang vermenigvuldigd wordt: warm, en iets donkerder. */
+  tint: '#F2B98E',
+  /** De lucht achter het eiland: eerst die gloed, dan paars, en dan de nacht. */
+  glow: '#F6C29B',
+  dusk: '#6B5B8F',
+} as const;
+
 export type PixelTile = keyof typeof PIXEL.tiles;

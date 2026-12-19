@@ -9,8 +9,9 @@ import { clearStudyRuin, fetchStudyCity, fetchStudyCollection, fetchStudyOvervie
 import { ApiError } from '../api/client';
 import { messageFor, useKeptData, useResource } from '../api/useResource';
 import { buildingName, landmarkLine, landmarkProgress } from '../blokken/buildings';
-import { isNight } from '../blokken/daylight';
+import { skyColor, useDarkness } from '../blokken/daylight';
 import { isChristmas, themeToday } from '../blokken/kerst';
+import { lookAt } from '../blokken/sprites';
 import { HeadScroll } from '../components/HeadScroll';
 import { YellowHead } from '../components/YellowHead';
 import { VisitorSheet } from '../components/studies/BlokBezoeker';
@@ -71,7 +72,7 @@ export default function LeuvenScreen() {
   // Wat een nieuw doel of een vrije dag teruggaf, tot de gewone ophaling volgt.
   const [changed, setChanged] = useState<AppStudyOverview | null>(null);
   const overview = changed ?? you.data;
-  const night = isNight();
+  const dusk = useDarkness();
   // Bij een andere dag blijft je vorige eiland gedimd staan tot het nieuwe er is.
   const { data: city, stale } = useKeptData(resource.data, 'mij');
 
@@ -108,7 +109,7 @@ export default function LeuvenScreen() {
 
   const theme = themeToday(overview?.theme);
   const islandPlots = useMemo(() => (city ? plotsOf(city.builds.slice(-MAX_PLOTS)) : []), [city]);
-  const islandLook = useMemo(() => ({ theme, night }), [theme, night]);
+  const islandLook = useMemo(() => lookAt(theme, dusk), [theme, dusk]);
   const islandVisitors = useMemo(
     () => (city ? (city.visitors ?? []).map((visitor) => visitor.key).filter((key) => STUDY_VISITORS.includes(key)) : []),
     [city],
@@ -198,8 +199,8 @@ export default function LeuvenScreen() {
             onPress={() => setZoomed(true)}
             style={[
               styles.island,
-              night && styles.islandNight,
-              !night && !IS_DARK && isChristmas() && styles.islandChristmas,
+              // Op kerstdag een winterlucht, waar de sneeuw tegen te zien is; 's avonds gaat ze onder.
+              { backgroundColor: skyColor(!IS_DARK && isChristmas() ? PIXEL.tiles.sky : COLORS.paper2, COLORS.band, dusk) },
               stale && styles.stale,
             ]}
           >
@@ -253,7 +254,7 @@ export default function LeuvenScreen() {
       {overview ? (
         <LandmarkCard
           overview={overview}
-          look={{ theme: themeToday(overview.theme), night }}
+          look={lookAt(themeToday(overview.theme), dusk)}
           onChange={(next) => {
             setChanged(next);
             // Een lopende sessie telt nu voor een ander bouwwerk.
@@ -275,7 +276,7 @@ export default function LeuvenScreen() {
       {zoomed && city ? (
         <EilandViewer
           title={t('Mijn Leuven', 'My Leuven')}
-          night={night}
+          dusk={dusk}
           island={(islandWidth) => renderIsland(islandWidth, true, setPicked)}
           footer={
             pickedBuild || pickedLandmark ? (
@@ -637,9 +638,6 @@ const styles = StyleSheet.create({
   plotCard: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
   clear: { marginTop: SPACING.sm, alignSelf: 'flex-start' },
   plotLine: { ...TYPE.body, color: COLORS.ink },
-  islandNight: { backgroundColor: COLORS.band },
-  /** Op kerstdag een winterlucht, waar de sneeuw tegen te zien is. */
-  islandChristmas: { backgroundColor: PIXEL.tiles.sky },
   hint: { ...TYPE.small, color: COLORS.muted },
   bar: { flexDirection: 'row', gap: 3, height: 14, marginBottom: SPACING.sm },
   subject: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, minHeight: 30 },

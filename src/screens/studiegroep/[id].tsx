@@ -15,10 +15,10 @@ import type {
 } from '../../api/contract';
 import { fetchStudyGroupCity, fetchStudyOverview, leaveStudyGroup, rejoinPraesidiumGroup } from '../../api/endpoints';
 import { messageFor, useKeptData, useResource } from '../../api/useResource';
-import { isNight } from '../../blokken/daylight';
+import { skyColor, useDarkness } from '../../blokken/daylight';
 import { isChristmas, themeToday } from '../../blokken/kerst';
 import type { Plot } from '../../blokken/layout';
-import type { Look } from '../../blokken/sprites';
+import { lookAt, type Look } from '../../blokken/sprites';
 import { HeadScroll } from '../../components/HeadScroll';
 import { CARD_SHADOW } from '../../components/HomeSection';
 import { YellowHead, YellowHeadButton } from '../../components/YellowHead';
@@ -130,10 +130,10 @@ export default function StudiegroepScreen() {
     if (view.back === 0) void reloadCity();
   }, [overviewAt, view.back, reloadCity]);
 
-  const night = isNight();
+  const dusk = useDarkness();
   const theme = themeToday(overview?.theme);
   const islandPlots = useMemo<Plot[]>(() => (city ? city.builds.map(groupPlot) : EMPTY_PLOTS), [city]);
-  const islandLook = useMemo<Look>(() => ({ theme, night }), [theme, night]);
+  const islandLook = useMemo<Look>(() => lookAt(theme, dusk), [theme, dusk]);
   const now = view.back === 0;
   const figures = useMemo<IslandFigure[]>(
     () => (group && city && now ? islandBirds(group, city.builds) : EMPTY_FIGURES),
@@ -277,7 +277,7 @@ export default function StudiegroepScreen() {
         overview={overview}
         festivity={islandFestivity}
         width={width}
-        night={night}
+        dusk={dusk}
         refreshing={resource.refreshing}
         stale={resource.stale}
         islandAlive={!zoomed}
@@ -317,7 +317,7 @@ export default function StudiegroepScreen() {
       {zoomed ? (
         <EilandViewer
           title={group.name}
-          night={night}
+          dusk={dusk}
           island={renderFullscreenIsland}
           footer={
             pickedBuild && pickedMember ? (
@@ -356,7 +356,8 @@ type StudiegroepBodyProps = {
   overview: AppStudyOverview;
   festivity: AppStudyFestivity | null;
   width: number;
-  night: boolean;
+  /** Hoe donker het is, van 0 tot 1 (`useDarkness`). */
+  dusk: number;
   refreshing: boolean;
   stale: boolean;
   islandAlive: boolean;
@@ -388,7 +389,7 @@ const StudiegroepBody = memo(function StudiegroepBody({
   overview,
   festivity,
   width,
-  night,
+  dusk,
   refreshing,
   stale,
   islandAlive,
@@ -492,8 +493,8 @@ const StudiegroepBody = memo(function StudiegroepBody({
         onPress={onZoom}
         style={[
           styles.island,
-          night && styles.islandNight,
-          !night && !IS_DARK && isChristmas() && styles.islandChristmas,
+          // Op kerstdag een winterlucht, waar de sneeuw tegen te zien is; 's avonds gaat ze onder.
+          { backgroundColor: skyColor(!IS_DARK && isChristmas() ? PIXEL.tiles.sky : COLORS.paper2, COLORS.band, dusk) },
           islandStale && styles.dim,
         ]}
       >
@@ -666,7 +667,6 @@ const styles = StyleSheet.create({
   hint: { ...TYPE.small, color: COLORS.muted, marginTop: SPACING.xs },
   dim: { opacity: 0.55 },
   island: { alignItems: 'center', padding: SPACING.lg, borderRadius: 26, backgroundColor: COLORS.paper2 },
-  islandNight: { backgroundColor: COLORS.band },
   zoomBadge: {
     position: 'absolute',
     top: SPACING.sm,
@@ -680,6 +680,4 @@ const styles = StyleSheet.create({
   },
   plotCard: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
   flex: { flex: 1, minWidth: 0 },
-  /** Op kerstdag een winterlucht, waar de sneeuw tegen te zien is. */
-  islandChristmas: { backgroundColor: PIXEL.tiles.sky },
 });

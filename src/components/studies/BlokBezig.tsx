@@ -5,8 +5,9 @@ import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { AppPlanning, AppStudyOverview, AppStudySession, AppStudyTask } from '../../api/contract';
 import { buildingName } from '../../blokken/buildings';
 import { liveBuild, nextBuilding, type LiveBuild } from '../../blokken/clock';
-import { isNight } from '../../blokken/daylight';
+import { skyColor, useDarkness } from '../../blokken/daylight';
 import { themeToday } from '../../blokken/kerst';
+import { lookAt } from '../../blokken/sprites';
 import { CAN_LOCK, missingPermissions, setFocusChoice } from '../../focus';
 import { formatSpan } from '../../format';
 import { t } from '../../i18n';
@@ -76,7 +77,7 @@ export function BlokBezig({
   const draftRef = useRef('');
   const subject = session.subject?.trim() ?? '';
   const tasks = session.build?.tasks ?? [];
-  const night = isNight();
+  const dusk = useDarkness();
   const live = liveBuild(session, elapsed);
   const required = lockRequired(overview);
   const resting = Boolean(live?.pomodoro?.resting) && !session.paused;
@@ -84,8 +85,9 @@ export function BlokBezig({
   // drie uur stil (`STUDY_AWAY_SECONDS` op de site), dan sluit de server de sessie en is de
   // werf een ruïne. Een lid verloor zo zijn gebouw zonder het te weten; zeg het dus hier.
   const fragile = session.paused && Boolean(session.build?.targetSeconds) && Boolean(live && !live.finished);
-  // In het navy thema is het vlak altijd navy, zodat het één geheel is met de kop.
-  const dark = night || IS_DARK || IS_NAVY;
+  // In het navy thema is het vlak altijd navy, zodat het één geheel is met de kop. Anders volgt
+  // het de zon: geel overdag, een gloed en paars bij zonsondergang, en navy 's nachts.
+  const site = IS_DARK || IS_NAVY ? COLORS.band : skyColor(COLORS.yellow, COLORS.band, dusk);
   const { big, line } = clockText(session, live, elapsed);
 
   const chooseDraft = (value: string) => {
@@ -121,11 +123,11 @@ export function BlokBezig({
   return (
     <View>
       {live ? (
-        <View style={[styles.site, dark && styles.siteDark]}>
+        <View style={[styles.site, { backgroundColor: site }]}>
           <BuildingImage
             building={live.building}
             progress={live.progress}
-            look={{ theme: themeToday(overview.theme), night }}
+            look={lookAt(themeToday(overview.theme), dusk)}
             width={220}
             crane
             label={
@@ -354,11 +356,9 @@ const styles = StyleSheet.create({
     marginTop: -32,
     paddingTop: 32 + SPACING.md,
     paddingBottom: SPACING.xl,
-    backgroundColor: COLORS.yellow,
     borderBottomLeftRadius: 32,
     borderBottomRightRadius: 32,
   },
-  siteDark: { backgroundColor: COLORS.band },
   body: { padding: SPACING.lg, gap: SPACING.md },
   time: { alignItems: 'center' },
   clock: {

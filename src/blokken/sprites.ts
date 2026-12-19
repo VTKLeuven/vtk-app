@@ -1,4 +1,5 @@
 import type { AppStudyVisitorKey } from '../api/contract';
+import { SCHEMER } from '../theme/tokens';
 import plansData from './plans.json';
 import data from './sprites.json';
 
@@ -58,7 +59,21 @@ export type FigureKey = 'haan' | 'uil' | 'specht' | 'zwaluw' | 'bloem' | 'briefj
 /** Een beeld in blokjes: `w` bij `h`, onderaan staat altijd de voorste hoek van het perceel. */
 export type Sprite = { uri: string; w: number; h: number };
 export type StreetSprite = Sprite & { x: number; y: number };
-export type Look = { theme: string; night: boolean };
+export type Look = {
+  theme: string;
+  /** Is de zon onder? Voor wat enkel aan of uit kan, zoals de lampen van een feest. */
+  night: boolean;
+  /**
+   * Hoe donker het is, van 0 (dag) tot 1 (nacht), uit `darkness` in `daylight.ts`; ertussen is
+   * het zonsondergang of zonsopgang. Zonder telt `night`: een winkel of een tegel blijft dag.
+   */
+  dusk?: number;
+};
+
+/** Hoe donker `look` is, van 0 tot 1. */
+export const duskOf = (look: Look): number => look.dusk ?? (look.night ? 1 : 0);
+/** De look van een thema op dit moment van de dag. */
+export const lookAt = (theme: string, dusk: number): Look => ({ theme, night: dusk >= 0.5, dusk });
 
 const CRC = Array.from({ length: 256 }, (_, start) => {
   let value = start;
@@ -77,17 +92,86 @@ const uint32 = (value: number) => [(value >>> 24) & 255, (value >>> 16) & 255, (
 const cache = new Map<string, Sprite>();
 
 function paint(id: string, raw: Raw, look: Look): Sprite {
-  const night = look.night ? 'nacht' : 'dag';
-  return paintWith(id, raw, palettes[`${look.theme}-${night}`] ?? palettes[`gewoon-${night}`], `${look.theme}:${night}`);
+  const dusk = duskOf(look);
+  const theme = palettes[`${look.theme}-dag`] ? look.theme : 'gewoon';
+  if (dusk <= 0 || dusk >= 1) {
+    const night = dusk >= 1 ? 'nacht' : 'dag';
+    return paintWith(id, raw, palettes[`${look.theme}-${night}`] ?? palettes[`gewoon-${night}`], `${look.theme}:${night}`);
+  }
+  const palette = duskPalette(`stad:${theme}`, palettes[`${theme}-dag`], palettes[`${theme}-nacht`], dusk);
+  return paintWith(id, raw, palette, `${theme}:${dusk}`, passingStore(dusk));
+}
+
+// ── Zonsondergang en zonsopgang ─────────────────────────────────────────────
+
+const hex = (palette: string, index: number, part: number) => parseInt(palette.substr(index * 6 + part * 2, 2), 16);
+const TINT = [0, 1, 2].map((part) => hex(SCHEMER.tint.slice(1), 0, part) / 255);
+/** Tot hier kleurt de stad warm, daarna wordt het nacht. */
+const SUNSET = 0.4;
+/** Tussen deze twee gaan de ramen aan (of 's morgens uit). */
+const LIGHTS_ON = [0.3, 0.7];
+const mix = (a: number, b: number, share: number) => a + (b - a) * share;
+const clamp = (value: number) => Math.min(1, Math.max(0, value));
+
+/** Enkel die van de laatste stap; zie `passingStore`. */
+const blends = new Map<string, string>();
+let blendDusk = -1;
+
+/**
+ * Een palet tussen dag en nacht. Eerst kleurt alles warm (`SCHEMER.tint`), dan zakt het naar
+ * de nacht; de ramen en lantaarns (wat 's nachts brandt, zie `LIT` in `maak.py`) gaan
+ * ondertussen aan. Wat brandt, herken je aan het palet zelf: elke andere kleur is 's nachts
+ * de formule hieronder op de kleur van overdag, dezelfde als in `color` in `maak.py`.
+ */
+export function duskPalette(key: string, day: string, night: string, dusk: number): string {
+  if (dusk !== blendDusk) {
+    blends.clear();
+    blendDusk = dusk;
+  }
+  const id = `${key}:${dusk}`;
+  const known = blends.get(id);
+  if (known) return known;
+  const warmth = Math.min(1, dusk / SUNSET);
+  const fall = clamp((dusk - SUNSET) / (1 - SUNSET));
+  const lights = clamp((dusk - LIGHTS_ON[0]) / (LIGHTS_ON[1] - LIGHTS_ON[0]));
+  let out = '';
+  for (let index = 0; index < day.length / 6; index += 1) {
+    const d = [0, 1, 2].map((part) => hex(day, index, part));
+    const n = [0, 1, 2].map((part) => hex(night, index, part));
+    const dark = [d[0] * 0.36 + 8, d[1] * 0.4 + 14, d[2] * 0.55 + 34];
+    const lit = n.some((value, part) => Math.abs(value - dark[part]) > 3);
+    for (let part = 0; part < 3; part += 1) {
+      const warm = mix(d[part], d[part] * TINT[part], warmth);
+      const base = mix(warm, lit ? dark[part] : n[part], fall);
+      const value = Math.round(lit ? mix(base, n[part], lights) : base);
+      out += value.toString(16).padStart(2, '0');
+    }
+  }
+  blends.set(id, out);
+  return out;
+}
+
+/**
+ * Een beeld tussen dag en nacht hoort maar een paar minuten bij het eiland: bewaar enkel die
+ * van de laatste stap, anders groeit de cache bij elke zonsondergang met een hele stad.
+ */
+let passingDusk = -1;
+const passing = new Map<string, Sprite>();
+export function passingStore(dusk: number): Map<string, Sprite> {
+  if (dusk !== passingDusk) {
+    passing.clear();
+    passingDusk = dusk;
+  }
+  return passing;
 }
 
 /**
  * Een beeld met een eigen kleurentabel, zoals `feest.json` (`src/blokken/feest.ts`). `variant`
  * hoort bij de sleutel van de cache: hetzelfde beeld in een ander palet is een ander beeld.
  */
-export function paintWith(id: string, raw: Raw, palette: string, variant: string): Sprite {
+export function paintWith(id: string, raw: Raw, palette: string, variant: string, store: Map<string, Sprite> = cache): Sprite {
   const key = `${id}:${variant}`;
-  const known = cache.get(key);
+  const known = store.get(key);
   if (known) return known;
 
   // Kleur 0 is doorzichtig; daarna de kleuren van dit beeld, in hun eigen volgorde.
@@ -101,7 +185,7 @@ export function paintWith(id: string, raw: Raw, palette: string, variant: string
     w: raw.w,
     h: raw.h,
   };
-  cache.set(key, sprite);
+  store.set(key, sprite);
   return sprite;
 }
 

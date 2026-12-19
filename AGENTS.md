@@ -706,6 +706,15 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
   instorting (`BlokInstorting.tsx`) over in die ruïne. Op Mijn Leuven ruim je ze in de kaart van
   het perceel voor `STUDY_RUIN_CLEAR_PRICE` (10) bakstenen (`DELETE /studeren/ruines/:id`); de site
   zet dan `clearedAt` en laat ze weg uit elk eiland, maar je tijd, muntjes en cijfers blijven.
+  **Dag en nacht lopen geleidelijk** (19 december 2026): `darkness` in `src/blokken/daylight.ts`
+  geeft van 0 tot 1 hoe donker het is (de zon van +5 tot -7 graden, in 16 stappen), `useDarkness`
+  volgt dat terwijl een scherm open staat, en een `Look` draagt het als `dusk` (`lookAt`). De
+  stad kleurt eerst warm (`SCHEMER.tint`), rond zonsondergang gaan de ramen aan, en dan wordt het
+  nacht (`duskPalette` in `sprites.ts`); de lucht achter het eiland en de werf gaat van papier of
+  geel over een gloed en paars naar navy (`skyColor`). 's Morgens omgekeerd. Wat 's nachts brandt,
+  is `LIT` in `maak.py`: een nieuw gebouw met eigen glas zet zijn raamkleur daar bij, anders blijft
+  het donker (zo bleven de 25 gebouwen van `stad.py` tot die dag zonder licht). Een winkel, tegel
+  of widget blijft dag (`night: false` zonder `dusk`).
   **Hoe lang je vandaag al zit, staat rond je avatar** (13 december 2026, richting A "Vuur" uit
   https://claude.ai/artifact/Wf2gjZaw2Gki7APkcq11Y9): in de ranglijst van een groep, enkel in de
   lopende periode, uit `todaySeconds`. Vijf treden op 2, 4, 6, 8 en 10 uur: concentratielijnen,

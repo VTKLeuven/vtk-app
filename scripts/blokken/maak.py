@@ -174,6 +174,11 @@ def themed(theme,c,s):
   return m.get(c,c)
 KR,KR2=n(KRAAN),n(KRAAN2)
 LIT={n('win'):n('#F2BE4C'),n('glas'):n('#D8A648'),n('glas2'):n('#EBC46A'),n('glasd'):n('#E5AE45'),n('#A9CBE3'):n('#FFE39A'),n('lit'):n('#FFE08A')}
+# De ramen van de gebouwen die later kwamen (`stad.py`, `campus.py`) hebben elk hun eigen glas. Tot
+# 19 december 2026 bleven die 's nachts donker; nu branden ze mee, een groot glasvlak wat zachter.
+LIT.update({n(c):n(l) for c,l in(('raamgrijs','#F0BC50'),('donkerglas','#E4AA48'),('latraam','#F2C25A'),('eraam','#EDB850'),
+  ('eraam2','#E2A845'),('blauwglas','#E9B657'),('lintglas','#EBB955'),('ijsglas','#EFCF84'),('ijsglas2','#E2BE72'),
+  ('groenglas','#E2BC72'),('groenglas2','#EDCB84'),('glaswand','#E0B868'),('glaswand2','#D2A656'),('#2F5FB0','#EDB552'))})
 def color(theme,night,c,s):
   if night and c in LIT and s!='T': return tuple(int(v*(1 if s=='L' else .86)) for v in LIT[c])
   b=themed(theme,c,s); b=tuple(min(255,v*SHADE[s]) for v in b)

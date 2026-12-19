@@ -172,7 +172,7 @@ export const Island = memo(function Island({
     }, [alive, still, setActive]),
   );
 
-  const stableLook = useMemo<Look>(() => ({ theme: look.theme, night: look.night }), [look.theme, look.night]);
+  const stableLook = useMemo<Look>(() => ({ theme: look.theme, night: look.night, dusk: look.dusk }), [look.theme, look.night, look.dusk]);
   const hasFestivity = Boolean(festivity);
   // Op een VTK-dag krijgt de zaal een perceel; is er geen vrij, dan wordt de stad er een groter.
   const layout = useMemo(() => {

@@ -215,7 +215,7 @@ export const GroupPhotoCard = memo(function GroupPhotoCard({
       {zoomed ? (
         <EilandViewer
           title={title}
-          night={false}
+          dusk={0}
           tappable={false}
           island={(viewWidth) =>
             big ? (

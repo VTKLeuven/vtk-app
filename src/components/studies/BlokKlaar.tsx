@@ -8,7 +8,8 @@ import { chooseOvertimeBuilding, chooseStopwatchBuilding, fetchStudyCollection, 
 import { messageFor } from '../../api/useResource';
 import { AVATARS, EARNED_HOW } from '../../blokken/avatars';
 import { ACHIEVEMENT_IN_TIME, ACHIEVEMENT_TEXT, TIER_NAMES, buildingFact, buildingName, landmarkLine, landmarkProgress, minutesOf } from '../../blokken/buildings';
-import { isNight } from '../../blokken/daylight';
+import { darkness } from '../../blokken/daylight';
+import { lookAt } from '../../blokken/sprites';
 import { formatSpan } from '../../format';
 import { t } from '../../i18n';
 import { IS_DARK } from '../../theme/mode';
@@ -182,7 +183,7 @@ export function BlokKlaar({
 
         <View style={styles.center}>
           {build.completed ? (
-            <BuildingImage building={build.building} progress={1} look={{ theme, night: isNight() }} width={270} label={name} />
+            <BuildingImage building={build.building} progress={1} look={lookAt(theme, darkness())} width={270} label={name} />
           ) : (
             // Te vroeg gestopt: de werf schudt, de bovenste stukken vallen eraf en wat overblijft, is
             // de ruïne die op je eiland komt (`BlokInstorting.tsx`).
@@ -193,7 +194,7 @@ export function BlokKlaar({
                 <BuildingImage
                   building={build.building}
                   progress={build.seconds / (minutesOf(build.building) * 60)}
-                  look={{ theme, night: isNight() }}
+                  look={lookAt(theme, darkness())}
                   width={270}
                   ruin
                 />
@@ -202,7 +203,7 @@ export function BlokKlaar({
               <BuildingImage
                 building={build.building}
                 progress={build.seconds / (minutesOf(build.building) * 60)}
-                look={{ theme, night: isNight() }}
+                look={lookAt(theme, darkness())}
                 width={270}
                 crane
                 label={t(`De werf van ${name} stort in`, `The site of ${name} collapses`)}

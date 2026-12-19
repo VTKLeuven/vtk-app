@@ -393,7 +393,7 @@ def sportoase():
           for z in range(G,G+14): v.p(x,y,z,'nzwart')
           continue
         for z in(G+3,G+4,G+5,G+9,G+10,G+11):
-          if u%5 in(0,1,2): v.p(x,y,z,'dark')
+          if u%5 in(0,1,2): v.p(x,y,z,'win')                                  # 'win' brandt 's nachts
         v.p(x,y,G+16,'spbaks2')
 
   # het ronde plantenbed met de palm
@@ -1155,10 +1155,10 @@ def hal5():
     w=x1-x0; zadel(v,x0,y0,x1,y1,G+h,w//2,'hal5baks','hal5baks2',dak,dak2,'y')
     m=(x0+x1)//2
     if boog:
-      for x in(x0+1,m-2,x1-5): v.front(x,G,4,7,'dark',y1-1,True)
+      for x in(x0+1,m-2,x1-5): v.front(x,G,4,7,'win',y1-1,True)
     else:
       for x in(x0+2,x1-6):
-        v.front(x-1,G,6,10,'stone2',y1-1,True); v.front(x,G,4,9,'dark',y1-1,True)
+        v.front(x-1,G,6,10,'stone2',y1-1,True); v.front(x,G,4,9,'win',y1-1,True)
     v.front(m-1,G+h+2,2,3,'raamgrijs',y1-1)
   hal(2,16,3,24,12,'hal5dak','leien2',False); hal(16,30,3,24,12,'pan','pan2',True); hal(30,44,3,24,12,'hal5dak','leien2',False)
   # de lange zijgevel rechts met segmentbogen en muurschilderingen

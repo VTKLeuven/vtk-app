@@ -9,8 +9,9 @@ import { EMPTY, isBlank } from '../../avatar/drawing';
 import { fetchStudyMemberIsland, leaveStudyNote } from '../../api/endpoints';
 import { messageFor, useResource } from '../../api/useResource';
 import { buildingName, landmarkLine, landmarkProgress } from '../../blokken/buildings';
-import { isNight } from '../../blokken/daylight';
+import { skyColor, useDarkness } from '../../blokken/daylight';
 import { isChristmas, themeToday } from '../../blokken/kerst';
+import { lookAt } from '../../blokken/sprites';
 import { HeadScroll } from '../../components/HeadScroll';
 import { YellowHead } from '../../components/YellowHead';
 import { FigureTile, FLOWER_NAMES, FlowerTile, NOTE_NAMES, NOTE_TILES, NoteRow, noteFigures } from '../../components/studies/BlokBezoek';
@@ -44,7 +45,7 @@ export default function BezoekScreen() {
   const resource = useResource('studeren-bezoek', () => fetchStudyMemberIsland(groupId, userId), `${groupId}:${userId}`);
   const { reload } = resource;
   const island = resource.data;
-  const night = isNight();
+  const dusk = useDarkness();
   const festivity = useFestivity();
   const name = island?.name ?? t('je groepsgenoot', 'your group member');
   // Binnen de kaart: de rand van het scherm, de kaart en haar binnenkant eraf.
@@ -65,7 +66,7 @@ export default function BezoekScreen() {
         : [],
     [island],
   );
-  const islandLook = useMemo(() => ({ theme, night }), [theme, night]);
+  const islandLook = useMemo(() => lookAt(theme, dusk), [theme, dusk]);
   const islandFigures = useMemo(
     () =>
       island
@@ -114,7 +115,7 @@ export default function BezoekScreen() {
             accessibilityRole="button"
             accessibilityHint={t('Opent het eiland over het hele scherm', 'Opens the island full screen')}
             onPress={() => setZoomed(true)}
-            style={[styles.island, night && styles.islandNight, !night && !IS_DARK && isChristmas() && styles.islandChristmas]}
+            style={[styles.island, { backgroundColor: skyColor(!IS_DARK && isChristmas() ? PIXEL.tiles.sky : COLORS.paper2, COLORS.band, dusk) }]}
           >
             {renderIsland(Math.min(width - SPACING.lg * 2 - SPACING.md * 2, 520), !zoomed)}
             <View style={styles.zoomBadge} pointerEvents="none">
@@ -179,7 +180,7 @@ export default function BezoekScreen() {
       {zoomed && island ? (
         <EilandViewer
           title={t(`Bij ${island.name}`, `At ${island.name}'s`)}
-          night={night}
+          dusk={dusk}
           island={(islandWidth) => renderIsland(islandWidth, true)}
           tappable={false}
           onClose={() => setZoomed(false)}
@@ -341,7 +342,6 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: COLORS.paper },
   content: { padding: SPACING.lg, gap: SPACING.lg },
   island: { alignItems: 'center', padding: SPACING.md, borderRadius: 26, backgroundColor: COLORS.paper2 },
-  islandNight: { backgroundColor: COLORS.band },
   zoomBadge: {
     position: 'absolute',
     top: SPACING.sm,
@@ -353,8 +353,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: COLORS.surface,
   },
-  /** Op kerstdag een winterlucht, waar de sneeuw tegen te zien is. */
-  islandChristmas: { backgroundColor: PIXEL.tiles.sky },
   form: { gap: SPACING.md },
   title: { ...TYPE.cardTitle, color: COLORS.ink },
   body: { ...TYPE.body, color: COLORS.body },
