@@ -14,7 +14,7 @@
 //   --set k=v,k=v       de figuur aanpassen; herhaal --set voor meer figuren naast elkaar
 //                        (bv. --set hair=krullen,head=pet,body=vrouw,height=3)
 //   --look '{...}'      een figuur als JSON (wat ontbreekt, is de standaard)
-//   --only a,b,c        bij een deel enkel deze namen
+//   --only a,b,c        bij een deel enkel deze namen (ook namen die nog niet in het contract staan)
 //   --scale 4           pixels per pixel van de figuur
 //   --page 12           stukken per pagina bij een deel
 //
@@ -119,8 +119,8 @@ function save(name, picture) {
 // ── Wat ──────────────────────────────────────────────────────────────────────
 if (what in STUDY_LOOK_ITEMS) {
   const part = what;
-  const only = flags.only ? flags.only.split(',') : null;
-  const names = Object.keys(STUDY_LOOK_ITEMS[part]).filter((name) => !only || only.includes(name));
+  // Met --only ook namen die nog niet in het contract staan: zo bekijk je een nieuw stuk voor je het toevoegt.
+  const names = flags.only ? flags.only.split(',') : Object.keys(STUDY_LOOK_ITEMS[part]);
   const perPage = Number(flags.page ?? 12);
   const tiles = names.map((name) => {
     const images = [];

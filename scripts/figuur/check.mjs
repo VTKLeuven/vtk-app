@@ -39,6 +39,28 @@ const withItem = (part, name, look = base) => (part === 'extras' ? { ...look, ex
 /** Een vingerafdruk van de figuur van voren en van achteren, zodat ook een rugzak telt. */
 const print = (look) => [0, 2].map((turns) => Buffer.from(renderFigure(look, 'figuur', turns).d).toString('base64')).join('|');
 
+// ── Wat in stukken/ staat, staat ook in het contract, met dezelfde prijs ──
+const STUKKEN = {
+  hair: null,
+  beard: '../../src/avatar/stukken/baard.ts',
+  glasses: '../../src/avatar/stukken/bril.ts',
+  top: '../../src/avatar/stukken/top.ts',
+  bottom: '../../src/avatar/stukken/onder.ts',
+  shoes: '../../src/avatar/stukken/schoenen.ts',
+  head: '../../src/avatar/stukken/hoofd.ts',
+  extras: '../../src/avatar/stukken/extra.ts',
+};
+for (const [part, file] of Object.entries(STUKKEN)) {
+  if (!file) continue;
+  const { NAMEN } = await import(file);
+  for (const [name, naam] of Object.entries(NAMEN)) {
+    const price = STUDY_LOOK_ITEMS[part]?.[name];
+    if (price === undefined) fail(`${part}.${name}: staat in stukken/ maar niet in het contract`);
+    else if (price !== naam.prijs) fail(`${part}.${name}: kost ${naam.prijs} in stukken/ en ${price} in het contract`);
+    if (part === 'extras' && !naam.plaats) fail(`extras.${name}: geen plaats`);
+  }
+}
+
 // ── Namen ──
 for (const [part, items] of Object.entries(STUDY_LOOK_ITEMS))
   for (const name of Object.keys(items)) {

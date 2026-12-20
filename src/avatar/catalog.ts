@@ -1,5 +1,13 @@
 import { STUDY_LOOK_ITEMS, STUDY_LOOK_SAME, type AppStudyLook, type AppStudyLookPart, type AppStudyLookPrice, type AppStudyShop } from '../api/contract';
 import { t } from '../i18n';
+import { NAMEN as BAARD_NAMEN } from './stukken/baard';
+import { NAMEN as BRIL_NAMEN } from './stukken/bril';
+import { NAMEN as EXTRA_NAMEN } from './stukken/extra';
+import { NAMEN as HOOFD_NAMEN } from './stukken/hoofd';
+import type { Naam } from './stukken/namen';
+import { NAMEN as ONDER_NAMEN } from './stukken/onder';
+import { NAMEN as SCHOENEN_NAMEN } from './stukken/schoenen';
+import { NAMEN as TOP_NAMEN } from './stukken/top';
 
 /**
  * Wat er in de kiezer van je figuur staat, met de namen in twee talen (december 2026).
@@ -11,6 +19,13 @@ import { t } from '../i18n';
  * in de winkel.
  */
 type Label = { name: string; hint?: string };
+
+/** De namen uit een bestand in `stukken/`, als `Label`. */
+function labels(namen: Record<string, Naam>): Record<string, Label> {
+  const out: Record<string, Label> = {};
+  for (const [key, naam] of Object.entries(namen)) out[key] = { name: t(naam.nl, naam.en), ...(naam.hint ? { hint: t(naam.hint[0], naam.hint[1]) } : {}) };
+  return out;
+}
 
 const RICHTING = {
   architectuur: t('Architectuur', 'Architecture'),
@@ -121,6 +136,7 @@ export const LABELS: Record<AppStudyLookPart, Record<string, Label>> = {
     sik: { name: t('Sik', 'Goatee') },
     kort: { name: t('Korte baard', 'Short beard') },
     vol: { name: t('Volle baard', 'Full beard') },
+    ...labels(BAARD_NAMEN),
   },
   glasses: {
     rond: { name: t('Rond', 'Round') },
@@ -133,6 +149,7 @@ export const LABELS: Record<AppStudyLookPart, Record<string, Label>> = {
     zon: { name: t('Zonnebril', 'Sunglasses') },
     hartjes: { name: t('Hartjesbril', 'Heart glasses') },
     vr: { name: t('VR-bril', 'VR headset'), hint: RICHTING.ai },
+    ...labels(BRIL_NAMEN),
   },
   top: {
     tshirt_wit: { name: t('Wit T-shirt', 'White T-shirt') },
@@ -162,6 +179,7 @@ export const LABELS: Record<AppStudyLookPart, Record<string, Label>> = {
     pak: { name: t('Galapak', 'Gala suit') },
     praesidiumshirt: { name: t('Praesidiumshirt', 'Praesidium shirt') },
     praesidiumtrui: { name: t('Praesidiumtrui', 'Praesidium fleece') },
+    ...labels(TOP_NAMEN),
   },
   bottom: {
     jeans: { name: 'Jeans' },
@@ -178,6 +196,7 @@ export const LABELS: Record<AppStudyLookPart, Record<string, Label>> = {
     short: { name: 'Short' },
     rok: { name: t('Rok', 'Skirt') },
     jogging: { name: 'Jogging' },
+    ...labels(ONDER_NAMEN),
   },
   shoes: {
     wit: { name: t('Witte sneakers', 'White sneakers') },
@@ -189,6 +208,7 @@ export const LABELS: Record<AppStudyLookPart, Record<string, Label>> = {
     canvas: { name: t('Zwarte canvas', 'Black canvas') },
     streep: { name: t('Met strepen', 'Striped') },
     botten: { name: t('Botten', 'Boots') },
+    ...labels(SCHOENEN_NAMEN),
   },
   head: {
     pet: { name: t('VTK-pet', 'VTK cap') },
@@ -203,6 +223,7 @@ export const LABELS: Record<AppStudyLookPart, Record<string, Label>> = {
     haai: { name: t('Knuffelhaai', 'Plush shark') },
     afstudeerhoed: { name: t('Afstudeerhoed', 'Graduation cap') },
     kroon: { name: t('Kroon', 'Crown') },
+    ...labels(HOOFD_NAMEN),
   },
   extras: {
     koffie: { name: t('Koffie', 'Coffee') },
@@ -231,6 +252,7 @@ export const LABELS: Record<AppStudyLookPart, Record<string, Label>> = {
     lint_farmaceutica: { name: t('Lint van Farmaceutica', 'Farmaceutica sash') },
     lint_lbk: { name: t('Lint van LBK', 'LBK sash') },
     lint_industria: { name: t('Lint van Industria', 'Industria sash') },
+    ...labels(EXTRA_NAMEN),
   },
 };
 
@@ -265,6 +287,7 @@ export const EXTRA_PLACE: Record<string, string> = {
   lint_farmaceutica: 'lint',
   lint_lbk: 'lint',
   lint_industria: 'lint',
+  ...Object.fromEntries(Object.entries(EXTRA_NAMEN).flatMap(([key, naam]) => (naam.plaats ? [[key, naam.plaats]] : []))),
 };
 
 export type LookPrice = AppStudyLookPrice;
