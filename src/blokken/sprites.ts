@@ -50,8 +50,30 @@ type Data = {
   ruins: Record<string, Raw[]>;
   /** Waar een vogel op die ruïne staat, zoals `roofs`. */
   ruinRoofs: Record<string, number[][]>;
+  /** De kraan die bouwt op de werf van Blokken, in stukken (`scripts/blokken/kraan.py`). */
+  craneWork: CraneWorkRaw;
 };
-const { stages, bigStages, palettes, crane, bigCrane, buildings, landmarks, street, roofs, ruinStages, ruins, ruinRoofs } = data as Data;
+/** Een stuk met zijn ankerblokje: dat ligt in het beeld op pixel (`ax`, `ay`), de linkerbovenhoek van dat blokje. */
+type AnchoredRaw = Raw & { ax: number; ay: number };
+type CraneWorkRaw = {
+  /** De hoeken van het draaiende deel, in graden: 0 is langs `x`, 90 langs `y`. */
+  hoeken: number[];
+  /** Waar de giek rust (een index in `hoeken`) en waar de kat dan staat. */
+  rust: number[];
+  /** Het midden van de mast, in blokjes van het perceel. */
+  midden: number[];
+  mast: AnchoredRaw;
+  draai: AnchoredRaw[];
+  kat: AnchoredRaw;
+  kabel: AnchoredRaw;
+  /** De haak, met 0 tot 3 lagen bakstenen eronder. */
+  haak: AnchoredRaw[];
+  /** Een pallet die ergens staat, met 0 tot 3 lagen. */
+  pallet: AnchoredRaw[];
+  /** Per gebouw: de hoogte van de giek, en per werf waar de pallet landt (hoek, afstand, z). */
+  gebouwen: Record<string, { z: number; stops: number[][] }>;
+};
+const { stages, bigStages, palettes, crane, bigCrane, buildings, landmarks, street, roofs, ruinStages, ruins, ruinRoofs, craneWork } = data as Data;
 
 /** Wat er op een eiland van een groep of van een vriend kan staan. */
 export type FigureKey = 'haan' | 'uil' | 'specht' | 'zwaluw' | 'bloem' | 'briefje' | 'tekening';
@@ -268,6 +290,37 @@ export function landmarkSprite(key: string, progress: number, look: Look): Sprit
 export function craneSprite(look: Look, big = false): Sprite {
   return big ? paint('kraan-groot', bigCrane, look) : paint('kraan', crane, look);
 }
+
+/** Een stuk van de kraan die bouwt: een beeld met zijn ankerblokje (zie `AnchoredRaw`). */
+export type CranePart = Sprite & { ax: number; ay: number };
+const anchored = (id: string, raw: AnchoredRaw, look: Look): CranePart => ({ ...paint(id, raw, look), ax: raw.ax, ay: raw.ay });
+
+/** Wat voor elk gebouw gelijk is aan de kraan die bouwt. */
+export const CRANE_WORK = {
+  angles: craneWork.hoeken,
+  rest: craneWork.rust as [number, number],
+  center: craneWork.midden as [number, number],
+};
+
+/**
+ * Hoe de kraan bij deze werf bouwt: de hoogte van de giek, en waar de pallet op de werf van nu
+ * landt. `null` voor een gebouw dat deze app niet kent; dan staat de vaste kraan er (`craneSprite`).
+ */
+export function craneWorkAt(key: string, progress: number): { z: number; stop: [number, number, number] } | null {
+  const known = craneWork.gebouwen[key];
+  if (!known || progress >= 1) return null;
+  const [arm, radius, z] = known.stops[Math.min(known.stops.length - 1, stageAt(progress, stages))];
+  return { z: known.z, stop: [arm, radius, z] };
+}
+
+export const craneMast = (look: Look) => anchored('werk:mast', craneWork.mast, look);
+export const craneArm = (index: number, look: Look) => anchored(`werk:giek:${index}`, craneWork.draai[index], look);
+export const craneTrolley = (look: Look) => anchored('werk:kat', craneWork.kat, look);
+export const craneCable = (look: Look) => anchored('werk:kabel', craneWork.kabel, look);
+/** De haak met `layers` lagen bakstenen eronder (0 tot 3). */
+export const craneHook = (layers: number, look: Look) => anchored(`werk:haak:${layers}`, craneWork.haak[layers], look);
+/** Een pallet die op de werf staat, met `layers` lagen bakstenen (0 tot 3). */
+export const cranePallet = (layers: number, look: Look) => anchored(`werk:pallet:${layers}`, craneWork.pallet[layers], look);
 
 // ── Wie er op straat is ──────────────────────────────────────────────────────────────
 

@@ -8,11 +8,12 @@ import { AVATARS, COIN } from '../../blokken/avatars';
 import { landmarkProgress } from '../../blokken/buildings';
 import type { Plot } from '../../blokken/layout';
 import type { StudyTier } from '../../blokken/status';
-import { buildingSprite, craneSprite, landmarkSprite, ruinSprite, type Look, type Sprite } from '../../blokken/sprites';
+import { buildingSprite, craneSprite, craneWorkAt, landmarkSprite, ruinSprite, type Look, type Sprite } from '../../blokken/sprites';
 import { t } from '../../i18n';
 import { initials } from '../../planning/friends';
 import { COLORS, FONTS, RADIUS, TYPE } from '../../theme/tokens';
 import { FigurePortrait } from './Figuur';
+import { CraneSite } from './Kraan';
 import { StudyStatus } from './StudyStatus';
 
 /** De beelden en kleine bouwstenen die de schermen van Samen blokken delen. */
@@ -22,7 +23,8 @@ export const DAY_LOOK: Look = { theme: 'gewoon', night: false };
 /**
  * Een gebouw, of de werf ervan zolang `progress` onder 1 zit. `crane` zet er een
  * kraan bij en houdt het beeld even hoog, zodat er niets verspringt terwijl je bouwt.
- * `ruin`: een werf die niet af raakte, als ruïne (`ruinSprite`).
+ * `ruin`: een werf die niet af raakte, als ruïne (`ruinSprite`). `working` (met `crane`): de kraan
+ * bouwt echt (`CraneSite`), en staat stil zodra het `false` is; zonder blijft het de vaste kraan.
  */
 export function BuildingImage({
   building,
@@ -31,6 +33,7 @@ export function BuildingImage({
   width,
   crane = false,
   ruin = false,
+  working,
   label,
 }: {
   building: string;
@@ -39,8 +42,14 @@ export function BuildingImage({
   width: number;
   crane?: boolean;
   ruin?: boolean;
+  working?: boolean;
   label?: string;
 }) {
+  const work = crane && !ruin && working !== undefined ? craneWorkAt(building, progress) : null;
+  if (work) {
+    const sprite = buildingSprite(building, progress, look);
+    return <CraneSite building={sprite} z={work.z} stop={work.stop} look={look} width={width} working={Boolean(working)} label={label} />;
+  }
   if (ruin) return <Picture sprite={ruinSprite(building, progress, look)} under={null} progress={progress} width={width} label={label} />;
   return <Picture sprite={buildingSprite(building, progress, look)} under={crane ? craneSprite(look) : null} progress={progress} width={width} label={label} />;
 }

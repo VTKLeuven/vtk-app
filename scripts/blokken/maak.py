@@ -1,7 +1,7 @@
 """Maakt de tekeningen van Samen blokken: `python3 scripts/blokken/maak.py`.
 
 De gebouwen zijn blokjesmodellen (`vox.py`, `arenberg.py`, `leuven.py`, en
-`campus.py`, `stad.py`, `groot.py` voor de grote bouwwerken en `straat.py` voor wie op straat loopt, en `kaart.py` voor de stadsplannen),
+`campus.py`, `stad.py`, `groot.py` voor de grote bouwwerken en `straat.py` voor wie op straat loopt, `kaart.py` voor de stadsplannen en `kraan.py` voor de kraan die op de werf bouwt),
 hier isometrisch getekend. Een werf die niet af raakte, wordt een ruïne (`ruine.py`). Elke tekening is een PNG met een palet. `src/blokken/sprites.json`
 bewaart het beeld een keer, met per kleur een nummer in een gedeelde tabel; de app
 (`src/blokken/sprites.ts`) zet er het palet van het thema en van dag of nacht in. Zo
@@ -20,6 +20,7 @@ from groot import *
 from groot import bol
 from straat import *
 import maten, kaart, campus, angela, kerst, bezoek, ruine, stad
+import kraan as kraanwerk                                                 # niet `kraan`: zo heet hieronder de vaste kraan
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
 SCALE = 4
@@ -179,7 +180,8 @@ LIT={n('win'):n('#F2BE4C'),n('glas'):n('#D8A648'),n('glas2'):n('#EBC46A'),n('gla
 # 19 december 2026 bleven die 's nachts donker; nu branden ze mee, een groot glasvlak wat zachter.
 LIT.update({n(c):n(l) for c,l in(('raamgrijs','#F0BC50'),('donkerglas','#E4AA48'),('latraam','#F2C25A'),('eraam','#EDB850'),
   ('eraam2','#E2A845'),('blauwglas','#E9B657'),('lintglas','#EBB955'),('ijsglas','#EFCF84'),('ijsglas2','#E2BE72'),
-  ('groenglas','#E2BC72'),('groenglas2','#EDCB84'),('glaswand','#E0B868'),('glaswand2','#D2A656'),('#2F5FB0','#EDB552'))})
+  ('groenglas','#E2BC72'),('groenglas2','#EDCB84'),('glaswand','#E0B868'),('glaswand2','#D2A656'),('#2F5FB0','#EDB552'),
+  ('grijsraam','#F0BC50'))})   # grijsraam (het Bioscience Centre) viel er op 19 december naast: het is een andere kleur dan raamgrijs
 def color(theme,night,c,s):
   if night and c in LIT and s!='T': return tuple(int(v*(1 if s=='L' else .86)) for v in LIT[c])
   b=themed(theme,c,s); b=tuple(min(255,v*SHADE[s]) for v in b)
@@ -216,9 +218,19 @@ if __name__=='__main__':
     v=f(); sprites[name]=[encode(iso_index(werf(v,q))) for q in STAGES]+[encode(iso_index(v))]
     daken[name]=[dak(werf(v,q)) for q in STAGES]+[dak(v)]
     ws=[ruine.ruine(v,q,name,LIT) for q in ruine.RUINE_STAGES]; ruines[name]=[encode(iso_index(w)) for w in ws]; ruinedaken[name]=[dak(w) for w in ws]
+  # De kraan die bouwt op de werf van Blokken (`kraan.py`, 20 december 2026), als allerlaatste getekend:
+  # zo houdt al de rest zijn kleurnummers. Elk stuk draagt waar zijn ankerblokje in het beeld ligt.
+  def anker(v,at):
+    raw=iso_raw(v); r=np.nonzero((raw>=0).any(1))[0]; c=np.nonzero((raw>=0).any(0))[0]
+    return dict(encode(raw[r[0]:r[-1]+1,c[0]:c[-1]+1]),ax=int(at[0]-at[1]+v.Y-c[0]),ay=int((at[0]+at[1])//2-at[2]+v.Z-r[0]))
+  K=kraanwerk; werk=dict(hoeken=K.HOEKEN,rust=[K.HOEKEN.index(K.RUST),K.RUST_R],midden=[K.MX,K.MY],
+    mast=anker(*K.mast()),draai=[anker(*K.draai(h)) for h in K.HOEKEN],kat=anker(*K.kat()),kabel=anker(*K.kabel()),
+    haak=[anker(*K.haak(k)) for k in range(4)],pallet=[anker(*K.pallet(k)) for k in range(4)],gebouwen={})
+  for name,v in list(ALL.items())+[('wtk',pad(MODELS['wtk']()))]+[(k,f()) for k,f in stad.N.items()]:
+    ws=[werf(v,q) for q in STAGES]; werk['gebouwen'][name]=dict(z=K.hoogte(ws),stops=[K.landing(w) for w in ws])
   palettes={f'{t}-{"nacht" if k else "dag"}':''.join('%02x%02x%02x'%color(t,k,c,s) for c,s in KEYS) for t in('gewoon','herfst','lente','winter') for k in(0,1)}
   out=os.path.join(ROOT,'src','blokken','sprites.json'); os.makedirs(os.path.dirname(out),exist_ok=True)
-  json.dump(dict(stages=STAGES,bigStages=GROOT_STAGES,palettes=palettes,crane=crane,bigCrane=big,buildings=sprites,landmarks=groot,street=straat,roofs=daken,ruinStages=ruine.RUINE_STAGES,ruins=ruines,ruinRoofs=ruinedaken),open(out,'w'),separators=(',',':'))
+  json.dump(dict(stages=STAGES,bigStages=GROOT_STAGES,palettes=palettes,crane=crane,bigCrane=big,buildings=sprites,landmarks=groot,street=straat,roofs=daken,ruinStages=ruine.RUINE_STAGES,ruins=ruines,ruinRoofs=ruinedaken,craneWork=werk),open(out,'w'),separators=(',',':'))
   kaartje=os.path.join(ROOT,'src','blokken','plans.json'); json.dump(plannen,open(kaartje,'w'),separators=(',',':')); print('plans.json',os.path.getsize(kaartje)//1024,'kB')
   print('sprites.json',os.path.getsize(out)//1024,'kB,',len(KEYS),'kleuren')
   os.makedirs(os.path.join(ROOT,'assets','blokken'),exist_ok=True)

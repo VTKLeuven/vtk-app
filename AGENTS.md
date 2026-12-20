@@ -727,8 +727,16 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
   nacht (`duskPalette` in `sprites.ts`); de lucht achter het eiland en de werf gaat van papier of
   geel over een gloed en paars naar navy (`skyColor`). 's Morgens omgekeerd. Wat 's nachts brandt,
   is `LIT` in `maak.py`: een nieuw gebouw met eigen glas zet zijn raamkleur daar bij, anders blijft
-  het donker (zo bleven de 25 gebouwen van `stad.py` tot die dag zonder licht). Een winkel, tegel
+  het donker (zo bleven de 25 gebouwen van `stad.py` tot die dag zonder licht, en het Bioscience Centre
+  tot 20 december, want zijn `grijsraam` is een andere kleur dan `raamgrijs`). Een winkel, tegel
   of widget blijft dag (`night: false` zonder `dusk`).
+  **De kraan bouwt echt** (20 december 2026, feedback #45): op de werf van Blokken (`BlokBezig`, met
+  `working` op `BuildingImage`) haalt ze achteraan een pallet bakstenen, draait ze die boven je werf,
+  laat ze hem op het dak zakken en draait ze leeg terug; pauzeer je, dan valt ze stil waar ze was.
+  `scripts/blokken/kraan.py` tekent de stukken (mast, de giek per hoek, kat, kabel, haak, pallet) en
+  per gebouw en werf waar de pallet landt (`craneWork` in `sprites.json`); `Kraan.tsx` legt ze samen.
+  Wat hoger hangt dan elk blokje van de werf, staat er altijd voor, dus de giek en de haak liggen
+  bovenop het gebouw en de mast eronder. De widget en elk ander scherm houden de vaste kraan.
   **Hoe lang je vandaag al zit, staat rond je avatar** (13 december 2026, richting A "Vuur" uit
   https://claude.ai/artifact/Wf2gjZaw2Gki7APkcq11Y9): in de ranglijst van een groep, enkel in de
   lopende periode, uit `todaySeconds`. Vijf treden op 2, 4, 6, 8 en 10 uur: concentratielijnen,

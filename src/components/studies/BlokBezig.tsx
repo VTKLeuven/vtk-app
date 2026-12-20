@@ -136,6 +136,7 @@ export function BlokBezig({
             look={lookAt(themeToday(overview.theme), dusk)}
             width={220}
             crane
+            working={!session.paused && !resting}
             label={
               live.progress < 1
                 ? t(`${buildingName(live.building)} in aanbouw`, `${buildingName(live.building)} under construction`)
