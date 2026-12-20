@@ -923,6 +923,9 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
   schouder, en in het gezicht ogen, oren, oorvorm, neus, neusvorm, mond en gezicht (verf). De kiezer
   (`figuur.tsx`) zet wat in het gezicht zit onder Gezicht, met het hoofd van voren als tegel, en de
   rest in groepen onder Extra's; een nieuwe plaats komt onder "Nog meer" tot je ze daar groepeert.
+  De neus en de mond hebben daar geen schuifknop meer (20 december 2026): je kiest ze als extra.
+  `nose` en `mouth` blijven in het contract en worden nog getekend, dus wie vroeger iets anders
+  dan het gewone koos, houdt dat tot hij een extra kiest.
   Een hoofddeksel dat zelf haar weghaalt (een hoofddoek, een helm), gebruikt `k.isHaar` en niet de
   kleur van het haar: een rugzak of een kap kan dezelfde kleur hebben.
   **Je avatar tekenen** (`src/screens/tekenen.tsx`, `src/avatar/drawing.ts`, 9 december 2026):

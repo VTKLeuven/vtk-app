@@ -58,8 +58,6 @@ const HEIGHT_LABELS = [t('Klein', 'Short'), t('Gemiddeld', 'Average'), t('Groot'
 const BUILD_LABELS = [t('Tenger', 'Slim'), t('Gewoon', 'Regular'), t('Stevig', 'Sturdy'), t('Fors', 'Broad')];
 const MUSCLES_LABELS = [t('Gewoon', 'Regular'), t('Sportief', 'Athletic'), t('Gespierd', 'Muscular')];
 const BROWS_LABELS = [t('Dun', 'Thin'), t('Gewoon', 'Regular'), t('Dik', 'Thick')];
-const NOSE_LABELS = [t('Klein', 'Small'), t('Gewoon', 'Regular'), t('Groot', 'Large')];
-const MOUTH_LABELS = [t('Neutraal', 'Neutral'), t('Glimlach', 'Smile'), t('Lach', 'Grin')];
 const JAW_LABELS = [t('Smal', 'Narrow'), t('Gewoon', 'Regular'), t('Hoekig', 'Square')];
 const FRECKLES_LABELS = [t('Geen', 'None'), t('Wat', 'Some'), t('Veel', 'Lots')];
 
@@ -114,8 +112,6 @@ export default function FiguurScreen() {
   const setMuscles = useCallback((muscles: number) => set({ muscles }), [set]);
   const setEyes = useCallback((eyes: string) => set({ eyes }), [set]);
   const setBrows = useCallback((brows: number) => set({ brows }), [set]);
-  const setNose = useCallback((nose: number) => set({ nose }), [set]);
-  const setMouth = useCallback((mouth: number) => set({ mouth }), [set]);
   const setJaw = useCallback((jaw: number) => set({ jaw }), [set]);
   const setFreckles = useCallback((freckles: number) => set({ freckles }), [set]);
   const setGlasses = useCallback((glasses: string | null) => set({ glasses }), [set]);
@@ -280,11 +276,9 @@ export default function FiguurScreen() {
               <Steps value={look.brows} labels={BROWS_LABELS} onChange={setBrows} />
             </Group>
             <Group title={t('Neus', 'Nose')}>
-              <Steps value={look.nose} labels={NOSE_LABELS} onChange={setNose} />
               {extras(ON_NOSE, true)}
             </Group>
             <Group title={t('Mond', 'Mouth')}>
-              <Steps value={look.mouth} labels={MOUTH_LABELS} onChange={setMouth} />
               {extras(ON_MOUTH, true)}
             </Group>
             <Group title={t('Kin', 'Chin')}>
