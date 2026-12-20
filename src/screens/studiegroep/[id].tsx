@@ -6,6 +6,7 @@ import { memo, startTransition, useCallback, useEffect, useMemo, useRef, useStat
 import { Alert, AppState, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 
 import type {
+  AppStudyLook,
   AppStudyFestivity,
   AppStudyGroup,
   AppStudyGroupBuild,
@@ -22,7 +23,7 @@ import { lookAt, type Look } from '../../blokken/sprites';
 import { HeadScroll } from '../../components/HeadScroll';
 import { CARD_SHADOW } from '../../components/HomeSection';
 import { YellowHead, YellowHeadButton } from '../../components/YellowHead';
-import { Island, type IslandFigure } from '../../components/studies/BlokEiland';
+import { Island, type IslandFigure, type IslandPerson } from '../../components/studies/BlokEiland';
 import { askForBreak, NudgeSheet } from '../../components/studies/BlokBerichten';
 import { BreakCard } from '../../components/studies/BlokPauze';
 import { BirdsCard, birdsOf } from '../../components/studies/BlokVogels';
@@ -48,6 +49,7 @@ const REFRESH_MS = 45_000;
 
 const EMPTY_PLOTS: Plot[] = [];
 const EMPTY_FIGURES: IslandFigure[] = [];
+const EMPTY_PEOPLE: IslandPerson[] = [];
 
 const MemoBreakCard = memo(BreakCard);
 const MemoBirdsCard = memo(BirdsCard);
@@ -139,6 +141,8 @@ export default function StudiegroepScreen() {
     () => (group && city && now ? islandBirds(group, city.builds) : EMPTY_FIGURES),
     [group, city, now],
   );
+  const myLook = overview?.look ?? null;
+  const people = useMemo(() => (group && now ? walkersOf(group, myLook) : EMPTY_PEOPLE), [group, now, myLook]);
   const islandSize = view.scope === 'dag' ? 4 : 6;
   const islandLine = useMemo(() => {
     const span =
@@ -247,11 +251,12 @@ export default function StudiegroepScreen() {
         alive
         festivity={islandFestivity}
         figures={figures}
+        people={people}
         onPlot={setPicked}
         label={islandLabel}
       />
     ),
-    [islandPlots, islandLook, islandSize, islandFestivity, figures, islandLabel],
+    [islandPlots, islandLook, islandSize, islandFestivity, figures, people, islandLabel],
   );
 
   if (!group || !overview) {
@@ -288,6 +293,7 @@ export default function StudiegroepScreen() {
         islandLine={islandLine}
         islandStale={cityStale}
         figures={figures}
+        people={people}
         onPeriod={onPeriod}
         onRefresh={onRefresh}
         onReload={onReload}
@@ -368,6 +374,7 @@ type StudiegroepBodyProps = {
   islandLine: string;
   islandStale: boolean;
   figures: IslandFigure[];
+  people: IslandPerson[];
   onPeriod: (scope: Scope, back: number) => void;
   onRefresh: () => void;
   onReload: () => Promise<void>;
@@ -400,6 +407,7 @@ const StudiegroepBody = memo(function StudiegroepBody({
   islandLine,
   islandStale,
   figures,
+  people,
   onPeriod,
   onRefresh,
   onReload,
@@ -506,6 +514,7 @@ const StudiegroepBody = memo(function StudiegroepBody({
           alive={islandAlive}
           festivity={festivity}
           figures={figures}
+          people={people}
           label={islandLabel}
         />
         <View style={styles.zoomBadge} pointerEvents="none">
@@ -581,6 +590,17 @@ function cityLine(builds: AppStudyGroupBuild[], total: number): string {
  * De vogels op het dak van wie ze draagt, op zijn nieuwste gebouw van de periode; wie er meer
  * heeft, krijgt ze naast elkaar.
  */
+/**
+ * Wie over het eiland van de groep wandelt: jij, zodra je een figuur hebt, en de anderen
+ * met een figuur enkel terwijl ze leren. Het eiland neemt er hoogstens vijf.
+ */
+function walkersOf(group: AppStudyGroup, mine: AppStudyLook | null): IslandPerson[] {
+  const others = group.members.flatMap((member) =>
+    !member.isYou && member.studying && member.look ? [{ key: member.userId, look: member.look }] : [],
+  );
+  return [...(mine ? [{ key: 'jij', look: mine }] : []), ...others].slice(0, 5);
+}
+
 function islandBirds(group: AppStudyGroup, builds: AppStudyGroupBuild[]): IslandFigure[] {
   // Oudste eerst, dus het laatste per lid is het nieuwste.
   const newest = new Map(builds.map((build) => [build.userId, build.id]));

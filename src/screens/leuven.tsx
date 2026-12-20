@@ -120,6 +120,10 @@ export default function LeuvenScreen() {
     [city, islandPlots, currentOverview],
   );
 
+  // Je figuur wandelt mee over je eiland, zodra je er een bewaarde.
+  const myLook = overview?.look ?? null;
+  const people = useMemo(() => (myLook ? [{ key: 'jij', look: myLook }] : undefined), [myLook]);
+
   /** Het eiland, op Mijn Leuven en over het hele scherm; daar tik je ook op een gebouw. */
   const renderIsland = (islandWidth: number, alive: boolean, onPlot?: (key: string) => void) =>
     city ? (
@@ -135,6 +139,7 @@ export default function LeuvenScreen() {
         visitors={islandVisitors}
         onVisitor={meet}
         figures={islandFigures}
+        people={people}
         onPlot={onPlot}
         label={t(`Je eiland met ${city.builds.length} gebouwen`, `Your island with ${city.builds.length} buildings`)}
       />

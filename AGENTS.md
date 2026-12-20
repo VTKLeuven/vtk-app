@@ -902,6 +902,16 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
   `afronden` in `voxel.ts`), anders werd het een helm of een pet; een kuif is een heuvel en geen
   doos, en een hanenkam een kam. Burgieclan toont de figuren
   ook (december 2026), met dezelfde code.
+  **Je figuur wandelt mee** (20 december 2026): over je eiland op Mijn Leuven, en over dat van
+  de groep (jij altijd, de anderen met een figuur enkel terwijl ze leren; samen hoogstens vijf,
+  `people` van `Island`). Op straat is het een figuurtje zo groot als de andere wandelaars, in de
+  kleuren van je grote figuur, met twee passen en vier richtingen (`src/avatar/mini.ts`, getekend in
+  de wachtrij via `useMiniWalker`). Wie in het grote scherm (`EilandViewer`) de zaal van een VTK-dag
+  aantikt, sluit dat eerst (`IslandViewerContext`). **Nakijken met het oog**:
+  `node scripts/figuur/preview.mjs <deel|turn|mini|look|body> [map]` maakt contactbladen;
+  `npm run figuur:check` (deel van `npm run check`) kijkt na dat elk stuk uit het contract een naam
+  heeft en ook echt getekend is (een naam die `voxel.ts` niet kent, wordt stil het gewone stuk), en
+  dat niets buiten het raster valt. Komt er een stuk bij, draai dan beide.
   **Je avatar tekenen** (`src/screens/tekenen.tsx`, `src/avatar/drawing.ts`, 9 december 2026):
   20 bij 20 pixels zoals de andere avatars, in de kleuren van `STUDY_DRAWING_PALETTE`, op drie
   plaatsen naast elkaar, als laatste tegel van Burgie in de winkel. Tekenen en bewaren is gratis, zodat je al tekent terwijl je spaart;

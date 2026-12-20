@@ -1785,9 +1785,11 @@ const HAND: Record<string, (v: Grid, h: Grip, R: Body) => void> = {
     const y = Math.floor(h.my);
     const d = h.x0 > 20 ? 1 : -1;
     const xs = d > 0 ? h.x0 : h.x1 - 1;
-    for (let r = 0; r < 10; r++)
-      for (let j = 0; j < 10 - r; j++) {
-        const rand = j === 0 || j === 9 - r || r === 0;
+    // Tien blokjes, of zoveel als er nog in het raster past bij een brede, gespierde figuur.
+    const n = Math.min(10, d > 0 ? v.X - xs : xs + 1);
+    for (let r = 0; r < n; r++)
+      for (let j = 0; j < n - r; j++) {
+        const rand = j === 0 || j === n - 1 - r || r === 0;
         v.p(xs + d * j, y, h.z0 + r, rand ? '#C9A227' : '#F5E7A8');
       }
   },

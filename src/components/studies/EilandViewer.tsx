@@ -1,4 +1,5 @@
 import { X } from 'lucide-react-native';
+import { useMemo } from 'react';
 import { Modal, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
@@ -7,10 +8,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { skyColor } from '../../blokken/daylight';
 import { t } from '../../i18n';
 import { COLORS, FONTS, PIXEL, RADIUS, SPACING, TYPE } from '../../theme/tokens';
+import { IslandViewerContext } from './BlokEiland';
 
 /**
  * Je eiland over het hele scherm (december 2026): knijpen om in te zoomen, slepen om
- * rond te kijken, en tikken op een gebouw (`onPlot` van `Island`).
+ * rond te kijken, en tikken op een gebouw (`onPlot` van `Island`). Wie hier de zaal van
+ * een VTK-dag aantikt, sluit eerst dit scherm (`IslandViewerContext`).
  *
  * Het eiland wordt `RENDER` keer zo breed getekend als het scherm en verkleind getoond,
  * zodat de pixels bij het inzoomen scherp blijven en niet uitvloeien.
@@ -41,11 +44,14 @@ export function EilandViewer({
   tappable?: boolean;
   onClose: () => void;
 }) {
+  const viewer = useMemo(() => ({ close: onClose }), [onClose]);
   return (
     <Modal visible animationType="fade" onRequestClose={onClose} statusBarTranslucent>
       {/* Een modal is een eigen venster: zonder een eigen root komen de gebaren er niet aan (`PhotoViewer.tsx`). */}
       <GestureHandlerRootView style={[styles.root, { backgroundColor: skyColor(PIXEL.tiles.sky, COLORS.band, dusk, true) }]}>
-        <Stage island={island} />
+        <IslandViewerContext.Provider value={viewer}>
+          <Stage island={island} />
+        </IslandViewerContext.Provider>
         <Chrome title={title} night={dusk >= LIGHT_TEXT_FROM} footer={footer} tappable={tappable} onClose={onClose} />
       </GestureHandlerRootView>
     </Modal>

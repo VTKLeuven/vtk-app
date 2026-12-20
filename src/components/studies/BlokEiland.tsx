@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import { useFocusEffect } from 'expo-router';
-import { memo, useCallback, useMemo } from 'react';
+import { createContext, memo, useCallback, useContext, useMemo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, {
   useAnimatedStyle,
@@ -11,7 +11,8 @@ import Animated, {
   type SharedValue,
 } from 'react-native-reanimated';
 
-import type { AppStudyFestivity, AppStudyLandmark, AppStudyVisitorKey } from '../../api/contract';
+import type { AppStudyFestivity, AppStudyLandmark, AppStudyLook, AppStudyVisitorKey } from '../../api/contract';
+import { useMiniWalker } from '../../avatar/render';
 import { guestSprites, placeVenue, runnerSprites, RUNNER_KINDS } from '../../blokken/feest';
 import { flightOf, isChristmas, skyFor, sleighPixel } from '../../blokken/kerst';
 import { islandLayout, placedAt } from '../../blokken/layout';
@@ -27,6 +28,7 @@ import {
   type Heading,
   type Lane,
   type Look,
+  duskOf,
   type StreetSprite,
 } from '../../blokken/sprites';
 import { AVATARS } from '../../blokken/avatars';
@@ -52,6 +54,8 @@ const CARS = 8;
 const WALKERS = 7;
 /** Op de dag van de 24 urenloop lopen er zoveel lopers op elke ring, in plaats van de auto's. */
 const RUNNERS = 4;
+/** Figuren die meewandelen (jij, wie in je groep leert): meer maakt het eiland zwaar. */
+const PEOPLE = 5;
 /** Hoe hoog de straat en de stoep liggen (`LAND` in `kaart.py`). */
 const ROAD = 3;
 const PAVEMENT = 4;
@@ -117,10 +121,21 @@ const FRONT_SLOTS = [0.22, 0.42, 0.62, 0.8];
 const EMPTY_LANDMARKS: AppStudyLandmark[] = [];
 const EMPTY_VISITORS: AppStudyVisitorKey[] = [];
 const EMPTY_FIGURES: IslandFigure[] = [];
+const EMPTY_PEOPLE: IslandPerson[] = [];
+
+/** Iemand die met zijn figuur over het eiland wandelt (`FigureWalker`). */
+export type IslandPerson = { key: string; look: AppStudyLook };
+
+/**
+ * Gezet door het grote scherm (`EilandViewer`), dat een modal is: wie daar de zaal van een
+ * VTK-dag aantikt, sluit het eerst, anders opende het evenement onzichtbaar eronder.
+ */
+export const IslandViewerContext = createContext<{ close: () => void } | null>(null);
 
 /**
  * Elk gebouw op zijn perceel, het oudste in het midden. `alive` zet er verkeer op, en `visitors` wie je kan aantikken.
  * `festivity` zet de zaal van een VTK-dag op het voorste vrije perceel (`src/blokken/feest.ts`), met wie erbij hoort op straat.
+ * `people` zijn figuren die meewandelen: jij, of wie in je groep leert (hoogstens vijf).
  */
 export const Island = memo(function Island({
   plots,
@@ -136,6 +151,7 @@ export const Island = memo(function Island({
   festivity = null,
   onPlot,
   parade = null,
+  people = EMPTY_PEOPLE,
 }: {
   plots: Plot[];
   landmarks?: AppStudyLandmark[];
@@ -153,8 +169,11 @@ export const Island = memo(function Island({
   onPlot?: (key: string) => void;
   /** Een groot bouwwerk dat net af is: je avatars en bezoekers lopen er een dag rond (`AppStudyCity.parade`). */
   parade?: { landmark: string; avatars: string[]; visitors: AppStudyVisitorKey[] } | null;
+  /** Figuren die meewandelen (`FigureWalker`), met twee passen op de stoep. */
+  people?: IslandPerson[];
 }) {
   const router = useTabRouter();
+  const viewer = useContext(IslandViewerContext);
   const clock = useSharedValue(0);
   const still = useReducedMotion();
   const { setActive } = useFrameCallback((frame) => {
@@ -397,6 +416,18 @@ export const Island = memo(function Island({
         {guests.map((move) => (
           <Mover key={move.key} move={move} stage={stage} />
         ))}
+        {alive && plan.walks.length > 0
+          ? people.slice(0, PEOPLE).map((person, index) => (
+              <FigureWalker
+                key={`figuur-${person.key}`}
+                look={person.look}
+                dusk={duskOf(stableLook)}
+                lane={plan.walks[(WALKERS + index) % plan.walks.length]}
+                start={chance(index * 17 + 97)}
+                stage={stage}
+              />
+            ))
+          : null}
         {flight && sky ? <Kerstman flight={flight} sky={sky} look={stableLook} still={still} /> : null}
       </View>
       {onPlot ? (
@@ -414,7 +445,10 @@ export const Island = memo(function Island({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t(`${festivity.title} openen`, `Open ${festivity.title}`)}
-          onPress={() => router.push(`/evenement/${festivity.eventId}`)}
+          onPress={() => {
+            viewer?.close();
+            router.push(`/evenement/${festivity.eventId}`);
+          }}
           style={[
             styles.still,
             {
@@ -478,6 +512,32 @@ function placeFigures(figures: IslandFigure[], buildings: Placed[], look: Look, 
 }
 
 type Stage = { clock: SharedValue<number>; scale: number; left: number; top: number };
+
+/**
+ * Een figuur als wandelaar (`useMiniWalker`): op een eigen stoep na die van de wandelaars,
+ * met twee passen in plaats van een huppel. Getekend in de wachtrij van `render.ts`, dus
+ * hij komt pas tevoorschijn wanneer hij klaar is.
+ */
+const FigureWalker = memo(function FigureWalker({
+  look,
+  dusk,
+  lane,
+  start,
+  stage,
+}: {
+  look: AppStudyLook;
+  dusk: number;
+  lane: Lane;
+  start: number;
+  stage: Stage;
+}) {
+  const sprites = useMiniWalker(look, dusk);
+  const move = useMemo<Move | null>(
+    () => (sprites ? { key: 'figuur', lane, sprites, steps: true, speed: 4.5, start, ground: PAVEMENT, walks: false } : null),
+    [sprites, lane, start],
+  );
+  return move ? <Mover move={move} stage={stage} /> : null;
+});
 
 /** De lengte van een baan, en per stuk naar welke van de `directions` richtingen je dan kijkt. */
 function measure({ points, loop }: Lane, directions: number) {
