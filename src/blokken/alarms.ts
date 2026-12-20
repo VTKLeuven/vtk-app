@@ -7,7 +7,8 @@ import { focusWindows, liveBuild } from './clock';
 
 /**
  * Een melding wanneer je gebouw af is (of wanneer je teller eerder dreigt te stoppen), bij het begin en het einde van de pauze
- * van een pomodoro, en tijdens een pauze voor je werf instort. Lokaal, dus ook zonder netwerk en in Expo Go.
+ * van een pomodoro (of, wie zelf pauze neemt, na elk werkblok en wanneer je pauze om is), en tijdens een pauze voor je werf
+ * instort. Met geluid, ook wanneer de app openstaat (`src/push.ts`). Lokaal, dus ook zonder netwerk en in Expo Go.
  *
  * Er wordt hier geen toestemming gevraagd: dat doet `askPushOnce` op Home, of je zet
  * ze aan onder Meldingen. De tijden schuiven nauwelijks tussen twee levenstekens, en
@@ -68,9 +69,26 @@ function collapsed(name: string, closesAt: number): Alarm {
 function pausedAlarms(session: AppStudySession, closesAt: number): Alarm[] {
   const build = session.build;
   const live = liveBuild(session, 0);
-  if (!build?.targetSeconds || !live || live.finished) return [];
+  // Wie zelf pauze neemt, hoort wanneer die pauze om is (intake #43). Hervatten doe je zelf.
+  const pomodoro = build?.pomodoro;
+  const over: Alarm[] =
+    pomodoro?.manual && session.pausedAt
+      ? [
+          {
+            at: new Date(session.pausedAt).getTime() + pomodoro.restSeconds * 1000,
+            title: t('Je pauze is om', 'Your break is over'),
+            body: t(
+              `${Math.round(pomodoro.restSeconds / 60)} minuten pauze gehad. Hervat wanneer je klaar bent.`,
+              `${Math.round(pomodoro.restSeconds / 60)} minutes of break. Resume when you are ready.`,
+            ),
+            slack: SLACK,
+          },
+        ]
+      : [];
+  if (!build?.targetSeconds || !live || live.finished) return over;
   const name = buildingName(build.building);
   return [
+    ...over,
     {
       at: closesAt - REMIND_MS,
       title: t('Je pauze duurt lang', 'Your break is running long'),
@@ -109,10 +127,30 @@ function alarmsFor(session: AppStudySession, closesAt: number): Alarm[] {
     slack: 5 * 60_000,
   };
 
-  if (!build.pomodoro) {
-    if (live.finished) return [];
+  // Zelf pauze nemen (intake #43) telt zoals een timer, met een seintje na elk werkblok.
+  const breakDue: Alarm[] = [];
+  if (build.pomodoro?.manual && live.pomodoro && live.pomodoro.secondsLeft > 0) {
+    const at = now + live.pomodoro.secondsLeft * 1000;
+    const minutes = Math.round(build.pomodoro.focusSeconds / 60);
+    if (at < closesAt) {
+      breakDue.push({
+        at,
+        title: t('Tijd voor een pauze', 'Time for a break'),
+        body: t(
+          `${minutes} minuten gewerkt. Tik op pauze wanneer je wil; tot dan telt je tijd door.`,
+          `${minutes} minutes of work. Tap pause whenever you like; until then your time keeps counting.`,
+        ),
+        slack: SLACK,
+      });
+    }
+  }
+
+  if (!build.pomodoro || build.pomodoro.manual) {
+    if (live.finished) return breakDue;
     const end = now + (build.targetSeconds - live.seconds) * 1000;
-    return end <= closesAt + MARGIN_SECONDS * 1000 ? [done(end)] : [reminder, collapsed(name, closesAt)];
+    const alarms = end <= closesAt + MARGIN_SECONDS * 1000 ? [done(end)] : [reminder, collapsed(name, closesAt)];
+    // Valt het werkblok samen met het einde van het gebouw, dan is "Klaar" genoeg.
+    return [...alarms, ...breakDue.filter((alarm) => Math.abs(alarm.at - end) > 60_000)].sort((a, b) => a.at - b.at);
   }
 
   const rest = Math.round(build.pomodoro.restSeconds / 60);
@@ -160,7 +198,8 @@ async function replace(alarms: Alarm[]): Promise<void> {
     if (alarm.at <= Date.now() + 1_000) continue;
     await Notifications.scheduleNotificationAsync({
       identifier: `${ID}${index}`,
-      content: { title: alarm.title, body: alarm.body, data: { path: '/studies?tab=blokken' } },
+      // Met geluid (intake #43): op iOS is een lokale melding zonder `sound` stil.
+      content: { title: alarm.title, body: alarm.body, sound: 'default', data: { path: '/studies?tab=blokken' } },
       trigger: {
         type: Notifications.SchedulableTriggerInputTypes.DATE,
         date: new Date(alarm.at),

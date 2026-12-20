@@ -361,7 +361,8 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
       // Wat nog wachtte, gaat eerst: een oude stop mag nooit een nieuwe sessie stoppen.
       await flush();
       const entry = input.pomodoro === undefined ? null : STUDY_POMODOROS[input.pomodoro];
-      const cycle = entry && { focusSeconds: entry.focus * 60, restSeconds: entry.rest * 60 };
+      // Wie zelf pauze neemt, heeft geen vaste rondes: het slot blijft dan aan zoals bij een timer.
+      const cycle = entry && !input.manualBreaks && { focusSeconds: entry.focus * 60, restSeconds: entry.rest * 60 };
       const now = Date.now();
       const locked = withLock && (await lockApps(null, cycle ? (until) => windowsFrom(now, cycle, now, until) : undefined));
       // Je teller loopt dan zonder slot; zeg dat, anders denk je dat je apps dicht zijn.

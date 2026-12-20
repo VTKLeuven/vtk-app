@@ -303,6 +303,27 @@ function clockText(session: AppStudySession, live: LiveBuild | null, elapsed: nu
       line: paused + t(`Het gebouw is af. Je tijd telt verder tot je stopt`, `The building is finished. Your time counts until you stop`),
     };
   }
+  // Zelf pauze nemen (intake #43): aftellen tot je pauze, daarna optellen hoelang je langer
+  // doorwerkt. Je pauze is de pauzeknop, en die telt dan haar eigen lengte af.
+  if (live.pomodoro?.manual && session.build.pomodoro) {
+    if (session.paused) {
+      const since = session.pausedAt ? (Date.now() - new Date(session.pausedAt).getTime()) / 1000 : 0;
+      const left = session.build.pomodoro.restSeconds - since;
+      return left > 0
+        ? { big: shortClock(left), line: t('Pauze. Daarna hervat je zelf', 'Break. You resume yourself afterwards') }
+        : {
+            big: shortClock(target - live.seconds),
+            line: t('Je pauze is om. Hervat wanneer je klaar bent', 'Your break is over. Resume when you are ready'),
+          };
+    }
+    const { secondsLeft, over } = live.pomodoro;
+    return secondsLeft > 0
+      ? { big: shortClock(secondsLeft), line: t('Tot je pauze', 'Until your break') }
+      : {
+          big: `+${shortClock(over)}`,
+          line: t('Tijd voor een pauze. Je tijd telt door tot je pauzeert', 'Time for a break. Your time counts until you pause'),
+        };
+  }
   if (live.pomodoro) {
     const { resting, secondsLeft, round, rounds } = live.pomodoro;
     return {

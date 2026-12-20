@@ -28,12 +28,15 @@ export type StartInput = {
   mode: AppStudyMode;
   building?: string;
   pomodoro?: number;
+  /** Bij een pomodoro: de pauze zelf nemen (intake #43). */
+  manualBreaks?: boolean;
   tasks: AppStudyTask[];
 };
 
 const MODE_PREF = 'blok.mode';
 const BUILDING_PREF = 'blok.building';
 const POMODORO_PREF = 'blok.pomodoro';
+const MANUAL_BREAKS_PREF = 'blok.pomodoro.zelf';
 
 /** De breedte van één gebouw in de rij; wat ernaast ligt, steekt er half uit. */
 const STEP = 220;
@@ -91,6 +94,7 @@ export function BlokStart({
   const [mode, setMode] = useState<AppStudyMode>(savedMode);
   const [building, setBuilding] = useState(savedBuilding);
   const [pomodoro, setPomodoro] = useState(() => (getPref(POMODORO_PREF) === '1' ? 1 : 0));
+  const [manualBreaks, setManualBreaks] = useState(() => getPref(MANUAL_BREAKS_PREF) === '1');
   const [subject, setSubject] = useState('');
   const [tasks, setTasks] = useState<string[]>([]);
   const [choice, setChoice] = useState(focusChoice);
@@ -150,7 +154,7 @@ export function BlokStart({
         subject: subject.trim() || undefined,
         mode,
         ...(mode === 'stopwatch' ? {} : { building }),
-        ...(mode === 'pomodoro' ? { pomodoro } : {}),
+        ...(mode === 'pomodoro' ? { pomodoro, ...(manualBreaks ? { manualBreaks } : {}) } : {}),
         tasks: tasks.map((text) => ({ text: text.trim(), done: false })).filter((task) => task.text),
       },
       locked,
@@ -199,7 +203,12 @@ export function BlokStart({
           {mode === 'stopwatch'
             ? t('Zolang je wil. Op het einde kies je zelf het gebouw.', 'As long as you like. At the end you choose the building.')
             : mode === 'pomodoro'
-              ? t(`Rondes van ${cycle.focus} min met ${cycle.rest} min pauze.`, `Rounds of ${cycle.focus} min with ${cycle.rest} min breaks.`)
+              ? manualBreaks
+                ? t(
+                    `Rondes van ${cycle.focus} min. De pauze van ${cycle.rest} min neem je zelf.`,
+                    `Rounds of ${cycle.focus} min. You take the ${cycle.rest} min break yourself.`,
+                  )
+                : t(`Rondes van ${cycle.focus} min met ${cycle.rest} min pauze.`, `Rounds of ${cycle.focus} min with ${cycle.rest} min breaks.`)
               : t('Het gebouw bepaalt de tijd. Veeg voor een ander.', 'The building sets the time. Swipe for another.')}
         </Text>
       </View>
@@ -292,6 +301,32 @@ export function BlokStart({
                     setPref(POMODORO_PREF, String(next));
                   }}
                 />
+              ) : null}
+              {/* Intake #43 (20 december 2026): wie langer doorwerkt dan het werkblok, kiest zelf wanneer de pauze begint. */}
+              {mode === 'pomodoro' ? (
+                <CardList>
+                  <View style={styles.row}>
+                    <View style={styles.flex}>
+                      <Text style={styles.rowTitle}>{t('Zelf pauze nemen', 'Take breaks yourself')}</Text>
+                      <Text style={styles.rowSub}>
+                        {t(
+                          `Na ${cycle.focus} minuten krijg je een seintje, en de tijd telt door tot je op pauze tikt`,
+                          `After ${cycle.focus} minutes you get a nudge, and the time keeps counting until you tap pause`,
+                        )}
+                      </Text>
+                    </View>
+                    <Switch
+                      value={manualBreaks}
+                      onValueChange={(next) => {
+                        setManualBreaks(next);
+                        setPref(MANUAL_BREAKS_PREF, next ? '1' : '0');
+                      }}
+                      trackColor={{ true: COLORS.yellow, false: COLORS.line2 }}
+                      thumbColor={COLORS.plate}
+                      accessibilityLabel={t('Zelf pauze nemen', 'Take breaks yourself')}
+                    />
+                  </View>
+                </CardList>
               ) : null}
               {CAN_LOCK ? (
                 <CardList>

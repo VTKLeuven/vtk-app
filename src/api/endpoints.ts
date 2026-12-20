@@ -437,6 +437,8 @@ export function startStudySession(input: {
   building?: string;
   /** De index in `STUDY_POMODOROS`. */
   pomodoro?: number;
+  /** Bij een pomodoro: de pauze zelf nemen, en tot dan telt de tijd door (intake #43). */
+  manualBreaks?: boolean;
   tasks?: AppStudyTask[];
 } & AllowedApps): Promise<AppStudyOverview> {
   // De duur die de app bij het gebouw toont, zodat de timer daarmee loopt: een app van voor

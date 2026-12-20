@@ -11,7 +11,7 @@ import { formatSpan } from '../format';
 import { t } from '../i18n';
 import { todayKey } from '../monthGrid';
 import { buildingName } from './buildings';
-import { focusWindows, liveBuild, nextBuilding, type LiveBuild } from './clock';
+import { autoCycle, focusWindows, liveBuild, nextBuilding, type LiveBuild } from './clock';
 import { themeToday } from './kerst';
 import { buildProgress, islandLayout, plotsOf, type Plot } from './layout';
 import { BUILDING_STEPS, buildingSprite, craneSprite, ruinSprite, type Look, type Sprite } from './sprites';
@@ -278,7 +278,7 @@ function whenCounted(session: AppStudySession, live: LiveBuild, now: number, clo
   if (session.paused) return null;
   const left = (goal - live.seconds) * 1000;
   if (left <= 0) return now;
-  if (!session.build?.pomodoro) return now + left < closesAt ? now + left : null;
+  if (!autoCycle(session.build)) return now + left < closesAt ? now + left : null;
   let rest = left;
   for (const [begin, end] of focusWindows(session, overviewAt, closesAt)) {
     const from = Math.max(begin, now);
@@ -318,7 +318,8 @@ function sessionPhase(
   const target = build?.targetSeconds ?? null;
   const common = { from: sec(at), frame, title: buildingName(live.building), subtitle };
   const pomodoro = live.pomodoro;
-  const cycle = build?.pomodoro;
+  // Wie zelf pauze neemt, telt zoals een timer.
+  const cycle = autoCycle(build);
 
   if (session.paused) {
     return { ...common, state: 'paused', hint: t('Gepauzeerd', 'Paused'), clock: { frozen: live.seconds }, bar: { value: live.progress } };

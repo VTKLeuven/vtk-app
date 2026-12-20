@@ -29,10 +29,12 @@ const OFF_KEY = 'push-off';
 
 /** Hoe een binnengekomen bericht zich gedraagt terwijl de app openstaat. */
 Notifications.setNotificationHandler({
-  handleNotification: async () => ({
+  handleNotification: async (notification) => ({
     shouldShowBanner: true,
     shouldShowList: true,
-    shouldPlaySound: false,
+    // De meldingen van je teller (`src/blokken/alarms.ts`) klinken ook met de app open: wie
+    // met de telefoon op tafel studeert, moet horen dat zijn tijd of zijn pauze om is (intake #43).
+    shouldPlaySound: notification.request.identifier.startsWith('blok-'),
     shouldSetBadge: false,
   }),
 });
