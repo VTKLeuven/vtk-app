@@ -32,7 +32,8 @@ const enqueue = (step: () => Promise<void>) => {
 async function pauseForGame(viewerId: string): Promise<void> {
   const overview = await fetchStudyOverview();
   const session = overview.session;
-  if (!session || session.paused) return;
+  // Wacht de sessie op "Vergeten je timer af te zetten?", dan pauzeert de server niets.
+  if (!session || session.paused || session.awaySince) return;
   const next = await updateStudySession({ action: 'pause', ...lockReport(session) });
   setPref(PAUSED_PREF, next.session?.build?.id ?? next.session?.id ?? session.id);
   cacheStudyOverview(viewerId, next);

@@ -14,6 +14,7 @@ import {
   setStudySubjects,
   setStudyTasks,
   startStudySession,
+  stopStudySession,
   updateStudySession,
 } from '../../api/endpoints';
 import { messageFor, useResource } from '../../api/useResource';
@@ -64,6 +65,7 @@ import { BlokBezig } from './BlokBezig';
 import { AvatarStack, currentGroup, GroupSheet, liveLine, presentMembers } from './BlokGroep';
 import { BlokKlaar } from './BlokKlaar';
 import { BlokStart, LandmarkPill, type StartInput } from './BlokStart';
+import { BlokVergeten } from './BlokVergeten';
 import { ShowcaseTiles } from './BlokTegels';
 import { NextExamCard } from './BlokExamens';
 import { todayKey } from '../../monthGrid';
@@ -99,9 +101,12 @@ function lockFailed(): string {
  *
  * **De teller loopt door buiten de app** (sinds november 2026; tot dan was weg
  * uit de app pauze). Wie studeert, legt zijn telefoon weg. Pauzeren doe je met de
- * knop. Blijft de app langer dan drie uur dicht, dan sluit de server de sessie
- * drie uur na het laatste levensteken (`STUDY_AWAY_SECONDS` op de site), zodat
- * een vergeten teller geen nacht oplevert.
+ * knop. Blijft de app langer dan drie uur dicht, dan telt de server niet verder dan
+ * drie uur na het laatste levensteken (`STUDY_AWAY_SECONDS` op de site), zodat een
+ * vergeten teller geen nacht oplevert. Sinds 20 december 2026 (intake #44) vraagt dit
+ * scherm dan "Vergeten je timer af te zetten?" (`BlokVergeten`): nee telt alles en de
+ * teller loopt door, ja stopt op het moment dat je kiest. Een pauze van drie uur sluit
+ * wel meteen.
  *
  * **De andere apps kunnen op slot** zolang de teller loopt (december 2026,
  * `src/focus.ts`), en de widget op het startscherm toont dezelfde teller. Vanaf
@@ -244,14 +249,16 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
 
   /** De klok tikt enkel wanneer dit tabblad openstaat, de app actief is en de sessie loopt. */
   useEffect(() => {
-    if (!session || session.paused || !focused || !onBlokken || !appActive) return;
+    if (!session || session.paused || session.awaySince || !focused || !onBlokken || !appActive) return;
     const timer = setInterval(() => {
       if (AppState.currentState === 'active') setTick((value) => value + 1);
     }, 1000);
     return () => clearInterval(timer);
   }, [session, focused, onBlokken, appActive]);
 
-  const elapsed = session && !session.paused && anchor.current ? Math.floor((Date.now() - anchor.current) / 1000) : 0;
+  // Wacht de sessie op de vraag of je je timer vergat, dan telt er niets bij tot het antwoord.
+  const elapsed =
+    session && !session.paused && !session.awaySince && anchor.current ? Math.floor((Date.now() - anchor.current) / 1000) : 0;
 
   // De vakken van je lessenrooster, zodat je ze hier niet opnieuw moet intikken. Wie
   // er geen koppelde, krijgt een lege lijst.
@@ -437,6 +444,35 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
     await act({ kind: 'stop', stopwatch: session.build?.mode === 'stopwatch' });
   };
 
+  /** "Nee, laat alles meetellen" (intake #44): de tijd zonder de app telt, en de teller loopt door. */
+  const keepAway = () => call(() => updateStudySession({ action: 'countAway', ...lockReport(session) }));
+
+  /**
+   * "Ja": stoppen op het moment dat je koos. Eerst telt de server tot daar (`countAway` met
+   * `at`), dan stopt hij daar. Vraagt netwerk, zoals beginnen; een stopwatch kiest daarna
+   * zijn gebouw in `BlokKlaar`.
+   */
+  const stopAt = async (at: number) => {
+    if (!session) return;
+    const when = new Date(at).toISOString();
+    const build = session.build?.id;
+    const report = lockReport(session);
+    if (ownsLock(session)) unlockApps();
+    setBusy(true);
+    setProblem(null);
+    try {
+      await updateStudySession({ action: 'countAway', at: when, build, ...report });
+      const result = await stopStudySession({ at: when, build });
+      releaseFocusHold();
+      applyOverview(result.overview);
+      finish(result, session.build?.mode === 'stopwatch', Boolean(session.build));
+    } catch (error) {
+      setProblem(messageFor(error instanceof Error ? error : null));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   /** Afvinken staat er meteen; lukt het bewaren niet, dan zet de server het terug. */
   const saveTasks = (buildId: string, tasks: AppStudyTask[]) => {
     setOverview((current) =>
@@ -593,6 +629,11 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
           onTasks={saveTasks}
           planning={planning.data ?? null}
           onSubject={(subject) => void switchSubject(subject)}
+          away={
+            session.awaySince ? (
+              <BlokVergeten session={session} busy={busy} onKeep={() => void keepAway()} onStopAt={(at) => void stopAt(at)} />
+            ) : undefined
+          }
           footer={
             group ? (
               <Pressable

@@ -49,6 +49,7 @@ export function BlokBezig({
   planning,
   onSubject,
   footer,
+  away,
 }: {
   overview: AppStudyOverview;
   session: AppStudySession;
@@ -68,6 +69,11 @@ export function BlokBezig({
   onSubject: (subject: string) => void;
   /** Je groep, als rij onder je taken. */
   footer?: React.ReactNode;
+  /**
+   * De vraag of je je timer vergat (`BlokVergeten`), wanneer de sessie daarop wacht
+   * (`session.awaySince`). Ze staat dan in de plaats van de klok en de knoppen.
+   */
+  away?: React.ReactNode;
 }) {
   const [focusSheet, setFocusSheet] = useState(false);
   const [showTasks, setShowTasks] = useState(false);
@@ -140,86 +146,90 @@ export function BlokBezig({
       ) : null}
 
       <View style={styles.body}>
-        <View style={styles.time}>
-          <Text style={styles.clock} accessibilityRole="timer" numberOfLines={1} adjustsFontSizeToFit>
-            {big}
-          </Text>
-          <View style={styles.lineRow}>
+        {away ?? (
+          <>
+            <View style={styles.time}>
+              <Text style={styles.clock} accessibilityRole="timer" numberOfLines={1} adjustsFontSizeToFit>
+                {big}
+              </Text>
+              <View style={styles.lineRow}>
+                {session.locked ? (
+                  session.paused || resting || (CAN_LOCK && !lockedHere) ? (
+                    <LockOpen color={COLORS.body} size={16} accessibilityLabel={t('Je apps zijn open', 'Your apps are open')} />
+                  ) : (
+                    <Lock color={COLORS.body} size={16} accessibilityLabel={t('Je andere apps staan op slot', 'Your other apps are locked')} />
+                  )
+                ) : null}
+                <Text style={styles.line}>{line}</Text>
+              </View>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={
+                  subject
+                    ? t(`Vak: ${subject}. Tik om van vak te wisselen`, `Course: ${subject}. Tap to switch course`)
+                    : t('Vak kiezen', 'Choose a course')
+                }
+                disabled={busy}
+                onPress={openSubjects}
+                style={({ pressed }) => [styles.pill, (pressed || busy) && styles.pressed]}
+              >
+                <Text style={styles.pillText} numberOfLines={1}>
+                  {subject || t('Vak kiezen', 'Choose a course')}
+                </Text>
+                <ChevronDown color={COLORS.muted} size={17} />
+              </Pressable>
+            </View>
+
             {session.locked ? (
-              session.paused || resting || (CAN_LOCK && !lockedHere) ? (
-                <LockOpen color={COLORS.body} size={16} accessibilityLabel={t('Je apps zijn open', 'Your apps are open')} />
-              ) : (
-                <Lock color={COLORS.body} size={16} accessibilityLabel={t('Je andere apps staan op slot', 'Your other apps are locked')} />
-              )
+              // Feedback 36 (17 december 2026): de server zegt "op slot", maar op dit toestel
+              // staat het slot niet echt aan (ooit verloren, weggevallen bij het systeem, of
+              // gezet op een ander toestel). Tot dan stond hier niets, en kon je het niet zelf
+              // terug aanzetten.
+              CAN_LOCK && !session.paused && !lockedHere ? (
+                <LockLine
+                  locked={false}
+                  text={t('Op dit toestel staan je apps niet op slot', 'Your apps are not locked on this phone')}
+                  onPress={() => (missingPermissions().length === 0 ? onLock() : setFocusSheet(true))}
+                />
+              ) : null
+            ) : CAN_LOCK && !session.paused ? (
+              <LockLine
+                locked={false}
+                text={
+                  required
+                    ? t('Zet je apps op slot voor de ranglijst', 'Lock your apps for the leaderboard')
+                    : t('Zet je apps op slot voor bakstenen', 'Lock your apps for bricks')
+                }
+                onPress={() => (missingPermissions().length === 0 ? onLock() : setFocusSheet(true))}
+              />
+            ) : required && !CAN_LOCK ? (
+              <Text style={styles.hint}>{CANNOT_LOCK}</Text>
             ) : null}
-            <Text style={styles.line}>{line}</Text>
-          </View>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={
-              subject
-                ? t(`Vak: ${subject}. Tik om van vak te wisselen`, `Course: ${subject}. Tap to switch course`)
-                : t('Vak kiezen', 'Choose a course')
-            }
-            disabled={busy}
-            onPress={openSubjects}
-            style={({ pressed }) => [styles.pill, (pressed || busy) && styles.pressed]}
-          >
-            <Text style={styles.pillText} numberOfLines={1}>
-              {subject || t('Vak kiezen', 'Choose a course')}
-            </Text>
-            <ChevronDown color={COLORS.muted} size={17} />
-          </Pressable>
-        </View>
 
-        {session.locked ? (
-          // Feedback 36 (17 december 2026): de server zegt "op slot", maar op dit toestel
-          // staat het slot niet echt aan (ooit verloren, weggevallen bij het systeem, of
-          // gezet op een ander toestel). Tot dan stond hier niets, en kon je het niet zelf
-          // terug aanzetten.
-          CAN_LOCK && !session.paused && !lockedHere ? (
-            <LockLine
-              locked={false}
-              text={t('Op dit toestel staan je apps niet op slot', 'Your apps are not locked on this phone')}
-              onPress={() => (missingPermissions().length === 0 ? onLock() : setFocusSheet(true))}
-            />
-          ) : null
-        ) : CAN_LOCK && !session.paused ? (
-          <LockLine
-            locked={false}
-            text={
-              required
-                ? t('Zet je apps op slot voor de ranglijst', 'Lock your apps for the leaderboard')
-                : t('Zet je apps op slot voor bakstenen', 'Lock your apps for bricks')
-            }
-            onPress={() => (missingPermissions().length === 0 ? onLock() : setFocusSheet(true))}
-          />
-        ) : required && !CAN_LOCK ? (
-          <Text style={styles.hint}>{CANNOT_LOCK}</Text>
-        ) : null}
+            <View style={styles.controls}>
+              {resting ? (
+                <Control label={t('Pauze overslaan', 'Skip break')} icon={SkipForward} disabled={busy} onPress={onSkipBreak} />
+              ) : (
+                <Control
+                  label={session.paused ? t('Hervatten', 'Resume') : t('Pauze', 'Pause')}
+                  icon={session.paused ? Play : Pause}
+                  disabled={busy}
+                  onPress={onPause}
+                />
+              )}
+              <Control label={t('Stoppen', 'Stop')} icon={Square} primary disabled={busy} onPress={stop} />
+            </View>
 
-        <View style={styles.controls}>
-          {resting ? (
-            <Control label={t('Pauze overslaan', 'Skip break')} icon={SkipForward} disabled={busy} onPress={onSkipBreak} />
-          ) : (
-            <Control
-              label={session.paused ? t('Hervatten', 'Resume') : t('Pauze', 'Pause')}
-              icon={session.paused ? Play : Pause}
-              disabled={busy}
-              onPress={onPause}
-            />
-          )}
-          <Control label={t('Stoppen', 'Stop')} icon={Square} primary disabled={busy} onPress={stop} />
-        </View>
-
-        {fragile ? (
-          <Text style={styles.warn}>
-            {t(
-              'Pas op: als je meer dan 3 uur pauzeert stort je werf in!',
-              'Careful: if you pause for more than 3 hours, your site collapses!',
-            )}
-          </Text>
-        ) : null}
+            {fragile ? (
+              <Text style={styles.warn}>
+                {t(
+                  'Pas op: als je meer dan 3 uur pauzeert stort je werf in!',
+                  'Careful: if you pause for more than 3 hours, your site collapses!',
+                )}
+              </Text>
+            ) : null}
+          </>
+        )}
 
         <CardList>
           {tasks.length > 0 ? (

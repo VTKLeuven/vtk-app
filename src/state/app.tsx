@@ -75,7 +75,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, [load, locale]);
 
   // Een lopende sessie van Blokken meldt zich bij elke start en terugkeer, waar je ook
-  // staat; anders stort de werf drie uur na het begin in (`src/blokken/keepAlive.ts`).
+  // staat; anders telt de teller drie uur na het begin niet meer vanzelf verder
+  // (`src/blokken/keepAlive.ts`).
   const viewerId = bootstrap?.viewer?.id ?? null;
   useEffect(() => (viewerId ? keepSessionAlive(viewerId) : undefined), [viewerId]);
 

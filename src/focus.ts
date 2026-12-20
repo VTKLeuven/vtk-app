@@ -433,7 +433,8 @@ export function syncFocus(overview: AppStudyOverview, claim = false, local = fal
         clearPref(OWNER_PREF);
         nativeUnlock();
       }
-    } else if (session.paused) {
+    } else if (session.paused || session.awaySince) {
+      // Ook wie op de vraag "Vergeten je timer af te zetten?" moet antwoorden: het slot ging al open.
       unlockIfLocked();
     } else {
       native.extend(closesAt, windows);
@@ -443,7 +444,8 @@ export function syncFocus(overview: AppStudyOverview, claim = false, local = fal
   if (session) {
     const build = session.build;
     lastTimer = [
-      session.paused ? 'paused' : 'running',
+      // Wacht de sessie op een antwoord (`awaySince`), dan telt de teller niet: als een pauze.
+      session.paused || session.awaySince ? 'paused' : 'running',
       build?.seconds ?? session.seconds,
       closesAt,
       // Bij een stopwatch ligt het gebouw nog niet vast.

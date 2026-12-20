@@ -701,8 +701,16 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
   verander je de tijden nog eens, dan doet `minutes` dat vanzelf. De bakstenen (`coins` in het contract) zijn geen
   bonnetjes van VTK en zijn niet te koop; houd namen en teksten nuchter.
   **Een werf die niet af raakte, is een ruïne** (12 december 2026, de schets op
-  https://claude.ai/artifact/NF5anWVJfR1dfHTmPyCNWP): je stopte vroeger of de app bleef drie uur
-  weg, en afmaken kan dan nooit meer. Elk gebouw op een eiland met `completed: false` staat er
+  https://claude.ai/artifact/NF5anWVJfR1dfHTmPyCNWP): je stopte vroeger of je pauze duurde drie
+  uur, en afmaken kan dan nooit meer. **Een lopende teller sluit na drie uur zonder de app niet
+  meer** (20 december 2026, intake #44: wie 's morgens vier uur aan een stuk studeerde, stopte
+  telkens op drie uur): de server telt dan tot de grens en wacht (`awaySince` op de sessie,
+  `awaitsAnswer` op de site), en Blokken vraagt "Vergeten je timer af te zetten?"
+  (`BlokVergeten.tsx`). Nee telt alles tot nu en de teller loopt door (`countAway`), ja stopt op
+  het moment dat je kiest (`countAway` met `at`, dan stoppen met datzelfde `at`). Een levensteken
+  doet tot dan niets, en komt er geen antwoord voor de sessie aan acht uur zou zitten, dan sluit
+  ze zoals vroeger op de grens. Op dat moment komt de melding "Studeer je nog?"; een pauze van
+  drie uur stort wel meteen in, zoals voordien. Elk gebouw op een eiland met `completed: false` staat er
   daarom ingestort (`ruinSprite`, `Plot.ruin`), getekend door `scripts/blokken/ruine.py` op twee
   hoogtes; de werf die nu gebouwd wordt, blijft een werf met kraan. Na het stoppen gaat de
   instorting (`BlokInstorting.tsx`) over in die ruïne. Op Mijn Leuven ruim je ze in de kaart van

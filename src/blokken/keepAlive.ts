@@ -9,8 +9,9 @@ import { pendingSteps } from './offline';
 /**
  * Het levensteken van een lopende sessie, ook buiten Blokken (17 december 2026).
  *
- * De server sluit een sessie drie uur na het laatste levensteken (`STUDY_AWAY_SECONDS` op
- * de site). Tot nu kwam dat teken enkel van `BlokkenView`: elke minuut zolang je daar
+ * De server telt een sessie hoogstens drie uur na het laatste levensteken
+ * (`STUDY_AWAY_SECONDS` op de site); een pauze sluit daar, een lopende teller wacht er
+ * sinds 20 december 2026 op de vraag of je hem vergat (`BlokVergeten`). Tot nu kwam dat teken enkel van `BlokkenView`: elke minuut zolang je daar
  * stond, en bij het terugkomen in de app als dat scherm al geladen was. Na een koude
  * start (de app weggeveegd, of door Android opgeruimd terwijl ze in de achtergrond lag)
  * kwam er geen, tot je een volle minuut op Blokken bleef. Wie zo elk uur even keek,
@@ -19,7 +20,8 @@ import { pendingSteps } from './offline';
  *
  * Nu meldt de app zich bij de start en bij elke terugkeer, waar je ook staat, zolang de
  * laatste stand van Blokken op het toestel een sessie heeft. De app openen schuift de
- * grens dus op, zoals de melding vooraf ook belooft (`src/blokken/alarms.ts`).
+ * grens dus op, zoals de melding vooraf ook belooft (`src/blokken/alarms.ts`). Na de grens
+ * doet een levensteken niets meer: dan beslist enkel het antwoord op de vraag.
  */
 
 /** Wanneer het laatste levensteken vertrok, in milliseconden. */
