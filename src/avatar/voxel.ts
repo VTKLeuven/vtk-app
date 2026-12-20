@@ -1,4 +1,5 @@
 import type { AppStudyLook } from '../api/contract';
+import { HAAR, HAAR_ROND } from './stukken/haar';
 
 /**
  * Je figuur als blokjes (december 2026): hetzelfde blokje als de stad
@@ -254,7 +255,7 @@ const DY = 30;
 const DZ = 86;
 const clampStep = (n: number, max: number) => Math.max(0, Math.min(max, Math.round(Number.isFinite(n) ? n : 0)));
 
-type Head = {
+export type Head = {
   cx: number;
   cy: number;
   hx0: number;
@@ -728,8 +729,8 @@ function gezicht(v: Grid, look: AppStudyLook, H: Head, skin: string, hair: strin
 
 // ── Haar: een schil rond het hoofd, met per kant hoe ver ze reikt ─────────
 
-type Thick = number | ((x: number, y: number, z: number) => number);
-type Shell = {
+export type Thick = number | ((x: number, y: number, z: number) => number);
+export type Shell = {
   top: Thick;
   zij: Thick;
   rug: Thick;
@@ -741,8 +742,8 @@ type Shell = {
   onder?: boolean;
   ruw?: boolean;
 };
-type Region = 'top' | 'voor' | 'zij' | 'rug';
-type HairPaint = (x: number, y: number, z: number, d: number, reg: Region) => Color;
+export type Region = 'top' | 'voor' | 'zij' | 'rug';
+export type HairPaint = (x: number, y: number, z: number, d: number, reg: Region) => Color;
 
 function schil(v: Grid, H: Head, s: Shell, kleur: HairPaint) {
   const num = (q: Thick | undefined) => (typeof q === 'number' ? q : q ? 5 : 0);
@@ -791,6 +792,35 @@ function schil(v: Grid, H: Head, s: Shell, kleur: HairPaint) {
       }
 }
 
+/**
+ * Wat een kapsel uit `stukken/haar.ts` meekrijgt: het hoofd, de kleuren en de penselen van
+ * `haar`, `schil` om een schil te leggen, en `basis` om op een kapsel van hier verder te bouwen.
+ * Zo hoeft dat bestand niets van hier in te laden, en is er geen kring tussen de twee.
+ */
+export type HairKit = {
+  v: Grid;
+  H: Head;
+  /** De kleur van het haar, donkerder en lichter. */
+  c: string;
+  c2: string;
+  c3: string;
+  skin: string;
+  /** De bovenkant van de romp (de schouders) en de grond. */
+  zT1: number;
+  zb: number;
+  kleur: HairPaint;
+  krul: HairPaint;
+  kortgeknipt: HairPaint;
+  kort: (fy: number) => number;
+  vast: (n: number) => () => number;
+  schil: (s: Shell, kleur: HairPaint) => void;
+  /** Een kapsel van hier tekenen, eventueel in een andere kleur. */
+  basis: (stijl: string, kleur?: string) => void;
+  h3: (x: number, y: number, z: number) => number;
+  mix: typeof mix;
+  shade: typeof shade;
+};
+
 function haar(v: Grid, stijl: string, c: string, skin: string, H: Head, zT1: number, zb: number) {
   const { cx, hx0, hx1, hy0, hy1, hz0, hz1 } = H;
   if (stijl === 'kaal') {
@@ -815,6 +845,33 @@ function haar(v: Grid, stijl: string, c: string, skin: string, H: Head, zT1: num
   const kortgeknipt: HairPaint = (x, y, z) => (h3(x, y, z) % 2 ? mix(c, skin, 0.3) : mix(c, skin, 0.55));
   const kort = (fy: number) => (fy >= 11 ? 11 : fy >= 9 ? 7 : fy >= 4 ? 9 : 4);
   const vast = (n: number) => () => n;
+  const meer = HAAR[stijl];
+  if (meer) {
+    meer({
+      v,
+      H,
+      c,
+      c2,
+      c3,
+      skin,
+      zT1,
+      zb,
+      kleur,
+      krul,
+      kortgeknipt,
+      kort,
+      vast,
+      schil: (s, k) => schil(v, H, s, k),
+      basis: (ander, kleur2) => {
+        haar(v, ander, kleur2 ?? c, skin, H, zT1, zb);
+        afronden(v, H, ander);
+      },
+      h3,
+      mix,
+      shade,
+    });
+    return;
+  }
   switch (stijl) {
     case 'buzz':
       schil(v, H, { top: 0, zij: 0, rug: 0, pony: vast(12), slaap: kort, nek: vast(3) }, (x, y, z) =>
@@ -1150,7 +1207,7 @@ const ROND: Record<string, [number, number]> = {
 };
 
 function afronden(v: Grid, H: Head, stijl: string) {
-  const [t, p] = ROND[stijl] ?? [0, 0];
+  const [t, p] = ROND[stijl] ?? HAAR_ROND[stijl] ?? [0, 0];
   if (!t) return;
   for (let x = H.hx0 - 7; x < H.hx1 + 7; x++)
     for (let y = H.hy0 - 7; y < H.hy1 + 7; y++)
