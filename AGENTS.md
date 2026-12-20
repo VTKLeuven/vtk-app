@@ -111,6 +111,10 @@ voor:
    in `Payload/VTK.app/EXUpdates.bundle/fingerprint` van de IPA en in
    `base/assets/fingerprint` van het AAB. Een build van EAS vind je nog met
    `npx eas-cli@latest build:list --channel production --platform <ios|android> --limit 1`.
+   **Elk npm-script in `package.json` hoort bij die fingerprint**, ook een check die niets
+   met de build te maken heeft: voeg er dus geen toe, maar laat een bestaand script het
+   doen (zo draait de figuur mee met `contract:check`). Op 20 december 2026 zette een
+   script `figuur:check` erbij beide platformen buiten bereik van elke update.
    Sinds 13 december 2026 verschillen ze: Firebase (`google-services.json`) zit enkel
    in de Android-build, dus iOS en Android hebben elk hun eigen runtime. Verschilt
    er één, dan komt de update op dat platform bij geen enkele store-build aan en is
@@ -909,14 +913,14 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
   de wachtrij via `useMiniWalker`). Wie in het grote scherm (`EilandViewer`) de zaal van een VTK-dag
   aantikt, sluit dat eerst (`IslandViewerContext`). **Nakijken met het oog**:
   `node scripts/figuur/preview.mjs <deel|turn|mini|look|body> [map]` maakt contactbladen;
-  `npm run figuur:check` (deel van `npm run check`) kijkt na dat elk stuk uit het contract een naam
+  `npm run contract:check` (deel van `npm run check`) kijkt ook na dat elk stuk uit het contract een naam
   heeft en ook echt getekend is (een naam die `voxel.ts` niet kent, wordt stil het gewone stuk), en
   dat niets buiten het raster valt. Komt er een stuk bij, draai dan beide.
   **Nieuwe stukken staan in `src/avatar/stukken/`** (20 december 2026), niet in `voxel.ts`: per
   deel een bestand (`haar`, `hoofd`, `bril`, `baard`, `top-shirts`, `top-truien`, `onder`,
   `schoenen`, `extra-gezicht`, `extra-hals`) met een register dat voorgaat op wat `voxel.ts` zelf
   tekent, en `NAMEN` met de naam in twee talen, de prijs en bij een extra de plaats. `catalog.ts`
-  leest die namen; de prijs moet ook in het contract op de site, en `figuur:check` kijkt na dat ze
+  leest die namen; de prijs moet ook in het contract op de site, en `contract:check` kijkt na dat ze
   gelijk is. Zo kwamen er op die dag bijna 400 stukken bij uit de eerste versie van de figuur.
   De prijzen hebben vaste treden: 0, 40, 60, 120, 200 en 300 (en 90 en 150 van ervoor). Een extra
   heeft een plaats, en twee op dezelfde plaats kan niet (`toggleExtra`): de handen, hals, lint, rug,

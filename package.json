@@ -13,8 +13,7 @@
     "contract:sync": "node scripts/contract.mjs sync",
     "contract:check": "node scripts/contract.mjs check",
     "spel:check": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/controleer-robotica.mjs",
-    "figuur:check": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/figuur/check.mjs",
-    "check": "npm run type-check && npm run lint && npm run routes:check && npm run contract:check && npm run spel:check && npm run figuur:check"
+    "check": "npm run type-check && npm run lint && npm run routes:check && npm run contract:check && npm run spel:check"
   },
   "dependencies": {
     "@expo-google-fonts/instrument-serif": "^0.4.1",
