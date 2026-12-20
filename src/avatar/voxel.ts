@@ -627,9 +627,14 @@ export function buildFigure(look: AppStudyLook, grond = false, pose: Pose = {}):
         v.p(x, y, z, skin);
       }
   gezicht(v, look, H, skin, hair, vrouw);
+  // Een hoofddeksel uit `stukken/` dat zelf haar weghaalt, moet weten welke blokjes haar en
+  // baard zijn, en niet enkel hun kleur: een rugzak of een kap kan dezelfde kleur hebben.
+  const sporen = look.head && HOEDEN[look.head] ? { voor: v.a.slice(), haar: [] as Color[], baard: [] as Color[] } : null;
   haar(v, look.hair, hair, skin, H, zT1, zb);
   afronden(v, H, look.hair);
+  if (sporen) sporen.haar = v.a.slice();
   baard(v, look.beard, hair, skin, H);
+  if (sporen) sporen.baard = v.a.slice();
 
   const R: Body = { x0, x1, yb, yf, zT0, zT1, zb, cx, cy, tw, armen, zA0, zA1, ay0, ay1, se, ly0, ly1, legs, handen, skin };
   deco(v, top.deco, R, H, topc);
@@ -661,7 +666,7 @@ export function buildFigure(look: AppStudyLook, grond = false, pose: Pose = {}):
   // De extra's uit `stukken/extra.ts`, in hun eigen volgorde (eerst wat op de huid zit).
   for (const [key, extra] of Object.entries(EXTRAS)) if (extras.has(key)) extra.teken(kit);
   if (look.glasses) bril(v, H, look.glasses, look, skin);
-  hoed(v, look.head, H);
+  hoed(v, look.head, H, sporen);
   v.meta = { zT0, zT1, hz0: H.hz0, hz1: H.hz1, zb };
   return v;
 }
@@ -2234,7 +2239,13 @@ export type HatKit = {
   mix: typeof mix;
   shade: typeof shade;
   logo: typeof logo;
+  /** Of dit blokje nog haar is: getekend door het kapsel en sindsdien niet overschilderd. */
+  isHaar: (x: number, y: number, z: number) => boolean;
+  /** Hetzelfde voor de baard. */
+  isBaard: (x: number, y: number, z: number) => boolean;
 };
+/** Wat het kapsel en de baard tekenden: het rooster ervoor, erna en na de baard (zie `buildFigure`). */
+type Sporen = { voor: Color[]; haar: Color[]; baard: Color[] };
 /** Een hoofddeksel uit `stukken/hoofd.ts`. */
 export type HatDef = {
   /** Zoveel rijen onder de kruin rust het op het hoofd (standaard 3; een muts 4). */
@@ -2244,7 +2255,7 @@ export type HatDef = {
   teken: (k: HatKit) => void;
 };
 
-function hoed(v: Grid, h: string | null, H: Head) {
+function hoed(v: Grid, h: string | null, H: Head, sporen: Sporen | null = null) {
   if (!h) return;
   const { hx0, hx1, hz1, cx, cy } = H;
   const meer: HatDef | undefined = HOEDEN[h];
@@ -2279,7 +2290,27 @@ function hoed(v: Grid, h: string | null, H: Head) {
       }
   };
   if (meer) {
-    meer.teken({ v, H, F, ym, rand, koepel, schijf, voor: (x, z, c) => v.voor(x, z, 0, F.front + 1, c), h3, mix, shade, logo });
+    const was = (na: Color[] | undefined, ervoor: Color[] | undefined) => (x: number, y: number, z: number) => {
+      if (!na || !ervoor || !v.ok(x, y, z)) return false;
+      const i = v.i(x, y, z);
+      return na[i] !== null && na[i] !== ervoor[i] && v.a[i] === na[i];
+    };
+    meer.teken({
+      v,
+      H,
+      F,
+      ym,
+      rand,
+      koepel,
+      schijf,
+      voor: (x, z, c) => v.voor(x, z, 0, F.front + 1, c),
+      h3,
+      mix,
+      shade,
+      logo,
+      isHaar: was(sporen?.haar, sporen?.voor),
+      isBaard: was(sporen?.baard, sporen?.haar),
+    });
     return;
   }
   switch (h) {

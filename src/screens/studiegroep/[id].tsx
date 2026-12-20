@@ -587,10 +587,6 @@ function cityLine(builds: AppStudyGroupBuild[], total: number): string {
 }
 
 /**
- * De vogels op het dak van wie ze draagt, op zijn nieuwste gebouw van de periode; wie er meer
- * heeft, krijgt ze naast elkaar.
- */
-/**
  * Wie over het eiland van de groep wandelt: jij, zodra je een figuur hebt, en de anderen
  * met een figuur enkel terwijl ze leren. Het eiland neemt er hoogstens vijf.
  */
@@ -601,6 +597,10 @@ function walkersOf(group: AppStudyGroup, mine: AppStudyLook | null): IslandPerso
   return [...(mine ? [{ key: 'jij', look: mine }] : []), ...others].slice(0, 5);
 }
 
+/**
+ * De vogels op het dak van wie ze draagt, op zijn nieuwste gebouw van de periode; wie er meer
+ * heeft, krijgt ze naast elkaar.
+ */
 function islandBirds(group: AppStudyGroup, builds: AppStudyGroupBuild[]): IslandFigure[] {
   // Oudste eerst, dus het laatste per lid is het nieuwste.
   const newest = new Map(builds.map((build) => [build.userId, build.id]));

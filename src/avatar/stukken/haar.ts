@@ -468,7 +468,7 @@ HAAR.staartjes = (k) => {
 HAAR.afropuff = (k) => {
   const { H } = k;
   // Strak naar achteren, en bovenop een grote bol.
-  k.schil({ top: 0, zij: 0, rug: 0, pony: k.vast(11), slaap: (fy) => (fy >= 4 ? 9 : 4), nek: k.vast(4) }, (x, y, z) => ((x + y) % 3 === 0 ? k.c2 : k.c));
+  k.schil({ top: 0, zij: 0, rug: 0, pony: k.vast(11), slaap: (fy) => (fy >= 4 ? 9 : 4), nek: k.vast(4) }, (x, y) => ((x + y) % 3 === 0 ? k.c2 : k.c));
   bol(k, H.cx, H.cy - 2, H.hz1 + 2.5, 5, 4.5, 4, k.krul);
   k.v.box(H.cx - 4, H.cy - 2, H.hz1 - 1, H.cx + 4, H.cy - 1, H.hz1, VTK_GEEL);
 };

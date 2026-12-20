@@ -1,4 +1,4 @@
-import { STUDY_LOOK_ITEMS, STUDY_LOOK_SAME, type AppStudyLook, type AppStudyLookPart, type AppStudyLookPrice, type AppStudyShop } from '../api/contract';
+import { STUDY_LOOK_ITEMS, STUDY_LOOK_MAX_EXTRAS, STUDY_LOOK_SAME, type AppStudyLook, type AppStudyLookPart, type AppStudyLookPrice, type AppStudyShop } from '../api/contract';
 import { t } from '../i18n';
 import { NAMEN as BAARD_NAMEN } from './stukken/baard';
 import { NAMEN as BRIL_NAMEN } from './stukken/bril';
@@ -359,11 +359,14 @@ export function toBuy(shop: AppStudyShop | null, look: AppStudyLook): { items: s
   return { items, total };
 }
 
-/** Een extra erbij of eraf; wat op dezelfde plaats zat, gaat weg. */
+/**
+ * Een extra erbij of eraf; wat op dezelfde plaats zat, gaat weg. De server aanvaardt er
+ * hoogstens `STUDY_LOOK_MAX_EXTRAS`: kies je er een te veel, dan gaat wat het langst aan stond.
+ */
 export function toggleExtra(extras: string[], extra: string): string[] {
   if (extras.includes(extra)) return extras.filter((item) => item !== extra);
   const place = EXTRA_PLACE[extra];
-  return [...extras.filter((item) => EXTRA_PLACE[item] !== place), extra];
+  return [...extras.filter((item) => EXTRA_PLACE[item] !== place), extra].slice(-STUDY_LOOK_MAX_EXTRAS);
 }
 
 /** Een figuur waar enkel in staat wat deze app en de server allebei kennen. */

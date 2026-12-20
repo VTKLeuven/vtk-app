@@ -6,7 +6,7 @@ import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import { STUDY_AVATAR_FIGURE, STUDY_LOOK_DEFAULT, type AppStudyLook, type AppStudyLookPart, type AppStudyShop } from '../api/contract';
 import { fetchStudyShop, updateStudyShop } from '../api/endpoints';
 import { messageFor, useResource } from '../api/useResource';
-import { LABELS, choicesOf, cleanLook, owns, priceOf, toBuy, toggleExtra, type LookPrice } from '../avatar/catalog';
+import { EXTRA_PLACE, LABELS, choicesOf, cleanLook, owns, priceOf, toBuy, toggleExtra, type LookPrice } from '../avatar/catalog';
 import { lookKey, useFigureImage } from '../avatar/render';
 import { EYES, HAIR, SKINS, type FigurePart } from '../avatar/voxel';
 import { HeadScroll } from '../components/HeadScroll';
@@ -64,6 +64,27 @@ const JAW_LABELS = [t('Smal', 'Narrow'), t('Gewoon', 'Regular'), t('Hoekig', 'Sq
 const FRECKLES_LABELS = [t('Geen', 'None'), t('Wat', 'Some'), t('Veel', 'Lots')];
 
 /**
+ * Welke extra's bij elkaar staan, naar hun plaats (`EXTRA_PLACE`). Wat in het gezicht zit,
+ * staat onder Gezicht en toont het hoofd van voren; de rest staat onder Extra's (december
+ * 2026, toen er meer dan honderd bijkwamen). Een plaats die hier niet staat, komt onder
+ * "Nog meer", zodat geen extra ooit uit de kiezer valt.
+ */
+const at =
+  (...places: string[]) =>
+  (name: string) =>
+    places.includes(EXTRA_PLACE[name] ?? '');
+const ON_EYES = at('ogen');
+const ON_EARS = at('oren', 'oorvorm');
+const ON_NOSE = at('neus', 'neusvorm');
+const ON_MOUTH = at('mond');
+const ON_FACE = at('gezicht');
+const IN_HANDS = at('rechts', 'links');
+const ON_NECK = at('hals', 'lint');
+const ON_BACK = at('rug', 'schouder');
+const GROUPED = ['ogen', 'oren', 'oorvorm', 'neus', 'neusvorm', 'mond', 'gezicht', 'rechts', 'links', 'hals', 'lint', 'rug', 'schouder'];
+const ELSEWHERE = (name: string) => !GROUPED.includes(EXTRA_PLACE[name] ?? '');
+
+/**
  * Je figuur maken (december 2026): jezelf als blokjesfiguur, in de stijl van de stad.
  * Lichaam en gezicht zijn gratis; wat opvalt, koop je met bakstenen. Je ziet alles
  * meteen aan, ook wat je nog niet hebt, en pas bij het bewaren betaal je wat erbij komt.
@@ -115,6 +136,7 @@ export default function FiguurScreen() {
     },
     [saved],
   );
+  const extraChoices = useMemo(() => (shop ? choicesOf('extras', shop) : []), [shop]);
   const eyeColors = useMemo(
     () => (shop ? choicesOf('eyes', shop).map((key) => ({ key, color: EYES[key], label: LABELS.eyes[key].name })) : []),
     [shop],
@@ -185,6 +207,26 @@ export default function FiguurScreen() {
   const tiles = (part: AppStudyLookPart, current: string | null, pick: (name: string | null) => void, none?: string) => (
     <Tiles part={part} look={look} shop={shop} current={current} onPick={pick} none={none} />
   );
+  /** Een groep extra's, of niets als er op die plaats niets te kiezen valt. */
+  const extraGroup = (title: string, only: (name: string) => boolean, face = false, hint?: string) =>
+    extraChoices.some(only) ? (
+      <Group title={title} hint={hint}>
+        {extras(only, face)}
+      </Group>
+    ) : null;
+  /** De extra's op één plaats; `face` toont ze aan het hoofd van voren in plaats van de hele figuur. */
+  const extras = (only: (name: string) => boolean, face = false) => (
+    <Tiles
+      part="extras"
+      look={look}
+      shop={shop}
+      current={null}
+      selected={look.extras}
+      onPick={setExtra}
+      only={only}
+      preview={face ? 'hoofd' : undefined}
+    />
+  );
 
   return (
     <View style={styles.root}>
@@ -232,15 +274,18 @@ export default function FiguurScreen() {
           <>
             <Group title={t('Ogen', 'Eyes')}>
               <Swatches colors={eyeColors} current={look.eyes} onPick={setEyes} />
+              {extras(ON_EYES, true)}
             </Group>
             <Group title={t('Wenkbrauwen', 'Eyebrows')}>
               <Steps value={look.brows} labels={BROWS_LABELS} onChange={setBrows} />
             </Group>
             <Group title={t('Neus', 'Nose')}>
               <Steps value={look.nose} labels={NOSE_LABELS} onChange={setNose} />
+              {extras(ON_NOSE, true)}
             </Group>
             <Group title={t('Mond', 'Mouth')}>
               <Steps value={look.mouth} labels={MOUTH_LABELS} onChange={setMouth} />
+              {extras(ON_MOUTH, true)}
             </Group>
             <Group title={t('Kin', 'Chin')}>
               <Steps value={look.jaw} labels={JAW_LABELS} onChange={setJaw} />
@@ -248,6 +293,8 @@ export default function FiguurScreen() {
             <Group title={t('Sproeten', 'Freckles')}>
               <Steps value={look.freckles} labels={FRECKLES_LABELS} onChange={setFreckles} />
             </Group>
+            {extraGroup(t('Oren', 'Ears'), ON_EARS, true)}
+            {extraGroup(t('Gezichtsverf', 'Face paint'), ON_FACE, true)}
             <Group title={t('Bril', 'Glasses')}>{tiles('glasses', look.glasses, setGlasses, t('Geen bril', 'No glasses'))}</Group>
             <Group title={t('Baard', 'Beard')}>{tiles('beard', look.beard, setBeard, t('Geen baard', 'No beard'))}</Group>
           </>
@@ -275,12 +322,12 @@ export default function FiguurScreen() {
         ) : null}
 
         {tab === 'extra' ? (
-          <Group
-            title={t("Wat je draagt of vasthoudt", 'What you wear or hold')}
-            hint={t('Eén ding per hand, en één om je hals.', 'One thing per hand, and one around your neck.')}
-          >
-            <Tiles part="extras" look={look} shop={shop} current={null} selected={look.extras} onPick={setExtra} />
-          </Group>
+          <>
+            {extraGroup(t('In je handen', 'In your hands'), IN_HANDS, false, t('Eén ding per hand.', 'One thing per hand.'))}
+            {extraGroup(t('Om je hals', 'Around your neck'), ON_NECK, false, t('Eén ding tegelijk.', 'One at a time.'))}
+            {extraGroup(t('Op je rug en schouder', 'On your back and shoulder'), ON_BACK)}
+            {extraGroup(t('Nog meer', 'More'), ELSEWHERE)}
+          </>
         ) : null}
 
         {saved ? (
@@ -431,6 +478,8 @@ const Tiles = memo(function Tiles({
   selected,
   onPick,
   none,
+  only,
+  preview = PREVIEW[part],
 }: {
   part: AppStudyLookPart;
   look: AppStudyLook;
@@ -441,13 +490,20 @@ const Tiles = memo(function Tiles({
   onPick: (name: string | null) => void;
   /** Een tegel om dit deel leeg te laten, met deze naam. */
   none?: string;
+  /** Enkel deze stukken (een vaste functie, anders tekent alles opnieuw). */
+  only?: (name: string) => boolean;
+  /** Welk stuk van de figuur een tegel toont, als het niet dat van het deel is. */
+  preview?: FigurePart;
 }) {
   const { width } = useScreenSize();
   const tile = Math.floor((Math.min(width, 560) - SPACING.lg * 2 - SPACING.sm * 2) / 3);
-  const names = useMemo(() => choicesOf(part, shop), [part, shop]);
+  const names = useMemo(() => choicesOf(part, shop).filter((name) => !only || only(name)), [part, shop, only]);
+  if (names.length === 0 && !none) return null;
   return (
     <View style={styles.tiles}>
-      {none ? <Tile part={part} look={look} name={null} label={none} on={current === null} size={tile} onPick={onPick} /> : null}
+      {none ? (
+        <Tile part={part} look={look} name={null} label={none} on={current === null} size={tile} preview={preview} onPick={onPick} />
+      ) : null}
       {names.map((name) => {
         const price = priceOf(part, name);
         const mine = owns(shop, part, name);
@@ -462,6 +518,7 @@ const Tiles = memo(function Tiles({
             price={mine ? undefined : price}
             on={selected ? selected.includes(name) : current === name}
             size={tile}
+            preview={preview}
             onPick={onPick}
           />
         );
@@ -486,6 +543,7 @@ const Tile = memo(
     price,
     on,
     size,
+    preview,
     onPick,
   }: {
     part: AppStudyLookPart;
@@ -496,11 +554,12 @@ const Tile = memo(
     price?: LookPrice;
     on: boolean;
     size: number;
+    preview: FigurePart;
     onPick: (name: string | null) => void;
   }) {
     // De tegel toont jou met dit stuk aan. Bij een kapsel zonder hoed, anders zie je het niet.
     const variant = name === null ? null : tileVariant(part, look, name);
-    const image = useFigureImage(variant, PREVIEW[part], 3);
+    const image = useFigureImage(variant, preview, 3);
     const inner = size - 16;
     let imageSize = { width: 0, height: 0 };
     if (image) {
@@ -547,6 +606,7 @@ const Tile = memo(
     prev.price === next.price &&
     prev.on === next.on &&
     prev.size === next.size &&
+    prev.preview === next.preview &&
     prev.onPick === next.onPick &&
     (prev.name === null ||
       prev.look === next.look ||
