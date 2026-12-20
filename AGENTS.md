@@ -690,10 +690,12 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
   (`lib/app-api/studyRewards.ts`); wat bestaat, staat in het contract. **De
   tekeningen worden gemaakt, niet getekend**: `python3 scripts/blokken/maak.py`
   schrijft `src/blokken/sprites.json`, `src/blokken/plans.json` en `assets/blokken/`.
-  **Er zijn 53 gebouwen** (18 december 2026): de 25 uit het canvas
-  https://claude.ai/artifact/TQVPq7Kgc3N9Sqjj5D4foK (Lerkeveld tot De Waaiberg) staan in
+  **Er zijn 54 gebouwen** (20 december 2026): de 25 uit het canvas
+  https://claude.ai/artifact/TQVPq7Kgc3N9Sqjj5D4foK (Lerkeveld tot De Waaiberg) en Thomas Morus
+  (https://claude.ai/artifact/Df4TJAqGMnaQCGLYH1XeGY, 2u30) staan in
   `scripts/blokken/stad.py` en komen als laatste in `sprites.json`, zodat elk ouder beeld zijn
-  kleurnummers houdt. Toen ging elke duur maal 4/3: de Universiteitshal duurt 8 uur en blijft het
+  kleurnummers houdt. `maak.py` vraagt numpy, Pillow, networkx en scipy; een `uv venv` met die
+  vier maakt alles byte voor byte opnieuw. Toen ging elke duur maal 4/3: de Universiteitshal duurt 8 uur en blijft het
   langste, net zo lang als de langste sessie (`STUDY_MAX_SECONDS`). Een gebouw dat voor die dag
   begon, houdt op de site zijn oude duur (`builtMinutes` in het contract, `StudyBuild.minutes`);
   verander je de tijden nog eens, dan doet `minutes` dat vanzelf. De bakstenen (`coins` in het contract) zijn geen

@@ -1,5 +1,5 @@
 """Vijfentwintig Leuvense gebouwen erbij (december 2026), uit de schetsen op
-https://claude.ai/artifact/TQVPq7Kgc3N9Sqjj5D4foK.
+https://claude.ai/artifact/TQVPq7Kgc3N9Sqjj5D4foK, en op 20 december 2026 Thomas Morus.
 
 Nagetekend naar foto's, luchtfoto's, Street View en plannen, elk op het gewone perceel van
 60 bij 36. Ze staan los van de andere modellen, met hun eigen kleuren: `nzwart` is dieper dan
@@ -1242,5 +1242,144 @@ def waaiberg():
   for x,y,c in((18,27,'red'),(26,26,'#1F5FAE'),(44,26,'gold')): mens(v,x,y,c)
   return v
 
+# ── Thomas Morus (20 december 2026) ─────────────────────────────────────────
+# Het kotcomplex aan de Tervuursevest, uit de schetsen op https://claude.ai/artifact/Df4TJAqGMnaQCGLYH1XeGY:
+# drie lange blokken A, B en C van vier lagen, uitgemeten op de plattegrond, met de treurwilg, de oprit en
+# de fietsenstalling uit de foto's.
+C.update(tmwit='#E2DCCB',tmwit2='#D8D1BE',tmband='#F7F5EF',tmbaks='#A9553C',tmbaks2='#954A33',tmbaks3='#87412D',
+  tmdak='#8A6E5C',tmdak2='#7C6151',tmrand='#A8A296',tmrand2='#9C968A',wilg='#9DB84A',wilg2='#87A33D')
+TM_FIETS=('red','#1F5FAE','nzwart2','steel','#2F9E6B','gold','white','#C9A097')
+# De blokken en de bijgebouwtjes op de plattegrond, in pixels: s langs de blokken naar het zuiden, p naar het oosten.
+TM_GEB=dict(C=(-154,265,841,921),B=(155,551,691,768),A=(432,818,549,625),hok=(449,530,640,687),bij=(583,668,679,710))
+TM_K,TM_F,TM_WB=0.0575,2,5.6       # blokjes per pixel, hoeveel verder de blokken uit elkaar staan, hoe dik een blok is
+
+def tm_naar(s,p,ox=0,oy=0):
+  """Van de plattegrond naar het perceel: zo gedraaid dat de zuidkoppen op de achterste lange zijde (de
+  Tervuursevest) liggen, en twee keer zo diep, zodat de blokken op 45 graden staan en het perceel vullen."""
+  X,Y=TM_K*s,-TM_K*p; R5=math.sqrt(5)
+  return (2*X+Y)/R5+ox,TM_F*(-X+2*Y)/R5+oy
+_tm=[tm_naar(s,p) for s0,s1,p0,p1 in TM_GEB.values() for s in(s0,s1) for p in(p0,p1)]
+TM_O=(.4-min(a for a,_ in _tm),3.4-min(b for _,b in _tm))
+
+def tm_wilg(v,cx,cy,rx,ry,top):
+  """De treurwilg: een dikke stam die zich splitst, een koepel en lange twijgen die als een gordijn hangen."""
+  x,y=int(cx)-1,int(cy)-1
+  v.box(x,y,G,x+2,y+2,G+6,'wood')
+  for k in range(5): v.p(x-1-k//2,y+k//3,G+6+k,'wood'); v.p(x+2+k//2,y+1,G+6+k,'wood'); v.p(x+1,y+2+k//3,G+6+k,'wood')
+  for X in range(int(cx-rx)-1,int(cx+rx)+2):
+    for Y in range(int(cy-ry)-1,int(cy+ry)+2):
+      i,j=X+.5-cx,Y+.5-cy; t=math.hypot(i/rx,j/ry)
+      if t>1: continue
+      hi=top-int(t**1.6*7)
+      if t<.5: lo=hi-4
+      else:
+        q=(X*7+Y*13)%5
+        lo=G+1+q if (X+Y)%2==0 else G+5+q
+        if abs(i-j)<=1.6 and i+j>1.5: lo=G+7+q%2             # vooraan hangen ze korter: daar zie je de stam
+      for z in range(lo,hi):
+        if v.a[X,Y,z,3]: continue
+        hang=z<hi-3
+        v.p(X,Y,z,'wilg2' if (hang and (X+Y)%4==0) or (not hang and (X+2*Y+z)%3==0) else 'wilg')
+
+def tm_fiets(v,x,y,c):
+  """Een fiets: twee wielen en een kader in kleur."""
+  v.p(x,y,G,'nzwart'); v.p(x,y+2,G,'nzwart'); v.p(x,y+1,G,c); v.p(x,y+1,G+1,c); v.p(x,y,G+1,'nzwart2'); v.p(x,y+2,G+1,'steel')
+
+def thomasmorus():
+  """Thomas Morus. De Tervuursevest is de achterste lange zijde, met de zuidkoppen van A, B en C op één lijn
+  ernaast. De blokken staan twee keer zo ver uit elkaar als op de plattegrond (onderling even ver) en op 45 graden,
+  zodat ze in de isometrie horizontaal liggen en je op de drie westgevels kijkt: een raster in gebroken wit, met
+  baksteen aan de koppen. Vooraan het weggetje voor de noordkoppen, de fietsenstalling als driehoek voor C, de
+  oprit langs B, de treurwilg voor de kop van A en het fietsenhok tussen B en A."""
+  v=V(60,36,26); ground(v,'grass','grass2')
+  top=G+12; R2=math.sqrt(2); WB=TM_WB
+  def as_(n):
+    s0,s1,p0,p1=TM_GEB[n]; pc=(p0+p1)/2
+    return tm_naar(s0,pc,*TM_O),tm_naar(s1,pc,*TM_O),s0,s1
+  def waar(n,x,y):
+    """Hoe ver langs blok n (0 aan de noordkop, 1 aan de zuidkop), hoe ver ervan (+ naar het westen), en s."""
+    (ax,ay),(bx,by),s0,s1=as_(n); dx,dy=bx-ax,by-ay; L2=dx*dx+dy*dy
+    t=((x+.5-ax)*dx+(y+.5-ay)*dy)/L2; d=((y+.5-ay)*dx-(x+.5-ax)*dy)/math.sqrt(L2)
+    return t,d,s0+t*(s1-s0)
+  def tt(n,s): s0,s1,_,_=TM_GEB[n]; return (s-s0)/(s1-s0)
+  cel={}
+  for x in range(60):
+    for y in range(36):
+      for n in('C','B','A'):
+        t,d,s=waar(n,x,y)
+        if 0<=t<=1 and abs(d)<=WB/2: cel[(x,y)]=(n,s,d)
+  def bij(n,t0,t1,d0,d1):
+    """De blokjes naast blok n, tussen t0 en t1 langs het blok en d0 tot d1 ervan."""
+    return [(x,y) for x in range(60) for y in range(36) if (x,y) not in cel
+            for t,d,_ in [waar(n,x,y)] if t0<=t<=t1 and d0<=d<d1]
+  # de Tervuursevest langs de achterkant
+  v.box(0,0,1,60,3,2,'asfalt','asfalt2')
+  for x in range(0,60,4): v.p(x,1,1,'white')
+  # het weggetje voor de noordkoppen langs, wat schuin: vlak voor de kop van C en verder van die van A
+  for x in range(60):
+    for y in range(36):
+      if abs(y+.5-(31.3+0.082*(x-.9)))<=.9: v.p(x,y,1,'asfalt2' if (x+y)%5==0 else 'asfalt')
+  # de oprit langs de westgevel van B en de plaats voor zijn noordkop
+  for x,y in bij('B',-.12,.72,WB/2,WB/2+2.2): v.p(x,y,1,'asfalt2' if (x+y)%5==0 else 'asfalt')
+  # de drie blokken: baksteen aan de koppen met een donkere strook tegen het wit, de westgevel met ramen
+  for (x,y),(n,s,d) in cel.items():
+    s0,s1,_,_=TM_GEB[n]; E=1.9/TM_K
+    kop=s<s0+E or s>s1-E
+    rand=not kop and (s<s0+E+.9/TM_K or s>s1-E-.9/TM_K)
+    buiten=(x,y+1) not in cel or (x+1,y) not in cel
+    for z in range(G,top):
+      r=(z-G)%3
+      if kop: c='tmbaks2' if (x+y+z)%5==0 else 'tmbaks'
+      elif rand and buiten: c='tmbaks3'
+      elif buiten and d>0: c='tmband' if r==0 or x%3==2 else 'raamgrijs'
+      elif buiten: c='tmband' if r==0 else 'tmwit'
+      else: c='tmwit'
+      v.p(x,y,z,c)
+    if kop and buiten and (s<s0+E*.6 or s>s1-E*.6):               # de raampjes van de trap
+      for z in range(G+2,top-1,3):
+        if (x+y)%2==0: v.p(x,y,z+(x%2),'raamgrijs')
+    v.p(x,y,top,'tmdak2' if (x*3+y)%5==0 else 'tmdak')
+  for (x,y) in list(cel):                                           # de grijze dakrand
+    for dx,dy in((1,0),(-1,0),(0,1),(0,-1)):
+      q=(x+dx,y+dy)
+      if q not in cel and 0<=q[0]<60 and 0<=q[1]<36: v.p(*q,top,'tmrand2' if (q[0]+q[1])%5==0 else 'tmrand')
+  # de schouw op de noordkop, en een wit kastje op elke kop
+  for n in('C','B','A'):
+    (ax,ay),(bx,by),_,_=as_(n)
+    for t,c,h,o in((.04,'tmbaks',2,0),(.12,'white',1,-1),(.95,'white',1,0)):
+      x,y=int(ax+t*(bx-ax))+o,int(ay+t*(by-ay))
+      v.box(x,y,top+1,x+2,y+2,top+1+h,c,'tmbaks2' if c=='tmbaks' else None)
+  # het fietsenhok tussen B en A, tegen B, en verder naar het zuiden het lage bijgebouwtje
+  for x,y in bij('B',tt('B',449),tt('B',530),WB/2,WB/2+3.2):
+    v.p(x,y,G+4,'steel2' if (x+y)%3 else 'steel')
+    if (x+y)%5==0: v.box(x,y,G,x+1,y+1,G+4,'white')
+    elif (x+y)%2: k=(x*3+y)%len(TM_FIETS); v.p(x,y,G,TM_FIETS[k]); v.p(x,y,G+1,TM_FIETS[k])
+  for x,y in bij('B',tt('B',583),tt('B',668),WB/2,WB/2+2.2):
+    v.box(x,y,G,x+1,y+1,G+4,'tmbaks','tmbaks2'); v.p(x,y,G+4,'tmrand')
+  # de fietsenstalling: een driehoek voor de westgevel van C, met de basis op de lijn van de noordkop van B
+  # (van de gevel van C tot de westhoek van B) en de punt verder naar het noorden tegen C
+  def uw(x,y): return (x-y)/R2,(x+y)/R2
+  (cx,cy),_,_,_=as_('C'); (bx0,by0),_,_,_=as_('B')
+  wc=uw(cx,cy)[1]+WB/2; ub,wb=uw(bx0,by0); wb+=WB/2; H=.85*(wb-wc)
+  def binnen(px,py):
+    u,w=uw(px,py)
+    return wc<=w<=wb and ub-H*(wb-w)/(wb-wc)<=u<=ub
+  for x in range(60):
+    for y in range(36):
+      if (x,y) not in cel and binnen(x+.5,y+.5): v.p(x,y,1,'asfalt2' if (x+y)%4==0 else 'asfalt')
+  for x in range(0,60,2):                                           # in rijen, met een gangetje ertussen
+    for y in range(0,36,3):
+      yy=y+(x//2)%2
+      if sum((x,yy+k) not in cel and binnen(x+.5,yy+k+.5) for k in range(3))>=2 and binnen(x+.5,yy+1.5):
+        tm_fiets(v,x,yy,TM_FIETS[(x*3+yy)%len(TM_FIETS)])
+  # een haag langs de westgevel van A
+  for x,y in bij('A',.12,.88,WB/2,WB/2+1):
+    if (x*7+y)%11<8: v.p(x,y,G,'taxus' if (x+y)%3 else 'taxus2')
+  # de treurwilg naast de oprit, net voor de kop van A
+  t,d=tt('B',285),WB/2+4.2
+  (ax,ay),(bx,by),_,_=as_('B'); L=math.hypot(bx-ax,by-ay)
+  tm_wilg(v,ax+t*(bx-ax)-d*(by-ay)/L,ay+t*(by-ay)+d*(bx-ax)/L,3.9,3.9,G+18)
+  return v
+
 # In de volgorde waarin ze bijkwamen; maak.py tekent ze als laatste, zodat de rest zijn kleurnummers houdt.
-N=dict(lerkeveld=lerkeveld,bioscience=bioscience,chemtech=chemtech,atletiek=atletiek,heverlee=heverlee,heilighart=heilighart,brabanthal=brabanthal,sportoase=sportoase,ebib=ebib,groept=groept,pauscollege=pauscollege,devalk=devalk,agora=agora,fsw=fsw,erasmushuis=erasmushuis,stadskantoor=stadskantoor,martelaren=martelaren,busstation=busstation,rdsplein=rdsplein,lemmens=lemmens,maartensdal=maartensdal,devaart=devaart,abinbev=abinbev,hal5=hal5,waaiberg=waaiberg)
+N=dict(lerkeveld=lerkeveld,bioscience=bioscience,chemtech=chemtech,atletiek=atletiek,heverlee=heverlee,heilighart=heilighart,brabanthal=brabanthal,sportoase=sportoase,ebib=ebib,groept=groept,pauscollege=pauscollege,devalk=devalk,agora=agora,fsw=fsw,erasmushuis=erasmushuis,stadskantoor=stadskantoor,martelaren=martelaren,busstation=busstation,rdsplein=rdsplein,lemmens=lemmens,maartensdal=maartensdal,devaart=devaart,abinbev=abinbev,hal5=hal5,waaiberg=waaiberg,thomasmorus=thomasmorus)

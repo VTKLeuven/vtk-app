@@ -148,6 +148,7 @@ LEAF=[n('leaf'),n('#9DB84A'),n('#D98B2B')]; LEAF2=[n('leaf2'),n('#87A33D'),n('#C
 ROOF={n(c) for c in('slate','slate2','cobble','cobble2','#B4BDCC','#7C828E','steel2','zwart2','#5B4038','beton','beton2','path','copper','copper2','#8A6B4B','#7A5D40')}
 ROOF|={n(c) for c in('wtkbeton','wtkbeton2')}                              # sneeuw op de vensterbanken van Werktuigkunde
 ROOF|={n(c) for c in('#4B5468','#3F4759')}                                  # en op de leien daken van de Oude Markt
+ROOF|={n(c) for c in('tmdak','tmdak2','tmrand','tmrand2')}                 # en op de platte daken van Thomas Morus
 BLAD,BLAD2=n('#4F8E49'),n('#3F7A3C')                                       # de geschoren boompjes van de Oude Markt
 def themed(theme,c,s):
   m={}
@@ -210,7 +211,7 @@ if __name__=='__main__':
   puin={name:[ruine.ruine(v,q,name,LIT) for q in ruine.RUINE_STAGES] for name,v in list(ALL.items())+[('wtk',pad(MODELS['wtk']()))]}
   ruines={name:[encode(iso_index(w)) for w in ws] for name,ws in puin.items()}
   ruinedaken={name:[dak(w) for w in ws] for name,ws in puin.items()}
-  # De vijfentwintig van december 2026 (`stad.py`), na al de rest: zo houdt elk ander beeld zijn kleurnummers.
+  # De vijfentwintig van december 2026 en Thomas Morus (`stad.py`), na al de rest: zo houdt elk ander beeld zijn kleurnummers.
   for name,f in stad.N.items():
     v=f(); sprites[name]=[encode(iso_index(werf(v,q))) for q in STAGES]+[encode(iso_index(v))]
     daken[name]=[dak(werf(v,q)) for q in STAGES]+[dak(v)]
