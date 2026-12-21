@@ -251,14 +251,19 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
 
   const onBlokken = tabs.value === 'blokken';
 
-  /** De klok tikt enkel wanneer dit tabblad openstaat, de app actief is en de sessie loopt. */
+  /**
+   * De klok tikt enkel wanneer dit tabblad openstaat, de app actief is en de sessie loopt. Bij een
+   * pomodoro waar je zelf pauze neemt, ook tijdens die pauze: dan telt ze haar eigen lengte af
+   * (intake #51, 21 december 2026; tot dan bleef dat getal staan).
+   */
+  const manualBreak = Boolean(session?.paused && session.build?.pomodoro?.manual);
   useEffect(() => {
-    if (!session || session.paused || session.awaySince || !focused || !onBlokken || !appActive) return;
+    if (!session || (session.paused && !manualBreak) || session.awaySince || !focused || !onBlokken || !appActive) return;
     const timer = setInterval(() => {
       if (AppState.currentState === 'active') setTick((value) => value + 1);
     }, 1000);
     return () => clearInterval(timer);
-  }, [session, focused, onBlokken, appActive]);
+  }, [session, manualBreak, focused, onBlokken, appActive]);
 
   // Wacht de sessie op de vraag of je je timer vergat, dan telt er niets bij tot het antwoord.
   const elapsed =
