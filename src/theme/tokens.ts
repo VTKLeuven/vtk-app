@@ -756,10 +756,13 @@ export const FEEST = {
  * `src/blokken/daylight.ts`). Zoals `PIXEL` hoort het bij de tekening, niet bij het thema.
  */
 export const SCHEMER = {
-  /** Waarmee de stad bij zonsondergang vermenigvuldigd wordt: warm, en iets donkerder. */
-  tint: '#F2B98E',
+  /**
+   * Waarmee de stad bij zonsondergang vermenigvuldigd wordt: warm, en iets donkerder. Tot 21
+   * december 2026 `#F2B98E`, maar dan zag het hele eiland een uur lang oranje.
+   */
+  tint: '#F9DCC7',
   /** De lucht achter het eiland: eerst die gloed, dan paars, en dan de nacht. */
-  glow: '#F6C29B',
+  glow: '#F5D6C0',
   dusk: '#6B5B8F',
 } as const;
 
