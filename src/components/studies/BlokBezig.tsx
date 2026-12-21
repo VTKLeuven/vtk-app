@@ -115,17 +115,21 @@ export function BlokBezig({
     if (next !== subject) onSubject(next);
   };
 
+  // Intake #52 (21 december 2026): stoppen vraagt altijd eerst of je zeker bent, want de knop
+  // staat groot in beeld en een tik ernaast sloot je sessie. Bij een werf die nog niet af is,
+  // staat erbij dat ze instort.
   const stop = () => {
     const unfinished = live && session.build?.targetSeconds && !live.finished && live.seconds >= 300;
-    if (!unfinished) return onStop();
     Alert.alert(
-      t('Stoppen?', 'Stop?'),
-      t(
-        'Het gebouw is nog niet af, en afmaken kan daarna niet meer: de werf stort in. Je tijd telt gewoon.',
-        'The building is not finished, and you cannot finish it afterwards: the site collapses. Your time still counts.',
-      ),
+      t('Ben je zeker dat je wilt stoppen?', 'Are you sure you want to stop?'),
+      unfinished
+        ? t(
+            'Het gebouw is nog niet af, en afmaken kan daarna niet meer: de werf stort in. Je tijd telt gewoon.',
+            'The building is not finished, and you cannot finish it afterwards: the site collapses. Your time still counts.',
+          )
+        : undefined,
       [
-        { text: t('Verder bouwen', 'Keep building'), style: 'cancel' },
+        { text: unfinished ? t('Verder bouwen', 'Keep building') : t('Verder studeren', 'Keep studying'), style: 'cancel' },
         { text: t('Stoppen', 'Stop'), style: 'destructive', onPress: onStop },
       ],
     );
