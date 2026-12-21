@@ -82,8 +82,15 @@ geen knop bij die de vraag overslaat.
 - **Valt het scherm van Schermtijd weg terwijl het slot er hoort** (intake #54, 21 december
   2026: na pauzeren en hervatten bleven de apps open op een iPhone), dan zet de app het
   terug zodra ze ernaar kijkt (`relockOnIos` in `src/focus.ts`), en telt dat als
-  `slot:hersteld`. Enkel voor een slot dat deze run van de app zette. De oorzaak zelf zit in
-  `FocusLock.swift` en vraagt een nieuwe iOS-build.
+  `slot:hersteld`. Enkel voor een slot dat deze run van de app zette. Sinds de build van
+  1.7.4 doet `FocusLock.swift` dat zelf: ontgrendelen wist enkel `lockUntil` en het scherm
+  (geen `stopMonitoring` en geen `clearAllSettings` meer, die allebei later nog in een ander
+  proces nawerkten), `isLocked` zet een weggevallen scherm terug, en een minuut na elk slot
+  wekt `blokken.controle` de extensie nog eens, ook met de app dicht.
+- **Weigert Schermtijd het plan met `invalidDateComponents`** (21 december 2026, een lid kon
+  zijn apps nooit op slot zetten), dan probeert `monitor` in `FocusLock.swift` andere vormen:
+  de gregoriaanse kalender, enkel het uur, en als laatste enkel het uur tot 23:59. Welke
+  lukte, telt als `slot:poging-N`; zie je daar vooral 3, dan ligt het aan middernacht.
 
 ## De widgets op een iPhone
 

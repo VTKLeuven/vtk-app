@@ -101,7 +101,8 @@ public class VtkFocusModule: Module {
       }
     }.runOnQueue(.main)
 
-    AsyncFunction("lock") { (until: Double, windows: [Double]) in
+    /// Geeft welke poging het plan aannam (`FocusLock.monitor`); een build van voor 21 december 2026 niets.
+    AsyncFunction("lock") { (until: Double, windows: [Double]) -> Int in
       try FocusLock.lock(until: Date(timeIntervalSince1970: until / 1000), windows: windows.map { $0 / 1000 })
     }
 
