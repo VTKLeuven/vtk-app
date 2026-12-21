@@ -52,7 +52,11 @@ type VtkFocusModule = {
   setLessons?(json: string): void;
   // Alles hieronder bestaat enkel wanneer `canLock()` waar is.
   permissions(): Record<string, boolean>;
-  lock(until: number, windows: number[]): Promise<void>;
+  /**
+   * Op iOS sinds 21 december 2026 welke poging van het plan Schermtijd aannam (0 is de
+   * gewone, zie `monitor` in `FocusLock.swift`); een oudere build en Android geven niets.
+   */
+  lock(until: number, windows: number[]): Promise<number | void>;
   extend(until: number, windows: number[]): void;
   unlock(): void;
   lockState(): { locked: boolean; lostAt: number };
@@ -281,7 +285,10 @@ export async function lockApps(
   }
   const attempt = async () => {
     const end = until ? new Date(until).getTime() : Date.now() + FIRST_LOCK_MS;
-    await native.lock(end, (windowsUntil?.(end) ?? []).flat());
+    const planned = await native.lock(end, (windowsUntil?.(end) ?? []).flat());
+    // Lukte het pas met een andere vorm van het plan (`invalidDateComponents`), dan willen we
+    // weten welke: zo zien we of het vermoeden over middernacht of de kalender klopt.
+    if (typeof planned === 'number' && planned > 0) trackEvent(`slot:poging-${planned}`);
   };
   try {
     try {
@@ -379,7 +386,29 @@ export function ownsLock(session: AppStudySession | null): boolean {
 export function isLockedHere(session: AppStudySession | null): boolean {
   if (!native || !CAN_LOCK || !session || !session.locked || !ownsLock(session)) return false;
   if (Date.now() < lockedUntilGrace) return true;
-  return native.lockState().locked;
+  return native.lockState().locked || relockOnIos(session);
+}
+
+/**
+ * Intake #54 (21 december 2026): op een iPhone viel het scherm van Schermtijd soms weg vlak
+ * na hervatten, terwijl het slot er hoorde. Een build van daarna zet het zelf terug
+ * (`isLocked` in `FocusLock.swift`); voor een oudere build doet de app dat hier. Enkel voor
+ * een slot dat deze run van de app zelf zette en niet ontgrendelde (`lockActive`), van een
+ * sessie die loopt. Lukt het niet (de toestemming is weg), dan meldt het volgende levensteken
+ * het slot als weggevallen, zoals voordien. Geeft `true` wanneer het slot terug gezet wordt.
+ */
+function relockOnIos(session: AppStudySession): boolean {
+  if (Platform.OS !== 'ios' || !native || !lockActive || session.paused || session.awaySince) return false;
+  if (Date.now() < holdUntil) return false;
+  const closesAt = session.closesAt ? new Date(session.closesAt).getTime() : 0;
+  if (closesAt <= Date.now() + 60_000) return false;
+  lockedUntilGrace = Date.now() + 2_500;
+  native.lock(closesAt, focusWindows(session, Date.now(), closesAt).flat()).catch(() => {
+    lockActive = false;
+    lockedUntilGrace = 0;
+  });
+  trackEvent('slot:hersteld');
+  return true;
 }
 
 /**
@@ -392,7 +421,7 @@ export function lockReport(session: AppStudySession | null): { locked?: boolean;
   if (Date.now() < holdUntil) return {};
   if (Date.now() < lockedUntilGrace) return { locked: true };
   const state = native.lockState();
-  if (state.locked) return { locked: true };
+  if (state.locked || relockOnIos(session)) return { locked: true };
   const lostAt = state.lostAt || Number(getPref(UNLOCKED_PREF) ?? 0);
   return { locked: false, lockLostAt: new Date(lostAt).toISOString() };
 }

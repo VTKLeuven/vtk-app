@@ -79,6 +79,11 @@ geen knop bij die de vraag overslaat.
   `clearAllSettings()` anders het nieuwe slot bij hervatten wegdrukken), en werkt de cache
   voor `keepAlive.ts` meteen bij zodat terugkeer uit een andere app geen oud `paused: false`
   als weggevallen slot meldt.
+- **Valt het scherm van Schermtijd weg terwijl het slot er hoort** (intake #54, 21 december
+  2026: na pauzeren en hervatten bleven de apps open op een iPhone), dan zet de app het
+  terug zodra ze ernaar kijkt (`relockOnIos` in `src/focus.ts`), en telt dat als
+  `slot:hersteld`. Enkel voor een slot dat deze run van de app zette. De oorzaak zelf zit in
+  `FocusLock.swift` en vraagt een nieuwe iOS-build.
 
 ## De widgets op een iPhone
 
