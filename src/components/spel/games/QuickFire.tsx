@@ -17,10 +17,10 @@ const ANSWER_GAP_MS = 500;
 /**
  * Een snel spelletje: een minuut, telkens een opgave met vier (of twee) knoppen,
  * met tekst of met een tekening (`optionVisuals`).
- * Juist telt één; fout kost twee seconden, en er telt hoogstens één antwoord per halve seconde. De opgaven komen uit `make` met het
+ * Juist telt één; fout kost twee seconden (of `penaltyMs`), en er telt hoogstens één antwoord per halve seconde. De opgaven komen uit `make` met het
  * zaadje, dus wie hetzelfde zaadje speelt, krijgt dezelfde reeks.
  */
-export function QuickFire({ seed, onDone, make }: GameProps & { make: RoundMaker }) {
+export function QuickFire({ seed, onDone, make, penaltyMs = PENALTY_MS }: GameProps & { make: RoundMaker; penaltyMs?: number }) {
   const rng = useMemo(() => makeRng(seed), [seed]);
   const [level, setLevel] = useState(0);
   const [round, setRound] = useState(() => make(rng, 0));
@@ -62,7 +62,7 @@ export function QuickFire({ seed, onDone, make }: GameProps & { make: RoundMaker
       setScore(scoreRef.current);
       void Haptics.selectionAsync();
     } else {
-      deadline.current -= PENALTY_MS;
+      deadline.current -= penaltyMs;
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
     }
     setFlash(good ? 'good' : 'bad');

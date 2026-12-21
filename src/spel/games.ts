@@ -238,7 +238,7 @@ const INFO: Record<AppGameKey, Omit<GameInfo, 'key' | 'kind'>> = {
   draaien: {
     name: t('Draaien', 'Rotations'),
     tagline: t('Ruimtelijk inzicht, zoals in de ijkingstoets', 'Spatial reasoning, like the entrance test'),
-    howTo: t('Welke van de vier is dezelfde vorm, enkel gedraaid? Een spiegelbeeld telt niet. Een minuut, fout kost twee seconden.', 'Which of the four is the same shape, only rotated? A mirror image does not count. One minute, a wrong answer costs two seconds.'),
+    howTo: t('Welke van de vier is dezelfde vorm, enkel gedraaid? Een spiegelbeeld telt niet. Een minuut, fout kost drie seconden.', 'Which of the four is the same shape, only rotated? A mirror image does not count. One minute, a wrong answer costs three seconds.'),
     sprite: ROTATE,
     tile: 'lilac',
     unit: t('juist', 'correct'),

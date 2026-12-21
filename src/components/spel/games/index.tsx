@@ -18,10 +18,16 @@ import { Stopwatch } from './Stopwatch';
 import type { GameProps } from './types';
 import { Zekeringen } from './Zekeringen';
 
+/**
+ * Draaien kost drie seconden per fout en niet twee (intake #53): met vier keuzes en een
+ * tekening die je moet bekijken, haalde blind op de eerste tikken meer dan echt proberen.
+ */
+const PENALTY_MS: Partial<Record<AppGameKey, number>> = { draaien: 3_000 };
+
 /** Het spel zelf, voor een sleutel uit `APP_GAMES`. */
 export function GameView({ game, seed, onDone }: GameProps & { game: AppGameKey }) {
   const make = ROUND_MAKERS[game];
-  if (make) return <QuickFire seed={seed} onDone={onDone} make={make} />;
+  if (make) return <QuickFire seed={seed} onDone={onDone} make={make} penaltyMs={PENALTY_MS[game]} />;
   switch (game) {
     case 'kraan':
       return <Kraan seed={seed} onDone={onDone} />;
