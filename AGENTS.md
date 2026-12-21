@@ -1083,6 +1083,11 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
   agenda") komt er niet dubbel bij (`addPhoneEvents` in `grid.ts`). De tekst van de
   systeemvraag (`calendarPermission` in `app.json`) zegt sindsdien dat er gelezen wordt; dat
   veranderde de fingerprint van productie.
+- `src/planning/courseColors.ts` - een eigen kleur per vak in je lessenrooster (21
+  december 2026, intake #50, "zoals in Quivr"): in het blad van een les kies je de kleur van de
+  soort (standaard) of een van de twaalf vakkleuren, als zacht vlak (`LESSON_COLORS` in de
+  tokens, afgeleid van `COURSE_COLORS`). Ze geldt voor elke les van dat vak in de week en voor
+  het lijntje bij je lessen op Home. Enkel op het toestel: de site en Burgieclan kennen ze niet.
 - `src/markdown.ts` - Markdown naar platte tekst, voor waar opmaak niet past (de
   notitie bij een agenda-afspraak).
 - `src/savePhoto.ts` - een foto bewaren in de fotobibliotheek of delen via het

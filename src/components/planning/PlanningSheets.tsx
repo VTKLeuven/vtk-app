@@ -30,9 +30,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { AppPlanning, AppPlanningSession, AppRooms } from '../../api/contract';
 import { cachedResource } from '../../api/useResource';
 import { placeFor, ROOMS_RESOURCE } from '../../campus/match';
-import { mondayOf, shortDay, TYPE_LABELS, type Ref } from '../../planning/grid';
+import { mondayOf, shortDay, toneOf, TYPE_LABELS, type Ref, type Tone } from '../../planning/grid';
+import { setCourseColour, TONE_LOOK, useCourseColours } from '../../planning/courseColors';
 import type { PlanningHandle } from '../../planning/usePlanning';
-import { COLORS, FONTS, PLANNING, RADIUS, SPACING, TYPE } from '../../theme/tokens';
+import { COLORS, FONTS, LESSON_COLORS, ON_COURSE, PLANNING, RADIUS, SPACING, TYPE } from '../../theme/tokens';
 import { Button } from '../ui';
 import { CARD_SHADOW } from '../HomeSection';
 import { SlideSheet } from '../SlideSheet';
@@ -429,6 +430,8 @@ function SessionSheet({
         />
       </View>
 
+      <CourseColour subject={session.subject} tone={toneOf(session.type)} />
+
       <View style={styles.actions}>
         <RouteRow
           location={session.location}
@@ -507,6 +510,47 @@ function SessionSheet({
         ) : null}
       </View>
     </Sheet>
+  );
+}
+
+/**
+ * De kleur van een vak in je week (intake #50, zoals in Quivr): de kleur van de soort, of
+ * een van de twaalf vakkleuren. Geldt voor elke les van het vak, enkel op dit toestel.
+ */
+function CourseColour({ subject, tone }: { subject: string; tone: Tone }) {
+  const colours = useCourseColours();
+  const chosen = colours[subject] ?? null;
+  const swatch = (index: number | null, fill: string, label: string) => {
+    const selected = chosen === index;
+    return (
+      <Pressable
+        key={index ?? 'soort'}
+        accessibilityRole="radio"
+        accessibilityState={{ selected }}
+        accessibilityLabel={label}
+        hitSlop={4}
+        onPress={() => setCourseColour(subject, index)}
+        style={({ pressed }) => [styles.swatchRing, selected && styles.swatchRingOn, pressed && styles.pressed]}
+      >
+        <View style={[styles.swatch, { backgroundColor: fill }]}>
+          {selected ? <Check size={15} color={ON_COURSE} strokeWidth={3} /> : null}
+        </View>
+      </Pressable>
+    );
+  };
+  return (
+    <View style={styles.colourBlock}>
+      <Text style={styles.kicker}>{t('Kleur van dit vak', 'Colour of this course')}</Text>
+      <View accessibilityRole="radiogroup" style={styles.swatches}>
+        {swatch(null, TONE_LOOK[tone].fill, t('Kleur van de soort les', 'Colour of the kind of class'))}
+        {LESSON_COLORS.map((look, index) => swatch(index, look.fill, t(`Kleur ${index + 1}`, `Colour ${index + 1}`)))}
+      </View>
+      <Text style={styles.colourHint}>
+        {chosen === null
+          ? t('Nu in de kleur van de soort les. Kies een kleur voor elke les van dit vak, enkel op dit toestel.', 'Now in the colour of the kind of class. Pick a colour for every class of this course, on this device only.')
+          : t('Elke les van dit vak heeft deze kleur, enkel op dit toestel. De eerste zet ze terug.', 'Every class of this course has this colour, on this device only. The first one resets it.')}
+      </Text>
+    </View>
   );
 }
 
@@ -854,6 +898,12 @@ const styles = StyleSheet.create({
   metaText: { ...TYPE.body, color: COLORS.ink, flex: 1, marginTop: -3 },
   metaMuted: { ...TYPE.small, color: COLORS.muted, marginTop: -1 },
   toggles: { flexDirection: 'row', gap: SPACING.sm, marginTop: SPACING.xs },
+  colourBlock: { gap: SPACING.sm, marginTop: SPACING.xs },
+  swatches: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  swatchRing: { padding: 2, borderRadius: RADIUS.pill, borderWidth: 2, borderColor: 'transparent' },
+  swatchRingOn: { borderColor: COLORS.strong },
+  swatch: { width: 30, height: 30, borderRadius: RADIUS.pill, alignItems: 'center', justifyContent: 'center' },
+  colourHint: { ...TYPE.small, color: COLORS.muted },
   toggle: {
     flex: 1,
     alignItems: 'center',

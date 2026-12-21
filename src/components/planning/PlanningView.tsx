@@ -30,7 +30,8 @@ import { usePlanning } from '../../planning/usePlanning';
 import { getPref, setPref } from '../../storage';
 import { useTrackView } from '../../usage';
 import { IS_DARK } from '../../theme/mode';
-import { COLORS, COURSE_COLORS, FONTS, ON_COURSE, PLANNING, RADIUS, SPACING, TYPE } from '../../theme/tokens';
+import { COLORS, COURSE_COLORS, FONTS, LESSON_COLORS, ON_COURSE, PLANNING, RADIUS, SPACING, TYPE } from '../../theme/tokens';
+import { useCourseColours } from '../../planning/courseColors';
 import { Empty, ErrorState, Loading, StaleNotice } from '../ui';
 import { DetailSheet, ExportSheet, selectionOf, SettingsSheet, SetupForm, Sheet, type Selection } from './PlanningSheets';
 import { CARD_SHADOW } from '../HomeSection';
@@ -1342,6 +1343,7 @@ const DayColumn = memo(function DayColumn({
   draft: ItemDraft | null;
 }) {
   const placed = useMemo(() => place(blocks), [blocks]);
+  const colours = useCourseColours();
   const weekend = weekdayOf(date) >= 5;
   const narrow = width < NARROW;
   return (
@@ -1355,9 +1357,14 @@ const DayColumn = memo(function DayColumn({
         const compact = height < 34;
         // Een examen in de kleur van zijn vak, zoals in Blok.
         const course = block.colour !== undefined ? COURSE_COLORS[block.colour % COURSE_COLORS.length] : null;
+        // Een les van een vak waarvoor je zelf een kleur koos (intake #50): die kleur.
+        const subject = block.ref.kind === 'session' ? block.ref.session.subject : block.ref.kind === 'friend' && block.tone !== 'friend' ? block.ref.lesson.session.subject : null;
+        const own = subject !== null && colours[subject] !== undefined ? LESSON_COLORS[colours[subject]] : null;
         const look = course
           ? { backgroundColor: course, borderColor: course, edge: course, color: ON_COURSE, title: ON_COURSE }
-          : BLOCK_STYLE[block.tone];
+          : own
+            ? { backgroundColor: own.bg, borderColor: own.bg, edge: own.border, color: own.text, title: own.title }
+            : BLOCK_STYLE[block.tone];
         const laneWidth = width / block.lanes;
         const lines = Math.max(1, Math.floor((height - 18) / 15));
         return (

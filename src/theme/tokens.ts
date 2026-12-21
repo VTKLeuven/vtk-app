@@ -419,6 +419,29 @@ export const COURSE_COLORS: readonly string[] = IS_DARK ? COURSE_COLORS_DARK : C
 /** De tekst op een vlak in de kleur van een vak. */
 export const ON_COURSE = IS_DARK ? '#16161a' : '#FFFFFF';
 
+/** `a` voor `share`, de rest `b`; beide als "#rrggbb". */
+function mixHex(a: string, b: string, share: number): string {
+  const channel = (hex: string, i: number) => parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16);
+  return `#${[0, 1, 2]
+    .map((i) => Math.round(channel(a, i) * share + channel(b, i) * (1 - share)).toString(16).padStart(2, '0'))
+    .join('')}`;
+}
+
+/**
+ * Een les in de kleur die je zelf voor haar vak koos (intake #50, 21 december 2026, zoals
+ * in Quivr), in plaats van de kleur van haar soort. Dezelfde twaalf tinten als de vakken in
+ * de blokkalender, op dezelfde manier zacht gemaakt als `PLANNING`: in het licht een vlak van
+ * 20 procent op wit met donkere tekst, in het donker 22 procent op zwart met lichte tekst.
+ * `fill` is de volle kleur, voor een lijntje of een bolletje.
+ */
+export type LessonLook = { bg: string; border: string; text: string; title: string; fill: string };
+export const LESSON_COLORS: readonly LessonLook[] = COURSE_COLORS_LIGHT.map((light, i) => {
+  const dark = COURSE_COLORS_DARK[i];
+  return IS_DARK
+    ? { bg: mixHex(light, '#000000', 0.25), border: mixHex(light, '#000000', 0.6), text: mixHex(dark, '#FFFFFF', 0.6), title: mixHex(dark, '#FFFFFF', 0.3), fill: dark }
+    : { bg: mixHex(light, '#FFFFFF', 0.18), border: mixHex(light, '#FFFFFF', 0.45), text: mixHex(light, '#000000', 0.85), title: mixHex(light, '#000000', 0.6), fill: light };
+});
+
 /**
  * Het lijntje naast het uur van een trein bij Naar huis en Treinen (december 2026),
  * zoals de kleur van een les: lichtblauw een L-trein, donkerblauw een IC (en een
