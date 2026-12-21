@@ -702,7 +702,7 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
   https://claude.ai/artifact/TQVPq7Kgc3N9Sqjj5D4foK (Lerkeveld tot De Waaiberg) en Thomas Morus
   (https://claude.ai/artifact/Df4TJAqGMnaQCGLYH1XeGY, 2u30) staan in
   `scripts/blokken/stad.py` en komen als laatste in `sprites.json`, zodat elk ouder beeld zijn
-  kleurnummers houdt. De Nijl (50 min, https://claude.ai/artifact/TWihQeCVy4Scw9K5kojvia, ronde 2
+  kleurnummers houdt. De Nijl (6 uur, https://claude.ai/artifact/TWihQeCVy4Scw9K5kojvia, ronde 2
   versie 1 met de duim omhoog) is het standbeeld van Fathi van de kebabzaak, in `scripts/blokken/nijl.py`,
   en komt na de kraan; Fathi loopt ook als bezoeker over het eiland (`fathi`). Een kleur heet daar
   `nl...`, want `C` is gedeeld en een bestaande naam overschrijven kleurt een ander gebouw anders. Hij
