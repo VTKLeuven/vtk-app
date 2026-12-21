@@ -1,8 +1,9 @@
 """De Nijl (december 2026): het standbeeld van Fathi, de eigenaar van de beste kebabzaak in Leuven, naast zijn
-kebabrol en de gloeiende grill, in een hoek van zwart marmer zoals in de zaak, met zijn naam op een plaatje ervoor.
+kebabrol en de gloeiende grill, op een sokkel van zwart marmer, met zijn naam op een plaatje ervoor.
 Gekozen uit twee rondes van zes op https://claude.ai/artifact/TWihQeCVy4Scw9K5kojvia (ronde 2, versie 1). Op 21
 december 2026 kreeg hij een nieuw hoofd en lijf: het hoofd van richting A op het lijf van richting C, uit
-https://claude.ai/artifact/3grQpPrdZ3jtwjoyoHn8Wc. En Fathi zelf, als bezoeker die over het eiland wandelt.
+https://claude.ai/artifact/3grQpPrdZ3jtwjoyoHn8Wc. Dezelfde dag vielen de twee muren van marmer erachter weg, op
+vraag van de gebruiker. En Fathi zelf, als bezoeker die over het eiland wandelt.
 
 Het hoofd is een pixeltekening, overgetrokken van foto's van hem op een raster: smal en hoog bovenaan met diepe
 inhammen, breed bij de kaken, grote oren, een lange neus met een brede punt, de leesbril op zijn hoofd. Een
@@ -201,13 +202,6 @@ def nijl():
   v = V(60, 36, ZNIJL); ground(v, 'cobble', 'cobble2')
   cx, cy = 28, 19
   def L(x, y): return ((x - cx) - (y - cy)) / 2, ((x - cx) + (y - cy)) / 2
-  # de hoek van zwart marmer met witte aders, zoals de tegels in de zaak; hoog genoeg voor zijn hoofd
-  M = 62
-  for x in range(3, 58):
-    for z in range(G, G + M): v.box(x, 0, z, x + 1, 3, z + 1, 'nlader' if (x + z) % 15 == 0 or ((x - 2 * z) % 37 == 0 and z % 3) else 'nlmarmer')
-  for y in range(0, 30):
-    for z in range(G, G + M): v.box(0, y, z, 3, y + 1, z + 1, 'nlader' if (y + z) % 13 == 0 or ((2 * y - z) % 31 == 0 and z % 3) else 'nlmarmer')
-  v.box(0, 0, G + M, 58, 4, G + M + 1, 'nlrvs'); v.box(0, 0, G + M, 4, 31, G + M + 1, 'nlrvs')
   # een lage sokkel, schuin zoals hij staat
   H = 4
   for x in range(60):
