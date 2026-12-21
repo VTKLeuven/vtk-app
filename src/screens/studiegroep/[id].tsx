@@ -1,7 +1,7 @@
 import { useFestivity } from '../../blokken/feest';
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 
-import { ChevronRight, Coffee, Maximize2, MessageCircle, Settings2, X } from 'lucide-react-native';
+import { ChevronLeft, ChevronRight, Coffee, Maximize2, MessageCircle, Settings2, X } from 'lucide-react-native';
 import { memo, startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, AppState, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 
@@ -19,7 +19,7 @@ import { messageFor, useKeptData, useResource } from '../../api/useResource';
 import { skyColor, useDarkness } from '../../blokken/daylight';
 import { isChristmas, themeToday } from '../../blokken/kerst';
 import type { Plot } from '../../blokken/layout';
-import { lookAt, type Look } from '../../blokken/sprites';
+import { CITY_MAX_PLOTS, lookAt, type Look } from '../../blokken/sprites';
 import { HeadScroll } from '../../components/HeadScroll';
 import { CARD_SHADOW } from '../../components/HomeSection';
 import { YellowHead, YellowHeadButton } from '../../components/YellowHead';
@@ -47,7 +47,7 @@ import { useScreenSize } from '../../layout';
 /** Hoe vaak de lijst ververst terwijl ze openstaat. */
 const REFRESH_MS = 45_000;
 
-const EMPTY_PLOTS: Plot[] = [];
+const EMPTY_BUILDS: AppStudyGroupBuild[] = [];
 const EMPTY_FIGURES: IslandFigure[] = [];
 const EMPTY_PEOPLE: IslandPerson[] = [];
 
@@ -70,11 +70,14 @@ export default function StudiegroepScreen() {
   const [sheet, setSheet] = useState<'groups' | 'nudge' | null>(null);
   const [zoomed, setZoomed] = useState(false);
   const [picked, setPicked] = useState<string | null>(null);
+  // Welk eiland, als er meer dan één is; `null` is het nieuwste.
+  const [islandPick, setIslandPick] = useState<number | null>(null);
   // Het eiland volgt de dag, week, maand of blok die in de ranglijst open staat (december 2026).
   const [view, setView] = useState<{ scope: Scope; back: number }>({ scope: 'dag', back: 0 });
   const onPeriod = useCallback((scope: Scope, back: number) => {
     setView((prev) => (prev.scope === scope && prev.back === back ? prev : { scope, back }));
     setPicked(null);
+    setIslandPick(null);
   }, []);
 
   const resource = useResource('studeren', () => fetchStudyOverview(), 'detail');
@@ -134,15 +137,25 @@ export default function StudiegroepScreen() {
 
   const dusk = useDarkness();
   const theme = themeToday(overview?.theme);
-  const islandPlots = useMemo<Plot[]>(() => (city ? city.builds.map(groupPlot) : EMPTY_PLOTS), [city]);
+  // De stad groeit mee tot haar grootste plan (400 gebouwen); daarboven komt er een eiland bij
+  // (21 december 2026). Tot dan stonden er hoogstens 120, en de rest stond er gewoon niet op.
+  const islands = useMemo(() => splitIslands(city?.builds ?? EMPTY_BUILDS), [city]);
+  const islandIndex = Math.min(islandPick ?? islands.length - 1, islands.length - 1);
+  const islandBuilds = islands[islandIndex];
+  // Het nieuwste eiland is dat van nu: daar staan de vogels, wie wandelt en het feest.
+  const newestIsland = islandIndex === islands.length - 1;
+  const islandPlots = useMemo<Plot[]>(() => islandBuilds.map(groupPlot), [islandBuilds]);
   const islandLook = useMemo<Look>(() => lookAt(theme, dusk), [theme, dusk]);
   const now = view.back === 0;
   const figures = useMemo<IslandFigure[]>(
-    () => (group && city && now ? islandBirds(group, city.builds) : EMPTY_FIGURES),
-    [group, city, now],
+    () => (group && now && newestIsland ? islandBirds(group, islandBuilds) : EMPTY_FIGURES),
+    [group, now, newestIsland, islandBuilds],
   );
   const myLook = overview?.look ?? null;
-  const people = useMemo(() => (group && now ? walkersOf(group, myLook) : EMPTY_PEOPLE), [group, now, myLook]);
+  const people = useMemo(
+    () => (group && now && newestIsland ? walkersOf(group, myLook) : EMPTY_PEOPLE),
+    [group, now, newestIsland, myLook],
+  );
   const islandSize = view.scope === 'dag' ? 4 : 6;
   const islandLine = useMemo(() => {
     const span =
@@ -155,8 +168,8 @@ export default function StudiegroepScreen() {
           : city
             ? rangeText({ period: view.scope, from: city.from, to: city.to })
             : '...';
-    return `${span}: ${cityLine(city?.builds ?? [], city?.total ?? 0)}`;
-  }, [view, overview?.period?.kind, city]);
+    return `${span}: ${cityLine(city?.builds ?? [], city?.total ?? 0, islands.length)}`;
+  }, [view, overview?.period?.kind, city, islands.length]);
   const islandLabel = group ? t(`Het eiland van ${group.name}. ${islandLine}`, `The island of ${group.name}. ${islandLine}`) : '';
   const pickedBuild = useMemo(
     () => (picked && city ? (city.builds.find((build) => build.id === picked) ?? null) : null),
@@ -166,7 +179,7 @@ export default function StudiegroepScreen() {
     () => (pickedBuild && group ? (group.members.find((member) => member.userId === pickedBuild.userId) ?? null) : null),
     [pickedBuild, group],
   );
-  const islandFestivity = now ? festivity : null;
+  const islandFestivity = now && newestIsland ? festivity : null;
   const needsFigure = useMemo(
     () => Boolean(group?.members.some((member) => member.isYou && !member.look)),
     [group],
@@ -292,6 +305,9 @@ export default function StudiegroepScreen() {
         islandLabel={islandLabel}
         islandLine={islandLine}
         islandStale={cityStale}
+        islandIndex={islandIndex}
+        islandCount={islands.length}
+        onIsland={setIslandPick}
         figures={figures}
         people={people}
         onPeriod={onPeriod}
@@ -373,6 +389,9 @@ type StudiegroepBodyProps = {
   islandLabel: string;
   islandLine: string;
   islandStale: boolean;
+  islandIndex: number;
+  islandCount: number;
+  onIsland: (index: number) => void;
   figures: IslandFigure[];
   people: IslandPerson[];
   onPeriod: (scope: Scope, back: number) => void;
@@ -406,6 +425,9 @@ const StudiegroepBody = memo(function StudiegroepBody({
   islandLabel,
   islandLine,
   islandStale,
+  islandIndex,
+  islandCount,
+  onIsland,
   figures,
   people,
   onPeriod,
@@ -521,6 +543,31 @@ const StudiegroepBody = memo(function StudiegroepBody({
           <Maximize2 color={COLORS.strong} size={16} />
         </View>
       </Pressable>
+      {islandCount > 1 ? (
+        <View style={styles.islandPager}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('Vorig eiland', 'Previous island')}
+            disabled={islandIndex === 0}
+            onPress={() => onIsland(islandIndex - 1)}
+            style={({ pressed }) => [styles.islandArrow, islandIndex === 0 && styles.islandArrowOff, pressed && styles.pressed]}
+          >
+            <ChevronLeft color={COLORS.strong} size={20} />
+          </Pressable>
+          <Text style={styles.islandPagerText}>
+            {t(`Eiland ${islandIndex + 1} van ${islandCount}`, `Island ${islandIndex + 1} of ${islandCount}`)}
+          </Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('Volgend eiland', 'Next island')}
+            disabled={islandIndex === islandCount - 1}
+            onPress={() => onIsland(islandIndex + 1)}
+            style={({ pressed }) => [styles.islandArrow, islandIndex === islandCount - 1 && styles.islandArrowOff, pressed && styles.pressed]}
+          >
+            <ChevronRight color={COLORS.strong} size={20} />
+          </Pressable>
+        </View>
+      ) : null}
       <Text style={styles.hint}>{islandLine}</Text>
 
       <SectionHeading>{t('Groepsfoto', 'Group photo')}</SectionHeading>
@@ -559,6 +606,17 @@ function liveCity(group: AppStudyGroup): AppStudyGroupCity {
   return { period: 'dag', back: 0, from: '', to: '', hasOlder: false, total: builds.length, builds };
 }
 
+/**
+ * De gebouwen per eiland, oudste eerst: tot de grootste stad (`CITY_MAX_PLOTS`) één eiland, en
+ * daarboven een eiland per zoveel. Zo blijft een vol eiland zoals het was, en groeit het nieuwste.
+ */
+function splitIslands(builds: AppStudyGroupBuild[]): AppStudyGroupBuild[][] {
+  if (builds.length <= CITY_MAX_PLOTS) return [builds];
+  const islands: AppStudyGroupBuild[][] = [];
+  for (let start = 0; start < builds.length; start += CITY_MAX_PLOTS) islands.push(builds.slice(start, start + CITY_MAX_PLOTS));
+  return islands;
+}
+
 /** Een gebouw van de groep op zijn perceel: af, een werf van nu, of een ruïne. */
 function groupPlot(build: AppStudyGroupBuild): Plot {
   if (build.completed) return { key: build.id, building: build.building, progress: 1 };
@@ -571,8 +629,8 @@ function buildState(build: AppStudyGroupBuild): string {
   return build.live ? t('in aanbouw', 'under construction') : t('ingestort', 'collapsed');
 }
 
-/** "5 gebouwen, 2 in aanbouw": wat er op het eiland staat. */
-function cityLine(builds: AppStudyGroupBuild[], total: number): string {
+/** "5 gebouwen, 2 in aanbouw": wat er op het eiland staat, of op de eilanden samen. */
+function cityLine(builds: AppStudyGroupBuild[], total: number, islands: number): string {
   if (total === 0) return t('nog niets gebouwd', 'nothing built yet');
   const live = builds.filter((build) => build.live).length;
   const done = total - live;
@@ -580,7 +638,7 @@ function cityLine(builds: AppStudyGroupBuild[], total: number): string {
     ...(done > 0 ? [done === 1 ? t('1 gebouw', '1 building') : t(`${done} gebouwen`, `${done} buildings`)] : []),
     ...(live > 0 ? [t(`${live} in aanbouw`, `${live} under construction`)] : []),
   ];
-  const line = parts.join(', ');
+  const line = parts.join(', ') + (islands > 1 ? t(`, op ${islands} eilanden`, `, on ${islands} islands`) : '');
   return total > builds.length
     ? t(`${line}, de nieuwste ${builds.length} staan erop`, `${line}, the newest ${builds.length} are shown`)
     : line;
@@ -685,6 +743,18 @@ const styles = StyleSheet.create({
   buttons: { flexDirection: 'row', gap: SPACING.sm },
   pressed: { opacity: 0.6 },
   hint: { ...TYPE.small, color: COLORS.muted, marginTop: SPACING.xs },
+  islandPager: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: SPACING.md, marginTop: SPACING.sm },
+  islandArrow: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: COLORS.raised,
+    ...CARD_SHADOW,
+  },
+  islandArrowOff: { opacity: 0.35 },
+  islandPagerText: { ...TYPE.cardTitle, color: COLORS.ink, fontVariant: ['tabular-nums'] },
   dim: { opacity: 0.55 },
   island: { alignItems: 'center', padding: SPACING.lg, borderRadius: 26, backgroundColor: COLORS.paper2 },
   zoomBadge: {

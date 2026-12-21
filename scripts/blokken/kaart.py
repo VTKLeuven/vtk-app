@@ -228,6 +228,11 @@ def boom(v,x,y,g,h):
 # ── Wat de app nodig heeft: plaatsen, banen en diepte ────────────────────────
 MATEN=(6,10,16,26,42,70,120); GROTE=(0,2,4,5,6)
 ZAAD={(6,0):18,(6,2):20,(6,4):16,(6,5):12,(10,0):3,(10,2):18,(10,4):10,(10,5):6,(16,0):8,(16,2):5,(16,4):3,(16,5):17,(26,0):4,(26,2):17,(26,4):15,(26,5):21,(42,0):10,(42,2):14,(42,4):19,(42,5):6,(70,0):3,(70,2):6,(70,4):0,(70,5):1,(120,0):1,(120,2):3,(120,4):3,(120,5):4,(6,6):6,(10,6):10,(16,6):5,(26,6):21,(42,6):8,(70,6):0,(120,6):2}
+# De grote steden voor het eiland van een groep (21 december 2026): die groeit tot 400 gebouwen,
+# en daarboven komt er een eiland bij. Zonder grote bouwwerken, want een groep heeft er geen. Met
+# `beste(n,0,8)` gezocht, zoals de rest. Groter dan 400 gaat niet: de app tekent een plan dubbel
+# zo groot, en een plan van 400 is op de telefoon dan al zo'n 85 MB; daarom staan deze op ware grootte.
+GROOT_ZAAD={(200,0):3,(400,0):3}
 STAP=7                                                                    # om de zoveel blokjes een punt op een baan
 
 def volgorde(pos,size):

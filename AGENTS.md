@@ -840,6 +840,12 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
   af raakte, elke ruïne en de werven van wie nu bezig is (`GET /studeren/groepen/:id/eiland`,
   `studyGroupCity` op de site, hoogstens `STUDY_GROUP_CITY_MAX`). Tot dan stond er enkel wat
   iemand op dat moment bouwde, en verdween een gebouw zodra het af was; dat begreep niemand.
+  **Die stad groeit mee tot 400 gebouwen** (21 december 2026; tot dan hoogstens 120, en de rest
+  stond er niet op): de app vraagt `&alle=1` (tot `STUDY_GROUP_CITY_ALL`), `kaart.py` heeft er plannen
+  van 200 en 400 bij (`GROOT_ZAAD`, zonder grote bouwwerken en op ware grootte, achteraan in
+  `plans.json`), en boven 400 komt er een eiland bij, met pijltjes ("Eiland 2 van 3", `splitIslands`;
+  het nieuwste opent, met de vogels, wie wandelt en het feest). Groter dan 400 niet: een plan wordt op
+  de telefoon een beeld van tientallen MB. Een oudere app vraagt niets en krijgt er nog 120.
   Iedereen kiest zelf wat hij bouwt: er is geen gebouw van de groep.
   **Examens in je groep** (14 december 2026, op vraag van een lid): je examens vul je in onder
   Kalender › Planning › Blok (op Burgieclan), en vtk.be houdt er een kopie van bij telkens je

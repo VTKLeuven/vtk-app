@@ -591,9 +591,12 @@ export function fetchStudyGroupBoard(groupId: string, period: AppStudyGroupBoard
   return apiFetch(appApi(`/studeren/groepen/${encodeURIComponent(groupId)}/stand?periode=${period}&terug=${back}`));
 }
 
-/** Wat de groep bouwde in een dag, week, maand of de lopende periode; `back` 1 is de vorige. */
+/**
+ * Wat de groep bouwde in een dag, week, maand of de lopende periode; `back` 1 is de vorige. Met
+ * `alle=1` elk gebouw (21 december 2026): de stad groeit mee, en daarboven komt er een eiland bij.
+ */
 export function fetchStudyGroupCity(groupId: string, period: AppStudyGroupCityPeriod, back: number): Promise<AppStudyGroupCity> {
-  return apiFetch(appApi(`/studeren/groepen/${encodeURIComponent(groupId)}/eiland?periode=${period}&terug=${back}`));
+  return apiFetch(appApi(`/studeren/groepen/${encodeURIComponent(groupId)}/eiland?periode=${period}&terug=${back}&alle=1`));
 }
 
 /** De examens van een groep, voor de examenkalender (december 2026). */

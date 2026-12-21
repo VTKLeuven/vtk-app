@@ -402,10 +402,21 @@ export type Plan = {
 };
 const plans = plansData as (Plan & Raw)[];
 
-/** De kleinste stad waar alles op past, of de grootste. */
+/**
+ * De kleinste stad waar alles op past, of de grootste met plaats voor de grote bouwwerken.
+ * De plannen van 200 en 400 (21 december 2026, voor het eiland van een groep) hebben er geen,
+ * en staan achteraan: daarom niet zomaar het laatste plan.
+ */
 export function cityPlan(plots: number, big: number): Plan {
-  return plans.find((plan) => plan.plots >= plots && plan.big >= big) ?? plans[plans.length - 1];
+  return (
+    plans.find((plan) => plan.plots >= plots && plan.big >= big) ??
+    plans.filter((plan) => plan.big >= big).reduce<Plan | undefined>((best, plan) => (!best || plan.plots > best.plots ? plan : best), undefined) ??
+    plans[plans.length - 1]
+  );
 }
+
+/** Zoveel gewone percelen heeft de grootste stad. */
+export const CITY_MAX_PLOTS = Math.max(...plans.map((plan) => plan.plots));
 
 /** De bodem van een stad: straten, water, gras en bomen. */
 export function groundSprite(plan: Plan, look: Look): Sprite {

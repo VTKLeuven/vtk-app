@@ -236,6 +236,11 @@ if __name__=='__main__':
   ws=[ruine.ruine(v,q,'nijl',LIT) for q in ruine.RUINE_STAGES]; ruines['nijl']=[encode(iso_index(w)) for w in ws]; ruinedaken['nijl']=[dak(w) for w in ws]
   ws=[werf(v,q) for q in STAGES]; werk['gebouwen']['nijl']=dict(z=K.hoogte(ws),stops=[K.landing(w) for w in ws])
   straat['visitors']['fathi']=vol(nijl.wandelaar())
+  # De grote steden van een groep (`kaart.GROOT_ZAAD`, 21 december 2026), op ware grootte, na al de rest:
+  # zo blijft elk ander plan en beeld byte voor byte gelijk.
+  for (a,b),zaad in kaart.GROOT_ZAAD.items():
+    m=kaart.plan(a,b,zaad); v=kaart.bodem(m); im,r,c=kaart.snij(iso_raw(v))
+    e=encode(im,1); plannen.append(dict(plots=a,big=b,left=v.Y-c,top=v.Z-r,**e,**kaart.banen(m))); print(a,b,im.shape[::-1],len(e['tail'])//1024,'kB')
   palettes={f'{t}-{"nacht" if k else "dag"}':''.join('%02x%02x%02x'%color(t,k,c,s) for c,s in KEYS) for t in('gewoon','herfst','lente','winter') for k in(0,1)}
   out=os.path.join(ROOT,'src','blokken','sprites.json'); os.makedirs(os.path.dirname(out),exist_ok=True)
   json.dump(dict(stages=STAGES,bigStages=GROOT_STAGES,palettes=palettes,crane=crane,bigCrane=big,buildings=sprites,landmarks=groot,street=straat,roofs=daken,ruinStages=ruine.RUINE_STAGES,ruins=ruines,ruinRoofs=ruinedaken,craneWork=werk),open(out,'w'),separators=(',',':'))
