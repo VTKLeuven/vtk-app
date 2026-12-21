@@ -419,28 +419,53 @@ export const COURSE_COLORS: readonly string[] = IS_DARK ? COURSE_COLORS_DARK : C
 /** De tekst op een vlak in de kleur van een vak. */
 export const ON_COURSE = IS_DARK ? '#16161a' : '#FFFFFF';
 
-/** `a` voor `share`, de rest `b`; beide als "#rrggbb". */
-function mixHex(a: string, b: string, share: number): string {
-  const channel = (hex: string, i: number) => parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16);
-  return `#${[0, 1, 2]
-    .map((i) => Math.round(channel(a, i) * share + channel(b, i) * (1 - share)).toString(16).padStart(2, '0'))
-    .join('')}`;
-}
-
 /**
  * Een les in de kleur die je zelf voor haar vak koos (intake #50, 21 december 2026, zoals
- * in Quivr), in plaats van de kleur van haar soort. Dezelfde twaalf tinten als de vakken in
- * de blokkalender, op dezelfde manier zacht gemaakt als `PLANNING`: in het licht een vlak van
- * 20 procent op wit met donkere tekst, in het donker 22 procent op zwart met lichte tekst.
- * `fill` is de volle kleur, voor een lijntje of een bolletje.
+ * in Quivr), in plaats van de kleur van haar soort. Het palet Pastel (nummer 2 uit
+ * https://claude.ai/artifact/4tCsFTEyPGUEHM8p5rWqPJ): zestien tinten rond het kleurenwiel, van
+ * framboos tot roze, als zacht vlak met donkere tekst in de eigen kleur, zoals de lessen al
+ * waren. In het licht een vlak van 22 procent op wit, in het donker 30 procent op zwart; het uur
+ * haalt 4,5:1 en de titel 7:1 op dat vlak. `fill` is de volle kleur, voor het rondje in de kiezer.
+ * De volgorde is die van de kiezer; zet een nieuwe kleur achteraan, want het toestel bewaart het nummer.
  */
 export type LessonLook = { bg: string; border: string; text: string; title: string; fill: string };
-export const LESSON_COLORS: readonly LessonLook[] = COURSE_COLORS_LIGHT.map((light, i) => {
-  const dark = COURSE_COLORS_DARK[i];
-  return IS_DARK
-    ? { bg: mixHex(light, '#000000', 0.25), border: mixHex(light, '#000000', 0.6), text: mixHex(dark, '#FFFFFF', 0.6), title: mixHex(dark, '#FFFFFF', 0.3), fill: dark }
-    : { bg: mixHex(light, '#FFFFFF', 0.18), border: mixHex(light, '#FFFFFF', 0.45), text: mixHex(light, '#000000', 0.85), title: mixHex(light, '#000000', 0.6), fill: light };
-});
+const LESSON_COLORS_LIGHT: readonly LessonLook[] = [
+  { bg: '#f8cdd7', border: '#f08ea4', text: '#b8183b', title: '#82112a', fill: '#e11d48' },
+  { bg: '#fadaca', border: '#f5ac86', text: '#ad4109', title: '#7a2e06', fill: '#ea580c' },
+  { bg: '#f7e1c8', border: '#ecbb83', text: '#985304', title: '#6c3b03', fill: '#d97706' },
+  { bg: '#f3e5c8', border: '#e5c582', text: '#895e03', title: '#654502', fill: '#ca8a04' },
+  { bg: '#ddebca', border: '#b2d186', text: '#477209', title: '#325106', fill: '#65a30d' },
+  { bg: '#ccebd7', border: '#8bd1a5', text: '#107535', title: '#0b5526', fill: '#16a34a' },
+  { bg: '#c8e8de', border: '#82cbb4', text: '#047250', title: '#035139', fill: '#059669' },
+  { bg: '#cae7e5', border: '#86cac4', text: '#0a7067', title: '#075049', fill: '#0d9488' },
+  { bg: '#c9e7ee', border: '#84c8d9', text: '#066e87', title: '#044e60', fill: '#0891b2' },
+  { bg: '#c7e4f3', border: '#81c2e3', text: '#02679b', title: '#014a6f', fill: '#0284c7' },
+  { bg: '#cfddfb', border: '#92b1f5', text: '#2157cf', title: '#183f96', fill: '#2563eb' },
+  { bg: '#d8d6f9', border: '#a7a3f2', text: '#4d45e0', title: '#3731a0', fill: '#4f46e5' },
+  { bg: '#e2d4fb', border: '#be9df6', text: '#7235da', title: '#52269c', fill: '#7c3aed' },
+  { bg: '#e7d2fa', border: '#c999f5', text: '#842ed3', title: '#5e2196', fill: '#9333ea' },
+  { bg: '#f1cff5', border: '#e093e9', text: '#9d1fad', title: '#6f167a', fill: '#c026d3' },
+  { bg: '#f7cfe1', border: '#ed93bb', text: '#b42062', title: '#7f1745', fill: '#db2777' },
+];
+const LESSON_COLORS_DARK: readonly LessonLook[] = [
+  { bg: '#440916', border: '#8c122d', text: '#e85374', title: '#f08ea4', fill: '#e74a6d' },
+  { bg: '#461a04', border: '#913707', text: '#ec651f', title: '#f39e72', fill: '#ee793d' },
+  { bg: '#412402', border: '#874a04', text: '#da7a0b', title: '#e7ab65', fill: '#e19238' },
+  { bg: '#3d2901', border: '#7d5602', text: '#ca8a04', title: '#ddb45e', fill: '#d5a136' },
+  { bg: '#1e3104', border: '#3f6508', text: '#65a30d', title: '#9cc464', fill: '#84b53d' },
+  { bg: '#073116', border: '#0e652e', text: '#1fa751', title: '#73c892', fill: '#45b56e' },
+  { bg: '#022d20', border: '#035d41', text: '#1ea178', title: '#6ec2a8', fill: '#37ab87' },
+  { bg: '#042c29', border: '#085c54', text: '#209d92', title: '#6ebfb8', fill: '#3da9a0' },
+  { bg: '#022c35', border: '#055a6e', text: '#219cba', title: '#70bfd2', fill: '#39a7c1' },
+  { bg: '#01283c', border: '#01527b', text: '#2595cf', title: '#71bae0', fill: '#359dd2' },
+  { bg: '#0b1e47', border: '#173d92', text: '#5585ef', title: '#89abf4', fill: '#5182ef' },
+  { bg: '#181545', border: '#312b8e', text: '#7d76ec', title: '#a39ff1', fill: '#726bea' },
+  { bg: '#251147', border: '#4d2493', text: '#9b69f1', title: '#bb99f6', fill: '#9661f1' },
+  { bg: '#2c0f46', border: '#5b2091', text: '#ad64ef', title: '#c795f4', fill: '#a95cee' },
+  { bg: '#3a0b3f', border: '#771883', text: '#ce56dd', title: '#de8ee8', fill: '#cd51dc' },
+  { bg: '#420c24', border: '#88184a', text: '#e35795', title: '#ec8fb8', fill: '#e25292' },
+];
+export const LESSON_COLORS = IS_DARK ? LESSON_COLORS_DARK : LESSON_COLORS_LIGHT;
 
 /**
  * Het lijntje naast het uur van een trein bij Naar huis en Treinen (december 2026),

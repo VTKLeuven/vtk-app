@@ -1085,8 +1085,10 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
   veranderde de fingerprint van productie.
 - `src/planning/courseColors.ts` - een eigen kleur per vak in je lessenrooster (21
   december 2026, intake #50, "zoals in Quivr"): in het blad van een les kies je de kleur van de
-  soort (standaard) of een van de twaalf vakkleuren, als zacht vlak (`LESSON_COLORS` in de
-  tokens, afgeleid van `COURSE_COLORS`). Ze geldt voor elke les van dat vak in de week en voor
+  soort (standaard) of een van de zestien kleuren van het palet Pastel, als zacht vlak
+  (`LESSON_COLORS` in de tokens; gekozen uit tien paletten op
+  https://claude.ai/artifact/4tCsFTEyPGUEHM8p5rWqPJ). Het toestel bewaart het nummer: zet een
+  nieuwe kleur achteraan. Ze geldt voor elke les van dat vak in de week en voor
   het lijntje bij je lessen op Home. Enkel op het toestel: de site en Burgieclan kennen ze niet.
 - `src/markdown.ts` - Markdown naar platte tekst, voor waar opmaak niet past (de
   notitie bij een agenda-afspraak).

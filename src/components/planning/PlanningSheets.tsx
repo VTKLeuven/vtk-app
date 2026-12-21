@@ -513,42 +513,83 @@ function SessionSheet({
   );
 }
 
+/** De namen van de kleuren in `LESSON_COLORS`, voor de schermlezer, in dezelfde volgorde. */
+const COLOUR_NAMES = [
+  t('Framboos', 'Raspberry'),
+  t('Mandarijn', 'Tangerine'),
+  t('Honing', 'Honey'),
+  t('Mosterd', 'Mustard'),
+  t('Limoen', 'Lime'),
+  t('Gras', 'Grass'),
+  t('Munt', 'Mint'),
+  t('Petrol', 'Teal'),
+  t('Lagune', 'Lagoon'),
+  t('Hemel', 'Sky'),
+  t('Kobalt', 'Cobalt'),
+  t('Indigo', 'Indigo'),
+  t('Lavendel', 'Lavender'),
+  t('Paars', 'Purple'),
+  t('Orchidee', 'Orchid'),
+  t('Roze', 'Pink'),
+];
+
 /**
  * De kleur van een vak in je week (intake #50, zoals in Quivr): de kleur van de soort, of
- * een van de twaalf vakkleuren. Geldt voor elke les van het vak, enkel op dit toestel.
+ * een van de zestien kleuren van Pastel. Geldt voor elke les van het vak, enkel op dit toestel.
  */
 function CourseColour({ subject, tone }: { subject: string; tone: Tone }) {
   const colours = useCourseColours();
   const chosen = colours[subject] ?? null;
-  const swatch = (index: number | null, fill: string, label: string) => {
+  const swatch = (index: number) => {
     const selected = chosen === index;
     return (
       <Pressable
-        key={index ?? 'soort'}
+        key={index}
         accessibilityRole="radio"
         accessibilityState={{ selected }}
-        accessibilityLabel={label}
-        hitSlop={4}
+        accessibilityLabel={COLOUR_NAMES[index] ?? String(index + 1)}
+        hitSlop={3}
         onPress={() => setCourseColour(subject, index)}
         style={({ pressed }) => [styles.swatchRing, selected && styles.swatchRingOn, pressed && styles.pressed]}
       >
-        <View style={[styles.swatch, { backgroundColor: fill }]}>
+        <View style={[styles.swatch, { backgroundColor: LESSON_COLORS[index].fill }]}>
           {selected ? <Check size={15} color={ON_COURSE} strokeWidth={3} /> : null}
         </View>
       </Pressable>
     );
   };
+  // Twee volle rijen van acht: zo valt er nooit één rondje alleen op een rij.
+  const half = Math.ceil(LESSON_COLORS.length / 2);
+  const rows = [LESSON_COLORS.slice(0, half), LESSON_COLORS.slice(half)];
+  const byKind = chosen === null;
   return (
     <View style={styles.colourBlock}>
-      <Text style={styles.kicker}>{t('Kleur van dit vak', 'Colour of this course')}</Text>
-      <View accessibilityRole="radiogroup" style={styles.swatches}>
-        {swatch(null, TONE_LOOK[tone].fill, t('Kleur van de soort les', 'Colour of the kind of class'))}
-        {LESSON_COLORS.map((look, index) => swatch(index, look.fill, t(`Kleur ${index + 1}`, `Colour ${index + 1}`)))}
+      <View style={styles.colourHead}>
+        <Text style={styles.kicker}>{t('Kleur van dit vak', 'Colour of this course')}</Text>
+        <Pressable
+          accessibilityRole="radio"
+          accessibilityState={{ selected: byKind }}
+          accessibilityLabel={t('Kleur van de soort les', 'Colour of the kind of class')}
+          hitSlop={6}
+          onPress={() => setCourseColour(subject, null)}
+          style={({ pressed }) => [styles.kindPill, byKind && styles.kindPillOn, pressed && styles.pressed]}
+        >
+          <View style={[styles.kindDot, { backgroundColor: TONE_LOOK[tone].fill }]} />
+          <Text style={[styles.kindText, byKind && styles.kindTextOn]}>{t('Volgens soort', 'By kind')}</Text>
+          {byKind ? <Check size={13} color={COLORS.onSelected} strokeWidth={3} /> : null}
+        </Pressable>
+      </View>
+      <View accessibilityRole="radiogroup" style={styles.swatchRows}>
+        {rows.map((row, r) => (
+          <View key={r} style={styles.swatchRow}>
+            {row.map((_, i) => swatch(r * half + i))}
+          </View>
+        ))}
       </View>
       <Text style={styles.colourHint}>
-        {chosen === null
+        {byKind
           ? t('Nu in de kleur van de soort les. Kies een kleur voor elke les van dit vak, enkel op dit toestel.', 'Now in the colour of the kind of class. Pick a colour for every class of this course, on this device only.')
-          : t('Elke les van dit vak heeft deze kleur, enkel op dit toestel. De eerste zet ze terug.', 'Every class of this course has this colour, on this device only. The first one resets it.')}
+          : t('Elke les van dit vak heeft deze kleur, enkel op dit toestel.', 'Every class of this course has this colour, on this device only.')}
       </Text>
     </View>
   );
@@ -899,7 +940,23 @@ const styles = StyleSheet.create({
   metaMuted: { ...TYPE.small, color: COLORS.muted, marginTop: -1 },
   toggles: { flexDirection: 'row', gap: SPACING.sm, marginTop: SPACING.xs },
   colourBlock: { gap: SPACING.sm, marginTop: SPACING.xs },
-  swatches: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  colourHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.sm },
+  kindPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    borderRadius: RADIUS.pill,
+    backgroundColor: COLORS.surface,
+    ...CARD_SHADOW,
+  },
+  kindPillOn: { backgroundColor: COLORS.selected },
+  kindDot: { width: 10, height: 10, borderRadius: 5 },
+  kindText: { fontFamily: FONTS.semibold, fontSize: 13, color: COLORS.ink },
+  kindTextOn: { color: COLORS.onSelected },
+  swatchRows: { gap: 6 },
+  swatchRow: { flexDirection: 'row', justifyContent: 'space-between' },
   swatchRing: { padding: 2, borderRadius: RADIUS.pill, borderWidth: 2, borderColor: 'transparent' },
   swatchRingOn: { borderColor: COLORS.strong },
   swatch: { width: 30, height: 30, borderRadius: RADIUS.pill, alignItems: 'center', justifyContent: 'center' },
