@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Animated, StyleSheet, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance, type StyleProp, type ViewStyle } from 'react-native';
+import { Animated, Platform, StyleSheet, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance, type StyleProp, type ViewStyle } from 'react-native';
 import { useScreenSize } from '../layout';
 
 /** Hoe lang na het openen de buren van het open tabblad erbij komen. */
@@ -171,10 +171,27 @@ export function TabPager<T extends string>({
     [optionsKey, scrollX, width],
   );
 
+  /**
+   * Zet de waarde achter de kop op de plaats waar de pager stilstaat, zonder op een
+   * scroll-event te rekenen. `contentOffset` hieronder doet de pager op iOS en Android
+   * meteen springen, en dat geeft maar één event. Op iOS hangt React Native de native
+   * koppeling pas bij een volgende mount aan de scroll; springt de pager net dan (Kalender
+   * die op Evenementen opent), dan ging dat event verloren en stond de gele kop een heel
+   * scherm opzij, onzichtbaar, tot de volgende veeg (21 december 2026).
+   * Op het web springt er niets: daar schuift de pager, met een event per stap.
+   */
+  const settleHead = useCallback(
+    (at: number) => {
+      if (Platform.OS !== 'web') scrollX.setValue(at * width);
+    },
+    [scrollX, width],
+  );
+
   const shown = useRef(index);
   const placed = useRef(false);
   useLayoutEffect(() => {
     if (width === 0) return;
+    settleHead(index);
     if (!placed.current) {
       placed.current = true;
       shown.current = index;
@@ -184,11 +201,12 @@ export function TabPager<T extends string>({
     if (shown.current === index) return;
     shown.current = index;
     scroller.current?.scrollTo({ x: index * width, animated: true });
-  }, [index, width]);
+  }, [index, width, settleHead]);
 
   const onLayout = (event: LayoutChangeEvent) => {
     const next = Math.round(event.nativeEvent.layout.width);
-    if (next !== width) {
+    // Een verborgen scherm kan 0 melden; dan zou elke pagina op dezelfde plaats komen te liggen.
+    if (next > 0 && next !== width) {
       placed.current = false;
       setWidth(next);
     }
@@ -199,6 +217,7 @@ export function TabPager<T extends string>({
     const at = Math.round(event.nativeEvent.contentOffset.x / width);
     const option = options[Math.min(Math.max(at, 0), options.length - 1)];
     shown.current = at;
+    settleHead(at);
     if (option && option !== value) onChange(option);
   };
 
