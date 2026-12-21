@@ -329,7 +329,13 @@ function clockText(session: AppStudySession, live: LiveBuild | null, elapsed: nu
   if (live.pomodoro?.manual && session.build.pomodoro) {
     // Intake #47 (21 december 2026): ook hier hoeveel je gebouw nog vraagt; voorbij je werkblok
     // stond er enkel nog hoelang je al doorwerkte.
-    const rest = t(`Nog ${formatSpan(target - live.seconds)} voor je gebouw`, `${formatSpan(target - live.seconds)} left for your building`);
+    // Intake #49: ook hoeveel werkblokken dat nog zijn, zoals "Ronde 2 van 4" bij een gewone pomodoro.
+    const remaining = target - live.seconds;
+    const blocks = Math.max(1, Math.ceil(remaining / session.build.pomodoro.focusSeconds));
+    const rest = t(
+      `Nog ${blocks} ${blocks === 1 ? 'blok' : 'blokken'} (${formatSpan(remaining)}) voor je gebouw`,
+      `${blocks} ${blocks === 1 ? 'block' : 'blocks'} (${formatSpan(remaining)}) left for your building`,
+    );
     if (session.paused) {
       const since = session.pausedAt ? (Date.now() - new Date(session.pausedAt).getTime()) / 1000 : 0;
       const left = session.build.pomodoro.restSeconds - since;
