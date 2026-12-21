@@ -43,6 +43,7 @@ import type {
   AppDuel,
   AppFriendCode,
   AppGameAttempt,
+  AppAlmadleBoard,
   AppGameBoard,
   AppGameKey,
   AppGameScoreResult,
@@ -1016,6 +1017,21 @@ export function submitGameScore(game: AppGameKey, score: number): Promise<AppGam
  */
 export function startGameAttempt(game: AppGameKey): Promise<AppGameAttempt> {
   return apiFetch<AppGameAttempt>(appApi(`/spel/scores/${encodeURIComponent(game)}/start`), { method: 'POST' });
+}
+
+/** Almadle: de ranglijst van die dag bij jou en je vrienden. */
+export function fetchAlmadleBoard(date: string): Promise<AppAlmadleBoard> {
+  return apiFetch<AppAlmadleBoard>(appApi('/spel/almadle', { date }));
+}
+
+/** Almadle: het spel van die dag geopend. De klok loopt op de server vanaf de eerste keer. */
+export function startAlmadleClock(date: string): Promise<AppAlmadleBoard> {
+  return apiFetch<AppAlmadleBoard>(appApi('/spel/almadle/start'), { method: 'POST', body: { date } });
+}
+
+/** Almadle: het einde van je spel van die dag. Enkel het eerste telt. */
+export function finishAlmadleGame(input: { date: string; guesses: number; won: boolean }): Promise<AppAlmadleBoard> {
+  return apiFetch<AppAlmadleBoard>(appApi('/spel/almadle'), { method: 'POST', body: input });
 }
 
 export function fetchGameBoard(game: AppGameKey): Promise<AppGameBoard> {
