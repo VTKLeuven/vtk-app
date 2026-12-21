@@ -9,6 +9,7 @@ import { messageFor, useResource } from '../../api/useResource';
 import { HeadScroll } from '../../components/HeadScroll';
 import { PageHead } from '../../components/PageHead';
 import { GameView } from '../../components/spel/games';
+import { ScreenDragArea } from '../../components/spel/ScreenDrag';
 import { Board } from '../../components/spel/SpelCards';
 import { Button, Card, Empty, InlineError, SectionHeading } from '../../components/ui';
 import { formatDayShort } from '../../format';
@@ -121,86 +122,88 @@ function Game({ info, duelId }: { info: GameInfo; duelId: string | null }) {
   const period = board.data?.period;
 
   return (
-    <HeadScroll
-      head={<PageHead title={info.name} />}
-      style={styles.root}
-      contentContainerStyle={styles.content}
-      scrollEnabled={!playing}
-      refreshControl={
-        phase.name === 'intro' && viewer ? (
-          <RefreshControl refreshing={board.refreshing} tintColor={COLORS.strong} onRefresh={() => void board.refresh()} />
-        ) : undefined
-      }
-    >
-      {phase.name === 'intro' ? (
-        <>
-          <Card style={styles.intro}>
-            <PixelTileView sprite={info.sprite} tile={info.tile} size={84} />
-            <Text style={styles.tagline}>{info.tagline}</Text>
-            <Text style={styles.howTo}>{info.howTo}</Text>
-            {duelOpen ? (
-              <View style={styles.duelNote}>
-                <Swords size={16} color={COLORS.strong} />
-                <Text style={styles.duelText}>
+    <ScreenDragArea style={styles.root}>
+      <HeadScroll
+        head={<PageHead title={info.name} />}
+        style={styles.root}
+        contentContainerStyle={styles.content}
+        scrollEnabled={!playing}
+        refreshControl={
+          phase.name === 'intro' && viewer ? (
+            <RefreshControl refreshing={board.refreshing} tintColor={COLORS.strong} onRefresh={() => void board.refresh()} />
+          ) : undefined
+        }
+      >
+        {phase.name === 'intro' ? (
+          <>
+            <Card style={styles.intro}>
+              <PixelTileView sprite={info.sprite} tile={info.tile} size={84} />
+              <Text style={styles.tagline}>{info.tagline}</Text>
+              <Text style={styles.howTo}>{info.howTo}</Text>
+              {duelOpen ? (
+                <View style={styles.duelNote}>
+                  <Swords size={16} color={COLORS.strong} />
+                  <Text style={styles.duelText}>
+                    {t(
+                      `${duel.friendName} haalde ${formatScore(info, duel.theirScore)}. Jij krijgt exact hetzelfde spel.`,
+                      `${duel.friendName} got ${formatScore(info, duel.theirScore)}. You get exactly the same game.`,
+                    )}
+                  </Text>
+                </View>
+              ) : null}
+              <Button
+                label={duelOpen ? t('Uitdaging spelen', 'Play the challenge') : t('Speel', 'Play')}
+                onPress={() => void start()}
+                busy={starting}
+              />
+              {viewer && !duelOpen ? (
+                <Text style={styles.hint}>
                   {t(
-                    `${duel.friendName} haalde ${formatScore(info, duel.theirScore)}. Jij krijgt exact hetzelfde spel.`,
-                    `${duel.friendName} got ${formatScore(info, duel.theirScore)}. You get exactly the same game.`,
+                    'Iedereen krijgt dezelfde puzzels in dezelfde volgorde: je eerste poging is voor iedereen dezelfde, je tweede ook, enzovoort.',
+                    'Everyone gets the same puzzles in the same order: your first attempt is the same for everyone, and so is your second, and so on.',
                   )}
                 </Text>
+              ) : null}
+              {!viewer ? (
+                <Text style={styles.hint}>{t('Log in om je scores bij te houden en vrienden uit te dagen.', 'Log in to keep your scores and challenge friends.')}</Text>
+              ) : null}
+            </Card>
+            {viewer ? (
+              <View style={styles.section}>
+                <SectionHeading>{periodLabel(period)}</SectionHeading>
+                <Card>
+                  {board.data?.best != null ? (
+                    <Text style={styles.best}>{t(`Je beste ooit: ${formatScore(info, board.data.best)}`, `Your best ever: ${formatScore(info, board.data.best)}`)}</Text>
+                  ) : null}
+                  <Board
+                    rows={rows}
+                    format={(row) => formatScore(info, row.score)}
+                    empty={board.loading ? t('Ranglijst ophalen...', 'Loading leaderboard...') : t('Nog niemand speelde. Jij eerst?', 'Nobody played yet. You first?')}
+                  />
+                </Card>
               </View>
             ) : null}
-            <Button
-              label={duelOpen ? t('Uitdaging spelen', 'Play the challenge') : t('Speel', 'Play')}
-              onPress={() => void start()}
-              busy={starting}
-            />
-            {viewer && !duelOpen ? (
-              <Text style={styles.hint}>
-                {t(
-                  'Iedereen krijgt dezelfde puzzels in dezelfde volgorde: je eerste poging is voor iedereen dezelfde, je tweede ook, enzovoort.',
-                  'Everyone gets the same puzzles in the same order: your first attempt is the same for everyone, and so is your second, and so on.',
-                )}
-              </Text>
-            ) : null}
-            {!viewer ? (
-              <Text style={styles.hint}>{t('Log in om je scores bij te houden en vrienden uit te dagen.', 'Log in to keep your scores and challenge friends.')}</Text>
-            ) : null}
-          </Card>
-          {viewer ? (
-            <View style={styles.section}>
-              <SectionHeading>{periodLabel(period)}</SectionHeading>
-              <Card>
-                {board.data?.best != null ? (
-                  <Text style={styles.best}>{t(`Je beste ooit: ${formatScore(info, board.data.best)}`, `Your best ever: ${formatScore(info, board.data.best)}`)}</Text>
-                ) : null}
-                <Board
-                  rows={rows}
-                  format={(row) => formatScore(info, row.score)}
-                  empty={board.loading ? t('Ranglijst ophalen...', 'Loading leaderboard...') : t('Nog niemand speelde. Jij eerst?', 'Nobody played yet. You first?')}
-                />
-              </Card>
-            </View>
-          ) : null}
-        </>
-      ) : null}
+          </>
+        ) : null}
 
-      {phase.name === 'play' ? (
-        <GameView key={phase.round} game={info.key} seed={phase.seed} onDone={(score) => finish(score, phase.seed)} />
-      ) : null}
+        {phase.name === 'play' ? (
+          <GameView key={phase.round} game={info.key} seed={phase.seed} onDone={(score) => finish(score, phase.seed)} />
+        ) : null}
 
-      {phase.name === 'result' ? (
-        <Result
-          info={info}
-          phase={phase}
-          signedIn={Boolean(viewer)}
-          fromDuel={duelOpen}
-          onAgain={() => void start()}
-          starting={starting}
-          onLogin={() => router.push('/inloggen')}
-          rows={rows}
-        />
-      ) : null}
-    </HeadScroll>
+        {phase.name === 'result' ? (
+          <Result
+            info={info}
+            phase={phase}
+            signedIn={Boolean(viewer)}
+            fromDuel={duelOpen}
+            onAgain={() => void start()}
+            starting={starting}
+            onLogin={() => router.push('/inloggen')}
+            rows={rows}
+          />
+        ) : null}
+      </HeadScroll>
+    </ScreenDragArea>
   );
 }
 
