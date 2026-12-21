@@ -1,7 +1,7 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react-native';
 import { useNavigation } from 'expo-router';
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance, type StyleProp, type ViewStyle } from 'react-native';
+import { Platform, ScrollView, StyleSheet, Text, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance, type StyleProp, type ViewStyle } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { Easing, runOnJS, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
@@ -175,6 +175,19 @@ export function useOlderMap(scope: string) {
   return { hasOlder, report };
 }
 
+/**
+ * Op Android staat de rij pagina's gespiegeld (21 december 2026), zoals een horizontale
+ * `inverted` FlatList: de nieuwste periode staat links in de inhoud, en de scroll draait
+ * om zodat ze op het scherm rechts staat. Bij het openen is vandaag dan altijd x = 0, en
+ * komt gisteren pas later binnen (`hasOlder`), dan komt die achteraan erbij en verschuift
+ * er niets. Op Android verschoof `maintainVisibleContentPosition` de scroll niet altijd, en
+ * een `scrollTo` voor de nieuwe breedte er was, viel terug op 0: dan opende de groep op
+ * gisteren tot je naar vandaag veegde. Elke pagina spiegelt terug. Op iOS en het web niet:
+ * daar werkt het, en op het web zou een trackpad dan de verkeerde kant op vegen.
+ */
+const MIRRORED = Platform.OS === 'android';
+const MIRROR = { transform: [{ scaleX: -1 }] } as const;
+
 /** Hoe lang na openen of wisselen de buurpagina's erbij komen, zodat openen en vegen vloeiend blijven. */
 const NEIGHBOUR_DELAY_MS = 200;
 
@@ -212,8 +225,10 @@ export const PeriodPager = memo(function PeriodPager({
   const older = hasOlder(back);
   const olderPage = older ? back + 1 : null;
   const newerPage = back > 0 ? back - 1 : null;
-  const pages = [...(olderPage !== null ? [olderPage] : []), back, ...(newerPage !== null ? [newerPage] : [])];
-  const center = older ? 1 : 0;
+  // In de volgorde van de inhoud: vroeger, deze, later (gespiegeld op Android, zie `MIRRORED`).
+  const inOrder = [...(olderPage !== null ? [olderPage] : []), back, ...(newerPage !== null ? [newerPage] : [])];
+  const pages = MIRRORED ? inOrder.reverse() : inOrder;
+  const center = pages.indexOf(back);
   /** De periode die nu in beeld staat; na een veeg is dat al de nieuwe. */
   const visible = useRef(back);
   const [initialOffset] = useState(() => ({ x: center * Math.round(windowWidth), y: 0 }));
@@ -325,7 +340,7 @@ export const PeriodPager = memo(function PeriodPager({
         // bovenop `maintainVisibleContentPosition`, en dan stond de pager een pagina te ver.
         contentOffset={initialOffset}
         contentContainerStyle={styles.pagerContent}
-        style={height ? { height } : null}
+        style={[MIRRORED ? MIRROR : null, height ? { height } : null]}
         onScrollBeginDrag={() => {
           dragging.current = true;
           gliding.current = false;
@@ -350,7 +365,7 @@ export const PeriodPager = memo(function PeriodPager({
           return (
             <View
               key={page}
-              style={[styles.page, { width }]}
+              style={[styles.page, { width }, MIRRORED ? MIRROR : null]}
               onLayout={(event: LayoutChangeEvent) => {
                 if (!isMounted) return;
                 const next = Math.ceil(event.nativeEvent.layout.height);
