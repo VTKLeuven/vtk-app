@@ -61,6 +61,19 @@ export const AVATARS: Record<string, { name: string; image: number }> = {
   panda: { name: 'Panda', image: require('../../assets/blokken/avatar-panda.png') },
   // Een grijze kat met een pootafdruk op haar buik (15 december 2026), naar de tekening van een student.
   meimei: { name: 'Meimei', image: require('../../assets/blokken/avatar-meimei.png') },
+  // Nog meer (21 december 2026), getekend door `scripts/blokken/meer.py`: drie voor Burgie en negen dieren.
+  oscilloscoop: { name: t('Oscilloscoop', 'Oscilloscope'), image: require('../../assets/blokken/avatar-oscilloscoop.png') },
+  microscoop: { name: t('Microscoop', 'Microscope'), image: require('../../assets/blokken/avatar-microscoop.png') },
+  zonnepaneel: { name: t('Zonnepaneel', 'Solar panel'), image: require('../../assets/blokken/avatar-zonnepaneel.png') },
+  capibara: { name: t('Capibara', 'Capybara'), image: require('../../assets/blokken/avatar-capibara.png') },
+  axolotl: { name: 'Axolotl', image: require('../../assets/blokken/avatar-axolotl.png') },
+  luiaard: { name: t('Luiaard', 'Sloth'), image: require('../../assets/blokken/avatar-luiaard.png') },
+  slak: { name: t('Slak', 'Snail'), image: require('../../assets/blokken/avatar-slak.png') },
+  octopus: { name: 'Octopus', image: require('../../assets/blokken/avatar-octopus.png') },
+  eekhoorn: { name: t('Eekhoorn', 'Squirrel'), image: require('../../assets/blokken/avatar-eekhoorn.png') },
+  konijn: { name: t('Konijn', 'Rabbit'), image: require('../../assets/blokken/avatar-konijn.png') },
+  corgi: { name: 'Corgi', image: require('../../assets/blokken/avatar-corgi.png') },
+  wasbeer: { name: t('Wasbeer', 'Raccoon'), image: require('../../assets/blokken/avatar-wasbeer.png') },
   // Wie de panda heeft, kiest welke tekening (12 december 2026, `STUDY_AVATAR_VARIANTS`).
   'panda.bamboe': { name: t('Panda met bamboe', 'Panda with bamboo'), image: require('../../assets/blokken/avatar-panda-bamboe.png') },
   'panda.gluurt': { name: t('Gluurende panda', 'Peeking panda'), image: require('../../assets/blokken/avatar-panda-gluurt.png') },

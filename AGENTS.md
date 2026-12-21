@@ -805,6 +805,9 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
   Sinds 18 december 2026 hebben ook de eenden er zo: de badeend met een zonnebril, als piraat of
   als cowboy, en de woerd en het vrouwtje als heer, piloot of koning (`scripts/blokken/eenden.py`,
   gekozen uit vijftien voorstellen per eend). Draai daarna `status.py`, en vergroot ze zoals `maak.py`.
+  Twaalf avatars van 21 december 2026 (negen dieren, en oscilloscoop, microscoop en zonnepaneel op
+  Burgie, gekozen uit https://claude.ai/artifact/RcchUXF32TdtqLxqC4nq37) tekent `scripts/blokken/meer.py`,
+  met een eigen palet: `dieren.py` en `eenden.py` zetten letters in het gedeelde `INK` anders.
   Angela, de camionette van VTK (`scripts/blokken/angela.py`, `vanSprite`), rijdt mee op de
   ring, even snel als de eerste auto en een halve baan erachter; de auto's zelf blijven wat ze
   waren. Werktuigkunde (`wtk`, Celestijnenlaan 300) is sinds december 2026 een gebouw van 3u40.
