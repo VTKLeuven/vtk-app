@@ -175,8 +175,15 @@ export default function VriendenScreen() {
   // Binnengekomen met een link uit een groepschat: zeggen van wie hij is, en vragen.
   const handled = useRef<string | null>(null);
   useEffect(() => {
-    if (!link || !viewer || handled.current === link) return;
+    if (!link) {
+      handled.current = null;
+      return;
+    }
+    if (!viewer || handled.current === link) return;
     handled.current = link;
+    // De parameter uit het adres halen zodat dit scherm de uitnodiging niet opnieuw
+    // opent bij herfocus of remount.
+    router.setParams({ link: undefined });
     const failed = (error: unknown) => Alert.alert(t('Dat lukte niet', 'That did not work'), friendErrorText(error));
     fetchFriendInvite(link)
       .then(({ name, alreadyFriends }) => {
@@ -194,7 +201,7 @@ export default function VriendenScreen() {
         );
       })
       .catch(failed);
-  }, [link, viewer, accept]);
+  }, [link, viewer, accept, router]);
 
   const scan = async (value: string) => {
     if (busy) return;
