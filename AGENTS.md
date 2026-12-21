@@ -126,6 +126,12 @@ voor:
    production`) in `app.json`, zonder dat blok in `app.config.ts` en met
    `familyControls = false`, met `--platform android`. Reken vooraf na dat dat
    `267d0680…` geeft.
+   **Er wacht een iOS-build op Apple** (21 december 2026): 1.7.4 op de branch
+   `ios-slot-54`, met een native fix van het slot. `main` blijft tot de release op de
+   iOS-runtime van de store (`fed85056…`), zodat updates blijven aankomen. Zet dus geen
+   native wijziging op `main`, reken bij elke push na dat die runtime niet bewoog, en bouw
+   een nieuwe iOS-build enkel van die branch. Wat er na de goedkeuring moet, staat in
+   `docs/release.md` onder "Een native fix op een branch".
 3. **Wat de app nodig heeft van de site, staat al in productie.** Een push naar `main`
    van vtk-website-new zet enkel dev; productie is "Deploy to Production", met de hand.
    Hangt de wijziging daarvan af, zeg dan dat die deploy eerst moet, en publiceer niet.

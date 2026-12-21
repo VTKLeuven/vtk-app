@@ -232,8 +232,8 @@ wanneer je dat zelf beslist. De preview krijgt zoals altijd elke push naar
 npx eas-cli@latest update --branch production --environment production --message "..."
 ```
 
-Een agent stelt dat zelf voor zodra een wijziging enkel JavaScript of assets raakt, en
-publiceert pas na een OK op de lijst commits die meegaan. Wanneer dat kan en hoe, staat
+Een agent publiceert dat sinds 14 december 2026 zelf na de preview-update, zonder OK,
+zodra een wijziging enkel JavaScript of assets raakt, en zegt welke commits meegingen. Wanneer dat kan en hoe, staat
 in `AGENTS.md` onder "De stores".
 
 **Wanneer een update aankomt** (december 2026, `src/updates.ts`): de app vraagt kort
@@ -255,6 +255,71 @@ naam.
 zit, een SDK-sprong) vraagt een nieuwe build, een hogere `version` in `app.json`
 en een nieuwe review. Door de fingerprint komt een update die die nieuwe native
 kant nodig heeft, niet bij een oudere store-build aan; ze wacht op de nieuwe.
+
+## Een native fix op een branch, terwijl main blijft updaten
+
+Een native wijziging op `main` verandert de fingerprint. Vanaf die push komt geen enkele
+productie-update nog aan bij de store-build die mensen hebben, en dat blijft zo tot Apple
+de nieuwe versie goedkeurt en ze live staat. Dat kan dagen duren. Daarom gaat een native
+fix sinds 21 december 2026 op een eigen branch, en blijft `main` op de runtime van de
+store:
+
+1. **Maak de branch van `main`** en zet daar enkel de native wijziging op (wat in
+   `modules/`, `targets/` of de Expo-config zit), plus een hogere `version` in `app.json`.
+   JavaScript dat ook zonder de nieuwe native kant werkt, hoort op `main`: dat gaat meteen
+   als update mee.
+2. **Reken de fingerprint na**, op `main` en op de branch, voor beide platformen:
+   `APP_VARIANT=production VTK_FAMILY_CONTROLS=1 npx expo-updates runtimeversion:resolve --platform <ios|android>`.
+   Op `main` moet ze gelijk blijven aan die van de store-build; op de branch verschilt ze
+   enkel op het platform dat de fix raakt. `version` telt niet mee.
+3. **Bouw uit een schone worktree van de branch** (`git worktree add`, met `node_modules`
+   als symlink): `npx eas-cli@latest build --profile production --platform ios`, en daarna
+   `npx eas-cli@latest submit --platform ios --profile production --id <build>`. De runtime
+   van de build staat in de IPA, in `Payload/VTK.app/EXUpdates.bundle/fingerprint`.
+4. **Werk gewoon verder op `main`** en publiceer updates zoals altijd. Zet intussen geen
+   native wijziging op `main`; reken bij elke push na dat de fingerprint niet bewoog.
+5. **Is de versie goedgekeurd en live**, merge dan de branch in `main` en publiceer meteen
+   een productie-update: vanaf dan heeft `main` de runtime van de nieuwe build. Wie de
+   nieuwe versie al had, draaide tot dan de JavaScript uit de build zelf; wie de app nog
+   niet bijwerkte, krijgt geen updates meer tot hij dat doet.
+
+Zet de runtime niet met de hand vast (`runtimeVersion` als tekst in `app.config.ts`) om
+oude en nieuwe build allebei te bereiken. Zolang dat zo staat, beschermt de fingerprint
+niets meer, en een native wijziging van iemand anders stuurt dan updates naar builds die
+ze niet aankunnen. Een `.fingerprintignore` helpt ook niet: een bestand weglaten verandert
+de hash van zijn map evengoed.
+
+### Nu: iOS 1.7.4 op `ios-slot-54`
+
+Stand op 21 december 2026.
+
+| | `main` | `ios-slot-54` |
+|---|---|---|
+| Commit | vanaf `8b84f9cc` | `c7a78b88` |
+| `version` in `app.json` | 1.7.2 | 1.7.4 |
+| Runtime iOS | `fed85056…` (= de store-build 1.7.3) | `97fc8003…` |
+| Runtime Android | `4a1345e1…` | `4a1345e1…` (gelijk) |
+
+- **Wat erin zit**: het slot op een iPhone (intake #54: na pauzeren en hervatten bleven
+  de apps open) en `invalidDateComponents` (een lid kon zijn apps nooit op slot zetten).
+  Enkel `FocusLock.swift`, `VtkFocusModule.swift` en `FocusMonitor.swift`; de uitleg
+  staat op de branch in `docs/blokken-slot.md`. Op `main` staat enkel de JavaScript
+  daarvoor (`relockOnIos` in `src/focus.ts`), en die werkt met beide builds.
+- **De build**: EAS-build `b3905371` (1.7.4, buildnummer 32), met kanaal `production` en
+  runtime `97fc8003…` in de IPA nagekeken. Op 21 december 2026 opgeladen naar App Store
+  Connect (submission `384188f4`). Koppelen aan versie 1.7.4 en **Submit for Review** doe
+  je daar zelf.
+- **Android heeft geen nieuwe build nodig.** De fix raakt enkel iOS, en ook na de merge
+  blijft de Android-fingerprint gelijk. Android 1.7.3 houdt zijn eigen manier van
+  publiceren (zie `AGENTS.md`).
+- **Is 1.7.4 live in de App Store**:
+  1. `git merge ios-slot-54` op `main`, en `npm run check`.
+  2. Reken na dat de iOS-runtime nu `97fc8003…` is.
+  3. Push, en publiceer de preview- en de productie-update zoals altijd.
+  4. Haal dit deel ("Nu: iOS 1.7.4") weg en de regel erover in `AGENTS.md`, en verwijder
+     de branch.
+- **Moet er intussen nog een iOS-build**, bouw dan van `ios-slot-54` na een merge van
+  `main` erin, nooit van `main` zelf: zonder de fix zou die build het slot weer breken.
 
 **Het slot bij samen blokken** vraagt een entitlement van Apple en een verklaring
 bij Google. Wat je daarvoor doet, staat in `docs/blokken-slot.md`.
