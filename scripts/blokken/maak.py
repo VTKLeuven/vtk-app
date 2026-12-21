@@ -19,7 +19,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 from groot import *
 from groot import bol
 from straat import *
-import maten, kaart, campus, angela, kerst, bezoek, ruine, stad
+import maten, kaart, campus, angela, kerst, bezoek, ruine, stad, nijl
 import kraan as kraanwerk                                                 # niet `kraan`: zo heet hieronder de vaste kraan
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
@@ -182,6 +182,7 @@ LIT.update({n(c):n(l) for c,l in(('raamgrijs','#F0BC50'),('donkerglas','#E4AA48'
   ('eraam2','#E2A845'),('blauwglas','#E9B657'),('lintglas','#EBB955'),('ijsglas','#EFCF84'),('ijsglas2','#E2BE72'),
   ('groenglas','#E2BC72'),('groenglas2','#EDCB84'),('glaswand','#E0B868'),('glaswand2','#D2A656'),('#2F5FB0','#EDB552'),
   ('grijsraam','#F0BC50'))})   # grijsraam (het Bioscience Centre) viel er op 19 december naast: het is een andere kleur dan raamgrijs
+LIT[n('nlgloed')]=n('#FF7A3C')                                               # de grill van De Nijl gloeit 's nachts
 def color(theme,night,c,s):
   if night and c in LIT and s!='T': return tuple(int(v*(1 if s=='L' else .86)) for v in LIT[c])
   b=themed(theme,c,s); b=tuple(min(255,v*SHADE[s]) for v in b)
@@ -228,6 +229,13 @@ if __name__=='__main__':
     haak=[anker(*K.haak(k)) for k in range(4)],pallet=[anker(*K.pallet(k)) for k in range(4)],gebouwen={})
   for name,v in list(ALL.items())+[('wtk',pad(MODELS['wtk']()))]+[(k,f()) for k,f in stad.N.items()]:
     ws=[werf(v,q) for q in STAGES]; werk['gebouwen'][name]=dict(z=K.hoogte(ws),stops=[K.landing(w) for w in ws])
+  # De Nijl (`nijl.py`, 21 december 2026), het standbeeld van Fathi, en Fathi zelf op straat, na de kraan:
+  # zo houdt al de rest zijn kleurnummers.
+  v=nijl.nijl(); sprites['nijl']=[encode(iso_index(werf(v,q))) for q in STAGES]+[encode(iso_index(v))]
+  daken['nijl']=[dak(werf(v,q)) for q in STAGES]+[dak(v)]
+  ws=[ruine.ruine(v,q,'nijl',LIT) for q in ruine.RUINE_STAGES]; ruines['nijl']=[encode(iso_index(w)) for w in ws]; ruinedaken['nijl']=[dak(w) for w in ws]
+  ws=[werf(v,q) for q in STAGES]; werk['gebouwen']['nijl']=dict(z=K.hoogte(ws),stops=[K.landing(w) for w in ws])
+  straat['visitors']['fathi']=vol(nijl.wandelaar())
   palettes={f'{t}-{"nacht" if k else "dag"}':''.join('%02x%02x%02x'%color(t,k,c,s) for c,s in KEYS) for t in('gewoon','herfst','lente','winter') for k in(0,1)}
   out=os.path.join(ROOT,'src','blokken','sprites.json'); os.makedirs(os.path.dirname(out),exist_ok=True)
   json.dump(dict(stages=STAGES,bigStages=GROOT_STAGES,palettes=palettes,crane=crane,bigCrane=big,buildings=sprites,landmarks=groot,street=straat,roofs=daken,ruinStages=ruine.RUINE_STAGES,ruins=ruines,ruinRoofs=ruinedaken,craneWork=werk),open(out,'w'),separators=(',',':'))
