@@ -50,6 +50,7 @@ import type {
   AppQuizAnswerResult,
   AppSpel,
   AppFriends,
+  AppFriendSearch,
   AppFriendTimetable,
   AppPlanning,
   AppPlanningOperation,
@@ -761,6 +762,26 @@ export async function createFriendLink(): Promise<AppFriendLink> {
 /** Van wie een link is. Bevestigen is `addFriend` met dezelfde code. */
 export function fetchFriendInvite(code: string): Promise<AppFriendInvite> {
   return apiFetch(appApi(`/vrienden/uitnodiging/${encodeURIComponent(code)}`));
+}
+
+/** Leden op naam, om een verzoek te sturen. Minder dan drie letters geeft niets. */
+export function searchFriends(query: string): Promise<AppFriendSearch> {
+  return apiFetch<AppFriendSearch>(appApi('/vrienden/zoek', { q: query.trim() }));
+}
+
+/** Een verzoek sturen; vroeg die ander jou al, dan staat hij meteen in `added`. */
+export function sendFriendRequest(ref: string): Promise<AppFriends> {
+  return apiFetch<AppFriends>(appApi('/vrienden/verzoeken'), { method: 'POST', body: { ref } });
+}
+
+/** Een verzoek aan jou aanvaarden of weigeren. */
+export function answerFriendRequest(id: string, accept: boolean): Promise<AppFriends> {
+  return apiFetch<AppFriends>(appApi(`/vrienden/verzoeken/${encodeURIComponent(id)}`), { method: 'POST', body: { accept } });
+}
+
+/** Je eigen verzoek intrekken. */
+export function withdrawFriendRequest(id: string): Promise<AppFriends> {
+  return apiFetch<AppFriends>(appApi(`/vrienden/verzoeken/${encodeURIComponent(id)}`), { method: 'DELETE' });
 }
 
 export function removeFriend(id: string): Promise<AppFriends> {

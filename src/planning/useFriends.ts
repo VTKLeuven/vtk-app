@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
-import type { AppFriend, AppFriendTimetable } from '../api/contract';
+import type { AppFriend, AppFriends, AppFriendTimetable } from '../api/contract';
 import { fetchFriends, fetchFriendTimetable } from '../api/endpoints';
 import { useResource, type Resource } from '../api/useResource';
 import { readCache, writeCache } from '../storage';
@@ -9,7 +9,7 @@ import type { FriendView, FriendViewMode } from './friends';
 const timetableKey = (id: string) => `vriend-rooster:${id}`;
 
 export type FriendsHandle = {
-  resource: Resource<{ friends: AppFriend[] }>;
+  resource: Resource<AppFriends>;
   friends: AppFriend[];
   selected: AppFriend[];
   mode: FriendViewMode;

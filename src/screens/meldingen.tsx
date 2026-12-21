@@ -105,6 +105,13 @@ const TOPICS: Record<AppNotificationTopic, { label: string; hint: string }> = {
     label: t('Uitdagingen van vrienden', 'Challenges from friends'),
     hint: t('Als een vriend je uitdaagt in een spelletje, of jouw uitdaging speelde.', 'When a friend challenges you to a game, or played yours.'),
   },
+  'friend.request': {
+    label: t('Vriendschapsverzoeken', 'Friend requests'),
+    hint: t(
+      'Als iemand je op naam vond en je vriend wil worden, of jouw verzoek aanvaardde.',
+      'When someone found you by name and wants to be your friend, or accepted your request.',
+    ),
+  },
 };
 
 /** Van een groepsgenoot in Samen blokken: die staan in een eigen lijst. */

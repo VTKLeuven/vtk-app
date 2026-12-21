@@ -481,7 +481,11 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
   vrienden in de planning (december 2026). Je toont een QR-code (`vtkvr1.`,
   vijf minuten geldig) of scant die van een ander, en dan zien jullie elkaars
   lessen. Voor een groepschat is er een link (`vtk.be/vriend/<code>`, veertien dagen
-  geldig); wie hem opent, bevestigt nog één keer. De knop staat in de lege hoek linksboven in het raster van de week: kies
+  geldig); wie hem opent, bevestigt nog één keer. En je zoekt iemand op naam (21 december
+  2026, `GET /vrienden/zoek`): dat stuurt een verzoek, en pas wie aanvaardt, wordt vriend.
+  Verzoeken aan jou staan bovenaan Vrienden (en in het blad van de planning), met een
+  pushbericht (`friend.request`); een geweigerd verzoek blijft voor de afzender
+  "verstuurd". Een zoekresultaat draagt een ondertekende `ref`, nooit een account-id. De knop staat in de lege hoek linksboven in het raster van de week: kies
   wie, en of hun rooster bij het jouwe komt of in de plaats ervan. Die keuze wordt
   bewust niet bewaard. Een les van een vriend kan je één keer of elke week in je
   eigen planning zetten (`friendLessons`); ze staat dan ook bij je lessen op Home,

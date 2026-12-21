@@ -27,13 +27,14 @@ export function FriendsSheet({
   onManage: () => void;
 }) {
   const { friends, selected, mode } = handle;
+  const waiting = handle.resource.data?.incoming?.length ?? 0;
   return (
     <Sheet visible={visible} title={t('Roosters van vrienden', "Friends' timetables")} onClose={onClose}>
       {friends.length === 0 ? (
         <Text style={styles.text}>
           {handle.resource.error && !handle.resource.data
             ? messageFor(handle.resource.error)
-            : t('Stuur een link naar je groepschat, of laat een vriend je QR-code scannen. Daarna zien jullie elkaars lessen, en kan je een les van een vriend in je eigen rooster zetten.', "Send a link to your group chat, or let a friend scan your QR code. Then you see each other's classes, and you can put a friend's class in your own timetable.")}
+            : t('Zoek een vriend op naam, stuur een link naar je groepschat, of laat een vriend je QR-code scannen. Daarna zien jullie elkaars lessen, en kan je een les van een vriend in je eigen rooster zetten.', "Search for a friend by name, send a link to your group chat, or let a friend scan your QR code. Then you see each other's classes, and you can put a friend's class in your own timetable.")}
         </Text>
       ) : (
         <>
@@ -88,9 +89,22 @@ export function FriendsSheet({
           </CardList>
         </>
       )}
+      {waiting > 0 ? (
+        <Text style={styles.text}>
+          {waiting === 1
+            ? t(`${handle.resource.data?.incoming?.[0]?.name ?? 'Iemand'} wil je vriend worden.`, `${handle.resource.data?.incoming?.[0]?.name ?? 'Someone'} wants to be your friend.`)
+            : t(`${waiting} mensen willen je vriend worden.`, `${waiting} people want to be your friend.`)}
+        </Text>
+      ) : null}
       <Button
-        label={friends.length === 0 ? t('Vriend toevoegen', 'Add a friend') : t('Vrienden toevoegen of beheren', 'Add or manage friends')}
-        variant={friends.length === 0 ? 'primary' : 'ghost'}
+        label={
+          waiting > 0
+            ? t('Verzoeken bekijken', 'View requests')
+            : friends.length === 0
+              ? t('Vriend toevoegen', 'Add a friend')
+              : t('Vrienden toevoegen of beheren', 'Add or manage friends')
+        }
+        variant={friends.length === 0 || waiting > 0 ? 'primary' : 'ghost'}
         onPress={() => {
           onClose();
           onManage();
