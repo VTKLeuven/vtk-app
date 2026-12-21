@@ -52,6 +52,7 @@ import {
   unlockApps,
 } from '../../focus';
 import { formatSpan } from '../../format';
+import { useDevMode } from '../../devMode';
 import { t } from '../../i18n';
 import { useTabRouter } from '../../navigation';
 import { useApp } from '../../state/app';
@@ -144,6 +145,7 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
   const [overview, setOverview] = useState<AppStudyOverview | null>(null);
   const [pickingGroup, setPickingGroup] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const dev = useDevMode();
   const [landmarkOpen, setLandmarkOpen] = useState(false);
   const [finished, setFinished] = useState<AppStudyStopResult | null>(null);
   /** Of wat er net stopte een stopwatch was: dan kies je daarna zelf het gebouw. */
@@ -204,6 +206,8 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
   }, [resource.data, applyOverview]);
 
   const session = overview?.session ?? null;
+  // Zonder lopende teller alles; met een teller enkel de werf, behalve in developer mode.
+  const showAll = !session || dev;
   const [lockCheck, setLockCheck] = useState(0);
   // Controleert de echte staat van het slot bij sessiewissel, terugkeer en na de Android-startmarge,
   // zonder elke seconde van de klok over de native brug te gaan.
@@ -606,7 +610,8 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
           tabs={tabs}
           right={
             // Tijdens het bouwen valt er niets in te stellen; de plaats blijft vrij (`keepRight`).
-            session ? undefined : (
+            // In developer mode wel (`src/devMode.ts`).
+            session && !dev ? undefined : (
               <YellowHeadButton label={t('Instellingen', 'Settings')} onPress={() => setSettingsOpen(true)}>
                 <Settings2 color={HEAD.onButton} size={19} />
               </YellowHeadButton>
@@ -656,7 +661,15 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
       <View style={styles.content}>
         {resource.stale ? <StaleNotice onRetry={() => void resource.refresh()} /> : null}
 
-        {session ? null : (
+        {session && dev ? (
+          <Text style={styles.devNote}>
+            {t(
+              'Developer mode: wat hieronder staat, zie je enkel zelf terwijl je teller loopt.',
+              'Developer mode: only you see what follows while your timer runs.',
+            )}
+          </Text>
+        ) : null}
+        {!showAll ? null : (
           <BlokStart
             overview={overview}
             planning={planning.data ?? null}
@@ -665,7 +678,11 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
             onCloseSettings={() => setSettingsOpen(false)}
             landmarkOpen={landmarkOpen}
             onCloseLandmark={() => setLandmarkOpen(false)}
-            onStart={(input, withLock) => void start(input, withLock)}
+            onStart={(input, withLock) =>
+              session
+                ? Alert.alert(t('Je teller loopt al', 'Your timer is already running'), t('Stop hem eerst.', 'Stop it first.'))
+                : void start(input, withLock)
+            }
             onSaveSubjects={(subjects) => call(() => setStudySubjects(subjects))}
             onOverview={applyOverview}
           />
@@ -673,7 +690,7 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
 
         {problem ? <Text style={styles.problem}>{problem}</Text> : null}
 
-        {session ? null : (
+        {!showAll ? null : (
           <View style={styles.doors}>
             <Door
               picture={
@@ -708,13 +725,13 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
             />
           </View>
         )}
-        {session ? null : <ShowcaseTiles overview={overview} collection={collection.data} />}
+        {!showAll ? null : <ShowcaseTiles overview={overview} collection={collection.data} />}
         {/* Je volgende examen, of de vraag om ze in te vullen (december 2026); onder de tegels, boven je grote bouwwerk. */}
-        {!session && planning.data?.available && planning.data.block ? (
+        {showAll && planning.data?.available && planning.data.block ? (
           <NextExamCard exams={planning.data.block.exams} today={planning.data.today || todayKey()} />
         ) : null}
         {/* Wie al een groot bouwwerk bouwt, ziet het hier, onder de tegels; zonder staat de vraag boven (in `BlokStart`). */}
-        {!session && landmark ? <LandmarkPill landmark={landmark} onPress={() => setLandmarkOpen(true)} /> : null}
+        {showAll && landmark ? <LandmarkPill landmark={landmark} onPress={() => setLandmarkOpen(true)} /> : null}
       </View>
 
       {pickingGroup ? (
@@ -796,6 +813,7 @@ const styles = StyleSheet.create({
   cardTitle: { ...TYPE.cardTitle, color: COLORS.ink },
   body: { ...TYPE.body, color: COLORS.body },
   problem: { ...TYPE.small, color: COLORS.ink, textAlign: 'center' },
+  devNote: { ...TYPE.small, color: COLORS.muted, textAlign: 'center' },
   pressed: { opacity: 0.6 },
   doors: { flexDirection: 'row', gap: SPACING.md },
   door: { flex: 1, minWidth: 0, gap: 6, paddingHorizontal: 14, paddingVertical: SPACING.md, borderRadius: 20, backgroundColor: COLORS.raised, ...CARD_SHADOW },

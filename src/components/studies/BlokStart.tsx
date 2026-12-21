@@ -6,6 +6,7 @@ import { STUDY_BUILDINGS, STUDY_POMODOROS, type AppPlanning, type AppStudyMode, 
 import { fetchStudyOverview, updateStudyShop } from '../../api/endpoints';
 import { buildingName, landmarkLine, minutesOf } from '../../blokken/buildings';
 import { buildingSprite } from '../../blokken/sprites';
+import { TOTAL_CLOCK_PREF } from '../../blokken/totalClock';
 import { CAN_LOCK, allowedCount, focusChoice, missingPermissions, setFocusChoice } from '../../focus';
 import { formatSpan } from '../../format';
 import { t } from '../../i18n';
@@ -95,6 +96,7 @@ export function BlokStart({
   const [building, setBuilding] = useState(savedBuilding);
   const [pomodoro, setPomodoro] = useState(() => (getPref(POMODORO_PREF) === '1' ? 1 : 0));
   const [manualBreaks, setManualBreaks] = useState(() => getPref(MANUAL_BREAKS_PREF) === '1');
+  const [totalClock, setTotalClock] = useState(() => getPref(TOTAL_CLOCK_PREF) === '1');
   const [subject, setSubject] = useState('');
   const [tasks, setTasks] = useState<string[]>([]);
   const [choice, setChoice] = useState(focusChoice);
@@ -328,6 +330,27 @@ export function BlokStart({
                   </View>
                 </CardList>
               ) : null}
+              {/* Intake #48 (21 december 2026). */}
+              <CardList>
+                <View style={styles.row}>
+                  <View style={styles.flex}>
+                    <Text style={styles.rowTitle}>{t('Totaal van vandaag tonen', "Show today's total")}</Text>
+                    <Text style={styles.rowSub}>
+                      {t('Onder de klok van je werf: hoelang je vandaag al studeerde', 'Below the clock of your site: how long you studied today')}
+                    </Text>
+                  </View>
+                  <Switch
+                    value={totalClock}
+                    onValueChange={(next) => {
+                      setTotalClock(next);
+                      setPref(TOTAL_CLOCK_PREF, next ? '1' : '0');
+                    }}
+                    trackColor={{ true: COLORS.yellow, false: COLORS.line2 }}
+                    thumbColor={COLORS.plate}
+                    accessibilityLabel={t('Totaal van vandaag tonen', "Show today's total")}
+                  />
+                </View>
+              </CardList>
               {CAN_LOCK ? (
                 <CardList>
                   <View style={styles.row}>

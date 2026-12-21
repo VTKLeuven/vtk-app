@@ -4,13 +4,15 @@ import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { AppPlanning, AppStudyOverview, AppStudySession, AppStudyTask } from '../../api/contract';
 import { buildingName } from '../../blokken/buildings';
-import { liveBuild, nextBuilding, type LiveBuild } from '../../blokken/clock';
+import { countedSince, liveBuild, nextBuilding, type LiveBuild } from '../../blokken/clock';
+import { TOTAL_CLOCK_PREF } from '../../blokken/totalClock';
 import { skyColor, useDarkness } from '../../blokken/daylight';
 import { themeToday } from '../../blokken/kerst';
 import { lookAt } from '../../blokken/sprites';
 import { CAN_LOCK, missingPermissions, setFocusChoice } from '../../focus';
 import { formatSpan } from '../../format';
 import { t } from '../../i18n';
+import { getPref } from '../../storage';
 import { IS_DARK, IS_NAVY } from '../../theme/mode';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../../theme/tokens';
 import { CARD_SHADOW } from '../HomeSection';
@@ -95,6 +97,9 @@ export function BlokBezig({
   // het de zon: geel overdag, een gloed en paars bij zonsondergang, en navy 's nachts.
   const site = IS_DARK || IS_NAVY ? COLORS.band : skyColor(COLORS.yellow, COLORS.band, dusk);
   const { big, line } = clockText(session, live, elapsed);
+  // Intake #48 (21 december 2026): hoeveel je vandaag in totaal al studeerde, als je dat aanzette.
+  // `todaySeconds` telt de lopende sessie mee tot het antwoord van de server; de rest telt hier.
+  const today = getPref(TOTAL_CLOCK_PREF) === '1' ? overview.todaySeconds + countedSince(session, elapsed) : null;
 
   const chooseDraft = (value: string) => {
     draftRef.current = value;
@@ -163,6 +168,11 @@ export function BlokBezig({
                 ) : null}
                 <Text style={styles.line}>{line}</Text>
               </View>
+              {today !== null ? (
+                <Text style={styles.today} accessibilityRole="timer">
+                  {t(`Vandaag in totaal ${shortClock(today)}`, `Today in total ${shortClock(today)}`)}
+                </Text>
+              ) : null}
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={
@@ -317,22 +327,25 @@ function clockText(session: AppStudySession, live: LiveBuild | null, elapsed: nu
   // Zelf pauze nemen (intake #43): aftellen tot je pauze, daarna optellen hoelang je langer
   // doorwerkt. Je pauze is de pauzeknop, en die telt dan haar eigen lengte af.
   if (live.pomodoro?.manual && session.build.pomodoro) {
+    // Intake #47 (21 december 2026): ook hier hoeveel je gebouw nog vraagt; voorbij je werkblok
+    // stond er enkel nog hoelang je al doorwerkte.
+    const rest = t(`Nog ${formatSpan(target - live.seconds)} voor je gebouw`, `${formatSpan(target - live.seconds)} left for your building`);
     if (session.paused) {
       const since = session.pausedAt ? (Date.now() - new Date(session.pausedAt).getTime()) / 1000 : 0;
       const left = session.build.pomodoro.restSeconds - since;
       return left > 0
-        ? { big: shortClock(left), line: t('Pauze. Daarna hervat je zelf', 'Break. You resume yourself afterwards') }
+        ? { big: shortClock(left), line: t('Pauze. Daarna hervat je zelf. ', 'Break. You resume yourself afterwards. ') + rest }
         : {
             big: shortClock(target - live.seconds),
-            line: t('Je pauze is om. Hervat wanneer je klaar bent', 'Your break is over. Resume when you are ready'),
+            line: t('Je pauze is om. Hervat wanneer je klaar bent. ', 'Your break is over. Resume when you are ready. ') + rest,
           };
     }
     const { secondsLeft, over } = live.pomodoro;
     return secondsLeft > 0
-      ? { big: shortClock(secondsLeft), line: t('Tot je pauze', 'Until your break') }
+      ? { big: shortClock(secondsLeft), line: t('Tot je pauze. ', 'Until your break. ') + rest }
       : {
           big: `+${shortClock(over)}`,
-          line: t('Tijd voor een pauze. Je tijd telt door tot je pauzeert', 'Time for a break. Your time counts until you pause'),
+          line: t('Tijd voor een pauze. Je tijd telt door tot je pauzeert. ', 'Time for a break. Your time counts until you pause. ') + rest,
         };
   }
   if (live.pomodoro) {
@@ -402,6 +415,7 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   lineRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  today: { ...TYPE.body, color: COLORS.body, textAlign: 'center', fontVariant: ['tabular-nums'] },
   line: { ...TYPE.body, flexShrink: 1, color: COLORS.body, textAlign: 'center' },
   row: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, minHeight: 58 },
   rowTitle: { flex: 1, fontFamily: FONTS.semibold, fontSize: 16, color: COLORS.ink },
