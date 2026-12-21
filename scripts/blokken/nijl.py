@@ -190,7 +190,7 @@ def fathi(v, cx, cy, oz):
     _doek(v, tek, hx - len(tek[0]) // 2 + 1, hy - len(tek) + 4)
   # het hoofd: de kin net boven de kraag, de neus boven het midden van zijn lijf
   x, y = W(r0, 2)
-  sx, sy = _scherm(v, round(x), round(y), nz + 1)
+  sx, sy = _scherm(v, round(x), round(y), nz - 2)          # de kin op de kraag, zonder lange hals
   _doek(v, HOOFD, sx + 1 - len(HOOFD[0]) // 2, sy - (len(HOOFD) - 1))
 
 ZNIJL = 81                     # de hoogte van het raster: het hoogste blokje, vooraan op het doek van het hoofd
