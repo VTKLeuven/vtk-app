@@ -169,8 +169,9 @@ def fathi(v, cx, cy, oz):
   rz = oz + LB
   for k in range(TH):
     t = k / (TH - 1)
-    rx = RX if t < .78 else RX - (t - .78) / .22 * (RX * .32)
-    buik = max(0, 1 - ((t - .32) / .42) ** 2); ry0, ry1 = 4, 3.8 + 3.4 * buik
+    sch = max(0, (t - .55) / .45) ** 2                          # ronde schouders: bovenaan smaller, als een ellips
+    rx = RX * math.sqrt(1 - .8 * sch)
+    buik = max(0, 1 - ((t - .32) / .42) ** 2); ry0, ry1 = 4 * math.sqrt(1 - .45 * sch), (3.8 + 3.4 * buik) * math.sqrt(1 - .45 * sch)
     vul(rz + k, lambda r, f, rx=rx, ry0=ry0, ry1=ry1: ((r - r0) / rx) ** 2 + (f / (ry1 if f > 0 else ry0)) ** 2 <= 1,
         _trui(k, TH))
   nz = rz + TH
@@ -183,12 +184,12 @@ def fathi(v, cx, cy, oz):
   sh = nz - 3
   for s in (-1, 1):
     el = w3(r0 + s * (RX + 1.6), 1.5, sh - 9); hd = w3(r0 + s * (RX + 1.2), 6, sh - 5)
-    _staaf(v, w3(r0 + s * (RX - .2), 0, sh), el, 2.4, 'nlzwart'); _staaf(v, el, hd, 2, 'nlzwart')
+    _staaf(v, w3(r0 + s * (RX - 1.4), 0, sh - 2.5), el, 2.4, 'nlzwart'); _staaf(v, el, hd, 2, 'nlzwart')
     hx, hy = _scherm(v, *(int(q) for q in hd))
     tek = DUIM if s < 0 else [rij[::-1] for rij in DUIM]
     _doek(v, tek, hx - len(tek[0]) // 2 + 1, hy - len(tek) + 4)
-  # het hoofd: de kin net boven de kraag
-  x, y = W(r0 + 2, 2)
+  # het hoofd: de kin net boven de kraag, de neus boven het midden van zijn lijf
+  x, y = W(r0, 2)
   sx, sy = _scherm(v, round(x), round(y), nz + 1)
   _doek(v, HOOFD, sx + 1 - len(HOOFD[0]) // 2, sy - (len(HOOFD) - 1))
 
