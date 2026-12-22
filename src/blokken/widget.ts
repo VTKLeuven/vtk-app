@@ -208,6 +208,8 @@ function planOf(overview: AppStudyOverview, city: AppStudyCity | null, now: numb
         if (begin > now) events.add(begin);
         if (end > now && end < closesAt) events.add(end);
       }
+      const due = breakDueAt(session);
+      if (due !== null && due > now && due < closesAt) events.add(due);
     }
   }
 
@@ -289,6 +291,12 @@ function whenCounted(session: AppStudySession, live: LiveBuild, now: number, clo
   return null;
 }
 
+/** Wanneer je werkblok om is als je de pauze van een pomodoro zelf neemt, anders `null`. */
+function breakDueAt(session: AppStudySession): number | null {
+  const pomodoro = session.build?.pomodoro;
+  return pomodoro?.manual ? overviewAt + (pomodoro.focusSeconds - pomodoro.position) * 1000 : null;
+}
+
 function sessionPhase(
   session: AppStudySession,
   live: LiveBuild | null,
@@ -318,7 +326,7 @@ function sessionPhase(
   const target = build?.targetSeconds ?? null;
   const common = { from: sec(at), frame, title: buildingName(live.building), subtitle };
   const pomodoro = live.pomodoro;
-  // Wie zelf pauze neemt, telt zoals een timer.
+  // Wie zelf pauze neemt, heeft geen cyclus: zie `breakDueAt`.
   const cycle = autoCycle(build);
 
   if (session.paused) {
@@ -356,6 +364,25 @@ function sessionPhase(
       clock: { start: sec(at - live.seconds * 1000), end: sec(closesAt), down: false },
       bar: { value: 1 },
     };
+  }
+  const due = breakDueAt(session);
+  if (due !== null && build?.pomodoro) {
+    // Zoals Blokken zelf: aftellen tot je pauze, daarna optellen hoelang je langer doorwerkt (intake #56).
+    return at < due
+      ? {
+          ...common,
+          state: 'running',
+          hint: t('tot je pauze', 'until your break'),
+          clock: { start: sec(at), end: sec(due), down: true },
+          bar: { start: sec(due - build.pomodoro.focusSeconds * 1000), end: sec(due) },
+        }
+      : {
+          ...common,
+          state: 'running',
+          hint: t('langer dan je werkblok', 'past your work block'),
+          clock: { start: sec(due), end: sec(closesAt), down: false },
+          bar: { value: 1 },
+        };
   }
   if (target !== null) {
     const done = whenCounted(session, liveBuild(session, (now - overviewAt) / 1000) ?? live, now, closesAt, target) ?? closesAt;

@@ -4,7 +4,7 @@ import { Platform } from 'react-native';
 import type { AppStudyOverview, AppStudySession } from './api/contract';
 import { syncAlarms } from './blokken/alarms';
 import { buildingName } from './blokken/buildings';
-import { focusWindows } from './blokken/clock';
+import { countedSince, focusWindows, liveBuild } from './blokken/clock';
 import { t } from './i18n';
 import { clearPref, getPref, setPref } from './storage';
 import { trackEvent } from './usage';
@@ -36,8 +36,8 @@ type VtkFocusModule = {
   canLock(): boolean;
   setLabels(labels: Record<string, string>): void;
   /**
-   * De teller voor de widget en het vergrendelscherm. `target` is wanneer het gebouw
-   * af is (seconden, 0 = stopwatch).
+   * De teller voor de widget en het vergrendelscherm. `target` is tot waar er afgeteld wordt:
+   * het einde van het gebouw, of je pauze als je die zelf neemt (seconden, 0 = optellen).
    */
   setTimer(state: TimerState, seconds: number, closesAt: number, title: string, target: number, windows: number[]): void;
   /**
@@ -144,13 +144,24 @@ function unlockIfLocked(): void {
   nativeUnlock();
 }
 
-native?.setLabels({
-  'widget.idle': t('Tik om te beginnen', 'Tap to start'),
+/** Wat er onder de klok van de teller staat; `showTimer` kiest. */
+const TIMER_LABELS = {
   'widget.running': t('aan het studeren', 'studying'),
-  'widget.paused': t('Gepauzeerd', 'Paused'),
-  'widget.break': t('Pauze', 'Break'),
   'widget.target': t('tot je gebouw af is', 'until your building is finished'),
   'widget.stale': t('Kijk in de app', 'See the app'),
+};
+/** Wie de pauze van een pomodoro zelf neemt. `stale` staat er wanneer de klok op 0:00 bleef. */
+const MANUAL_LABELS = {
+  'widget.running': t('langer dan je werkblok', 'past your work block'),
+  'widget.target': t('tot je pauze', 'until your break'),
+  'widget.stale': t('Tijd voor een pauze. Je tijd telt door.', 'Time for a break. Your time keeps counting.'),
+};
+
+native?.setLabels({
+  ...TIMER_LABELS,
+  'widget.idle': t('Tik om te beginnen', 'Tap to start'),
+  'widget.paused': t('Gepauzeerd', 'Paused'),
+  'widget.break': t('Pauze', 'Break'),
   'widget.city': t('Mijn Leuven', 'My Leuven'),
   'widget.empty': t('Open Blokken in de app', 'Open Studying in the app'),
   'gallery.site': t('Je werf', 'Your building site'),
@@ -470,26 +481,56 @@ export function syncFocus(overview: AppStudyOverview, claim = false, local = fal
     }
   }
 
-  if (session) {
-    const build = session.build;
-    lastTimer = [
-      // Wacht de sessie op een antwoord (`awaySince`), dan telt de teller niet: als een pauze.
-      session.paused || session.awaySince ? 'paused' : 'running',
-      build?.seconds ?? session.seconds,
-      closesAt,
-      // Bij een stopwatch ligt het gebouw nog niet vast.
-      session.subject ?? (build?.targetSeconds ? buildingName(build.building) : ''),
-      build?.targetSeconds ?? 0,
-      windows,
-    ];
-  } else {
-    lastTimer = ['idle', 0, 0, '', 0, []];
-  }
-  native.setTimer(...lastTimer);
+  lastTimer = { session, at: Date.now(), closesAt, windows };
+  showTimer();
 }
 
-/** Wat de teller laatst kreeg, om het vergrendelscherm opnieuw te tekenen wanneer er een beeld bij is. */
-let lastTimer: Parameters<VtkFocusModule['setTimer']> | null = null;
+/** Wat de server laatst over de teller zei, om het vergrendelscherm later opnieuw te tekenen. */
+let lastTimer: { session: AppStudySession | null; at: number; closesAt: number; windows: number[] } | null = null;
+let breakTimer: ReturnType<typeof setTimeout> | null = null;
+
+/**
+ * De teller op het vergrendelscherm en in de melding, op de stand van nu.
+ *
+ * Neem je de pauze van een pomodoro zelf (`manual`), dan telt ze zoals Blokken af tot je
+ * pauze en daarna op hoelang je al langer doorwerkt (intake #56, 22 december 2026; tot dan
+ * telde ze af tot het hele gebouw af was, "4:29:.." in plaats van "30:00"). Een Live Activity
+ * blijft met de app dicht op 0:00 staan, dus dan zegt de tekst dat het tijd is voor een
+ * pauze; `breakTimer` zet ze goed zodra de app weer draait, ook zonder netwerk.
+ */
+function showTimer(): void {
+  if (breakTimer) clearTimeout(breakTimer);
+  breakTimer = null;
+  if (!native || !lastTimer) return;
+  const { session, at, closesAt, windows } = lastTimer;
+  if (!session) {
+    native.setTimer('idle', 0, 0, '', 0, []);
+    return;
+  }
+  // Wacht de sessie op een antwoord (`awaySince`), dan telt de teller niet: als een pauze.
+  const paused = session.paused || Boolean(session.awaySince);
+  const elapsed = paused ? 0 : Math.max(0, (Date.now() - at) / 1000);
+  const build = session.build;
+  const live = liveBuild(session, elapsed);
+  let seconds = live?.seconds ?? session.seconds + countedSince(session, elapsed);
+  let target = build?.targetSeconds ?? 0;
+  let labels = TIMER_LABELS;
+  if (!paused && live?.pomodoro?.manual && !live.finished) {
+    const { secondsLeft, over } = live.pomodoro;
+    labels = MANUAL_LABELS;
+    if (secondsLeft > 0) {
+      target = seconds + secondsLeft;
+      breakTimer = setTimeout(showTimer, secondsLeft * 1000 + 500);
+    } else {
+      seconds = over;
+      target = 0;
+    }
+  }
+  native.setLabels(labels);
+  // Bij een stopwatch ligt het gebouw nog niet vast.
+  const title = session.subject ?? (build?.targetSeconds ? buildingName(build.building) : '');
+  native.setTimer(paused ? 'paused' : 'running', seconds, closesAt, title, target, windows);
+}
 
 /**
  * De weg naar de widgets, voor `src/blokken/widget.ts`. `null` in Expo Go en in een build
@@ -504,7 +545,7 @@ export function widgetBridge() {
     setWidget: (json: string) => {
       setWidget.call(native, json);
       // De teller op het vergrendelscherm neemt het beeld van de werf mee.
-      if (lastTimer) native.setTimer(...lastTimer);
+      showTimer();
     },
   };
 }
@@ -526,6 +567,7 @@ export function resetFocus(): void {
   clearPref(OWNER_PREF);
   clearPref(UNLOCKED_PREF);
   lastTimer = null;
+  showTimer();
   native.setTimer('idle', 0, 0, '', 0, []);
   if (typeof native.setWidget === 'function') native.setWidget('');
   if (typeof native.setLessons === 'function') native.setLessons('');

@@ -154,6 +154,15 @@ van de laatste keer (de widget op het vergrendelscherm groeit wel mee). Een Live
 Activity starten kan enkel met de app vooraan. `StudyActivityAttributes` staat in
 twee bestanden en moet gelijk blijven.
 
+**Wie de pauze van een pomodoro zelf neemt**, ziet hier hetzelfde als in Blokken: aftellen
+tot je pauze, en daarna hoelang je al langer doorwerkt ("langer dan je werkblok"). Tot 22
+december 2026 (intake #56) telde dit af tot het hele gebouw af was. `showTimer` in
+`src/focus.ts` geeft daarvoor een ander `target` en andere labels mee, zonder iets native.
+Met de app dicht kan een Live Activity niet zelf van aftellen naar optellen gaan: ze blijft
+op 0:00 staan met "Tijd voor een pauze. Je tijd telt door." tot je de app opent. De widget
+kan het wel, want die heeft een tijdlijn (`breakDueAt` in `widget.ts`), en Android telt
+onder nul verder.
+
 ## De ranglijst
 
 `STUDY_LOCK_REQUIRED_FROM` (omgevingsvariabele op de site, een ISO-moment) zet de
