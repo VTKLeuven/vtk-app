@@ -105,6 +105,9 @@ export default function MeerScreen() {
     ...(bootstrap?.abilities?.admin
       ? [{ label: t('Beheer', 'Admin'), hint: t('De admin van vtk.be', 'The admin of vtk.be'), onPress: () => router.push('/beheer') }]
       : []),
+    ...(bootstrap?.abilities?.logisticsAdmin
+      ? [{ label: t('Beheer Logistiek', 'Logistics admin'), hint: t('Aanvragen, ritten en de loods', 'Requests, rides and the warehouse'), onPress: () => router.push('/beheer-logistiek') }]
+      : []),
     ...(bootstrap?.abilities?.transport
       ? [{ label: 'Transport', hint: t('De ritten van Logistiek', 'The rides of Logistics'), onPress: () => router.push('/vervoer') }]
       : []),

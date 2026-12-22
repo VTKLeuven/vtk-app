@@ -1,15 +1,16 @@
 import * as WebBrowser from 'expo-web-browser';
 import { Image } from 'expo-image';
-import { ChevronDown, ChevronRight, ChevronUp, ExternalLink, LockKeyhole, Search, X } from 'lucide-react-native';
+import { ChevronRight, ExternalLink, LockKeyhole } from 'lucide-react-native';
 import { useState } from 'react';
-import { Pressable, RefreshControl, StyleSheet, Text, TextInput, View } from 'react-native';
-import Svg, { Path, SvgXml } from 'react-native-svg';
+import { Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 
 import { ApiError } from '../api/client';
-import type { AppAdminBoDue, AppAdminLink, AppAdminSection, AppAdminTile } from '../api/contract';
+import type { AppAdminBoDue, AppAdminTile } from '../api/contract';
 import { fetchAdminDashboard, openDoor } from '../api/endpoints';
 import { messageFor, useResource } from '../api/useResource';
-import { HeadButton, PageHead } from '../components/PageHead';
+import { AdminMenuBar, AdminMenuPanel, useAdminMenu } from '../components/AdminMenu';
+import { PageHead } from '../components/PageHead';
 import { ErrorState, Loading, StaleNotice } from '../components/ui';
 import { useTabRouter } from '../navigation';
 import { useApp } from '../state/app';
@@ -47,58 +48,17 @@ import { t } from '../i18n';
  */
 export default function BeheerScreen() {
   const router = useTabRouter();
-  const { locale } = useApp();
+  const { locale, bootstrap } = useApp();
   const resource = useResource('beheer', () => fetchAdminDashboard(locale), locale);
   const [door, setDoor] = useState<{ busy: boolean; message: string | null; ok: boolean }>({
     busy: false,
     message: null,
     ok: false,
   });
-  const [menu, setMenu] = useState(false);
-  const [query, setQuery] = useState<string | null>(null);
-  const [openGroups, setOpenGroups] = useState<Set<string>>(() => new Set());
+  const menu = useAdminMenu();
 
   const sections = resource.data?.sections ?? [];
-  const nav =
-    sections.length > 0 ? (
-      <View style={styles.nav}>
-        {query === null ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t('Overzicht, de onderdelen van de admin', 'Overview, the sections of the admin')}
-            accessibilityState={{ expanded: menu }}
-            onPress={() => setMenu(!menu)}
-            style={({ pressed }) => [styles.navSelect, pressed && styles.pressed]}
-          >
-            <Text style={styles.navSelectLabel}>{t('Overzicht', 'Overview')}</Text>
-            {menu ? <ChevronUp size={18} color={COLORS.ink} /> : <ChevronDown size={18} color={COLORS.ink} />}
-          </Pressable>
-        ) : (
-          <View style={styles.navSelect}>
-            <Search size={16} color={COLORS.muted} />
-            <TextInput
-              autoFocus
-              value={query}
-              onChangeText={setQuery}
-              placeholder={t('Zoek een onderdeel', 'Search a section')}
-              placeholderTextColor={COLORS.muted}
-              accessibilityLabel={t('Zoek een onderdeel van de admin', 'Search a section of the admin')}
-              style={styles.navInput}
-              returnKeyType="search"
-            />
-          </View>
-        )}
-        <HeadButton
-          accessibilityLabel={query === null ? t('Zoeken in de admin', 'Search the admin') : t('Zoeken sluiten', 'Close search')}
-          onPress={() => {
-            setQuery(query === null ? '' : null);
-            setMenu(false);
-          }}
-        >
-          {query === null ? <Search size={19} color={COLORS.ink} /> : <X size={19} color={COLORS.ink} />}
-        </HeadButton>
-      </View>
-    ) : null;
+  const nav = sections.length > 0 ? <AdminMenuBar menu={menu} label={t('Overzicht', 'Overview')} /> : null;
 
   const head = (
     // Zo laag mogelijk (eind november 2026): de terugknop en "Dashboard" op één
@@ -128,8 +88,11 @@ export default function BeheerScreen() {
 
   const data = resource.data;
 
-  const openLink = (link: { url: string; label: string; external: boolean }) => {
-    if (link.external || !isSite(link.url, data.adminUrl)) void WebBrowser.openBrowserAsync(link.url);
+  const openLink = (link: { url: string; label: string; external: boolean; key?: string }) => {
+    // De uitleendienst staat op een eigen adres; wie ze beheert, krijgt haar
+    // eigen scherm in de app in plaats van een browser.
+    if (link.key === 'logistics' && bootstrap?.abilities?.logisticsAdmin) router.push('/beheer-logistiek');
+    else if (link.external || !isSite(link.url, data.adminUrl)) void WebBrowser.openBrowserAsync(link.url);
     else router.push({ pathname: '/web', params: { url: link.url, title: link.label } });
   };
 
@@ -154,26 +117,7 @@ export default function BeheerScreen() {
       >
         {resource.stale ? <StaleNotice onRetry={() => void resource.refresh()} /> : null}
 
-        {query !== null ? (
-          <SearchResults sections={data.sections} query={query} onOpen={openLink} />
-        ) : menu ? (
-          <NavMenu
-            sections={data.sections}
-            open={openGroups}
-            onToggle={(key) =>
-              setOpenGroups((current) => {
-                const next = new Set(current);
-                if (next.has(key)) next.delete(key);
-                else next.add(key);
-                return next;
-              })
-            }
-            onOpen={(link) => {
-              setMenu(false);
-              openLink(link);
-            }}
-          />
-        ) : null}
+        <AdminMenuPanel menu={menu} sections={data.sections} onOpen={openLink} />
 
         {data.canOpenDoor ? (
           <View style={styles.door}>
@@ -251,134 +195,6 @@ export default function BeheerScreen() {
         </Pressable>
       </HeadScroll>
     </>
-  );
-}
-
-/**
- * De zijbalk van /admin als kaart: per groep een regel die openklapt, een los
- * onderdeel (`label: null`) meteen als link.
- */
-function NavMenu({
-  sections,
-  open,
-  onToggle,
-  onOpen,
-}: {
-  sections: AppAdminSection[];
-  open: Set<string>;
-  onToggle: (key: string) => void;
-  onOpen: (link: AppAdminLink) => void;
-}) {
-  return (
-    <View style={styles.menu}>
-      <Text style={styles.menuKicker}>{t('ALLES', 'ALL')}</Text>
-      {sections.map((section) => {
-        if (!section.label) {
-          return section.links.map((link) => <NavLink key={link.key} link={link} onOpen={onOpen} />);
-        }
-        const expanded = open.has(section.key);
-        return (
-          <View key={section.key}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityState={{ expanded }}
-              onPress={() => onToggle(section.key)}
-              style={({ pressed }) => [styles.menuGroup, pressed && styles.pressed]}
-            >
-              <NavIcon svg={section.icon} active={expanded} />
-              <Text style={[styles.menuGroupLabel, styles.flex, expanded && styles.menuGroupOpen]}>{section.label}</Text>
-              {expanded ? <ChevronUp size={18} color={COLORS.ink} /> : <ChevronDown size={18} color={COLORS.muted} />}
-            </Pressable>
-            {expanded ? (
-              <View style={styles.menuChildren}>
-                {section.links.map((link) => (
-                  <NavLink key={link.key} link={link} onOpen={onOpen} />
-                ))}
-              </View>
-            ) : null}
-          </View>
-        );
-      })}
-    </View>
-  );
-}
-
-function NavLink({ link, onOpen }: { link: AppAdminLink; onOpen: (link: AppAdminLink) => void }) {
-  return (
-    <Pressable
-      accessibilityRole={link.external ? 'link' : 'button'}
-      accessibilityLabel={link.external ? t(`${link.label}, opent een browser`, `${link.label}, opens a browser`) : link.label}
-      onPress={() => onOpen(link)}
-      style={({ pressed }) => [styles.menuLink, pressed && styles.menuLinkPressed]}
-    >
-      <NavIcon svg={link.icon} />
-      <Text style={styles.menuLinkLabel} numberOfLines={1}>
-        {link.label}
-      </Text>
-      {link.external ? <ExternalLink size={14} color={COLORS.muted} /> : null}
-    </Pressable>
-  );
-}
-
-/**
- * Het pictogram uit de zijbalk van /admin, als SVG-tekst van de server
- * (`lib/admin-nav-icons.tsx` op de site): dezelfde tekens als op de site, en geen
- * tweede lijst die hier zou moeten meelopen. Een oudere server stuurt er geen.
- */
-function NavIcon({ svg, active = false }: { svg?: string | null; active?: boolean }) {
-  if (!svg) return null;
-  return (
-    <View style={styles.navIcon} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      <SvgXml xml={svg} width={18} height={18} color={active ? COLORS.ink : COLORS.body} />
-    </View>
-  );
-}
-
-/** Zoeken over alle onderdelen, op naam en op de naam van de groep. */
-function SearchResults({
-  sections,
-  query,
-  onOpen,
-}: {
-  sections: AppAdminSection[];
-  query: string;
-  onOpen: (link: AppAdminLink) => void;
-}) {
-  const needle = query.trim().toLowerCase();
-  const hits = sections.flatMap((section) =>
-    section.links
-      .filter(
-        (link) =>
-          needle === '' ||
-          link.label.toLowerCase().includes(needle) ||
-          (section.label ?? '').toLowerCase().includes(needle),
-      )
-      .map((link) => ({ link, group: section.label })),
-  );
-  return (
-    <View style={styles.menu}>
-      {hits.length === 0 ? (
-        <Text style={styles.hint}>{t(`Geen onderdeel gevonden voor “${query.trim()}”.`, `No section found for “${query.trim()}”.`)}</Text>
-      ) : (
-        hits.map(({ link, group }) => (
-          <Pressable
-            key={link.key}
-            accessibilityRole={link.external ? 'link' : 'button'}
-            onPress={() => onOpen(link)}
-            style={({ pressed }) => [styles.menuLink, pressed && styles.menuLinkPressed]}
-          >
-            <NavIcon svg={link.icon} />
-            <View style={styles.flex}>
-              <Text style={styles.menuLinkLabel} numberOfLines={1}>
-                {link.label}
-              </Text>
-              {group ? <Text style={styles.hint}>{group}</Text> : null}
-            </View>
-            {link.external ? <ExternalLink size={14} color={COLORS.muted} /> : null}
-          </Pressable>
-        ))
-      )}
-    </View>
   );
 }
 
@@ -547,64 +363,6 @@ const styles = StyleSheet.create({
   error: { color: COLORS.dangerInk },
   ok: { color: COLORS.okInk, fontFamily: FONTS.semibold },
 
-  nav: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, marginTop: SPACING.lg },
-  navSelect: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: SPACING.sm,
-    height: 48,
-    paddingHorizontal: SPACING.lg,
-    borderRadius: RADIUS.pill,
-    backgroundColor: COLORS.surface,
-    ...CARD_SHADOW,
-  },
-  navSelectLabel: { fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.ink },
-  navInput: { flex: 1, ...TYPE.body, color: COLORS.ink, paddingVertical: 0 },
-  menu: {
-    backgroundColor: COLORS.surface,
-    borderRadius: 22,
-    paddingHorizontal: SPACING.md,
-    paddingVertical: SPACING.md,
-    ...CARD_SHADOW,
-  },
-  menuKicker: {
-    fontFamily: FONTS.semibold,
-    fontSize: 11,
-    letterSpacing: 1.4,
-    color: COLORS.muted,
-    paddingHorizontal: SPACING.sm,
-    paddingBottom: SPACING.xs,
-  },
-  navIcon: { width: 20, alignItems: 'center' },
-  menuGroup: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.sm + 2,
-    justifyContent: 'space-between',
-    minHeight: 48,
-    paddingHorizontal: SPACING.sm,
-  },
-  menuGroupLabel: { fontFamily: FONTS.medium, fontSize: 16, color: COLORS.body },
-  menuGroupOpen: { fontFamily: FONTS.semibold, color: COLORS.ink },
-  menuChildren: {
-    marginLeft: SPACING.md,
-    paddingLeft: SPACING.sm,
-    borderLeftWidth: 2,
-    borderLeftColor: COLORS.yellow,
-    marginBottom: SPACING.xs,
-  },
-  menuLink: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.sm + 2,
-    minHeight: 44,
-    paddingHorizontal: SPACING.md,
-    borderRadius: RADIUS.pill,
-  },
-  menuLinkPressed: { backgroundColor: COLORS.paper2 },
-  menuLinkLabel: { flexShrink: 1, fontFamily: FONTS.medium, fontSize: 15, color: COLORS.ink },
 
   door: {
     flexDirection: 'row',
@@ -725,7 +483,6 @@ const styles = StyleSheet.create({
   tileHost: { fontSize: 12, fontFamily: FONTS.regular, color: COLORS.muted },
   tileExternal: { position: 'absolute', top: 18, right: 18 },
 
-  group: { marginBottom: SPACING.sm },
 
   footer: {
     flexDirection: 'row',

@@ -145,6 +145,7 @@ export const TAB_ROUTES = {
     'mijn-tickets',
     'broodjes',
     'beheer',
+    'beheer-logistiek',
     'vervoer',
     'web',
     // Het liederboek.

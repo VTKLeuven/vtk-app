@@ -13,6 +13,7 @@ import type {
   AppBusRides,
   AppTrainConnections,
   AppAdminDashboard,
+  AppLogisticsAdmin,
   AppAlma,
   AppAlbumDetail,
   AppBurgieclanCourse,
@@ -801,6 +802,11 @@ export function fetchFriendTimetable(id: string): Promise<AppFriendTimetable> {
 
 export function fetchAdminDashboard(locale: AppLocale): Promise<AppAdminDashboard> {
   return apiFetch<AppAdminDashboard>(appApi('/beheer', { locale }));
+}
+
+/** Het beheer van de uitleendienst, voor wie `logistiek.manage` heeft. */
+export function fetchLogisticsAdmin(locale: AppLocale): Promise<AppLogisticsAdmin> {
+  return apiFetch<AppLogisticsAdmin>(appApi('/beheer/logistiek', { locale }));
 }
 
 /** De voordeur op afstand openen; de Pi kan even nodig hebben. */

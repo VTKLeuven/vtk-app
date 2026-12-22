@@ -211,6 +211,11 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
    tientallen tabellen en formulieren op twee plaatsen is ze twee keer kunnen
    breken. De scanner aan de deur is geen admin: het scannerspaneel kan enkel de
    rol `SCANNER` geven, aan de deur, aan wie komt bijspringen.
+   **Beheer Logistiek** (Meer, `abilities.logisticsAdmin`) werkt op dezelfde
+   manier: `/api/app/v1/beheer/logistiek` geeft het overzicht en de zijbalk van
+   logistiek.vtk.be/beheer, een onderdeel is de pagina van logistiek in
+   `web.tsx`. Wat een WebView daar niet zelf kan (downloaden, afdrukken,
+   teruggaan, het thema), staat in `src/webBridge.ts`.
 4. **iOS en Android doen hetzelfde.** Geen platformspecifieke schermen.
 5. **Geen dependency die de Expo SDK al dekt.**
 6. **Geen emoji in de UI**; iconen komen uit `lucide-react-native`. Het klavertje bij

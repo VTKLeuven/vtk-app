@@ -67,6 +67,7 @@ export function PageHead<T extends string = string>({
   tabs,
   compact = false,
   inline = false,
+  onBack,
   children,
 }: {
   title: string;
@@ -86,6 +87,11 @@ export function PageHead<T extends string = string>({
    * of eronder. Voor een scherm dat elke pixel nodig heeft, zoals Beheer.
    */
   inline?: boolean;
+  /**
+   * Wat de terugknop doet in plaats van een scherm terug: een WebView die eerst
+   * door haar eigen geschiedenis gaat.
+   */
+  onBack?: () => void;
   /** Extra inhoud onderaan de kop, op papier. */
   children?: React.ReactNode;
 }) {
@@ -107,7 +113,7 @@ export function PageHead<T extends string = string>({
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={backLabel}
-              onPress={() => router.back()}
+              onPress={onBack ?? (() => router.back())}
               hitSlop={8}
               style={({ pressed }) => [styles.back, styles.backInline, pressed && styles.pressed]}
             >
@@ -176,7 +182,7 @@ export function PageHead<T extends string = string>({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={backLabel}
-          onPress={() => router.back()}
+          onPress={onBack ?? (() => router.back())}
           hitSlop={8}
           style={({ pressed }) => [
             styles.back,
