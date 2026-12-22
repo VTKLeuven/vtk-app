@@ -8,6 +8,7 @@ import { answerQuiz, fetchQuiz, startQuiz } from '../api/endpoints';
 import { messageFor, useResource } from '../api/useResource';
 import { HeadScroll } from '../components/HeadScroll';
 import { PageHead } from '../components/PageHead';
+import { GamesGate } from '../components/spel/GameStop';
 import { QuestionText } from '../components/spel/QuestionText';
 import { Board } from '../components/spel/SpelCards';
 import { Button, Card, ErrorState, InlineError, Loading, SectionHeading } from '../components/ui';
@@ -26,6 +27,14 @@ import { COLORS, FONTS, PIXEL, RADIUS, SPACING } from '../theme/tokens';
  * vrienden het deden.
  */
 export default function QuizScreen() {
+  return (
+    <GamesGate title={t('Quiz van de dag', 'Daily quiz')}>
+      <Quiz />
+    </GamesGate>
+  );
+}
+
+function Quiz() {
   const router = useTabRouter();
   const { locale, viewer } = useApp();
   // Ook de quiz is geen studeren: de teller van Blokken staat zolang op pauze.

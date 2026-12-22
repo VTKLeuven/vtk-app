@@ -1030,6 +1030,11 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
   dus nooit `Math.random`**, enkel de `rng` uit dat zaadje. De tekeningen zijn
   pixelart als SVG (`src/pixel/`, kleuren in `PIXEL` in `tokens.ts`), in de stijl
   van de pixelstad, op een eigen pastel tegel zodat ze ook in het donker lezen.
+  **Je kan de spelletjes een tijd uitzetten** (22 december 2026, intake #57): onder Spelen en bij de
+  instellingen van je profiel (`GameStop`), tot een dag en uur dat je zelf kiest, hoogstens zestig
+  dagen. Tot dan zijn elk spel, de quiz, Almadle en je uitdagingen dicht en blijft enkel het weetje.
+  Het kan bewust niet terug of korter (`src/spel/stop.ts`, op het toestel): voeg daar geen uitweg aan
+  toe. Een nieuw scherm waar je speelt, hoort in `GamesGate`.
   **Almadle** (`almadle.tsx`, `src/spel/almadle.ts`, 9 december 2026) staat onder de quiz
   als tweede spel van de dag: raad het Alma-gerecht in zes beurten, hetzelfde gerecht als
   op almadle.be (repo `Almadle` naast deze, van Witse Panneels). Het gerecht en de lijst komen

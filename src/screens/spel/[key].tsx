@@ -9,6 +9,7 @@ import { messageFor, useResource } from '../../api/useResource';
 import { HeadScroll } from '../../components/HeadScroll';
 import { PageHead } from '../../components/PageHead';
 import { GameView } from '../../components/spel/games';
+import { GamesGate } from '../../components/spel/GameStop';
 import { ScreenDragArea } from '../../components/spel/ScreenDrag';
 import { Board } from '../../components/spel/SpelCards';
 import { Button, Card, Empty, InlineError, SectionHeading } from '../../components/ui';
@@ -56,7 +57,11 @@ export default function SpelScreen() {
       </HeadScroll>
     );
   }
-  return <Game info={info} duelId={params.duel ?? null} />;
+  return (
+    <GamesGate title={info.name}>
+      <Game info={info} duelId={params.duel ?? null} />
+    </GamesGate>
+  );
 }
 
 function Game({ info, duelId }: { info: GameInfo; duelId: string | null }) {

@@ -12,6 +12,7 @@ import { HeadScroll } from '../components/HeadScroll';
 import { PageHead } from '../components/PageHead';
 import { SearchField } from '../components/SearchField';
 import { CARD_SHADOW } from '../components/HomeSection';
+import { GamesGate } from '../components/spel/GameStop';
 import { Board } from '../components/spel/SpelCards';
 import { Card, ErrorState, Loading, SectionHeading } from '../components/ui';
 import { IS_EN, t } from '../i18n';
@@ -47,6 +48,14 @@ import { COLORS, FONTS, PIXEL, SPACING, TYPE } from '../theme/tokens';
  * vandaag al speelde voor deze versie, krijgt zijn uitslag zonder tijd erbij.
  */
 export default function AlmadleScreen() {
+  return (
+    <GamesGate title="Almadle">
+      <Almadle />
+    </GamesGate>
+  );
+}
+
+function Almadle() {
   const date = nowInLeuven().date;
   usePauseWhilePlaying(true);
   const resource = useResource('almadle', () => fetchAlmadle(date), date);

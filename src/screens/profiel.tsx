@@ -12,6 +12,7 @@ import { useResource } from '../api/useResource';
 import { signOut } from '../auth/session';
 import { AppVersion } from '../components/AppVersion';
 import { PageHead } from '../components/PageHead';
+import { GameStop } from '../components/spel/GameStop';
 import { Button, Card, SectionTitle } from '../components/ui';
 import { formatDay, formatTimeRange } from '../format';
 import { refreshPushRegistration } from '../push';
@@ -321,6 +322,7 @@ function Settings({
           onPress={() => setLocale(locale === 'nl' ? 'en' : 'nl')}
         />
       </Card>
+      <GameStop />
       {onOpenServer ? (
       <Card>
         <Text style={styles.title}>Server</Text>
