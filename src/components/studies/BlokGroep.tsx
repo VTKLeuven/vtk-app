@@ -642,7 +642,7 @@ const BoardPage = memo(function BoardPage({
                     place={row.place}
                     seconds={row.seconds}
                     now={back === 0}
-                    bird={back === 0 ? birdOf(group, row.member.userId) : null}
+                    bird={birdOf(back === 0 ? group.birds : board?.birds, row.member.userId)}
                     onOpen={onOpen}
                     onNudge={others && !row.member.isYou && !row.member.paused ? onNudge : undefined}
                     nudged={nudgedSet.has(row.member.userId)}

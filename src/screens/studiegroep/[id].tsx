@@ -6,6 +6,7 @@ import { memo, startTransition, useCallback, useEffect, useMemo, useRef, useStat
 import { Alert, AppState, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 
 import type {
+  AppStudyBirds,
   AppStudyLook,
   AppStudyFestivity,
   AppStudyGroup,
@@ -14,7 +15,7 @@ import type {
   AppStudyMemberState,
   AppStudyOverview,
 } from '../../api/contract';
-import { fetchStudyGroupCity, fetchStudyOverview, leaveStudyGroup, rejoinPraesidiumGroup } from '../../api/endpoints';
+import { fetchStudyGroupBoard, fetchStudyGroupCity, fetchStudyOverview, leaveStudyGroup, rejoinPraesidiumGroup } from '../../api/endpoints';
 import { messageFor, useKeptData, useResource } from '../../api/useResource';
 import { skyColor, useDarkness } from '../../blokken/daylight';
 import { isChristmas, themeToday } from '../../blokken/kerst';
@@ -26,7 +27,7 @@ import { YellowHead, YellowHeadButton } from '../../components/YellowHead';
 import { Island, type IslandFigure, type IslandPerson } from '../../components/studies/BlokEiland';
 import { askForBreak, NudgeSheet } from '../../components/studies/BlokBerichten';
 import { BreakCard } from '../../components/studies/BlokPauze';
-import { BirdsCard, birdsOf } from '../../components/studies/BlokVogels';
+import { anyBird, BirdsCard, birdsOf } from '../../components/studies/BlokVogels';
 import { EilandViewer } from '../../components/studies/EilandViewer';
 import { MemberAvatar } from '../../components/studies/blokArt';
 import { buildingName, minutesOf } from '../../blokken/buildings';
@@ -135,6 +136,17 @@ export default function StudiegroepScreen() {
     if (view.back === 0) void reloadCity();
   }, [overviewAt, view.back, reloadCity]);
 
+  // Een vorige dag heeft zijn eigen vogels (22 december 2026); tot dan stonden er altijd die van
+  // vandaag. Een vorige week of maand heeft er geen, en een oudere server stuurt ze niet mee.
+  const pastDay = view.scope === 'dag' && view.back > 0;
+  const dayBoard = useResource(
+    'studiegroep-stand',
+    () => fetchStudyGroupBoard(id, 'dag', view.back),
+    `${id}:dag:${view.back}`,
+    pastDay && Boolean(group),
+  );
+  const birds = (view.back === 0 ? group?.birds : dayBoard.data?.birds) ?? null;
+
   const dusk = useDarkness();
   const theme = themeToday(overview?.theme);
   // De stad groeit mee tot haar grootste plan (400 gebouwen); daarboven komt er een eiland bij
@@ -142,14 +154,14 @@ export default function StudiegroepScreen() {
   const islands = useMemo(() => splitIslands(city?.builds ?? EMPTY_BUILDS), [city]);
   const islandIndex = Math.min(islandPick ?? islands.length - 1, islands.length - 1);
   const islandBuilds = islands[islandIndex];
-  // Het nieuwste eiland is dat van nu: daar staan de vogels, wie wandelt en het feest.
+  // Op het nieuwste eiland staan de vogels van die dag, en enkel nu ook wie wandelt en het feest.
   const newestIsland = islandIndex === islands.length - 1;
   const islandPlots = useMemo<Plot[]>(() => islandBuilds.map(groupPlot), [islandBuilds]);
   const islandLook = useMemo<Look>(() => lookAt(theme, dusk), [theme, dusk]);
   const now = view.back === 0;
   const figures = useMemo<IslandFigure[]>(
-    () => (group && now && newestIsland ? islandBirds(group, islandBuilds) : EMPTY_FIGURES),
-    [group, now, newestIsland, islandBuilds],
+    () => (group && birds && newestIsland && !cityStale ? islandBirds(group, birds, islandBuilds) : EMPTY_FIGURES),
+    [group, birds, newestIsland, cityStale, islandBuilds],
   );
   const myLook = overview?.look ?? null;
   const people = useMemo(
@@ -292,6 +304,8 @@ export default function StudiegroepScreen() {
     <>
       <StudiegroepBody
         group={group}
+        birds={birds}
+        pastDay={pastDay}
         overview={overview}
         festivity={islandFestivity}
         width={width}
@@ -375,6 +389,9 @@ export default function StudiegroepScreen() {
 
 type StudiegroepBodyProps = {
   group: AppStudyGroup;
+  /** De vogels van de dag die in de ranglijst open staat. */
+  birds: AppStudyBirds | null;
+  pastDay: boolean;
   overview: AppStudyOverview;
   festivity: AppStudyFestivity | null;
   width: number;
@@ -412,6 +429,8 @@ type StudiegroepBodyProps = {
 /** De inhoud van het scherm, los van de bladen zodat het openen van een blad niets hertekent. */
 const StudiegroepBody = memo(function StudiegroepBody({
   group,
+  birds,
+  pastDay,
   overview,
   festivity,
   width,
@@ -446,7 +465,6 @@ const StudiegroepBody = memo(function StudiegroepBody({
 }: StudiegroepBodyProps) {
   const [asking, setAsking] = useState(false);
   const goal = (group.weeklyGoalMinutes ?? 0) * 60;
-  const hasBirds = Boolean(group.birds && (group.birds.early || group.birds.late || group.birds.long || group.birds.goal));
   const inlineIslandWidth = Math.min(width - SPACING.lg * 4, 320);
 
   return (
@@ -510,7 +528,7 @@ const StudiegroepBody = memo(function StudiegroepBody({
       ) : null}
 
       {/* De rare vogels onder Pauze en Porren (14 december 2026), zodat die knoppen dicht bij de ranglijst staan. */}
-      {hasBirds ? <MemoBirdsCard group={group} /> : null}
+      {anyBird(birds) ? <MemoBirdsCard group={group} birds={birds} past={pastDay} /> : null}
 
       {/* Wie wanneer examen heeft, en succes wensen (december 2026). */}
       <GroupExams group={group} />
@@ -659,14 +677,14 @@ function walkersOf(group: AppStudyGroup, mine: AppStudyLook | null): IslandPerso
  * De vogels op het dak van wie ze draagt, op zijn nieuwste gebouw van de periode; wie er meer
  * heeft, krijgt ze naast elkaar.
  */
-function islandBirds(group: AppStudyGroup, builds: AppStudyGroupBuild[]): IslandFigure[] {
+function islandBirds(group: AppStudyGroup, birds: AppStudyBirds, builds: AppStudyGroupBuild[]): IslandFigure[] {
   // Oudste eerst, dus het laatste per lid is het nieuwste.
   const newest = new Map(builds.map((build) => [build.userId, build.id]));
   return group.members.flatMap((member) => {
     const plot = newest.get(member.userId);
     if (!plot) return [];
     // Wie de haan en de specht is, draagt ze allebei, naast elkaar op zijn dak.
-    return birdsOf(group, member.userId).map((bird, slot) => ({ key: `${bird}-${member.userId}`, plot, figure: bird, spot: 'roof' as const, slot }));
+    return birdsOf(birds, member.userId).map((bird, slot) => ({ key: `${bird}-${member.userId}`, plot, figure: bird, spot: 'roof' as const, slot }));
   });
 }
 
