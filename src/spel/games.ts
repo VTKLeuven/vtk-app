@@ -62,7 +62,7 @@ const INFO: Record<AppGameKey, Omit<GameInfo, 'key' | 'kind'>> = {
   rekenen: {
     name: t('Hoofdrekenen', 'Mental maths'),
     tagline: t('Zonder rekenmachine, zoals in het eerste jaar', 'No calculator, like first year'),
-    howTo: t('Een minuut om zoveel mogelijk sommen op te lossen. Fout kost je twee seconden.', 'One minute to solve as many sums as you can. A wrong answer costs two seconds.'),
+    howTo: t('Een minuut om zoveel mogelijk sommen op te lossen. Fout kost je drie seconden.', 'One minute to solve as many sums as you can. A wrong answer costs three seconds.'),
     sprite: CALCULATOR,
     tile: 'yellow',
     unit: t('juist', 'correct'),
@@ -70,7 +70,7 @@ const INFO: Record<AppGameKey, Omit<GameInfo, 'key' | 'kind'>> = {
   eenheden: {
     name: t('Eenheden', 'Units'),
     tagline: t('Van km naar mm zonder te twijfelen', 'From km to mm without hesitating'),
-    howTo: t('Zet om naar de gevraagde eenheid. Een minuut, fout kost twee seconden.', 'Convert to the unit asked. One minute, a wrong answer costs two seconds.'),
+    howTo: t('Zet om naar de gevraagde eenheid. Een minuut, fout kost drie seconden.', 'Convert to the unit asked. One minute, a wrong answer costs three seconds.'),
     sprite: RULER,
     tile: 'sky',
     unit: t('juist', 'correct'),
@@ -78,7 +78,7 @@ const INFO: Record<AppGameKey, Omit<GameInfo, 'key' | 'kind'>> = {
   poorten: {
     name: t('Logica', 'Logic'),
     tagline: t('Een schakeling van drie of vier poorten', 'A circuit of three or four gates'),
-    howTo: t('Volg de schakeling van links naar rechts: wat komt er op het einde uit, 0 of 1? Drie poorten, later vier. Een minuut, fout kost twee seconden.', 'Follow the circuit from left to right: what comes out at the end, 0 or 1? Three gates, later four. One minute, a wrong answer costs two seconds.'),
+    howTo: t('Volg de schakeling van links naar rechts: wat komt er op het einde uit, 0 of 1? Drie poorten, later vier. Een minuut, fout kost drie seconden.', 'Follow the circuit from left to right: what comes out at the end, 0 or 1? Three gates, later four. One minute, a wrong answer costs three seconds.'),
     sprite: GATE,
     tile: 'periwinkle',
     unit: t('juist', 'correct'),
@@ -94,7 +94,7 @@ const INFO: Record<AppGameKey, Omit<GameInfo, 'key' | 'kind'>> = {
   elementen: {
     name: t('Elementen', 'Elements'),
     tagline: t('Het periodiek systeem, uit je hoofd', 'The periodic table, by heart'),
-    howTo: t('Welk element hoort bij het symbool? Een minuut, fout kost twee seconden.', 'Which element goes with the symbol? One minute, a wrong answer costs two seconds.'),
+    howTo: t('Welk element hoort bij het symbool? Een minuut, fout kost drie seconden.', 'Which element goes with the symbol? One minute, a wrong answer costs three seconds.'),
     sprite: FLASK,
     tile: 'sage',
     unit: t('juist', 'correct'),
@@ -182,7 +182,7 @@ const INFO: Record<AppGameKey, Omit<GameInfo, 'key' | 'kind'>> = {
   netwerk: {
     name: t('Vervangweerstand', 'Equivalent resistance'),
     tagline: t('Serie, parallel, en alles ertussen', 'Series, parallel and everything in between'),
-    howTo: t('Hoe groot is de weerstand tussen A en B? Eerst twee weerstanden, later vier. Een minuut, fout kost twee seconden.', "What's the resistance between A and B? Two resistors first, four later. One minute, a wrong answer costs two seconds."),
+    howTo: t('Hoe groot is de weerstand tussen A en B? Eerst twee weerstanden, later vier. Een minuut, fout kost drie seconden.', "What's the resistance between A and B? Two resistors first, four later. One minute, a wrong answer costs three seconds."),
     sprite: NETWORK,
     tile: 'peach',
     unit: t('juist', 'correct'),
@@ -190,7 +190,7 @@ const INFO: Record<AppGameKey, Omit<GameInfo, 'key' | 'kind'>> = {
   afgeleiden: {
     name: t('Afgeleiden', 'Derivatives'),
     tagline: t('Kettingregel zonder nadenken', 'Chain rule without thinking'),
-    howTo: t('Kies de afgeleide. Eerst de standaardfuncties, dan de kettingregel, later de productregel. Een minuut, fout kost twee seconden.', 'Pick the derivative. Standard functions first, then the chain rule, later the product rule. One minute, a wrong answer costs two seconds.'),
+    howTo: t('Kies de afgeleide. Eerst de standaardfuncties, dan de kettingregel, later de productregel. Een minuut, fout kost drie seconden.', 'Pick the derivative. Standard functions first, then the chain rule, later the product rule. One minute, a wrong answer costs three seconds.'),
     sprite: TANGENT,
     tile: 'sky',
     unit: t('juist', 'correct'),
@@ -198,7 +198,7 @@ const INFO: Record<AppGameKey, Omit<GameInfo, 'key' | 'kind'>> = {
   matrix: {
     name: t('Determinant', 'Determinant'),
     tagline: t('Lineaire algebra uit je hoofd', 'Linear algebra in your head'),
-    howTo: t('Wat is de determinant? Twee op twee, later drie op drie met nullen. Een minuut, fout kost twee seconden.', "What's the determinant? Two by two, later three by three with zeros. One minute, a wrong answer costs two seconds."),
+    howTo: t('Wat is de determinant? Twee op twee, later drie op drie met nullen. Een minuut, fout kost drie seconden.', "What's the determinant? Two by two, later three by three with zeros. One minute, a wrong answer costs three seconds."),
     sprite: MATRIX,
     tile: 'periwinkle',
     unit: t('juist', 'correct'),
@@ -206,7 +206,7 @@ const INFO: Record<AppGameKey, Omit<GameInfo, 'key' | 'kind'>> = {
   complex: {
     name: t('Complexe getallen', 'Complex numbers'),
     tagline: t('i² = −1, en verder', 'i² = −1, and onwards'),
-    howTo: t('Optellen, vermenigvuldigen, modulus, machten van i en het argument. Een minuut, fout kost twee seconden.', 'Add, multiply, modulus, powers of i and the argument. One minute, a wrong answer costs two seconds.'),
+    howTo: t('Optellen, vermenigvuldigen, modulus, machten van i en het argument. Een minuut, fout kost drie seconden.', 'Add, multiply, modulus, powers of i and the argument. One minute, a wrong answer costs three seconds.'),
     sprite: ARGAND,
     tile: 'lilac',
     unit: t('juist', 'correct'),
@@ -214,7 +214,7 @@ const INFO: Record<AppGameKey, Omit<GameInfo, 'key' | 'kind'>> = {
   reeksen: {
     name: t('Wat komt erna?', 'What comes next?'),
     tagline: t('Vind het patroon in de rij', 'Find the pattern'),
-    howTo: t('Vijf getallen: wat is het zesde? Hoe verder, hoe sluwer het patroon. Een minuut, fout kost twee seconden.', 'Five numbers: what is the sixth? The further you get, the sneakier the pattern. One minute, a wrong answer costs two seconds.'),
+    howTo: t('Vijf getallen: wat is het zesde? Hoe verder, hoe sluwer het patroon. Een minuut, fout kost drie seconden.', 'Five numbers: what is the sixth? The further you get, the sneakier the pattern. One minute, a wrong answer costs three seconds.'),
     sprite: SEQUENCE,
     tile: 'mint',
     unit: t('juist', 'correct'),
@@ -222,7 +222,7 @@ const INFO: Record<AppGameKey, Omit<GameInfo, 'key' | 'kind'>> = {
   reacties: {
     name: t('Reacties', 'Reactions'),
     tagline: t('Maak de vergelijking kloppend', 'Balance the equation'),
-    howTo: t('Welke kleinste gehele coëfficiënten maken de reactie kloppend? Tel de atomen. Een minuut, fout kost twee seconden.', 'Which smallest whole coefficients balance the reaction? Count the atoms. One minute, a wrong answer costs two seconds.'),
+    howTo: t('Welke kleinste gehele coëfficiënten maken de reactie kloppend? Tel de atomen. Een minuut, fout kost drie seconden.', 'Which smallest whole coefficients balance the reaction? Count the atoms. One minute, a wrong answer costs three seconds.'),
     sprite: TUBES,
     tile: 'rose',
     unit: t('juist', 'correct'),

@@ -10,17 +10,18 @@ import { RoundVisual } from '../Visuals';
 import type { GameProps } from './types';
 
 const DURATION_MS = 60_000;
-const PENALTY_MS = 2_000;
+/** Drie seconden en niet twee (intake #53): anders haalde blind tikken meer dan echt proberen. */
+const PENALTY_MS = 3_000;
 /** Hoogstens één antwoord per halve seconde: zo snel leest niemand een opgave, en blijven tikken op één hoek loont niet. */
 const ANSWER_GAP_MS = 500;
 
 /**
  * Een snel spelletje: een minuut, telkens een opgave met vier (of twee) knoppen,
  * met tekst of met een tekening (`optionVisuals`).
- * Juist telt één; fout kost twee seconden (of `penaltyMs`), en er telt hoogstens één antwoord per halve seconde. De opgaven komen uit `make` met het
- * zaadje, dus wie hetzelfde zaadje speelt, krijgt dezelfde reeks.
+ * Juist telt één; fout kost drie seconden, en er telt hoogstens één antwoord per halve
+ * seconde. De opgaven komen uit `make` met het zaadje, dus wie hetzelfde zaadje speelt, krijgt dezelfde reeks.
  */
-export function QuickFire({ seed, onDone, make, penaltyMs = PENALTY_MS }: GameProps & { make: RoundMaker; penaltyMs?: number }) {
+export function QuickFire({ seed, onDone, make }: GameProps & { make: RoundMaker }) {
   const rng = useMemo(() => makeRng(seed), [seed]);
   const [level, setLevel] = useState(0);
   const [round, setRound] = useState(() => make(rng, 0));
@@ -62,7 +63,7 @@ export function QuickFire({ seed, onDone, make, penaltyMs = PENALTY_MS }: GamePr
       setScore(scoreRef.current);
       void Haptics.selectionAsync();
     } else {
-      deadline.current -= penaltyMs;
+      deadline.current -= PENALTY_MS;
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
     }
     setFlash(good ? 'good' : 'bad');
