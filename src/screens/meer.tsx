@@ -71,6 +71,7 @@ export default function MeerScreen() {
     { label: t('Lokalen', 'Rooms'), onPress: () => router.push('/lokalen') },
     { label: t('Bibliotheken', 'Libraries'), onPress: () => router.push('/bib') },
     { label: t('Punten berekenen', 'Grade calculator'), onPress: () => router.push('/punten') },
+    { label: 'Flashcards', onPress: () => router.push('/flashcards') },
     { label: t("Foto's", 'Photos'), onPress: () => router.push('/albums') },
     { label: 'Media', onPress: () => router.push('/media') },
     { label: 'Piano', onPress: () => router.push('/piano') },

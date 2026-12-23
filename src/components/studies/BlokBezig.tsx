@@ -1,4 +1,4 @@
-import { ChevronDown, FileText, Lock, LockOpen, Maximize2, Pause, Play, SkipForward, Square } from 'lucide-react-native';
+import { ChevronDown, FileText, GalleryHorizontalEnd, Lock, LockOpen, Maximize2, Pause, Play, SkipForward, Square } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import { Alert, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -14,6 +14,7 @@ import { skyColor, useDarkness } from '../../blokken/daylight';
 import { themeToday } from '../../blokken/kerst';
 import { lookAt } from '../../blokken/sprites';
 import { CAN_LOCK, missingPermissions, setFocusChoice } from '../../focus';
+import { decksFor, dueCards, useDecks } from '../../flashcards';
 import { formatSpan, formatTime } from '../../format';
 import { t } from '../../i18n';
 import { useHeadFrame } from '../../layout';
@@ -62,6 +63,7 @@ export function BlokBezig({
   planning,
   onSubject,
   onDocuments,
+  onCards,
   wish,
   onWish,
   onNoWish,
@@ -90,6 +92,8 @@ export function BlokBezig({
   onSubject: (subject: string) => void;
   /** De documenten van je vak op Burgieclan; ontbreekt als het geen vak van daar is. */
   onDocuments?: () => void;
+  /** De flashcards van je vak; enkel te zien als je er hebt. */
+  onCards: () => void;
   /** Een taak of vak waarvan je de timer aantikte terwijl deze teller al liep (`src/blokken/next.ts`). */
   wish: NextStudy | null;
   onWish: (wish: NextStudy) => void;
@@ -113,6 +117,8 @@ export function BlokBezig({
   const draftRef = useRef('');
   const subject = session.subject?.trim() ?? '';
   const left = useLeftOff()(subject);
+  const decks = decksFor(useDecks().decks, subject).filter((deck) => deck.cards.length > 0);
+  const cards = decks.reduce((sum, deck) => sum + dueCards(deck, todayKey()).length, 0);
   const tasks = session.build?.tasks ?? [];
   // Wat je vandaag voor dit vak plande en nog niet bij je taken staat.
   const plannedToday = plannedLeft(planning, session.subject, tasks, todayKey());
@@ -332,6 +338,13 @@ export function BlokBezig({
                 {t('Documenten op Burgieclan', 'Documents on Burgieclan')}
               </Text>
               <FileText color={COLORS.muted} size={18} />
+            </Pressable>
+          ) : null}
+          {decks.length > 0 ? (
+            <Pressable key="flashcards" accessibilityRole="button" onPress={onCards} style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
+              <Text style={styles.rowTitle}>Flashcards</Text>
+              {cards > 0 ? <Text style={styles.rowValue}>{t(`${cards} voor vandaag`, `${cards} for today`)}</Text> : null}
+              <GalleryHorizontalEnd color={COLORS.muted} size={18} />
             </Pressable>
           ) : null}
           {footer}

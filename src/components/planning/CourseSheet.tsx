@@ -1,4 +1,4 @@
-import { ArrowRight, CalendarDays, CalendarPlus, CalendarRange, Calculator, FileText, GraduationCap, MapPin, Pencil, Shuffle, Timer } from 'lucide-react-native';
+import { ArrowRight, CalendarDays, CalendarPlus, CalendarRange, Calculator, FileText, GalleryHorizontalEnd, GraduationCap, MapPin, Pencil, Shuffle, Timer } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -8,6 +8,7 @@ import { useLeftOff } from '../../blokken/leftOff';
 import { brusselsInstant } from '../../brussels';
 import { shortTime } from '../../exams';
 import { formatSpan } from '../../format';
+import { decksFor, dueCards, useDecks } from '../../flashcards';
 import { finalScore, gradeText, MAX_SCORE, sameCourse, useGrades } from '../../grades';
 import { t } from '../../i18n';
 import { dayDistance, type BlokView as Blok } from '../../planning/blok';
@@ -55,11 +56,12 @@ export function CourseSheet({
   onExam: (exam: AppPlanningExam | null) => void;
   onSpread: () => void;
   onStart: (subject: string, task: string | null) => void;
-  /** Een scherm in de app: het lokaal, de documenten of je punten. */
-  onOpen: (target: { kind: 'room'; room: string } | { kind: 'documents'; id: string } | { kind: 'grades' }) => void;
+  /** Een scherm in de app: het lokaal, de documenten, je flashcards of je punten. */
+  onOpen: (target: { kind: 'room'; room: string } | { kind: 'documents'; id: string } | { kind: 'grades' } | { kind: 'cards' }) => void;
 }) {
   const notes = useExamNotes();
   const left = useLeftOff()(label);
+  const cards = decksFor(useDecks().decks, label).reduce((sum, deck) => sum + dueCards(deck, view.today).length, 0);
   const course = view.course(subject);
   const graded = useGrades().courses.find((item) => sameCourse(item, { id: subject, name: label }));
   const score = graded ? finalScore(graded) : null;
@@ -215,6 +217,11 @@ export function CourseSheet({
         {catalogue ? (
           <ActionRow icon={FileText} label={t('Documenten op Burgieclan', 'Documents on Burgieclan')} onPress={() => onOpen({ kind: 'documents', id: catalogue })} />
         ) : null}
+        <ActionRow
+          icon={GalleryHorizontalEnd}
+          label={cards > 0 ? t(`Flashcards, ${cards} voor vandaag`, `Flashcards, ${cards} for today`) : 'Flashcards'}
+          onPress={() => onOpen({ kind: 'cards' })}
+        />
         {exam && !past && note?.room ? (
           <ActionRow icon={MapPin} label={t('Toon de weg naar het lokaal', 'Show the way to the room')} onPress={() => onOpen({ kind: 'room', room: note.room })} />
         ) : null}

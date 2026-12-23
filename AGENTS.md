@@ -347,7 +347,7 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
    zelf plaats**: `HeadScroll` doet dat vanzelf, een andere scroll of lijst
    krijgt een `TabBarSpacer` (als `ListFooterComponent` bij een `FlatList`), en
    een vaste balk onderaan (bestellen) staat er met `barMargin` boven. De balk van de
-     ticketkeuze miste die marge tot 23 december 2026: "Bestellen" lag toen onder de tabbalk. Vergeet je
+   ticketkeuze miste die marge tot 23 december 2026: "Bestellen" lag toen onder de tabbalk, en "Reserveren" bij de Cursusdienst ook. Vergeet je
    dat, dan verdwijnt het laatste stuk van het scherm achter de balk. **De transportplanning (`vervoer.tsx`) volgt de app, maar
    haar agenda is exact die van logistiek.vtk.be** (drie dagen naast elkaar, de
    hele dag in beeld, dezelfde kleuren, arceringen en randen); verander daar
@@ -583,6 +583,14 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
   (`?vak=&naam=`), en daarna staat je punt in dat blad.
   **Enkel op het toestel**, weg bij het uitloggen, en het blijft een rekenmachine: zeg er niets
   over slagen, tolereren of een graad, want dat beslist KU Leuven per opleiding.
+- `src/flashcards.ts`, `src/screens/flashcards.tsx`, `src/screens/flashcards/`, `src/components/FlashcardForms.tsx` -
+  Flashcards (december 2026): stapels kaarten per vak om jezelf te overhoren. Wat je weet, komt terug na 1, 3, 7 en 14 dagen,
+  wat je niet weet, enkele kaarten later en morgen opnieuw. Een lijst plak je in uit Quizlet, Anki of Excel (`parseCards`), en een
+  stapel deel je als tekst die een ander weer inplakt. **Enkel op het toestel.** Uitloggen wist ze niet, anders dan je punten: het
+  is werk dat nergens anders staat, dus een stapel draagt haar eigenaar en is verborgen tot die weer inlogt (enkel het
+  verwijderen van je account wist ze). Te openen vanuit het blad van een vak in de blokkalender, een vak van Burgieclan, een
+  lopende sessie (enkel als je voor dat vak kaarten hebt), "Vandaag blokken" op Home (enkel als er vandaag terugkomen), Meer en
+  Zoeken; nooit vanaf het startscherm van Blokken. In de browser gaat oefenen met de spatiebalk en de pijltjes.
 - `src/campus/` - geografie, positiebepaling (`expo-location`) en wandelroutes
   op campus Arenberg voor de lokalenzoeker (`src/screens/lokalen.tsx`).
 - `src/alma.ts`, `src/screens/alma.tsx`, `src/components/AlmaToday.tsx` - de

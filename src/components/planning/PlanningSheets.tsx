@@ -100,7 +100,7 @@ export function Sheet({
  * dan net achter het klavier en je zag niet wat je typte. Zodra het klavier er is en de
  * scroll daardoor korter werd, schuift die tot het veld met wat marge erboven staat.
  */
-function useRevealFocused(keyboard: number) {
+export function useRevealFocused(keyboard: number) {
   const ref = useRef<ScrollViewInstance>(null);
   const offset = useRef(0);
   const height = useRef(0);

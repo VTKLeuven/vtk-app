@@ -76,8 +76,12 @@ export const TAB_ROUTES = {
     'almadle',
     'spel/[key]',
     'vrienden',
+    // Jezelf overhoren, vanuit "Vandaag blokken" (december 2026).
+    'flashcards',
+    'flashcards/[id]',
+    'flashcards/oefenen',
   ],
-  kalender: ['punten', 'evenement/[id]', 'ticket/[slug]',
+  kalender: ['punten', 'flashcards', 'flashcards/[id]', 'flashcards/oefenen', 'evenement/[id]', 'ticket/[slug]',
     'ticket-bestellen/[slug]', 'mijn-tickets', 'meldingen',
     // Een vak in de planner (Per vak) opent zijn pagina op Burgieclan, en daar een document.
     'vak/[id]', 'pdf',
@@ -112,6 +116,10 @@ export const TAB_ROUTES = {
     'web',
     // Een document van Burgieclan, in de app zelf.
     'pdf',
+    // Je flashcards, vanuit een vak of een lopende sessie (december 2026).
+    'flashcards',
+    'flashcards/[id]',
+    'flashcards/oefenen',
     // Op een VTK-dag staat het evenement op het eiland, en een tik opent het (met zijn tickets).
     'evenement/[id]',
     'ticket/[slug]',
@@ -143,6 +151,9 @@ export const TAB_ROUTES = {
     // Instellingen: alles wat je aan de app zelf kiest (december 2026). `/instellingen` is de servermodal.
     'voorkeuren',
     'punten',
+    'flashcards',
+    'flashcards/[id]',
+    'flashcards/oefenen',
     // Je bibliotheek kiezen, vanuit Instellingen.
     'bib',
     'alma',

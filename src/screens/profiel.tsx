@@ -16,6 +16,7 @@ import { SettingGroup, SettingRow } from '../components/SettingRow';
 import { Button, Card, CardList, SectionHeading } from '../components/ui';
 import { formatDay, formatTimeRange } from '../format';
 import { refreshPushRegistration } from '../push';
+import { deleteDecksOf } from '../flashcards';
 import { useApp } from '../state/app';
 import { useTabRouter } from '../navigation';
 import { COLORS, RADIUS, SPACING, TYPE } from '../theme/tokens';
@@ -76,8 +77,16 @@ export default function ProfielScreen() {
   }, [refresh]);
   // Weg is weg: ook wat er van jou enkel op dit toestel stond.
   const gone = viewer === null;
+  const account = useRef<string | null>(null);
   useEffect(() => {
-    if (gone && checkDeletion.current) void forgetAccount();
+    if (viewer) account.current = viewer.id;
+  }, [viewer]);
+  useEffect(() => {
+    if (gone && checkDeletion.current) {
+      void forgetAccount();
+      // Je flashcards blijven bij gewoon uitloggen staan; hier niet.
+      if (account.current) deleteDecksOf(account.current);
+    }
     checkDeletion.current = false;
   }, [gone]);
 

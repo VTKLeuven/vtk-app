@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type RefObject } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ChevronDown } from 'lucide-react-native';
 import { Alert, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -14,11 +14,13 @@ import { darkness } from '../../blokken/daylight';
 import { lookAt } from '../../blokken/sprites';
 import { formatSpan, formatTime } from '../../format';
 import { t } from '../../i18n';
+import { useKeyboardInset } from '../../keyboard';
 import { alertNotificationsDenied } from '../../localNotifications';
 import { useApp } from '../../state/app';
 import { IS_DARK } from '../../theme/mode';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../../theme/tokens';
 import { Button, Card } from '../ui';
+import { useRevealFocused } from '../planning/PlanningSheets';
 import { AvatarImage, BuildingImage, Choices, Coins, LandmarkImage, ProgressBar } from './blokArt';
 import { Instorting } from './BlokInstorting';
 import { TaskList } from './BlokTaken';
@@ -64,6 +66,9 @@ export function BlokKlaar({
   onClose: () => void;
 }) {
   const insets = useSafeAreaInsets();
+  // Een Modal schuift niet zelf op voor het klavier; de scroll wordt dan korter en toont het veld.
+  const keyboard = useKeyboardInset();
+  const [scrollRef, onScrollLayout, onScroll] = useRevealFocused(keyboard);
   const [tasks, setTasks] = useState(result.tasks ?? []);
   const [chosen, setChosen] = useState<string | null>(null);
   const [extra, setExtra] = useState<string | null>(null);
@@ -77,8 +82,11 @@ export function BlokKlaar({
   const [moved, setMoved] = useState<Record<string, 'busy' | 'done'>>({});
   const subjectRef = useRef(subject);
   const savedSubject = useRef(subject);
-  // Wat je net intikte onder "Waar ben je gebleven?"; sluiten bewaart het ook.
-  const leftDraft = useRef<{ subject: string; text: string } | null>(null);
+  // Wat je intikte onder "Waar ben je gebleven?"; null zolang je er niets aan deed.
+  const leftOff = useLeftOff();
+  const [left, setLeft] = useState<string | null>(null);
+  // Wat er bij dit vak stond voor je iets intikte: kies je toch een ander vak, dan komt dat terug.
+  const leftBefore = useRef('');
   // Hoe vaak je elk gebouw al had, zodat je bij een keuze ziet wat nieuw is (16 december 2026: een
   // lid had na een stopwatch twee keer hetzelfde, zonder het te weten). Zonder antwoord staat er niets.
   const [had, setHad] = useState<Map<string, number> | null>(null);
@@ -150,15 +158,29 @@ export function BlokKlaar({
     subjectRef.current = value;
     setSubject(value);
   };
+  /** Elke letter meteen: wie de app hierna wegveegt, is niets kwijt. */
+  const writeLeft = (text: string) => {
+    if (left === null) leftBefore.current = leftOff(subject) ?? '';
+    setLeft(text);
+    saveLeftOff(subject, text);
+  };
+  const moveLeft = (from: string, to: string) => {
+    if (left === null) return;
+    saveLeftOff(from, leftBefore.current);
+    leftBefore.current = leftOff(to) ?? '';
+    saveLeftOff(to, left);
+  };
   const doneSubject = () => {
     setPicking(false);
     const next = subjectRef.current.trim();
     if (next === savedSubject.current) return;
     const previous = savedSubject.current;
     savedSubject.current = next;
+    moveLeft(previous, next);
     onSubject(build.id, next);
     setStudySittingSubject(build.id, next).catch((error: unknown) => {
       savedSubject.current = previous;
+      moveLeft(next, previous);
       pickSubject(previous);
       onSubject(build.id, previous);
       Alert.alert(t('Dat lukte niet', 'That did not work'), messageFor(error instanceof Error ? error : null));
@@ -168,7 +190,6 @@ export function BlokKlaar({
   /** Sluiten terwijl je nog een vak aan het intikken was: dat vak telt, een leeggemaakt veld niet. */
   const leave = (next: () => void) => {
     if (picking && subjectRef.current.trim()) doneSubject();
-    if (leftDraft.current) saveLeftOff(leftDraft.current.subject, leftDraft.current.text);
     next();
   };
 
@@ -187,9 +208,12 @@ export function BlokKlaar({
   return (
     <Modal visible animationType="slide" onRequestClose={() => leave(onClose)} statusBarTranslucent>
       <ScrollView
-        style={styles.root}
+        ref={scrollRef}
+        style={[styles.root, { marginBottom: keyboard }]}
         keyboardShouldPersistTaps="handled"
-        automaticallyAdjustKeyboardInsets
+        onLayout={onScrollLayout}
+        onScroll={onScroll}
+        scrollEventThrottle={32}
         contentContainerStyle={[styles.content, { paddingTop: insets.top + SPACING.xl, paddingBottom: insets.bottom + SPACING.xl }]}
       >
         <View style={styles.head}>
@@ -418,7 +442,7 @@ export function BlokKlaar({
           </Card>
         ) : null}
 
-        {subject && !picking ? <LeftOffCard key={subject} subject={subject} draft={leftDraft} /> : null}
+        {subject && !picking ? <LeftOffCard subject={subject} text={left ?? leftOff(subject) ?? ''} onChange={writeLeft} /> : null}
 
         <BreakCard subject={build.subject} />
 
@@ -432,19 +456,13 @@ export function BlokKlaar({
 }
 
 /** Eén regel voor de volgende keer: bij dit vak staat ze er dan weer (`src/blokken/leftOff.ts`). */
-function LeftOffCard({ subject, draft }: { subject: string; draft: RefObject<{ subject: string; text: string } | null> }) {
-  const saved = useLeftOff()(subject);
-  const [text, setText] = useState(saved ?? '');
+function LeftOffCard({ subject, text, onChange }: { subject: string; text: string; onChange: (text: string) => void }) {
   return (
     <Card style={styles.card}>
       <Text style={styles.cardTitle}>{t('Waar ben je gebleven?', 'Where did you leave off?')}</Text>
       <TextInput
         value={text}
-        onChangeText={(value) => {
-          setText(value);
-          draft.current = { subject, text: value };
-        }}
-        onBlur={() => saveLeftOff(subject, text)}
+        onChangeText={onChange}
         placeholder={t('Bijvoorbeeld H4, oefening 12', 'For example ch. 4, exercise 12')}
         placeholderTextColor={COLORS.muted}
         accessibilityLabel={t('Waar ben je gebleven?', 'Where did you leave off?')}

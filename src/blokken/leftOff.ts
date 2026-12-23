@@ -18,7 +18,8 @@ const EMPTY: Notes = {};
 const listeners = new Set<() => void>();
 let current: Notes | null = null;
 
-const keyOf = (subject: string) => subject.trim().toLowerCase();
+// Een sessie bewaart hoogstens zestig tekens van een vak; de blokkalender kent de volle naam.
+const keyOf = (subject: string) => subject.trim().toLowerCase().slice(0, 60).trim();
 
 function read(): Notes {
   if (current) return current;

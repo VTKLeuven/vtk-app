@@ -1,10 +1,11 @@
-import { PencilLine, Timer } from 'lucide-react-native';
+import { GalleryHorizontalEnd, PencilLine, Timer } from 'lucide-react-native';
 
 import type { AppBurgieclanCourse } from '../../api/contract';
 import { fetchPlanning, fetchStudyStats } from '../../api/endpoints';
 import { useResource } from '../../api/useResource';
 import { setNextStudy } from '../../blokken/next';
 import { shortTime } from '../../exams';
+import { decksFor, dueCards, useDecks } from '../../flashcards';
 import { formatSpan } from '../../format';
 import { t } from '../../i18n';
 import { useTabRouter } from '../../navigation';
@@ -35,6 +36,7 @@ export function CourseStudy({ course }: { course: AppBurgieclanCourse }) {
   useKeepFresh(planningResource.reload, statsResource.reload);
   const planning = planningResource.data;
   const stats = statsResource.data;
+  const { decks } = useDecks();
   if (!viewer) return null;
 
   const { date: today } = nowInLeuven();
@@ -46,6 +48,10 @@ export function CourseStudy({ course }: { course: AppBurgieclanCourse }) {
     null;
   const exam = mine?.exam && mine.exam.date >= today ? mine.exam : null;
   const open = mine ? mine.tasks - mine.done : 0;
+
+  // De naam uit je planning, want die koos je ook in Samen blokken.
+  const label = mine?.label ?? course.name;
+  const cards = decksFor(decks, label).reduce((sum, deck) => sum + dueCards(deck, today).length, 0);
 
   const names = new Set([nameOf(course.name), ...(mine ? [nameOf(mine.label)] : [])]);
   const seconds = (stats?.subjects ?? []).reduce((sum, entry) => (entry.name && names.has(nameOf(entry.name)) ? sum + entry.seconds : sum), 0);
@@ -80,6 +86,13 @@ export function CourseStudy({ course }: { course: AppBurgieclanCourse }) {
           onPress={() => router.push({ pathname: '/kalender', params: { tab: 'planning', blok: '1', vak: mine.key, n: String(Date.now()) } })}
         />
       ) : null}
+      <SettingRow
+        key="flashcards"
+        icon={GalleryHorizontalEnd}
+        label="Flashcards"
+        hint={cards > 0 ? t(`${cards} voor vandaag`, `${cards} for today`) : undefined}
+        onPress={() => router.push({ pathname: '/flashcards', params: { vak: label } })}
+      />
     </CardList>
   );
 }

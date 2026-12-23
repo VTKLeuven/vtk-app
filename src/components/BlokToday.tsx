@@ -1,4 +1,4 @@
-import { Check, ChevronRight, Play } from 'lucide-react-native';
+import { Check, ChevronRight, GalleryHorizontalEnd, Play } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { AppLocale, AppPlanning, AppPlanningTask } from '../api/contract';
@@ -6,6 +6,7 @@ import { fetchStudyOverview } from '../api/endpoints';
 import { useResource, type Resource } from '../api/useResource';
 import { setNextStudy } from '../blokken/next';
 import { shortTime } from '../exams';
+import { dueCards, useDecks } from '../flashcards';
 import { formatSpan } from '../format';
 import { t } from '../i18n';
 import { useTabRouter } from '../navigation';
@@ -74,12 +75,15 @@ function TodayCard({
   const handle = usePlanning(locale, resource);
   const study = useResource('studeren', fetchStudyOverview, userId);
 
+  const { decks } = useDecks();
+
   // Terug van een sessie: opnieuw. De planning ververst Home zelf.
   useKeepFresh(study.reload);
 
   if (!handle.data) return null;
   // De planning kan uit de leescache van gisteren komen; vandaag is dan toch vandaag.
   const view = buildBlok({ ...handle.data, today });
+  const cards = decks.reduce((sum, deck) => sum + dueCards(deck, today).length, 0);
   const next = view.next;
   // Vandaag of morgen examen: dan staan je lokaal en je notitie bovenaan.
   const near = examsNear(view.exams, nowInLeuven());
@@ -120,7 +124,7 @@ function TodayCard({
         <ChevronRight color={COLORS.muted} size={18} />
       </Pressable>
       {near.length > 0 ? <ExamDay exams={near} all={view.exams} today={today} /> : null}
-      {showExam && next && next.days <= EXAM_NEAR && !near.some((exam) => exam.id === next.exam.id) ? (
+      {showExam && next && next.days <= EXAM_NEAR && near.length === 0 ? (
         <Text style={styles.exam}>
           {t(
             `Examen ${next.exam.subjectLabel} ${dayDistance(next.exam.date, today)}, ${shortDay(next.exam.date)}${next.exam.time && next.days < 2 ? ` om ${shortTime(next.exam.time)}` : ''}`,
@@ -163,6 +167,14 @@ function TodayCard({
               .filter(Boolean)
               .join(', ')}
           </Text>
+        </Pressable>
+      ) : null}
+
+      {cards > 0 ? (
+        <Pressable accessibilityRole="button" onPress={() => router.push('/flashcards')} style={({ pressed }) => [styles.cards, pressed && styles.pressed]}>
+          <GalleryHorizontalEnd size={17} color={COLORS.strong} />
+          <Text style={styles.cardsText}>{cards === 1 ? t('1 flashcard voor vandaag', '1 flashcard for today') : t(`${cards} flashcards voor vandaag`, `${cards} flashcards for today`)}</Text>
+          <ChevronRight size={17} color={COLORS.muted} />
         </Pressable>
       ) : null}
 
@@ -275,6 +287,9 @@ const styles = StyleSheet.create({
   swatch: { width: 9, height: 9, borderRadius: 3 },
   courseText: { ...TYPE.small, flexShrink: 1, color: COLORS.muted },
   play: { width: 38, height: 38, borderRadius: RADIUS.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.wash },
+
+  cards: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, minHeight: 40 },
+  cardsText: { flex: 1, fontFamily: FONTS.semibold, fontSize: 15, lineHeight: 20, color: COLORS.strong },
 
   actions: { flexDirection: 'row', gap: SPACING.sm },
   pill: {

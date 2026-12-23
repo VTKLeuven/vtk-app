@@ -872,6 +872,7 @@ export function BlokkenView({
           onWish={takeWish}
           onNoWish={() => setNextStudy(null)}
           onDocuments={course ? () => router.push(`/vak/${course}`) : undefined}
+          onCards={() => router.push({ pathname: '/flashcards', params: { vak: session.subject ?? '' } })}
           away={
             session.awaySince ? (
               <BlokVergeten session={session} busy={busy} onKeep={() => void keepAway()} onStopAt={(at) => void stopAt(at)} />
