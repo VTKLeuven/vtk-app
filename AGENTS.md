@@ -593,6 +593,10 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
   (`?vak=&naam=`), en daarna staat je punt in dat blad.
   **Enkel op het toestel**, weg bij het uitloggen, en het blijft een rekenmachine: zeg er niets
   over slagen, tolereren of een graad, want dat beslist KU Leuven per opleiding.
+- `src/mockExam.ts`, `src/screens/proefexamen.tsx` - Proefexamen (december 2026, vanuit het blad van een vak in de
+  blokkalender, Meer en Zoeken): een oud examen onder tijd, met aan welke vraag je best zit en een melding halverwege, een kwartier
+  voor het einde en op het einde (`proefexamen-`, met geluid). Daarna zet je er zelf een score bij. Het loopt door als je de app
+  verlaat, staat los van Samen blokken (een rij opent daar de timer met het vak al klaar), en staat enkel op het toestel, weg bij het uitloggen.
 - `src/flashcards.ts`, `src/screens/flashcards.tsx`, `src/screens/flashcards/`, `src/components/FlashcardForms.tsx` -
   Flashcards (december 2026): stapels kaarten per vak om jezelf te overhoren. Wat je weet, komt terug na 1, 3, 7 en 14 dagen,
   wat je niet weet, enkele kaarten later en morgen opnieuw. Een lijst plak je in uit Quizlet, Anki of Excel (`parseCards`, ook

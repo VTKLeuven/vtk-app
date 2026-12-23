@@ -1,4 +1,4 @@
-import { ArrowRight, CalendarDays, CalendarPlus, CalendarRange, Calculator, FileText, GalleryHorizontalEnd, GraduationCap, MapPin, Pencil, Shuffle, Timer } from 'lucide-react-native';
+import { ArrowRight, CalendarDays, CalendarPlus, CalendarRange, Calculator, FileText, GalleryHorizontalEnd, GraduationCap, Hourglass, MapPin, Pencil, Shuffle, Timer } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -11,6 +11,7 @@ import { formatSpan } from '../../format';
 import { decksFor, dueCards, useDecks } from '../../flashcards';
 import { finalScore, gradeText, MAX_SCORE, sameCourse, useGrades } from '../../grades';
 import { t } from '../../i18n';
+import { mocksFor, useMockExams } from '../../mockExam';
 import { dayDistance, type BlokView as Blok } from '../../planning/blok';
 import { examNoteOf, useExamNotes } from '../../planning/examNotes';
 import { addDays, EXAM_MINUTES, shortDay } from '../../planning/grid';
@@ -58,7 +59,7 @@ export function CourseSheet({
   onSpread: () => void;
   onStart: (subject: string, task: string | null) => void;
   /** Een scherm in de app: het lokaal, de documenten, je flashcards of je punten. */
-  onOpen: (target: { kind: 'room'; room: string } | { kind: 'documents'; id: string } | { kind: 'grades' } | { kind: 'cards' }) => void;
+  onOpen: (target: { kind: 'room'; room: string } | { kind: 'documents'; id: string } | { kind: 'grades' } | { kind: 'cards' } | { kind: 'mock' }) => void;
   /** Je verdeelt je open taken opnieuw: wat er verhuist, voor "Ongedaan maken". */
   onMove: (moves: { id: string; from: string; to: string }[]) => void;
 }) {
@@ -69,6 +70,13 @@ export function CourseSheet({
   const graded = useGrades().courses.find((item) => sameCourse(item, { id: subject, name: label }));
   const score = graded ? finalScore(graded) : null;
   const exam = course?.exam ?? null;
+  const mocks = useMockExams();
+  const lastMock = mocksFor(mocks.done, label).find((item) => item.score !== null);
+  const mockLabel = mocks.running
+    ? t('Je proefexamen is bezig', 'Your practice exam is running')
+    : lastMock
+      ? t(`Proefexamen op tijd, laatst ${lastMock.score}/${MAX_SCORE}`, `Timed practice exam, last ${lastMock.score}/${MAX_SCORE}`)
+      : t('Proefexamen op tijd', 'Timed practice exam');
   const past = exam !== null && exam.date < view.today;
   const note = exam ? examNoteOf(exam, view.exams, notes) : null;
   const catalogue = /^course:(.+)$/.exec(subject)?.[1] ?? null;
@@ -233,6 +241,7 @@ export function CourseSheet({
           label={cards > 0 ? t(`Flashcards, ${cards} voor vandaag`, `Flashcards, ${cards} for today`) : 'Flashcards'}
           onPress={() => onOpen({ kind: 'cards' })}
         />
+        {!past ? <ActionRow icon={Hourglass} label={mockLabel} onPress={() => onOpen({ kind: 'mock' })} /> : null}
         {exam && !past && note?.room ? (
           <ActionRow icon={MapPin} label={t('Toon de weg naar het lokaal', 'Show the way to the room')} onPress={() => onOpen({ kind: 'room', room: note.room })} />
         ) : null}

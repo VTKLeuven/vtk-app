@@ -35,7 +35,8 @@ Notifications.setNotificationHandler({
     // De meldingen van je teller (`src/blokken/alarms.ts`) klinken ook met de app open: wie
     // met de telefoon op tafel studeert, moet horen dat zijn tijd of zijn pauze om is (intake #43).
     // Ook de pauze tussen twee sessies (`src/blokken/breather.ts`).
-    shouldPlaySound: /^blok(-|pauze$)/.test(notification.request.identifier),
+    // En je proefexamen (`src/mockExam.ts`).
+    shouldPlaySound: /^(blok(-|pauze$)|proefexamen-)/.test(notification.request.identifier),
     shouldSetBadge: false,
   }),
 });

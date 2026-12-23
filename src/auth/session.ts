@@ -7,6 +7,7 @@ import { apiFetch, ApiError, baseUrl } from '../api/client';
 import { endDemoSession, isDemoSession } from '../demo/demo';
 import { resetFocus } from '../focus';
 import { clearGrades } from '../grades';
+import { clearMocks } from '../mockExam';
 import { IS_EN } from '../i18n';
 import { clearLeftOff } from '../blokken/leftOff';
 import { clearExamNotes } from '../planning/examNotes';
@@ -88,6 +89,7 @@ export async function forgetOwnData(): Promise<void> {
   clearRecentDocuments();
   clearDocumentFiles();
   clearGrades();
+  clearMocks();
   forgetLastStudy();
   setNextStudy(null);
   clearExamNotes();

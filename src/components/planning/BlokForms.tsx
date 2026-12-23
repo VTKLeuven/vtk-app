@@ -260,12 +260,17 @@ export function Stepper({
   value,
   min,
   max,
+  step = 1,
+  format = String,
   onChange,
 }: {
   label: string;
   value: number;
   min: number;
   max: number;
+  step?: number;
+  /** Hoe de waarde er staat, bijvoorbeeld als "3u 15". */
+  format?: (value: number) => string;
   onChange: (next: number) => void;
 }) {
   return (
@@ -274,16 +279,16 @@ export function Stepper({
       accessible
       accessibilityRole="adjustable"
       accessibilityLabel={label}
-      accessibilityValue={{ text: String(value) }}
+      accessibilityValue={{ text: format(value) }}
       accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
-      onAccessibilityAction={(event) => onChange(Math.min(max, Math.max(min, value + (event.nativeEvent.actionName === 'increment' ? 1 : -1))))}
+      onAccessibilityAction={(event) => onChange(Math.min(max, Math.max(min, value + (event.nativeEvent.actionName === 'increment' ? step : -step))))}
     >
       <Text style={styles.stepperLabel}>{label}</Text>
-      <Pressable disabled={value <= min} hitSlop={6} onPress={() => onChange(value - 1)} style={({ pressed }) => [styles.step, value <= min && styles.disabled, pressed && styles.pressed]}>
+      <Pressable disabled={value <= min} hitSlop={6} onPress={() => onChange(Math.max(min, value - step))} style={({ pressed }) => [styles.step, value <= min && styles.disabled, pressed && styles.pressed]}>
         <Minus size={16} color={COLORS.strong} />
       </Pressable>
-      <Text style={styles.stepperValue}>{value}</Text>
-      <Pressable disabled={value >= max} hitSlop={6} onPress={() => onChange(value + 1)} style={({ pressed }) => [styles.step, value >= max && styles.disabled, pressed && styles.pressed]}>
+      <Text style={[styles.stepperValue, format !== String && styles.stepperWide]}>{format(value)}</Text>
+      <Pressable disabled={value >= max} hitSlop={6} onPress={() => onChange(Math.min(max, value + step))} style={({ pressed }) => [styles.step, value >= max && styles.disabled, pressed && styles.pressed]}>
         <Plus size={16} color={COLORS.strong} />
       </Pressable>
     </View>
@@ -351,5 +356,6 @@ const styles = StyleSheet.create({
   stepper: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, minHeight: 48 },
   stepperLabel: { ...TYPE.body, flex: 1, color: COLORS.ink },
   stepperValue: { minWidth: 26, textAlign: 'center', fontFamily: FONTS.bold, fontSize: 17, color: COLORS.ink, fontVariant: ['tabular-nums'] },
+  stepperWide: { minWidth: 64 },
   step: { width: 38, height: 38, borderRadius: RADIUS.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.wash },
 });
