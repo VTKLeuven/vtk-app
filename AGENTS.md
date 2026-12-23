@@ -819,14 +819,14 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
   `nl...`, want `C` is gedeeld en een bestaande naam overschrijven kleurt een ander gebouw anders. Hij
   staat schuin in het raster (zijn voorkant op de diagonaal), want enkel zo wordt elk blokje van zijn
   gezicht een vol pixel; zijn naamplaatje staat wel recht, want schuin of plat lazen de letters niet.
-  **Twaalf gebouwen uit de binnenstad staan klaar maar zijn nog niet te bouwen** (23 december 2026,
-  `scripts/blokken/binnenstad.py`, kleuren `bs...` en `bt...`): Janseniustoren, Tweebronnen, Tafelrond, M Leuven,
+  **Zestien gebouwen uit de binnenstad staan klaar maar zijn nog niet te bouwen** (23 december 2026,
+  `scripts/blokken/binnenstad.py`, kleuren `bs...`, `bt...` en `bu...`): Janseniustoren, Tweebronnen, Tafelrond, M Leuven,
   Abdij van Vlierbeek, Sint-Geertruikerk, Grote Spui, Anatomisch Theater, Wijsbegeerte, Stadsschouwburg,
-  Sint-Kwintenskerk en Sint-Jacobskerk. Hun tekening, ruïne, naam en weetje zitten al in `sprites.json`
+  Sint-Kwintenskerk, Sint-Jacobskerk, STUK, Sint-Donatustoren, Iers College en Provinciehuis. Hun tekening, ruïne, naam en weetje zitten al in `sprites.json`
   en `buildings.ts`, maar de app toont enkel wat in `STUDY_BUILDINGS` staat. Zet daarvoor in het contract op
   de site, achteraan, `jansenius` 25, `tweebronnen` 120, `tafelrond` 130, `museumm` 165, `vlierbeek` 215,
-  `geertrui` 290, `spui` 30, `anatomie` 40, `wijsbegeerte` 50, `schouwburg` 95, `kwinten` 155 en `jacob` 205
-  minuten, en draai dan `contract:sync` hier en `blokken:sync` in burgieclan. `maak.py` vraagt numpy, Pillow, networkx en scipy; een `uv venv` met die
+  `geertrui` 290, `spui` 30, `anatomie` 40, `wijsbegeerte` 50, `schouwburg` 95, `kwinten` 155, `jacob` 205,
+  `stuk` 175, `donatus` 25, `iers` 115 en `provincie` 195 minuten, en draai dan `contract:sync` hier en `blokken:sync` in burgieclan. `maak.py` vraagt numpy, Pillow, networkx en scipy; een `uv venv` met die
   vier maakt alles byte voor byte opnieuw. Toen ging elke duur maal 4/3: de Universiteitshal duurt 8 uur en blijft het
   langste, net zo lang als de langste sessie (`STUDY_MAX_SECONDS`). Een gebouw dat voor die dag
   begon, houdt op de site zijn oude duur (`builtMinutes` in het contract, `StudyBuild.minutes`);

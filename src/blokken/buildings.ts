@@ -468,6 +468,31 @@ const INFO: Record<string, Info> = {
       'The bell hangs on the outside of the tower. The church stands on marshland and closed in 1963 because it kept sinking.',
     ),
   },
+  stuk: {
+    name: 'STUK',
+    fact: t('Vroeger zaten hier de labo\'s van scheikunde. Het kunstencentrum verhuisde er in 2002 naartoe.', 'This used to be the chemistry labs. The arts centre moved in in 2002.'),
+  },
+  donatus: {
+    name: t('Sint-Donatustoren', 'Saint Donatus Tower'),
+    fact: t(
+      'De toren hoorde bij de eerste stadsmuur van Leuven. Een stuk van die muur in het park stortte in 2011 in.',
+      'The tower was part of the first city wall of Leuven. A stretch of that wall in the park collapsed in 2011.',
+    ),
+  },
+  iers: {
+    name: t('Iers College', 'Irish College'),
+    fact: t(
+      'Ierse minderbroeders stichtten het in 1607. Sinds 1983 zit er het Leuvens Instituut voor Ierland in Europa.',
+      'Irish Franciscans founded it in 1607. Since 1983 it has housed the Leuven Institute for Ireland in Europe.',
+    ),
+  },
+  provincie: {
+    name: t('Provinciehuis', 'Provincial House'),
+    fact: t(
+      'Een ontwerp van de Portugese architect Gonçalo Byrne, gekozen in een internationale wedstrijd.',
+      'Designed by the Portuguese architect Gonçalo Byrne, chosen in an international competition.',
+    ),
+  },
 };
 
 /** Een gebouw dat deze app nog niet kent, komt van een nieuwere server. */

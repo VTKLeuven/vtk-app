@@ -1,6 +1,7 @@
-"""Twaalf gebouwen uit de binnenstad erbij (eind december 2026): de Janseniustoren, Tweebronnen, het Tafelrond,
+"""Zestien gebouwen uit de binnenstad erbij (eind december 2026): de Janseniustoren, Tweebronnen, het Tafelrond,
 Museum M, de abdij van Vlierbeek en de Sint-Geertruikerk, en daarna de Grote Spui, het Anatomisch Theater, het
-houten huis van Wijsbegeerte, de Stadsschouwburg, de Sint-Kwintenskerk en de Sint-Jacobskerk.
+houten huis van Wijsbegeerte, de Stadsschouwburg, de Sint-Kwintenskerk en de Sint-Jacobskerk, en als laatste
+STUK, de Sint-Donatustoren, het Iers College en het Provinciehuis.
 
 Nagetekend naar foto's, elk op het gewone perceel van 60 bij 36. Hun kleuren heten `bs...`, want `C` is
 gedeeld en een bestaande naam overschrijven kleurt een ander gebouw anders.
@@ -631,5 +632,167 @@ def jacob():
   for x in range(24,40,4): v.box(x,28,G,x+3,30,G+2,'leaf','leaf2')
   wagen(v,5,33,'#3B6FB8',8); wagen(v,27,33,'white2',8); lantaarn(v,41,33,10); mens(v,17,30,'red'); mens(v,47,34,'white'); tree(v,1,4,10); return v
 
+# ── De derde vier, met hun eigen kleuren achteraan (`bu...`) ─────────────────
+C.update(bubaks='#B0583F',bubaks2='#A24E37',buwit='#D9D4C6',buwit2='#CBC5B5',buwit3='#B9B3A3',buglas='#7F93A3',buglas2='#92A6B5',buzink='#9BA3AB',buzink2='#8B939B',
+  buletter='#1F2126',buletter2='#2B2E35',bubalk='#A9ACA8',bumuur='#8E8B84',bumuur2='#807D76',burots='#CFC6AE',burots2='#BDB398',burots3='#8F8570',buijzer='#5B4A3E',
+  bupleister='#EFEBDF',bupleister2='#E3DECF',busteen='#C6C4BD',bupoort='#4A3428',bupoort2='#3E2B21',bubruin='#9C6650',bubruin2='#8E5B46',buband='#CDB48A',bukruis='#C9803F',
+  bugrijs='#8F8B86',bugrijs2='#827E79',buzij='#B4AFA8',buzij2='#A7A29B',buruit='#7FA3C4',buruit2='#6C90B2',bugoud='#D9A83C',bubrons='#5C6E64',bubrons2='#4D5E55',butreur='#B9A648',butreur2='#A29039')
+
+def stuk():
+  """STUK in de Naamsestraat: beneden witte steen, daarboven rode baksteen met witte blokken rond de vensters, zagen
+  van zink op het dak, en ervoor de zwarte letters op hun muurtje, onder een schuine stalen balk."""
+  v=V(60,36,56); ground(v,'cobble','cobble2'); v.box(0,31,1,60,36,2,'asfalt','asfalt2'); v.box(0,30,1,60,31,2,'stone2')
+  a,b,c,d=2,5,58,22; H=G+34
+  v.box(a,b,G,c,d,G+11,'buwit','buwit2'); v.box(a,b,G+11,c,d,H,'bubaks','bubaks2')
+  for z in(G+2,G+11,G+19,G+27): v.box(a,d-1,z,c,d+(z>G+2),z+1,'buwit2','buwit3'); v.box(c-1,b,z,c+(z>G+2),d,z+1,'buwit2','buwit3')
+  def raam(f,at,u,z,w,h,rood):                                             # een segmentboog met een witte latei en dorpel
+    vlak(v,f,at,u-(rood),z+h,w+2*rood,1,'buwit'); vlak(v,f,at,u-(rood),z-1,w+2*rood,1,'buwit' if rood else 'buwit3')
+    vlak(v,f,at,u,z,w,h,'buglas'); vlak(v,f,at,u+w//2,z,1,h,'buglas2')
+  for k in range(9):
+    x=a+2+k*6
+    for z,h,r in((G+4,6,0),(G+13,5,1),(G+21,5,1)): raam('v',d-1,x,z,3,h,r)
+    vlak(v,'v',d-1,x,G+29,3,3,'buglas'); vlak(v,'v',d-1,x+1,G+29,1,3,'buwit3')
+  for k in range(3):
+    y=b+1+k*5
+    for z,h,r in((G+4,6,0),(G+13,5,1),(G+21,5,1)): raam('r',c-1,y+1,z,3,h,r)
+    vlak(v,'r',c-1,y+1,G+29,3,3,'buglas')
+  v.box(a-1,b-1,H,c+1,d+1,H+1,'buwit2','buwit3')
+  for k in range(9):                                                        # de zagen: steil glas en een schuin vlak van zink
+    x=a+1+k*6
+    for i in range(6): v.box(x+i,b+1,H+1,x+i+1,d-2,H+2+i,'buzink','buzink2')
+    v.box(x+5,b+2,H+2,x+6,d-3,H+6,'buglas2')
+  v.box(a,d-3,H+1,a+8,d,H+4,'bubaks','bubaks2')                            # de topgevel links
+  for k in range(4): v.box(a+k,d-3,H+4+k,a+8-k,d,H+5+k,'bubaks','bubaks2'); v.p(a+k,d-1,H+4+k,'buwit'); v.p(a+7-k,d-1,H+4+k,'buwit')
+  vlak(v,'v',d-1,a+3,H+2,2,3,'buglas')
+  vlak(v,'v',d-1,51,G,5,8,'buwit3'); vlak(v,'v',d-1,52,G,3,7,'dark'); vlak(v,'v',d-1,52,G+5,3,1,'buglas'); v.box(50,d,G,57,d+2,G+1,'buwit3')
+  for x,k in((49,'red'),(57,'green')): vlak(v,'v',d,x,G+4,1,5,k)
+  # het muurtje met de letters, zes breed en met strepen van twee
+  y=27; v.box(4,y-1,G,50,y+2,G+3,'bumuur','bumuur2'); v.box(4,y-1,G+3,50,y+2,G+4,'buwit3')
+  L=dict(S=('.####.','######','##..##','##....','###...','.####.','...###','....##','##..##','######','.####.'),T=('######','######')+('..##..',)*9,
+    U=('##..##',)*9+('######','.####.'),K=('##..##','##..##','##.##.','##.##.','####..','###...','####..','##.##.','##.##.','##..##','##..##'))
+  for n,t_ in enumerate('STUK'):
+    for r,row in enumerate(L[t_]):
+      for i,q in enumerate(row):
+        if q=='#': v.box(9+n*9+i,y,G+14-r,10+n*9+i,y+1,G+15-r,'buletter')
+  for x in range(4,58):                                                      # de balk, van laag links naar hoog rechts
+    z=G+16+(x-4)*8//53; v.box(x,y-1,z,x+1,y+1,z+2,'bubalk'); v.p(x,y,z,'steel2')
+  v.box(5,y,G+4,6,y+1,G+16,'bubalk'); v.box(56,y,G,57,y+1,G+24,'bubalk')
+  fietsen(v,(7,13,51),33); mens(v,24,32,'red'); mens(v,40,33,'geel'); mens(v,46,32,'white'); return v
+
+def donatus():
+  """De Sint-Donatustoren in het stadspark: een halfronde ruïne van witte zandsteen met donkere banden, op een heuveltje,
+  met de nissen van de weergang aan de open kant, een stuk van de stadsmuur en een treurbeuk ernaast."""
+  v=V(60,36,44); ground(v,'grass','grass2'); cx,cy=33,15
+  for x in range(60):                                                       # het pad en het heuveltje
+    m=30+int(round(1.6*math.sin(x/9))); v.box(x,m,1,x+1,m+3,2,'path','cobble2')
+  for k,r in enumerate((15,14,13)): cil(v,cx,cy-1,r,G+k-0,G+k+1,'grass' if k%2 else 'grass2','grass2')
+  B=G+3; R=10; top=B+26
+  for x in range(cx-R,cx+R+1):
+    for y in range(cy-R,cy+R+1):
+      q=(x-cx)**2+(y-cy)**2
+      if q>R*R+2: continue
+      i=q>(R-3)**2                                                          # de dikke muur, en binnenin de vulling
+      open_=x<cx+7 and y>cy-2                                              # links vooraan is de toren open
+      h=(top if not open_ else B+8+(x-cx)//3)-((x*5+y*3)%3 if open_ else (x+2*y)%3==0)
+      if not i: h=min(h,B+5) if open_ else h
+      for z in range(B-2,h):
+        k='burots3' if z in(B+5,B+12,B+13) or (z==B+19 and x%4) else ('burots','burots','burots2','burots','burots','burots2','burots3')[(x*x+y*3+z*z*5+x*z)%7]
+        v.p(x,y,z,k)
+  # de binnenmuur met de twee nissen en de poort eronder, naar voren gekeerd
+  for x in range(cx-R+2,cx+1): v.box(x,cy-3,B,x+1,cy-1,top-1-(x*3)%2,'burots','burots2')
+  def nis(x,z,w,h):
+    vlak(v,'v',cy-2,x-1,z,w+2,h+1,'burots3'); vlak(v,'v',cy-2,x,z,w,h-1,'btschiet'); vlak(v,'v',cy-2,x+1,z+h-1,w-2,1,'btschiet')
+  nis(cx-7,B+12,4,9); nis(cx-1,B+12,4,9); nis(cx-4,B+3,5,6)
+  for u,z in((cx+4,B+2),(cx-4,B+2)):
+    for j in range(4): op(v,'v',u,z+j,'btschiet',0,36)
+  for j in range(4): op(v,'r',cy+2,B+16+j,'btschiet',0,60); op(v,'r',cy+2,B+7+j,'btschiet',0,60)
+  # een stuk stadsmuur dat naar achteren wegloopt
+  for x in range(cx+R-1,58):
+    h=G+15-(x-cx-R)//3-(x*7)%3; v.box(x,9,1,x+1,13,h,'burots','burots2'); v.p(x,12,G+5,'burots3')
+  for x in(46,52): vlak(v,'v',12,x,G+1,3,5,'btschiet'); vlak(v,'v',12,x,G+6,3,1,'burots3')
+  # klimop, de treurbeuk, en wie er op een bank zit
+  for z in range(B-1,B+12):
+    for x in range(cx-R,cx-R+7):
+      if (x*7+z*5+x*z)%9>3+(z-B)//3: op(v,'v',x,z,'btklim' if (x+z)%3 else 'btklim2',0,36)
+  for x in range(cx+2,cx+R): v.box(x,cy-7,top-1,x+1,cy-5+(x%3),top+1+(x*5)%3//2,'btklim','btklim2')
+  tx,ty=11,16; v.box(tx,ty,G,tx+2,ty+2,G+20,'wood')
+  for x in range(tx-9,tx+10):                                               # takken als gordijnen, met gaten ertussen
+    for y in range(ty-9,ty+10):
+      q=math.hypot(x-tx-.5,y-ty-.5); n=(x*7+y*13+x*y)%5
+      if q>8.4+n*.25: continue
+      bo=G+22+n//2-int(q*q/8); on=bo-4 if q<5.5 else G+1+(x*5+y*11+x*y)%9
+      if q<5.5 or n:
+        for z in range(on,bo): v.p(x,y,z,('butreur','butreur','butreur2','#8F9E45')[(x*3+y*5+z//4)%4])
+  for x,y,h in((50,4,9),(57,6,8),(56,20,9),(4,4,8)): tree(v,x,y,h)
+  bank(v,44,27); mens(v,46,28,'red'); v.box(39,27,G,41,29,G+3,'green','green'); mens(v,20,31,'geel'); mens(v,30,33,'white'); lantaarn(v,52,28,8); return v
+
+def iers():
+  """Het Iers College op het Pater Damiaanplein: een witte muur met de blauwstenen poort en Sint-Antonius in zijn nis,
+  en erachter het klooster in bruine baksteen met lichte banden, rond een tuin met hagen."""
+  v=V(60,36,46); ground(v,'grass','grass2'); v.box(0,30,1,60,36,2,'cobble','cobble2')
+  def vleugel(x0,y0,x1,y1,h,axis):
+    v.box(x0,y0,G,x1,y1,G+h,'bubruin','bubruin2'); v.box(x0,y0,G,x1,y1,G+2,'busteen')
+    for z in(G+9,G+h-1): v.box(x0,y0,z,x1,y1,z+1,'buband')
+    n=(y1-y0) if axis=='x' else (x1-x0); zadel(v,x0,y0,x1,y1,G+h,n//2+1,'bubruin','bubruin2','bslei','bslei2',axis)
+  def ramen(f,at,p,q):
+    for z in(G+3,G+11):
+      for u in range(p,q-2,5):
+        vlak(v,f,at,u,z,3,5,'white'); vlak(v,f,at,u,z,1,4,'win'); vlak(v,f,at,u+2,z,1,4,'win'); vlak(v,f,at,u,z+5,3,1,'bukruis')
+  vleugel(2,3,50,13,18,'x'); vleugel(48,3,58,27,18,'y'); ramen('v',12,6,46); ramen('r',57,5,26); ramen('v',26,50,58)
+  v.box(24,12,G,30,16,G+9,'steel2'); vlak(v,'v',15,25,G,4,8,'glas'); vlak(v,'v',15,27,G,1,8,'steel')      # de glazen inkom
+  v.box(2,11,G,12,21,G+24,'bubruin','bubruin2'); v.box(1,10,G+24,13,22,G+25,'buband'); v.pyr(1,10,13,22,G+25,12,'bslei','bslei2'); v.box(7,16,G+37,8,17,G+42,'dark'); v.box(6,16,G+40,9,17,G+41,'dark')
+  for z in(G+4,G+11,G+18): rij(v,'v',20,4,11,z,2,4,4,'win','buband')
+  for x in(18,34,42): v.box(x,7,G+22,x+2,9,G+28,'bubruin2'); v.box(x,7,G+28,x+2,9,G+29,'buband')
+  # de tuin
+  v.box(24,16,1,30,28,2,'path'); v.box(14,21,1,48,23,2,'path')
+  for x0,x1 in((14,23),(31,46)): v.box(x0,18,G,x1,20,G+3,'taxus','taxus2'); v.box(x0,24,G,x1,26,G+3,'taxus','taxus2')
+  tree(v,19,16,11,'#8DAA4C','#7B983F'); tree(v,40,17,12,'#8DAA4C','#7B983F')
+  # de witte muur aan het plein, en de poort die erbovenuit steekt
+  v.box(0,28,G,60,30,G+7,'bupleister','bupleister2'); v.box(0,28,G+7,60,31,G+8,'bslei','bslei2')
+  v.box(17,27,G,37,30,G+20,'bupleister','bupleister2'); v.box(16,27,G+20,38,31,G+21,'bslei','bslei2')
+  at=30
+  for i in range(-6,7):                                                       # de rondboog in blauwe steen, met de donkere poort
+    t=abs(i)/6.5; h=6+int(round(6*math.sqrt(max(0,1-t*t)))); v.box(27+i,at,G,28+i,at+1,G+h+1,'busteen')
+    if abs(i)<5:
+      hh=5+int(round(5*math.sqrt(max(0,1-(abs(i)/5.2)**2)))); v.box(27+i,at,G,28+i,at+1,G+hh,'bupoort2' if i%2 else 'bupoort')
+  v.box(27,at,G,28,at+1,G+9,'bupoort2'); v.box(26,at,G+4,27,at+1,G+5,'gold')
+  v.box(25,at,G+13,30,at+1,G+15,'busteen'); v.box(25,at,G+15,30,at+1,G+19,'busteen'); v.box(26,at,G+15,29,at+1,G+18,'bumuur2'); v.box(27,at,G+15,28,at+1,G+17,'white'); v.p(27,at,G+17,'huid')
+  v.box(34,30,G+9,37,31,G+10,'busblauw'); v.box(35,30,G+4,36,31,G+5,'dark')
+  v.box(43,30,G,44,31,G+16,'steel')                                         # de vlag van Ierland
+  for k,q in enumerate(('green','white','oranjerood')): v.box(44+k*2,30,G+12,46+k*2,31,G+16,q)
+  mens(v,12,33,'green'); mens(v,31,33,'red'); mens(v,40,34,'white'); fietsen(v,(3,50),32); lantaarn(v,20,33,10); return v
+
+def provincie():
+  """Het Provinciehuis van Vlaams-Brabant, boven de sporen aan het station: een plaat van grijze natuursteen met een lint
+  van vensters op elke verdieping, een gouden erker op de blinde zijgevel, en op het plein Europa op de stier."""
+  v=V(60,36,74); ground(v,'natsteen','natsteen2'); a,b,c,d=13,6,45,20; n=11; H=G+4+n*5
+  v.box(0,29,1,60,36,2,'grass','grass2')
+  v.box(a+1,b+1,G,c-1,d-1,G+5,'buruit2','buruit'); v.box(a,b,G+4,c,d,H+4,'bugrijs','bugrijs2')
+  for x in range(a,c,6): v.box(x,d-1,G,x+1,d,G+5,'bugrijs2')
+  v.box(c-1,b,G,c,d,H+4,'buzij','buzij2')
+  for z in range(G+7,H+4,4): vlak(v,'r',c-1,b,z,d-b,1,'buzij2')
+  for k in range(n):
+    z=G+6+k*5
+    for x in range(a+1,c-2): v.box(x,d-1,z,x+1,d,z+2,'white2' if (x-a)%4==0 else 'buruit2' if (x*3+k*5)%7==0 else 'buruit')
+  v.box(a,b,H+4,c,d,H+5,'buzij2'); v.box(a+4,b+3,H+5,a+20,d-4,H+8,'bugrijs2','bugrijs')
+  v.box(c,b+4,H-9,c+3,b+9,H-4,'bugoud'); v.box(c+2,b+5,H-8,c+3,b+8,H-5,'buruit2')                   # de gouden erker
+  x0,z0=c-7,H                                                                # het sterretje van de provincie
+  for i,j in((0,0),(0,1),(0,-1),(0,2),(0,-2),(1,1),(-1,-1),(1,-1),(-1,1),(2,1),(-2,-1),(2,-1),(-2,1)): v.p(x0+i,d-1,z0+j+0,'white')
+  v.box(a-9,b+3,G,a,d-2,G+9,'buzij','buzij2'); rij(v,'v',d-3,a-8,a-1,G+3,2,4,3,'buruit')                 # de lage vleugels
+  v.box(c,b+1,G,58,d-3,G+7,'buruit','buruit2'); v.box(c,b,G+7,59,d-2,G+8,'bugrijs2','bugrijs')
+  for x in range(c+2,58,4): v.box(x,d-4,G,x+1,d-3,G+7,'white2')
+  v.box(26,d,G+5,34,d+3,G+6,'white2'); vlak(v,'v',d-1,27,G,6,5,'glas')
+  for k,(p,q,r) in enumerate((('geel','geel','geel'),('zwart2','geel','red'),('busblauw','geel','busblauw'),('white','white','busblauw'))):   # de vlaggen
+    x=5+k*6; v.box(x,27,G,x+1,28,G+17,'steel'); v.box(x+1,27,G+12,x+2,28,G+16,p); v.box(x+2,27,G+12,x+3,28,G+16,q); v.box(x+3,27,G+12,x+4,28,G+16,r)
+  # de stier met Europa op zijn rug
+  v.box(39,25,G,53,31,G+1,'white2'); v.box(44,27,G+5,51,30,G+9,'bubrons','bubrons2'); v.box(42,27,G+7,45,30,G+11,'bubrons')
+  for x in(44,49):
+    for y in(27,29): v.box(x,y,G+1,x+1,y+1,G+5,'bubrons2')
+  v.box(39,27,G+9,43,30,G+12,'bubrons2'); v.box(40,29,G+12,41,30,G+14,'white2'); v.box(40,27,G+12,41,28,G+14,'white2'); v.box(51,28,G+4,52,29,G+9,'bubrons2')
+  v.box(46,28,G+9,49,30,G+10,'btgrijs'); v.box(46,28,G+10,47,29,G+13,'btgrijs'); v.p(46,28,G+13,'btgrijs'); v.box(44,28,G+11,46,29,G+12,'btgrijs')
+  for x in range(0,60,3): v.box(x,33,G,x+3,36,G+2+(x//3)%2,'leaf2','leaf')
+  for x,y in((54,24),(3,20)): tree(v,x,y,9)
+  mens(v,22,24,'red'); mens(v,31,25,'white'); mens(v,35,30,'geel'); return v
+
 N=dict(jansenius=jansenius,tweebronnen=tweebronnen,tafelrond=tafelrond,museumm=museumm,vlierbeek=vlierbeek,geertrui=geertrui,
-  spui=spui,anatomie=anatomie,wijsbegeerte=wijsbegeerte,schouwburg=schouwburg,kwinten=kwinten,jacob=jacob)
+  spui=spui,anatomie=anatomie,wijsbegeerte=wijsbegeerte,schouwburg=schouwburg,kwinten=kwinten,jacob=jacob,stuk=stuk,donatus=donatus,iers=iers,provincie=provincie)
