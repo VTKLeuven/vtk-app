@@ -24,13 +24,13 @@ export const longDay = (date: string) =>
 export const monthTitle = (month: string) => `${MONTHS_LONG[Number(month.slice(5, 7)) - 1]} ${month.slice(0, 4)}`;
 export const colourOf = (index: number) => COURSE_COLORS[index % COURSE_COLORS.length];
 
-const TIME = /^([01]?\d|2[0-3])[:.u]([0-5]\d)$/;
+const TIME = /^([01]?\d|2[0-3])(?:[:.uh]([0-5]\d)|[uh])?$/i;
 
-/** Een getypt uur: "9:00", "9.00" en "9u00" worden "09:00"; leeg is geen uur. */
+/** Een getypt uur: "9:00", "9.00", "9u00", "9u" en "9" worden "09:00"; leeg is geen uur. */
 export function typedTime(text: string): { value: string | null; invalid: boolean } {
   const trimmed = text.trim();
   const match = TIME.exec(trimmed);
-  return { value: match ? `${match[1].padStart(2, '0')}:${match[2]}` : null, invalid: trimmed !== '' && !match };
+  return { value: match ? `${match[1].padStart(2, '0')}:${match[2] ?? '00'}` : null, invalid: trimmed !== '' && !match };
 }
 
 export type Picked = { key: string; label: string };
@@ -93,7 +93,8 @@ export function CoursePicker({
 
   const needle = typed.toLowerCase();
   const own = view.options.filter((o) => !needle || o.label.toLowerCase().includes(needle)).slice(0, needle ? 5 : 8);
-  const catalogue = found.filter((c) => !own.some((o) => o.key === c.key));
+  // Een vak dat je al hebt, staat er niet nog eens bij uit de catalogus.
+  const catalogue = found.filter((c) => !view.options.some((o) => o.key === c.key || o.label.trim().toLowerCase() === c.label.trim().toLowerCase()));
   const exact = [...own, ...catalogue].some((o) => o.label.toLowerCase() === needle);
   const open = focused || typed.length > 0;
 

@@ -10,6 +10,7 @@ import { useLeftOff } from '../../blokken/leftOff';
 import { TOTAL_CLOCK_PREF } from '../../blokken/totalClock';
 import { asksSwitch, switchesTo, type NextStudy } from '../../blokken/next';
 import { plannedLeft } from '../../blokken/planned';
+import { tasksOfSubject } from '../../blokken/sessionTasks';
 import { skyColor, useDarkness } from '../../blokken/daylight';
 import { themeToday } from '../../blokken/kerst';
 import { lookAt } from '../../blokken/sprites';
@@ -210,7 +211,7 @@ export function BlokBezig({
       ) : null}
 
       <View style={styles.body}>
-        {away || !wish ? null : <SwitchCard wish={wish} subject={subject} tasks={tasks} busy={busy} onYes={() => onWish(wish)} onNo={onNoWish} />}
+        {away || !wish ? null : <SwitchCard build={session.build?.id ?? ''} wish={wish} subject={subject} tasks={tasks} busy={busy} onYes={() => onWish(wish)} onNo={onNoWish} />}
         {away ?? (
           <>
             <View style={styles.time}>
@@ -418,6 +419,7 @@ export function BlokBezig({
  * gebeurde er dan niets, en gingen je uren naar het vak waar je al mee bezig was.
  */
 function SwitchCard({
+  build,
   wish,
   subject,
   tasks,
@@ -425,6 +427,7 @@ function SwitchCard({
   onYes,
   onNo,
 }: {
+  build: string;
   wish: NextStudy;
   subject: string;
   tasks: AppStudyTask[];
@@ -433,9 +436,11 @@ function SwitchCard({
   onNo: () => void;
 }) {
   const other = switchesTo(wish, subject);
-  const known = tasks.some((task) => task.text === wish.task);
+  // "Hoofdstuk 1" van een ander vak is niet deze taak.
+  const own = tasksOfSubject(build, tasks, subject, other ?? subject);
+  const known = own.some((task) => task.text === wish.task);
   const full = !known && tasks.length >= STUDY_MAX_TASKS;
-  if (!asksSwitch(wish, subject, tasks)) return null;
+  if (!asksSwitch(wish, subject, own)) return null;
   return (
     <Card style={styles.switch}>
       <Text style={styles.switchTitle}>

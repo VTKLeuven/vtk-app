@@ -82,7 +82,7 @@ export function RepeatPicker({ task, view, handle, onDone }: { task: AppPlanning
       <View style={styles.days}>
         {shown.map((day) => {
           const on = !skipped.includes(day);
-          const others = view.day(day).tasks.length;
+          const others = view.day(day).tasks.filter((other) => !other.done).length;
           return (
             <Pressable
               key={day}

@@ -1,5 +1,5 @@
 import type { AppPlanning, AppPlanningTask, AppStudyTask } from '../api/contract';
-import { openItems } from '../planning/blok';
+import { examsOver, openItems } from '../planning/blok';
 import { daysBetween } from '../planning/grid';
 
 /**
@@ -15,6 +15,13 @@ export const SUBJECT_LENGTH = 60;
 
 const same = (text: string) => text.trim().toLowerCase();
 const subjectOf = (task: AppPlanningTask) => (task.subjectLabel ?? '').slice(0, SUBJECT_LENGTH);
+
+/**
+ * De naam van een taak in een sessie waar er al een zo heet van een ander vak: "Hoofdstuk 1" van
+ * twee vakken, want zo noemt Leerstof verdelen ze. Zonder het vak erbij ging je vinkje naar het
+ * vak waar je eerst aan zat.
+ */
+export const taskOfSubject = (subject: string, text: string) => `${subject}: ${text}`.slice(0, TASK_LENGTH);
 
 export type Planned = {
   id: string;
@@ -66,8 +73,9 @@ const MAX_OVERDUE = 4;
 
 /** Wat je eerder plande en nog moet inhalen, het recentste eerst. */
 export function overdueFor(planning: AppPlanning | null, today: string): (Planned & { date: string })[] {
+  const over = examsOver(planning?.block?.exams ?? [], today);
   return (planning?.block?.tasks ?? [])
-    .filter((task) => task.date < today && !task.done)
+    .filter((task) => task.date < today && !task.done && !over(task.subject))
     .sort((a, b) => b.date.localeCompare(a.date))
     .slice(0, MAX_OVERDUE)
     .map((task) => ({ ...plannedOf(task), date: task.date }));
@@ -97,7 +105,8 @@ export function deadlinesFor(planning: AppPlanning | null, today: string): (Plan
 export function plannedLeft(planning: AppPlanning | null, subject: string | null, tasks: AppStudyTask[], today: string): string[] {
   const taken = new Set(tasks.map((task) => same(task.text)));
   const left = plannedFor(planning, today).flatMap((item) =>
-    item.task && (!item.subject || same(item.subject) === same(subject ?? '')) && !taken.has(same(item.task)) ? [item.task] : [],
+    item.task && (!item.subject || same(item.subject) === same(subject ?? '')) && !taken.has(same(item.task)) && !taken.has(same(taskOfSubject(subject ?? '', item.task)))
+      ? [item.task] : [],
   );
   return [...new Set(left)];
 }
@@ -115,10 +124,12 @@ export function plannedMatch(
   today: string,
   done: boolean,
 ): AppPlanningTask | null {
+  const named = (title: string) =>
+    same(title.slice(0, TASK_LENGTH)) === same(text) || (subject !== null && same(taskOfSubject(subject, title)) === same(text));
   const matches = (planning?.block?.tasks ?? []).filter(
     (task) =>
       task.date <= today &&
-      same(task.title.slice(0, TASK_LENGTH)) === same(text) &&
+      named(task.title) &&
       (!task.subjectLabel || same(subjectOf(task)) === same(subject ?? '')),
   );
   const best = (list: AppPlanningTask[]) => list.find((task) => task.date === today) ?? list.at(-1);

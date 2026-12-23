@@ -306,7 +306,8 @@ export function BlokView({
               view={view}
               handle={handle}
               onStart={startTimer}
-              onAddExam={() => setExamSheet({ date: selected, exam: null, course: null })}
+              // Vandaag staat vanzelf gekozen; enkel een dag die je zelf aantikte, vullen we in.
+              onAddExam={() => setExamSheet({ date: selected === view.today ? null : selected, exam: null, course: null })}
               onEditExam={(exam) => setExamSheet({ date: exam.date, exam, course: null })}
               onStudied={() => router.push({ pathname: '/blok-statistieken', params: { dag: selected } })}
               onFreed={() => askPush(selected)}
@@ -599,7 +600,7 @@ function ListTask({ task, view, handle, onStart }: { task: AppPlanningTask; view
   // Wat net getypt is, tot de planning terugkomt met de nieuwe titel.
   const [pending, setPending] = useState<string | null>(null);
   const shown = pending ?? ownTitle;
-  const missed = !task.done && task.date < view.today;
+  const missed = view.isMissed(task);
   const label = courseLabel && ownTitle ? `${courseLabel}: ${ownTitle}` : courseLabel || ownTitle;
   const colour = course ? colourOf(course.colour) : COLORS.line2;
 
@@ -794,7 +795,7 @@ function MonthCalendar({
             {day.tasks.length > 0 ? (
               <View style={styles.dots}>
                 {day.tasks.slice(0, 4).map((task) => {
-                  const missed = !task.done && task.date < view.today;
+                  const missed = view.isMissed(task);
                   const course = view.course(task.subject);
                   return (
                     <View
@@ -1050,7 +1051,7 @@ function TaskRow({
   onMenu: () => void;
 }) {
   const course = view.course(task.subject);
-  const missed = !task.done && task.date < view.today;
+  const missed = view.isMissed(task);
   const showTitle = !course || task.title !== course.label;
   const label = taskLabel(task, course);
   return (
@@ -1121,7 +1122,9 @@ function TaskSheet({
   const course = view.course(task.subject);
   const [picking, setPicking] = useState(false);
   const [repeating, setRepeating] = useState(false);
-  const tomorrow = addDays(view.today, 1);
+  // Een vrije dag slaan we over, zoals bij het verdelen en het herhalen.
+  const next = view.nextWorkday;
+  const tomorrow = next === addDays(view.today, 1);
   const move = (date: string) => {
     if (date === task.date) return onClose();
     // Het blad sluit pas als het lukte: anders lijkt een mislukte verplaatsing gelukt.
@@ -1143,8 +1146,14 @@ function TaskSheet({
         {task.date !== view.today ? (
           <ActionRow icon={CalendarCheck} label={t('Naar vandaag', 'Move to today')} disabled={handle.busy} onPress={() => move(view.today)} />
         ) : null}
-        {task.date !== tomorrow ? (
-          <ActionRow icon={ArrowRight} label={t('Naar morgen', 'Move to tomorrow')} disabled={handle.busy} onPress={() => move(tomorrow)} />
+        {task.date !== next ? (
+          <ActionRow
+            icon={ArrowRight}
+            label={tomorrow ? t('Naar morgen', 'Move to tomorrow') : t(`Naar ${shortDay(next)}`, `Move to ${shortDay(next)}`)}
+            hint={tomorrow ? undefined : t('Je volgende dag die niet vrij is.', 'Your next day that is not a day off.')}
+            disabled={handle.busy}
+            onPress={() => move(next)}
+          />
         ) : null}
         <ActionRow icon={CalendarDays} label={t('Naar een andere dag', 'Move to another day')} disabled={handle.busy} onPress={() => setPicking(!picking)} />
         {picking ? <DayField view={view} value={task.date} label={t('Dag', 'Day')} startOpen onChange={move} /> : null}

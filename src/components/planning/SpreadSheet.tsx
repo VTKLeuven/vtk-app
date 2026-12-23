@@ -226,7 +226,7 @@ export function SpreadSheet({
           {rows.map((row, index) => {
             // De dag staat er enkel bij de eerste taak van die dag.
             const opens = rows[index - 1]?.date !== row.date;
-            const others = opens && !active ? view.day(row.date).tasks.length : 0;
+            const others = opens && !active ? view.day(row.date).tasks.filter((task) => !task.done).length : 0;
             return (
               <View key={`${row.date}-${index}`} style={styles.part}>
                 <Text style={styles.partDay}>{opens ? capital(shortDay(row.date)) : ''}</Text>

@@ -62,13 +62,32 @@ function origins(build: string): Record<string, string> {
 
 /** Net voor je van vak wisselt: de taken die er nu staan, horen bij het vak tot nu. */
 export function keepTaskSubjects(build: string, tasks: AppStudyTask[], subject: string | null): void {
-  if (!subject) return;
   const known = origins(build);
-  const added = Object.fromEntries(tasks.filter((task) => !(task.text in known)).map((task) => [task.text, subject]));
+  // Zonder vak valt er niets te onthouden, enkel dat je wisselde (`switchedSubject`).
+  const added = subject ? Object.fromEntries(tasks.filter((task) => !(task.text in known)).map((task) => [task.text, subject])) : {};
   setPref(ORIGIN_KEY, JSON.stringify({ build, subjects: { ...known, ...added } } satisfies Origins));
+}
+
+/** Wisselde je tijdens dit gebouw van vak? Dan is niet al je tijd van het laatste vak. */
+export function switchedSubject(build: string): boolean {
+  try {
+    return (JSON.parse(getPref(ORIGIN_KEY) ?? 'null') as Origins | null)?.build === build;
+  } catch {
+    return false;
+  }
 }
 
 /** Het vak van een taak: waar ze bij stond voor je wisselde, en anders het vak van nu. */
 export function taskSubject(build: string, text: string, current: string | null): string | null {
   return origins(build)[text] ?? current;
 }
+
+/** De taken van een vak: dat waar je nu aan zit (`current`), of een ander. */
+export function tasksOfSubject(build: string, tasks: AppStudyTask[], current: string | null, wanted = current): AppStudyTask[] {
+  return tasks.filter((task) => taskSubject(build, task.text, current) === wanted);
+}
+
+/** Wat je na het stoppen naar een andere dag zette: dat staat straks niet weer klaar. */
+const postponed = new Set<string>();
+export const postpone = (build: string, text: string) => void postponed.add(`${build}:${text}`);
+export const isPostponed = (build: string, text: string) => postponed.has(`${build}:${text}`);

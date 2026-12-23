@@ -11,6 +11,9 @@ import { ACHIEVEMENT_IN_TIME, ACHIEVEMENT_TEXT, TIER_NAMES, buildingFact, buildi
 import { BREAK_MINUTES, endBreak, startBreak, useBreakUntil } from '../../blokken/breather';
 import { LEFT_OFF_LENGTH, leftOffOf, saveLeftOff, useLeftOff } from '../../blokken/leftOff';
 import { darkness } from '../../blokken/daylight';
+import { switchedSubject } from '../../blokken/sessionTasks';
+import { addDays, shortDay } from '../../planning/grid';
+import { nowInLeuven } from '../../planning/now';
 import { lookAt } from '../../blokken/sprites';
 import { formatSpan, formatTime } from '../../format';
 import { t } from '../../i18n';
@@ -45,6 +48,7 @@ export function BlokKlaar({
   onTasks,
   onSubject,
   onTomorrow,
+  nextDay,
   onCity,
   onClose,
 }: {
@@ -62,6 +66,8 @@ export function BlokKlaar({
   onSubject: (buildId: string, subject: string) => void;
   /** Een open taak op morgen zetten in je blokkalender; ontbreekt zonder blokkalender. */
   onTomorrow?: (buildId: string, text: string) => Promise<boolean>;
+  /** Waar `onTomorrow` ze zet: morgen, of de eerste dag die niet vrij is. */
+  nextDay: string;
   onCity: () => void;
   onClose: () => void;
 }) {
@@ -196,6 +202,7 @@ export function BlokKlaar({
     next();
   };
 
+  const later = nextDay === addDays(nowInLeuven().date, 1) ? null : shortDay(nextDay);
   const name = buildingName(build.building);
   const reward = result.reward;
   const landmark = result.landmark;
@@ -225,7 +232,10 @@ export function BlokKlaar({
           </Text>
           <Text style={styles.sub}>
             {build.completed
-              ? `${formatSpan(build.seconds)}${subject ? t(` aan ${subject}`, ` on ${subject}`) : ''}`
+              ? `${formatSpan(build.seconds)}${
+                  // Wisselde je onderweg van vak, dan is niet alles van het laatste.
+                  subject ? (switchedSubject(build.id) ? t(`, het laatst aan ${subject}`, `, last on ${subject}`) : t(` aan ${subject}`, ` on ${subject}`)) : ''
+                }`
               : t(
                   `${name}, ${formatSpan(build.seconds)} van ${formatSpan(minutesOf(build.building) * 60)}`,
                   `${name}, ${formatSpan(build.seconds)} of ${formatSpan(minutesOf(build.building) * 60)}`,
@@ -422,11 +432,11 @@ export function BlokKlaar({
               }}
               right={(task) => {
                 if (!onTomorrow || task.done) return null;
-                if (moved[task.text] === 'done') return <Text style={styles.small}>{t('Staat op morgen', 'Set for tomorrow')}</Text>;
+                if (moved[task.text] === 'done') return <Text style={styles.small}>{later ? t(`Staat op ${later}`, `Set for ${later}`) : t('Staat op morgen', 'Set for tomorrow')}</Text>;
                 return (
                   <Pressable
                     accessibilityRole="button"
-                    accessibilityLabel={t(`${task.text} naar morgen`, `Move ${task.text} to tomorrow`)}
+                    accessibilityLabel={later ? t(`${task.text} naar ${later}`, `Move ${task.text} to ${later}`) : t(`${task.text} naar morgen`, `Move ${task.text} to tomorrow`)}
                     disabled={moved[task.text] === 'busy'}
                     hitSlop={6}
                     onPress={() => {
@@ -437,7 +447,7 @@ export function BlokKlaar({
                     }}
                     style={({ pressed }) => [styles.tomorrow, (pressed || moved[task.text] === 'busy') && styles.pressed]}
                   >
-                    <Text style={styles.tomorrowText}>{t('Naar morgen', 'To tomorrow')}</Text>
+                    <Text style={styles.tomorrowText}>{later ? t(`Naar ${later}`, `To ${later}`) : t('Naar morgen', 'To tomorrow')}</Text>
                   </Pressable>
                 );
               }}

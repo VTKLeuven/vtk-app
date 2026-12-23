@@ -31,6 +31,9 @@ import {
   keepTaskSubjects,
   queueTasks,
   settleTasks,
+  isPostponed,
+  postpone,
+  tasksOfSubject,
   taskSubject,
   waitingTasks,
   type BuildTasks,
@@ -48,7 +51,7 @@ import {
   type PendingStep,
   type StepAction,
 } from '../../blokken/offline';
-import { burgieclanCourseOf, plannedMatch, planningKeyOf, SUBJECT_LENGTH, TASK_LENGTH } from '../../blokken/planned';
+import { burgieclanCourseOf, plannedMatch, planningKeyOf, SUBJECT_LENGTH, TASK_LENGTH, taskOfSubject } from '../../blokken/planned';
 import { widgetCity, widgetOverview } from '../../blokken/widget';
 import { YellowHead, YellowHeadButton } from '../../components/YellowHead';
 import { Button, Card, ErrorState, Loading, StaleNotice } from '../../components/ui';
@@ -69,7 +72,7 @@ import { formatSpan } from '../../format';
 import { useDevMode } from '../../devMode';
 import { t } from '../../i18n';
 import { AFTER_PUSH_MS, useTabRouter } from '../../navigation';
-import { addDays } from '../../planning/grid';
+import { nextWorkday } from '../../planning/blok';
 import { nowInLeuven } from '../../planning/now';
 import { taskOn } from '../../planning/spread';
 import { useApp } from '../../state/app';
@@ -100,13 +103,18 @@ function withTasks(overview: AppStudyOverview, userId: string): AppStudyOverview
 
 /** Zet je vak en je open taken klaar voor straks; een taak van het vak ervoor hoort daar niet bij. */
 function rememberOwn(build: string | null, subject: string | null, tasks: AppStudyTask[]): void {
-  rememberStudy(subject, build ? tasks.filter((task) => taskSubject(build, task.text, subject) === subject) : tasks);
+  rememberStudy(subject, build ? tasksOfSubject(build, tasks, subject).filter((task) => !isPostponed(build, task.text)) : tasks);
 }
 
-/** De taak erbij, of dezelfde lijst als ze er al staat of er geen plaats meer is. */
-function addedTask(tasks: AppStudyTask[], text: string): AppStudyTask[] {
-  if (tasks.length >= STUDY_MAX_TASKS || tasks.some((task) => task.text === text)) return tasks;
-  return [...tasks, { text, done: false }];
+/**
+ * De taak erbij, of dezelfde lijst als ze er al staat of er geen plaats meer is. Heet een taak van
+ * een ander vak al zo, dan komt het vak erbij: een sessie herkent haar taken aan hun tekst.
+ */
+function addedTask(build: string, tasks: AppStudyTask[], text: string, subject: string | null): AppStudyTask[] {
+  const other = tasks.some((task) => task.text === text) && taskSubject(build, text, subject) !== subject;
+  const name = other && subject ? taskOfSubject(subject, text) : text;
+  if (tasks.length >= STUDY_MAX_TASKS || tasks.some((task) => task.text === name)) return tasks;
+  return [...tasks, { text: name, done: false }];
 }
 
 /** Waarom het slot niet aan kon, met de code erbij: die vraagt de gebruiker in Feedback App mee te sturen. */
@@ -553,7 +561,7 @@ export function BlokkenView({
       if (build) keepTaskSubjects(build.id, build.tasks ?? [], session.subject);
       // Wat je intussen afvinkte, telt mee: vertrek van wat er nu op het scherm staat.
       const current = (shownTasks.current?.id === build?.id ? shownTasks.current?.tasks : build?.tasks) ?? [];
-      const tasks = build && task ? addedTask(current, task) : current;
+      const tasks = build && task ? addedTask(build.id, current, task, answer.session?.subject ?? subject) : current;
       if (build && tasks !== current) {
         shownTasks.current = { id: build.id, tasks };
         queueTasks(viewerId, { id: build.id, tasks });
@@ -572,14 +580,14 @@ export function BlokkenView({
     // Een taak zonder vak komt er gewoon bij: je sessie houdt haar vak.
     if (subject && !sameSubject(subject, session?.subject ?? '')) void switchSubject(subject, task);
     else if (build && task) {
-      const next = addedTask(build.tasks ?? [], task);
+      const next = addedTask(build.id, build.tasks ?? [], task, session?.subject ?? null);
       if (next !== build.tasks) saveTasks(build.id, next);
     }
   };
 
   // Hetzelfde vak, en de taak staat er al: dan valt er niets te vragen, en mag de wens niet blijven
   // hangen. Anders stond ze na het stoppen opnieuw klaar, in plaats van je open taken.
-  const settled = Boolean(session && wish && !asksSwitch(wish, session.subject ?? '', session.build?.tasks ?? []));
+  const settled = Boolean(session && wish && !asksSwitch(wish, session.subject ?? '', session.build ? tasksOfSubject(session.build.id, session.build.tasks ?? [], session.subject) : []));
   useEffect(() => {
     if (settled) setNextStudy(null);
   }, [settled]);
@@ -626,7 +634,8 @@ export function BlokkenView({
   };
 
   /**
-   * Wat na het stoppen nog open staat, naar morgen in je blokkalender: ze verschuift als ze
+   * Wat na het stoppen nog open staat, naar morgen in je blokkalender (of naar de eerste dag die
+   * niet vrij is): ze verschuift als ze
    * gepland stond, en komt er anders bij. Enkel op een tik, dus er wordt niets voor je gepland.
    */
   const toTomorrow = async (buildId: string, text: string): Promise<boolean> => {
@@ -635,7 +644,7 @@ export function BlokkenView({
     const today = nowInLeuven().date;
     const subject = taskSubject(buildId, text, finished?.build?.subject ?? null);
     const planned = plannedMatch(known, subject, text, today, true);
-    const date = addDays(today, 1);
+    const date = nextWorkday(known.block?.freeDays ?? [], today);
     try {
       const answer = await planningOperation(
         locale,
@@ -646,6 +655,9 @@ export function BlokkenView({
       latestPlanning.current = answer;
       planning.replace(answer, true);
       syncBlokReminders(answer.block);
+      // Anders stond ze bij Blokken vandaag weer klaar, en telde een vinkje niet in je kalender.
+      postpone(buildId, text);
+      rememberOwn(buildId, finished?.build?.subject ?? null, shownTasks.current?.id === buildId ? shownTasks.current.tasks : (finished?.tasks ?? []));
       return true;
     } catch (error) {
       Alert.alert(t('Dat lukte niet', 'That did not work'), messageFor(error instanceof Error ? error : null));
@@ -1045,6 +1057,7 @@ export function BlokkenView({
           onTasks={saveTasks}
           onSubject={lateSubject}
           onTomorrow={planning.data?.available && planning.data.block ? toTomorrow : undefined}
+          nextDay={nextWorkday(planning.data?.block?.freeDays ?? [], nowInLeuven().date)}
           onCity={() => {
             setFinished(null);
             router.push('/leuven');

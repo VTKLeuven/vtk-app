@@ -23,7 +23,7 @@ export type BlokCourse = {
   exam: AppPlanningExam | null;
   tasks: number;
   done: number;
-  /** Voorbij en niet afgevinkt. */
+  /** Voorbij en niet afgevinkt, zolang het examen nog moet komen. */
   missed: number;
 };
 
@@ -46,17 +46,41 @@ export type BlokView = {
   closedDays: (from: string, until: string) => string[];
   /** De vakken uit je lessenrooster waar nog geen examen en geen taak bij staat. */
   unplanned: { key: string; label: string }[];
-  /** Taken die voorbij zijn en niet afgevinkt, oudste eerst. */
+  /** Voorbij en niet afgevinkt, en het examen moet nog komen. */
+  isMissed: (task: AppPlanningTask) => boolean;
+  /** Morgen, of de eerste dag daarna die je niet vrij zette. */
+  nextWorkday: string;
+  /** Taken die je nog moet inhalen, oudste eerst. */
   missed: AppPlanningTask[];
   next: { exam: AppPlanningExam; days: number } | null;
   empty: boolean;
 };
+
+/**
+ * Een vak waarvan het laatste examen voorbij is: wat daar nog open staat, hoef je niet meer in te
+ * halen. Komt er een nieuw examen bij (een herkansing), dan telt het weer.
+ */
+export function examsOver(exams: AppPlanningExam[], today: string): (subject: string | null) => boolean {
+  const last = new Map<string, string>();
+  for (const exam of exams) if (exam.date > (last.get(exam.subject) ?? '')) last.set(exam.subject, exam.date);
+  return (subject) => subject !== null && (last.get(subject) ?? today) < today;
+}
+
+/** De eerste dag na vandaag die geen vrije dag is: daar gaat "Naar morgen" heen. */
+export function nextWorkday(freeDays: readonly string[], today: string): string {
+  let date = addDays(today, 1);
+  for (let i = 0; i < 60 && freeDays.includes(date); i++) date = addDays(date, 1);
+  return date;
+}
 
 const EMPTY_BLOCK = { exams: [], tasks: [], freeDays: [] };
 
 export function buildBlok(planning: AppPlanning): BlokView {
   const { exams, tasks, freeDays } = planning.block ?? EMPTY_BLOCK;
   const today = planning.today;
+
+  const over = examsOver(exams, today);
+  const isMissed = (task: AppPlanningTask) => !task.done && task.date < today && !over(task.subject);
 
   const byKey = new Map<string, BlokCourse>();
   const add = (key: string, label: string) => {
@@ -76,7 +100,7 @@ export function buildBlok(planning: AppPlanning): BlokView {
     const c = add(task.subject, task.subjectLabel ?? task.subject);
     c.tasks++;
     if (task.done) c.done++;
-    else if (task.date < today) c.missed++;
+    else if (isMissed(task)) c.missed++;
   }
   const courses = [...byKey.values()].sort((a, b) => {
     if (a.exam && b.exam) return a.exam.date.localeCompare(b.exam.date) || a.label.localeCompare(b.label);
@@ -85,13 +109,13 @@ export function buildBlok(planning: AppPlanning): BlokView {
   });
   courses.forEach((c, i) => (c.colour = i));
 
-  const options = courses.map((c) => ({ key: c.key, label: c.label }));
   // Een examen op een ingetikte naam is hetzelfde vak als dat uit het lessenrooster.
   const names = new Set(courses.map((c) => c.label.trim().toLowerCase()));
   const unplanned = planning.subjects
     .filter((s) => !byKey.has(s.key) && !names.has(s.label.trim().toLowerCase()))
     .map((s) => ({ key: s.key, label: s.label }));
-  for (const s of planning.subjects) if (!byKey.has(s.key)) options.push({ key: s.key, label: s.label });
+  // Ook in de keuzelijst: stond het er twee keer, dan koos je soms het vak zonder examen.
+  const options = [...courses.map((c) => ({ key: c.key, label: c.label })), ...unplanned];
 
   const free = new Set(freeDays);
   const group = <T extends { date: string }>(list: T[]) => {
@@ -114,7 +138,9 @@ export function buildBlok(planning: AppPlanning): BlokView {
     titles: (key) => tasks.filter((task) => task.subject === key).map((task) => task.title),
     closedDays: (from, until) => [...new Set([...freeDays, ...exams.map((exam) => exam.date)])].filter((date) => date >= from && date <= until),
     unplanned,
-    missed: tasks.filter((t) => !t.done && t.date < today).sort((a, b) => a.date.localeCompare(b.date)),
+    isMissed,
+    nextWorkday: nextWorkday(freeDays, today),
+    missed: tasks.filter(isMissed).sort((a, b) => a.date.localeCompare(b.date)),
     next: upcoming.length > 0 ? { exam: upcoming[0], days: daysBetween(today, upcoming[0].date) } : null,
     empty: exams.length === 0 && tasks.length === 0 && freeDays.length === 0,
   };
