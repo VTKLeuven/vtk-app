@@ -65,7 +65,7 @@ import {
 import { formatSpan } from '../../format';
 import { useDevMode } from '../../devMode';
 import { t } from '../../i18n';
-import { useTabRouter } from '../../navigation';
+import { AFTER_PUSH_MS, useTabRouter } from '../../navigation';
 import { nowInLeuven } from '../../planning/now';
 import { useApp } from '../../state/app';
 import { COLORS, FONTS, HEAD, SPACING, TYPE } from '../../theme/tokens';
@@ -155,7 +155,14 @@ const EMPTY_GROUPS: AppStudyGroup[] = [];
  * `tabs` zijn de pillen van de gele kop (`YellowHead`); elk tabblad tekent zijn
  * eigen kop zodat de regel eronder bij de inhoud past.
  */
-export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
+export function BlokkenView({
+  tabs,
+  openSettings,
+}: {
+  tabs: StudiesTabs;
+  /** Vanuit Instellingen of Zoeken: het blad met de instellingen gaat open. Een nieuw volgnummer telt opnieuw. */
+  openSettings?: string;
+}) {
   // Een tik op de tab waar je al staat, scrolt naar boven.
   const topRef = useRef<ScrollViewInstance>(null);
   useScrollToTop(topRef);
@@ -171,6 +178,12 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
   const [overview, setOverview] = useState<AppStudyOverview | null>(null);
   const [pickingGroup, setPickingGroup] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  // Na het inschuiven van het scherm: een blad dat vroeger opent, laat iOS vallen.
+  useEffect(() => {
+    if (!openSettings) return;
+    const timer = setTimeout(() => setSettingsOpen(true), AFTER_PUSH_MS);
+    return () => clearTimeout(timer);
+  }, [openSettings]);
   const dev = useDevMode();
   const [landmarkOpen, setLandmarkOpen] = useState(false);
   const [finished, setFinished] = useState<AppStudyStopResult | null>(null);
@@ -238,6 +251,8 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
   const session = overview?.session ?? null;
   // Zonder lopende teller alles; met een teller enkel de werf, behalve in developer mode.
   const showAll = !session || dev;
+  // Tijdens een sessie valt er niets in te stellen; anders sprong het blad open zodra je stopt.
+  if (settingsOpen && !showAll) setSettingsOpen(false);
   const [lockCheck, setLockCheck] = useState(0);
   // Controleert de echte staat van het slot bij sessiewissel, terugkeer en na de Android-startmarge,
   // zonder elke seconde van de klok over de native brug te gaan.

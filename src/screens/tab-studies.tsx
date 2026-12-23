@@ -32,7 +32,7 @@ import { t } from '../i18n';
  * pil die er de ene keer wel en de andere keer niet staat, leert niemand vinden.
  */
 export default function StudiesScreen() {
-  const params = useLocalSearchParams<{ tab?: string; n?: string }>();
+  const params = useLocalSearchParams<{ tab?: string; n?: string; open?: string }>();
   const { bootstrap, viewer } = useApp();
   const [tab, setTab] = useState<StudiesTab>(() =>
     (STUDIES_TABS as readonly string[]).includes(params.tab ?? '') ? (params.tab as StudiesTab) : 'blokken',
@@ -67,7 +67,7 @@ export default function StudiesScreen() {
         ) : page === 'burgieclan' ? (
           <BurgieclanView tabs={tabs} linked={abilities?.burgieclan !== false} />
         ) : (
-          <BlokkenView tabs={tabs} />
+          <BlokkenView tabs={tabs} openSettings={params.open === 'instellingen' ? params.n : undefined} />
         );
       }}
     />

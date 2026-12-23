@@ -9,6 +9,8 @@ import {
   MousePointerClick,
   Palette,
   Server,
+  Target,
+  Timer,
   LayoutGrid,
   TrainFront,
 } from 'lucide-react-native';
@@ -17,6 +19,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { Platform, StyleSheet } from 'react-native';
 
 import { baseUrl, defaultBaseUrl } from '../api/client';
+import { fetchStudyOverview } from '../api/endpoints';
+import { useResource } from '../api/useResource';
 import { LANGUAGE_NAMES, LanguageSheet, THEME_LABEL, ThemeSheet } from '../components/AppearanceSheets';
 import { AppVersion } from '../components/AppVersion';
 import { ForYouSheet } from '../components/ForYouSheet';
@@ -27,21 +31,21 @@ import { PageHead } from '../components/PageHead';
 import { QuickLinksSheet } from '../components/QuickLinks';
 import { SettingGroup, SettingRow } from '../components/SettingRow';
 import { GameStop } from '../components/spel/GameStop';
+import { BlokDoelen } from '../components/studies/BlokDoelen';
 import { feedbackUrl } from '../feedback';
+import { CAN_LOCK } from '../focus';
+import { formatSpan } from '../format';
 import { useForYouShown, useQuickLinks } from '../homeLayout';
 import { t } from '../i18n';
 import { useFavoriteLibrary } from '../library';
-import { useTabRouter } from '../navigation';
+import { AFTER_PUSH_MS, useTabRouter } from '../navigation';
 import { pushIsOn } from '../push';
 import { useApp } from '../state/app';
 import { COLORS, SPACING } from '../theme/tokens';
 import { useTrainPrefs } from '../trains';
 
-const SHEETS = ['theme', 'language', 'forYou', 'quick', 'shortcut'] as const;
+const SHEETS = ['theme', 'language', 'forYou', 'quick', 'shortcut', 'goals'] as const;
 type Open = (typeof SHEETS)[number] | null;
-
-/** Zolang duurt het inschuiven van het scherm; een blad dat vroeger opent, laat iOS vallen. */
-const AFTER_PUSH_MS = 450;
 
 /**
  * Instellingen: alles wat je aan de app zelf kan kiezen, op één plaats (december
@@ -74,6 +78,10 @@ export default function VoorkeurenScreen() {
   // Meldingen zet je op een ander scherm aan of uit; bij het terugkomen opnieuw lezen.
   const [pushOn, setPushOn] = useState(pushIsOn);
   useFocusEffect(useCallback(() => setPushOn(pushIsOn()), []));
+
+  // Je doelen horen bij je account; zonder antwoord staat die rij er niet.
+  const study = useResource('studeren', fetchStudyOverview, viewer?.id ?? 'anon', viewer !== null);
+  const goal = study.data?.dailyGoalMinutes;
 
   const shortcut = useShortcutLabel();
   const { shown } = useForYouShown();
@@ -113,6 +121,29 @@ export default function VoorkeurenScreen() {
             <SettingRow icon={MousePointerClick} label={t('Ronde knop', 'Round button')} value={shortcut} onPress={() => setOpen('shortcut')} />
           ) : null}
         </SettingGroup>
+
+        {viewer ? (
+          <SettingGroup title={t('Samen blokken', 'Study together')}>
+            {goal !== undefined ? (
+              <SettingRow
+                icon={Target}
+                label={t('Je doelen', 'Your goals')}
+                value={goal > 0 ? t(`${formatSpan(goal * 60)} per dag`, `${formatSpan(goal * 60)} a day`) : undefined}
+                onPress={() => setOpen('goals')}
+              />
+            ) : null}
+            <SettingRow
+              icon={Timer}
+              label={t('Tijdens het blokken', 'While you study')}
+              hint={
+                CAN_LOCK
+                  ? t('Je andere apps op slot, je totaal op de klok', 'Lock your other apps, your total on the clock')
+                  : t('Je totaal van vandaag op de klok', "Today's total on the clock")
+              }
+              onPress={() => router.push({ pathname: '/studies', params: { tab: 'blokken', open: 'instellingen' } })}
+            />
+          </SettingGroup>
+        ) : null}
 
         <SettingGroup title={t('Meldingen', 'Notifications')}>
           <SettingRow
@@ -169,6 +200,9 @@ export default function VoorkeurenScreen() {
       <ForYouSheet visible={open === 'forYou'} onClose={close} />
       <QuickLinksSheet visible={open === 'quick'} onClose={close} />
       <ShortcutSheet visible={open === 'shortcut'} onClose={close} />
+      {study.data ? (
+        <BlokDoelen visible={open === 'goals'} overview={study.data} onChange={(next) => study.replace(next, true)} onClose={close} />
+      ) : null}
     </>
   );
 }

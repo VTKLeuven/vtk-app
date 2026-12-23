@@ -384,5 +384,8 @@ export function useTabRouter() {
   }, [router, container, tab]);
 }
 
+/** Zolang duurt het inschuiven van het scherm; een blad dat vroeger opent, laat iOS vallen. */
+export const AFTER_PUSH_MS = 450;
+
 /** Waar een knop naartoe wijst: een pad, of een pad met parameters. */
 export type TabTarget = string | { pathname: string; params?: Record<string, unknown> };

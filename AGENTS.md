@@ -1147,7 +1147,7 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
   niet gebruikt); enkel "Uitnodiging scannen" bij Tickets scannen opent het nog.
 - `src/screens/voorkeuren.tsx`, `src/components/SettingRow.tsx` - Meer › Instellingen
   (december 2026): alles wat je aan de app zelf kiest, in groepen, met rechts wat er nu
-  staat. Thema, taal, wat er op Home staat, de ronde knop, meldingen, je station en bib,
+  staat. Thema, taal, wat er op Home staat, de ronde knop, je doelen en de timer van Samen blokken, meldingen, je station en bib,
   feedback en de server. Een schakelaar is overal `Toggle` (`src/components/Toggle.tsx`), nooit een losse `Switch`: die is
   in de browser groenblauw. Een nieuwe instelling krijgt hier een rij (`SettingRow` of
   `SettingSwitch` in een `SettingGroup`), ook als ze daarnaast bij haar onderdeel te vinden
