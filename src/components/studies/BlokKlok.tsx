@@ -17,6 +17,7 @@ import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../../theme/tokens';
 export function BlokKlok({
   time,
   line,
+  note,
   progress,
   paused,
   resting,
@@ -24,9 +25,11 @@ export function BlokKlok({
   onPause,
   onClose,
 }: {
-  /** "44:57" of "1:04:12". */
+  /** "44:57", "1:04:12", of "+12:34" als je langer doorwerkt dan je ronde. */
   time: string;
   line: string;
+  /** Wat je moet weten zonder de klok te sluiten: er ging iets mis, of je apps staan niet op slot. */
+  note: string | null;
   /** Hoever je gebouw is, van 0 tot 1. */
   progress: number;
   paused: boolean;
@@ -38,18 +41,20 @@ export function BlokKlok({
 }) {
   return (
     <Modal visible animationType="fade" onRequestClose={onClose} statusBarTranslucent>
-      <Body {...{ time, line, progress, paused, resting, busy, onPause, onClose }} />
+      <Body {...{ time, line, note, progress, paused, resting, busy, onPause, onClose }} />
     </Modal>
   );
 }
 
-function Body({ time, line, progress, paused, resting, busy, onPause, onClose }: React.ComponentProps<typeof BlokKlok>) {
+function Body({ time, line, note, progress, paused, resting, busy, onPause, onClose }: React.ComponentProps<typeof BlokKlok>) {
   useKeepAwake();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
-  const parts = time.split(':').map((part) => part.padStart(2, '0'));
+  // Over tijd: de plus staat klein erboven, want naast de cijfers paste hij niet.
+  const over = time.startsWith('+');
+  const parts = time.replace('+', '').split(':').map((part) => part.padStart(2, '0'));
   // Twee cijfers zijn ongeveer 1,25 keer zo breed als de letter hoog is.
-  const size = Math.floor(Math.min((width - SPACING.xl * 2) / 1.3, (height - insets.top - insets.bottom - 260) / parts.length));
+  const size = Math.floor(Math.min((width - SPACING.xl * 2) / 1.3, (height - insets.top - insets.bottom - 260) / (parts.length + (over ? 0.5 : 0))));
   const dim = paused || resting;
 
   return (
@@ -67,6 +72,11 @@ function Body({ time, line, progress, paused, resting, busy, onPause, onClose }:
       </View>
 
       <View style={styles.middle} accessible accessibilityRole="timer" accessibilityLabel={`${time}. ${line}`}>
+        {over ? (
+          <Text allowFontScaling={false} style={[styles.digits, { fontSize: size * 0.5, lineHeight: size * 0.5 }]}>
+            +
+          </Text>
+        ) : null}
         {parts.map((part, index) => (
           <Text
             key={index}
@@ -87,6 +97,11 @@ function Body({ time, line, progress, paused, resting, busy, onPause, onClose }:
         <Text style={styles.line} numberOfLines={2}>
           {line}
         </Text>
+        {note ? (
+          <Text style={styles.note} accessibilityLiveRegion="polite">
+            {note}
+          </Text>
+        ) : null}
         <View style={styles.track}>
           <View style={[styles.fill, { width: `${Math.round(Math.min(1, Math.max(0, progress)) * 100)}%` }]} />
         </View>
@@ -123,6 +138,7 @@ const styles = StyleSheet.create({
   quiet: { color: COLORS.onDarkMuted },
   bottom: { alignItems: 'center', gap: SPACING.lg },
   line: { ...TYPE.body, color: COLORS.onDark, textAlign: 'center' },
+  note: { ...TYPE.small, color: COLORS.yellow, textAlign: 'center' },
   track: { alignSelf: 'stretch', height: 6, borderRadius: RADIUS.pill, backgroundColor: COLORS.onDarkControlBorder, overflow: 'hidden' },
   fill: { height: '100%', borderRadius: RADIUS.pill, backgroundColor: COLORS.yellow },
   pause: {

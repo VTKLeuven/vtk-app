@@ -14,7 +14,7 @@ import {
 } from 'lucide-react-native';
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { StyleSheet } from 'react-native';
+import { Platform, StyleSheet } from 'react-native';
 
 import { baseUrl, defaultBaseUrl } from '../api/client';
 import { LANGUAGE_NAMES, LanguageSheet, THEME_LABEL, ThemeSheet } from '../components/AppearanceSheets';
@@ -118,7 +118,7 @@ export default function VoorkeurenScreen() {
           <SettingRow
             icon={Bell}
             label={t('Waarvoor je telefoon afgaat', 'What your phone alerts you to')}
-            value={viewer ? (pushOn ? t('Aan', 'On') : t('Uit', 'Off')) : undefined}
+            value={viewer && Platform.OS !== 'web' ? (pushOn ? t('Aan', 'On') : t('Uit', 'Off')) : undefined}
             onPress={() => router.push('/meldingen')}
           />
         </SettingGroup>

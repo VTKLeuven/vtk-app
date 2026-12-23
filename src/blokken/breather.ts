@@ -13,6 +13,7 @@ import { clearPref, getPref, setPref } from '../storage';
 export const BREAK_MINUTES = [5, 10, 15, 30] as const;
 
 const KEY = 'blok.pauze-tot';
+/** Ook in `src/push.ts`, voor het geluid. Geen `blok-` ervoor: `alarms.ts` ruimt alles met dat begin op. */
 const ID = 'blokpauze';
 
 const listeners = new Set<() => void>();
@@ -63,6 +64,7 @@ export async function startBreak(minutes: number, subject: string | null): Promi
         {
           title: t('Je pauze is voorbij', 'Your break is over'),
           body: subject ? t(`Verder met ${subject}?`, `Back to ${subject}?`) : t('Klaar voor de volgende sessie?', 'Ready for the next session?'),
+          sound: 'default',
         },
         // Het volgnummer maakt van elke melding een nieuwe opdracht, ook als Studies al open staat.
         { path: `/studies?tab=blokken&n=${at}` },

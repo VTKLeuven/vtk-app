@@ -42,6 +42,8 @@ export function BlokBezig({
   overview,
   session,
   lockedHere,
+  visible,
+  problem,
   elapsed,
   busy,
   onLock,
@@ -59,6 +61,10 @@ export function BlokBezig({
   session: AppStudySession;
   /** Of het slot op dit toestel nu echt actief is (`isLockedHere`). */
   lockedHere: boolean;
+  /** Of dit scherm nu openstaat: de grote klok ligt boven alles en mag een ander scherm niet verbergen. */
+  visible: boolean;
+  /** Wat er misging, ook te lezen op de grote klok. */
+  problem: string | null;
   /** Seconden sinds het laatste antwoord van de server. */
   elapsed: number;
   busy: boolean;
@@ -83,7 +89,9 @@ export function BlokBezig({
 }) {
   const [focusSheet, setFocusSheet] = useState(false);
   const [showTasks, setShowTasks] = useState(false);
-  const [bigClock, setBigClock] = useState(false);
+  const [bigClockOn, setBigClock] = useState(false);
+  // De vraag of je je timer vergat, staat hieronder in beeld: dan gaat de grote klok opzij.
+  const bigClock = bigClockOn && visible && !away;
   const [subjectSheet, setSubjectSheet] = useState(false);
   // Het blad meldt elke letter die je tikt; pas bij het sluiten gaat het vak naar de server.
   const [draft, setDraft] = useState('');
@@ -157,15 +165,17 @@ export function BlokBezig({
                 : buildingName(live.building)
             }
           />
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t('Grote klok, het scherm blijft aan', 'Large clock, the screen stays on')}
-            hitSlop={6}
-            onPress={() => setBigClock(true)}
-            style={({ pressed }) => [styles.expand, pressed && styles.pressed]}
-          >
-            <Maximize2 color={COLORS.strong} size={17} />
-          </Pressable>
+          {away ? null : (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t('Grote klok, het scherm blijft aan', 'Large clock, the screen stays on')}
+              hitSlop={6}
+              onPress={() => setBigClock(true)}
+              style={({ pressed }) => [styles.expand, pressed && styles.pressed]}
+            >
+              <Maximize2 color={COLORS.strong} size={17} />
+            </Pressable>
+          )}
         </View>
       ) : null}
 
@@ -303,6 +313,12 @@ export function BlokBezig({
         <BlokKlok
           time={big}
           line={[line, session.subject].filter(Boolean).join('\n')}
+          note={
+            problem ??
+            (session.locked && CAN_LOCK && !session.paused && !lockedHere
+              ? t('Op dit toestel staan je apps niet op slot', 'Your apps are not locked on this phone')
+              : null)
+          }
           progress={live?.progress ?? 0}
           paused={session.paused}
           resting={resting}

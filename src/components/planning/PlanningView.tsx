@@ -219,6 +219,7 @@ export const PlanningView = memo(function PlanningView({
   const mode: PlanningMode = chosenMode ?? (data && !data.subscribed && hasBlok ? 'blok' : 'week');
   const setMode = (next: PlanningMode) => {
     setResume(null);
+    setBlokDate(null);
     setPref(MODE_KEY, next);
     setChosenMode(next);
   };
@@ -246,6 +247,7 @@ export const PlanningView = memo(function PlanningView({
     // Evenementen en terug gaat, wil die les niet opnieuw open zien springen.
     if (!focusNonce || focusNonce === appliedFocus) return;
     appliedFocus = focusNonce;
+    setBlokDate(null);
     setChosenMode(focusMode ?? 'week');
     setResume(null);
     setSelection(focusSession ? { kind: 'session', id: focusSession } : null);
@@ -277,7 +279,9 @@ export const PlanningView = memo(function PlanningView({
   );
 
   const friendView = friends.view;
-  const blok = useMemo(() => (data ? buildBlok(data) : null), [data]);
+  // Vandaag van de klok, zoals in Blok: anders kon een vak na middernacht in de twee een andere kleur hebben.
+  const { date: clockToday } = nowInLeuven();
+  const blok = useMemo(() => (data ? buildBlok({ ...data, today: clockToday }) : null), [data, clockToday]);
   const phoneEvents = phone.events;
   const content = useMemo(
     () => (data ? contentByDay(data, showHidden, friendView, blok, phoneEvents) : new Map<string, DayContent>()),

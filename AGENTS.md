@@ -525,7 +525,9 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
   vandaag uit de blokkalender; vink je er een af in een sessie, dan is ze daar ook af (herkend aan
   de naam en het vak). Na een sessie staan je vak en open taken tot het einde van de dag weer klaar.
   Tijdens een sessie kan je een taak toevoegen en de documenten van je vak openen; van vak wisselen
-  doe je met de pil onder de klok (de tijd tot dan blijft bij het vorige vak). De grote klok gaat enkel open als je erom vraagt,
+  doe je met de pil onder de klok (de tijd tot dan blijft bij het vorige vak, en een taak van daarvoor
+  ook: `src/blokken/sessionTasks.ts`). Taken die nog niet verstuurd raakten, wachten op het toestel en
+  vertrekken altijd na de wachtrij van `offline.ts`. De grote klok gaat enkel open als je erom vraagt,
   want ze houdt het scherm aan. "Even pauze?" staat in `BlokKlaar`; op het startscherm vervangt
   "Pauze tot 14:35" de uitleg bij de timer, er komt daar niets bij.
 - `src/screens/punten.tsx`, `src/grades.ts` - Punten berekenen (december 2026, vanuit Kalender ›

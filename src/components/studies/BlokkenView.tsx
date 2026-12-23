@@ -25,6 +25,14 @@ import { cacheStudyOverview, markBeat, sendBeat, sinceBeat } from '../../blokken
 import { themeToday } from '../../blokken/kerst';
 import { rememberStudy } from '../../blokken/last';
 import {
+  keepTaskSubjects,
+  queueTasks,
+  settleTasks,
+  taskSubject,
+  waitingTasks,
+  type BuildTasks,
+} from '../../blokken/sessionTasks';
+import {
   flushPending,
   isOffline,
   pendingSteps,
@@ -76,13 +84,18 @@ import { NextExamCard } from './BlokExamens';
 import { todayKey } from '../../monthGrid';
 import type { StudiesTabs } from './tabs';
 
-type BuildTasks = { id: string; tasks: AppStudyTask[] };
 
 /** Het overzicht met de taken die op dit toestel al veranderden maar nog niet bewaard zijn. */
-function withTasks(overview: AppStudyOverview, waiting: BuildTasks | null): AppStudyOverview {
+function withTasks(overview: AppStudyOverview, userId: string): AppStudyOverview {
   const { session } = overview;
-  if (!waiting || !session?.build || session.build.id !== waiting.id) return overview;
+  const waiting = session?.build && waitingTasks(userId).find((entry) => entry.id === session.build?.id);
+  if (!waiting || !session?.build) return overview;
   return { ...overview, session: { ...session, build: { ...session.build, tasks: waiting.tasks } } };
+}
+
+/** Zet je vak en je open taken klaar voor straks; een taak van het vak ervoor hoort daar niet bij. */
+function rememberOwn(build: string | null, subject: string | null, tasks: AppStudyTask[]): void {
+  rememberStudy(subject, build ? tasks.filter((task) => taskSubject(build, task.text, subject) === subject) : tasks);
 }
 
 /** Waarom het slot niet aan kon, met de code erbij: die vraagt de gebruiker in Feedback App mee te sturen. */
@@ -192,8 +205,8 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
     return () => subscription.remove();
   }, []);
 
-  /** Taken die nog naar de server moeten. */
-  const unsaved = useRef<BuildTasks | null>(null);
+  /** Wat er nu bij welk gebouw staat, om te weten wat er net veranderde. */
+  const shownTasks = useRef<BuildTasks | null>(null);
   /** Wat de server laatst zei, zonder de stappen die nog in de wachtrij staan. */
   const lastServer = useRef<AppStudyOverview | null>(null);
   const viewerId = viewer?.id ?? '';
@@ -208,7 +221,7 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
       lastServer.current = answer;
       if (viewerId) cacheStudyOverview(viewerId, answer);
       // Taken die nog niet bewaard zijn, winnen van wat de server al weet.
-      const next = withTasks(answer, unsaved.current);
+      const next = withTasks(answer, viewerId);
       const shown = viewerId ? withPending(next, viewerId) : next;
       syncFocus(shown, claim, shown !== next);
       setOverview(shown);
@@ -305,36 +318,42 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
     [applyOverview],
   );
 
-  /** Bewaart de taken, een voor een: de laatste stand wint, en zonder netwerk blijft ze wachten. */
+  /**
+   * Bewaart de taken, een voor een: de laatste stand wint, en zonder netwerk blijft ze op het
+   * toestel wachten (`src/blokken/sessionTasks.ts`). Een pauze of stop die nog wacht, gaat
+   * altijd eerst: die draagt een moment, en elk ander teken van leven kan dat verschuiven.
+   */
   const sending = useRef(false);
   const sendTasks = useCallback(async () => {
-    if (sending.current) return;
+    if (!viewerId || sending.current) return;
     sending.current = true;
+    let batch: BuildTasks | undefined;
     try {
-      while (unsaved.current) {
-        const batch = unsaved.current;
+      while (pendingSteps(viewerId).length === 0 && (batch = waitingTasks(viewerId)[0])) {
         const answer = await setStudyTasks(batch.id, batch.tasks);
-        if (unsaved.current === batch) unsaved.current = null;
+        settleTasks(viewerId, batch);
         applyOverview(answer);
       }
     } catch (error) {
       // De server weigerde ze: dan geldt wat hij heeft. Anders proberen we het straks opnieuw.
-      if (!shouldWait(error)) {
-        unsaved.current = null;
-        if (lastServer.current) applyOverview(lastServer.current);
-        setProblem(messageFor(error instanceof Error ? error : null));
+      if (batch && !shouldWait(error)) {
+        settleTasks(viewerId, batch);
+        const shown = lastServer.current;
+        if (shown) applyOverview(shown);
+        // Over een gebouw van eerder zwijgen we: daar kan je nu niets meer aan doen.
+        if (batch.id === shownTasks.current?.id) setProblem(messageFor(error instanceof Error ? error : null));
       }
     } finally {
       sending.current = false;
     }
-  }, [applyOverview]);
+  }, [applyOverview, viewerId]);
 
   /** Wat een stop opleverde: het gebouw in `BlokKlaar`, of de melding dat het te kort was. */
   const finish = (stopped: AppStudyStopResult, stopwatch: boolean, tooShort: boolean) => {
-    const waiting = unsaved.current;
-    const result = waiting && stopped.build?.id === waiting.id ? { ...stopped, tasks: waiting.tasks } : stopped;
+    const waiting = waitingTasks(viewerId).find((entry) => entry.id === stopped.build?.id);
+    const result = waiting ? { ...stopped, tasks: waiting.tasks } : stopped;
     // Nog eens op de dag dat je stopt: een sessie over middernacht begon gisteren.
-    if (result.tasks) rememberStudy(result.subject, result.tasks);
+    if (result.tasks) rememberOwn(result.build?.id ?? null, result.subject, result.tasks);
     if (result.build) {
       setFinishedStopwatch(stopwatch);
       setFinished(result);
@@ -371,6 +390,12 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
     settleRef.current(await flushPending(viewerId));
     return true;
   }, [viewerId]);
+
+  /** Alles wat nog op het toestel wacht: eerst de stappen, dan de taken. */
+  const sendAll = useCallback(async () => {
+    await flush();
+    await sendTasks();
+  }, [flush, sendTasks]);
 
   /**
    * Pauzeren, hervatten of stoppen: meteen doorgestuurd, of zonder netwerk eerst op het
@@ -486,8 +511,10 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
   const switchSubject = (subject: string) =>
     call(async () => {
       await flush();
+      const build = session?.build;
       const answer = await updateStudySession({ action: 'heartbeat', subject, ...lockReport(session) });
-      if (answer.session) rememberStudy(answer.session.subject, answer.session.build?.tasks ?? []);
+      if (build) keepTaskSubjects(build.id, build.tasks ?? [], session.subject);
+      if (answer.session) rememberOwn(build?.id ?? null, answer.session.subject, build?.tasks ?? []);
       return answer;
     });
 
@@ -503,9 +530,6 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
     await act({ kind: 'stop', stopwatch: session.build?.mode === 'stopwatch' });
   };
 
-  /** Wat er nu bij welk gebouw staat, om te weten wat er net veranderde. */
-  const shownTasks = useRef<{ id: string; tasks: AppStudyTask[] } | null>(null);
-
   const ticking = useRef<Promise<void>>(Promise.resolve());
   const latestPlanning = useRef<AppPlanning | null>(null);
   useEffect(() => {
@@ -513,15 +537,15 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
   }, [planning.data]);
 
   /** Stond de taak ook in je blokkalender, dan is ze daar ook af (`src/blokken/planned.ts`). */
-  const tickPlanned = (about: string | null, before: AppStudyTask[], after: AppStudyTask[]) => {
+  const tickPlanned = (about: (text: string) => string | null, before: AppStudyTask[], after: AppStudyTask[]) => {
     // Na elkaar: wie een vinkje meteen weer uitzet, moet ook in de blokkalender op "open" eindigen.
     ticking.current = ticking.current.then(() => tickNow(about, before, after));
   };
-  const tickNow = async (about: string | null, before: AppStudyTask[], after: AppStudyTask[]) => {
+  const tickNow = async (about: (text: string) => string | null, before: AppStudyTask[], after: AppStudyTask[]) => {
     const today = nowInLeuven().date;
     for (const task of after) {
       if (task.done === (before.find((item) => item.text === task.text)?.done ?? false)) continue;
-      const planned = plannedMatch(latestPlanning.current, about, task.text, today);
+      const planned = plannedMatch(latestPlanning.current, about(task.text), task.text, today);
       if (!planned || planned.done === task.done) continue;
       try {
         const answer = await planningOperation(locale, { op: 'taskDone', id: planned.id, value: task.done });
@@ -571,15 +595,25 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
     const before = shownTasks.current?.id === buildId ? shownTasks.current.tasks : (running?.build?.tasks ?? finished?.tasks ?? []);
     const about = running ? running.subject : (finished?.build?.subject ?? null);
     shownTasks.current = { id: buildId, tasks };
-    rememberStudy(about, tasks);
-    tickPlanned(about, before, tasks);
-    unsaved.current = { id: buildId, tasks };
+    rememberOwn(buildId, about, tasks);
+    tickPlanned((text) => taskSubject(buildId, text, about), before, tasks);
+    queueTasks(viewerId, { id: buildId, tasks });
     setOverview((current) =>
       current?.session?.build?.id === buildId
         ? { ...current, session: { ...current.session, build: { ...current.session.build, tasks } } }
         : current,
     );
     void sendTasks();
+  };
+
+  /** Een vak dat je pas na het stoppen koos: ook dat staat straks weer klaar, en telt voor je taken. */
+  const lateSubject = (buildId: string, subject: string) => {
+    const next = subject || null;
+    const tasks = shownTasks.current?.id === buildId ? shownTasks.current.tasks : (finished?.tasks ?? []);
+    rememberOwn(buildId, next, tasks);
+    setFinished((current) =>
+      current?.build?.id === buildId ? { ...current, subject: next, build: { ...current.build, subject: next } } : current,
+    );
   };
 
   /**
@@ -594,12 +628,14 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
     const period = session ? HEARTBEAT_MS : ROOM_REFRESH_MS;
     const tick = () => {
       if (AppState.currentState !== 'active' || isFocusTransitioning()) return;
-      void sendTasks();
       // Eerst wat zonder netwerk gebeurde; het antwoord daarop is ook het levensteken.
       if (pendingSteps(viewer.id).length > 0) {
         markBeat();
-        void flush().catch(() => {});
-      } else if (session) {
+        void sendAll().catch(() => {});
+        return;
+      }
+      void sendTasks();
+      if (session) {
         void sendBeat(session).then((next) => applyOverview(next)).catch(() => {});
       } else {
         void fetchStudyOverview().then((next) => applyOverview(next)).catch(() => {});
@@ -611,7 +647,7 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
     if (session && sinceBeat() >= HEARTBEAT_MS) tick();
     const timer = setInterval(tick, period);
     return () => clearInterval(timer);
-  }, [viewer, session, applyOverview, flush, sendTasks]);
+  }, [viewer, session, applyOverview, sendAll, sendTasks]);
 
   /**
    * Terug in de app: meteen een levensteken, zodat de klok en de zaal kloppen
@@ -622,19 +658,18 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
     if (!viewerId) return;
     const subscription = AppState.addEventListener('change', (state) => {
       if (state !== 'active' || isFocusTransitioning()) return;
-      void sendTasks();
-      if (pendingSteps(viewerId).length > 0) void flush().catch(() => {});
-      else if (session) {
+      void sendAll().catch(() => {});
+      if (session && pendingSteps(viewerId).length === 0) {
         void sendBeat(session).then((next) => applyOverview(next)).catch(() => {});
       }
     });
     return () => subscription.remove();
-  }, [viewerId, session, applyOverview, flush, sendTasks]);
+  }, [viewerId, session, applyOverview, sendAll]);
 
   // Bij het openen: wat nog wachtte, meteen proberen.
   useEffect(() => {
-    void flush().catch(() => {});
-  }, [flush]);
+    void sendAll().catch(() => {});
+  }, [sendAll]);
 
   // Terugkomen van het groepsscherm hoort de lijst bij te werken; daar kan net
   // een groep bijgekomen of verdwenen zijn. De eerste keer haalt `useResource` zelf op.
@@ -726,6 +761,8 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
           session={session}
           lockedHere={lockedHere}
           elapsed={elapsed}
+          visible={focused}
+          problem={problem}
           busy={busy}
           onLock={() => void lockNow()}
           onPause={() => void pauseOrResume()}
@@ -867,6 +904,7 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
           subjects={overview.subjects}
           planning={planning.data ?? null}
           onTasks={saveTasks}
+          onSubject={lateSubject}
           onCity={() => {
             setFinished(null);
             router.push('/leuven');

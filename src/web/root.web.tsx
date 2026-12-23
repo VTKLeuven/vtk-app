@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Alert, Pressable, Share, StyleSheet, Text, View, type AlertButton } from 'react-native';
+import { Alert, Modal, Pressable, Share, StyleSheet, Text, View, type AlertButton } from 'react-native';
 
 import { IS_EN, t } from '../i18n';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../theme/tokens';
@@ -72,11 +72,13 @@ export function WebRoot() {
     if (!dialog) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
+      // Enkel dit venster: een blad eronder luistert ook naar Escape.
+      event.stopPropagation();
       const cancel = dialog.buttons.find((b) => b.style === 'cancel');
       close(cancel ?? (dialog.buttons.length === 1 ? dialog.buttons[0] : undefined));
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
   });
 
   if (!dialog) return null;
@@ -91,37 +93,40 @@ export function WebRoot() {
   const many = ordered.length > 2;
 
   return (
-    <View style={styles.backdrop} role="dialog" aria-modal accessibilityLabel={dialog.title}>
-      <Pressable style={StyleSheet.absoluteFill} accessibilityElementsHidden onPress={() => undefined} />
-      <View style={styles.card}>
-        <Text style={styles.title}>{dialog.title}</Text>
-        {dialog.message ? <Text style={styles.message}>{dialog.message}</Text> : null}
-        <View style={[styles.buttons, many ? styles.buttonsColumn : null]}>
-          {ordered.map((button, index) => {
-            const main = index === ordered.length - 1 && button.style !== 'cancel';
-            const danger = button.style === 'destructive';
-            return (
-              <Pressable
-                key={`${button.text}-${index}`}
-                accessibilityRole="button"
-                {...({ autoFocus: main } as object)}
-                onPress={() => close(button)}
-                style={(state) => [
-                  styles.button,
-                  many ? styles.buttonWide : null,
-                  danger ? styles.danger : main ? styles.main : styles.ghost,
-                  (state as { hovered?: boolean }).hovered ? styles.hover : null,
-                ]}
-              >
-                <Text style={[styles.buttonText, danger ? styles.dangerText : main ? styles.mainText : null]}>
-                  {button.text ?? 'OK'}
-                </Text>
-              </Pressable>
-            );
-          })}
+    // In een eigen `Modal`: een blad is dat ook, en een venster in de app zelf kwam daarachter.
+    <Modal visible transparent animationType="none">
+      <View style={styles.backdrop} role="dialog" aria-modal accessibilityLabel={dialog.title}>
+        <Pressable style={StyleSheet.absoluteFill} accessibilityElementsHidden onPress={() => undefined} />
+        <View style={styles.card}>
+          <Text style={styles.title}>{dialog.title}</Text>
+          {dialog.message ? <Text style={styles.message}>{dialog.message}</Text> : null}
+          <View style={[styles.buttons, many ? styles.buttonsColumn : null]}>
+            {ordered.map((button, index) => {
+              const main = index === ordered.length - 1 && button.style !== 'cancel';
+              const danger = button.style === 'destructive';
+              return (
+                <Pressable
+                  key={`${button.text}-${index}`}
+                  accessibilityRole="button"
+                  {...({ autoFocus: main } as object)}
+                  onPress={() => close(button)}
+                  style={(state) => [
+                    styles.button,
+                    many ? styles.buttonWide : null,
+                    danger ? styles.danger : main ? styles.main : styles.ghost,
+                    (state as { hovered?: boolean }).hovered ? styles.hover : null,
+                  ]}
+                >
+                  <Text style={[styles.buttonText, danger ? styles.dangerText : main ? styles.mainText : null]}>
+                    {button.text ?? 'OK'}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
         </View>
       </View>
-    </View>
+    </Modal>
   );
 }
 

@@ -28,7 +28,7 @@ async function ensureAndroidChannel(): Promise<void> {
   }
 }
 
-function isGranted(permission: Notifications.NotificationPermissionsStatus): boolean {
+export function isGranted(permission: Notifications.NotificationPermissionsStatus): boolean {
   if (permission.status === 'denied') return false;
   return (
     permission.granted ||
@@ -75,11 +75,11 @@ export async function cancelLocalNotifications(prefix: string): Promise<void> {
   );
 }
 
-/** Eén melding op een vast tijdstip. Dezelfde id opnieuw plannen vervangt de vorige. */
+/** Eén melding op een vast tijdstip. Dezelfde id opnieuw plannen vervangt de vorige. Zonder `sound` is ze op iOS stil. */
 export async function scheduleLocalNotification(
   identifier: string,
   date: Date,
-  content: { title: string; body: string },
+  content: { title: string; body: string; sound?: 'default' },
   data: Record<string, string>,
 ): Promise<void> {
   await Notifications.scheduleNotificationAsync({

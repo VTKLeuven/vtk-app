@@ -40,6 +40,7 @@ export function BlokKlaar({
   subjects,
   planning,
   onTasks,
+  onSubject,
   onCity,
   onClose,
 }: {
@@ -53,6 +54,8 @@ export function BlokKlaar({
   subjects: string[];
   planning: AppPlanning | null;
   onTasks: (buildId: string, tasks: AppStudyTask[]) => void;
+  /** Je koos hier pas je vak, of het bewaren mislukte en het staat weer zoals het was. */
+  onSubject: (buildId: string, subject: string) => void;
   onCity: () => void;
   onClose: () => void;
 }) {
@@ -145,9 +148,11 @@ export function BlokKlaar({
     if (next === savedSubject.current) return;
     const previous = savedSubject.current;
     savedSubject.current = next;
+    onSubject(build.id, next);
     setStudySittingSubject(build.id, next).catch((error: unknown) => {
       savedSubject.current = previous;
       pickSubject(previous);
+      onSubject(build.id, previous);
       Alert.alert(t('Dat lukte niet', 'That did not work'), messageFor(error instanceof Error ? error : null));
     });
   };

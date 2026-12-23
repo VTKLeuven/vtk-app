@@ -4,7 +4,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { useFocusEffect } from 'expo-router';
 import { Coins, Sandwich, Settings2, TicketCheck, Trash2, UserRoundPen, Wrench } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { AppState, Platform, RefreshControl, StyleSheet, Text, View } from 'react-native';
 
 import { baseUrl } from '../api/client';
 import { fetchProfile } from '../api/endpoints';
@@ -64,6 +64,16 @@ export default function ProfielScreen() {
       void refresh();
     }, [refresh]),
   );
+  // In de browser opent dat formulier in een ander tabblad, en dan krijgt dit scherm geen focus terug.
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state !== 'active' || !openedDeletion.current) return;
+      checkDeletion.current = true;
+      void refresh();
+    });
+    return () => subscription.remove();
+  }, [refresh]);
   // Weg is weg: ook wat er van jou enkel op dit toestel stond.
   const gone = viewer === null;
   useEffect(() => {

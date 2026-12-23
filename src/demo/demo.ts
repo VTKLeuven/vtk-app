@@ -1,4 +1,5 @@
 import { t } from '../i18n';
+import { countedSince } from '../blokken/clock';
 import { clearCache, clearPref, getPref, setPref } from '../storage';
 import {
   APP_GAMES,
@@ -959,11 +960,19 @@ function advanceDemoStudySession(nowMs: number): void {
   const delta = Math.max(0, Math.floor((nowMs - state.studySessionTickAt) / 1000));
   if (delta <= 0) return;
   state.studySessionTickAt = nowMs;
-  const nextSeconds = sess.seconds + delta;
+  // Zoals de site: de pauze van een pomodoro telt niet, en haar ronde loopt mee.
+  const counted = countedSince(sess, delta);
+  const pomodoro = sess.build?.pomodoro ?? null;
   state.studySession = {
     ...sess,
-    seconds: nextSeconds,
-    build: sess.build ? { ...sess.build, seconds: sess.build.seconds + delta } : null,
+    seconds: sess.seconds + counted,
+    build: sess.build
+      ? {
+          ...sess.build,
+          seconds: sess.build.seconds + counted,
+          pomodoro: pomodoro && { ...pomodoro, position: pomodoro.position + delta },
+        }
+      : null,
   };
 }
 
@@ -1929,6 +1938,7 @@ export async function handleDemoRequest(
         mode?: 'timer' | 'stopwatch' | 'pomodoro';
         building?: string;
         pomodoro?: number;
+        manualBreaks?: boolean;
         tasks?: AppStudyTask[];
       };
       const buildingKey = body.building ?? 'cba';
@@ -1939,7 +1949,7 @@ export async function handleDemoRequest(
       state.studySessionTickAt = nowMs;
       state.studySession = {
         id: `demo-sess-${nowMs}`,
-        subject: body.subject ?? state.studySubjects[0] ?? null,
+        subject: body.subject?.trim() || null,
         subjectHidden: Boolean(body.subjectHidden),
         startedAt: nowIso,
         seconds: 0,
@@ -1958,7 +1968,7 @@ export async function handleDemoRequest(
           tasks: Array.isArray(body.tasks) ? body.tasks : [],
           pomodoro:
             body.mode === 'pomodoro'
-              ? { focusSeconds: pomo.focus * 60, restSeconds: pomo.rest * 60, position: 0 }
+              ? { focusSeconds: pomo.focus * 60, restSeconds: pomo.rest * 60, position: 0, ...(body.manualBreaks ? { manual: true } : {}) }
               : null,
         },
       };
@@ -1979,8 +1989,11 @@ export async function handleDemoRequest(
         const resuming = body.action === 'resume';
         const nextPaused = pausing ? true : resuming ? false : current.paused;
         state.studySessionTickAt = nextPaused ? null : nowMs;
+        const pomodoro = current.build?.pomodoro;
         state.studySession = {
           ...current,
+          // Wie zelf pauze neemt, begint na elke pauze een nieuw werkblok.
+          build: current.build && pomodoro?.manual && resuming ? { ...current.build, pomodoro: { ...pomodoro, position: 0 } } : current.build,
           subject: body.subject !== undefined ? body.subject : current.subject,
           subjectHidden: body.subjectHidden !== undefined ? Boolean(body.subjectHidden) : current.subjectHidden,
           locked: typeof body.locked === 'boolean' ? body.locked : current.locked,

@@ -5,7 +5,7 @@ import type { AppPlanning, AppPlanningBlock } from './api/contract';
 import { cachedResource } from './api/useResource';
 import { addDays, brusselsInstant } from './brussels';
 import { LANG, t } from './i18n';
-import { cancelLocalNotifications, scheduleLocalNotification } from './localNotifications';
+import { cancelLocalNotifications, isGranted, scheduleLocalNotification } from './localNotifications';
 import { examNoteOf } from './planning/examNotes';
 import { nowInLeuven } from './planning/now';
 import { getPref, setPref } from './storage';
@@ -108,7 +108,7 @@ async function schedule(): Promise<void> {
     }
     await cancelLocalNotifications(ID_PREFIX);
     setPref(PLANNED_KEY, '1');
-    if (!(await Notifications.getPermissionsAsync()).granted) return;
+    if (!isGranted(await Notifications.getPermissionsAsync())) return;
     const block = lastBlock ?? cachedResource<AppPlanning>('planning', LANG)?.block;
     if (!block) return;
     const now = Date.now();

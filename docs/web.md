@@ -70,7 +70,7 @@ het web).
 | `src/screens/web.web.tsx`, `pdf.web.tsx` | een adminpagina in een nieuw tabblad, een document van Burgieclan in een `<iframe>` |
 
 **`Alert.alert` gewoon blijven gebruiken**: op het web wordt het vanzelf een venster
-in de stijl van de app.
+in de stijl van de app, ook boven een open blad.
 
 ## Breed scherm
 
