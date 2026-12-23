@@ -1,10 +1,11 @@
-import { Check, Flag } from 'lucide-react-native';
+import { Check, ClipboardList, Flag } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import type { AppLocale, AppPlanning, AppPlanningSession } from '../../api/contract';
+import type { AppLocale, AppPlanning, AppPlanningItem, AppPlanningSession } from '../../api/contract';
 import { fetchPlanning } from '../../api/endpoints';
 import { useResource, type Resource } from '../../api/useResource';
-import { addDays, lessonsOf, shortDay, toneOf, TYPE_LABELS } from '../../planning/grid';
+import { dayDistance, openItems } from '../../planning/blok';
+import { addDays, daysBetween, lessonsOf, shortDay, toneOf, TYPE_LABELS } from '../../planning/grid';
 import { lessonLook, useCourseColours } from '../../planning/courseColors';
 import { nowInLeuven } from '../../planning/now';
 import { useLessonsWidget } from '../../lessonsWidget';
@@ -14,9 +15,13 @@ import { t } from '../../i18n';
 
 /** Hoeveel lessen Home vooruit kijkt. */
 const COUNT = 3;
+/** Zoveel dagen vooruit staat een deadline al op Home, en zoveel dagen blijft een gemiste er nog. */
+const DEADLINE_DAYS = 7;
 
 export type UpcomingLessons = {
   lessons: AppPlanningSession[];
+  /** Je deadlines en verplichte sessies van deze week die nog open staan, het vroegste eerst. */
+  deadlines: AppPlanningItem[];
   /** Vandaag in Leuven, zoals `nowInLeuven` het las. */
   today: string;
   now: number;
@@ -50,14 +55,15 @@ export function useUpcomingLessons(locale: AppLocale, enabled: boolean): Upcomin
   const { date: today, minutes: now } = nowInLeuven();
   const planning = resource.data;
   if (!enabled || !planning?.available || !planning.subscribed) {
-    return { lessons: [], today, now, resource };
+    return { lessons: [], deadlines: [], today, now, resource };
   }
 
   const lessons = lessonsOf(planning)
     .filter((session) => session.date > today || (session.date === today && session.endMin > now))
     .sort((a, b) => (a.date === b.date ? a.startMin - b.startMin : a.date < b.date ? -1 : 1))
     .slice(0, COUNT);
-  return { lessons, today, now, resource };
+  const deadlines = openItems(planning).filter((item) => Math.abs(daysBetween(today, item.date)) <= DEADLINE_DAYS);
+  return { lessons, deadlines, today, now, resource };
 }
 
 
@@ -70,12 +76,14 @@ export function useUpcomingLessons(locale: AppLocale, enabled: boolean): Upcomin
 export function UpcomingLessonsList({
   upcoming,
   onOpen,
+  onDeadline,
 }: {
   upcoming: UpcomingLessons;
   /** Zonder `uid` de week; met, meteen het venster van die les. */
   onOpen: (uid?: string) => void;
+  onDeadline: (id: string) => void;
 }) {
-  const { lessons, today, now } = upcoming;
+  const { lessons, deadlines, today, now } = upcoming;
   if (lessons.length === 0) return null;
 
   return (
@@ -90,12 +98,44 @@ export function UpcomingLessonsList({
             session={session}
             current={session.date === today && session.startMin <= now}
             day={session.date === today ? null : dayLabel(session.date, today)}
-            last={index === lessons.length - 1}
+            last={index === lessons.length - 1 && deadlines.length === 0}
             onPress={() => onOpen(session.uid)}
           />
         ))}
+        {deadlines.length > 0 ? <DeadlineRow item={deadlines[0]} more={deadlines.length - 1} today={today} onPress={() => onDeadline(deadlines[0].id)} /> : null}
       </View>
     </HomeSection>
+  );
+}
+
+/**
+ * De eerste deadline die eraan komt, onder je lessen in dezelfde kaart (december 2026): anders
+ * zag je ze pas op haar eigen dag in de week. Eén regel, en enkel als ze binnen de week valt.
+ */
+function DeadlineRow({ item, more, today, onPress }: { item: AppPlanningItem; more: number; today: string; onPress: () => void }) {
+  const late = item.date < today;
+  const when = [`${dayDistance(item.date, today)}${item.time ? t(` om ${item.time}`, ` at ${item.time}`) : ''}`, item.subjectLabel].filter(Boolean).join(', ');
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityHint={t('Opent de deadline in je planning', 'Opens the deadline in your planning')}
+      onPress={onPress}
+      style={({ pressed }) => [styles.row, styles.deadline, pressed && styles.pressed]}
+    >
+      <View style={styles.deadlineIcon}>
+        <ClipboardList color={late ? PLANNING.catchupText : COLORS.strong} size={18} />
+      </View>
+      <View style={styles.text}>
+        <Text style={styles.title} numberOfLines={2}>
+          {item.title}
+        </Text>
+        <Text style={[styles.detail, late && styles.late]}>
+          {item.kind === 'deadline' ? 'Deadline ' : t('Verplicht ', 'Mandatory ')}
+          {when}
+          {more > 0 ? t(`, en nog ${more}`, `, and ${more} more`) : ''}
+        </Text>
+      </View>
+    </Pressable>
   );
 }
 
@@ -182,6 +222,9 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     paddingHorizontal: SPACING.lg,
   },
+  deadline: { alignItems: 'center' },
+  deadlineIcon: { width: 44 + SPACING.md + 4, alignItems: 'center' },
+  late: { color: PLANNING.catchupText },
   divider: { borderBottomWidth: 1, borderBottomColor: COLORS.line },
   over: { opacity: 0.5 },
   pressed: { backgroundColor: COLORS.paper2 },

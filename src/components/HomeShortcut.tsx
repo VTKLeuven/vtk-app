@@ -46,7 +46,7 @@ const CHOICES: Choice[] = [
     key: 'planning',
     label: 'Planning',
     icon: CalendarDays,
-    to: () => ({ pathname: '/kalender', params: { tab: 'planning', week: '1', les: '', n: String(Date.now()) } }),
+    to: () => ({ pathname: '/kalender', params: { tab: 'planning', week: '1', les: '', deadline: '', n: String(Date.now()) } }),
   },
   { key: 'evenementen', label: t('Evenementen', 'Events'), icon: CalendarRange, to: () => ({ pathname: '/kalender', params: { tab: 'agenda' } }) },
   { key: 'blokken', label: t('Samen blokken', 'Study together'), icon: BookOpen, to: () => ({ pathname: '/studies', params: { tab: 'blokken' } }) },

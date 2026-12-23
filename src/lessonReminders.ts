@@ -89,8 +89,9 @@ export async function clearLessonReminders(): Promise<void> {
 
 export type LessonMessage = { id: string; at: Date; title: string; body: string; path: string };
 
-/** Een tik opent de planning in de week, en met `uid` meteen die les. */
-const pathFor = (id: string, uid?: string) => `/kalender?tab=planning&week=1&n=melding-${id}${uid ? `&les=${encodeURIComponent(uid)}` : ''}`;
+/** Een tik opent de planning in de week, met meteen die les of die deadline open. */
+const pathFor = (id: string, open: { les?: string; deadline?: string } = {}) =>
+  `/kalender?tab=planning&week=1&n=melding-${id}&les=${encodeURIComponent(open.les ?? '')}&deadline=${encodeURIComponent(open.deadline ?? '')}`;
 
 /** Eén deadline of verplichte sessie: "Laboverslag indienen (Thermodynamica), om 23:59". */
 function itemLine(item: AppPlanningItem): string {
@@ -131,7 +132,7 @@ function eveningMessage(date: string, at: Date, lessons: AppPlanningSession[], i
   const named = first !== undefined || (deadlines.length > 0 && mandatory.length > 0);
   for (const item of deadlines) lines.push(`${named ? 'Deadline: ' : ''}${itemLine(item)}.`);
   for (const item of mandatory) lines.push(`${named ? t('Verplicht: ', 'Mandatory: ') : ''}${itemLine(item)}.`);
-  return { id, at, title, body: lines.join(' '), path: pathFor(id) };
+  return { id, at, title, body: lines.join(' '), path: pathFor(id, first ? { les: first.uid } : items.length === 1 ? { deadline: items[0].id } : {}) };
 }
 
 /** Alles wat er vanaf `now` klaar moet staan. Puur: geen meldingen, geen klok. */
@@ -183,7 +184,7 @@ export function lessonMessages(planning: AppPlanning, settings: LessonReminderSe
         body:
           together.map((other) => other.location).filter((place, i, all) => place && all.indexOf(place) === i).join(', ') ||
           t('Je les begint over een kwartier.', 'Your class starts in fifteen minutes.'),
-        path: pathFor(id, session.uid),
+        path: pathFor(id, { les: session.uid }),
       });
       planned += 1;
     }

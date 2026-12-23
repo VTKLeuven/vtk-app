@@ -307,8 +307,11 @@ export default function HomeScreen() {
             // Altijd Planning in de week, ook wie Kalender op Evenementen liet staan.
             router.push({
               pathname: '/kalender',
-              params: { tab: 'planning', week: '1', n: String(Date.now()), les: uid ?? '' },
+              params: { tab: 'planning', week: '1', n: String(Date.now()), les: uid ?? '', deadline: '' },
             })
+          }
+          onDeadline={(id) =>
+            router.push({ pathname: '/kalender', params: { tab: 'planning', week: '1', n: String(Date.now()), les: '', deadline: id } })
           }
         />
       </>

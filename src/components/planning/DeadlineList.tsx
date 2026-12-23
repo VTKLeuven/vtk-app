@@ -2,22 +2,15 @@ import { Check, Plus } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import type { AppPlanning, AppPlanningItem } from '../../api/contract';
+import type { AppPlanning } from '../../api/contract';
 import { t } from '../../i18n';
-import { dayDistance } from '../../planning/blok';
+import { dayDistance, openItems } from '../../planning/blok';
 import { shortDay } from '../../planning/grid';
 import { COLORS, FONTS, PLANNING, SPACING, TYPE } from '../../theme/tokens';
 import { CardList, SectionHeading } from '../ui';
 
 /** Zoveel staan er voor "Toon alle". */
 const SHOWN = 4;
-
-/** Wat nog open staat, het vroegste eerst; ook wat al voorbij is, zoals op Burgieclan. */
-export function openItems(planning: AppPlanning): AppPlanningItem[] {
-  return planning.items
-    .filter((item) => !item.done)
-    .sort((a, b) => a.date.localeCompare(b.date) || (a.time ?? '24:00').localeCompare(b.time ?? '24:00'));
-}
 
 /**
  * Je deadlines en verplichte sessies over al je vakken heen, bovenaan Per vak (december

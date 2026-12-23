@@ -1,4 +1,4 @@
-import type { AppPlanning, AppPlanningExam, AppPlanningTask } from '../api/contract';
+import type { AppPlanning, AppPlanningExam, AppPlanningItem, AppPlanningTask } from '../api/contract';
 import { addDays, daysBetween, mondayOf } from './grid';
 import { t } from '../i18n';
 
@@ -140,4 +140,11 @@ export function dayDistance(date: string, today: string): string {
   if (days > 1) return t(`over ${days} dagen`, `in ${days} days`);
   if (days === -1) return t('gisteren', 'yesterday');
   return t(`${-days} dagen geleden`, `${-days} days ago`);
+}
+
+/** Wat nog open staat, het vroegste eerst; ook wat al voorbij is, zoals op Burgieclan. */
+export function openItems(planning: AppPlanning): AppPlanningItem[] {
+  return planning.items
+    .filter((item) => !item.done)
+    .sort((a, b) => a.date.localeCompare(b.date) || (a.time ?? '24:00').localeCompare(b.time ?? '24:00'));
 }
