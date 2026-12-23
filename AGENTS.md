@@ -656,9 +656,9 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
   kaart en bovenaan de instellingen, die sindsdien Trein en bus heten (`commute` in de voorkeuren).
   Op kot is wat hierboven staat. Wie pendelt, ziet elke lesdag (standaard ma tot vr) van 6:00 tot
   het omslagmoment de rit van thuis naar Leuven (`back`, "Naar Leuven") en daarna tot 22:00 die naar
-  huis (`out`). Het omslagmoment is een vast uur (12:00), of met "Volgens je lessen" (standaard aan)
-  het begin van je eerste les uit de planning in de leescache (`firstLessonOn`); zonder les die dag
-  het vaste uur. Die les staat dan als lijn tussen de treinen naar Leuven, op de kaart en in Treinen,
+  huis (`out`). Het omslagmoment is een vast uur (12:00), of met "Volgens je lessen en examens" (standaard aan)
+  het begin van je eerste les of examen uit de planning in de leescache (`firstLessonOn`); zonder die dag
+  het vaste uur. Een dag met een examen telt als lesdag, ook een zaterdag (23 december 2026). Die les staat dan als lijn tussen de treinen naar Leuven, op de kaart en in Treinen,
   en een trein die je te laat brengt, staat erna, lichter. Je plek in Leuven is voor wie pendelt
   waar je les hebt (Arenberg of Gasthuisberg als pil): `bus.leave`, met een andere naam
   (`leuvenPlaceName`). De pijlen in de kop van de kaart draaien de rit om tot het volgende

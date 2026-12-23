@@ -731,7 +731,7 @@ export function TrainHeader() {
 
 /** Eén trein in een lijst: vertrek, soort en reistijd, aankomst en spoor. Een tik opent de details. */
 /**
- * Voor wie pendelt met "Volgens je lessen" (december 2026): de les waarvoor de treinen
+ * Voor wie pendelt met "Volgens je lessen en examens" (december 2026): de les waarvoor de treinen
  * naar Leuven op tijd moeten zijn, met haar begin in ms. Enkel naar Leuven, en enkel
  * zolang ze nog niet begon; anders `null`.
  */
@@ -748,12 +748,12 @@ export function lessonFor(
   return at > now ? { lesson, at } : null;
 }
 
-/** Je eerste les als lijn tussen de treinen: wat erna staat, brengt je te laat. */
+/** Je eerste les of je examen als lijn tussen de treinen: wat erna staat, brengt je te laat. */
 export function LessonLine({ lesson }: { lesson: FirstLesson }) {
   const clock = `${Math.floor(lesson.startMin / 60)}:${String(lesson.startMin % 60).padStart(2, '0')}`;
-  const text = [clock, lesson.course, lesson.location].filter(Boolean).join(' · ');
+  const text = [clock, lesson.exam ? t(`Examen ${lesson.course}`, `Exam ${lesson.course}`) : lesson.course, lesson.location].filter(Boolean).join(' · ');
   return (
-    <View style={styles.lessonLine} accessible accessibilityLabel={t(`Je eerste les: ${text}`, `Your first class: ${text}`)}>
+    <View style={styles.lessonLine} accessible accessibilityLabel={lesson.exam ? text : t(`Je eerste les: ${text}`, `Your first class: ${text}`)}>
       <View style={styles.lessonRule} />
       <View style={styles.lessonPill}>
         <Clock color={COLORS.onSelectedAccent} size={13} />

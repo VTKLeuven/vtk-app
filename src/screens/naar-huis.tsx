@@ -383,10 +383,10 @@ export default function NaarHuisScreen() {
             </View>
             <Row label={t('Omdraaien', 'Switching')} hint={switchText} onPress={() => setEditing('switch')} />
             <SwitchRow
-              label={t('Volgens je lessen', 'Follow your classes')}
+              label={t('Volgens je lessen en examens', 'Follow your classes and exams')}
               hint={t(
-                "Omdraaien zodra je eerste les begint, en 's ochtends zien welke trein je les haalt. Uit je planning.",
-                'Switch as soon as your first class starts, and see in the morning which train makes it. From your planning.',
+                "Omdraaien zodra je eerste les of examen begint, en 's ochtends zien welke trein dat haalt. Een dag met een examen telt altijd mee. Uit je planning.",
+                'Switch as soon as your first class or exam starts, and see in the morning which train makes it. A day with an exam always counts. From your planning.',
               )}
               value={commute.byLessons}
               onChange={(byLessons) => updateCommute({ byLessons })}
@@ -559,8 +559,8 @@ export default function NaarHuisScreen() {
           <Text style={styles.hint}>
             {commute.byLessons
               ? t(
-                  'Tot dit uur toont de kaart de rit naar Leuven, daarna de rit naar huis. Met Volgens je lessen geldt het enkel op een dag zonder les in je planning.',
-                  'Until this hour the card shows the trip to Leuven, then the trip home. With Follow your classes it only counts on a day without class in your planning.',
+                  'Tot dit uur toont de kaart de rit naar Leuven, daarna de rit naar huis. Met Volgens je lessen en examens geldt het enkel op een dag zonder les of examen in je planning.',
+                  'Until this hour the card shows the trip to Leuven, then the trip home. With Follow your classes and exams it only counts on a day without a class or exam in your planning.',
                 )
               : t(
                   'Tot dit uur toont de kaart de rit naar Leuven, daarna de rit naar huis.',

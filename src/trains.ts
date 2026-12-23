@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react';
 
 import type { AppPlanning } from './api/contract';
 import { addDays, daysBetween, lessonsOf, mondayOf, weekdayOf } from './planning/grid';
+import { examNoteOf } from './planning/examNotes';
 import { nowInLeuven } from './planning/now';
 import { getPref, readCache, setPref, writeCache } from './storage';
 import { fetchTrainConnections } from './api/endpoints';
@@ -217,21 +218,43 @@ function minutesUntilEnd(w: TripWindow, now: Moment): number {
 
 /* ---------- Pendel ---------- */
 
-/** De eerste les van een dag, voor het omslagmoment en de lijn tussen de treinen. */
-export type FirstLesson = { startMin: number; course: string; location: string | null };
+/** De eerste les of het eerste examen van een dag, voor het omslagmoment en de lijn tussen de treinen. */
+export type FirstLesson = { startMin: number; course: string; location: string | null; exam: boolean };
 
 /**
- * Je eerste les op `date`, uit de planning in de leescache (dezelfde sleutel als
+ * Je eerste examen op `date` uit je blokkalender, met het lokaal dat je er zelf bij schreef. Tot
+ * eind december 2026 telden enkel lessen, en net in de blok keerde de kaart dus om op een vast uur.
+ */
+function firstExamOn(date: string, planning: AppPlanning | undefined): FirstLesson | null {
+  const exams = planning?.available ? (planning.block?.exams ?? []) : [];
+  const first = exams
+    .filter((exam) => exam.date === date && exam.time)
+    .sort((a, b) => (a.time ?? '').localeCompare(b.time ?? ''))[0];
+  if (!first?.time) return null;
+  const [hour, minute] = first.time.split(':').map(Number);
+  return { startMin: hour * 60 + minute, course: first.subjectLabel, location: examNoteOf(first, exams)?.room || null, exam: true };
+}
+
+/** Een dag waarop je naar Leuven komt: een van je lesdagen, of een dag met een examen (ook een zaterdag). */
+function isCommuteDay(prefs: TrainPrefs, date: string): boolean {
+  const { days, byLessons } = prefs.commute;
+  return days.includes(weekdayOf(date)) || (byLessons && firstExamOn(date, cachedPlanning()) !== null);
+}
+
+const cachedPlanning = () => readCache<AppPlanning>(`planning:${LANG}`)?.value;
+
+/**
+ * Je eerste les of examen op `date`, uit de planning in de leescache (dezelfde sleutel als
  * `usePlanning`, `planning:<taal>`): dezelfde lessen als op Home, zonder wat je verborg.
  * Er wordt niets opgehaald; zonder planning op het toestel is er geen les.
  */
 export function firstLessonOn(date: string): FirstLesson | null {
-  const planning = readCache<AppPlanning>(`planning:${LANG}`)?.value;
-  if (!planning?.available || !planning.subscribed) return null;
-  let first: FirstLesson | null = null;
+  const planning = cachedPlanning();
+  let first = firstExamOn(date, planning);
+  if (!planning?.available || !planning.subscribed) return first;
   for (const session of lessonsOf(planning)) {
     if (session.date !== date || (first && first.startMin <= session.startMin)) continue;
-    first = { startMin: session.startMin, course: session.course, location: session.location };
+    first = { startMin: session.startMin, course: session.course, location: session.location, exam: false };
   }
   return first;
 }
@@ -249,7 +272,7 @@ export function pendelSwitch(prefs: TrainPrefs, date: string): number {
 /** De richting volgens de klok (zonder omdraaien), of `null` buiten een lesdag. */
 function pendelBase(prefs: TrainPrefs, now: Moment): 'out' | 'back' | null {
   const c = prefs.commute;
-  if (!c.days.includes(weekdayOf(now.date))) return null;
+  if (!isCommuteDay(prefs, now.date)) return null;
   if (now.minutes < c.fromHour * 60 || now.minutes >= c.untilHour * 60) return null;
   return now.minutes < pendelSwitch(prefs, now.date) ? 'back' : 'out';
 }
@@ -291,8 +314,9 @@ export function pendelDirectionToday(prefs: TrainPrefs, now: Moment = momentNow(
 export function nextCommuteDay(prefs: TrainPrefs, now: Moment = momentNow()): { inDays: number; day: number } | null {
   const c = prefs.commute;
   for (let i = 0; i < 8; i += 1) {
-    const day = weekdayOf(addDays(now.date, i));
-    if (!c.days.includes(day)) continue;
+    const date = addDays(now.date, i);
+    const day = weekdayOf(date);
+    if (!isCommuteDay(prefs, date)) continue;
     if (i === 0 && now.minutes >= c.fromHour * 60) continue;
     return { inDays: i, day };
   }
