@@ -518,6 +518,7 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
   (`showExam`). Twee lokale meldingen, standaard uit
   (Meldingen › Blokkalender): de avond voor een examen en 's ochtends wat je die dag plande.
   In de Lijst opent een tik op het vak van een taak hetzelfde menu (zonder vak: de drie puntjes).
+  In de kop van een voorbije dag (en van vandaag) staat hoelang je toen studeerde, uit de jaarcijfers van Samen blokken.
   Leerstof verdelen en Punten berekenen staan onder de dag, onder "Je groepen zien je examens".
   Een tik op een vak in "Je examens" (`CourseTimeline`) opent `CourseSheet.tsx`: je examen, wat er open staat, de timer,
   de documenten, leerstof verdelen en open taken herverdelen (`rearrange`). Vakken uit het

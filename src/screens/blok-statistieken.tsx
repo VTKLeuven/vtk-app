@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { RefreshControl, StyleSheet, Text, View } from 'react-native';
 
 import { STUDY_SITTING_BUCKETS, type AppStudyCityPeriod, type AppStudyMode, type AppStudyStats } from '../api/contract';
@@ -157,37 +157,41 @@ function Details({ stats, onChanged }: { stats: AppStudyStats; onChanged: () => 
   return (
     <>
       <Card>
-        <View style={styles.grid}>
-          <Fact label={PREVIOUS[stats.period]} value={formatSpan(stats.previousSeconds)} />
-          {oneDay ? (
-            <Fact label={t('Dagdoel', 'Daily goal')} value={goals > 0 ? t('Gehaald', 'Reached') : t('Niet gehaald', 'Not reached')} />
-          ) : (
-            <>
-              <Fact label={t('Gestudeerd op', 'Studied on')} value={count(studied.length, t('dag', 'day'), t('dagen', 'days'))} />
-              <Fact label={t('Gemiddeld per studeerdag', 'Average per study day')} value={formatSpan(stats.seconds / Math.max(1, studied.length))} />
-              <Fact label={t('Dagdoel gehaald', 'Daily goal reached')} value={count(goals, t('dag', 'day'), t('dagen', 'days'))} />
-              {best ? <Fact label={t(`Beste dag, ${shortDay(best.date)}`, `Best day, ${shortDay(best.date)}`)} value={formatSpan(best.seconds)} /> : null}
-            </>
-          )}
-          <Fact label={t('Gaan zitten', 'Sat down')} value={t(`${stats.sessions} keer`, count(stats.sessions, 'time', 'times'))} />
-          <Fact label={t('Gemiddeld per keer', 'Average per session')} value={formatSpan(stats.seconds / Math.max(1, stats.sessions))} />
-          <Fact label={t('Langste stuk zonder pauze', 'Longest stretch without a break')} value={formatSpan(stats.longestSeconds)} />
-          <Fact label={t('Met je apps op slot', 'With your apps locked')} value={`${Math.round((stats.lockedSeconds / stats.seconds) * 100)}%`} />
-          {stats.pausedSeconds !== undefined ? (
-            <>
-              <Fact label={t('Pauze genomen', 'Breaks taken')} value={formatSpan(stats.pausedSeconds)} />
-              <Fact
-                label={t('Gefocust, van je zittijd', 'Focused, of your sitting time')}
-                value={`${Math.round((stats.seconds / Math.max(1, stats.seconds + stats.pausedSeconds)) * 100)}%`}
-              />
-            </>
-          ) : null}
+        <View style={styles.groups}>
+          <FactGroup title={t('Hoeveel', 'How much')}>
+            <Fact label={PREVIOUS[stats.period]} value={formatSpan(stats.previousSeconds)} />
+            {oneDay ? (
+              <Fact label={t('Dagdoel', 'Daily goal')} value={goals > 0 ? t('Gehaald', 'Reached') : t('Niet gehaald', 'Not reached')} />
+            ) : (
+              <>
+                <Fact label={t('Gestudeerd op', 'Studied on')} value={count(studied.length, t('dag', 'day'), t('dagen', 'days'))} />
+                <Fact label={t('Gemiddeld per studeerdag', 'Average per study day')} value={formatSpan(stats.seconds / Math.max(1, studied.length))} />
+                <Fact label={t('Dagdoel gehaald', 'Daily goal reached')} value={count(goals, t('dag', 'day'), t('dagen', 'days'))} />
+                {best ? <Fact label={t(`Beste dag, ${shortDay(best.date)}`, `Best day, ${shortDay(best.date)}`)} value={formatSpan(best.seconds)} /> : null}
+              </>
+            )}
+          </FactGroup>
+          <FactGroup title={t('Hoe je studeert', 'How you study')}>
+            <Fact label={t('Gaan zitten', 'Sat down')} value={t(`${stats.sessions} keer`, count(stats.sessions, 'time', 'times'))} />
+            <Fact label={t('Gemiddeld per keer', 'Average per session')} value={formatSpan(stats.seconds / Math.max(1, stats.sessions))} />
+            <Fact label={t('Langste stuk zonder pauze', 'Longest stretch without a break')} value={formatSpan(stats.longestSeconds)} />
+            <Fact label={t('Met je apps op slot', 'With your apps locked')} value={`${Math.round((stats.lockedSeconds / stats.seconds) * 100)}%`} />
+            {stats.pausedSeconds !== undefined ? (
+              <>
+                <Fact label={t('Pauze genomen', 'Breaks taken')} value={formatSpan(stats.pausedSeconds)} />
+                <Fact
+                  label={t('Gefocust, van je zittijd', 'Focused, of your sitting time')}
+                  value={`${Math.round((stats.seconds / Math.max(1, stats.seconds + stats.pausedSeconds)) * 100)}%`}
+                />
+              </>
+            ) : null}
+          </FactGroup>
           {stats.builds ? (
-            <>
+            <FactGroup title={t('Wat je bouwde', 'What you built')}>
               <Fact label={t('Gebouwen af', 'Buildings finished')} value={String(stats.builds.completed)} />
               <Fact label={t('Werven blijven staan', 'Sites left unfinished')} value={String(stats.builds.unfinished)} />
               <Fact label={t('Bakstenen verdiend', 'Bricks earned')} value={String(stats.builds.coins)} />
-            </>
+            </FactGroup>
           ) : null}
         </View>
       </Card>
@@ -324,6 +328,18 @@ function AllTime({ stats }: { stats: AppStudyStats }) {
   );
 }
 
+/** Cijfers die samen iets zeggen, onder een klein kopje. */
+function FactGroup({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <View style={styles.group}>
+      <Text accessibilityRole="header" style={styles.groupTitle}>
+        {title}
+      </Text>
+      <View style={styles.grid}>{children}</View>
+    </View>
+  );
+}
+
 function Fact({ label, value }: { label: string; value: string }) {
   return (
     <View style={styles.fact} accessible accessibilityLabel={`${label}: ${value}`}>
@@ -341,6 +357,9 @@ const styles = StyleSheet.create({
   swipe: { gap: SPACING.lg },
   stale: { opacity: 0.45 },
   cardTitle: { ...TYPE.cardTitle, color: COLORS.ink, marginBottom: SPACING.md },
+  groups: { gap: SPACING.xl },
+  group: { gap: SPACING.md },
+  groupTitle: { ...TYPE.kicker, textTransform: 'uppercase', color: COLORS.muted },
   grid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: SPACING.lg },
   // Eerst wat het is, dan het getal (een lid vond het omgekeerd niet vlot lezen). Naar onder
   // uitgelijnd, zodat twee getallen naast elkaar gelijk staan ook als een uitleg twee regels is.

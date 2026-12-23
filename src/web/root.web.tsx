@@ -16,6 +16,9 @@ import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../theme/tokens';
  * **`Share.share`.** De browser kan delen op een telefoon en op sommige laptops
  * (`navigator.share`). Kan het niet, dan staat de tekst op het klembord.
  *
+ * **Waar je typt.** De browser tekent een rechthoek rond het invoerveld zelf, en dat staat bij
+ * ons vaak zonder rand in een pil of een kaart. Hier krijgt het vlak eromheen de rand, met zijn ronding.
+ *
  * En de taal van de pagina staat op `<html lang>`.
  */
 
@@ -55,6 +58,30 @@ Share.share = async (content) => {
 };
 
 if (typeof document !== 'undefined') document.documentElement.lang = IS_EN ? 'en' : 'nl';
+
+/** Het vlak waarin je typt: het veld zelf als het een rand heeft, anders het ronde vlak vlak eromheen. Is er geen, dan volstaat de cursor. */
+function fieldOf(input: Element): Element | null {
+  let element: Element | null = input;
+  for (let level = 0; element && level < 3; level += 1) {
+    const { borderTopWidth, borderTopLeftRadius } = getComputedStyle(element);
+    if (parseFloat(borderTopWidth) > 0 || parseFloat(borderTopLeftRadius) > 0) return element;
+    element = element.parentElement;
+  }
+  return null;
+}
+
+if (typeof document !== 'undefined') {
+  const typing = 'input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), textarea';
+  const sheet = document.createElement('style');
+  sheet.textContent = `:is(${typing}):focus { outline: none; } [data-typing] { outline: 2px solid ${COLORS.strong} !important; outline-offset: -1px; }`;
+  document.head.appendChild(sheet);
+  document.addEventListener('focusin', ({ target }) => {
+    if (target instanceof Element && target.matches(typing)) fieldOf(target)?.setAttribute('data-typing', '');
+  });
+  document.addEventListener('focusout', () => {
+    document.querySelectorAll('[data-typing]').forEach((element) => element.removeAttribute('data-typing'));
+  });
+}
 
 export function WebRoot() {
   const [queue, setQueue] = useState<Dialog[]>(() => waiting.splice(0));

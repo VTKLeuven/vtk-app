@@ -41,6 +41,7 @@ import { taskOn } from '../../planning/spread';
 import type { PlanningHandle } from '../../planning/usePlanning';
 import { getPref, setPref } from '../../storage';
 import { useApp } from '../../state/app';
+import { useKeepFresh } from '../../useKeepFresh';
 import { COLORS, FONTS, ON_COURSE, PLANNING, RADIUS, SPACING, TYPE } from '../../theme/tokens';
 import { CARD_SHADOW } from '../HomeSection';
 import { useLibraries } from '../LibraryCard';
@@ -116,7 +117,9 @@ export function BlokView({
 
   // Hoelang je dit academiejaar al aan elk vak zat, uit Samen blokken. Lukt dat niet, dan valt het gewoon weg.
   const { viewer } = useApp();
-  const stats = useResource('studeren-statistieken', () => fetchStudyStats('jaar', 0), 'jaar:0', Boolean(viewer)).data;
+  const year = useResource('studeren-statistieken', () => fetchStudyStats('jaar', 0), 'jaar:0', Boolean(viewer));
+  useKeepFresh(year.reload);
+  const stats = year.data;
   const secondsFor = (label: string) => {
     const name = sameName(label);
     return (stats?.subjects ?? []).reduce((sum, entry) => (entry.name && sameName(entry.name) === name ? sum + entry.seconds : sum), 0);
@@ -200,6 +203,7 @@ export function BlokView({
             <DayDetails
               key={selected}
               date={selected}
+              studied={stats?.days.find((day) => day.date === selected)?.seconds ?? 0}
               view={view}
               handle={handle}
               onStart={startTimer}
@@ -716,6 +720,7 @@ const examFacts = (exam: AppPlanningExam, exams: AppPlanningExam[], notes: Retur
 
 function DayDetails({
   date,
+  studied,
   view,
   handle,
   onStart,
@@ -724,6 +729,8 @@ function DayDetails({
   onToday,
 }: {
   date: string;
+  /** Hoelang je die dag studeerde met Samen blokken, in seconden: naast wat je plande, wat het werd. */
+  studied: number;
   view: Blok;
   handle: PlanningHandle;
   onStart: StartStudy;
@@ -734,6 +741,7 @@ function DayDetails({
   const notes = useExamNotes();
   const day = view.day(date);
   const isToday = date === view.today;
+  const past = date < view.today;
   const [editing, setEditing] = useState<string | null>(null);
   const [menu, setMenu] = useState<string | null>(null);
   const menuTask = day.tasks.find((task) => task.id === menu) ?? null;
@@ -759,6 +767,7 @@ function DayDetails({
           {isToday ? <Text style={styles.kicker}>{t('Vandaag', 'Today')}</Text> : null}
           <Text style={styles.dayTitle}>{capital(longDay(date))}</Text>
           {day.free ? <Text style={styles.muted}>{t('Een vrije dag', 'A day off')}</Text> : null}
+          {studied >= 60 ? <Text style={styles.muted}>{t(`${formatSpan(studied)} gestudeerd`, `${formatSpan(studied)} studied`)}</Text> : null}
         </View>
         {onToday ? (
           <Pressable accessibilityRole="button" onPress={onToday} hitSlop={6} style={({ pressed }) => [styles.todayPill, pressed && styles.pressed]}>
@@ -797,9 +806,9 @@ function DayDetails({
       ) : null}
 
       <View style={styles.stack}>
-        <Text style={styles.label}>{t('Wat wil je doen?', 'What do you want to do?')}</Text>
+        <Text style={styles.label}>{past ? t('Wat je plande', 'What you planned') : t('Wat wil je doen?', 'What do you want to do?')}</Text>
         {day.tasks.length === 0 && !adding ? (
-          <Text style={styles.muted}>{day.free ? (isToday ? t('Vandaag is een vrije dag. Geniet ervan.', 'Today is a day off. Enjoy it.') : t('Niets gepland: je neemt vrij.', 'Nothing planned: you take the day off.')) : t('Nog niets gepland.', 'Nothing planned yet.')}</Text>
+          <Text style={styles.muted}>{day.free ? (isToday ? t('Vandaag is een vrije dag. Geniet ervan.', 'Today is a day off. Enjoy it.') : t('Niets gepland: je neemt vrij.', 'Nothing planned: you take the day off.')) : past ? t('Niets gepland.', 'Nothing planned.') : t('Nog niets gepland.', 'Nothing planned yet.')}</Text>
         ) : (
           day.tasks.map((task) =>
             editing === task.id ? (

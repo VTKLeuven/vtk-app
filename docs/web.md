@@ -61,7 +61,7 @@ het web).
 | Bestand | Wat |
 |---|---|
 | `src/storage.web.ts`, `src/scanner/storage.web.ts` | voorkeuren, leescache en de wachtrij van de scanner in `localStorage` (`vtk:pref:`, `vtk:cache:`), want `expo-sqlite` heeft op het web een wasm-module die de export niet haalt |
-| `src/web/root.web.tsx` | `Alert.alert` als venster (react-native-web doet daar niets mee) en `Share.share` via `navigator.share` of het klembord |
+| `src/web/root.web.tsx` | `Alert.alert` als venster (react-native-web doet daar niets mee) en `Share.share` via `navigator.share` of het klembord; de rand rond het vlak waarin je typt (geef een `TextInput` dus zelf geen `outline`) |
 | `src/web/notifications.ts` | `expo-notifications`: toestemming altijd geweigerd, niets gepland |
 | `src/web/webBrowser.ts` | `expo-web-browser`: een nieuw tabblad |
 | `src/deviceCalendar.web.ts` | "In agenda" wordt een `.ics`-bestand met een herinnering |
