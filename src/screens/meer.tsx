@@ -19,7 +19,7 @@ import { nativeRouteFor, pageSlugFor } from '../nativeRoute';
 import { useApp } from '../state/app';
 import { useWide } from '../layout';
 import { useTabRouter } from '../navigation';
-import { applyTheme, THEME, type ThemeMode } from '../theme/mode';
+import { applyTheme, THEME, THEME_MODES, type ThemeMode } from '../theme/mode';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../theme/tokens';
 import { t } from '../i18n';
 import { TabBarSpacer } from '../components/TabBar';
@@ -418,7 +418,7 @@ function ThemePicker() {
       </Pressable>
       <Sheet visible={open} title={t('Thema', 'Theme')} onClose={() => setOpen(false)}>
         <View style={styles.themeList} accessibilityRole="radiogroup">
-          {options.map((option) => (
+          {options.filter((option) => THEME_MODES.includes(option.value)).map((option) => (
             <ThemeOption
               key={option.value}
               mode={option.value}

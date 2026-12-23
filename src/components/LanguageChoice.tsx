@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { applyLanguage, LANG, type Lang } from '../i18n';
 import { restartApp } from '../restart';
-import { storeTheme, THEME, type ThemeMode } from '../theme/mode';
+import { storeTheme, THEME, THEME_MODES, type ThemeMode } from '../theme/mode';
 import { FONTS, RADIUS, SPACING, THEME_COLORS } from '../theme/tokens';
 import { useHeadFrame, useWide } from '../layout';
 import { ThemeOption } from './ThemeChoice';
@@ -98,7 +98,7 @@ export function LanguageChoice({ onDone }: { onDone: () => void }) {
 
           <Text style={[styles.section, styles.sectionNext]}>KLEUR · COLOUR</Text>
           <View accessibilityRole="radiogroup" style={styles.options}>
-            {themes.map((option) => (
+            {themes.filter((option) => THEME_MODES.includes(option.value)).map((option) => (
               <ThemeOption
                 key={option.value}
                 mode={option.value}
