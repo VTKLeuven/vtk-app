@@ -41,6 +41,9 @@ import {
   type AppStudyCity,
   type AppStudyCityPeriod,
   type AppStudyCollection,
+  type AppStudyGroupBoard,
+  type AppStudyMemberIsland,
+  type AppStudyMemberStats,
   type AppStudyOverview,
   type AppStudySession,
   type AppStudyShop,
@@ -1125,6 +1128,87 @@ function buildStudyStats(period: AppStudyCityPeriod, back: number): AppStudyStat
   };
 }
 
+/** De groepsgenoten van de demo; jezelf staat er ook in. */
+function demoStudyMembers() {
+  return buildStudyOverview().groups[0].members;
+}
+
+/**
+ * Hoeveel van de week er in een periode zit. Zonder deze antwoorden kreeg het
+ * groepsscherm een overzicht in plaats van een ranglijst, en viel het om in de demo
+ * die de reviewers van Apple en Google gebruiken.
+ */
+function demoStudyRange(period: 'dag' | 'week' | 'maand', back: number) {
+  const span = period === 'dag' ? 1 : period === 'week' ? 7 : 30;
+  return { from: brusselsDateKey(-span * (back + 1) + 1), to: brusselsDateKey(-span * back), hasOlder: back < 2 };
+}
+
+function demoMemberSeconds(member: { todaySeconds: number; weekSeconds: number }, period: 'dag' | 'week' | 'maand', back: number): number {
+  const now = period === 'dag' ? member.todaySeconds : period === 'week' ? member.weekSeconds : member.weekSeconds * 3;
+  return Math.round(now * (back === 0 ? 1 : 0.8 / back));
+}
+
+function buildStudyGroupBoard(period: AppStudyGroupBoard['period'], back: number): AppStudyGroupBoard {
+  const members = demoStudyMembers().map((member) => ({ userId: member.userId, seconds: demoMemberSeconds(member, period, back) }));
+  return {
+    period,
+    back,
+    ...demoStudyRange(period, back),
+    seconds: members.reduce((sum, member) => sum + member.seconds, 0),
+    members,
+    posts: [],
+  };
+}
+
+function buildStudyMemberStats(userId: string, period: AppStudyMemberStats['period'], back: number): AppStudyMemberStats {
+  const members = demoStudyMembers();
+  const member = members.find((item) => item.userId === userId) ?? members[0];
+  const range = demoStudyRange(period, back);
+  const seconds = demoMemberSeconds(member, period, back);
+  const span = period === 'dag' ? 1 : period === 'week' ? 7 : 30;
+  return {
+    userId: member.userId,
+    period,
+    back,
+    ...range,
+    seconds,
+    sessions: period === 'dag' ? 2 : 9,
+    longestSeconds: Math.min(seconds, 5_400),
+    lockedSeconds: Math.round(seconds / 2),
+    firstStart: isoAt(-span * back, 9, 15),
+    lastEnd: member.studying && back === 0 ? null : isoAt(-span * back, 17, 40),
+    studying: member.studying && back === 0,
+    days: Array.from({ length: span }, (_, index) => ({
+      date: brusselsDateKey(-span * back - span + 1 + index),
+      seconds: Math.round(seconds / span),
+    })),
+    hours: Array.from({ length: 24 }, (_, hour) => (hour >= 9 && hour < 17 ? Math.round(seconds / 8) : 0)),
+    subjects: [
+      { name: 'Thermodynamica', seconds: Math.round(seconds * 0.6) },
+      { name: 'Lineaire Algebra', seconds: Math.round(seconds * 0.4) },
+    ],
+    sittings: [
+      { startedAt: isoAt(-span * back, 9, 15), endedAt: isoAt(-span * back, 10, 0), seconds: 2_700, subject: 'Thermodynamica', locked: true },
+    ],
+    allowedApps: null,
+  };
+}
+
+function buildStudyMemberIsland(userId: string): AppStudyMemberIsland {
+  const members = demoStudyMembers();
+  const member = members.find((item) => item.userId === userId) ?? members[0];
+  return {
+    userId: member.userId,
+    name: member.name,
+    theme: 'gewoon',
+    builds: ['cba', 'alma3', 'kot'].map((building, index) => ({ id: `demo-island-${index}`, building, completed: true })),
+    landmarks: [],
+    landmark: null,
+    notes: [],
+    leftToday: false,
+  };
+}
+
 function buildStudyCollection(): AppStudyCollection {
   return {
     buildings: STUDY_BUILDINGS.slice(0, 6).map((b, index) => ({
@@ -1920,6 +2004,20 @@ export async function handleDemoRequest(
     const body = (options.body ?? {}) as { subjects?: string[] };
     if (Array.isArray(body.subjects)) state.studySubjects = body.subjects;
     return buildStudyOverview();
+  }
+  if (pathname === '/api/app/v1/studeren/feest') return { festivity: null };
+  const boardMatch = /^\/api\/app\/v1\/studeren\/groepen\/[^/]+\/stand$/.exec(pathname);
+  if (boardMatch) {
+    return buildStudyGroupBoard((params.get('periode') as AppStudyGroupBoard['period'] | null) ?? 'week', Number(params.get('terug') ?? 0) || 0);
+  }
+  const memberMatch = /^\/api\/app\/v1\/studeren\/groepen\/[^/]+\/leden\/([^/]+)(\/eiland|\/bezoek)?$/.exec(pathname);
+  if (memberMatch) {
+    const userId = decodeURIComponent(memberMatch[1]);
+    if (memberMatch[2] === '/bezoek') return { id: `demo-note-${Date.now()}` };
+    if (memberMatch[2] === '/eiland') return buildStudyMemberIsland(userId);
+    if (method === 'GET') {
+      return buildStudyMemberStats(userId, (params.get('periode') as AppStudyMemberStats['period'] | null) ?? 'week', Number(params.get('terug') ?? 0) || 0);
+    }
   }
   if (pathname.startsWith('/api/app/v1/studeren/')) {
     if (pathname.endsWith('/bericht')) return { sent: 0 };
