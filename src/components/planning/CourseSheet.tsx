@@ -1,15 +1,18 @@
-import { ArrowRight, CalendarDays, CalendarRange, Calculator, FileText, GraduationCap, MapPin, Pencil, Shuffle, Timer } from 'lucide-react-native';
+import { ArrowRight, CalendarDays, CalendarPlus, CalendarRange, Calculator, FileText, GraduationCap, MapPin, Pencil, Shuffle, Timer } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { addToDevice } from '../../addToCalendar';
 import type { AppPlanningExam } from '../../api/contract';
+import { useLeftOff } from '../../blokken/leftOff';
+import { brusselsInstant } from '../../brussels';
 import { shortTime } from '../../exams';
 import { formatSpan } from '../../format';
 import { finalScore, gradeText, MAX_SCORE, sameCourse, useGrades } from '../../grades';
 import { t } from '../../i18n';
 import { dayDistance, type BlokView as Blok } from '../../planning/blok';
 import { examNoteOf, useExamNotes } from '../../planning/examNotes';
-import { addDays, shortDay } from '../../planning/grid';
+import { addDays, EXAM_MINUTES, shortDay } from '../../planning/grid';
 import { openDays, rearrange, taskOn } from '../../planning/spread';
 import type { PlanningHandle } from '../../planning/usePlanning';
 import { COLORS, FONTS, PLANNING, SPACING, TYPE } from '../../theme/tokens';
@@ -20,6 +23,8 @@ import { ActionRow, Sheet } from './PlanningSheets';
 
 /** Zoveel open taken staan er in het blad; de rest zie je op de dagen zelf. */
 const MAX_TASKS = 5;
+/** Zoveel minuten vooraf herinnert je agenda je aan je examen. */
+const EXAM_ALARM = 90;
 
 /**
  * Alles over één vak in de blok (december 2026): je examen met het lokaal en je notitie,
@@ -54,6 +59,7 @@ export function CourseSheet({
   onOpen: (target: { kind: 'room'; room: string } | { kind: 'documents'; id: string } | { kind: 'grades' }) => void;
 }) {
   const notes = useExamNotes();
+  const left = useLeftOff()(label);
   const course = view.course(subject);
   const graded = useGrades().courses.find((item) => sameCourse(item, { id: subject, name: label }));
   const score = graded ? finalScore(graded) : null;
@@ -80,6 +86,22 @@ export function CourseSheet({
       closed.current = true;
     };
   }, []);
+  /** Je examen in de agenda van je gsm, met het lokaal en je notitie erbij. */
+  const toPhone = () => {
+    if (!exam?.time) return;
+    const [hour, minute] = exam.time.split(':').map(Number);
+    const start = brusselsInstant(exam.date, hour * 60 + minute);
+    void addToDevice(
+      {
+        title: t(`Examen ${label}`, `Exam ${label}`),
+        start: start.toISOString(),
+        end: new Date(start.getTime() + (exam.duration ?? EXAM_MINUTES) * 60_000).toISOString(),
+        location: note?.room || null,
+        notes: note?.note || null,
+      },
+      EXAM_ALARM,
+    );
+  };
   const redistribute = () => {
     if (!exam) return;
     Alert.alert(
@@ -131,6 +153,7 @@ export function CourseSheet({
         {note?.room ? <Text style={styles.fact}>{note.room}</Text> : null}
         {note?.note ? <Text style={styles.fact}>{note.note}</Text> : null}
         {seconds >= 60 ? <Text style={styles.fact}>{t(`${formatSpan(seconds)} gestudeerd dit academiejaar`, `${formatSpan(seconds)} studied this academic year`)}</Text> : null}
+        {left ? <Text style={styles.fact}>{t(`Gebleven bij ${left}`, `Left off at ${left}`)}</Text> : null}
       </View>
 
       {course && course.tasks > 0 ? (
@@ -194,6 +217,13 @@ export function CourseSheet({
         ) : null}
         {exam && !past && note?.room ? (
           <ActionRow icon={MapPin} label={t('Toon de weg naar het lokaal', 'Show the way to the room')} onPress={() => onOpen({ kind: 'room', room: note.room })} />
+        ) : null}
+        {exam?.time && !past ? (
+          <ActionRow
+            icon={CalendarPlus}
+            label={Platform.OS === 'web' ? t('Examen als agendabestand (.ics)', 'Exam as calendar file (.ics)') : t('In de agenda van je gsm', 'Add to your phone calendar')}
+            onPress={toPhone}
+          />
         ) : null}
         {exam ? <ActionRow icon={CalendarDays} label={t('Naar de dag van je examen', 'Go to your exam day')} onPress={() => onDay(exam.date)} /> : null}
         {exam ? <ActionRow icon={Pencil} label={t('Examen wijzigen', 'Edit exam')} onPress={() => onExam(exam)} /> : null}

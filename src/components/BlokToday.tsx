@@ -14,6 +14,7 @@ import { daysBetween, shortDay } from '../planning/grid';
 import { nowInLeuven } from '../planning/now';
 import { usePlanning } from '../planning/usePlanning';
 import { COLORS, COURSE_COLORS, FONTS, PLANNING, RADIUS, SPACING, TYPE } from '../theme/tokens';
+import { ExamDay, examsNear } from './ExamDay';
 import { CARD_SHADOW } from './HomeSection';
 import { ProgressBar } from './studies/blokArt';
 import { useKeepFresh } from '../useKeepFresh';
@@ -80,6 +81,8 @@ function TodayCard({
   // De planning kan uit de leescache van gisteren komen; vandaag is dan toch vandaag.
   const view = buildBlok({ ...handle.data, today });
   const next = view.next;
+  // Vandaag of morgen examen: dan staan je lokaal en je notitie bovenaan.
+  const near = examsNear(view.exams, nowInLeuven());
   const day = view.day(today);
   const open = day.tasks.filter((task) => !task.done);
   // Wat nog moet eerst; wat af is blijft staan zolang er plaats is, dat mag je zien.
@@ -116,7 +119,8 @@ function TodayCard({
         ) : null}
         <ChevronRight color={COLORS.muted} size={18} />
       </Pressable>
-      {showExam && next && next.days <= EXAM_NEAR ? (
+      {near.length > 0 ? <ExamDay exams={near} all={view.exams} today={today} /> : null}
+      {showExam && next && next.days <= EXAM_NEAR && !near.some((exam) => exam.id === next.exam.id) ? (
         <Text style={styles.exam}>
           {t(
             `Examen ${next.exam.subjectLabel} ${dayDistance(next.exam.date, today)}, ${shortDay(next.exam.date)}${next.exam.time && next.days < 2 ? ` om ${shortTime(next.exam.time)}` : ''}`,

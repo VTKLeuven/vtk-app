@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import { ChevronDown } from 'lucide-react-native';
-import { Alert, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { STUDY_BUILDINGS, STUDY_RUIN_CLEAR_PRICE, type AppPlanning, type AppStudyStopResult, type AppStudyTask } from '../../api/contract';
@@ -9,6 +9,7 @@ import { messageFor } from '../../api/useResource';
 import { AVATARS, EARNED_HOW } from '../../blokken/avatars';
 import { ACHIEVEMENT_IN_TIME, ACHIEVEMENT_TEXT, TIER_NAMES, buildingFact, buildingName, landmarkLine, landmarkProgress, minutesOf } from '../../blokken/buildings';
 import { BREAK_MINUTES, endBreak, startBreak, useBreakUntil } from '../../blokken/breather';
+import { LEFT_OFF_LENGTH, saveLeftOff, useLeftOff } from '../../blokken/leftOff';
 import { darkness } from '../../blokken/daylight';
 import { lookAt } from '../../blokken/sprites';
 import { formatSpan, formatTime } from '../../format';
@@ -76,6 +77,8 @@ export function BlokKlaar({
   const [moved, setMoved] = useState<Record<string, 'busy' | 'done'>>({});
   const subjectRef = useRef(subject);
   const savedSubject = useRef(subject);
+  // Wat je net intikte onder "Waar ben je gebleven?"; sluiten bewaart het ook.
+  const leftDraft = useRef<{ subject: string; text: string } | null>(null);
   // Hoe vaak je elk gebouw al had, zodat je bij een keuze ziet wat nieuw is (16 december 2026: een
   // lid had na een stopwatch twee keer hetzelfde, zonder het te weten). Zonder antwoord staat er niets.
   const [had, setHad] = useState<Map<string, number> | null>(null);
@@ -165,6 +168,7 @@ export function BlokKlaar({
   /** Sluiten terwijl je nog een vak aan het intikken was: dat vak telt, een leeggemaakt veld niet. */
   const leave = (next: () => void) => {
     if (picking && subjectRef.current.trim()) doneSubject();
+    if (leftDraft.current) saveLeftOff(leftDraft.current.subject, leftDraft.current.text);
     next();
   };
 
@@ -184,6 +188,8 @@ export function BlokKlaar({
     <Modal visible animationType="slide" onRequestClose={() => leave(onClose)} statusBarTranslucent>
       <ScrollView
         style={styles.root}
+        keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
         contentContainerStyle={[styles.content, { paddingTop: insets.top + SPACING.xl, paddingBottom: insets.bottom + SPACING.xl }]}
       >
         <View style={styles.head}>
@@ -412,6 +418,8 @@ export function BlokKlaar({
           </Card>
         ) : null}
 
+        {subject && !picking ? <LeftOffCard key={subject} subject={subject} draft={leftDraft} /> : null}
+
         <BreakCard subject={build.subject} />
 
         <View style={styles.buttons}>
@@ -420,6 +428,34 @@ export function BlokKlaar({
         </View>
       </ScrollView>
     </Modal>
+  );
+}
+
+/** Eén regel voor de volgende keer: bij dit vak staat ze er dan weer (`src/blokken/leftOff.ts`). */
+function LeftOffCard({ subject, draft }: { subject: string; draft: RefObject<{ subject: string; text: string } | null> }) {
+  const saved = useLeftOff()(subject);
+  const [text, setText] = useState(saved ?? '');
+  return (
+    <Card style={styles.card}>
+      <Text style={styles.cardTitle}>{t('Waar ben je gebleven?', 'Where did you leave off?')}</Text>
+      <TextInput
+        value={text}
+        onChangeText={(value) => {
+          setText(value);
+          draft.current = { subject, text: value };
+        }}
+        onBlur={() => saveLeftOff(subject, text)}
+        placeholder={t('Bijvoorbeeld H4, oefening 12', 'For example ch. 4, exercise 12')}
+        placeholderTextColor={COLORS.muted}
+        accessibilityLabel={t('Waar ben je gebleven?', 'Where did you leave off?')}
+        maxLength={LEFT_OFF_LENGTH}
+        returnKeyType="done"
+        style={styles.input}
+      />
+      <Text style={styles.small}>
+        {t(`Dit zie je terug als je verdergaat aan ${subject}.`, `You will see this when you continue with ${subject}.`)}
+      </Text>
+    </Card>
   );
 }
 
@@ -583,6 +619,16 @@ const styles = StyleSheet.create({
   ownedNew: { backgroundColor: COLORS.selected },
   ownedText: { fontFamily: FONTS.semibold, fontSize: 11, color: COLORS.muted },
   ownedNewText: { color: COLORS.onSelectedAccent },
+  input: {
+    ...TYPE.body,
+    color: COLORS.ink,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.controlBorder,
+    borderRadius: RADIUS.md,
+    paddingHorizontal: SPACING.md,
+    minHeight: 46,
+  },
   tomorrow: { minHeight: 34, justifyContent: 'center', paddingHorizontal: 12, borderRadius: RADIUS.pill, backgroundColor: COLORS.wash },
   tomorrowText: { fontFamily: FONTS.semibold, fontSize: 13, color: COLORS.strong },
   pressed: { opacity: 0.6 },

@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { STUDY_MAX_TASKS, type AppPlanning } from '../../api/contract';
 import { deadlinesFor, overdueFor, plannedFor, type Planned } from '../../blokken/planned';
+import { useLeftOff } from '../../blokken/leftOff';
 import { subjectSections, type SubjectSection } from '../../blokken/subjects';
 import { t } from '../../i18n';
 import { dayDistance } from '../../planning/blok';
@@ -72,6 +73,7 @@ export function SubjectPicker({
   onDone: () => void;
 }) {
   const today = nowInLeuven().date;
+  const leftOff = useLeftOff();
   const sections = subjectSections(planning, subjects, today);
   const all = sections.flatMap((section) => section.subjects);
   const [favorites, setFavorites] = useState(savedFavorites);
@@ -127,6 +129,7 @@ export function SubjectPicker({
   const row = (item: string) => {
     const active = value === item;
     const favorite = isFavorite(item);
+    const left = item ? leftOff(item) : null;
     return (
       <View key={`vak-${item}`} style={styles.option}>
         <Pressable
@@ -140,9 +143,16 @@ export function SubjectPicker({
           }}
           style={({ pressed }) => [styles.optionMain, pressed && styles.disabled]}
         >
-          <Text style={[styles.optionText, !item && styles.optionNone]} numberOfLines={1}>
-            {item || t('Geen vak', 'No course')}
-          </Text>
+          <View style={styles.optionWords}>
+            <Text style={[styles.optionText, !item && styles.optionNone]} numberOfLines={1}>
+              {item || t('Geen vak', 'No course')}
+            </Text>
+            {left ? (
+              <Text style={styles.plannedSubject} numberOfLines={1}>
+                {t(`Gebleven bij ${left}`, `Left off at ${left}`)}
+              </Text>
+            ) : null}
+          </View>
           {active ? <Check color={COLORS.strong} size={19} /> : null}
         </Pressable>
         {item ? (
@@ -325,6 +335,7 @@ export function SubjectsEditor({
 const styles = StyleSheet.create({
   option: { flexDirection: 'row', alignItems: 'center', minHeight: 50 },
   optionMain: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: SPACING.md, minHeight: 50 },
+  optionWords: { flex: 1, minWidth: 0 },
   planned: { gap: SPACING.md, paddingVertical: SPACING.sm },
   plannedText: { flex: 1, gap: 2 },
   plannedSubject: { ...TYPE.small, color: COLORS.muted },

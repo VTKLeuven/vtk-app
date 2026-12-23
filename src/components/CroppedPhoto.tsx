@@ -1,6 +1,6 @@
 import { Image, type ImageSource } from 'expo-image';
-import { useState } from 'react';
-import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import { useEffect, useState } from 'react';
+import { AppState, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 
 import type { AppImageCrop } from '../api/contract';
 import { COLORS } from '../theme/tokens';
@@ -41,6 +41,16 @@ export function CroppedPhoto({
   const transitionMs = typeof given === 'number' ? 0 : transition;
 
   const onError = () => setFailed(given);
+
+  // Terug in de app is er misschien weer netwerk: dan proberen we de foto nog eens.
+  const missing = failed !== null;
+  useEffect(() => {
+    if (!missing) return;
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') setFailed(null);
+    });
+    return () => subscription.remove();
+  }, [missing]);
 
   if (given === null || sameSource(failed, given)) return <NoPhoto />;
   const source = given;

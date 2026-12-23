@@ -214,6 +214,7 @@ async function liveApiFetch<T>(path: string, options: RequestOptions = {}): Prom
       signal: controller.signal,
     });
   } catch (error) {
+    if (!options.signal?.aborted) lostAt = Date.now();
     throw new NetworkError(error);
   } finally {
     clearTimeout(timer);
@@ -236,7 +237,10 @@ async function liveApiFetch<T>(path: string, options: RequestOptions = {}): Prom
   }
   // Wel een antwoord, maar geen van vtk.be: de inlogpagina van een wifi, of afgebroken onderweg.
   // Dat is geen verbinding, en geen weigering: anders viel een pauze uit de wachtrij weg.
-  if (unreadable) throw new NetworkError(unreadable);
+  if (unreadable) {
+    lostAt = Date.now();
+    throw new NetworkError(unreadable);
+  }
   if (payload === null) throw new ApiError(t('Leeg antwoord', 'Empty response'), response.status);
   return payload;
 }
@@ -289,6 +293,14 @@ let changedAt = 0;
 /** Er veranderde iets op de server, ook als dat niet langs `apiFetch` ging (een betaling in de WebView). */
 export function markChanged(): void {
   changedAt = Date.now();
+}
+
+/** Wanneer er het laatst geen antwoord kwam. */
+let lostAt = 0;
+
+/** Of er sinds dat moment een aanvraag zonder antwoord bleef; dan is wat er staat misschien niet ververst. */
+export function lostSince(at: number): boolean {
+  return lostAt >= at;
 }
 
 /** Of er sinds dat moment iets gewijzigd werd; dan is wat een scherm toen ophaalde, misschien oud. */

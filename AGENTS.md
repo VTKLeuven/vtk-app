@@ -532,7 +532,9 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
   de documenten, leerstof verdelen en open taken herverdelen (`rearrange`). Vakken uit het
   lessenrooster zonder examen staan er gedempt bij, zodat je er geen vergeet. **Het lokaal en een
   notitie bij een examen staan enkel op het toestel** (`src/planning/examNotes.ts`), want
-  Burgieclan kent enkel vak, dag en uur; ze gaan mee in de melding van de avond ervoor.
+  Burgieclan kent enkel vak, dag en uur; ze gaan mee in de melding van de avond ervoor. Op de dag van je examen en de dag
+  ervoor staan ze ook bovenaan "Vandaag blokken" op Home, met de weg naar het lokaal (`src/components/ExamDay.tsx`), en in
+  het blad van het vak zet je je examen met één tik in de agenda van je gsm.
 - `src/components/planning/DeadlineForm.tsx`, `DeadlineList.tsx` - deadlines en verplichte sessies in de app (december 2026).
   Bovenaan Per vak staat wat over al je vakken heen nog open is, met "Toevoegen"; in de week kan het ook door lang te
   drukken ("Nieuw item" › Deadline of Verplicht). Het is de lijst van Burgieclan (`addItem`, `itemDone`, `deleteItem`), en
@@ -553,6 +555,9 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
   Sinds 23 december 2026 staat er ook wat je nog moet inhalen (`overdueFor`), ook bij het wisselen van vak. Tik je ergens op
   de timer terwijl er al een teller loopt, dan vraagt de werf om over te schakelen (`SwitchCard`, `takeWish`). Een open taak zet je na
   het stoppen met "Naar morgen" in je blokkalender (`toTomorrow`), en een gewone pauze zegt sinds wanneer ze loopt en kan een seintje geven.
+  Na een sessie met een vak vraagt `BlokKlaar` in één regel waar je gebleven bent (`src/blokken/leftOff.ts`, enkel op het
+  toestel, per vak op de naam): ze staat er weer onder het vak zodra je er opnieuw aan bezig bent, in het blad met je vakken
+  en in het blad van dat vak in de blokkalender. Niet op het startscherm van Blokken: daar komt niets bij.
   Tijdens een sessie kan je een taak toevoegen en de documenten van je vak openen; van vak wisselen
   doe je met de pil onder de klok (de tijd tot dan blijft bij het vorige vak, en een taak van daarvoor
   ook: `src/blokken/sessionTasks.ts`). Taken die nog niet verstuurd raakten, wachten op het toestel en
@@ -796,12 +801,14 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
   `nl...`, want `C` is gedeeld en een bestaande naam overschrijven kleurt een ander gebouw anders. Hij
   staat schuin in het raster (zijn voorkant op de diagonaal), want enkel zo wordt elk blokje van zijn
   gezicht een vol pixel; zijn naamplaatje staat wel recht, want schuin of plat lazen de letters niet.
-  **Zes gebouwen uit de binnenstad staan klaar maar zijn nog niet te bouwen** (23 december 2026,
-  `scripts/blokken/binnenstad.py`, kleuren `bs...`): Janseniustoren, Tweebronnen, Tafelrond, M Leuven,
-  Abdij van Vlierbeek en Sint-Geertruikerk. Hun tekening, ruïne, naam en weetje zitten al in `sprites.json`
+  **Twaalf gebouwen uit de binnenstad staan klaar maar zijn nog niet te bouwen** (23 december 2026,
+  `scripts/blokken/binnenstad.py`, kleuren `bs...` en `bt...`): Janseniustoren, Tweebronnen, Tafelrond, M Leuven,
+  Abdij van Vlierbeek, Sint-Geertruikerk, Grote Spui, Anatomisch Theater, Wijsbegeerte, Stadsschouwburg,
+  Sint-Kwintenskerk en Sint-Jacobskerk. Hun tekening, ruïne, naam en weetje zitten al in `sprites.json`
   en `buildings.ts`, maar de app toont enkel wat in `STUDY_BUILDINGS` staat. Zet daarvoor in het contract op
-  de site, achteraan, `jansenius` 25, `tweebronnen` 120, `tafelrond` 130, `museumm` 165, `vlierbeek` 215 en
-  `geertrui` 290 minuten, en draai dan `contract:sync` hier en `blokken:sync` in burgieclan. `maak.py` vraagt numpy, Pillow, networkx en scipy; een `uv venv` met die
+  de site, achteraan, `jansenius` 25, `tweebronnen` 120, `tafelrond` 130, `museumm` 165, `vlierbeek` 215,
+  `geertrui` 290, `spui` 30, `anatomie` 40, `wijsbegeerte` 50, `schouwburg` 95, `kwinten` 155 en `jacob` 205
+  minuten, en draai dan `contract:sync` hier en `blokken:sync` in burgieclan. `maak.py` vraagt numpy, Pillow, networkx en scipy; een `uv venv` met die
   vier maakt alles byte voor byte opnieuw. Toen ging elke duur maal 4/3: de Universiteitshal duurt 8 uur en blijft het
   langste, net zo lang als de langste sessie (`STUDY_MAX_SECONDS`). Een gebouw dat voor die dag
   begon, houdt op de site zijn oude duur (`builtMinutes` in het contract, `StudyBuild.minutes`);
@@ -1071,7 +1078,7 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
   cache tonen, ophalen, en het zeggen wanneer die verversing niet lukte.
 - `src/useKeepFresh.ts` - een scherm dat blijft staan, stil verversen bij het terugkomen of als de app weer
   opengaat (december 2026): meteen op een nieuwe dag, na een wijziging ergens in de app of na het inloggen,
-  anders hoogstens één keer per minuut. **Geef een nieuw tabscherm of een scherm met gegevens die elders
+  anders hoogstens één keer per minuut, tenzij er intussen een aanvraag zonder antwoord bleef (`lostSince`). **Geef een nieuw tabscherm of een scherm met gegevens die elders
   wijzigen deze hook**; tot dan zag wie 's morgens de app opende op Home nog gisteren.
   Een wijziging die niets aan een scherm verandert (een levensteken), krijgt `quiet` in `apiFetch`.
 - `src/interest.ts` - de ster bij een evenement: meteen op het scherm, en mislukt ze, dan komt enkel die ster

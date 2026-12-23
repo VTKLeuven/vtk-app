@@ -91,7 +91,7 @@ async function addToPlanning(entry: CalendarEntry, locale: 'nl' | 'en'): Promise
  * aan de treinkaart op Home, en wat bij de start geladen wordt, mag geen native module
  * laden (zie `AGENTS.md`); daarom pas hier, bij de tik.
  */
-async function addToDevice(entry: CalendarEntry, alarmMinutes?: number): Promise<void> {
+export async function addToDevice(entry: CalendarEntry, alarmMinutes?: number): Promise<void> {
   let module: DeviceCalendarModule;
   try {
     // eslint-disable-next-line @typescript-eslint/no-require-imports

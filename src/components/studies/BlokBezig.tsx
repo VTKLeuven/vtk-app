@@ -6,6 +6,7 @@ import { STUDY_MAX_TASKS, type AppLocale, type AppPlanning, type AppStudyOvervie
 import { BREAK_MINUTES, endBreak, startBreak, useBreakUntil } from '../../blokken/breather';
 import { buildingName } from '../../blokken/buildings';
 import { countedSince, liveBuild, nextBuilding, type LiveBuild } from '../../blokken/clock';
+import { useLeftOff } from '../../blokken/leftOff';
 import { TOTAL_CLOCK_PREF } from '../../blokken/totalClock';
 import { asksSwitch, switchesTo, type NextStudy } from '../../blokken/next';
 import { plannedLeft } from '../../blokken/planned';
@@ -111,6 +112,7 @@ export function BlokBezig({
   const [draft, setDraft] = useState('');
   const draftRef = useRef('');
   const subject = session.subject?.trim() ?? '';
+  const left = useLeftOff()(subject);
   const tasks = session.build?.tasks ?? [];
   // Wat je vandaag voor dit vak plande en nog niet bij je taken staat.
   const plannedToday = plannedLeft(planning, session.subject, tasks, todayKey());
@@ -239,6 +241,7 @@ export function BlokBezig({
                 </Text>
                 <ChevronDown color={COLORS.muted} size={17} />
               </Pressable>
+              {left ? <Text style={styles.left}>{t(`Vorige keer gebleven bij ${left}`, `Last time you left off at ${left}`)}</Text> : null}
             </View>
 
             {session.locked ? (
@@ -635,6 +638,7 @@ const styles = StyleSheet.create({
   },
   lineRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   today: { ...TYPE.body, color: COLORS.body, textAlign: 'center', fontVariant: ['tabular-nums'] },
+  left: { ...TYPE.small, color: COLORS.body, textAlign: 'center', marginTop: SPACING.xs },
   line: { ...TYPE.body, flexShrink: 1, color: COLORS.body, textAlign: 'center' },
   row: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, minHeight: 58 },
   rowTitle: { flex: 1, fontFamily: FONTS.semibold, fontSize: 16, color: COLORS.ink },
