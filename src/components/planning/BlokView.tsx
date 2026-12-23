@@ -519,7 +519,7 @@ function TaskRow({ task, view, handle, onEdit }: { task: AppPlanningTask; view: 
       </Pressable>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`${label} verwijderen`}
+        accessibilityLabel={t(`${label} verwijderen`, `Remove ${label}`)}
         hitSlop={6}
         disabled={handle.busy}
         onPress={() => void handle.run({ op: 'deleteTask', id: task.id })}
@@ -584,7 +584,7 @@ function CoursePicker({
         <Text style={styles.pickedText} numberOfLines={2}>
           {value.label}
         </Text>
-        <Pressable accessibilityRole="button" accessibilityLabel={`${value.label} wissen`} hitSlop={8} onPress={() => onChange(null)}>
+        <Pressable accessibilityRole="button" accessibilityLabel={t(`${value.label} wissen`, `Clear ${value.label}`)} hitSlop={8} onPress={() => onChange(null)}>
           <X size={16} color={COLORS.muted} />
         </Pressable>
       </View>

@@ -178,7 +178,7 @@ export default function HomeScreen() {
   }
 
   const today = resource.data;
-  const greeting = today.greetingName ? `Dag ${today.greetingName}` : 'VTK Leuven';
+  const greeting = today.greetingName ? t(`Dag ${today.greetingName}`, `Hi ${today.greetingName}`) : 'VTK Leuven';
   // Tot de week binnen is, de eerstvolgende evenementen van `/vandaag`.
   const weekEvents = week.data?.events ?? today.upcomingEvents;
 
@@ -200,7 +200,7 @@ export default function HomeScreen() {
       >
         <RewardCoins
           display={formatVouchers(today.vouchers ?? 0, locale)}
-          label={`${formatVouchers(today.vouchers ?? 0, locale)} bonnetjes`}
+          label={t(`${formatVouchers(today.vouchers ?? 0, locale)} bonnetjes`, `${formatVouchers(today.vouchers ?? 0, locale)} vouchers`)}
           onDark
         />
       </Pressable>
@@ -423,8 +423,10 @@ export default function HomeScreen() {
             <Card featured>
               <Text style={styles.cardTitle}>{t('Log in met je VTK-account', 'Log in with your VTK account')}</Text>
               <Text style={styles.cardBody}>
-                Zonder inloggen kan je alles lezen. Broodjes, tickets, je bonnetjes en je shiften
-                vragen een account; hetzelfde als op de site, KU Leuven-login inbegrepen.
+                {t(
+                  'Zonder inloggen kan je alles lezen. Broodjes, tickets, je bonnetjes en je shiften vragen een account; hetzelfde als op de site, KU Leuven-login inbegrepen.',
+                  'You can read everything without logging in. Sandwiches, tickets, your vouchers and your shifts need an account; the same one as on the website, KU Leuven login included.',
+                )}
               </Text>
               <Button label={t('Inloggen', 'Log in')} onPress={() => router.push('/inloggen')} />
             </Card>

@@ -460,7 +460,9 @@ export function CudiView({ tabs, linked }: { tabs: StudiesTabs; linked: boolean 
                 />
               </Card>
             ) : catalog.data.subjects.length === 0 ? (
-              <Text style={styles.hint}>Voor je vakken is er dit semester (nog) niets te reserveren.</Text>
+              <Text style={styles.hint}>
+                {t('Voor je vakken is er dit semester (nog) niets te reserveren.', 'There is nothing to reserve for your courses this semester (yet).')}
+              </Text>
             ) : (
               <SubjectList catalog={catalog.data} cart={cart} orderingOpen={ordering.open} onQuantity={setQuantity} />
             )}

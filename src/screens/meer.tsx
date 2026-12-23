@@ -297,7 +297,7 @@ function TabTile({
             {external
               ? t('Opent een andere site', 'Opens another site')
               : expandable
-                ? `${tab.children.length} ${tab.children.length === 1 ? 'onderdeel' : 'onderdelen'}`
+                ? `${tab.children.length} ${tab.children.length === 1 ? t('onderdeel', 'item') : t('onderdelen', 'items')}`
                 : t('Lees meer', 'Read more')}
           </Text>
         </View>
