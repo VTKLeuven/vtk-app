@@ -16,6 +16,7 @@ import {
 import { STUDY_BUILDINGS, STUDY_POMODOROS, type AppPlanning, type AppStudyMode, type AppStudyOverview, type AppStudyTask } from '../../api/contract';
 import { fetchStudyOverview, updateStudyShop } from '../../api/endpoints';
 import { buildingName, landmarkLine, minutesOf } from '../../blokken/buildings';
+import { setNextStudy, useNextStudy, type NextStudy } from '../../blokken/next';
 import { CAN_LOCK, allowedCount, focusChoice, missingPermissions, setFocusChoice } from '../../focus';
 import { formatSpan } from '../../format';
 import { t } from '../../i18n';
@@ -102,6 +103,14 @@ export function BlokStart({
   const [pomodoro, setPomodoro] = useState(() => (getPref(POMODORO_PREF) === '1' ? 1 : 0));
   const [subject, setSubject] = useState('');
   const [tasks, setTasks] = useState<string[]>([]);
+  // Een taak uit je blokkalender waarvan je de timer aantikte: vak en taak staan al klaar.
+  const wish = useNextStudy();
+  const [applied, setApplied] = useState<NextStudy | null>(null);
+  if (wish && wish !== applied) {
+    setApplied(wish);
+    setSubject(wish.subject.slice(0, 60));
+    setTasks(wish.task ? [wish.task] : []);
+  }
   const [choice, setChoice] = useState(focusChoice);
   const [sheet, setSheet] = useState<Open | null>(null);
   const open: Open | null = sheet ?? (settingsOpen ? 'settings' : landmarkOpen ? 'landmark' : null);
@@ -151,10 +160,10 @@ export function BlokStart({
           ],
     );
 
-  const begin = (locked: boolean) =>
-    price !== undefined
-      ? unlock(price)
-      : onStart(
+  const begin = (locked: boolean) => {
+    if (price !== undefined) return unlock(price);
+    setNextStudy(null);
+    onStart(
       {
         subject: subject.trim() || undefined,
         mode,
@@ -164,6 +173,7 @@ export function BlokStart({
       },
       locked,
     );
+  };
 
   const chooseLock = (locked: boolean) => {
     const next = locked ? 'on' : 'off';

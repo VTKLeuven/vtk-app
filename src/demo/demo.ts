@@ -28,7 +28,9 @@ import {
   type AppNotificationTopic,
   type AppPiano,
   type AppPlanning,
+  type AppPlanningExamInput,
   type AppPlanningOperation,
+  type AppPlanningTaskInput,
   type AppPollAnswerInput,
   type AppPolls,
   type AppProfile,
@@ -158,6 +160,7 @@ type DemoMutableState = {
   studyWeeklyGoalMinutes: number | null;
   planningDoneUids: Set<string>;
   planningPersonal: NonNullable<AppPlanning['personal']>;
+  planningBlock: NonNullable<AppPlanning['block']>;
   burgieclanFavorites: Set<number>;
   cudiOrders: AppCudiOrder[];
   cudiTimeslotId: string | null;
@@ -205,6 +208,19 @@ function createInitialState(): DemoMutableState {
         endMin: 1050,
       },
     ],
+    planningBlock: {
+      exams: [
+        { id: 'demo-exam-1', subject: 'course:101', subjectLabel: 'Lineaire Algebra', date: brusselsDateKey(14), time: '09:00' },
+        { id: 'demo-exam-2', subject: 'name:Thermodynamica', subjectLabel: 'Thermodynamica', date: brusselsDateKey(20), time: '14:00' },
+      ],
+      tasks: [
+        { id: 'demo-task-0', date: brusselsDateKey(-1), subject: 'course:101', subjectLabel: 'Lineaire Algebra', title: 'H3 samenvatten', done: false },
+        { id: 'demo-task-1', date: brusselsDateKey(0), subject: 'course:101', subjectLabel: 'Lineaire Algebra', title: 'H4 oefeningen', done: false },
+        { id: 'demo-task-2', date: brusselsDateKey(0), subject: 'name:Thermodynamica', subjectLabel: 'Thermodynamica', title: 'H1 - H2', done: true },
+        { id: 'demo-task-3', date: brusselsDateKey(1), subject: 'name:Thermodynamica', subjectLabel: 'Thermodynamica', title: 'H3', done: false },
+      ],
+      freeDays: [brusselsDateKey(4)],
+    },
     burgieclanFavorites: new Set([101, 102]),
     cudiOrders: [
       {
@@ -870,31 +886,49 @@ function buildPlanning(locale: AppLocale): AppPlanning {
         ],
       },
     ],
-    block: {
-      exams: [
-        {
-          id: 'demo-exam-1',
-          subject: 'course:101',
-          subjectLabel: pick(locale, 'Lineaire Algebra', 'Linear Algebra'),
-          date: brusselsDateKey(14),
-          time: '09:00',
-        },
-      ],
-      tasks: [
-        {
-          id: 'demo-task-1',
-          date: d0,
-          subject: 'course:101',
-          subjectLabel: pick(locale, 'Lineaire Algebra', 'Linear Algebra'),
-          title: pick(locale, 'Hoofdstuk 4 oefeningen', 'Chapter 4 exercises'),
-          done: false,
-        },
-      ],
-      freeDays: [],
-    },
+    block: state.planningBlock,
     personal: state.planningPersonal,
     friendLessons: [],
   };
+}
+
+let demoBlockId = 0;
+
+/** De blokkalender na één wijziging, zoals Burgieclan ze teruggeeft. */
+function demoBlockAfter(block: NonNullable<AppPlanning['block']>, op: AppPlanningOperation): NonNullable<AppPlanning['block']> {
+  const labelOf = (key: string) =>
+    [...block.exams, ...block.tasks].find((entry) => entry.subject === key)?.subjectLabel ??
+    buildPlanning('nl').subjects.find((entry) => entry.key === key)?.label ??
+    key.replace(/^(name|course):/, '');
+  const exam = (id: string, input: AppPlanningExamInput) => ({ id, ...input, subjectLabel: labelOf(input.subject) });
+  const task = (id: string, input: AppPlanningTaskInput, done: boolean) => {
+    const subjectLabel = input.subject ? labelOf(input.subject) : null;
+    return { id, date: input.date, subject: input.subject, subjectLabel, title: input.title || subjectLabel || '', done };
+  };
+  switch (op.op) {
+    case 'addExam':
+      return { ...block, exams: [...block.exams, exam(`demo-exam-n${++demoBlockId}`, op.exam)] };
+    case 'updateExam':
+      return { ...block, exams: block.exams.map((e) => (e.id === op.id ? exam(e.id, op.exam) : e)) };
+    case 'deleteExam':
+      return { ...block, exams: block.exams.filter((e) => e.id !== op.id) };
+    case 'addTask':
+      return { ...block, tasks: [...block.tasks, task(`demo-task-n${++demoBlockId}`, op.task, false)] };
+    case 'updateTask':
+      return { ...block, tasks: block.tasks.map((e) => (e.id === op.id ? task(e.id, op.task, e.done) : e)) };
+    case 'deleteTask':
+      return { ...block, tasks: block.tasks.filter((e) => e.id !== op.id) };
+    case 'taskDone':
+      return { ...block, tasks: block.tasks.map((e) => (e.id === op.id ? { ...e, done: op.value } : e)) };
+    case 'catchUp': {
+      const today = brusselsDateKey(0);
+      return { ...block, tasks: block.tasks.map((e) => (!e.done && e.date < today ? { ...e, date: op.date } : e)) };
+    }
+    case 'freeDay':
+      return { ...block, freeDays: op.value ? [...block.freeDays, op.date] : block.freeDays.filter((day) => day !== op.date) };
+    default:
+      return block;
+  }
 }
 
 let lastDemoNowMs = 0;
@@ -1859,6 +1893,8 @@ export async function handleDemoRequest(
         ];
       } else if (op.op === 'deletePersonal') {
         state.planningPersonal = state.planningPersonal.filter((p) => p.id !== op.id);
+      } else {
+        state.planningBlock = demoBlockAfter(state.planningBlock, op);
       }
     }
     return buildPlanning(locale);

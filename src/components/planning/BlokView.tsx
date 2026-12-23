@@ -2,46 +2,43 @@ import * as WebBrowser from 'expo-web-browser';
 import {
   ArrowRight,
   BookOpen,
+  CalendarCheck,
+  CalendarDays,
+  CalendarRange,
   Check,
   ChevronLeft,
   ChevronRight,
+  Ellipsis,
   ExternalLink,
   GraduationCap,
   Pencil,
+  Play,
+  Plus,
   Timer,
   Trash2,
-  X,
 } from 'lucide-react-native';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
 import type { AppPlanningExam, AppPlanningTask } from '../../api/contract';
-import { searchBurgieclanCourses } from '../../api/endpoints';
-import { buildBlok, dayDistance, monthWeeks, shiftMonth, type BlokView as Blok } from '../../planning/blok';
-import { shortDay, weekdayOf } from '../../planning/grid';
+import { fetchStudyStats } from '../../api/endpoints';
+import { useResource } from '../../api/useResource';
+import { setNextStudy } from '../../blokken/next';
+import { formatSpan } from '../../format';
+import { t } from '../../i18n';
+import { kurtLinkFor, useFavoriteLibrary } from '../../library';
+import { buildBlok, dayDistance, monthWeeks, shiftMonth, type BlokCourse, type BlokView as Blok } from '../../planning/blok';
+import { addDays, shortDay } from '../../planning/grid';
+import { taskOn } from '../../planning/spread';
 import type { PlanningHandle } from '../../planning/usePlanning';
 import { useApp } from '../../state/app';
-import { COLORS, COURSE_COLORS, FONTS, PLANNING, RADIUS, SPACING, TYPE } from '../../theme/tokens';
+import { COLORS, FONTS, PLANNING, RADIUS, SPACING, TYPE } from '../../theme/tokens';
 import { CARD_SHADOW } from '../HomeSection';
-import { Button } from '../ui';
-import { Sheet } from './PlanningSheets';
 import { useLibraries } from '../LibraryCard';
-import { kurtLinkFor, useFavoriteLibrary } from '../../library';
-import { IS_EN, t } from '../../i18n';
-
-
-const WEEKDAYS = IS_EN ? ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] : ['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo'];
-const WEEKDAYS_LONG = IS_EN
-  ? ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
-  : ['maandag', 'dinsdag', 'woensdag', 'donderdag', 'vrijdag', 'zaterdag', 'zondag'];
-const MONTHS_LONG = IS_EN
-  ? ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
-  : ['januari', 'februari', 'maart', 'april', 'mei', 'juni', 'juli', 'augustus', 'september', 'oktober', 'november', 'december'];
-
-const longDay = (date: string) =>
-  `${WEEKDAYS_LONG[weekdayOf(date)]} ${Number(date.slice(8, 10))} ${MONTHS_LONG[Number(date.slice(5, 7)) - 1]}`;
-const monthTitle = (month: string) => `${MONTHS_LONG[Number(month.slice(5, 7)) - 1]} ${month.slice(0, 4)}`;
-const colourOf = (index: number) => COURSE_COLORS[index % COURSE_COLORS.length];
+import { Button, CardList, SectionHeading } from '../ui';
+import { capital, colourOf, CoursePicker, DayField, longDay, monthTitle, WEEKDAYS, type Picked } from './BlokForms';
+import { ActionRow, Sheet } from './PlanningSheets';
+import { SpreadSheet } from './SpreadSheet';
 
 /**
  * Het tabblad Blok van de planner van Burgieclan: een kalender die je zelf
@@ -68,10 +65,22 @@ export function BlokView({
   const view = useMemo(() => buildBlok(data), [data]);
   const [selected, setSelected] = useState(view.today);
   const [month, setMonth] = useState(view.today.slice(0, 7));
+  const [spreading, setSpreading] = useState(false);
   const [examSheet, setExamSheet] = useState<{ date: string; exam: AppPlanningExam | null } | null>(null);
   // Je favoriete bib, zodat de kaart naar KURT meteen daar opent.
   const favorite = useFavoriteLibrary();
   const library = useLibraries().data?.libraries.find((item) => item.id === favorite) ?? null;
+  // Hoelang je dit academiejaar al aan elk vak zat, uit Samen blokken. Lukt dat niet, dan valt het gewoon weg.
+  const { viewer } = useApp();
+  const stats = useResource('studeren-statistieken', () => fetchStudyStats('jaar', 0), 'jaar:0', Boolean(viewer)).data;
+  const secondsFor = (label: string) => {
+    const name = sameName(label);
+    return (stats?.subjects ?? []).reduce((sum, entry) => (entry.name && sameName(entry.name) === name ? sum + entry.seconds : sum), 0);
+  };
+  const startTimer = (subject: string, task: string | null) => {
+    setNextStudy({ subject, task });
+    onOpenStudies();
+  };
   const nextLabel = view.next ? (view.course(view.next.exam.subject)?.label ?? view.next.exam.subjectLabel) : '';
 
   const select = (date: string) => {
@@ -133,53 +142,46 @@ export function BlokView({
 
         <MonthCalendar view={view} month={month} selected={selected} onMonth={setMonth} onSelect={setSelected} />
 
-        <View style={styles.courses}>
-          {view.courses.map((c) => (
-            <Pressable
-              key={c.key}
-              accessibilityRole="button"
-              disabled={!c.exam}
-              onPress={() => c.exam && select(c.exam.date)}
-              style={({ pressed }) => [styles.courseChip, pressed && styles.pressed]}
-            >
-              <View style={[styles.swatch, { backgroundColor: colourOf(c.colour) }]} />
-              <View style={styles.flexShrink}>
-                <Text style={styles.courseChipLabel} numberOfLines={1}>
-                  {c.label}
-                </Text>
-                <Text style={styles.courseChipMeta} numberOfLines={1}>
-                  {c.exam
-                    ? `${shortDay(c.exam.date)}${c.exam.date >= view.today ? `, ${dayDistance(c.exam.date, view.today)}` : ''}`
-                    : t('Geen examen ingevuld', 'No exam set')}
-                  {c.tasks > 0 ? t(` · ${c.done}/${c.tasks} gedaan`, ` · ${c.done}/${c.tasks} done`) : ''}
-                </Text>
-                {c.missed > 0 ? (
-                  <Text style={styles.missedSmall}>
-                    {c.missed === 1 ? t('1 taak in te halen', '1 task to catch up') : t(`${c.missed} taken in te halen`, `${c.missed} tasks to catch up`)}
-                  </Text>
-                ) : null}
-              </View>
-            </Pressable>
-          ))}
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => setExamSheet({ date: selected, exam: null })}
-            style={({ pressed }) => [styles.courseChip, styles.addChip, pressed && styles.pressed]}
-          >
-            <GraduationCap size={16} color={COLORS.ink} />
-            <Text style={styles.courseChipLabel}>{t('Examen toevoegen', 'Add exam')}</Text>
-          </Pressable>
-        </View>
-
         <DayDetails
           key={selected}
           date={selected}
           view={view}
           handle={handle}
+          onStart={startTimer}
           onAddExam={() => setExamSheet({ date: selected, exam: null })}
           onEditExam={(exam) => setExamSheet({ date: exam.date, exam })}
           onToday={selected !== view.today ? () => select(view.today) : undefined}
         />
+
+        <View style={styles.section}>
+          <SectionHeading>{t('Je vakken', 'Your courses')}</SectionHeading>
+          <CardList inset={0}>
+            {view.courses.map((c) => (
+              <CourseRow key={c.key} course={c} today={view.today} seconds={secondsFor(c.label)} onPress={() => c.exam && select(c.exam.date)} />
+            ))}
+            <Pressable
+              key="examen"
+              accessibilityRole="button"
+              onPress={() => setExamSheet({ date: selected, exam: null })}
+              style={({ pressed }) => [styles.action, pressed && styles.pressed]}
+            >
+              <GraduationCap size={18} color={COLORS.strong} />
+              <Text style={styles.actionText}>{t('Examen toevoegen', 'Add exam')}</Text>
+              <Plus size={17} color={COLORS.muted} />
+            </Pressable>
+            <Pressable
+              key="verdelen"
+              accessibilityRole="button"
+              accessibilityHint={t('Zet hoofdstukken over de dagen tot je examen', 'Puts chapters on the days until your exam')}
+              onPress={() => setSpreading(true)}
+              style={({ pressed }) => [styles.action, pressed && styles.pressed]}
+            >
+              <CalendarRange size={18} color={COLORS.strong} />
+              <Text style={styles.actionText}>{t('Leerstof verdelen over dagen', 'Spread material over days')}</Text>
+              <ChevronRight size={18} color={COLORS.muted} />
+            </Pressable>
+          </CardList>
+        </View>
 
         <LinkCard
           icon={BookOpen}
@@ -200,6 +202,16 @@ export function BlokView({
         />
       </View>
 
+      {spreading ? (
+        <SpreadSheet
+          view={view}
+          handle={handle}
+          onDone={(first) => {
+            setSpreading(false);
+            if (first) select(first);
+          }}
+        />
+      ) : null}
       {examSheet ? (
         <ExamSheet
           key={examSheet.exam?.id ?? `nieuw-${examSheet.date}`}
@@ -214,6 +226,54 @@ export function BlokView({
         />
       ) : null}
     </View>
+  );
+}
+
+/** "Analyse 1" en "analyse 1 " zijn hetzelfde vak: de studietimer bewaart enkel de naam. */
+const sameName = (name: string) => name.trim().toLowerCase().slice(0, 60);
+
+/** Een vak: wanneer het examen is, hoeveel van je taken er af zijn en hoelang je er al aan zat. */
+function CourseRow({ course, today, seconds, onPress }: { course: BlokCourse; today: string; seconds: number; onPress: () => void }) {
+  const { exam } = course;
+  const facts = [
+    exam
+      ? `${shortDay(exam.date)}${exam.date >= today ? `, ${dayDistance(exam.date, today)}` : ''}`
+      : t('Geen examen ingevuld', 'No exam set'),
+    seconds >= 60 ? t(`${formatSpan(seconds)} gestudeerd`, `${formatSpan(seconds)} studied`) : null,
+  ].filter(Boolean);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={[course.label, ...facts, course.tasks > 0 ? t(`${course.done} van ${course.tasks} taken gedaan`, `${course.done} of ${course.tasks} tasks done`) : null]
+        .filter(Boolean)
+        .join(', ')}
+      disabled={!exam}
+      onPress={onPress}
+      style={({ pressed }) => [styles.course, pressed && styles.pressed]}
+    >
+      <View style={[styles.swatch, { backgroundColor: colourOf(course.colour) }]} />
+      <View style={styles.flex}>
+        <Text style={styles.courseLabel} numberOfLines={2}>
+          {course.label}
+        </Text>
+        <Text style={styles.courseMeta}>{facts.join(' · ')}</Text>
+        {course.tasks > 0 ? (
+          <View style={styles.courseTrack}>
+            <View style={[styles.courseFill, { backgroundColor: colourOf(course.colour), width: `${Math.round((course.done / course.tasks) * 100)}%` }]} />
+          </View>
+        ) : null}
+        {course.missed > 0 ? (
+          <Text style={styles.missedSmall}>
+            {course.missed === 1 ? t('1 taak in te halen', '1 task to catch up') : t(`${course.missed} taken in te halen`, `${course.missed} tasks to catch up`)}
+          </Text>
+        ) : null}
+      </View>
+      {course.tasks > 0 ? (
+        <Text style={styles.courseCount}>
+          {course.done}/{course.tasks}
+        </Text>
+      ) : null}
+    </Pressable>
   );
 }
 
@@ -362,6 +422,7 @@ function DayDetails({
   date,
   view,
   handle,
+  onStart,
   onAddExam,
   onEditExam,
   onToday,
@@ -369,6 +430,8 @@ function DayDetails({
   date: string;
   view: Blok;
   handle: PlanningHandle;
+  /** De studietimer, met het vak en de taak al klaar. */
+  onStart: (subject: string, task: string | null) => void;
   onAddExam: () => void;
   onEditExam: (exam: AppPlanningExam) => void;
   onToday?: () => void;
@@ -376,6 +439,8 @@ function DayDetails({
   const day = view.day(date);
   const isToday = date === view.today;
   const [editing, setEditing] = useState<string | null>(null);
+  const [menu, setMenu] = useState<string | null>(null);
+  const menuTask = day.tasks.find((task) => task.id === menu) ?? null;
 
   const deleteExam = (exam: AppPlanningExam) => {
     const name = view.course(exam.subject)?.label ?? exam.subjectLabel;
@@ -392,7 +457,7 @@ function DayDetails({
     <View style={[styles.card, styles.dayCard]}>
       <View>
         {isToday ? <Text style={styles.kicker}>{t('Vandaag', 'Today')}</Text> : null}
-        <Text style={styles.dayTitle}>{longDay(date).replace(/^./, (c) => c.toUpperCase())}</Text>
+        <Text style={styles.dayTitle}>{capital(longDay(date))}</Text>
       </View>
       <View style={styles.freeRow}>
         <Text style={styles.freeText}>{t('Vrije dag', 'Day off')}</Text>
@@ -400,7 +465,8 @@ function DayDetails({
           value={day.free}
           disabled={handle.busy}
           onValueChange={(value) => void handle.run({ op: 'freeDay', date, value })}
-          trackColor={{ true: COLORS.ink, false: COLORS.line2 }}
+          trackColor={{ true: COLORS.yellow, false: COLORS.line2 }}
+          thumbColor={COLORS.plate}
           accessibilityLabel={t('Vrije dag', 'Day off')}
         />
       </View>
@@ -454,7 +520,7 @@ function DayDetails({
                 onCancel={() => setEditing(null)}
               />
             ) : (
-              <TaskRow key={task.id} task={task} view={view} handle={handle} onEdit={() => setEditing(task.id)} />
+              <TaskRow key={task.id} task={task} view={view} handle={handle} onStart={onStart} onMenu={() => setMenu(task.id)} />
             ),
           )
         )}
@@ -478,15 +544,53 @@ function DayDetails({
           </Pressable>
         ) : null}
       </View>
+
+      {menuTask ? (
+        <TaskSheet
+          task={menuTask}
+          view={view}
+          handle={handle}
+          onStart={onStart}
+          onEdit={() => {
+            setMenu(null);
+            setEditing(menuTask.id);
+          }}
+          onClose={() => setMenu(null)}
+        />
+      ) : null}
     </View>
   );
 }
 
-function TaskRow({ task, view, handle, onEdit }: { task: AppPlanningTask; view: Blok; handle: PlanningHandle; onEdit: () => void }) {
+/** Hoe een taak heet, met haar vak ervoor als de titel dat niet al zegt. */
+function taskLabel(task: AppPlanningTask, course: BlokCourse | null): string {
+  return course && task.title !== course.label ? `${course.label}: ${task.title}` : task.title;
+}
+
+/** Wat de studietimer krijgt: het vak, en wat je ervoor wil afwerken. */
+function studyOf(task: AppPlanningTask, course: BlokCourse | null): [string, string | null] {
+  if (!course) return ['', task.title];
+  return [course.label, task.title === course.label ? null : task.title];
+}
+
+/** Afvinken links, de timer rechts, en al de rest (verplaatsen, wijzigen, weggooien) achter een tik op de taak. */
+function TaskRow({
+  task,
+  view,
+  handle,
+  onStart,
+  onMenu,
+}: {
+  task: AppPlanningTask;
+  view: Blok;
+  handle: PlanningHandle;
+  onStart: (subject: string, task: string | null) => void;
+  onMenu: () => void;
+}) {
   const course = view.course(task.subject);
   const missed = !task.done && task.date < view.today;
   const showTitle = !course || task.title !== course.label;
-  const label = course && showTitle ? `${course.label}: ${task.title}` : task.title;
+  const label = taskLabel(task, course);
   return (
     <View style={[styles.task, missed && styles.taskMissed]}>
       <Pressable
@@ -502,141 +606,99 @@ function TaskRow({ task, view, handle, onEdit }: { task: AppPlanningTask; view: 
           {task.done ? <Check size={13} color={COLORS.surface} strokeWidth={3} /> : null}
         </View>
       </Pressable>
-      <View style={styles.flex}>
-        {course ? (
-          <View style={styles.taskCourse}>
-            <View style={[styles.swatchSmall, { backgroundColor: colourOf(course.colour) }]} />
-            <Text style={styles.taskCourseText} numberOfLines={1}>
-              {course.label}
-            </Text>
-          </View>
-        ) : null}
-        {showTitle ? <Text style={[styles.taskTitle, task.done && styles.struck]}>{task.title}</Text> : null}
-        {missed ? <Text style={styles.missedSmall}>{t('in te halen', 'to catch up')}</Text> : null}
-      </View>
-      <Pressable accessibilityRole="button" accessibilityLabel={t(`${label} wijzigen`, `Edit ${label}`)} hitSlop={6} onPress={onEdit} style={styles.iconHit}>
-        <Pencil size={15} color={COLORS.muted} />
-      </Pressable>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={t(`${label} verwijderen`, `Remove ${label}`)}
-        hitSlop={6}
-        disabled={handle.busy}
-        onPress={() => void handle.run({ op: 'deleteTask', id: task.id })}
-        style={styles.iconHit}
+        accessibilityLabel={t(`${label}: verplaatsen of wijzigen`, `${label}: move or edit`)}
+        onPress={onMenu}
+        style={({ pressed }) => [styles.taskMain, pressed && styles.pressed]}
       >
-        <Trash2 size={15} color={COLORS.muted} />
-      </Pressable>
-    </View>
-  );
-}
-
-// ── Formulieren ─────────────────────────────────────────────────────────────
-
-type Picked = { key: string; label: string };
-
-/**
- * Een vak kiezen: een van je eigen vakken (examens, taken, lessenrooster), een
- * vak uit de catalogus van Burgieclan, of gewoon een naam die je intypt. Zoals
- * de keuzelijst op Burgieclan, maar in de lijst eronder in plaats van in een
- * zwevend menu.
- */
-function CoursePicker({
-  view,
-  value,
-  onChange,
-  placeholder,
-}: {
-  view: Blok;
-  value: Picked | null;
-  onChange: (course: Picked | null) => void;
-  placeholder: string;
-}) {
-  const { locale } = useApp();
-  const [query, setQuery] = useState('');
-  const [focused, setFocused] = useState(false);
-  // Wat de catalogus antwoordde, samen met de vraag: een antwoord op een oudere vraag telt niet.
-  const [result, setResult] = useState<{ query: string; courses: Picked[] }>({ query: '', courses: [] });
-  const typed = query.trim().replace(/\s+/g, ' ');
-  const found = result.query === typed ? result.courses : [];
-
-  useEffect(() => {
-    if (typed.length < 2) return;
-    const controller = new AbortController();
-    const timer = setTimeout(() => {
-      searchBurgieclanCourses(locale, typed, controller.signal)
-        .then((answer) =>
-          setResult({ query: typed, courses: answer.courses.slice(0, 5).map((c) => ({ key: `course:${c.id}`, label: c.name })) }),
-        )
-        .catch(() => undefined);
-    }, 300);
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [typed, locale]);
-
-  if (value) {
-    const own = view.course(value.key);
-    return (
-      <View style={styles.picked}>
-        <View style={[styles.swatchSmall, { backgroundColor: own ? colourOf(own.colour) : COLORS.line2 }]} />
-        <Text style={styles.pickedText} numberOfLines={2}>
-          {value.label}
-        </Text>
-        <Pressable accessibilityRole="button" accessibilityLabel={t(`${value.label} wissen`, `Clear ${value.label}`)} hitSlop={8} onPress={() => onChange(null)}>
-          <X size={16} color={COLORS.muted} />
-        </Pressable>
-      </View>
-    );
-  }
-
-  const needle = typed.toLowerCase();
-  const own = view.options.filter((o) => !needle || o.label.toLowerCase().includes(needle)).slice(0, needle ? 5 : 8);
-  const catalogue = found.filter((c) => !own.some((o) => o.key === c.key));
-  const exact = [...own, ...catalogue].some((o) => o.label.toLowerCase() === needle);
-  const open = focused || typed.length > 0;
-
-  return (
-    <View>
-      <TextInput
-        value={query}
-        onChangeText={setQuery}
-        onFocus={() => setFocused(true)}
-        onBlur={() => setTimeout(() => setFocused(false), 150)}
-        placeholder={placeholder}
-        placeholderTextColor={COLORS.muted}
-        autoCorrect={false}
-        style={styles.input}
-        accessibilityLabel={t('Vak', 'Course')}
-      />
-      {open && (own.length > 0 || catalogue.length > 0 || typed) ? (
-        <View style={styles.suggestions}>
-          {own.map((o) => (
-            <Suggestion key={o.key} label={o.label} colour={view.course(o.key) ? colourOf(view.course(o.key)!.colour) : COLORS.line2} onPress={() => onChange(o)} />
-          ))}
-          {catalogue.map((o) => (
-            <Suggestion key={o.key} label={o.label} onPress={() => onChange(o)} />
-          ))}
-          {typed && !exact ? (
-            <Suggestion label={t(`‘${typed}’ als eigen vak`, `‘${typed}’ as your own course`)} onPress={() => onChange({ key: `name:${typed}`, label: typed })} />
+        <View style={styles.flex}>
+          {course ? (
+            <View style={styles.taskCourse}>
+              <View style={[styles.swatchSmall, { backgroundColor: colourOf(course.colour) }]} />
+              <Text style={styles.taskCourseText} numberOfLines={1}>
+                {course.label}
+              </Text>
+            </View>
           ) : null}
+          {showTitle ? <Text style={[styles.taskTitle, task.done && styles.struck]}>{task.title}</Text> : null}
+          {missed ? <Text style={styles.missedSmall}>{t('in te halen', 'to catch up')}</Text> : null}
         </View>
+        <Ellipsis size={18} color={COLORS.muted} />
+      </Pressable>
+      {!task.done && task.date <= view.today ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t(`Timer starten voor ${label}`, `Start timer for ${label}`)}
+          hitSlop={4}
+          onPress={() => onStart(...studyOf(task, course))}
+          style={({ pressed }) => [styles.play, pressed && styles.pressed]}
+        >
+          <Play size={15} color={COLORS.strong} fill={COLORS.strong} />
+        </Pressable>
       ) : null}
     </View>
   );
 }
 
-function Suggestion({ label, colour, onPress }: { label: string; colour?: string; onPress: () => void }) {
+function TaskSheet({
+  task,
+  view,
+  handle,
+  onStart,
+  onEdit,
+  onClose,
+}: {
+  task: AppPlanningTask;
+  view: Blok;
+  handle: PlanningHandle;
+  onStart: (subject: string, task: string | null) => void;
+  onEdit: () => void;
+  onClose: () => void;
+}) {
+  const course = view.course(task.subject);
+  const [picking, setPicking] = useState(false);
+  const tomorrow = addDays(view.today, 1);
+  const move = (date: string) => {
+    if (date === task.date) return onClose();
+    // Het blad sluit pas als het lukte: anders lijkt een mislukte verplaatsing gelukt.
+    void handle.run({ op: 'updateTask', id: task.id, task: taskOn(task, date) }).then((ok) => ok && onClose());
+  };
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.suggestion, pressed && styles.pressed]}>
-      <View style={[styles.swatchSmall, { backgroundColor: colour ?? COLORS.line2 }]} />
-      <Text style={styles.suggestionText} numberOfLines={2}>
-        {label}
-      </Text>
-    </Pressable>
+    <Sheet visible title={taskLabel(task, course)} onClose={onClose}>
+      <View>
+        {task.done ? null : (
+          <ActionRow
+            icon={Timer}
+            label={t('Studietimer starten', 'Start study timer')}
+            onPress={() => {
+              onClose();
+              onStart(...studyOf(task, course));
+            }}
+          />
+        )}
+        {task.date !== view.today ? (
+          <ActionRow icon={CalendarCheck} label={t('Naar vandaag', 'Move to today')} disabled={handle.busy} onPress={() => move(view.today)} />
+        ) : null}
+        {task.date !== tomorrow ? (
+          <ActionRow icon={ArrowRight} label={t('Naar morgen', 'Move to tomorrow')} disabled={handle.busy} onPress={() => move(tomorrow)} />
+        ) : null}
+        <ActionRow icon={CalendarDays} label={t('Naar een andere dag', 'Move to another day')} disabled={handle.busy} onPress={() => setPicking(!picking)} />
+        {picking ? <DayField view={view} value={task.date} label={t('Dag', 'Day')} startOpen onChange={move} /> : null}
+        <ActionRow icon={Pencil} label={t('Wijzigen', 'Edit')} onPress={onEdit} />
+        <ActionRow
+          icon={Trash2}
+          label={t('Verwijderen', 'Remove')}
+          destructive
+          disabled={handle.busy}
+          onPress={() => void handle.run({ op: 'deleteTask', id: task.id }).then((ok) => ok && onClose())}
+        />
+      </View>
+    </Sheet>
   );
 }
+
+// ── Formulieren ─────────────────────────────────────────────────────────────
 
 function TaskForm({
   view,
@@ -720,6 +782,7 @@ function ExamSheet({
   const [course, setCourse] = useState<Picked | null>(
     exam ? { key: exam.subject, label: view.course(exam.subject)?.label ?? exam.subjectLabel } : null,
   );
+  const [day, setDay] = useState(date);
   const [time, setTime] = useState(exam?.time ?? '');
   const trimmed = time.trim();
   const match = TIME.exec(trimmed);
@@ -728,23 +791,17 @@ function ExamSheet({
 
   const save = async () => {
     if (!course || timeInvalid) return;
-    const input = { subject: course.key, date, time: timeValue };
+    const input = { subject: course.key, date: day, time: timeValue };
     const ok = await handle.run(exam ? { op: 'updateExam', id: exam.id, exam: input } : { op: 'addExam', exam: input });
-    if (ok) onDone(date);
+    if (ok) onDone(day);
   };
 
   return (
-    <Sheet visible title={exam ? t('Examen wijzigen', 'Edit exam') : t(`Examen op ${shortDay(date)}`, `Exam on ${shortDay(date)}`)} onClose={() => onDone(null)}>
-      <Text style={styles.muted}>
-        {exam
-          ? t('Een andere dag kies je door het examen hier te verwijderen en op die dag opnieuw toe te voegen.', 'To pick another day, remove the exam here and add it again on that day.')
-          : t(
-              `Dit examen komt op ${longDay(date)}. Een andere dag? Sluit dit blad en tik eerst die dag aan in de kalender.`,
-              `This exam goes on ${longDay(date)}. Another day? Close this sheet and tap that day in the calendar first.`,
-            )}
-      </Text>
+    <Sheet visible title={exam ? t('Examen wijzigen', 'Edit exam') : t('Examen toevoegen', 'Add exam')} onClose={() => onDone(null)}>
       <Text style={styles.label}>{t('Vak', 'Course')}</Text>
       <CoursePicker view={view} value={course} onChange={setCourse} placeholder={t('Zoek een vak of typ een naam', 'Search a course or type a name')} />
+      <Text style={styles.label}>{t('Dag', 'Day')}</Text>
+      <DayField view={view} value={day} label={t('Dag', 'Day')} onChange={setDay} />
       <Text style={styles.label}>{t('Uur (optioneel)', 'Time (optional)')}</Text>
       <TextInput
         value={time}
@@ -833,23 +890,17 @@ const styles = StyleSheet.create({
   dot: { width: 6, height: 6, borderRadius: 3 },
   freeLabel: { fontFamily: FONTS.medium, fontSize: 9.5, color: COLORS.muted },
 
-  courses: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },
-  courseChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.sm,
-    maxWidth: '100%',
-    paddingHorizontal: SPACING.md,
-    paddingVertical: 8,
-    borderRadius: 16,
-    backgroundColor: COLORS.surface,
-    ...CARD_SHADOW,
-  },
-  addChip: { borderWidth: 1, borderStyle: 'dashed', borderColor: COLORS.line2, shadowOpacity: 0, elevation: 0 },
+  section: { gap: SPACING.sm },
+  course: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, paddingHorizontal: SPACING.lg, paddingVertical: SPACING.md },
   swatch: { width: 12, height: 12, borderRadius: 4 },
   swatchSmall: { width: 10, height: 10, borderRadius: 3 },
-  courseChipLabel: { fontFamily: FONTS.semibold, fontSize: 13.5, color: COLORS.ink },
-  courseChipMeta: { ...TYPE.small, fontSize: 12, color: COLORS.muted },
+  courseLabel: { fontFamily: FONTS.semibold, fontSize: 15, lineHeight: 20, color: COLORS.ink },
+  courseMeta: { ...TYPE.small, color: COLORS.muted },
+  courseTrack: { height: 5, marginTop: 6, borderRadius: 3, overflow: 'hidden', backgroundColor: COLORS.paper2 },
+  courseFill: { height: 5, borderRadius: 3 },
+  courseCount: { ...TYPE.small, fontFamily: FONTS.semibold, color: COLORS.body, fontVariant: ['tabular-nums'] },
+  action: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, minHeight: 52, paddingHorizontal: SPACING.lg },
+  actionText: { flex: 1, fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.ink },
   missedSmall: { fontFamily: FONTS.medium, fontSize: 12, color: PLANNING.catchupText },
 
   dayCard: { padding: SPACING.lg, gap: SPACING.md },
@@ -877,7 +928,16 @@ const styles = StyleSheet.create({
   taskCourse: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   taskCourseText: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.ink, flexShrink: 1 },
   taskTitle: { ...TYPE.body, color: COLORS.ink },
-  iconHit: { width: 34, height: 40, alignItems: 'center', justifyContent: 'center' },
+  taskMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, minHeight: 44 },
+  play: {
+    width: 38,
+    height: 38,
+    marginLeft: SPACING.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: RADIUS.pill,
+    backgroundColor: COLORS.wash,
+  },
 
   form: { gap: SPACING.sm },
   formActions: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: SPACING.lg },
@@ -892,28 +952,6 @@ const styles = StyleSheet.create({
     color: COLORS.ink,
   },
   inputInvalid: { borderColor: COLORS.dangerLine },
-  picked: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.sm,
-    minHeight: 44,
-    paddingHorizontal: SPACING.md,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: COLORS.controlBorder,
-    backgroundColor: COLORS.surface,
-  },
-  pickedText: { ...TYPE.body, color: COLORS.ink, flex: 1 },
-  suggestions: {
-    marginTop: 4,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: COLORS.line2,
-    backgroundColor: COLORS.surface,
-    overflow: 'hidden',
-  },
-  suggestion: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, paddingHorizontal: SPACING.md, minHeight: 42, borderTopWidth: 1, borderTopColor: COLORS.line },
-  suggestionText: { ...TYPE.small, fontSize: 14, color: COLORS.ink, flex: 1 },
   addButton: {
     minHeight: 40,
     justifyContent: 'center',
