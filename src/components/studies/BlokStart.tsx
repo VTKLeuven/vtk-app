@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { ChevronDown, ChevronRight, Lock } from 'lucide-react-native';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Switch, Text, View, type ScrollViewInstance } from 'react-native';
+import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View, type ScrollViewInstance } from 'react-native';
 
 import { STUDY_POMODOROS, studyBuildingsFor, type AppPlanning, type AppStudyCollection, type AppStudyMode, type AppStudyOverview, type AppStudyTask } from '../../api/contract';
 import { fetchStudyOverview, updateStudyShop } from '../../api/endpoints';
@@ -12,6 +12,7 @@ import { CAN_LOCK, allowedCount, focusChoice, missingPermissions, setFocusChoice
 import { t } from '../../i18n';
 import { getPref, setPref } from '../../storage';
 import { COLORS, FONTS, KERST, RADIUS, SPACING, TYPE } from '../../theme/tokens';
+import { useWebScrollRest } from '../../webScroll';
 import { usePagerLock } from '../TabPager';
 import { Sheet, SHEET_SIDE } from '../planning/PlanningSheets';
 import { Button, CardList } from '../ui';
@@ -539,6 +540,13 @@ function BuildingPager({
     shown.current = next;
     onChange(buildings[next].key);
   };
+  // In de browser is er geen begin van een veeg. `goTo` zet `shown` vooraf, dus een ander
+  // gebouw waar de rij stilvalt, heb jij gekozen; en vastklikken doet ze daar niet vanzelf.
+  const onRest = useWebScrollRest(({ x }) => {
+    dragging.current = true;
+    settle(x);
+    goTo(shown.current, true);
+  });
   const goTo = (next: number, animated: boolean) => {
     dragging.current = false;
     shown.current = next;
@@ -568,7 +576,7 @@ function BuildingPager({
         dragging.current = true;
         lock.onScrollBeginDrag();
       }}
-      onScroll={(event) => settle(event.nativeEvent.contentOffset.x)}
+      onScroll={onRest ?? ((event) => settle(event.nativeEvent.contentOffset.x))}
       scrollEventThrottle={32}
       style={edge ? styles.pagerEdge : styles.pager}
       contentContainerStyle={{ paddingHorizontal: (width - STEP) / 2, height: image * 1.12, alignItems: 'flex-end' }}
@@ -578,6 +586,8 @@ function BuildingPager({
         return (
           <Pressable
             key={entry.key}
+            // Met Tab enkel het gekozen gebouw en zijn buren, niet alle gebouwen voor je bij Beginnen bent.
+            tabIndex={Platform.OS === 'web' ? (Math.abs(at - index) <= 1 ? 0 : -1) : undefined}
             accessibilityRole="button"
             accessibilityState={{ selected: active }}
             accessibilityLabel={`${buildingName(entry.key)}, ${buildingSpan(entry.key)}${

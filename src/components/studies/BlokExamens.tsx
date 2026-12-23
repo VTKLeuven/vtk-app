@@ -23,6 +23,7 @@ import { getPref, setPref } from '../../storage';
 import { dayDistance } from '../../planning/blok';
 import { addDays, dayNumber, daysBetween, mondayOf, monthSpan, shortDay, weekdayShort } from '../../planning/grid';
 import { COLORS, COURSE_COLORS, FONTS, RADIUS, SPACING, TYPE } from '../../theme/tokens';
+import { useWebScrollRest } from '../../webScroll';
 import { CARD_SHADOW } from '../HomeSection';
 import { Clover } from '../Clover';
 import { MarqueeText } from '../MarqueeText';
@@ -630,6 +631,9 @@ function WeekAgenda({
   }, [first, last]);
   const [index, setIndex] = useState(() => Math.max(0, mondays.indexOf(mondayOf(selected))));
   const [width, setWidth] = useState(0);
+  const onRest = useWebScrollRest(({ x }) => {
+    if (width > 0) setIndex(Math.round(x / width));
+  });
   const scroller = useRef<ScrollViewInstance>(null);
   const monday = mondays[Math.min(index, mondays.length - 1)];
   const week = Array.from({ length: 7 }, (_, day) => addDays(monday, day));
@@ -686,6 +690,7 @@ function WeekAgenda({
             setWidth(next);
             requestAnimationFrame(() => scroller.current?.scrollTo({ x: index * next, animated: false }));
           }}
+          onScroll={onRest}
           onMomentumScrollEnd={(event) => {
             if (width > 0) setIndex(Math.round(event.nativeEvent.contentOffset.x / width));
           }}

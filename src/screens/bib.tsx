@@ -34,6 +34,7 @@ import {
 } from '../library';
 import { useApp } from '../state/app';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../theme/tokens';
+import { useWebScrollRest } from '../webScroll';
 import { t } from '../i18n';
 
 /**
@@ -202,6 +203,9 @@ function Details({ library }: { library: AppLibrary }) {
   const today = library.days?.[0]?.date ?? null;
   const [width, setWidth] = useState(0);
   const [page, setPage] = useState(0);
+  const onRest = useWebScrollRest(({ x }) => {
+    if (width > 0) setPage(Math.round(x / width));
+  });
   const scroller = useRef<ScrollViewInstance>(null);
 
   if (weeks.length === 0) {
@@ -266,6 +270,7 @@ function Details({ library }: { library: AppLibrary }) {
             horizontal
             pagingEnabled
             showsHorizontalScrollIndicator={false}
+            onScroll={onRest}
             onMomentumScrollEnd={onSwipe}
           >
             {weeks.map((item) => (
