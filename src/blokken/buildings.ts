@@ -392,7 +392,7 @@ const INFO: Record<string, Info> = {
     name: 'De Nijl',
     fact: t('Fathi, de eigenaar van de beste kebabzaak in Leuven.', 'Fathi, the owner of the best kebab shop in Leuven.'),
   },
-  // De zes uit `scripts/blokken/binnenstad.py`: getekend, maar pas te bouwen zodra het contract van de site ze kent.
+  // De twaalf uit `scripts/blokken/binnenstad.py`: getekend, maar pas te bouwen zodra het contract van de site ze kent.
   jansenius: {
     name: t('Janseniustoren', 'Jansenius Tower'),
     fact: t(
@@ -430,6 +430,42 @@ const INFO: Record<string, Info> = {
     fact: t(
       'De stenen spits is van 1453 en een ontwerp van Jan van Ruysbroeck, die ook de toren van het Brusselse stadhuis bouwde.',
       'The stone spire dates from 1453 and was designed by Jan van Ruysbroeck, who also built the tower of Brussels Town Hall.',
+    ),
+  },
+  spui: {
+    name: t('Grote Spui', 'Grote Spui water gate'),
+    fact: t(
+      'Hier kwam de Dijle de stad binnen. De Spui was in 1365 af, als sluitstuk van de tweede stadsmuur.',
+      'This is where the Dijle entered the city. It was finished in 1365 as the closing piece of the second city wall.',
+    ),
+  },
+  anatomie: {
+    name: t('Anatomisch Theater', 'Anatomical Theatre'),
+    fact: t(
+      'Joris Helleputte ontwierp het. Het ging open in 1877, met plaats voor 200 studenten rond de snijtafel.',
+      'Designed by Joris Helleputte. It opened in 1877, with room for 200 students around the dissection table.',
+    ),
+  },
+  wijsbegeerte: {
+    name: t('Wijsbegeerte', 'Institute of Philosophy'),
+    fact: t(
+      'Het huis met de houten gevel is zestiende-eeuws. Het instituut werd in 1889 gesticht door Mercier.',
+      'The house with the wooden front dates from the sixteenth century. Mercier founded the institute in 1889.',
+    ),
+  },
+  schouwburg: {
+    name: t('Stadsschouwburg', 'City Theatre'),
+    fact: t('Stadsarchitect Edward Lavergne tekende ze. Ze ging open op 3 september 1867.', 'Designed by city architect Edward Lavergne. It opened on 3 September 1867.'),
+  },
+  kwinten: {
+    name: t('Sint-Kwintenskerk', 'Saint Quentin\'s Church'),
+    fact: t('Het koor werd gebouwd tussen 1430 en 1450, op een heuvel langs de Naamsestraat.', 'The choir was built between 1430 and 1450, on a hill along Naamsestraat.'),
+  },
+  jacob: {
+    name: t('Sint-Jacobskerk', 'Saint James\' Church'),
+    fact: t(
+      'De klok hangt buiten aan de toren. De kerk staat op moerasgrond en ging in 1963 dicht omdat ze bleef verzakken.',
+      'The bell hangs on the outside of the tower. The church stands on marshland and closed in 1963 because it kept sinking.',
     ),
   },
 };

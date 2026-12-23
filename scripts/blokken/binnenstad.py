@@ -1,5 +1,6 @@
-"""Zes gebouwen uit de binnenstad erbij (eind december 2026): de Janseniustoren, Tweebronnen, het Tafelrond,
-Museum M, de abdij van Vlierbeek en de Sint-Geertruikerk.
+"""Twaalf gebouwen uit de binnenstad erbij (eind december 2026): de Janseniustoren, Tweebronnen, het Tafelrond,
+Museum M, de abdij van Vlierbeek en de Sint-Geertruikerk, en daarna de Grote Spui, het Anatomisch Theater, het
+houten huis van Wijsbegeerte, de Stadsschouwburg, de Sint-Kwintenskerk en de Sint-Jacobskerk.
 
 Nagetekend naar foto's, elk op het gewone perceel van 60 bij 36. Hun kleuren heten `bs...`, want `C` is
 gedeeld en een bestaande naam overschrijven kleurt een ander gebouw anders.
@@ -314,4 +315,321 @@ def geertrui():
   tree(v,20,32,9,'#9DB84A','#87A33D'); tree(v,56,32,8); lantaarn(v,3,31,10); v.box(26,32,G,32,33,G+1,'wood'); v.box(26,33,G,32,34,G+2,'wood')
   mens(v,12,30,'red'); mens(v,37,33,'white'); mens(v,15,33,'green'); return v
 
-N=dict(jansenius=jansenius,tweebronnen=tweebronnen,tafelrond=tafelrond,museumm=museumm,vlierbeek=vlierbeek,geertrui=geertrui)
+# ── De tweede zes, met hun eigen kleuren achteraan (`bt...`) ─────────────────
+C.update(btbaks='#A8553D',btbaks2='#9A4B35',btwater='#7F9C82',btwater2='#749178',btklim='#5E9A3F',btklim2='#4E8635',btwit='#D3CEBF',btwit2='#BFB9A8',
+  btschiet='#2B2F3A',btraam='#8FA0A8',btraam2='#7C8D96',btlei='#77808F',btlei2='#697282',btnok='#5A6272',bthout='#B8762C',bthout2='#A66823',bthout3='#C98838',
+  btrand='#5A3527',btsier='#E2B84E',btblauw='#7FB0CE',btsteen='#DDD6C6',btsteen2='#CFC7B5',btsteen3='#B4AB98',bturn='#55483F',
+  btkerk='#DCCB9F',btkerk2='#CDB988',btkerk3='#BFA36C',btglas='#4B5A74',btblind='#B9B6AE',btblind2='#8C9AA6',btdeur='#6F8FA3',btgrijs='#B6B9BE')
+
+def spitsraam(v,f,at,u,z,w,h,k='btglas',rand_='btkerk3',stijl='glasd'):
+  """Een hoog spitsboogvenster met stijlen, op de voorkant ('v') of de rechterkant ('r')."""
+  vlak(v,f,at,u-1,z,1,h-2,rand_); vlak(v,f,at,u+w,z,1,h-2,rand_)
+  vlak(v,f,at,u,z,w,h-2,k); vlak(v,f,at,u+1,z+h-2,max(1,w-2),1,k)
+  if w>3: vlak(v,f,at,u+w//2-(w%2==0),z+h-1,2-(w%2),1,k)
+  vlak(v,f,at,u,z+h-2,1,1,rand_); vlak(v,f,at,u+w-1,z+h-2,1,1,rand_)
+  for q in range(1,w,2): vlak(v,f,at,u+q,z,1,h-3,stijl)
+
+def spui():
+  """De Grote Spui, waar de Dijle Leuven binnenkomt: bogen over het water, een torentje op een pijler, een ronde
+  bakstenen hoek, en bovenop de betonnen galerij van de sluis. Links is alles klimop."""
+  v=V(60,36,42); ground(v,'grass','grass2'); v.box(0,14,1,60,34,2,'btwater','btwater2')
+  for x in range(60):                                                      # de oever vooraan
+    m=33+int(round(1.3*math.sin(x/6))); v.box(x,m,1,x+1,36,2,'grass','grass2'); v.p(x,m,1,'kade')
+  H=G+17; v.box(0,5,1,42,17,H,'btwit','btwit2'); v.box(0,5,H,42,17,H+1,'bsbeton2')
+  cil(v,53,13,8,1,G+8,'btwit','btwit2'); cil(v,53,13,8,G+8,H,'btbaks','btbaks2'); cil(v,53,13,8.4,H,H+1,'bsbeton','bsbeton2')
+  v.box(53,4,1,60,20,G+8,'btwit','btwit2'); v.box(53,4,G+8,60,20,H,'btbaks','btbaks2'); v.box(53,4,H,60,21,H+1,'bsbeton','bsbeton2'); v.box(42,5,1,53,14,H,'btwit','btwit2')
+  def boog(x,w,h):                                                         # een boog in de muur, met een ring van steen
+    for i in range(-1,w+1):
+      t=abs((i+.5)-w/2)/(w/2); top=int(round(h*math.sqrt(max(0,1-min(1,t)**2)*.75+.25))) if 0<=i<w else int(h*.5)
+      if 0<=i<w: v.box(x+i,11,1,x+i+1,17,1+top,'btschiet'); v.box(x+i,12,1,x+i+1,17,2,'btwater2'); v.p(x+i,16,1+top,'bsband')
+      else: v.box(x+i,16,1,x+i+1,17,1+top,'bsband')
+      if 0<=i<w:
+        for z in range(2,1+top):
+          for y in(15,16): v.a[x+i,y,z]=0
+  boog(8,13,12); boog(33,9,9)
+  v.box(8,16,4,21,17,5,'steel'); v.box(8,16,7,21,17,8,'steel')           # het loopbruggetje onder de boog
+  for x in range(9,21,5): v.box(x,16,5,x+1,17,8,'steel2')
+  v.box(25,17,1,30,21,G+8,'btwit2','kade'); v.box(26,21,1,29,23,G+7,'btwit2','kade'); v.box(27,23,1,28,24,G+6,'kade')
+  cil(v,27,18,3.4,G+7,G+8,'btwit2'); cil(v,27,18,3.1,G+8,H+1,'btwit','btwit2'); cil(v,27,18,3.4,H+1,H+2,'bsbeton2')
+  for z in range(G+11,G+15): op(v,'v',27,z,'btschiet',0,36); op(v,'r',18,z,'btschiet',0,32)
+  op(v,'v',26,G+13,'btschiet',0,36); op(v,'v',28,G+13,'btschiet',0,36)
+  for z in range(G+11,G+14): v.p(37,16,z,'btschiet')
+  v.p(36,16,G+12,'btschiet'); v.p(38,16,G+12,'btschiet')
+  for x in(47,50,53,56):                                                # de ijzeren stangen op de ronde hoek
+    for z in range(G+5,G+8): op(v,'v',x,z,'btrand',0,36)
+  # de galerij van de sluis, met het bakstenen huisje in het midden
+  v.box(22,6,H+1,37,12,H+8,'btbaks','btbaks2'); vlak(v,'v',11,32,H+3,3,3,'btblauw'); vlak(v,'v',11,25,H+1,3,6,'btrand'); v.box(28,7,H+9,30,9,H+13,'btbaks')
+  for x in(3,10,17,43,50,57): v.box(x,7,H+1,x+1,8,H+8,'btrand'); v.box(x,10,H+1,x+1,11,H+8,'btrand')
+  v.box(1,6,H+8,59,12,H+9,'bsbeton','bsbeton2')
+  for x in(13,40,47): v.box(x,8,H+4,x+1,9,H+8,'dark'); v.box(x-1,8,H+2,x+2,10,H+4,'dark')
+  # klimop: van links dicht tot naar het torentje toe ijl, en wat berkjes in de muur
+  for x in range(0,42):
+    for z in range(2,H+4):
+      d=(x*7+z*11+x*z)%13
+      dicht=13 if x<6 else 10 if x<8 or (x<22 and z>G+14) else 6 if x>30 and z>G+13 else 0
+      if d<dicht and v.a[x,16,min(z,H),3]: v.p(x,17,z,'btklim' if d%3 else 'btklim2')
+  for x in range(0,20): v.box(x,13,H+1,x+1,17,H+2+(x*5)%3,'btklim','btklim2')
+  for x,y,h in((21,14,8),): tree(v,x,y,h+0,'#9DB84A','#87A33D')
+  for x in range(46,59,3): v.box(x,14,H+1,x+2,17,H+2+(x%2),'btklim2','btklim')
+  tree(v,3,30,9); tree(v,56,31,7); v.box(8,34,G,12,35,G+1,'btklim2')
+  for x,y in((18,27),(22,29),(40,28)): v.box(x,y,2,x+2,y+1,3,'white'); v.p(x+1,y,3,'white'); v.p(x+2,y,3,'gold')      # eenden
+  mens(v,50,34,'red'); return v
+
+def anatomie():
+  """Het Anatomisch Theater op de hoek van de Minderbroedersstraat: een achthoek van baksteen met witte hoekstenen,
+  op elke kant een hoog venster, en een mansardedak van leien."""
+  v=V(60,36,52); ground(v,'cobble','cobble2'); v.box(0,31,1,60,36,2,'asfalt','asfalt2'); cx,cy,R=24,16,14; H=G+25
+  acht(v,cx,cy,R,G,H,'btbaks','btbaks2'); acht(v,cx,cy,R,G,G+1,'bsband'); acht(v,cx,cy,R,G+10,G+11,'bsband')
+  e=int(R*1.45)-R                                                          # waar de voorkant ophoudt en de schuine kant begint
+  for z in range(G,H):
+    for i in range(2 if z%4<2 else 1):
+      for s_ in(-1,1): op(v,'v',cx+s_*(e-i),z,'bsband',0,36); op(v,'r',cy+s_*(e-i),z,'bsband',0,60)
+  def hoog(f,u,w,lim):
+    for i in range(-1,w+1):
+      for z in range(G+11,G+23):
+        rand_=i in(-1,w) or z==G+22 or (z==G+21 and i in(0,w-1))
+        op(v,f,u+i,z,'bskalk' if rand_ else 'btraam2' if (z-G)%3==0 else 'btraam',0,lim)
+    for i in range(-1,w+1):
+      for z in range(G+3,G+7): op(v,f,u+i,z,'bskalk' if i in(-1,w) or z==G+6 else 'btgrijs',0,lim)
+  hoog('v',cx-2,5,36); hoog('r',cy-2,5,60); hoog('v',cx+e+4,3,36); hoog('v',cx-e-6,3,36)
+  acht(v,cx,cy,R+1,H,H+1,'bskalk'); acht(v,cx,cy,R+1,H+1,H+2,'btnok')
+  for k,r in enumerate((R,R-1,R-1,R-2,R-2,R-3,R-3,R-4)): acht(v,cx,cy,r,H+2+k,H+3+k,'btlei','btlei2')
+  acht(v,cx,cy,R-4,H+10,H+11,'btnok')
+  for k,r in enumerate((R-6,R-8,R-10,R-12)): acht(v,cx,cy,r,H+11+k,H+12+k,'btlei','btlei2')
+  acht(v,cx,cy,1,H+15,H+17,'btnok'); v.box(cx,cy,H+17,cx+1,cy+1,H+23,'dark')
+  for f in 'vr':                                                           # een dakkapel op elke kant
+    if f=='v': v.box(cx-2,cy+R-5,H+3,cx+3,cy+R,H+7,'btwit'); v.box(cx-1,cy+R-1,H+3,cx+2,cy+R,H+6,'btschiet'); v.box(cx-3,cy+R-5,H+7,cx+4,cy+R+1,H+8,'btnok')
+    else: v.box(cx+R-5,cy-2,H+3,cx+R,cy+3,H+7,'btwit'); v.box(cx+R-1,cy-1,H+3,cx+R,cy+2,H+6,'btschiet'); v.box(cx+R-5,cy-3,H+7,cx+R+1,cy+4,H+8,'btnok')
+  # rechts het muurtje met de poort, en het huis met de trapgevel in de Minderbroedersstraat
+  v.box(38,20,G,45,27,G+9,'btbaks','btbaks2'); v.gable(38,20,45,27,G+9,3,'btlei','btlei2')
+  v.box(45,22,G,50,28,G+12,'btsteen3','btwit2'); vlak(v,'v',27,46,G,3,8,'deurgroen'); vlak(v,'v',27,47,G+8,1,1,'deurgroen'); v.box(44,22,G+12,51,29,G+13,'btwit')
+  for k in range(3): v.box(45+k,22,G+13+k,50-k,28,G+14+k,'btsteen3')
+  v.box(47,4,G,59,20,G+17,'btbaks','btbaks2'); zadel(v,47,4,59,20,G+17,10,'btbaks','btbaks2','pan','pan2',axis='y')
+  for z in(G+5,G+11,G+16): v.box(47,19,z,59,20,z+1,'bsband')
+  for z in(G+3,G+10): rij(v,'v',19,49,58,z,2,4,4,'win','bsband'); rij(v,'r',58,6,18,z,2,4,4,'win','bsband')
+  vlak(v,'v',19,52,G+20,2,3,'win'); v.box(52,8,G+24,54,10,G+30,'btbaks'); v.box(52,8,G+30,54,10,G+31,'bsband')
+  # links een hek met bomen, en op straat een groene eend
+  for x,y,h in((4,9,13),(3,20,11),(6,3,10)): bol(v,x,y,h-4,4)
+  v.box(0,27,G,9,28,G+3,'btwit'); 
+  for x in range(0,9,2): v.box(x,27,G+3,x+1,28,G+6,'dark')
+  v.box(13,32,G,22,35,G+2,'#6FB05A'); v.box(15,32,G+2,20,35,G+4,'win'); v.box(15,32,G+4,20,35,G+5,'#5E9C4B'); v.p(22,33,G+1,'lit'); v.p(14,34,G,'dark'); v.p(20,34,G,'dark')
+  bank(v,33,29,5); lantaarn(v,42,30,10); mens(v,48,30,'white'); mens(v,29,33,'red'); return v
+
+def wijsbegeerte():
+  """Het Hoger Instituut voor Wijsbegeerte op het Kardinaal Mercierplein: het huis met de houten gevel, de poort met
+  zijn bakstenen pijlers, de oude boom, en erachter het neogotische instituut."""
+  v=V(60,36,50); ground(v,'rklinker','rklinker2'); v.box(30,4,1,60,27,2,'grass','grass2'); v.box(42,4,1,47,27,2,'path')
+  # het instituut achteraan, met trapgevels
+  v.box(32,2,G,59,11,G+19,'btbaks','btbaks2'); v.gable(32,2,59,11,G+19,9,'btlei','btlei2')
+  for z in(G+3,G+9,G+15): rij(v,'v',10,34,57,z,2,4,4,'win','bsband')
+  for z in(G+7,G+13,G+18): v.box(32,10,z,59,11,z+1,'bsband')
+  for k in range(6): v.box(43+k,10,G+19+k*2,51-k,12,G+21+k*2,'btbaks','btbaks2'); v.p(43+k,11,G+20+k*2,'bsband'); v.p(50-k,11,G+20+k*2,'bsband')
+  vlak(v,'v',11,46,G+20,2,5,'win')
+  for k in range(5): v.box(58,2+k,G+19+k*2,60,11-k,G+21+k*2,'btbaks','btbaks2')
+  rij(v,'r',59,4,10,G+4,2,4,4,'win','bsband'); rij(v,'r',59,4,10,G+11,2,4,4,'win','bsband')
+  # het houten huis: beneden baksteen, daarboven steekt elke verdieping wat uit
+  a,b,c,d=4,5,26,27; m=(a+c)//2
+  v.box(a,b,G,c,d,G+10,'btbaks','btbaks2'); v.box(a,b,G,c,d,G+2,'btwit2','btwit')
+  rij(v,'v',d-1,a+3,c-3,G+3,4,5,6,'btschiet','btrand'); rij(v,'r',c-1,b+2,d-3,G+3,3,5,5,'win','bsband')
+  v.box(a,b,G+10,c,d,G+21,'btbaks','btbaks2')
+  for z in(G+13,G+19): v.box(c-1,b,z,c,d,z+1,'bsband')
+  rij(v,'r',c-1,b+2,d-3,G+14,3,4,5,'win','bsband')
+  def hout(x0,x1,z0,z1,at):
+    for x in range(x0,x1):
+      for z in range(z0,z1): v.p(x,at,z,('bthout','bthout2','bthout','bthout3')[(x-a)%4])
+  for y in(d,d+1): hout(a-1,c+1,G+11,G+21,y)
+  for x in range(a-1,c+1): v.p(x,d+1,G+10,'btsier' if x%2 else 'btrand'); v.p(x,d+1,G+21,'btsier' if x%2 else 'btrand'); v.p(x,d,G+10,'btrand')
+  h=22; v.gable(a-1,b,c+1,d+2,G+21,h,'btlei','btlei2',axis='y')
+  n=c-a+2
+  for k in range(h):                                                       # de puntgevel in hout, met donkere windveren
+    o=int(k*(n/2)/h); x0,x1=a-1+o,c+1-o; hout(x0,x1,G+21+k,G+22+k,d+1)
+    for x in(x0-1,x0,x1-1,x1): v.box(x,d+1,G+21+k,x+1,d+3,G+22+k,'btrand')
+    v.box(x0,b,G+21+k,x1,b+1,G+22+k,'btbaks')
+  for x in range(a+3,c-3): v.p(x,d+1,G+30,'btsier' if x%2 else 'btrand')
+  for x in(a+1,m-2,c-6): vlak(v,'v',d+1,x,G+13,5,6,'btrand'); vlak(v,'v',d+1,x+1,G+13,3,5,'win'); vlak(v,'v',d+1,x+2,G+13,1,5,'glasd')
+  vlak(v,'v',d+1,m-2,G+24,5,5,'btrand'); vlak(v,'v',d+1,m-1,G+24,3,4,'win'); vlak(v,'v',d+1,m-1,G+33,3,4,'btrand'); vlak(v,'v',d+1,m,G+33,1,3,'win')
+  for x,k in((a+4,'btblauw'),(c-7,'btsier')): vlak(v,'v',d+1,x,G+24,3,3,k); v.p(x+1,d+1,G+23,k); vlak(v,'v',d+1,x-1,G+22,5,1,'white')
+  v.box(m,d+1,G+43,m+1,d+2,G+47,'dark'); v.p(m+1,d+1,G+46,'gold')
+  v.box(c-4,b+4,G+30,c-2,b+7,G+39,'btbaks'); v.box(c-4,b+4,G+39,c-2,b+7,G+40,'bsband')
+  # de poort: pijlers met witte banden, hekwerk en een bordje
+  for x in(27,34,41,48,55):
+    v.box(x,26,G,x+2,28,G+9,'btbaks','btbaks2')
+    for z in(G+2,G+5,G+8): v.box(x,26,z,x+2,28,z+1,'bsband')
+    v.box(x,26,G+9,x+2,28,G+10,'bskalk'); v.p(x,26,G+10,'bskalk3')
+  for x in range(29,60):
+    if 43<=x<48 or v.a[x,27,G+3,3]: continue
+    v.box(x,27,G,x+1,28,G+2,'btwit2'); v.box(x,27,G+2,x+1,28,G+7 if x%2 else G+3,'dark'); v.p(x,27,G+6,'dark')
+  v.box(43,27,G+10,48,28,G+12,'dark'); v.box(43,27,G+11,48,28,G+12,'btsier')
+  v.box(36,20,G,38,22,G+15,'wood'); bol(v,36,20,16,7,'#7FA848','#6C953B')
+  for x in range(29,41,3): v.box(x,23,G,x+3,26,G+4,'leaf2','leaf')
+  # de stenen pomp op het plein, met een vaas bovenop, en natuurlijk fietsen
+  v.box(43,31,G,48,35,G+1,'btgrijs'); v.box(44,32,G+1,47,35,G+5,'btsteen3','btwit2'); v.box(45,33,G+5,46,34,G+14,'btsteen3'); v.box(44,32,G+5,46,34,G+14,'btsteen3','btwit2'); v.box(43,31,G+14,47,35,G+15,'btsteen'); v.box(44,32,G+15,46,34,G+18,'btsteen3'); v.p(45,33,G+18,'btsteen')
+  fietsen(v,(5,11,17,23,31,37,51),31); fietsen(v,(34,),29); mens(v,28,33,'red'); mens(v,54,33,'white'); mens(v,14,34,'green'); return v
+
+def schouwburg():
+  """De Stadsschouwburg in de Bondgenotenlaan: rondbogen beneden, hoge vensters met vlaggen erboven, slingers van
+  steen onder de kroonlijst, en langs heel het dak een balustrade met bronzen vazen."""
+  v=V(60,36,56); ground(v,'cobble','cobble2'); v.box(0,31,1,60,36,2,'asfalt','asfalt2'); H=G+30
+  def lagen(x0,y0,x1,y1,z0,z1):
+    v.box(x0,y0,z0,x1,y1,z1,'btsteen','btsteen2')
+    for z in range(z0+2,min(z1,G+12),3):
+      for x in range(x0,x1): v.p(x,y1-1,z,'btsteen3')
+      for y in range(y0,y1): v.p(x1-1,y,z,'btsteen3')
+  def lijst(x0,y0,x1,y1,z,k='btsteen3'): v.box(x0-1,y0-1,z,x1+1,y1+1,z+1,k,'btsteen2')
+  def balustrade(x0,y0,x1,y1,z):
+    for x in range(x0,x1):
+      for y in(y0,y1-1): v.p(x,y,z,'btsteen2' if x%2 else 'btsteen3'); v.p(x,y,z+1,'btsteen')
+    for y in range(y0,y1):
+      for x in(x0,x1-1): v.p(x,y,z,'btsteen2' if y%2 else 'btsteen3'); v.p(x,y,z+1,'btsteen')
+  def vaas(x,y,z): v.box(x,y,z,x+2,y+2,z+3,'btsteen','btsteen2'); v.box(x,y,z+3,x+2,y+2,z+5,'bturn')
+  X0,Y0,X1,Y1=3,5,43,27
+  lagen(X0,Y0,X1,Y1,G,H); v.box(X0,Y0,G,X1,Y1,G+2,'btsteen3','btwit2')
+  for x0,x1 in((X0,X0+6),(X1-6,X1)): lagen(x0,Y1,x1,Y1+2,G,H)              # de hoeken springen naar voren
+  lagen(X1,Y1-5,X1+2,Y1+1,G,H); lagen(X1,Y0,X1+2,Y0+5,G,H)
+  for z in range(G+14,H-7,3):
+    for x0 in(X0,X1-6): v.box(x0,Y1+1,z,x0+6,Y1+2,z+1,'btsteen3')
+    v.box(X1+1,Y1-5,z,X1+2,Y1+1,z+1,'btsteen3')
+  def rond(f,at,u,z,w,h,k='win'):
+    vlak(v,f,at,u-1,z,w+2,h-1,'btsteen3'); vlak(v,f,at,u,z+h-1,w,1,'btsteen3')
+    vlak(v,f,at,u,z,w,h-2,k); vlak(v,f,at,u+1,z+h-2,w-2,1,k); vlak(v,f,at,u+w//2,z,1,h-3,'glasd'); vlak(v,f,at,u,z+h-5,w,1,'btsteen')
+  for x in(11,18,25,32): rond('v',Y1-1,x,G,5,11)
+  rond('r',X1-1,Y0+8,G,5,11)
+  for z in(G+12,G+13): v.box(X0,Y1-1,z,X1,Y1+(2 if z==G+12 else 1),z+1,'btsteen2'); v.box(X1-1,Y0,z,X1+(2 if z==G+12 else 1),Y1,z+1,'btsteen2')
+  for x0 in(X0,X1-6): v.box(x0-1,Y1,G+12,x0+7,Y1+3,G+13,'btsteen3')
+  for x in(11,18,25,32): vlak(v,'v',Y1-1,x-1,G+14,7,9,'btsteen3'); vlak(v,'v',Y1-1,x,G+14,5,8,'btraam'); vlak(v,'v',Y1-1,x+2,G+14,1,8,'white'); vlak(v,'v',Y1-1,x,G+19,5,1,'white')
+  for x in range(10,38): v.p(x,Y1,G+14,'btsteen' if x%2 else 'btsteen3'); v.p(x,Y1,G+15,'btsteen')
+  vlak(v,'r',X1-1,Y0+7,G+14,7,9,'btsteen3'); vlak(v,'r',X1-1,Y0+8,G+14,5,8,'btraam'); vlak(v,'r',X1-1,Y0+10,G+14,1,8,'white')
+  # een beeld in een nis, en de slingers onder de kroonlijst
+  vlak(v,'r',X1+1,Y1-3,G+15,2,6,'btsteen3'); v.box(X1+2,Y1-3,G+15,X1+3,Y1-2,G+19,'bturn'); 
+  for x0 in(X0+2,X1-4): vlak(v,'v',Y1+1,x0,G+15,2,6,'btsteen3'); v.box(x0,Y1+2,G+15,x0+1,Y1+3,G+19,'bturn')
+  for x in range(10,37): v.p(x,Y1-1,G+25+(1 if x%6 in(0,1) else 0),'btsteen3'); 
+  for x in range(13,37,6): v.p(x,Y1-1,G+27,'btsteen3'); v.p(x+1,Y1-1,G+27,'btsteen3')
+  lijst(X0,Y0,X1,Y1,H); v.box(X0-1,Y1,H,X0+7,Y1+3,H+1,'btsteen3'); v.box(X1-7,Y1,H,X1+3,Y1+3,H+1,'btsteen3'); v.box(X1,Y0-1,H,X1+3,Y1+1,H+1,'btsteen3')
+  v.box(X0,Y0,H+1,X1,Y1,H+2,'platdak','platdak2'); balustrade(X0,Y0,X1+2,Y1+2,H+1)
+  for x in(X0,X0+5,14,21,28,X1-6,X1): vaas(x,Y1,H+1)
+  for y in(Y0,Y0+7,Y0+14): vaas(X1,y,H+1)
+  v.pyr(X0+5,Y0+2,X1-5,Y1-3,H+2,12,'btlei','btlei2')
+  # de vlaggen tussen de vensters
+  for x,ks in((17,('gold','gold','dark')),(24,('dark','gold','red')),(31,('btblauw','busblauw','busblauw'))):
+    v.box(x,Y1,G+15,x+1,Y1+1,G+16,'dark')
+    for q in range(4): v.p(x,Y1+q,G+16+q,'dark')
+    for i,k in enumerate(ks): v.box(x,Y1+1+i,G+13+i,x+1,Y1+2+i,G+17+i,k)
+  # de lage vleugel rechts met de witte poort, en affiches bij de inkom
+  lagen(X1+2,8,59,Y1-2,G,G+15); v.box(X1+2,8,G+15,60,Y1-1,G+16,'btsteen3'); v.box(X1+2,9,G+16,58,Y1-3,G+17,'platdak','platdak2')
+  rond('v',Y1-3,49,G,6,11,'white'); vlak(v,'v',Y1-3,52,G,1,8,'btgrijs'); vlak(v,'v',Y1-3,49,G+6,6,1,'btgrijs')
+  for x in range(X1+2,60): v.p(x,Y1-2,G+16,'btsteen2' if x%2 else 'btsteen3'); v.p(x,Y1-2,G+17,'btsteen')
+  for y in range(8,Y1-1): v.p(59,y,G+16,'btsteen2' if y%2 else 'btsteen3'); v.p(59,y,G+17,'btsteen')
+  v.box(58,Y1-3,G+18,60,Y1-1,G+20,'btsteen'); v.box(58,Y1-3,G+20,60,Y1-1,G+24,'copper2'); rij(v,'r',58,10,22,G+4,3,6,5,'win','btsteen3')
+  for x,k in((8,'red'),(39,'geel')): v.box(x-1,Y1+2,G+3,x+2,Y1+3,G+7,'dark'); v.box(x,Y1+2,G+4,x+1,Y1+3,G+6,k)
+  for x,k in((12,'red'),(20,'white'),(22,'green'),(30,'gold'),(47,'red'),(54,'white')): mens(v,x,30 if x%4 else 29,k)
+  fietsen(v,(26,),33); mens(v,28,33,'green'); lantaarn(v,1,30,11); wagen(v,38,32,'white2',8); return v
+
+def kwinten():
+  """De Sint-Kwintenskerk in de Naamsestraat, op haar heuveltje: rechts het hoge koor met vensters bijna tot aan het
+  dak, links het dwarsschip met zijn puntgevel, en op de kruising een spits van leien."""
+  v=V(60,36,72); ground(v,'cobble','cobble2'); cy=13
+  for k,(y,x) in enumerate(((31,0),(29,1))): v.box(x,0,G+k-0,60-x,y,G+k+1,'grass','grass2')
+  z0=G+2; H=z0+25; K,K2='btkerk','btkerk2'
+  # het schip en het koor, dat rechts eindigt op een veelhoek
+  def half(x): return 7 if x<48 else max(2,7-int((x-47)*.95))
+  for x in range(2,54): m=half(x); v.box(x,cy-m,z0,x+1,cy+m+1,H,K,K2); v.box(x,cy-m-1,H-1,x+1,cy+m+2,H,'btkerk3')
+  for x in range(2,54):
+    for z in(z0+4,z0+5): 
+      if z==z0+4: op(v,'v',x,z,'btkerk3',0,36)
+  h=17
+  for k in range(h):
+    m=8*(1-k/h)
+    for x in range(2,55):
+      w=m if x<47 else m-(x-47)*1.05
+      if w>=0: v.box(x,int(cy+.5-w),H+k,x+1,int(cy+.5+w)+1,H+k+1,'bsdak','bsdak2')
+  # het koor: hoge vensters met steunberen ertussen
+  for x in(30,37,43): v.box(x-3,cy+8,z0,x-1,cy+10,H-7,K,K2); v.box(x-3,cy+8,H-7,x-1,cy+9,H-3,K); v.box(x-3,cy+8,H-3,x-1,cy+9,H-2,'btkerk3')
+  v.box(47,cy+7,z0,49,cy+9,H-6,K,K2); v.box(47,cy+7,H-6,49,cy+8,H-2,K)
+  for x in(29,36,42): spitsraam(v,'v',cy+7,x,z0+6,4 if x!=42 else 4,17)
+  for u,f,lim in((50,'v',36),):
+    for i in(0,1):
+      for z in range(z0+6,z0+21): op(v,f,u+i,z,'btglas' if i==0 or z%2 else 'glasd',0,lim)
+  for y in(cy-1,cy+2):
+    for z in range(z0+6,z0+22): op(v,'r',y,z,'btglas',30,60); op(v,'r',y+1,z,'glasd' if z<z0+21 else K,30,60) if y==cy-1 else None
+  for z in range(z0,H-3): op(v,'r',cy+1,z,'btkerk3',30,60); op(v,'v',52,z,'btkerk3',0,36)
+  # het dwarsschip links, met de puntgevel naar de straat
+  a,b=6,19; f=cy+15; v.box(a,cy-7,z0,b,f,H,K,K2); zadel(v,a,cy-7,b,f,H,15,K,K2,'bsdak','bsdak2',axis='y')
+  for k in range(15): o=int(k*6.5/15); v.p(a+o,f,H+k,'bskalk'); v.p(b-1-o,f,H+k,'bskalk')
+  for x in(a-1,b-1): v.box(x,f-1,z0,x+2,f+1,H-5,K,K2); v.box(x,f-1,H-5,x+2,f,H,K); v.box(x,f-1,H-6,x+2,f+1,H-5,'btkerk3')
+  spitsraam(v,'v',f-1,a+4,z0+8,5,19); vlak(v,'v',f-1,a+5,H+6,2,3,'btglas'); v.box(a+6,f-1,H+15,a+7,f,H+18,'bskalk')
+  # de sacristie in de hoek, met een steil dak, en het bakstenen aanbouwtje
+  v.box(b,cy+7,z0,29,f-4,z0+11,K,K2)
+  for k in range(9): v.box(b,cy+7,z0+11+k,29,f-3-k*0-int(k*.9),z0+12+k,'bsdak','bsdak2')
+  rij(v,'v',f-5,b+2,28,z0+7,2,3,4,'win','bskalk'); rij(v,'v',f-5,b+2,28,z0+1,2,4,4,'win','btkerk3',True)
+  # het torentje op de kruising
+  cx=22; acht(v,cx,cy,2,H+12,H+20,'btlei','btlei2'); 
+  for z in range(H+15,H+20): op(v,'v',cx,z,'dark',0,36); op(v,'r',cy,z,'dark',0,30); op(v,'v',cx+1,z,'btnok',0,36)
+  acht(v,cx,cy,3,H+20,H+21,'btnok')
+  for k in range(16): r=2.2*(1-k/16); cil(v,cx,cy,r,H+21+k,H+22+k,'btlei','btlei2')
+  v.box(cx,cy,H+36,cx+1,cy+1,H+41,'gold'); v.box(cx-1,cy,H+39,cx+2,cy+1,H+40,'gold')
+  cil(v,b+1,cy+8,1.7,z0+16,H+4,K,K2)                                      # het traptorentje
+  for k,r in enumerate((2.1,1.7,1.4,1,1,.4,0,0)): cil(v,b+1,cy+8,r,H+4+k,H+5+k,'btlei','btlei2')
+  v.box(47,cy,H+17,48,cy+1,H+20,'gold')
+  # de haag, het hek langs de straat, taxussen en de bushalte
+  for x in range(0,60):
+    v.box(x,32,G,x+1,33,G+1,'btgrijs'); v.p(x,32,G+1,'dark') if x%2 else None; v.p(x,32,G+2,'dark'); 
+    if x%8==0: v.box(x,32,G,x+1,33,G+4,'btgrijs')
+  def kegeltje(x,y,h):
+    for k in range(h): cil(v,x,y,(2.6 if k<h*.55 else 2.6*(1-(k-h*.55)/(h*.5))),z0-1+k,z0+k,'taxus','taxus2')
+  kegeltje(54,26,11); kegeltje(49,28,9); kegeltje(31,28,8)
+  v.box(37,34,G,38,35,G+7,'dark'); v.box(37,34,G+5,39,35,G+8,'geel'); mens(v,40,34,'red'); mens(v,20,34,'white'); mens(v,35,34,'green'); return v
+
+def jacob():
+  """De Sint-Jacobskerk: links de oude toren met zijn spits van leien, en de klok die er buiten aan hangt; dan het schip
+  met de lage zijbeuk en het portaal, en rechts de hoge puntgevel van het dwarsschip."""
+  v=V(60,36,78); ground(v,'grass','grass2'); v.box(0,32,1,60,36,2,'cobble','cobble2'); cy=12; K,K2='btkerk','btkerk2'; H=G+21
+  # het schip met de vensters boven de zijbeuk
+  v.box(16,cy-6,G,48,cy+7,H,K,K2); v.gable(16,cy-7,48,cy+8,H,11,'btlei','btlei2'); v.box(13,cy+7,H-1,42,cy+8,H,'btkerk3')
+  for x in(19,25,31): vlak(v,'v',cy+6,x-1,G+12,5,7,'btkerk3'); vlak(v,'v',cy+6,x,G+12,3,6,'btglas'); vlak(v,'v',cy+6,x+1,G+12,1,5,'glasd')
+  for x in(27,): v.box(x,cy+3,H+3,x+2,cy+6,H+5,'btnok'); v.p(x,cy+5,H+3,'win'); v.p(x+1,cy+5,H+3,'win')
+  # de zijbeuk en het portaal met zijn puntgevel
+  v.box(3,cy+7,G,34,cy+13,G+8,K,K2)
+  for k in range(4): v.box(3,cy+7,G+8+k,34,cy+14-int(k*1.8),G+9+k,'bsdak','bsdak2')
+  def dicht(x,w,h,k1='btblind',k2='btblind2'):
+    vlak(v,'v',cy+12,x-1,G+1,w+2,h-1,'btkerk3'); vlak(v,'v',cy+12,x,G+1,w,h-1,k1); vlak(v,'v',cy+12,x+1,G+h,w-2,1,k1)
+    if k2: vlak(v,'v',cy+12,x,G+1,w,(h-1)//2,k2)
+  dicht(5,5,6,'btkerk2',None); dicht(24,3,6); dicht(30,3,6)
+  v.box(12,cy+13,G,22,cy+16,G+7,K,K2)
+  for k in range(7): v.box(12+int(k*.75),cy+8,G+7+k,22-int(k*.75),cy+16,G+8+k,'btlei','btlei2'); v.box(13+int(k*.75),cy+15,G+7+k,21-int(k*.75),cy+16,G+8+k,K,K2)
+  for k in range(7): v.p(12+int(k*.75),cy+16,G+7+k,'bskalk'); v.p(21-int(k*.75),cy+16,G+7+k,'bskalk')
+  vlak(v,'v',cy+15,14,G,6,6,'btkerk3'); vlak(v,'v',cy+15,15,G,4,5,'btdeur'); vlak(v,'v',cy+15,17,G,1,5,'btblind2')
+  # de toren, met de galmgaten en de ingesnoerde spits
+  a,b,w=2,cy-7,14; T=G+23; v.box(a,b,G,a+w,b+w,T,K,K2); v.box(a-1,b-1,T-1,a+w+1,b+w+1,T,'btkerk3'); v.box(a,b,G+13,a+w,b+w,G+14,'btkerk3')
+  for f,at,m in(('v',b+w-1,a+w//2),('r',a+w-1,b+w//2)):
+    for u in(-4,2): vlak(v,f,at,m+u,G+15,3,5,'btschiet'); vlak(v,f,at,m+u+1,G+20,1,1,'btschiet')
+  tx,ty=a+w//2,b+w//2
+  prof=[8,8,7,7,6,6,6,5,5,5,5,5,4,4,4,4,4,4,4,4,3,3,3,3]
+  for k,r in enumerate(prof): acht(v,tx,ty,r,T+k,T+k+1,'btlei','btlei2')
+  t=T+len(prof); acht(v,tx,ty,4,t-6,t-5,'btnok')
+  for f in 'vr':                                                           # de galmkapjes, en de klok die buiten hangt
+    if f=='v': v.box(tx-1,ty+3,t-5,tx+2,ty+5,t-1,'btnok'); vlak(v,'v',ty+4,tx,t-5,1,3,'btschiet')
+    else: v.box(tx+3,ty-1,t-5,tx+5,ty+2,t-1,'btnok'); vlak(v,'r',tx+4,ty,t-5,1,3,'btschiet')
+  for k in range(17):
+    r=int(round(2.9*(1-k/17))); acht(v,tx,ty,r,t+k,t+k+1,'btlei','btlei2')
+  v.box(tx,ty+2,t+7,tx+1,ty+6,t+8,'btnok'); v.box(tx-1,ty+4,t+6,tx+2,ty+6,t+7,'btsier'); v.box(tx-1,ty+4,t+4,tx+2,ty+7,t+6,'btsier'); v.p(tx,ty+6,t+3,'bturn'); v.box(tx-2,ty+3,t+8,tx+3,ty+7,t+9,'btnok')
+  v.box(tx,ty,t+17,tx+1,ty+1,t+23,'gold'); v.box(tx-1,ty,t+20,tx+2,ty+1,t+21,'gold')
+  # het lagere koorkapelletje en het dwarsschip met zijn hoge venster
+  v.box(33,cy+7,G,42,cy+14,G+13,K,K2); v.gable(33,cy+5,43,cy+15,G+13,8,'btlei','btlei2')
+  for k in range(8): o=int(k*5/8); v.box(33,cy+5+o,G+13+k,34,cy+15-o,G+14+k,K,K2)
+  spitsraam(v,'v',cy+13,35,G+3,3,9,'#5C8B86'); spitsraam(v,'v',cy+13,39,G+3,3,9,'#5C8B86')
+  a,b=43,57; f=cy+17; v.box(a,cy-7,G,b,f,H,K,K2); zadel(v,a,cy-7,b,f,H,17,K,K2,'btlei','btlei2',axis='y')
+  for x in(a-1,b-1): v.box(x,f-1,G,x+2,f+1,H-3,K,K2); v.box(x,f-1,H-3,x+2,f,H+1,K); v.box(x,f-1,H-4,x+2,f+1,H-3,'btkerk3')
+  for k in range(17): o=int(k*7/17); v.p(a+o,f,H+k,'btkerk3'); v.p(b-1-o,f,H+k,'btkerk3')
+  for k in range(9): cil(v,b,f-1,2*(1-k/9),H+1+k,H+2+k,'btlei','btlei2')
+  spitsraam(v,'v',f-1,a+4,G+8,6,18); vlak(v,'v',f-1,a+6,H+8,2,3,'btglas'); vlak(v,'v',f-1,a+5,G+1,4,4,'btkerk3'); vlak(v,'v',f-1,a+6,G+1,2,3,'btbaks')
+  v.box(a+6,f-1,H+17,a+8,f,H+19,'bskalk')
+  for y in(cy-3,cy+5,cy+11): spitsraam(v,'r',b-1,y-1,G+7,3,12)
+  for y in(cy+2,cy+9): v.box(b,y-1,G,b+2,y+1,H-4,K,K2)
+  # de haag, het hek en de straat
+  for x in range(0,58,1): v.box(x,31,G,x+1,32,G+1,'btwit2'); v.p(x,31,G+1,'dark') if x%2 else None; v.p(x,31,G+2,'dark')
+  for x in range(2,11,3): v.box(x,27,G,x+3,30,G+3,'leaf2','leaf')
+  for x in range(24,40,4): v.box(x,28,G,x+3,30,G+2,'leaf','leaf2')
+  wagen(v,5,33,'#3B6FB8',8); wagen(v,27,33,'white2',8); lantaarn(v,41,33,10); mens(v,17,30,'red'); mens(v,47,34,'white'); tree(v,1,4,10); return v
+
+N=dict(jansenius=jansenius,tweebronnen=tweebronnen,tafelrond=tafelrond,museumm=museumm,vlierbeek=vlierbeek,geertrui=geertrui,
+  spui=spui,anatomie=anatomie,wijsbegeerte=wijsbegeerte,schouwburg=schouwburg,kwinten=kwinten,jacob=jacob)

@@ -150,7 +150,7 @@ ROOF={n(c) for c in('slate','slate2','cobble','cobble2','#B4BDCC','#7C828E','ste
 ROOF|={n(c) for c in('wtkbeton','wtkbeton2')}                              # sneeuw op de vensterbanken van Werktuigkunde
 ROOF|={n(c) for c in('#4B5468','#3F4759')}                                  # en op de leien daken van de Oude Markt
 ROOF|={n(c) for c in('tmdak','tmdak2','tmrand','tmrand2')}                 # en op de platte daken van Thomas Morus
-ROOF|={n(c) for c in('bslei','bslei2','bsdak','bsdak2','bsbeton','bsbeton2')}      # en op de daken van `binnenstad.py`
+ROOF|={n(c) for c in('bslei','bslei2','bsdak','bsdak2','bsbeton','bsbeton2','btlei','btlei2')}      # en op de daken van `binnenstad.py`
 BLAD,BLAD2=n('#4F8E49'),n('#3F7A3C')                                       # de geschoren boompjes van de Oude Markt
 def themed(theme,c,s):
   m={}
@@ -184,7 +184,7 @@ LIT.update({n(c):n(l) for c,l in(('raamgrijs','#F0BC50'),('donkerglas','#E4AA48'
   ('groenglas','#E2BC72'),('groenglas2','#EDCB84'),('glaswand','#E0B868'),('glaswand2','#D2A656'),('#2F5FB0','#EDB552'),
   ('grijsraam','#F0BC50'))})   # grijsraam (het Bioscience Centre) viel er op 19 december naast: het is een andere kleur dan raamgrijs
 LIT[n('nlgloed')]=n('#FF7A3C')                                               # de grill van De Nijl gloeit 's nachts
-LIT.update({n('bsglas'):n('#EFC066'),n('bsglas2'):n('#E2B056'),n('bsraam'):n('#F0BC50')})     # de zes van `binnenstad.py`
+LIT.update({n('bsglas'):n('#EFC066'),n('bsglas2'):n('#E2B056'),n('bsraam'):n('#F0BC50'),n('btraam'):n('#F0BC50'),n('btraam2'):n('#E2B056'),n('btglas'):n('#EFC066'),n('#5C8B86'):n('#E7B558')})     # de twaalf van `binnenstad.py`
 def color(theme,night,c,s):
   if night and c in LIT and s!='T': return tuple(int(v*(1 if s=='L' else .86)) for v in LIT[c])
   b=themed(theme,c,s); b=tuple(min(255,v*SHADE[s]) for v in b)
@@ -243,7 +243,7 @@ if __name__=='__main__':
   for (a,b),zaad in kaart.GROOT_ZAAD.items():
     m=kaart.plan(a,b,zaad); v=kaart.bodem(m); im,r,c=kaart.snij(iso_raw(v))
     e=encode(im,1); plannen.append(dict(plots=a,big=b,left=v.Y-c,top=v.Z-r,**e,**kaart.banen(m))); print(a,b,im.shape[::-1],len(e['tail'])//1024,'kB')
-  # De zes uit de binnenstad (`binnenstad.py`, eind december 2026), als allerlaatste, om dezelfde reden.
+  # De twaalf uit de binnenstad (`binnenstad.py`, eind december 2026), als allerlaatste, om dezelfde reden.
   for name,f in binnenstad.N.items():
     v=f(); bouw=[werf(v,q) for q in STAGES]; sprites[name]=[encode(iso_index(w)) for w in bouw]+[encode(iso_index(v))]
     daken[name]=[dak(w) for w in bouw]+[dak(v)]; werk['gebouwen'][name]=dict(z=K.hoogte(bouw),stops=[K.landing(w) for w in bouw])
