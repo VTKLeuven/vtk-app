@@ -732,8 +732,11 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
   `awaitsAnswer` op de site), en Blokken vraagt "Vergeten je timer af te zetten?"
   (`BlokVergeten.tsx`). Nee telt alles tot nu en de teller loopt door (`countAway`), ja stopt op
   het moment dat je kiest (`countAway` met `at`, dan stoppen met datzelfde `at`). Een levensteken
-  doet tot dan niets, en komt er geen antwoord voor de sessie aan acht uur zou zitten, dan sluit
-  ze zoals vroeger op de grens. Op dat moment komt de melding "Studeer je nog?"; een pauze van
+  doet tot dan niets, en komt er geen antwoord voor er acht uur bij zou komen (`STUDY_ASK_SECONDS`), dan sluit
+  ze zoals vroeger op de grens. **Eén keer telt hoogstens twaalf uur netto** (`STUDY_MAX_SECONDS` in
+  het contract, 23 december 2026; tot dan acht, en wie de hele dag dezelfde teller liet lopen, zag
+  hem zonder uitleg stoppen). Daar stopt hij echt, met een melding (`capped` in `alarms.ts`). Haal die
+  grens niet weg: een vergeten tabblad van Burgieclan stuurt de hele nacht levenstekens. Na drie uur komt de melding "Studeer je nog?"; een pauze van
   drie uur stort wel meteen in, zoals voordien. Elk gebouw op een eiland met `completed: false` staat er
   daarom ingestort (`ruinSprite`, `Plot.ruin`), getekend door `scripts/blokken/ruine.py` op twee
   hoogtes; de werf die nu gebouwd wordt, blijft een werf met kraan. Na het stoppen gaat de

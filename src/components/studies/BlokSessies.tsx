@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { ApiError } from '../../api/client';
-import type { AppPlanning, AppStudyOverview, AppStudyPause, AppStudySitting } from '../../api/contract';
+import { STUDY_MAX_SECONDS, type AppPlanning, type AppStudyOverview, type AppStudyPause, type AppStudySitting } from '../../api/contract';
 import { deleteStudySitting, editStudySitting, setStudySittingSubject } from '../../api/endpoints';
 import { cachedResource, messageFor } from '../../api/useResource';
 import { buildingName } from '../../blokken/buildings';
@@ -236,7 +236,6 @@ const two = (value: number) => String(value).padStart(2, '0');
 const hhmm = (minutes: number) => `${Math.floor(minutes / 60)}:${two(minutes % 60)}`;
 /** Zoveel mag het einde na nu liggen, zoals op de server. */
 const CLOCK_MARGIN_MS = 60_000;
-const MAX_SECONDS = 8 * 60 * 60;
 
 /** De duur van `[from, to]` in milliseconden, zonder de pauzes erin. */
 function activeMs(from: number, to: number, pauses: { from: number; to: number }[]): number {
@@ -271,7 +270,7 @@ const sittingError = (error: unknown): string => {
     return t('Zo loopt deze keer over een andere. Pas eerst die andere aan.', 'This would overlap another session. Change that one first.');
   }
   if (error instanceof ApiError && error.code === 'TOO_LONG') {
-    return t('Eén keer telt hoogstens acht uur.', 'One session counts for at most eight hours.');
+    return t('Eén keer telt hoogstens twaalf uur.', 'One session counts for at most twelve hours.');
   }
   return messageFor(error instanceof Error ? error : null);
 };
@@ -312,7 +311,7 @@ function SittingSheet({ sitting, onClose, onChanged }: { sitting: AppStudySittin
   const changed = start !== first.minutes || end !== last.minutes;
   const result = estimate(sitting, from.getTime(), to.getTime());
   const future = to.getTime() > openedAt + CLOCK_MARGIN_MS;
-  const tooLong = result.seconds > MAX_SECONDS && result.seconds > sitting.seconds;
+  const tooLong = result.seconds > STUDY_MAX_SECONDS && result.seconds > sitting.seconds;
   const empty = start === end;
   const valid = changed && !future && !tooLong && !empty;
   const canSave = subjectChanged ? !changed || valid : valid;
@@ -377,7 +376,7 @@ function SittingSheet({ sitting, onClose, onChanged }: { sitting: AppStudySittin
   const error = future
     ? t('Het einde ligt in de toekomst.', 'The end is in the future.')
     : tooLong
-      ? t('Eén keer telt hoogstens acht uur.', 'One session counts for at most eight hours.')
+      ? t('Eén keer telt hoogstens twaalf uur.', 'One session counts for at most twelve hours.')
       : empty
         ? t('Het einde moet na het begin liggen.', 'The end must be after the start.')
         : null;

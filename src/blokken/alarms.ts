@@ -62,15 +62,44 @@ function collapsed(name: string, closesAt: number): Alarm {
 }
 
 /**
+ * Wanneer de teller aan het maximum van een sessie komt (`maxSeconds`) en dus echt stopt (23
+ * december 2026). Tot dan zei niets het, en een lid vroeg zich af waarom haar teller na een
+ * hele dag vanzelf gestopt was. Bij een pomodoro tellen de pauzes niet mee, dus dan valt het later.
+ */
+function capped(session: AppStudySession): Alarm {
+  const now = Date.now();
+  const hours = Math.round(session.maxSeconds / 3600);
+  let left = Math.max(0, session.maxSeconds - session.seconds) * 1000;
+  let at = now + left;
+  for (const [begin, end] of focusWindows(session, now, now + 2 * left)) {
+    const from = Math.max(begin, now);
+    if (end - from >= left) {
+      at = from + left;
+      break;
+    }
+    left -= end - from;
+  }
+  return {
+    at,
+    title: t(`Je teller stopt na ${hours} uur`, `Your timer stops after ${hours} hours`),
+    body: t(
+      `Eén keer telt hoogstens ${hours} uur, en die tijd is bewaard. Studeer je nog, begin dan opnieuw.`,
+      `One session counts for at most ${hours} hours, and that time is saved. Still studying? Start a new one.`,
+    ),
+    slack: 5 * 60_000,
+  };
+}
+
+/**
  * Wanneer een lopende teller niet meer vanzelf verder telt, omdat de app te lang wegbleef
  * (20 december 2026, intake #44). De server sluit hem dan niet meer: hij wacht tot je de
  * app opent en zegt of je doorstudeerde (`BlokVergeten`). De app openen voor dit moment
  * schuift `closesAt` op (`src/blokken/keepAlive.ts`), en dan plant `syncAlarms` dit later.
- * Niet wanneer het maximum van een sessie eerst komt: dan stopt de teller echt.
+ * Komt het maximum van een sessie eerst, dan stopt de teller echt, en dat zegt `capped`.
  */
 function stillThere(session: AppStudySession, closesAt: number): Alarm[] {
   const capAt = Date.now() + (session.maxSeconds - session.seconds) * 1000;
-  if (closesAt >= capAt - 60_000) return [];
+  if (closesAt >= capAt - 60_000) return [capped(session)];
   return [
     {
       at: closesAt,
