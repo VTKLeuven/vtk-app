@@ -57,24 +57,30 @@ export default function ProfielScreen() {
   // is. Is het account weg, dan is de sessie dat ook, en toont dit scherm de login.
   const openedDeletion = useRef(false);
   const checkDeletion = useRef(false);
+  const lookAgain = useCallback(async () => {
+    checkDeletion.current = true;
+    await refresh();
+    // Nog ingelogd: je verwijderde niets. Zonder dit gold de volgende keer uitloggen als verwijderen, en gingen je
+    // flashcards mee weg. Even later, want is je account wel weg, dan ziet het effect hieronder dat eerst.
+    setTimeout(() => {
+      checkDeletion.current = false;
+    }, 1000);
+  }, [refresh]);
   useFocusEffect(
     useCallback(() => {
       if (!openedDeletion.current) return;
       openedDeletion.current = false;
-      checkDeletion.current = true;
-      void refresh();
-    }, [refresh]),
+      void lookAgain();
+    }, [lookAgain]),
   );
   // In de browser opent dat formulier in een ander tabblad, en dan krijgt dit scherm geen focus terug.
   useEffect(() => {
     if (Platform.OS !== 'web') return;
     const subscription = AppState.addEventListener('change', (state) => {
-      if (state !== 'active' || !openedDeletion.current) return;
-      checkDeletion.current = true;
-      void refresh();
+      if (state === 'active' && openedDeletion.current) void lookAgain();
     });
     return () => subscription.remove();
-  }, [refresh]);
+  }, [lookAgain]);
   // Weg is weg: ook wat er van jou enkel op dit toestel stond.
   const gone = viewer === null;
   const account = useRef<string | null>(null);
@@ -256,6 +262,8 @@ export default function ProfielScreen() {
           busy={signingOut}
           onPress={() => {
             setSigningOut(true);
+            checkDeletion.current = false;
+            openedDeletion.current = false;
             void signOut()
               .then(() => refresh())
               .catch((error: unknown) =>

@@ -78,7 +78,8 @@ export function CardSheet({
 }: {
   title: string;
   initial?: CardText;
-  onSave: (card: CardText) => void;
+  /** Geeft een zin terug als de kaart er niet bij kwam; dan blijft wat je typte staan. */
+  onSave: (card: CardText) => string | null | void;
   onClose: () => void;
   /** Na het bewaren meteen een lege kaart: zo typ je er tien na elkaar. */
   again?: boolean;
@@ -88,9 +89,11 @@ export function CardSheet({
   const [answer, setAnswer] = useState(initial?.answer ?? '');
   const [added, setAdded] = useState(0);
   const valid = Boolean(question.trim() && answer.trim());
+  const [refused, setRefused] = useState<string | null>(null);
   const save = () => {
-    onSave({ question, answer });
-    if (!again) return;
+    const problem = onSave({ question, answer });
+    setRefused(problem ?? null);
+    if (!again || typeof problem === 'string') return;
     setQuestion('');
     setAnswer('');
     setAdded((count) => count + 1);
@@ -101,6 +104,7 @@ export function CardSheet({
         <Field label={t('Vraag', 'Question')} value={question} onChange={setQuestion} maxLength={QUESTION_LENGTH} multiline />
         <Field label={t('Antwoord', 'Answer')} value={answer} onChange={setAnswer} maxLength={ANSWER_LENGTH} multiline />
         <Button label={again ? t('Toevoegen', 'Add') : t('Opslaan', 'Save')} disabled={!valid} onPress={save} />
+        {refused ? <Text accessibilityRole="alert" style={styles.refused}>{refused}</Text> : null}
         {added > 0 ? <Text style={styles.hint}>{added === 1 ? t('1 kaart toegevoegd', '1 card added') : t(`${added} kaarten toegevoegd`, `${added} cards added`)}</Text> : null}
         {children}
       </View>
@@ -112,7 +116,7 @@ export function CardSheet({
 export function PasteSheet({ deck, onClose }: { deck: Deck; onClose: () => void }) {
   const [text, setText] = useState('');
   const [result, setResult] = useState<string | null>(null);
-  const { cards, skipped } = parseCards(text);
+  const { cards, skipped, long } = parseCards(text);
   return (
     <Sheet visible title={t('Lijst plakken', 'Paste a list')} onClose={onClose}>
       <View style={styles.form}>
@@ -145,12 +149,20 @@ export function PasteSheet({ deck, onClose }: { deck: Deck; onClose: () => void 
                   .join(', ')}
           </Text>
         ) : null}
+        {long > 0 ? (
+          <Text style={styles.hint}>
+            {long === 1
+              ? t(`1 kaart is te lang en wordt ingekort (een antwoord telt hoogstens ${ANSWER_LENGTH} tekens).`, `1 card is too long and will be shortened (an answer has at most ${ANSWER_LENGTH} characters).`)
+              : t(`${long} kaarten zijn te lang en worden ingekort (een antwoord telt hoogstens ${ANSWER_LENGTH} tekens).`, `${long} cards are too long and will be shortened (an answer has at most ${ANSWER_LENGTH} characters).`)}
+          </Text>
+        ) : null}
         {result ? <Text style={styles.hint}>{result}</Text> : null}
         <Button
           label={cards.length > 0 ? t(`${cardCount(cards.length)} toevoegen`, `Add ${cardCount(cards.length)}`) : t('Toevoegen', 'Add')}
           disabled={cards.length === 0}
           onPress={() => {
             const added = addCards(deck.id, cards);
+            if (added === null) return;
             if (added === cards.length) return onClose();
             setText('');
             setResult(
@@ -168,7 +180,7 @@ export function PasteSheet({ deck, onClose }: { deck: Deck; onClose: () => void 
 
 /** Een stapel doorsturen als tekst; wie ze krijgt, plakt ze in een eigen stapel. */
 export async function shareDeck(deck: Deck): Promise<'shared' | 'copied' | 'failed'> {
-  const message = `${deck.name} (flashcards)\n${deckAsText(deck)}`;
+  const message = deckAsText(deck);
   try {
     await Share.share({ message });
     return 'shared';
@@ -223,6 +235,7 @@ const styles = StyleSheet.create({
   field: { gap: 6 },
   label: { ...TYPE.small, color: COLORS.body },
   hint: { ...TYPE.small, color: COLORS.body },
+  refused: { ...TYPE.small, color: COLORS.dangerInk },
   input: {
     minHeight: 46,
     paddingHorizontal: SPACING.md,

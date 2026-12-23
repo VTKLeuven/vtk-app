@@ -29,12 +29,30 @@ export function getPref(key: string): string | null {
   }
 }
 
-export function setPref(key: string, value: string): void {
-  try {
-    store()?.setItem(PREF + key, value);
-  } catch (error) {
-    console.error('Voorkeur bewaren mislukt', error);
+/** `false` als het niet bewaard raakte. Zit de opslag vol, dan maakt de leescache plaats. */
+export function setPref(key: string, value: string): boolean {
+  const s = store();
+  if (!s) return false;
+  // Eén keer de helft weg is niet altijd genoeg.
+  for (let round = 0; ; round++) {
+    try {
+      s.setItem(PREF + key, value);
+      return true;
+    } catch (error) {
+      if (round < 4 && evictOldest(s)) continue;
+      console.error('Voorkeur bewaren mislukt', error);
+      return false;
+    }
   }
+}
+
+/** Een ander tabblad van de browser wijzigde een voorkeur die zo begint. */
+export function watchPrefs(prefix: string, onChange: () => void): void {
+  if (typeof window === 'undefined') return;
+  // Zonder sleutel werd alles in één keer gewist.
+  window.addEventListener('storage', (event) => {
+    if (event.key === null || event.key.startsWith(PREF + prefix)) onChange();
+  });
 }
 
 export function clearPref(key: string): void {
@@ -68,8 +86,8 @@ export function readCache<T>(key: string): CachedValue<T> | null {
   }
 }
 
-/** Ruimt de oudste helft van de cache op wanneer de opslag vol zit. */
-function evictOldest(s: Storage): void {
+/** Ruimt de oudste helft van de cache op wanneer de opslag vol zit; `false` als er niets meer was. */
+function evictOldest(s: Storage): boolean {
   const entries: { key: string; savedAt: number }[] = [];
   for (let i = 0; i < s.length; i++) {
     const k = s.key(i);
@@ -82,6 +100,7 @@ function evictOldest(s: Storage): void {
   }
   entries.sort((a, b) => a.savedAt - b.savedAt);
   for (const e of entries.slice(0, Math.ceil(entries.length / 2))) s.removeItem(e.key);
+  return entries.length > 0;
 }
 
 export function writeCache(key: string, value: unknown): void {

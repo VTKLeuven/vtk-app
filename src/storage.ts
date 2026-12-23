@@ -50,14 +50,20 @@ export function getPref(key: string): string | null {
   }
 }
 
-export function setPref(key: string, value: string): void {
+/** `false` als het niet bewaard raakte; het geldt dan nog tot de app sluit. */
+export function setPref(key: string, value: string): boolean {
   prefCache.set(key, value);
   try {
     db.runSync('INSERT OR REPLACE INTO prefs (key, value) VALUES (?, ?)', key, value);
+    return true;
   } catch (error) {
     console.error('Voorkeur bewaren mislukt', error);
+    return false;
   }
 }
+
+/** Enkel in de browser kan een ander tabblad een voorkeur wijzigen (`storage.web.ts`). */
+export function watchPrefs(_prefix: string, _onChange: () => void): void {}
 
 export function clearPref(key: string): void {
   prefCache.set(key, null);

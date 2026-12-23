@@ -151,7 +151,9 @@ export function BlokView({
    * Een examen dat vroeger valt: taken die nu op of na die dag staan, helpen niet meer. We zeggen het
    * en stellen herverdelen voor; er verschuift niets zonder die tik.
    */
-  const checkAfterExam = (course: Picked, date: string) => {
+  const checkAfterExam = (course: Picked, date: string, moved: string | null) => {
+    // Komt er nog een examen van dit vak, dan zijn die taken voor dat.
+    if (view.exams.some((exam) => exam.subject === course.key && exam.id !== moved && exam.date > date)) return;
     const open = view.openTasks(course.key);
     const late = open.filter((task) => task.date >= date).length;
     if (late === 0 || date <= view.today) return;
@@ -334,7 +336,7 @@ export function BlokView({
           view={view}
           handle={handle}
           initial={spreading.course}
-          onStart={(parts) => setStep({ kind: 'added', known: new Set((data.block?.tasks ?? []).map((task) => task.id)), parts, low: spreading.course === null })}
+          onStart={(subject, parts) => setStep({ kind: 'added', known: new Set((data.block?.tasks ?? []).map((task) => task.id)), subject, parts, low: spreading.course === null })}
           onDone={(first) => {
             setSpreading(null);
             if (first) select(first);
@@ -384,7 +386,7 @@ export function BlokView({
             if (!date) return;
             select(date);
             // Na het blad: iOS toont een venster pas als het weg is.
-            if (course) setTimeout(() => checkAfterExam(course, date), 400);
+            if (course) setTimeout(() => checkAfterExam(course, date, examSheet.exam?.id ?? null), 400);
           }}
         />
       ) : null}
@@ -1244,7 +1246,8 @@ function ExamSheet({
       if (await allowLocalNotifications()) updateBlokReminders({ exam: true });
       else alertNotificationsDenied();
     } else syncBlokReminders();
-    onDone(day, course);
+    // Het venster over je taken enkel voor een nieuw of vervroegd examen, niet telkens je het lokaal invult.
+    onDone(day, !exam || day < exam.date || course.key !== exam.subject ? course : undefined);
   };
 
   return (

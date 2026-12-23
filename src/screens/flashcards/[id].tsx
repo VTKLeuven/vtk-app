@@ -9,7 +9,7 @@ import { HeadButton, PageHead } from '../../components/PageHead';
 import { ActionRow } from '../../components/planning/PlanningSheets';
 import { ProgressBar } from '../../components/studies/blokArt';
 import { Button, Card, CardList, Empty, SectionHeading } from '../../components/ui';
-import { addCards, deleteCard, deckProgress, deleteDeck, dueCards, editCard, editDeck, knownCards, useDecks, type Flashcard } from '../../flashcards';
+import { addCards, deleteCard, deckProgress, deleteDeck, dueCards, editCard, editDeck, knownCards, MAX_CARDS, useDecks, type CardText, type Flashcard } from '../../flashcards';
 import { t } from '../../i18n';
 import { useTabRouter } from '../../navigation';
 import { dayDistance } from '../../planning/blok';
@@ -48,6 +48,15 @@ export default function FlashcardDeckScreen() {
     const outcome = await shareDeck(deck);
     if (outcome === 'copied') Alert.alert(t('Gekopieerd', 'Copied'), t('Plak je stapel in een bericht of in een andere stapel.', 'Paste your deck into a message or another deck.'));
     if (outcome === 'failed') Alert.alert(t('Dat lukte niet', 'That did not work'), t('De stapel kon niet gedeeld worden.', 'The deck could not be shared.'));
+  };
+  /** Eén kaart erbij; anders waarom niet. Mislukte het bewaren, dan zei `flashcards.ts` het al. */
+  const addOne = (card: CardText) => {
+    const added = addCards(deck.id, [card]);
+    if (added === null) return '';
+    if (added > 0) return null;
+    return deck.cards.length >= MAX_CARDS
+      ? t(`Deze stapel is vol: er passen ${MAX_CARDS} kaarten in.`, `This deck is full: it holds ${MAX_CARDS} cards.`)
+      : t('Deze kaart staat al in je stapel.', 'This card is already in your deck.');
   };
   const remove = () =>
     Alert.alert(
@@ -137,7 +146,7 @@ export default function FlashcardDeckScreen() {
           </View>
         </DeckSheet>
       ) : null}
-      {sheet === 'card' ? <CardSheet title={t('Kaart toevoegen', 'Add card')} again onSave={(card) => addCards(deck.id, [card])} onClose={() => setSheet(null)} /> : null}
+      {sheet === 'card' ? <CardSheet title={t('Kaart toevoegen', 'Add card')} again onSave={addOne} onClose={() => setSheet(null)} /> : null}
       {sheet === 'paste' ? <PasteSheet deck={deck} onClose={() => setSheet(null)} /> : null}
       {editing ? (
         <CardSheet

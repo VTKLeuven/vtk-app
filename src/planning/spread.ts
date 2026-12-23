@@ -70,13 +70,13 @@ export function movesBefore(view: BlokView, subject: string, examDate: string): 
 export type BlokStep =
   | { kind: 'caughtUp' | 'moved'; moves: { id: string; from: string; to: string }[] }
   // `low`: gestart met de knop onderaan, dus daar staat ook "Ongedaan maken".
-  | { kind: 'added'; known: ReadonlySet<string>; parts: { date: string; title: string }[]; low: boolean };
+  | { kind: 'added'; known: ReadonlySet<string>; subject: string; parts: { date: string; title: string }[]; low: boolean };
 
 /** Wat er van die stap nog staat zoals hij het zette; wat je intussen verzette, hernoemde of weggooide, blijft van jou. */
 export function stepTasks(step: BlokStep, tasks: AppPlanningTask[]): { task: AppPlanningTask; from: string | null }[] {
   if (step.kind === 'added') {
     return tasks
-      .filter((task) => !task.done && !step.known.has(task.id) && step.parts.some((part) => part.date === task.date && part.title === task.title))
+      .filter((task) => !task.done && !step.known.has(task.id) && task.subject === step.subject && step.parts.some((part) => part.date === task.date && part.title === task.title))
       .map((task) => ({ task, from: null }));
   }
   return step.moves.flatMap((move) => {

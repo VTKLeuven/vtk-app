@@ -100,10 +100,13 @@ export default function PractiseScreen() {
       if (Platform.OS !== 'web') return;
       const onKey = (event: KeyboardEvent) => {
         if (event.repeat || event.metaKey || event.ctrlKey || event.altKey) return;
-        if (keys.current(event.key)) event.preventDefault();
+        if (!keys.current(event.key)) return;
+        event.preventDefault();
+        event.stopPropagation();
       };
-      window.addEventListener('keydown', onKey);
-      return () => window.removeEventListener('keydown', onKey);
+      // Voor de kaart of de knop met de focus ze ziet, anders gaat het antwoord open en meteen weer dicht.
+      window.addEventListener('keydown', onKey, true);
+      return () => window.removeEventListener('keydown', onKey, true);
     }, []),
   );
 
@@ -136,12 +139,13 @@ export default function PractiseScreen() {
             </View>
           </Pressable>
           {open ? (
-            <View style={styles.buttons}>
+            // Elke rij haar eigen `key`: anders schoof de focus van "Toon het antwoord" naar "Nog niet", en telde de volgende Enter als fout.
+            <View key="antwoord" style={styles.buttons}>
               <Answer label={t('Nog niet', 'Not yet')} onPress={() => answer(false)} />
               <Answer label={t('Wist ik', 'I knew it')} primary onPress={() => answer(true)} />
             </View>
           ) : (
-            <View style={styles.buttons}>
+            <View key="vraag" style={styles.buttons}>
               <Answer label={t('Toon het antwoord', 'Show the answer')} primary onPress={() => setOpen(true)} />
             </View>
           )}

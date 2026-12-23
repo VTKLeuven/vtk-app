@@ -9,7 +9,7 @@ import { messageFor } from '../../api/useResource';
 import { AVATARS, EARNED_HOW } from '../../blokken/avatars';
 import { ACHIEVEMENT_IN_TIME, ACHIEVEMENT_TEXT, TIER_NAMES, buildingFact, buildingName, landmarkLine, landmarkProgress, minutesOf } from '../../blokken/buildings';
 import { BREAK_MINUTES, endBreak, startBreak, useBreakUntil } from '../../blokken/breather';
-import { LEFT_OFF_LENGTH, saveLeftOff, useLeftOff } from '../../blokken/leftOff';
+import { LEFT_OFF_LENGTH, leftOffOf, saveLeftOff, useLeftOff } from '../../blokken/leftOff';
 import { darkness } from '../../blokken/daylight';
 import { lookAt } from '../../blokken/sprites';
 import { formatSpan, formatTime } from '../../format';
@@ -85,6 +85,8 @@ export function BlokKlaar({
   // Wat je intikte onder "Waar ben je gebleven?"; null zolang je er niets aan deed.
   const leftOff = useLeftOff();
   const [left, setLeft] = useState<string | null>(null);
+  // Ook als ref: mislukt het wisselen van vak na tien seconden, dan telt wat je intussen typte.
+  const leftRef = useRef<string | null>(null);
   // Wat er bij dit vak stond voor je iets intikte: kies je toch een ander vak, dan komt dat terug.
   const leftBefore = useRef('');
   // Hoe vaak je elk gebouw al had, zodat je bij een keuze ziet wat nieuw is (16 december 2026: een
@@ -160,15 +162,16 @@ export function BlokKlaar({
   };
   /** Elke letter meteen: wie de app hierna wegveegt, is niets kwijt. */
   const writeLeft = (text: string) => {
-    if (left === null) leftBefore.current = leftOff(subject) ?? '';
+    if (leftRef.current === null) leftBefore.current = leftOffOf(subject) ?? '';
+    leftRef.current = text;
     setLeft(text);
     saveLeftOff(subject, text);
   };
   const moveLeft = (from: string, to: string) => {
-    if (left === null) return;
+    if (leftRef.current === null) return;
     saveLeftOff(from, leftBefore.current);
-    leftBefore.current = leftOff(to) ?? '';
-    saveLeftOff(to, left);
+    leftBefore.current = leftOffOf(to) ?? '';
+    saveLeftOff(to, leftRef.current);
   };
   const doneSubject = () => {
     setPicking(false);

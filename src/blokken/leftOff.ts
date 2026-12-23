@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 
-import { clearPref, getPref, setPref } from '../storage';
+import { clearPref, getPref, setPref, watchPrefs } from '../storage';
 
 /**
  * Waar je gebleven was, per vak (december 2026): één regel die je na een sessie schrijft
@@ -35,6 +35,15 @@ function read(): Notes {
   }
   return current;
 }
+
+// In de browser kan een ander tabblad intussen iets bewaard hebben.
+watchPrefs(KEY, () => {
+  current = null;
+  listeners.forEach((listener) => listener());
+});
+
+/** Zoals `useLeftOff`, buiten het tekenen. */
+export const leftOffOf = (subject: string): string | null => read()[keyOf(subject)]?.text ?? null;
 
 /** Een lege regel haalt ze weg. */
 export function saveLeftOff(subject: string, text: string): void {

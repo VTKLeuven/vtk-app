@@ -1,9 +1,11 @@
 import { useSyncExternalStore } from 'react';
+import { Alert, Platform } from 'react-native';
 
+import { t } from './i18n';
 import { addDays } from './planning/grid';
 import { nowInLeuven } from './planning/now';
 import { useApp } from './state/app';
-import { clearPref, getPref, setPref } from './storage';
+import { clearPref, getPref, setPref, watchPrefs } from './storage';
 
 /**
  * Flashcards (december 2026): stapels kaarten per vak, om jezelf te overhoren. Alles staat op
@@ -98,26 +100,56 @@ function read(): Deck[] {
   return current;
 }
 
+/**
+ * Wat er nu echt bewaard staat, voor je iets wijzigt. In de browser kan een ander tabblad er intussen
+ * kaarten bij gezet hebben; schrijven vanuit een oude lijst gooide die weg.
+ */
+function latest(): Deck[] {
+  if (Platform.OS === 'web') current = null;
+  return read();
+}
+watchPrefs(INDEX_KEY, () => {
+  current = null;
+  listeners.forEach((listener) => listener());
+});
+
 function publish(next: Deck[]): void {
   current = next;
   listeners.forEach((listener) => listener());
 }
 
-/** Bewaart enkel die ene stapel: na elke kaart alles opnieuw wegschrijven is te traag. */
-function write(deck: Deck): void {
+let warned = false;
+/** Bewaart enkel die ene stapel: na elke kaart alles opnieuw wegschrijven is te traag. `false` als dat niet lukte. */
+function write(deck: Deck): boolean {
   const decks = read();
   const known = decks.some((other) => other.id === deck.id);
-  setPref(deckKey(deck.id), JSON.stringify({ owner: deck.owner, name: deck.name, subject: deck.subject, cards: deck.cards }));
   const next = known ? decks.map((other) => (other.id === deck.id ? deck : other)) : [...decks, deck];
-  if (!known) setPref(INDEX_KEY, JSON.stringify(next.map((other) => other.id)));
-  publish(next);
+  const saved =
+    setPref(deckKey(deck.id), JSON.stringify({ owner: deck.owner, name: deck.name, subject: deck.subject, cards: deck.cards })) &&
+    (known || setPref(INDEX_KEY, JSON.stringify(next.map((other) => other.id))));
+  if (saved) {
+    warned = false;
+    publish(next);
+    return true;
+  }
+  // Eén keer zeggen, niet bij elke kaart opnieuw.
+  if (!warned) {
+    Alert.alert(
+      t('Niet bewaard', 'Not saved'),
+      Platform.OS === 'web'
+        ? t('De opslag van je browser is vol of staat uit, dus deze wijziging aan je flashcards ging niet door.', 'Your browser storage is full or turned off, so this change to your flashcards was not kept.')
+        : t('Je toestel kon deze wijziging aan je flashcards niet bewaren. Is er nog plaats vrij?', 'Your device could not save this change to your flashcards. Is there any space left?'),
+    );
+  }
+  warned = true;
+  return false;
 }
 
 let made = 0;
 const newId = () => `${Date.now().toString(36)}${(++made).toString(36)}`;
 
 const update = (id: string, change: (deck: Deck) => Deck): void => {
-  const deck = read().find((other) => other.id === id);
+  const deck = latest().find((other) => other.id === id);
   if (deck) write(change(deck));
 };
 
@@ -129,6 +161,7 @@ const clean = ({ question, answer }: CardText): CardText => ({
 
 export function createDeck(owner: string | null, name: string, subject: string): string {
   const id = newId();
+  latest();
   write({ id, owner, name: name.trim().slice(0, NAME_LENGTH), subject: subject.trim(), cards: [] });
   return id;
 }
@@ -138,7 +171,7 @@ export function editDeck(id: string, name: string, subject: string): void {
 }
 
 export function deleteDeck(id: string): void {
-  const next = read().filter((deck) => deck.id !== id);
+  const next = latest().filter((deck) => deck.id !== id);
   setPref(INDEX_KEY, JSON.stringify(next.map((deck) => deck.id)));
   clearPref(deckKey(id));
   publish(next);
@@ -149,9 +182,9 @@ export function deleteDecksOf(owner: string): void {
   for (const deck of read()) if (deck.owner === owner) deleteDeck(deck.id);
 }
 
-/** Zet kaarten achteraan; wat er al letterlijk staat of niet meer past, valt weg. Geeft hoeveel erbij kwamen. */
-export function addCards(id: string, cards: CardText[]): number {
-  const deck = read().find((other) => other.id === id);
+/** Zet kaarten achteraan; wat er al letterlijk staat of niet meer past, valt weg. Geeft hoeveel erbij kwamen, of `null` als bewaren mislukte. */
+export function addCards(id: string, cards: CardText[]): number | null {
+  const deck = latest().find((other) => other.id === id);
   if (!deck) return 0;
   const today = nowInLeuven().date;
   const seen = new Set(deck.cards.map((card) => `${card.question}\n${card.answer}`));
@@ -163,7 +196,7 @@ export function addCards(id: string, cards: CardText[]): number {
     seen.add(key);
     added.push({ id: newId(), ...card, step: 0, due: today });
   }
-  if (added.length > 0) write({ ...deck, cards: [...deck.cards, ...added] });
+  if (added.length > 0 && !write({ ...deck, cards: [...deck.cards, ...added] })) return null;
   return added.length;
 }
 
@@ -225,36 +258,107 @@ export function useDecks(): { decks: Deck[]; hidden: boolean } {
 const DIVIDER = ' :: ';
 const BREAK = ' ⏎ ';
 const oneLine = (text: string) => text.replace(/\s*\n\s*/g, BREAK);
-const manyLines = (text: string) => text.replace(/\s*⏎\s*/g, '\n');
+const manyLines = (text: string) => text.replace(/\s*⏎\s*/g, '\n').trim();
+/** Achter de naam van de stapel, op de eerste regel van wat je deelt. */
+const TITLE = ' (flashcards)';
 
 export const deckAsText = (deck: Deck): string =>
-  deck.cards.map((card) => `${oneLine(card.question)}${DIVIDER}${oneLine(card.answer)}`).join('\n');
+  [
+    `${oneLine(deck.name)}${TITLE}`,
+    // Een ` :: ` in de vraag zelf zou bij het inplakken als de scheiding gelezen worden.
+    ...deck.cards.map((card) => `${oneLine(card.question).replaceAll(DIVIDER, ' : ')}${DIVIDER}${oneLine(card.answer)}`),
+  ].join('\n');
 
-const unquote = (text: string) => {
-  const plain = text
-    .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<\/?(?:div|p|b|i|u|span|strong|em)(?:\s[^>]*)?>/gi, '')
-    .replace(/&nbsp;/g, ' ')
+/** Opmaak uit Anki: een nieuwe regel blijft, de rest valt weg. */
+const ENTITIES: Record<string, string> = { nbsp: ' ', lt: '<', gt: '>', quot: '"', '#39': "'", amp: '&' };
+const withoutHtml = (text: string) =>
+  text
+    .replace(/<(?:br|div|p|li|ul|ol)(?:\s[^>]*)?\/?>/gi, '\n')
+    .replace(/<\/?(?:div|p|li|ul|ol|b|i|u|span|strong|em|sub|sup)(?:\s[^>]*)?>/gi, '')
+    .replace(/&(nbsp|lt|gt|quot|#39|amp);/g, (_, name: string) => ENTITIES[name])
+    .replace(/[ \t]*\n\s*/g, '\n')
     .trim();
-  return /^".*"$/s.test(plain) ? plain.slice(1, -1).replace(/""/g, '"').trim() : plain;
-};
 
 /**
- * Een lijst inplakken: één kaart per regel, met een tab (Quizlet, Anki, Excel), `::` (wat de app
- * deelt), `;` of ` = ` tussen vraag en antwoord. Een regel zonder een van die vier telt als
- * overgeslagen, behalve de kop van Anki (`#separator:tab`).
+ * Een cel tussen aanhalingstekens, zoals een rekenblad en Anki ze schrijven als er een nieuwe regel, een tab
+ * of een aanhalingsteken in staat: `""` is er één. Staat er na het sluiten nog tekst, dan waren het gewone
+ * aanhalingstekens en is dit `null`.
  */
-export function parseCards(text: string): { cards: CardText[]; skipped: number } {
+function quoted(text: string, from: number): { value: string; end: number } | null {
+  if (text[from] !== '"') return null;
+  for (let at = from + 1; at < text.length; at++) {
+    if (text[at] !== '"') continue;
+    if (text[at + 1] === '"') at += 1;
+    else return at + 1 === text.length || '\t;\n'.includes(text[at + 1]) ? { value: text.slice(from + 1, at).replaceAll('""', '"').trim(), end: at + 1 } : null;
+  }
+  return null;
+}
+
+/**
+ * Een lijst inplakken: één kaart per regel, met een tab (Quizlet, Anki, Excel), ` :: ` (wat de app
+ * deelt), `;` of ` = ` tussen vraag en antwoord. Een cel tussen aanhalingstekens mag over meer regels lopen.
+ * Een regel zonder een van die vier telt als overgeslagen, behalve de kop van Anki (`#separator:tab`) en die
+ * van een gedeelde stapel. `long` zijn de kaarten die `addCards` moet inkorten.
+ */
+export function parseCards(input: string): { cards: CardText[]; skipped: number; long: number } {
+  const text = input.replace(/\r\n?/g, '\n');
   const cards: CardText[] = [];
   let skipped = 0;
-  for (const line of text.split(/\r?\n/)) {
-    if (!line.trim() || /^#[a-z ]+:/i.test(line)) continue;
-    const divider = ['\t', '::', ';', ' = '].find((sign) => line.includes(sign));
-    const at = divider ? line.indexOf(divider) : -1;
-    const question = divider ? manyLines(unquote(line.slice(0, at))) : '';
-    const answer = divider ? manyLines(unquote(line.slice(at + divider.length))) : '';
+  const add = (question: string, answer: string) => {
     if (question && answer) cards.push({ question, answer });
     else skipped += 1;
+  };
+  const html = /^#html:true/im.test(text) || /<br\s*\/?>|<div[\s>]|&nbsp;/i.test(text);
+  const tidy = (cell: string) => (html ? withoutHtml(cell) : cell.trim());
+  // Anki zegt in zijn kop in welke kolommen de tags en de stapel staan: die horen niet op een kaart.
+  const extra = new Set([...text.matchAll(/^#(?:tags|notetype|deck|guid) column:(\d+)/gim)].map((match) => Number(match[1]) - 1));
+
+  let first = true;
+  for (let at = 0; at < text.length; ) {
+    const newline = text.indexOf('\n', at);
+    const stop = newline < 0 ? text.length : newline;
+    const line = text.slice(at, stop);
+    const start = quoted(text, at);
+    const tabs = start ? text[start.end] === '\t' : line.includes('\t');
+    if (!line.trim() || /^#(?:separator|html|tags|columns|notetype|deck|guid)\b[^:]*:/i.test(line) || (first && line.trim().endsWith(TITLE) && !line.includes(DIVIDER))) {
+      if (line.trim() && !line.startsWith('#')) first = false;
+      at = stop + 1;
+      continue;
+    }
+    first = false;
+    if (tabs) {
+      const cells: string[] = [];
+      for (;;) {
+        const cell = quoted(text, at);
+        const end = cell && text[cell.end] !== ';' ? cell.end : Math.min(...['\t', '\n'].map((sign) => text.indexOf(sign, at)).map((found) => (found < 0 ? text.length : found)));
+        cells.push(tidy(cell && end === cell.end ? cell.value : text.slice(at, end)));
+        at = end + 1;
+        if (text[end] !== '\t') break;
+      }
+      const [question = '', ...rest] = cells.filter((_, index) => !extra.has(index));
+      add(manyLines(question), manyLines(rest.filter(Boolean).join('\n')));
+      continue;
+    }
+    // Een puntkomma met een cel tussen aanhalingstekens ervoor: een csv uit een rekenblad.
+    const sign = start && text[start.end] === ';' ? ';' : [DIVIDER, '::', ';', ' = '].find((item) => line.includes(item));
+    if (!sign) {
+      skipped += 1;
+      at = stop + 1;
+      continue;
+    }
+    const cut = start && sign === ';' && text[start.end] === ';' ? start.end : at + line.indexOf(sign);
+    const question = start && cut === start.end ? start.value : text.slice(at, cut);
+    const after = cut + sign.length;
+    const cell = sign === ';' ? quoted(text, after) : null;
+    if (cell && text[cell.end] !== ';' && text[cell.end] !== '\t') {
+      add(manyLines(question), manyLines(cell.value));
+      at = cell.end + 1;
+    } else {
+      const lineEnd = text.indexOf('\n', after);
+      const end = lineEnd < 0 ? text.length : lineEnd;
+      add(manyLines(question), manyLines(text.slice(after, end)));
+      at = end + 1;
+    }
   }
-  return { cards, skipped };
+  return { cards, skipped, long: cards.filter((card) => card.question.length > QUESTION_LENGTH || card.answer.length > ANSWER_LENGTH).length };
 }
