@@ -15,7 +15,7 @@ import { COLORS, FONTS, PIXEL, RADIUS, SPACING, TYPE } from '../../theme/tokens'
 import { MarqueeText } from '../MarqueeText';
 import { Sheet } from '../planning/PlanningSheets';
 import { GroupPhotoCard } from './Figuur';
-import { Button, Card, CardList } from '../ui';
+import { Button, Card, CardList, SectionHeading } from '../ui';
 import { MemberAvatar, ProgressBar, Segments } from './blokArt';
 import { NudgeButton, useNudges } from './BlokBerichten';
 import { PeriodPager, PeriodStepper, rangeText, useOlderMap } from './BlokPeriode';
@@ -590,6 +590,16 @@ const BoardPage = memo(function BoardPage({
   const others = useMemo(() => group.members.some((member) => !member.isYou && !member.paused), [group.members]);
   const nudgedSet = useMemo(() => new Set(nudgedIds), [nudgedIds]);
 
+  const rankingInfo = (
+    <InfoButton
+      title={t('Ranglijst', 'Leaderboard')}
+      text={t(
+        'Groen randje: nu bezig. Vanaf 2 uur vandaag krijg je een gele rand met lijnen, en om de 2 uur meer: vonken, navy, vlammen en op 10 uur vuur. Het beweegt zolang je bezig bent. Wie niet bezig is, staat grijs. Slotje: andere apps op slot. Tik op iemand voor de cijfers; lang drukken om aan te moedigen wie bezig is, of te porren wie dat niet is. Een keer per dag per persoon.',
+        'Green border: studying now. From 2 hours today you get a yellow border with lines, and more every 2 hours: sparks, navy, flames and fire at 10 hours. It moves while you are studying. Whoever is not studying is greyed out. Lock: other apps locked. Tap someone for their statistics; long press to cheer on whoever is studying, or nudge everyone else. Once a day per person.',
+      )}
+    />
+  );
+
   return (
     <>
       <PeriodStepper
@@ -607,9 +617,9 @@ const BoardPage = memo(function BoardPage({
       ) : null}
 
       <View>
-        {posts.length > 0 || (ready && others) ? (
+        {posts.length > 0 ? (
           <View style={styles.pickers}>
-            {posts.length > 0 ? <ByToggle value={by} onChange={onBy} /> : <View />}
+            <ByToggle value={by} onChange={onBy} />
             {perPost ? (
               <InfoButton
                 title={t('Per post', 'Per post')}
@@ -619,14 +629,13 @@ const BoardPage = memo(function BoardPage({
                 )}
               />
             ) : ready && others ? (
-              <InfoButton
-                title={t('Ranglijst', 'Leaderboard')}
-                text={t(
-                  'Groen randje: nu bezig. Vanaf 2 uur vandaag krijg je een gele rand met lijnen, en om de 2 uur meer: vonken, navy, vlammen en op 10 uur vuur. Het beweegt zolang je bezig bent. Wie niet bezig is, staat grijs. Slotje: andere apps op slot. Tik op iemand voor de cijfers; lang drukken om aan te moedigen wie bezig is, of te porren wie dat niet is. Een keer per dag per persoon.',
-                  'Green border: studying now. From 2 hours today you get a yellow border with lines, and more every 2 hours: sparks, navy, flames and fire at 10 hours. It moves while you are studying. Whoever is not studying is greyed out. Lock: other apps locked. Tap someone for their statistics; long press to cheer on whoever is studying, or nudge everyone else. Once a day per person.',
-                )}
-              />
+              rankingInfo
             ) : null}
+          </View>
+        ) : ready && others ? (
+          // Zonder keuze per post stond het icoon alleen op een lege regel.
+          <View style={styles.rankingHead}>
+            <SectionHeading after={rankingInfo}>{t('Ranglijst', 'Leaderboard')}</SectionHeading>
           </View>
         ) : null}
 
@@ -853,6 +862,7 @@ const styles = StyleSheet.create({
   goal: { gap: SPACING.xs },
   nudge: { marginLeft: -SPACING.xs },
   pickers: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.sm, minHeight: 44, marginBottom: 4 },
+  rankingHead: { marginBottom: SPACING.sm },
   postSheetHead: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, marginBottom: SPACING.sm },
   by: { flexDirection: 'row', padding: 3, borderRadius: RADIUS.pill, backgroundColor: COLORS.wash },
   byItem: { height: 36, paddingHorizontal: 14, borderRadius: RADIUS.pill, alignItems: 'center', justifyContent: 'center' },
