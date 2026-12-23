@@ -17,6 +17,7 @@ import { alertHereDenied, askHere, useHere } from '../here';
 import { LANG, t } from '../i18n';
 import { IS_DARK } from '../theme/mode';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../theme/tokens';
+import { leuvenPlaceName, useTrainPrefs } from '../trains';
 
 type Center = 'kot' | 'hier';
 type Place = { name: string; at: AppPoint };
@@ -30,6 +31,7 @@ type Place = { name: string; at: AppPoint };
  */
 export default function BushaltesScreen() {
   const prefs = useBusPrefs();
+  const trainPrefs = useTrainPrefs();
   const kot = prefs.leave ?? prefs.arrive;
   const tick = useMinuteTick();
   const [center, setCenter] = useState<Center>(kot ? 'kot' : 'hier');
@@ -37,7 +39,7 @@ export default function BushaltesScreen() {
   const origin: Place | null =
     center === 'kot'
       ? kot
-        ? { name: t(`Je kot, ${shortPlace(kot)}`, `Your room, ${shortPlace(kot)}`), at: { lat: kot.lat, lon: kot.lon } }
+        ? { name: `${leuvenPlaceName(trainPrefs)}, ${shortPlace(kot)}`, at: { lat: kot.lat, lon: kot.lon } }
         : null
       : here
         ? { name: t('Mijn locatie', 'My location'), at: { lat: here.lat, lon: here.lon } }
@@ -76,7 +78,7 @@ export default function BushaltesScreen() {
     <HeadScroll head={<PageHead title={t('Haltes in de buurt', 'Stops nearby')} />} contentContainerStyle={styles.content} style={styles.root}>
       <View style={styles.pills}>
         {kot ? (
-          <Pill active={center === 'kot'} label={t('Je kot', 'Your room')} icon={<House color={center === 'kot' ? COLORS.onSelected : COLORS.strong} size={15} />} onPress={() => setCenter('kot')} />
+          <Pill active={center === 'kot'} label={leuvenPlaceName(trainPrefs)} icon={<House color={center === 'kot' ? COLORS.onSelected : COLORS.strong} size={15} />} onPress={() => setCenter('kot')} />
         ) : null}
         <Pill
           active={center === 'hier'}
@@ -90,7 +92,7 @@ export default function BushaltesScreen() {
 
       {!origin ? (
         <Text style={styles.status}>
-          {center === 'hier' ? t('Je locatie zoeken.', 'Finding your location.') : t('Kies eerst je kot onder Naar huis.', 'Choose your room under Going home first.')}
+          {center === 'hier' ? t('Je locatie zoeken.', 'Finding your location.') : t('Kies eerst je plek in Leuven onder Trein en bus.', 'Choose your place in Leuven under Train and bus first.')}
         </Text>
       ) : !shown ? (
         <Text style={styles.status}>{t('Haltes ophalen', 'Loading stops')}</Text>

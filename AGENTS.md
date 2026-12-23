@@ -28,6 +28,16 @@ zijn wachtrij en zijn feedback over het hele beeld. Tot november 2026 was dat ee
 vtk-scanner-app; die staat nu enkel nog als archief. Enkel wie iets te scannen
 heeft, ziet hem. Alles daarover staat in `docs/scanner.md`.
 
+**De app draait ook in de browser, op app.vtk.be** (december 2026): dezelfde code via
+react-native-web, als statische site, met `/api` op dezelfde origin. Een breed scherm
+(vanaf 768 punten, ook een tablet) krijgt de tabs als zijbalk en de inhoud als kolom in
+het midden. Gebruik daarom **`useScreenSize()` uit `src/layout.ts` en niet
+`useWindowDimensions()`** voor alles wat zich naar de breedte schikt. Wat op het web
+anders moet, staat in een eigen `x.web.ts(x)` naast het bestand; `Alert.alert` wordt daar
+vanzelf een venster. **Zet `web` nooit in `app.json` en voeg geen npm-script voor het web
+toe**: allebei zitten ze in de fingerprint, en dan komt geen productie-update nog aan. Alles
+daarover staat in `docs/web.md`.
+
 **Lees `docs/` voor je plant of schrijft.** `docs/plan.md` is het plan én het
 logboek (welke fase waar staat), `docs/architecture.md` legt uit hoe de app met
 de site praat.
@@ -82,33 +92,54 @@ houdt `exposdk:58.0.0`. Een update naar de stores gaat apart en bewust:
 `npx eas-cli@latest update --branch production --environment production`. Alles
 daarover staat in `docs/release.md`.
 
-**Stel zelf voor om een wijziging zonder nieuwe release naar de stores te sturen**
-(december 2026, op vraag van de gebruiker). Raakt een wijziging enkel JavaScript of
-assets, dan hoeft er geen build, geen nieuwe versie en geen review van Apple of Google
-bij: een EAS Update op het kanaal `production` brengt ze naar wie de app uit de store
-heeft. Vraag het na de preview-update zelf, met de lijst commits erbij, wanneer alles
-hieronder klopt:
+**Publiceer na de preview-update meteen ook naar productie, zonder het te vragen**
+(14 december 2026, uitdrukkelijk gevraagd door de gebruiker: de vraag telkens opnieuw
+stellen vond die heel vervelend). Raakt een wijziging enkel JavaScript of assets, dan
+hoeft er geen build, geen nieuwe versie en geen review van Apple of Google bij: een EAS
+Update op het kanaal `production` brengt ze naar wie de app uit de store heeft. Publiceer
+ze dus zelf na de preview-update, wanneer alles hieronder klopt, en vraag er geen OK meer
+voor:
 
 1. **De preview-update van die commit is al gepubliceerd** (regel 12), en de wijziging
    is af. Niet voor half werk.
-2. **Er veranderde niets native.** De fingerprint van nu,
-   `APP_VARIANT=production VTK_FAMILY_CONTROLS=1 npx expo-updates runtimeversion:resolve --platform ios`,
-   is gelijk aan die van de laatste store-build (`npx eas-cli@latest build:list --channel production --platform ios --limit 1`).
-   Verschilt ze, dan komt de update bij geen enkele store-build aan en is er een
-   nieuwe build nodig: zeg dat in plaats van een update voor te stellen.
+2. **Er veranderde niets native, op elk platform apart.** De fingerprint van nu,
+   `APP_VARIANT=production VTK_FAMILY_CONTROLS=1 npx expo-updates runtimeversion:resolve --platform <ios|android>`,
+   is gelijk aan die van de laatste store-build van dat platform. Sinds 1.7.3 (16
+   december 2026) bouwt GitHub Actions die (`release.yml`) en niet EAS, dus
+   `eas build:list` kent ze niet: de runtime staat in het artefact van die run
+   (`gh run download <run> -n ios-<versie>-<build>` of `vtk-android-<versie>-<code>`),
+   in `Payload/VTK.app/EXUpdates.bundle/fingerprint` van de IPA en in
+   `base/assets/fingerprint` van het AAB. Een build van EAS vind je nog met
+   `npx eas-cli@latest build:list --channel production --platform <ios|android> --limit 1`.
+   **Elk npm-script in `package.json` hoort bij die fingerprint**, ook een check die niets
+   met de build te maken heeft: voeg er dus geen toe, maar laat een bestaand script het
+   doen (zo draait de figuur mee met `contract:check`). Op 20 december 2026 zette een
+   script `figuur:check` erbij beide platformen buiten bereik van elke update.
+   Sinds 13 december 2026 verschillen ze: Firebase (`google-services.json`) zit enkel
+   in de Android-build, dus iOS en Android hebben elk hun eigen runtime. Verschilt
+   er één, dan komt de update op dat platform bij geen enkele store-build aan en is
+   daar een nieuwe build nodig: zeg dat in plaats van te publiceren.
+   **Android 1.7.3 is de uitzondering** (versionCode 28, runtime `267d0680…`): die werd
+   gebouwd voor het kanaal in `app.config.ts` stond en zonder `VTK_FAMILY_CONTROLS`, dus
+   een gewone update komt er niet aan. Tot de volgende Android-build publiceer je voor
+   Android uit een wegwerp-worktree met `updates.requestHeaders` (`expo-channel-name:
+   production`) in `app.json`, zonder dat blok in `app.config.ts` en met
+   `familyControls = false`, met `--platform android`. Reken vooraf na dat dat
+   `267d0680…` geeft.
+   **Er wacht een iOS-build op Apple** (21 december 2026): 1.7.4 op de branch
+   `ios-slot-54`, met een native fix van het slot. `main` blijft tot de release op de
+   iOS-runtime van de store (`fed85056…`), zodat updates blijven aankomen. Zet dus geen
+   native wijziging op `main`, reken bij elke push na dat die runtime niet bewoog, en bouw
+   een nieuwe iOS-build enkel van die branch. Wat er na de goedkeuring moet, staat in
+   `docs/release.md` onder "Een native fix op een branch".
 3. **Wat de app nodig heeft van de site, staat al in productie.** Een push naar `main`
    van vtk-website-new zet enkel dev; productie is "Deploy to Production", met de hand.
-   Hangt de wijziging daarvan af, zeg dan dat die deploy eerst moet.
-4. **Toon wat er meegaat**: elke commit sinds de vorige productie-update, niet enkel
+   Hangt de wijziging daarvan af, zeg dan dat die deploy eerst moet, en publiceer niet.
+4. **Zeg wat er meeging**: elke commit sinds de vorige productie-update, niet enkel
    de jouwe. Die vorige vind je met `npx eas-cli@latest update:list --branch production --limit 1 --json --non-interactive`
    (veld `group`) en dan `npx eas-cli@latest update:view <group> --json` (veld
-   `gitCommitHash`); de lijst is `git log --oneline <die commit>..HEAD`. Een update is
-   een volledige bundel en niemand reviewt ze, dus die lijst is de enige controle. Zit
-   er werk van een andere sessie in, zeg dat dan uitdrukkelijk.
-5. **Publiceer pas na een uitdrukkelijk OK** van de gebruiker op die lijst. Ook als er
-   eerder gevraagd werd om "één fix" naar productie te sturen, en ook als het de vorige
-   keer mocht. Moet er maar een deel mee, publiceer dan vanuit een worktree op de commit van de
-   vorige productie-update met enkel dat deel erbovenop.
+   `gitCommitHash`); de lijst is `git log --oneline <die commit>..HEAD`. Zet die lijst in
+   je verslag. Zit er werk van een andere sessie in, zeg dat dan uitdrukkelijk.
 
 Publiceer altijd vanuit een schone worktree op die commit (`git worktree add --detach`,
 met `node_modules` als symlink), zodat half werk van een andere sessie in deze map niet
@@ -180,9 +211,19 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
    tientallen tabellen en formulieren op twee plaatsen is ze twee keer kunnen
    breken. De scanner aan de deur is geen admin: het scannerspaneel kan enkel de
    rol `SCANNER` geven, aan de deur, aan wie komt bijspringen.
+   **Beheer Logistiek** (Meer, `abilities.logisticsAdmin`) werkt op dezelfde
+   manier: `/api/app/v1/beheer/logistiek` geeft het overzicht en de zijbalk van
+   logistiek.vtk.be/beheer, een onderdeel is de pagina van logistiek in
+   `web.tsx`. Wat een WebView daar niet zelf kan (downloaden, afdrukken,
+   teruggaan, het thema), staat in `src/webBridge.ts`.
 4. **iOS en Android doen hetzelfde.** Geen platformspecifieke schermen.
 5. **Geen dependency die de Expo SDK al dekt.**
-6. **Geen emoji in de UI**; iconen komen uit `lucide-react-native`.
+6. **Geen emoji in de UI**; iconen komen uit `lucide-react-native`. Het klavertje bij
+   succes wensen voor een examen is een eigen tekening (`src/components/Clover.tsx`, 15
+   december 2026, optie 20 uit https://claude.ai/artifact/REcDC5Z21sSDXDxCVatpzQ): schuin
+   als een X met een steel, want een plus leest als een bloem, en de emoji van Apple stond
+   niet in het midden van de knop. Enkel in tekst die als bericht vertrekt (de melding, de
+   voorstellen voor een eigen berichtje) blijft het 🍀.
 7. **Tweetalig: Nederlands en Engels** (eind november 2026). Nederlands is de
    standaard; bij de eerste start kies je (`LanguageChoice`), later onder Meer ›
    Instellingen. **Elke tekst die de app zelf toont, staat er in beide talen**, naast
@@ -263,9 +304,16 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
    dagen (vierkante dagjes) en de evenementen van de gekozen dag als kaarten die
    je opzij veegt. **Is er de komende zeven dagen niets van VTK en is het blok**,
    dan staan daar je examens als lijn (`ExamLine`, december 2026, voorstel D uit
-   https://claude.ai/artifact/XfeHPrGnrnwffTkWG4wf5V): de haltes uit je blokkalender,
-   "JIJ" waar je staat, VTK als eindhalte, en "Volgende examen" als kaart; zonder
-   examens een knop naar Kalender › Planning › Blok. De volgorde daaronder ligt vast: openingsuren (drie witte
+   https://claude.ai/artifact/XfeHPrGnrnwffTkWG4wf5V; sinds 18 december 2026 voorstel F uit
+   https://claude.ai/artifact/46px3yos5QPiS29cTvPVwP): onder de titel "Je examens", zonder
+   regel eronder, één rechte lijn waar je opzij door veegt, met de haltes uit je blokkalender
+   en hun volledige naam, "JIJ" waar je staat (vandaag aan het begin) en "Lesvrije week!!!" als
+   eindhalte, en het volgende examen als kaart. Geen S-bocht meer: die las op de tweede regel
+   van rechts naar links en kapte de namen af. Zonder examens staat er een knop naar
+   Kalender › Planning › Blok en "Nee bedankt", dat de vraag die examenperiode wegzet (op het
+   toestel). **Is er deze week niets van VTK en geen examenlijn**, dan springt de strook naar
+   de week van het eerstvolgende evenement ("Week van 8 februari"; de kop kijkt daarvoor 120
+   dagen vooruit), en komt er niets meer, dan is de kop enkel het logo, je naam en de knoppen. De volgorde daaronder ligt vast: openingsuren (drie witte
    tegels met het logo van de plek, `ServiceList`; de naam staat er enkel in het
    Engels onder, want een international weet niet dat cudi de course shop is),
    je lessen, "Voor jou", Alma, "Ook binnenkort" (de evenementen vanaf morgen als
@@ -374,7 +422,10 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
   sinds december 2026 bovenaan als keuze, en het grote bouwwerk als pil: onder de knop
   zolang je er geen koos, onder de vier tegels zodra je er een bouwt (`LandmarkPill`).
   Dat waren de twee dingen die niemand vond. Na een stopwatch kies je zelf welk gebouw
-  je tijd werd (`BlokKlaar.tsx`, `PATCH /studeren/sessies/:id` met `{ building }`). De
+  je tijd werd (`BlokKlaar.tsx`, `PATCH /studeren/sessies/:id` met `{ building }`). Zat je
+  na een timer of pomodoro langer door, dan maak je daar van je overuren een tweede gebouw
+  (`{ overtime }`, 14 december 2026, `overtimeOfId` op `StudyBuild`): zonder bakstenen, en een
+  keer inkorten of aanpassen zet de tijd terug bij het eerste. De
   rest van de instellingen (slot, lengte van een pomodoro) zit achter de ronde knop,
   vak en taken achter de pil. De ene tegel is je groep
   (`studiegroep/[id]`, met `studiegroep-instellingen/[id]` voor de code en de leden),
@@ -440,7 +491,11 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
   vrienden in de planning (december 2026). Je toont een QR-code (`vtkvr1.`,
   vijf minuten geldig) of scant die van een ander, en dan zien jullie elkaars
   lessen. Voor een groepschat is er een link (`vtk.be/vriend/<code>`, veertien dagen
-  geldig); wie hem opent, bevestigt nog één keer. De knop staat in de lege hoek linksboven in het raster van de week: kies
+  geldig); wie hem opent, bevestigt nog één keer. En je zoekt iemand op naam (21 december
+  2026, `GET /vrienden/zoek`): dat stuurt een verzoek, en pas wie aanvaardt, wordt vriend.
+  Verzoeken aan jou staan bovenaan Vrienden (en in het blad van de planning), met een
+  pushbericht (`friend.request`); een geweigerd verzoek blijft voor de afzender
+  "verstuurd". Een zoekresultaat draagt een ondertekende `ref`, nooit een account-id. De knop staat in de lege hoek linksboven in het raster van de week: kies
   wie, en of hun rooster bij het jouwe komt of in de plaats ervan. Die keuze wordt
   bewust niet bewaard. Een les van een vriend kan je één keer of elke week in je
   eigen planning zetten (`friendLessons`); ze staat dan ook bij je lessen op Home,
@@ -458,8 +513,9 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
   examen staat er enkel bij in een week met VTK-evenementen, want anders toont de kop het al
   (`showExam`). Twee lokale meldingen, standaard uit
   (Meldingen › Blokkalender): de avond voor een examen en 's ochtends wat je die dag plande.
-  De kalender opent op de komende weken tot en met je examens (`comingWeeks`), en met de pijltjes
-  op een maand. Een tik op een vak opent `CourseSheet.tsx`: je examen, wat er open staat, de timer,
+  In de Lijst opent een tik op het vak van een taak hetzelfde menu (zonder vak: de drie puntjes).
+  Leerstof verdelen en Punten berekenen staan onder de dag, onder "Je groepen zien je examens".
+  Een tik op een vak in "Je examens" (`CourseTimeline`) opent `CourseSheet.tsx`: je examen, wat er open staat, de timer,
   de documenten, leerstof verdelen en open taken herverdelen (`rearrange`). Vakken uit het
   lessenrooster zonder examen staan er gedempt bij, zodat je er geen vergeet. **Het lokaal en een
   notitie bij een examen staan enkel op het toestel** (`src/planning/examNotes.ts`), want
@@ -468,8 +524,8 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
   blokken aan je planning (december 2026). Onder "Waaraan werk je?" staan bovenaan je taken van
   vandaag uit de blokkalender; vink je er een af in een sessie, dan is ze daar ook af (herkend aan
   de naam en het vak). Na een sessie staan je vak en open taken tot het einde van de dag weer klaar.
-  Tijdens een sessie kan je van vak wisselen (**de server hangt de hele sessie eraan**), een taak
-  toevoegen en de documenten van je vak openen. De grote klok gaat enkel open als je erom vraagt,
+  Tijdens een sessie kan je een taak toevoegen en de documenten van je vak openen; van vak wisselen
+  doe je met de pil onder de klok (de tijd tot dan blijft bij het vorige vak). De grote klok gaat enkel open als je erom vraagt,
   want ze houdt het scherm aan. "Even pauze?" staat in `BlokKlaar`; op het startscherm vervangt
   "Pauze tot 14:35" de uitleg bij de timer, er komt daar niets bij.
 - `src/screens/punten.tsx`, `src/grades.ts` - Punten berekenen (december 2026, vanuit Kalender ›
@@ -484,7 +540,16 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
   je lessen enkel de vier op campus Arenberg (Alma 3, Quadrivium, De Moete,
   ESAT2); het Alma-scherm vraagt er met `?alle=1` ook Alma 1, Alma 2 en
   Gasthuisberg bij, als extra pillen. Een tik op een gerecht toont de foto in het
-  groot. Alma heeft geen API; vtk.be leest hun pagina's (`lib/alma/` op de
+  groot. **Het menu is tegels** (18 december 2026, voorstel B uit
+  https://claude.ai/artifact/2ZUUW59keUrPWXfpYMgdha): de warme maaltijden als even grote tegels,
+  twee naast elkaar (foto met vergrootglas, de soort linksboven, de bel rechtsboven), de soep als
+  kleine tegels, en wat er elke dag is (snacks, salades, broodjes, drank) als raster van knoppen
+  die hun lijst openen, met rijen van gelijke hoogte. De groepen van Alma ("Maaltijd I",
+  "Optioneel", "Bowl") staan er niet meer als tweede kop, en een gratis extra (de geraspte kaas)
+  staat er niet op: dat zei niets. De soort heeft overal dezelfde vorm, een icoon en een woord in
+  haar eigen kleur (`almaKind` in `src/alma.ts`, `ALMA_KIND` in de tokens); tot dan was
+  vegetarisch een groene pil en varken grijze tekst. Houd tegels en rijen even hoog: dat was de
+  klacht. Alma heeft geen API; vtk.be leest hun pagina's (`lib/alma/` op de
   site, een half uur in de cache) en geeft ze door via `/api/app/v1/alma`. Wijzigt
   alma.be zijn opmaak, dan valt het menu weg tot `lib/alma/parse.ts` mee is; de
   app praat nooit zelf met alma.be.
@@ -498,21 +563,39 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
   warme maaltijd of een soep opent de foto met een wit blad eronder (`AlmaDishPanel`, de
   `footer` van `PhotoViewer`): de bel, het gemiddelde van studenten en jouw score als vijf
   sterren. De ster betekent in de Alma dus enkel nog een score; zet er geen favoriet meer
-  mee. In het menu staat onder elk gerecht dat te scoren valt altijd een ster: het gemiddelde met het aantal
-  vanaf `ALMA_RATING_MIN` (sinds 10 december 2026 één score), anders "Scoor als eerste". Een
+  mee. In het menu staat bij elk gerecht dat te scoren valt altijd een ster: het gemiddelde met
+  tussen haakjes van hoeveel studenten ("4,0 (8)", ook op de tegels), vanaf `ALMA_RATING_MIN` (sinds 10 december 2026 één score), anders "Scoor". Een
   vergrootglas op de foto en één keer een navy ballon boven het menu (`useScoreHint` in
   `src/almaRatings.ts`, optie 4 uit https://claude.ai/artifact/1jAHLUrBLUCguraZLeWuen) zeggen dat
   een tik de foto opent en dat je daar scoort: met vijf scores en niets eronder vond niemand het.
-  Wat te scoren valt (wat wisselt, geen gratis extra), dat je pas vanaf de dag zelf en tot
-  een week erna scoort, en het gemiddelde zelf, beslist de site (`lib/alma/ratings.ts`,
+  Wat te scoren valt en het gemiddelde beslist de site (`lib/alma/ratings.ts`,
   `POST /alma/score`, tabel `AlmaRating`). Een gerecht telt daar op zijn Nederlandse naam,
   ook wie de app in het Engels heeft. De app toont wat je net gaf meteen (`src/almaRatings.ts`).
+  **Sinds 18 december 2026 scoor je elk gerecht met een prijs, op elke dag** (feedback van een
+  student: "hoezo kun je enkel dingen raten als er een foto van is"). Tot dan enkel de warme
+  maaltijden en de soep, en die hadden bijna altijd een foto, en enkel vanaf de dag zelf tot een
+  week erna. Nu ook broodjes, salades, snacks en desserts, met of zonder foto; geen drank, niets
+  uit Diversen en geen gratis extra. Een score hoort bij het gerecht, niet bij de dag, dus ook op
+  het menu van volgende week. Een gerecht zonder foto opent in de viewer als een stil vlak met
+  het blad eronder. De bel volgt nog de oude regel (`canFavorite`).
 - `src/trains.ts`, `src/components/TrainCard.tsx`, `src/screens/naar-huis.tsx`, `treinen.tsx` -
   naar huis met de trein (december 2026, voorstel A uit het canvas hierboven): bovenaan
   "Voor jou" de volgende vier treinen van Leuven naar je station, enkel binnen je
   vensters (standaard vrijdag 6:00 tot 22:00, en terug van zaterdag 6:00 tot zondag
   22:00). Eén station of twee om de week (een terugrit op maandag hoort bij het weekend
-  ervoor), en een ander station voor één weekend. Alles op het toestel. **Vereenvoudigd op
+  ervoor), en een ander station voor één weekend. Alles op het toestel. **Op kot of pendel**
+  (12 december 2026, https://claude.ai/artifact/WRUVYzonqwye8j4moQ8iG5): de eerste vraag van de
+  kaart en bovenaan de instellingen, die sindsdien Trein en bus heten (`commute` in de voorkeuren).
+  Op kot is wat hierboven staat. Wie pendelt, ziet elke lesdag (standaard ma tot vr) van 6:00 tot
+  het omslagmoment de rit van thuis naar Leuven (`back`, "Naar Leuven") en daarna tot 22:00 die naar
+  huis (`out`). Het omslagmoment is een vast uur (12:00), of met "Volgens je lessen" (standaard aan)
+  het begin van je eerste les uit de planning in de leescache (`firstLessonOn`); zonder les die dag
+  het vaste uur. Die les staat dan als lijn tussen de treinen naar Leuven, op de kaart en in Treinen,
+  en een trein die je te laat brengt, staat erna, lichter. Je plek in Leuven is voor wie pendelt
+  waar je les hebt (Arenberg of Gasthuisberg als pil): `bus.leave`, met een andere naam
+  (`leuvenPlaceName`). De pijlen in de kop van de kaart draaien de rit om tot het volgende
+  omslagmoment (`flipUntil`), voor wie vroeger naar huis gaat. Een ander station of een tweede thuis
+  geldt bij pendel per dag en per week in plaats van per weekend. **Vereenvoudigd op
   9 december 2026** (https://claude.ai/artifact/Df6wG3rinCi5QzLx9iiGLm), omdat niemand de
   vorige vorm gebruikte: de eerste keer stelt de kaart zelf twee vragen (waar thuis is, als
   adres waaruit het dichtste station volgt, en van waar je in Leuven vertrekt), zonder
@@ -657,8 +740,70 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
   bakstenen voor avatars en thema's. De regels en prijzen staan op de site
   (`lib/app-api/studyRewards.ts`); wat bestaat, staat in het contract. **De
   tekeningen worden gemaakt, niet getekend**: `python3 scripts/blokken/maak.py`
-  schrijft `src/blokken/sprites.json`, `src/blokken/plans.json` en `assets/blokken/`. De bakstenen (`coins` in het contract) zijn geen
+  schrijft `src/blokken/sprites.json`, `src/blokken/plans.json` en `assets/blokken/`.
+  **Er zijn 55 gebouwen** (21 december 2026): de 25 uit het canvas
+  https://claude.ai/artifact/TQVPq7Kgc3N9Sqjj5D4foK (Lerkeveld tot De Waaiberg) en Thomas Morus
+  (https://claude.ai/artifact/Df4TJAqGMnaQCGLYH1XeGY, 2u30) staan in
+  `scripts/blokken/stad.py` en komen als laatste in `sprites.json`, zodat elk ouder beeld zijn
+  kleurnummers houdt. De Nijl (6 uur, https://claude.ai/artifact/TWihQeCVy4Scw9K5kojvia, ronde 2
+  versie 1 met de duim omhoog) is het standbeeld van Fathi van de kebabzaak, in `scripts/blokken/nijl.py`,
+  en komt na de kraan; Fathi loopt ook als bezoeker over het eiland (`fathi`). Een kleur heet daar
+  `nl...`, want `C` is gedeeld en een bestaande naam overschrijven kleurt een ander gebouw anders. Hij
+  staat schuin in het raster (zijn voorkant op de diagonaal), want enkel zo wordt elk blokje van zijn
+  gezicht een vol pixel; zijn naamplaatje staat wel recht, want schuin of plat lazen de letters niet. `maak.py` vraagt numpy, Pillow, networkx en scipy; een `uv venv` met die
+  vier maakt alles byte voor byte opnieuw. Toen ging elke duur maal 4/3: de Universiteitshal duurt 8 uur en blijft het
+  langste, net zo lang als de langste sessie (`STUDY_MAX_SECONDS`). Een gebouw dat voor die dag
+  begon, houdt op de site zijn oude duur (`builtMinutes` in het contract, `StudyBuild.minutes`);
+  verander je de tijden nog eens, dan doet `minutes` dat vanzelf. De bakstenen (`coins` in het contract) zijn geen
   bonnetjes van VTK en zijn niet te koop; houd namen en teksten nuchter.
+  **Een werf die niet af raakte, is een ruïne** (12 december 2026, de schets op
+  https://claude.ai/artifact/NF5anWVJfR1dfHTmPyCNWP): je stopte vroeger of je pauze duurde drie
+  uur, en afmaken kan dan nooit meer. **Een lopende teller sluit na drie uur zonder de app niet
+  meer** (20 december 2026, intake #44: wie 's morgens vier uur aan een stuk studeerde, stopte
+  telkens op drie uur): de server telt dan tot de grens en wacht (`awaySince` op de sessie,
+  `awaitsAnswer` op de site), en Blokken vraagt "Vergeten je timer af te zetten?"
+  (`BlokVergeten.tsx`). Nee telt alles tot nu en de teller loopt door (`countAway`), ja stopt op
+  het moment dat je kiest (`countAway` met `at`, dan stoppen met datzelfde `at`). Een levensteken
+  doet tot dan niets, en komt er geen antwoord voor de sessie aan acht uur zou zitten, dan sluit
+  ze zoals vroeger op de grens. Op dat moment komt de melding "Studeer je nog?"; een pauze van
+  drie uur stort wel meteen in, zoals voordien. Elk gebouw op een eiland met `completed: false` staat er
+  daarom ingestort (`ruinSprite`, `Plot.ruin`), getekend door `scripts/blokken/ruine.py` op twee
+  hoogtes; de werf die nu gebouwd wordt, blijft een werf met kraan. Na het stoppen gaat de
+  instorting (`BlokInstorting.tsx`) over in die ruïne. Op Mijn Leuven ruim je ze in de kaart van
+  het perceel voor `STUDY_RUIN_CLEAR_PRICE` (10) bakstenen (`DELETE /studeren/ruines/:id`); de site
+  zet dan `clearedAt` en laat ze weg uit elk eiland, maar je tijd, muntjes en cijfers blijven.
+  **Dag en nacht lopen geleidelijk** (19 december 2026): `darkness` in `src/blokken/daylight.ts`
+  geeft van 0 tot 1 hoe donker het is (de zon van +5 tot -7 graden, in 16 stappen), `useDarkness`
+  volgt dat terwijl een scherm open staat, en een `Look` draagt het als `dusk` (`lookAt`). De
+  stad kleurt eerst warm (`SCHEMER.tint`), rond zonsondergang gaan de ramen aan, en dan wordt het
+  nacht (`duskPalette` in `sprites.ts`); de lucht achter het eiland en de werf gaat van papier of
+  geel over een gloed en paars naar navy (`skyColor`). 's Morgens omgekeerd. Wat 's nachts brandt,
+  is `LIT` in `maak.py`: een nieuw gebouw met eigen glas zet zijn raamkleur daar bij, anders blijft
+  het donker (zo bleven de 25 gebouwen van `stad.py` tot die dag zonder licht, en het Bioscience Centre
+  tot 20 december, want zijn `grijsraam` is een andere kleur dan `raamgrijs`). Een winkel, tegel
+  of widget blijft dag (`night: false` zonder `dusk`).
+  **De kraan bouwt echt** (20 december 2026, feedback #45): op de werf van Blokken (`BlokBezig`, met
+  `working` op `BuildingImage`) haalt ze achteraan een pallet bakstenen, draait ze die boven je werf,
+  laat ze hem op het dak zakken en draait ze leeg terug; pauzeer je, dan valt ze stil waar ze was.
+  `scripts/blokken/kraan.py` tekent de stukken (mast, de giek per hoek, kat, kabel, haak, pallet) en
+  per gebouw en werf waar de pallet landt (`craneWork` in `sprites.json`); `Kraan.tsx` legt ze samen.
+  Wat hoger hangt dan elk blokje van de werf, staat er altijd voor, dus de giek en de haak liggen
+  bovenop het gebouw en de mast eronder. De widget en elk ander scherm houden de vaste kraan.
+  **Hoe lang je vandaag al zit, staat rond je avatar** (13 december 2026, richting A "Vuur" uit
+  https://claude.ai/artifact/Wf2gjZaw2Gki7APkcq11Y9): in de ranglijst van een groep, enkel in de
+  lopende periode, uit `todaySeconds`. Vijf treden op 2, 4, 6, 8 en 10 uur: concentratielijnen,
+  opstijgende vonken, navy met vlammetjes langs de kant, vlammen erboven, en de tegel in brand
+  (15 december 2026; tot dan zes tot 12 uur, met een vonkje op 2 uur, en de gebruiker vond 12 uur
+  te ver; elk beeld schoof twee uur op en het vonkje viel weg. Het staat nog in `status.json`;
+  `STUDY_STATUS_STEPS` in `status.ts` kiest welk beeld op welk uur). Wie een
+  trede heeft, draagt die in plaats van de groene rand; het beweegt zolang hij bezig is en staat
+  stil wie stopte. Wie in de lopende periode niet bezig is (pauze of helemaal niet), staat gedimd. `scripts/blokken/status.py` tekent wat voor elke avatar
+  gelijk is in `src/blokken/status.json`; `src/blokken/status.ts` kleurt de tegel zelf (de
+  hoekpixel is de achtergrond, een navy figuur krijgt een lichter vlak) en maakt er een PNG van in
+  de wachtrij van de figuur. Rond een figuur of foto komt enkel de buitenkant. Het vuur blijft
+  binnen 6 pixels boven de tegel (15 pt bij 52 pt), wat binnen de ruimte tussen twee rijen valt:
+  maak het niet hoger, anders valt het over de naam van wie erboven staat. Een nieuwe avatar in
+  `avatars/`: draai `status.py` opnieuw.
   **Burgieclan toont dit ook** (tab Blokken, december 2026, `frontend/src/components/blokken/`
   daar): een port van deze schermen op dezelfde routes van de site, met een kopie van
   het contract, `sprites.json`, `plans.json`, `feest.json`, `podium.json`, de avatars en de
@@ -680,17 +825,35 @@ elke zelfgemaakte veeg niet vloeiend genoeg; maak er geen nieuwe. Mijn Leuven ho
 daar blijven de vorige cijfers gedimd staan tot de nieuwe er zijn (`useKeptData`). Zet in zo'n
 pagina geen horizontale lijst. Sinds iOS 26 veegt een stack over het hele scherm terug, dus
 beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand. `blok-statistieken.tsx` is van jezelf: je ritme, een tijdlijn, hoelang je zit,
-  en elke keer apart, die je daar korter maakt (nooit langer) of weggooit, met de bakstenen erbij
-  (`BlokSessies.tsx`, `lib/app-api/studySittings.ts` op de site). Een groepsgenoot ziet een deel
-  ervan met een tik op je naam in de ranglijst (`studiegenoot/[id]`, zoals in YeolPumTa), met de
+  en elke keer apart, die je daar weggooit of een ander begin en einde geeft (13 december 2026,
+  met draaiwielen; tot dan enkel korter met -15/-5/-1). Langer mag, op vertrouwen, maar **tijd
+  erbij levert nooit bakstenen op**: de site zet ze als rij zonder slot, een werf raakt er niet
+  mee af en het saldo gaat nooit omhoog; korter kost de bakstenen van die tijd (`BlokSessies.tsx`,
+  `editStudySitting` in `lib/app-api/studySittings.ts` op de site). Sinds diezelfde dag bewaart
+  de site wanneer elke pauze viel (`pauses` op `StudySession`, `NULL` bij een oudere rij): de
+  tijdlijn toont ze als dunne lijn binnen een blok, Per uur legt geen tijd in een pauze, en
+  "Langste stuk zonder pauze" is het langste stuk ertussen, ook over gebouwen heen: begin je
+  binnen vier minuten na een keer aan de volgende, dan loopt het door (`longestFocus`,
+  `STUDY_SWITCH_GRACE_MS`; niet na een pomodoro met pauzes). Van een keer van daarvoor is enkel
+  de som bekend; die telt nog helemaal. Een groepsgenoot ziet een deel
+  ervan met een tik op je naam in de ranglijst (`studiegenoot/[id]`, zoals in YeolPumTa); een tik op de avatar daar toont hem in het groot (`AvatarZoom`, 15 december 2026), met de
   apps die je openliet bij het slot (`allowedAppsReport` in `src/focus.ts`; op een iPhone enkel
   hoeveel). De ranglijst van een groep opent op vandaag en is per persoon een raster van vier
   per rij (december 2026, optie A uit https://claude.ai/artifact/9tbi1QQ8AxArFrvbrv5avN): wie
   dezelfde voornaam heeft, krijgt de eerste letter van de achternaam erbij (`shortNames`). De avatars per
   studierichting tekent `scripts/blokken/richtingen.py`; ze staan op de plank Burgie.
+  De panda heeft drie tekeningen (12 december 2026): wie hem kocht, kiest in de winkel welke hij
+  draagt (`STUDY_AVATAR_VARIANTS` in het contract, gedragen als `panda.bamboe`). Een nieuwe
+  tekening van een avatar komt daar en in `AVATARS` bij, niet als eigen avatar in `STUDY_AVATARS`.
+  Sinds 18 december 2026 hebben ook de eenden er zo: de badeend met een zonnebril, als piraat of
+  als cowboy, en de woerd en het vrouwtje als heer, piloot of koning (`scripts/blokken/eenden.py`,
+  gekozen uit vijftien voorstellen per eend). Draai daarna `status.py`, en vergroot ze zoals `maak.py`.
+  Twaalf avatars van 21 december 2026 (negen dieren, en oscilloscoop, microscoop en zonnepaneel op
+  Burgie, gekozen uit https://claude.ai/artifact/RcchUXF32TdtqLxqC4nq37) tekent `scripts/blokken/meer.py`,
+  met een eigen palet: `dieren.py` en `eenden.py` zetten letters in het gedeelde `INK` anders.
   Angela, de camionette van VTK (`scripts/blokken/angela.py`, `vanSprite`), rijdt mee op de
   ring, even snel als de eerste auto en een halve baan erachter; de auto's zelf blijven wat ze
-  waren. Werktuigkunde (`wtk`, Celestijnenlaan 300) is sinds december 2026 een gebouw van 2u45.
+  waren. Werktuigkunde (`wtk`, Celestijnenlaan 300) is sinds december 2026 een gebouw van 3u40.
   Er zijn zes grote bouwwerken (bib, imec, Gasthuisberg, Oude Markt, kasteel, stadhuis); komt
   er een bij, zet dan ook dat aantal in `GROTE` in `kaart.py`, anders valt het laatste van het eiland.
   **Op kerstdag** (25 december in Brussel, `isChristmas` in `src/blokken/kerst.ts`) ligt elke stad
@@ -703,10 +866,15 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
   **Op bezoek en de haan en de uil** (december 2026): een groepsgenoot laat op je eiland een
   bloem, tekening of briefje achter (`bezoek/[id]`, `BlokBezoek.tsx`, `studyNotes.ts` op de site),
   en wie vandaag als eerste begon en gisteren als laatste stopte, krijgt de haan of de uil
-  (`BlokVogels.tsx`, `studyBirds.ts`). Sinds 10 december 2026 kies je de bloem uit zestien
+  (`BlokVogels.tsx`, `studyBirds.ts`). Op de groep staan de vogels in een kaart die standaard
+  dicht is ("De rare vogels", 14 december 2026), en elke vogel heeft hetzelfde vlak (`TILE`). Blader je in de ranglijst terug naar een vorige dag, dan
+  zijn de kaart, de namen en de daken die van die dag (22 december 2026, `birds` op
+  `AppStudyGroupBoard`, enkel bij `periode=dag` en `terug` vanaf 1), met de uil van die dag zelf; op
+  vandaag blijft het de uil van gisteren. Een vorige week of maand heeft er geen. Sinds 10 december 2026 kies je de bloem uit zestien
   (`BLOEMEN` in `bezoek.py`, de namen in `FLOWER_NAMES`; zet een nieuwe achteraan) en teken je
-  de tekening zelf, op hetzelfde blad als je avatar (`DrawingBoard.tsx`); die tekening zien
-  enkel wie ze maakte en wie ze kreeg. Zolang dat blad op het scherm staat, is de iOS-veeg
+  de tekening zelf, op hetzelfde blad als je avatar (`DrawingBoard.tsx`); die tekening ziet
+  iedereen die op bezoek komt (sinds 13 december 2026; daarvoor enkel wie ze maakte en wie ze
+  kreeg), een briefje lezen nog altijd enkel die twee. Zolang dat blad op het scherm staat, is de iOS-veeg
   terug uit: een lijn van links naar rechts bracht je anders een scherm terug. Een studiedag loopt daar van 4:00 tot 4:00: het einde van
   een sessie die voor 4:00 begon, telt voor de avond ervoor. De figuren tekent
   `scripts/blokken/bezoek.py`; hun plek op een dak staat als `roofs` in `sprites.json`.
@@ -716,6 +884,54 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
   krijgt: de app stuurt `locale` mee bij `/push/register`. Wie meer dan een vogel heeft, draagt ze
   naast elkaar op hetzelfde dak, en op Mijn Leuven elk op een eigen dak. Het eiland van
   de groep en dat op bezoek openen met een tik over het hele scherm (`EilandViewer.tsx`).
+  **Het eiland van een groep is wat de groep bouwde** (14 december 2026): het volgt de dag, week,
+  maand of blok die in de ranglijst open staat (`onPeriod` van `GroupBoard`), met elk gebouw dat
+  af raakte, elke ruïne en de werven van wie nu bezig is (`GET /studeren/groepen/:id/eiland`,
+  `studyGroupCity` op de site, hoogstens `STUDY_GROUP_CITY_MAX`). Tot dan stond er enkel wat
+  iemand op dat moment bouwde, en verdween een gebouw zodra het af was; dat begreep niemand.
+  **Die stad groeit mee tot 400 gebouwen** (21 december 2026; tot dan hoogstens 120, en de rest
+  stond er niet op): de app vraagt `&alle=1` (tot `STUDY_GROUP_CITY_ALL`), `kaart.py` heeft er plannen
+  van 200 en 400 bij (`GROOT_ZAAD`, zonder grote bouwwerken en op ware grootte, achteraan in
+  `plans.json`), en boven 400 komt er een eiland bij, met pijltjes ("Eiland 2 van 3", `splitIslands`;
+  het nieuwste opent, met de vogels, wie wandelt en het feest). Groter dan 400 niet: een plan wordt op
+  de telefoon een beeld van tientallen MB. Een oudere app vraagt niets en krijgt er nog 120.
+  Iedereen kiest zelf wat hij bouwt: er is geen gebouw van de groep.
+  **Examens in je groep** (14 december 2026, op vraag van een lid): je examens vul je in onder
+  Kalender › Planning › Blok (op Burgieclan), en vtk.be houdt er een kopie van bij telkens je
+  planning langskomt (`StudyExam`, `mirrorExams` op de site; Home laadt die al voor je lessen).
+  Je groepen zien standaard het vak, de dag en het uur (opt-out met de schakelaar in Blok,
+  `ShareExams` in `BlokView.tsx`). Op de groep staat onder "Examens" (uitleg achter het
+  info-icoon) een echte agenda (14 december 2026, nummers 1, 11 en 13 uit
+  https://claude.ai/artifact/3kkSJ9QvqDKwiKHxFRUU77; de gebruiker vond elke vorm zonder agenda
+  onoverzichtelijk, en dat is de enige eis). Een gewone groep kiest met twee pillen naast de kop,
+  bewaard op het toestel: Maand (dezelfde kalender als je eigen blok, `MonthGrid` in
+  `src/components/planning/`, met onder een dag het lijntje van een examen, gesplitst in de kleur
+  van elke groepsgenoot die dan examen heeft, `COURSE_COLORS`, en eronder de gekozen dag met elk
+  examen op zijn uur) of Week (een weekstrook met bolletjes en eronder de hele
+  week als agenda; lege dagen na elkaar worden één regel; door de strook veeg je van week tot
+  week). De kalender opent op de maand van de examenperiode (januari of juni, `examPeriodMonth`),
+  niet op die van vandaag, met daarin de eerstvolgende dag met een examen. Naar je eigen examens
+  gaat een klein rond potloodknopje naast de pillen, geen rij onder de kalender. Een rond klavertje (enkel het klavertje, `Clover`, sinds 15
+  december 2026; op Home "Wens Marie succes" met het klavertje erachter) wenst in één tik succes, en een rond knopje ernaast stuurt een
+  eigen berichtje; een navy ballon zegt de eerste keer wat de twee doen (`WishHintFor`). Ze staan bij elk examen
+  (`BlokExamens.tsx`, `src/exams.ts`). Met een rond poppetje naast het potlood (of een tik op een naam in de legende) zie
+  je enkel de examens van één persoon, in beide kalenders (15 december 2026, op vraag van de gebruiker; in het praesidium
+  met een zoekveld, en dan met diens lijntjes en de dag eronder). Op de cijfers van een groepsgenoot (`studiegenoot/[id]`)
+  staan zijn examens bovenaan (`MemberExams`), sinds 15 december 2026 in de vorm van je eigen
+  examens (`CourseTimeline`): standaard dicht, open een tijdlijn, met het klavertje en het berichtje rechts. De praesidiumgroep (tachtig mensen) heeft
+  enkel de maand (ook `MonthGrid`), met per dag hoeveel examens in plaats van het lijntje (geel,
+  en donker vanaf vier), en Iedereen
+  (standaard) of Mijn post in de kop; een tik opent een blad met die dag per post, je eigen post eerst. Bouw daar
+  geen lijst, zoekveld of tweede weergave meer bij zonder dat het gevraagd is. Onder de maand in Planning › Blok staan je vakken als tijdlijn
+  (`CourseTimeline` in `BlokView.tsx`): de dag groot links, een lijn in de kleur van het vak,
+  standaard dichtgeklapt onder "Je examens", boven de kalender. Er staat geen "Nog 24 dagen tot je volgende examen"
+  meer boven de kalender. De kaart van de dag toont je taken met één knop "Taak toevoegen" die het
+  formulier opent, en onderaan Examen toevoegen en Vrije dag als twee pillen (14 december 2026). Je examens en taken staan ook bovenaan hun dag in Planning › Week, als chips in de kleur van het vak (`contentByDay` met `buildBlok`, december 2026, zoals de week van Burgieclan); een tik opent Blok op die dag. Blok heeft naast Maand ook een Lijst (`BlokList` in `BlokView.tsx`, 16 december 2026, zoals de lijst op Burgieclan): elke dag van vandaag tot je laatste examen onder elkaar, per taak het vak klein in zijn kleur met de titel eronder (meteen te typen) en rechts het vakje; de knop Maand/Lijst staat in de kop van de kalender of de lijst, geen regel apart, en de keuze blijft bewaard (`planning.blok.layout`). Een examen met een uur staat in de week in de uren, zo lang als het duurt (`duration`, drie uur tenzij ingevuld in het examenblad); zonder uur blijft het een chip bovenaan. "Je examens" staat dicht zo laag mogelijk, zodat de dag eronder zonder scrollen in beeld komt, en de strook boven de uren in de week telt enkel de dagen die je ziet. De vakkleuren (`COURSE_COLORS`) zijn dezelfde twaalf als `--color-course-1` tot `12` op Burgieclan, met `ON_COURSE` als tekstkleur erop. Home toont onder Voor jou enkel vandaag en morgen (`ExamsCard`, hoogstens drie
+  groepsgenoten) en wie jou succes wenste. Blokken toont je volgende examen onder de tegels en
+  boven je grote bouwwerk (`NextExamCard`), of de vraag om ze in te vullen. Een examendag telt als
+  vrije dag (`freeDaysOf` op de site) en heet "examen" in je week op Mijn Leuven
+  (`overview.examDays`). Succes wensen kan één keer per examen per persoon tot het begint; de
+  melding volgt `study.luck`.
   **VTK-dagen op het eiland** (december 2026, https://claude.ai/artifact/Pgx5mTKoBWjqrZG66px5ck):
   op de dag van de jobfair, de 24 urenloop of het galabal staat dat evenement in elke stad, op het
   voorste vrije perceel (is er geen, dan wordt de stad een perceel groter), met wie erbij hoort op
@@ -732,7 +948,11 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
   spieren, huid) en gezicht zijn gratis; kapsels, kleuren, kleren, iets op je hoofd en extra's
   (veel per richting: labojas, fluohesje, soldeerbout, wafer, ...) koop je per stuk met
   bakstenen. Het praesidiumshirt, de praesidiumtrui en het lint zijn enkel voor wie ooit op
-  een post stond (`praesidium` in de winkel, `wasPraesidium` op de site). Wat bestaat en wat het
+  een post stond (`praesidium` in de winkel, `wasPraesidium` op de site). Als easter egg krijgt de
+  praeses van Farmaceutica, LBK en Industria het lint van zijn kring (`"kring"` in het contract,
+  `LINTEN` in `voxel.ts`); wie dat is, duidt het bestuur aan onder Admin › Website › App ›
+  Easter eggs (`StudyKringSash` op de site, per gebruiker: geen namen in de code), en de winkel
+  geeft het als `granted`. Wat bestaat en wat het
   kost, staat in het contract (`STUDY_LOOK_ITEMS`, sleutels `look:<deel>.<naam>`); de namen en
   waar een extra zit (één per hand) staan in `src/avatar/catalog.ts`. **De figuur wordt op het
   toestel getekend**: `voxel.ts` bouwt ze uit blokjes, `png.ts` maakt er een PNG van, en
@@ -740,11 +960,47 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
   geen JIT: een figuur kost er zo'n 20 ms, dus teken nooit tientallen tegelijk buiten die
   wachtrij. Elke groep heeft onder "Wat jullie nu bouwen" een **groepsfoto** van iedereen met
   een figuur voor het kasteel van Arenberg (`GroupPhotoCard` in `Figuur.tsx`, het kasteel getekend
-  naar de foto in `castle` in `render.ts`), om in te zoomen. Vanaf `WIDE_FROM` (19) mensen is ze een
+  naar de foto in `castle` in `render.ts`), om in te zoomen. **Koppels** (13 december 2026, een
+  easter egg; canvas https://claude.ai/artifact/X6EinFTQQgveC7kku1FdKz, variant D): wie het bestuur
+  in diezelfde admin als koppel aanduidt (`StudyCouple`), krijgt in de praesidiumgroep
+  `holdsHandWith`, en staat op de foto vooraan naast elkaar, 3 px verder uit elkaar, met de
+  binnenste arm schuin naar beneden tot de handen elkaar raken (`Pose` in `voxel.ts`; wie kleiner
+  is, heft de hand). Uit de handen stijgt om de twintig seconden een pixelhartje op (`RisingHearts`).
+  Handen omhoog vond de gebruiker dom: handjes vasthouden doe je met de armen naar beneden, en
+  achteraan zou de rij ervoor ze verbergen, dus een koppel staat altijd vooraan. Vanaf `WIDE_FROM` (19) mensen is ze een
   panorama in twee of drie rijen waar je in de kaart door veegt: het praesidium is met tachtig, en
   verkleind tot de kaart was niemand nog te herkennen;
-  in de praesidiumgroep ook per post, in het blad van die post. Burgieclan toont de figuren
+  in de praesidiumgroep ook per post, in het blad van die post. Een rij staat 21 px hoger dan de rij ervoor, zodat elk gezicht met de schouders boven
+  de haren vooraan uitkomt, en de grootsten staan achteraan (12 december 2026). Een neus is een
+  schaduwpixel en geen blokje, lang haar hangt onder de schouder enkel achter de rug, en een
+  fleece of hoodie (`los` in `TOPS`) heeft geen taille: anders vulde het logo van de praesidiumtrui
+  de hele taille. Elk kort kapsel wordt na het tekenen afgerond (`ROND` en
+  `afronden` in `voxel.ts`), anders werd het een helm of een pet; een kuif is een heuvel en geen
+  doos, en een hanenkam een kam. Burgieclan toont de figuren
   ook (december 2026), met dezelfde code.
+  **Je figuur wandelt mee** (20 december 2026): over je eiland op Mijn Leuven, en over dat van
+  de groep (jij altijd, de anderen met een figuur enkel terwijl ze leren; samen hoogstens vijf,
+  `people` van `Island`). Op straat is het een figuurtje zo groot als de andere wandelaars, in de
+  kleuren van je grote figuur, met twee passen en vier richtingen (`src/avatar/mini.ts`, getekend in
+  de wachtrij via `useMiniWalker`). Wie in het grote scherm (`EilandViewer`) de zaal van een VTK-dag
+  aantikt, sluit dat eerst (`IslandViewerContext`). **Nakijken met het oog**:
+  `node scripts/figuur/preview.mjs <deel|turn|mini|look|body> [map]` maakt contactbladen;
+  `npm run contract:check` (deel van `npm run check`) kijkt ook na dat elk stuk uit het contract een naam
+  heeft en ook echt getekend is (een naam die `voxel.ts` niet kent, wordt stil het gewone stuk), en
+  dat niets buiten het raster valt. Komt er een stuk bij, draai dan beide.
+  **Nieuwe stukken staan in `src/avatar/stukken/`** (20 december 2026), niet in `voxel.ts`: per
+  deel een bestand (`haar`, `hoofd`, `bril`, `baard`, `top-shirts`, `top-truien`, `onder`,
+  `schoenen`, `extra-gezicht`, `extra-hals`) met een register dat voorgaat op wat `voxel.ts` zelf
+  tekent, en `NAMEN` met de naam in twee talen, de prijs en bij een extra de plaats. `catalog.ts`
+  leest die namen; de prijs moet ook in het contract op de site, en `contract:check` kijkt na dat ze
+  gelijk is. Zo kwamen er op die dag bijna 400 stukken bij uit de eerste versie van de figuur.
+  De prijzen hebben vaste treden: 0, 40, 60, 120, 200 en 300 (en 90 en 150 van ervoor). Een extra
+  heeft een plaats, en twee op dezelfde plaats kan niet (`toggleExtra`): de handen, hals, lint, rug,
+  schouder, en in het gezicht ogen, oren, oorvorm, neus, neusvorm, mond en gezicht (verf). De kiezer
+  (`figuur.tsx`) zet wat in het gezicht zit onder Gezicht, met het hoofd van voren als tegel, en de
+  rest in groepen onder Extra's; een nieuwe plaats komt onder "Nog meer" tot je ze daar groepeert.
+  Een hoofddeksel dat zelf haar weghaalt (een hoofddoek, een helm), gebruikt `k.isHaar` en niet de
+  kleur van het haar: een rugzak of een kap kan dezelfde kleur hebben.
   **Je avatar tekenen** (`src/screens/tekenen.tsx`, `src/avatar/drawing.ts`, 9 december 2026):
   20 bij 20 pixels zoals de andere avatars, in de kleuren van `STUDY_DRAWING_PALETTE`, op drie
   plaatsen naast elkaar, als laatste tegel van Burgie in de winkel. Tekenen en bewaren is gratis, zodat je al tekent terwijl je spaart;
@@ -793,8 +1049,15 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
   de app zelf bewaard (`src/data/liederboek.json`). Zie `docs/liederboek.md`.
 - `src/spel/`, `src/components/spel/`, `src/pixel/`, `src/screens/spelen.tsx`,
   `quiz.tsx`, `spel/[key].tsx` - Spelen (december 2026): het weetje van de dag,
-  de quiz van de dag (tien vragen, dezelfde voor jou en je vrienden) en
-  eenendertig spelletjes met een ingenieurskant, als sectie op Home en als scherm. Welke
+  de quiz van de dag (tien vragen, sinds 12 december 2026 voor iedereen dezelfde) en
+  eenendertig spelletjes met een ingenieurskant, als sectie op Home en als scherm.
+  **Iedereen speelt dezelfde puzzels in dezelfde volgorde** (12 december 2026): ingelogd
+  vraagt elke poging haar zaadje aan de site (`POST /spel/scores/:spel/start`), en je
+  n-de poging in een periode is voor iedereen dezelfde. De teller gaat op bij het starten,
+  zodat opnieuw beginnen de volgende puzzel geeft. De periode van de ranglijst is een beurt
+  van de rotatie uit de admin, zonder rotatie een week (`boardPeriod` op de site). Een
+  uitdaging telt niet voor de ranglijst. Zonder login of zonder antwoord van de site speel
+  je met een eigen zaadje (`newSeed`). Welke
   spelletjes er zijn en hoe hun score telt, staat in het contract (`APP_GAMES`);
   welke er vandaag getoond worden (alles, of een rotatie), stelt het bestuur in
   onder Admin › Website › App › Spelletjes en komt mee als `lineup` (`lineupGames`
@@ -807,6 +1070,11 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
   dus nooit `Math.random`**, enkel de `rng` uit dat zaadje. De tekeningen zijn
   pixelart als SVG (`src/pixel/`, kleuren in `PIXEL` in `tokens.ts`), in de stijl
   van de pixelstad, op een eigen pastel tegel zodat ze ook in het donker lezen.
+  **Je kan de spelletjes een tijd uitzetten** (22 december 2026, intake #57): onder Spelen en onder
+  Meer › Instellingen (`GameStop`), tot een dag en uur dat je zelf kiest, hoogstens zestig
+  dagen. Tot dan zijn elk spel, de quiz, Almadle en je uitdagingen dicht en blijft enkel het weetje.
+  Het kan bewust niet terug of korter (`src/spel/stop.ts`, op het toestel): voeg daar geen uitweg aan
+  toe. Een nieuw scherm waar je speelt, hoort in `GamesGate`.
   **Almadle** (`almadle.tsx`, `src/spel/almadle.ts`, 9 december 2026) staat onder de quiz
   als tweede spel van de dag: raad het Alma-gerecht in zes beurten, hetzelfde gerecht als
   op almadle.be (repo `Almadle` naast deze, van Witse Panneels). Het gerecht en de lijst komen
@@ -868,9 +1136,26 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
   de deur (`deur.tsx` kiest het event, `scan/[eventId].tsx` scant). Zie
   `docs/scanner.md`.
 - `src/deviceCalendar.ts` - een evenement in de agenda van de telefoon zetten.
-  Er wordt **niets gelezen**; de module maakt één afspraak wanneer je erom
-  vraagt. Dat is iets anders dan de ICS-feed op de site, die je op alles
-  abonneert.
+  Deze module leest niets; ze maakt één afspraak wanneer je erom vraagt. Dat is
+  iets anders dan de ICS-feed op de site, die je op alles abonneert.
+- `src/phoneAgenda.ts`, `src/components/planning/PhoneSheets.tsx` - de agenda's van je
+  gsm in de planning (16 december 2026, feedback 31 en 32, "zoals in Quiver"): onder
+  Planning › het agenda-icoon (het blad met de export) › Agenda's van je gsm kies je per agenda (gegroepeerd per
+  account) wat meedoet, en die afspraken staan dan wit met een bolletje in de kleur van hun
+  agenda in de week, een hele dag bovenaan. Een tik toont ze, enkel om te lezen, met "Open in
+  je agenda". **Alles blijft op het toestel**: niets gaat naar vtk.be, Burgieclan of je
+  vrienden, en ze staan niet op Home of in de export. De toestemming wordt enkel in dat blad
+  gevraagd. Wat al in de planning staat (de geabonneerde export, een VTK-evenement via "In
+  agenda") komt er niet dubbel bij (`addPhoneEvents` in `grid.ts`). De tekst van de
+  systeemvraag (`calendarPermission` in `app.json`) zegt sindsdien dat er gelezen wordt; dat
+  veranderde de fingerprint van productie.
+- `src/planning/courseColors.ts` - een eigen kleur per vak in je lessenrooster (21
+  december 2026, intake #50, "zoals in Quivr"): in het blad van een les kies je de kleur van de
+  soort (standaard) of een van de zestien kleuren van het palet Pastel, als zacht vlak
+  (`LESSON_COLORS` in de tokens; gekozen uit tien paletten op
+  https://claude.ai/artifact/4tCsFTEyPGUEHM8p5rWqPJ). Het toestel bewaart het nummer: zet een
+  nieuwe kleur achteraan. Ze geldt voor elke les van dat vak in de week en voor
+  het lijntje bij je lessen op Home. Enkel op het toestel: de site en Burgieclan kennen ze niet.
 - `src/markdown.ts` - Markdown naar platte tekst, voor waar opmaak niet past (de
   notitie bij een agenda-afspraak).
 - `src/savePhoto.ts` - een foto bewaren in de fotobibliotheek of delen via het

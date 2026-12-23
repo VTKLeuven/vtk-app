@@ -23,6 +23,7 @@
         "backgroundColor": "#FFD23F"
       },
       "package": "be.vtk.app",
+      "googleServicesFile": "./google-services.json",
       "blockedPermissions": [
         "android.permission.ACCESS_BACKGROUND_LOCATION",
         "android.permission.READ_MEDIA_IMAGES",
@@ -71,7 +72,7 @@
       [
         "expo-calendar",
         {
-          "calendarPermission": "VTK zet een evenement in je agenda wanneer je daarop tikt. Er wordt niets gelezen of gewijzigd zonder dat je het vraagt.",
+          "calendarPermission": "VTK zet een evenement in je agenda als je daarop tikt, en toont de agenda's die je zelf kiest in je planning. Je afspraken blijven op je toestel.",
           "remindersPermission": false
         }
       ],

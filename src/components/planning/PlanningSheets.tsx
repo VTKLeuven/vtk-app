@@ -2,10 +2,12 @@ import * as WebBrowser from 'expo-web-browser';
 import {
   BookOpen,
   CalendarCheck,
+  CalendarDays,
   Check,
   ChevronDown,
   ChevronUp,
   Clock,
+  Columns3,
   Eye,
   EyeOff,
   Flag,
@@ -21,26 +23,17 @@ import {
   Users,
   X,
 } from 'lucide-react-native';
-import { useMemo, useState } from 'react';
-import {
-  Alert,
-  Linking,
-  Pressable,
-  ScrollView,
-  Share,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Alert, Linking, Platform, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { AppPlanning, AppPlanningSession, AppRooms } from '../../api/contract';
 import { cachedResource } from '../../api/useResource';
 import { placeFor, ROOMS_RESOURCE } from '../../campus/match';
-import { mondayOf, shortDay, TYPE_LABELS, type Ref } from '../../planning/grid';
+import { mondayOf, shortDay, toneOf, TYPE_LABELS, type Ref, type Tone } from '../../planning/grid';
+import { setCourseColour, TONE_LOOK, useCourseColours } from '../../planning/courseColors';
 import type { PlanningHandle } from '../../planning/usePlanning';
-import { COLORS, FONTS, PLANNING, RADIUS, SPACING, TYPE } from '../../theme/tokens';
+import { COLORS, FONTS, LESSON_COLORS, ON_COURSE, PLANNING, RADIUS, SPACING, TYPE } from '../../theme/tokens';
 import { Button } from '../ui';
 import { CARD_SHADOW } from '../HomeSection';
 import { SlideSheet } from '../SlideSheet';
@@ -66,6 +59,7 @@ export function Sheet({
   // Het blad ligt in een eigen Modal; zonder dit verdween een tekstveld erin
   // (een lessenrooster koppelen, een examen, een eigen item) achter het klavier.
   const keyboard = useKeyboardInset();
+  const [scrollRef, onScrollLayout, onScroll] = useRevealFocused(keyboard);
   return (
     <SlideSheet
       visible={visible}
@@ -80,11 +74,72 @@ export function Sheet({
           <X size={20} color={COLORS.muted} />
         </Pressable>
       </View>
-      <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
+      <ScrollView
+        ref={scrollRef}
+        contentContainerStyle={styles.body}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        onLayout={onScrollLayout}
+        onScroll={onScroll}
+        scrollEventThrottle={32}
+      >
         {children}
       </ScrollView>
     </SlideSheet>
   );
+}
+
+/**
+ * Het tekstveld waarin je typt, in beeld boven het klavier (december 2026).
+ *
+ * Het blad groeit mee met het klavier (`useKeyboardInset`), maar zijn scroll bleef staan
+ * waar ze stond: een veld onderaan, zoals "Wat wil je afwerken?" bij Waaraan werk je, viel
+ * dan net achter het klavier en je zag niet wat je typte. Zodra het klavier er is en de
+ * scroll daardoor korter werd, schuift die tot het veld met wat marge erboven staat.
+ */
+function useRevealFocused(keyboard: number) {
+  const ref = useRef<ScrollViewInstance>(null);
+  const offset = useRef(0);
+  const height = useRef(0);
+
+  const reveal = useCallback(() => {
+    const input = TextInput.State.currentlyFocusedInput();
+    const inner = ref.current?.getInnerViewRef();
+    if (!input || !inner) return;
+    input.measureLayout(
+      inner,
+      (_x, y, _width, inputHeight) => {
+        const margin = SPACING.lg;
+        const bottom = y + inputHeight + margin;
+        if (bottom > offset.current + height.current) {
+          ref.current?.scrollTo({ y: Math.max(0, bottom - height.current), animated: true });
+        } else if (y - margin < offset.current) {
+          ref.current?.scrollTo({ y: Math.max(0, y - margin), animated: true });
+        }
+      },
+      // Het veld ligt niet in dit blad: niets te doen.
+      () => {},
+    );
+  }, []);
+
+  // Na het opkomen van het klavier, als de nieuwe paddingBottom al getekend is.
+  useEffect(() => {
+    if (keyboard <= 0) return;
+    const timer = setTimeout(reveal, 80);
+    return () => clearTimeout(timer);
+  }, [keyboard, reveal]);
+
+  const onLayout = useCallback(
+    (event: LayoutChangeEvent) => {
+      height.current = event.nativeEvent.layout.height;
+      if (keyboard > 0) reveal();
+    },
+    [keyboard, reveal],
+  );
+  const onScroll = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    offset.current = event.nativeEvent.contentOffset.y;
+  }, []);
+  return [ref, onLayout, onScroll] as const;
 }
 
 /** Een regel met een actie: icoon, tekst, en eventueel een korte uitleg eronder. */
@@ -140,6 +195,10 @@ export function selectionOf(ref: Ref): Selection {
   if (ref.kind === 'personal') return null;
   // Een les van een vriend ook (`FriendLessonSheet`).
   if (ref.kind === 'friend') return null;
+  // Een examen of taak van de blokkalender opent Blok op die dag.
+  if (ref.kind === 'blok') return null;
+  // Een afspraak van je toestel (`PhoneEventSheet`).
+  if (ref.kind === 'phone') return null;
   if (ref.kind === 'session') return { kind: 'session', id: ref.session.uid };
   if (ref.kind === 'item') return { kind: 'item', id: ref.item.id };
   return { kind: 'vtk', id: ref.event.id, occurrence: ref.occurrence.key };
@@ -271,7 +330,7 @@ export function DetailSheet({
     );
   }
 
-  if (ref.kind === 'personal' || ref.kind === 'friend') return <Sheet visible={false} title="" onClose={onClose}>{null}</Sheet>;
+  if (ref.kind === 'personal' || ref.kind === 'friend' || ref.kind === 'blok' || ref.kind === 'phone') return <Sheet visible={false} title="" onClose={onClose}>{null}</Sheet>;
 
   return (
     <SessionSheet
@@ -371,6 +430,8 @@ function SessionSheet({
         />
       </View>
 
+      <CourseColour subject={session.subject} tone={toneOf(session.type)} />
+
       <View style={styles.actions}>
         <RouteRow
           location={session.location}
@@ -449,6 +510,88 @@ function SessionSheet({
         ) : null}
       </View>
     </Sheet>
+  );
+}
+
+/** De namen van de kleuren in `LESSON_COLORS`, voor de schermlezer, in dezelfde volgorde. */
+const COLOUR_NAMES = [
+  t('Framboos', 'Raspberry'),
+  t('Mandarijn', 'Tangerine'),
+  t('Honing', 'Honey'),
+  t('Mosterd', 'Mustard'),
+  t('Limoen', 'Lime'),
+  t('Gras', 'Grass'),
+  t('Munt', 'Mint'),
+  t('Petrol', 'Teal'),
+  t('Lagune', 'Lagoon'),
+  t('Hemel', 'Sky'),
+  t('Kobalt', 'Cobalt'),
+  t('Indigo', 'Indigo'),
+  t('Lavendel', 'Lavender'),
+  t('Paars', 'Purple'),
+  t('Orchidee', 'Orchid'),
+  t('Roze', 'Pink'),
+];
+
+/**
+ * De kleur van een vak in je week (intake #50, zoals in Quivr): de kleur van de soort, of
+ * een van de zestien kleuren van Pastel. Geldt voor elke les van het vak, enkel op dit toestel.
+ */
+function CourseColour({ subject, tone }: { subject: string; tone: Tone }) {
+  const colours = useCourseColours();
+  const chosen = colours[subject] ?? null;
+  const swatch = (index: number) => {
+    const selected = chosen === index;
+    return (
+      <Pressable
+        key={index}
+        accessibilityRole="radio"
+        accessibilityState={{ selected }}
+        accessibilityLabel={COLOUR_NAMES[index] ?? String(index + 1)}
+        hitSlop={3}
+        onPress={() => setCourseColour(subject, index)}
+        style={({ pressed }) => [styles.swatchRing, selected && styles.swatchRingOn, pressed && styles.pressed]}
+      >
+        <View style={[styles.swatch, { backgroundColor: LESSON_COLORS[index].fill }]}>
+          {selected ? <Check size={15} color={ON_COURSE} strokeWidth={3} /> : null}
+        </View>
+      </Pressable>
+    );
+  };
+  // Twee volle rijen van acht: zo valt er nooit één rondje alleen op een rij.
+  const half = Math.ceil(LESSON_COLORS.length / 2);
+  const rows = [LESSON_COLORS.slice(0, half), LESSON_COLORS.slice(half)];
+  const byKind = chosen === null;
+  return (
+    <View style={styles.colourBlock}>
+      <View style={styles.colourHead}>
+        <Text style={styles.kicker}>{t('Kleur van dit vak', 'Colour of this course')}</Text>
+        <Pressable
+          accessibilityRole="radio"
+          accessibilityState={{ selected: byKind }}
+          accessibilityLabel={t('Kleur van de soort les', 'Colour of the kind of class')}
+          hitSlop={6}
+          onPress={() => setCourseColour(subject, null)}
+          style={({ pressed }) => [styles.kindPill, byKind && styles.kindPillOn, pressed && styles.pressed]}
+        >
+          <View style={[styles.kindDot, { backgroundColor: TONE_LOOK[tone].fill }]} />
+          <Text style={[styles.kindText, byKind && styles.kindTextOn]}>{t('Volgens soort', 'By kind')}</Text>
+          {byKind ? <Check size={13} color={COLORS.onSelected} strokeWidth={3} /> : null}
+        </Pressable>
+      </View>
+      <View accessibilityRole="radiogroup" style={styles.swatchRows}>
+        {rows.map((row, r) => (
+          <View key={r} style={styles.swatchRow}>
+            {row.map((_, i) => swatch(r * half + i))}
+          </View>
+        ))}
+      </View>
+      <Text style={styles.colourHint}>
+        {byKind
+          ? t('Nu in de kleur van de soort les. Kies een kleur voor elke les van dit vak, enkel op dit toestel.', 'Now in the colour of the kind of class. Pick a colour for every class of this course, on this device only.')
+          : t('Elke les van dit vak heeft deze kleur, enkel op dit toestel.', 'Every class of this course has this colour, on this device only.')}
+      </Text>
+    </View>
   );
 }
 
@@ -536,14 +679,20 @@ function Toggle({
   );
 }
 
-/** De geëxporteerde agenda: lessen, deadlines en VTK-evenementen in één abonnement. */
+/**
+ * Je planning en je eigen agenda, in beide richtingen: de export (lessen, deadlines en
+ * VTK-evenementen in één abonnement) en de agenda's van je gsm in de planning.
+ */
 export function ExportSheet({
   visible,
   handle,
+  onPhoneCalendars,
   onClose,
 }: {
   visible: boolean;
   handle: PlanningHandle;
+  /** Welke agenda's van je toestel in de planning staan (`PhoneCalendarsSheet`). */
+  onPhoneCalendars: () => void;
   onClose: () => void;
 }) {
   const planning = handle.data;
@@ -551,9 +700,9 @@ export function ExportSheet({
   const webcal = planning?.webcalUrl ?? null;
 
   return (
-    <Sheet visible={visible} title={t('Je planning in je eigen agenda', 'Your planning in your own calendar')} onClose={onClose}>
+    <Sheet visible={visible} title={t('Je planning en je agenda', 'Your planning and your calendar')} onClose={onClose}>
       <Text style={styles.text}>
-        {t('Een link waarop Apple Agenda, Google Agenda of Outlook zich kan abonneren. Je lessen zonder de verborgen, verplichte lessen als MANDATORY, je deadlines, en de VTK-evenementen die je in je planning zette. Het is dezelfde link als op Burgieclan.', 'A link that Apple Calendar, Google Calendar or Outlook can subscribe to. Your classes without the hidden ones, mandatory classes as MANDATORY, your deadlines, and the VTK events you added to your planning. It is the same link as on Burgieclan.')}
+        {t('Je lessen, deadlines en VTK-evenementen in Apple Agenda, Google Agenda of Outlook.', 'Your classes, deadlines and VTK events in Apple Calendar, Google Calendar or Outlook.')}
       </Text>
       {feed ? (
         <Text selectable style={styles.link}>
@@ -576,18 +725,27 @@ export function ExportSheet({
         ) : null}
       </View>
       <Text style={styles.hint}>
-        {t('Zeg je abonnement op het KU Leuven-rooster op, anders staat elke les er twee keer. Google Agenda ververst een geabonneerde agenda maar om de paar uur.', 'Cancel your subscription to the KU Leuven timetable, or every class will show up twice. Google Calendar only refreshes a subscribed calendar every few hours.')}
+        {t('Heb je het rooster van KU Leuven al in je agenda? Haal het weg, anders zie je alles dubbel.', 'Already have the KU Leuven timetable in your calendar? Remove it, or you will see everything twice.')}
       </Text>
       <View style={styles.actions}>
+        {/* Een browser kan de agenda's van je toestel niet lezen (app.vtk.be). */}
+        {Platform.OS === 'web' ? null : (
+          <ActionRow
+            icon={CalendarDays}
+            label={t("Agenda's van je gsm", 'Calendars on your phone')}
+            hint={t('Je eigen afspraken tussen je lessen.', 'Your own events between your classes.')}
+            onPress={onPhoneCalendars}
+          />
+        )}
         <ActionRow
           icon={Link2}
           label={t('Maak een nieuwe link', 'Create a new link')}
-          hint={t('Iedereen met de link kan je planning zien.', 'Anyone with the link can see your planning.')}
+          hint={t('De oude link werkt dan niet meer.', 'The old link stops working.')}
           disabled={handle.busy}
           onPress={() =>
             Alert.alert(
               t('Een nieuwe link maken?', 'Create a new link?'),
-              t('De huidige link werkt meteen niet meer, ook niet in een agenda die erop geabonneerd is. Je planning zelf blijft zoals ze is.', 'The current link stops working right away, also in a calendar subscribed to it. Your planning itself stays as it is.'),
+              t('De oude link stopt meteen, ook in je agenda. Daar abonneer je dan opnieuw.', 'The old link stops right away, also in your calendar. Subscribe there again.'),
               [
                 { text: t('Annuleren', 'Cancel'), style: 'cancel' },
                 { text: t('Nieuwe link', 'New link'), style: 'destructive', onPress: () => void handle.rotateFeed() },
@@ -600,11 +758,13 @@ export function ExportSheet({
   );
 }
 
-/** Instellingen van de planning: synchroniseren, verborgen lessen, de link, ontkoppelen. */
+/** Instellingen van de planning: synchroniseren, verborgen lessen, hoeveel dagen, de link, ontkoppelen. */
 export function SettingsSheet({
   visible,
   handle,
   showHidden,
+  visibleDays,
+  onVisibleDays,
   onToggleHidden,
   onChangeLink,
   onClose,
@@ -612,6 +772,9 @@ export function SettingsSheet({
   visible: boolean;
   handle: PlanningHandle;
   showHidden: boolean;
+  /** Hoeveel dagen de week naast elkaar toont, van één tot zeven. */
+  visibleDays: number;
+  onVisibleDays: (days: number) => void;
   onToggleHidden: () => void;
   onChangeLink: () => void;
   onClose: () => void;
@@ -638,6 +801,30 @@ export function SettingsSheet({
             onClose();
           }}
         />
+        <View style={styles.row}>
+          <Columns3 size={18} color={COLORS.ink} />
+          <View style={styles.rowText}>
+            <Text style={[styles.rowLabel, { color: COLORS.ink }]}>{t('Dagen naast elkaar', 'Days side by side')}</Text>
+            <View style={styles.dayCount} accessibilityRole="radiogroup">
+              {Array.from({ length: 7 }, (_, i) => i + 1).map((n) => {
+                const chosen = n === visibleDays;
+                return (
+                  <Pressable
+                    key={n}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected: chosen }}
+                    accessibilityLabel={n === 1 ? t('1 dag', '1 day') : t(`${n} dagen`, `${n} days`)}
+                    onPress={() => onVisibleDays(n)}
+                    hitSlop={4}
+                    style={({ pressed }) => [styles.dayCountOption, chosen && styles.dayCountChosen, pressed && styles.pressed]}
+                  >
+                    <Text style={[styles.dayCountText, chosen && styles.dayCountTextChosen]}>{n}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+        </View>
         <ActionRow icon={Link2} label={t('Ander lessenrooster koppelen', 'Link another timetable')} onPress={onChangeLink} />
         {planning ? (
           <ActionRow
@@ -752,6 +939,28 @@ const styles = StyleSheet.create({
   metaText: { ...TYPE.body, color: COLORS.ink, flex: 1, marginTop: -3 },
   metaMuted: { ...TYPE.small, color: COLORS.muted, marginTop: -1 },
   toggles: { flexDirection: 'row', gap: SPACING.sm, marginTop: SPACING.xs },
+  colourBlock: { gap: SPACING.sm, marginTop: SPACING.xs },
+  colourHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.sm },
+  kindPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    borderRadius: RADIUS.pill,
+    backgroundColor: COLORS.surface,
+    ...CARD_SHADOW,
+  },
+  kindPillOn: { backgroundColor: COLORS.selected },
+  kindDot: { width: 10, height: 10, borderRadius: 5 },
+  kindText: { fontFamily: FONTS.semibold, fontSize: 13, color: COLORS.ink },
+  kindTextOn: { color: COLORS.onSelected },
+  swatchRows: { gap: 6 },
+  swatchRow: { flexDirection: 'row', justifyContent: 'space-between' },
+  swatchRing: { padding: 2, borderRadius: RADIUS.pill, borderWidth: 2, borderColor: 'transparent' },
+  swatchRingOn: { borderColor: COLORS.strong },
+  swatch: { width: 30, height: 30, borderRadius: RADIUS.pill, alignItems: 'center', justifyContent: 'center' },
+  colourHint: { ...TYPE.small, color: COLORS.muted },
   toggle: {
     flex: 1,
     alignItems: 'center',
@@ -781,6 +990,19 @@ const styles = StyleSheet.create({
   rowText: { flex: 1, gap: 2 },
   rowLabel: { fontFamily: FONTS.semibold, fontSize: 15, lineHeight: 20 },
   rowHint: { ...TYPE.small, color: COLORS.muted },
+  // Hoeveel dagen de week toont: zeven pillen in één balk, zoals de weergaven boven de week.
+  dayCount: {
+    flexDirection: 'row',
+    marginTop: SPACING.sm,
+    padding: 3,
+    borderRadius: RADIUS.pill,
+    backgroundColor: COLORS.surface,
+    ...CARD_SHADOW,
+  },
+  dayCountOption: { flex: 1, height: 32, alignItems: 'center', justifyContent: 'center', borderRadius: RADIUS.pill },
+  dayCountChosen: { backgroundColor: COLORS.selected },
+  dayCountText: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.body, fontVariant: ['tabular-nums'] },
+  dayCountTextChosen: { fontFamily: FONTS.bold, color: COLORS.onSelected },
   pressed: { opacity: 0.6 },
   disabled: { opacity: 0.45 },
   text: { ...TYPE.body, color: COLORS.body },

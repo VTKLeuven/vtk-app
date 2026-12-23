@@ -41,6 +41,9 @@ const SECTION_TITLES: Record<SubjectSection['key'], string> = {
  *
  * Daarna komt het vrije veld, dan je favorieten (de ster, bewaard op dit toestel), en daaronder de
  * rest per semester, met het lopende open (`subjectSections`).
+ *
+ * Zonder `tasks` is het enkel het vak: zo wissel je tijdens het bouwen van vak (`BlokBezig`),
+ * en daar staan je taken al onder de klok.
  */
 export function SubjectPicker({
   value,
@@ -58,7 +61,6 @@ export function SubjectPicker({
   subjects: string[];
   /** Je lessenrooster, zodat je niets hoeft over te typen; null zonder. */
   planning: AppPlanning | null;
-  /** Zonder `onTasks` kies je enkel het vak: tijdens een sessie staan de taken op het scherm zelf. */
   tasks?: string[];
   onTasks?: (tasks: string[]) => void;
   onManage?: () => void;
@@ -199,7 +201,7 @@ export function SubjectPicker({
           </CardList>
         );
       })}
-      {onTasks ? (
+      {tasks && onTasks ? (
         <>
           <Text style={styles.heading}>{t('Wat wil je afwerken?', 'What do you want to finish?')}</Text>
           <TaskInputs tasks={tasks} onChange={onTasks} />

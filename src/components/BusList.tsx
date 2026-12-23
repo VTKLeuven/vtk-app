@@ -20,7 +20,7 @@ import { alertHereDenied, askHere, useHere } from '../here';
 import { t } from '../i18n';
 import { useTabRouter } from '../navigation';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../theme/tokens';
-import { brusselsMoment, leuvenOf, useTrainPrefs } from '../trains';
+import { brusselsMoment, isPendel, leuvenOf, leuvenPlaceName, useTrainPrefs } from '../trains';
 import { BusPlaceSheet } from './BusPlaceSheet';
 import { CARD_SHADOW } from './HomeSection';
 import { BusRideSheet, LineBadge } from './BusRide';
@@ -69,7 +69,11 @@ export function BusList({
 }) {
   const prefs = useBusPrefs();
   const router = useTabRouter();
-  const station = leuvenOf(useTrainPrefs());
+  const trainPrefs = useTrainPrefs();
+  const station = leuvenOf(trainPrefs);
+  // Wie pendelt, heeft geen kot maar een campus: dezelfde plek, een andere naam.
+  const pendel = isPendel(trainPrefs);
+  const kotName = leuvenPlaceName(trainPrefs);
   const kot = prefs.leave ?? prefs.arrive;
   const [ride, setRide] = useState<{ from: Side; to: Side }>(() =>
     defaultTowards === 'station' ? { from: { kind: 'kot' }, to: { kind: 'station' } } : { from: { kind: 'station' }, to: { kind: 'kot' } },
@@ -97,8 +101,8 @@ export function BusList({
       ? t(`Station ${station.name}`, `${station.name} station`)
       : side.kind === 'kot'
         ? kot
-          ? t(`Je kot, ${shortPlace(kot)}`, `Your room, ${shortPlace(kot)}`)
-          : t('Je kot', 'Your room')
+          ? `${kotName}, ${shortPlace(kot)}`
+          : kotName
         : side.kind === 'hier'
           ? t('Waar je nu bent', 'Where you are now')
           : shortPlace(side.place);
@@ -140,7 +144,13 @@ export function BusList({
       <RoundToggle
         active={fromHere}
         label={t('Vanaf waar je nu bent', 'From where you are now')}
-        hint={fromHere ? t('Vertrek weer vanaf je kot', 'Leave from your room again') : t('Vertrek vanaf je locatie', 'Leave from your location')}
+        hint={
+          fromHere
+            ? pendel
+              ? t('Vertrek weer vanaf je campus', 'Leave from your campus again')
+              : t('Vertrek weer vanaf je kot', 'Leave from your room again')
+            : t('Vertrek vanaf je locatie', 'Leave from your location')
+        }
         onPress={() => {
           if (fromHere) return setSide('from', { kind: 'kot' });
           void askHere().then((ok) => (ok ? setSide('from', { kind: 'hier' }) : alertHereDenied()));
@@ -189,12 +199,17 @@ export function BusList({
       {needsKot ? (
         <View style={styles.card}>
           <Text style={styles.body}>
-            {t(
-              'Kies eerst je kot. Dat is ook de plek waar de treinkaart op Home van vertrekt en naar teruggaat.',
-              'Choose your room first. It is also where the train card on Home leaves from and returns to.',
-            )}
+            {pendel
+              ? t(
+                  'Kies eerst waar je les hebt. Dat is ook de plek waar de treinkaart op Home naartoe gaat en van vertrekt.',
+                  'Choose where you have class first. It is also where the train card on Home goes to and leaves from.',
+                )
+              : t(
+                  'Kies eerst je kot. Dat is ook de plek waar de treinkaart op Home van vertrekt en naar teruggaat.',
+                  'Choose your room first. It is also where the train card on Home leaves from and returns to.',
+                )}
           </Text>
-          <Button label={t('Kies je kot', 'Choose your room')} onPress={() => setPicking('kot')} />
+          <Button label={pendel ? t('Kies je campus', 'Choose your campus') : t('Kies je kot', 'Choose your room')} onPress={() => setPicking('kot')} />
         </View>
       ) : same ? (
         <Status text={t('Van en naar zijn dezelfde plek.', 'From and to are the same place.')} />
@@ -244,7 +259,7 @@ export function BusList({
 
       <BusPlaceSheet
         visible={picking !== null}
-        title={picking === 'kot' ? t('Je kot', 'Your room') : field === 'from' ? t('Van', 'From') : t('Naar', 'To')}
+        title={picking === 'kot' ? kotName : field === 'from' ? t('Van', 'From') : t('Naar', 'To')}
         current={picking === 'kot' ? kot : pickedSide?.kind === 'adres' ? pickedSide.place : pickedSide?.kind === 'kot' ? kot : null}
         suggestions={picking !== 'kot' && kot ? [kot] : []}
         here={

@@ -22,7 +22,7 @@ import { Stepper } from '../components/Stepper';
 import { ScreenState } from '../components/ScreenState';
 import { Button, Card, CardList, Empty, StaleNotice } from '../components/ui';
 import { formatDate, formatDay, formatDayShort, formatEuro, formatTime, formatTimeRange } from '../format';
-import { enablePush, pushIsOn } from '../push';
+import { alertPushResult, enablePush, pushIsOn } from '../push';
 import { useApp } from '../state/app';
 import { useTabRouter } from '../navigation';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../theme/tokens';
@@ -911,13 +911,10 @@ function OpenAlert() {
     setChoice(next);
     try {
       if (next && !pushIsOn()) {
-        const ok = await enablePush();
-        if (!ok) {
+        const result = await enablePush();
+        if (result !== 'on') {
           setChoice(false);
-          Alert.alert(
-            t('Meldingen staan uit', 'Notifications are off'),
-            t('Zet meldingen voor de app aan in de instellingen van je telefoon, en probeer dan opnieuw.', 'Turn on notifications for the app in your phone settings, then try again.'),
-          );
+          alertPushResult(result);
           return;
         }
       }

@@ -26,6 +26,7 @@ import { useLibraries } from '../components/LibraryCard';
 import { PageHead } from '../components/PageHead';
 import { QuickLinksSheet } from '../components/QuickLinks';
 import { SettingGroup, SettingRow } from '../components/SettingRow';
+import { GameStop } from '../components/spel/GameStop';
 import { feedbackUrl } from '../feedback';
 import { useForYouShown, useQuickLinks } from '../homeLayout';
 import { t } from '../i18n';
@@ -125,12 +126,14 @@ export default function VoorkeurenScreen() {
         <SettingGroup title={t('Jouw plekken', 'Your places')}>
           <SettingRow
             icon={TrainFront}
-            label={t('Naar huis', 'Going home')}
+            label={t('Trein en bus', 'Train and bus')}
             value={trains.home?.name ?? t('Nog niet gekozen', 'Not chosen yet')}
             onPress={() => router.push('/naar-huis')}
           />
           <SettingRow icon={Library} label={t('Je bibliotheek', 'Your library')} value={library} onPress={() => router.push('/bib')} />
         </SettingGroup>
+
+        <GameStop />
 
         <SettingGroup title={t('Account en app', 'Account and app')}>
           {viewer ? (

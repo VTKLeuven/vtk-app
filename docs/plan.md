@@ -1312,11 +1312,10 @@ wijziging aan het contract, geen nieuwe route op de server.
 - **De blokkalender als planner**: taken en examens verplaatsen, de studietimer starten vanuit een
   taak, leerstof verdelen over dagen, en per vak hoever je staat en hoelang je eraan zat.
 - **Per vak alles op één blad** in de blokkalender: examen met lokaal en notitie (enkel op het toestel),
-  open taken, timer, documenten, leerstof verdelen en open taken herverdelen. De kalender opent op de
-  komende weken tot je examens.
+  open taken, timer, documenten, leerstof verdelen en open taken herverdelen.
 - **Samen blokken hangt aan je planning**: taken van vandaag kies je in één tik en vink je op beide
-  plaatsen af. Je vak en open taken blijven staan tussen twee sessies, je kan tijdens een sessie van
-  vak wisselen of een taak toevoegen, er is een grote klok, en een pauze met een melding erna.
+  plaatsen af. Je vak en open taken blijven staan tussen twee sessies, je kan tijdens een sessie
+  een taak toevoegen, er is een grote klok, en een pauze met een melding erna.
 - **Vandaag blokken** op Home, en twee lokale meldingen (de avond voor een examen, en 's ochtends je
   dag), standaard uit.
 - **Punten berekenen**: gemiddelde op studiepunten, en wat je nog nodig hebt. Enkel op het toestel.

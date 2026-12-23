@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useMemo } from 'react';
+import { createContext, memo, useCallback, useContext, useMemo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, {
   useAnimatedStyle,
@@ -11,7 +11,8 @@ import Animated, {
   type SharedValue,
 } from 'react-native-reanimated';
 
-import type { AppStudyFestivity, AppStudyLandmark, AppStudyVisitorKey } from '../../api/contract';
+import type { AppStudyFestivity, AppStudyLandmark, AppStudyLook, AppStudyVisitorKey } from '../../api/contract';
+import { useMiniWalker } from '../../avatar/render';
 import { guestSprites, placeVenue, runnerSprites, RUNNER_KINDS } from '../../blokken/feest';
 import { flightOf, isChristmas, skyFor, sleighPixel } from '../../blokken/kerst';
 import { islandLayout, placedAt } from '../../blokken/layout';
@@ -27,6 +28,7 @@ import {
   type Heading,
   type Lane,
   type Look,
+  duskOf,
   type StreetSprite,
 } from '../../blokken/sprites';
 import { AVATARS } from '../../blokken/avatars';
@@ -52,6 +54,8 @@ const CARS = 8;
 const WALKERS = 7;
 /** Op de dag van de 24 urenloop lopen er zoveel lopers op elke ring, in plaats van de auto's. */
 const RUNNERS = 4;
+/** Figuren die meewandelen (jij, wie in je groep leert): meer maakt het eiland zwaar. */
+const PEOPLE = 5;
 /** Hoe hoog de straat en de stoep liggen (`LAND` in `kaart.py`). */
 const ROAD = 3;
 const PAVEMENT = 4;
@@ -114,25 +118,40 @@ export type IslandFigure = { key: string; plot: string; figure: FigureKey; spot:
 
 /** Waar op de stoep voor een perceel van 60 bij 36: een deel van de rand van de voorste hoek naar de linkse. */
 const FRONT_SLOTS = [0.22, 0.42, 0.62, 0.8];
+const EMPTY_LANDMARKS: AppStudyLandmark[] = [];
+const EMPTY_VISITORS: AppStudyVisitorKey[] = [];
+const EMPTY_FIGURES: IslandFigure[] = [];
+const EMPTY_PEOPLE: IslandPerson[] = [];
+
+/** Iemand die met zijn figuur over het eiland wandelt (`FigureWalker`). */
+export type IslandPerson = { key: string; look: AppStudyLook };
+
+/**
+ * Gezet door het grote scherm (`EilandViewer`), dat een modal is: wie daar de zaal van een
+ * VTK-dag aantikt, sluit het eerst, anders opende het evenement onzichtbaar eronder.
+ */
+export const IslandViewerContext = createContext<{ close: () => void } | null>(null);
 
 /**
  * Elk gebouw op zijn perceel, het oudste in het midden. `alive` zet er verkeer op, en `visitors` wie je kan aantikken.
  * `festivity` zet de zaal van een VTK-dag op het voorste vrije perceel (`src/blokken/feest.ts`), met wie erbij hoort op straat.
+ * `people` zijn figuren die meewandelen: jij, of wie in je groep leert (hoogstens vijf).
  */
-export function Island({
+export const Island = memo(function Island({
   plots,
-  landmarks = [],
+  landmarks = EMPTY_LANDMARKS,
   look,
   width,
   label,
   size = 0,
   alive = false,
-  visitors = [],
+  visitors = EMPTY_VISITORS,
   onVisitor,
-  figures = [],
+  figures = EMPTY_FIGURES,
   festivity = null,
   onPlot,
   parade = null,
+  people = EMPTY_PEOPLE,
 }: {
   plots: Plot[];
   landmarks?: AppStudyLandmark[];
@@ -150,142 +169,172 @@ export function Island({
   onPlot?: (key: string) => void;
   /** Een groot bouwwerk dat net af is: je avatars en bezoekers lopen er een dag rond (`AppStudyCity.parade`). */
   parade?: { landmark: string; avatars: string[]; visitors: AppStudyVisitorKey[] } | null;
+  /** Figuren die meewandelen (`FigureWalker`), met twee passen op de stoep. */
+  people?: IslandPerson[];
 }) {
   const router = useTabRouter();
+  const viewer = useContext(IslandViewerContext);
   const clock = useSharedValue(0);
   const still = useReducedMotion();
   const { setActive } = useFrameCallback((frame) => {
     clock.value += Math.min(100, frame.timeSincePreviousFrame ?? 0) / 1000;
   }, false);
-  // Enkel zolang het scherm open staat.
+  // Enkel zolang het scherm open staat en het eiland leeft.
   useFocusEffect(
     useCallback(() => {
-      if (!alive || still) return;
+      if (!alive || still) {
+        setActive(false);
+        return;
+      }
       setActive(true);
       return () => setActive(false);
     }, [alive, still, setActive]),
   );
 
+  const stableLook = useMemo<Look>(() => ({ theme: look.theme, night: look.night, dusk: look.dusk }), [look.theme, look.night, look.dusk]);
+  const hasFestivity = Boolean(festivity);
   // Op een VTK-dag krijgt de zaal een perceel; is er geen vrij, dan wordt de stad er een groter.
-  let layout = islandLayout(plots, landmarks, look, size);
-  if (festivity && layout.plan.plots <= plots.length) layout = islandLayout(plots, landmarks, look, plots.length + 1);
+  const layout = useMemo(() => {
+    const base = islandLayout(plots, landmarks, stableLook, size);
+    if (hasFestivity && base.plan.plots <= plots.length) return islandLayout(plots, landmarks, stableLook, plots.length + 1);
+    return base;
+  }, [plots, landmarks, stableLook, size, hasFestivity]);
   const { plan, ground, buildings, headroom: room } = layout;
-  const venue = festivity ? placeVenue(layout, plots.length, festivity.scene, look) : null;
+  const festivityScene = festivity?.scene ?? null;
+  const venue = useMemo(
+    () => (festivityScene ? placeVenue(layout, plots.length, festivityScene, stableLook) : null),
+    [festivityScene, layout, plots.length, stableLook],
+  );
   const scene = venue?.scene ?? null;
   const scale = width / ground.w;
   // Op kerstdag vliegt de kerstman over elke stad waar verkeer is (`Kerstman.tsx`), en krijgt ze wat meer lucht.
   const christmas = alive && isChristmas();
-  const flight = christmas ? flightOf(plan) : null;
+  const flight = useMemo(() => (christmas ? flightOf(plan) : null), [christmas, plan]);
   const grow = Math.min(1.5, Math.max(1, 1 / scale));
-  const placed = placeFigures(figures, buildings, look, grow);
-  const headroom = Math.max(
-    room,
-    ...placed.map((figure) => -figure.top),
-    venue ? -venue.top : 0,
-    flight ? skyFor(flight, plan, sleighPixel(scale, grow) / scale) + BUBBLE_ROOM / scale : 0,
+  const placed = useMemo(() => placeFigures(figures, buildings, stableLook, grow), [figures, buildings, stableLook, grow]);
+  const headroom = useMemo(
+    () =>
+      Math.max(
+        room,
+        ...placed.map((figure) => -figure.top),
+        venue ? -venue.top : 0,
+        flight ? skyFor(flight, plan, sleighPixel(scale, grow) / scale) + BUBBLE_ROOM / scale : 0,
+      ),
+    [room, placed, venue, flight, plan, scale, grow],
   );
 
-  const moves: Move[] = [];
-  const guests: (Move & { visitor: AppStudyVisitorKey })[] = [];
-  if (alive) {
-    // De 24 urenloop loopt op de ring: daar rijden die dag geen auto's, maar lopers.
-    const race = scene === 'urenloop' ? plan.drives.slice(0, 2).filter((lane) => lane.loop) : [];
-    race.forEach((lane, ring) => {
-      for (let index = 0; index < RUNNERS; index += 1) {
-        const seed = ring * 31 + index * 13 + 101;
-        moves.push({
-          key: `loper-${ring}-${index}`,
+  const { moves, guests, plaza } = useMemo(() => {
+    const nextMoves: Move[] = [];
+    const nextGuests: (Move & { visitor: AppStudyVisitorKey })[] = [];
+    if (alive) {
+      // De 24 urenloop loopt op de ring: daar rijden die dag geen auto's, maar lopers.
+      const race = scene === 'urenloop' ? plan.drives.slice(0, 2).filter((lane) => lane.loop) : [];
+      race.forEach((lane, ring) => {
+        for (let index = 0; index < RUNNERS; index += 1) {
+          const seed = ring * 31 + index * 13 + 101;
+          nextMoves.push({
+            key: `loper-${ring}-${index}`,
+            lane,
+            // De eerste op elke ring is van VTK, in het fluogeel.
+            sprites: runnerSprites(index === 0 ? 0 : (1 + Math.floor(chance(seed) * (RUNNER_KINDS - 1))) / RUNNER_KINDS, stableLook),
+            speed: 9 + chance(seed + 1) * 4,
+            start: (index / RUNNERS + chance(seed + 2) * 0.1) % 1,
+            ground: ROAD,
+            walks: true,
+            steps: true,
+          });
+        }
+      });
+      plan.drives.slice(0, CARS).forEach((lane, index) => {
+        if (race.includes(lane)) return;
+        const pick = chance(index * 7 + 4);
+        nextMoves.push({
+          key: `wagen-${index}`,
           lane,
-          // De eerste op elke ring is van VTK, in het fluogeel.
-          sprites: runnerSprites(index === 0 ? 0 : (1 + Math.floor(chance(seed) * (RUNNER_KINDS - 1))) / RUNNER_KINDS, look),
-          speed: 9 + chance(seed + 1) * 4,
-          start: (index / RUNNERS + chance(seed + 2) * 0.1) % 1,
+          sprites: CAR_HEADINGS.map((heading) => carSprite(pick, heading, stableLook)),
+          speed: 16 + chance(index * 7 + 5) * 8,
+          start: chance(index * 7 + 6),
           ground: ROAD,
-          walks: true,
-          steps: true,
+          walks: false,
+        });
+      });
+      // Angela, de camionette van VTK, rijdt even snel als de eerste auto en een halve baan erachter: zo haalt ze hem nooit in.
+      const lead = nextMoves.find((move) => move.key.startsWith('wagen-'));
+      if (lead) {
+        nextMoves.push({
+          ...lead,
+          key: 'angela',
+          sprites: CAR_HEADINGS.map((heading) => vanSprite(heading, stableLook)),
+          start: (lead.start + 0.5) % 1,
         });
       }
-    });
-    plan.drives.slice(0, CARS).forEach((lane, index) => {
-      if (race.includes(lane)) return;
-      const pick = chance(index * 7 + 4);
-      moves.push({
-        key: `wagen-${index}`,
-        lane,
-        sprites: CAR_HEADINGS.map((heading) => carSprite(pick, heading, look)),
-        speed: 16 + chance(index * 7 + 5) * 8,
-        start: chance(index * 7 + 6),
-        ground: ROAD,
-        walks: false,
+      plan.walks.slice(0, WALKERS).forEach((lane, index) => {
+        const pick = chance(index * 11 + 51);
+        // Op een VTK-dag is de helft van wie wandelt er voor het evenement: supporters, pakken of gala.
+        const festive = scene !== null && index % 2 === 0;
+        nextMoves.push({
+          key: `mens-${index}`,
+          lane,
+          sprites: festive ? guestSprites(scene, pick, stableLook) : HEADINGS.map((heading) => walkerSprite(pick, heading, stableLook)),
+          speed: 4 + chance(index * 11 + 52) * 2,
+          start: chance(index * 11 + 53),
+          ground: PAVEMENT,
+          walks: true,
+        });
       });
-    });
-    // Angela, de camionette van VTK, rijdt even snel als de eerste auto en een halve baan erachter: zo haalt ze hem nooit in.
-    const lead = moves.find((move) => move.key.startsWith('wagen-'));
-    if (lead) {
-      moves.push({
-        ...lead,
-        key: 'angela',
-        sprites: CAR_HEADINGS.map((heading) => vanSprite(heading, look)),
-        start: (lead.start + 0.5) % 1,
+      visitors.forEach((visitor, index) => {
+        if (plan.guests.length === 0) return;
+        nextGuests.push({
+          key: `gast-${visitor}`,
+          visitor,
+          lane: plan.guests[index % plan.guests.length],
+          sprites: [visitorSprite(visitor, stableLook)],
+          speed: 4,
+          start: (0.35 + index / visitors.length) % 1,
+          ground: PAVEMENT,
+          walks: visitor !== 'frietkot' && visitor !== 'merckx',
+        });
       });
     }
-    plan.walks.slice(0, WALKERS).forEach((lane, index) => {
-      const pick = chance(index * 11 + 51);
-      // Op een VTK-dag is de helft van wie wandelt er voor het evenement: supporters, pakken of gala.
-      const festive = scene !== null && index % 2 === 0;
-      moves.push({
-        key: `mens-${index}`,
-        lane,
-        sprites: festive ? guestSprites(scene, pick, look) : HEADINGS.map((heading) => walkerSprite(pick, heading, look)),
-        speed: 4 + chance(index * 11 + 52) * 2,
-        start: chance(index * 11 + 53),
-        ground: PAVEMENT,
-        walks: true,
+    // De parade: wie meeloopt, op gelijke afstand en even snel, zodat niemand elkaar inhaalt.
+    const nextPlaza = alive && parade ? buildings.find((building) => building.key === parade.landmark) : undefined;
+    if (nextPlaza && parade) {
+      const lane = paradeLane(nextPlaza);
+      const marchers = [
+        ...parade.visitors.filter((visitor) => !visitors.includes(visitor)).map((visitor) => ({ visitor, avatar: null })),
+        ...parade.avatars
+          .filter((avatar) => AVATARS[avatar])
+          .slice(0, PARADE_AVATARS)
+          .map((avatar) => ({ visitor: null, avatar })),
+      ];
+      marchers.forEach(({ visitor, avatar }, index) => {
+        const pick = chance(index * 13 + 71);
+        nextMoves.push({
+          key: `parade-${visitor ?? avatar}`,
+          lane,
+          sprites: visitor ? [visitorSprite(visitor, stableLook)] : HEADINGS.map((heading) => walkerSprite(pick, heading, stableLook)),
+          speed: 3.5,
+          start: index / marchers.length,
+          ground: PAVEMENT,
+          walks: visitor !== 'frietkot' && visitor !== 'merckx',
+          badge: avatar ? AVATARS[avatar].image : undefined,
+        });
       });
-    });
-    visitors.forEach((visitor, index) => {
-      if (plan.guests.length === 0) return;
-      guests.push({
-        key: `gast-${visitor}`,
-        visitor,
-        lane: plan.guests[index % plan.guests.length],
-        sprites: [visitorSprite(visitor, look)],
-        speed: 4,
-        start: (0.35 + index / visitors.length) % 1,
-        ground: PAVEMENT,
-        walks: visitor !== 'frietkot' && visitor !== 'merckx',
-      });
-    });
-  }
-  // De parade: wie meeloopt, op gelijke afstand en even snel, zodat niemand elkaar inhaalt.
-  const plaza = alive && parade ? buildings.find((building) => building.key === parade.landmark) : undefined;
-  if (plaza && parade) {
-    const lane = paradeLane(plaza);
-    const marchers = [
-      ...parade.visitors.filter((visitor) => !visitors.includes(visitor)).map((visitor) => ({ visitor, avatar: null })),
-      ...parade.avatars
-        .filter((avatar) => AVATARS[avatar])
-        .slice(0, PARADE_AVATARS)
-        .map((avatar) => ({ visitor: null, avatar })),
-    ];
-    marchers.forEach(({ visitor, avatar }, index) => {
-      const pick = chance(index * 13 + 71);
-      moves.push({
-        key: `parade-${visitor ?? avatar}`,
-        lane,
-        sprites: visitor ? [visitorSprite(visitor, look)] : HEADINGS.map((heading) => walkerSprite(pick, heading, look)),
-        speed: 3.5,
-        start: index / marchers.length,
-        ground: PAVEMENT,
-        walks: visitor !== 'frietkot' && visitor !== 'merckx',
-        badge: avatar ? AVATARS[avatar].image : undefined,
-      });
-    });
-  }
-  const stage: Stage = { clock, scale, left: plan.left, top: plan.top + headroom };
-  const sky: Sky | null = flight
-    ? { clock, scale, grow, left: plan.left, top: plan.top + headroom, width, height: (headroom + ground.h) * scale }
-    : null;
+    }
+    return { moves: nextMoves, guests: nextGuests, plaza: nextPlaza };
+  }, [alive, scene, plan, stableLook, visitors, parade, buildings]);
+
+  const stage = useMemo<Stage>(
+    () => ({ clock, scale, left: plan.left, top: plan.top + headroom }),
+    [clock, scale, plan.left, plan.top, headroom],
+  );
+  const sky = useMemo<Sky | null>(
+    () =>
+      flight
+        ? { clock, scale, grow, left: plan.left, top: plan.top + headroom, width, height: (headroom + ground.h) * scale }
+        : null,
+    [flight, clock, scale, grow, plan.left, plan.top, headroom, width, ground.h],
+  );
 
   return (
     <View style={{ width, height: (headroom + ground.h) * scale }}>
@@ -342,7 +391,7 @@ export function Island({
           />
         ) : null}
         {venue && alive ? (
-          <BlokFeest venue={venue} stage={{ clock, scale, headroom }} night={look.night} still={still} />
+          <BlokFeest venue={venue} stage={{ clock, scale, headroom }} night={stableLook.night} still={still} />
         ) : null}
         {placed.map((figure) => (
           <Image
@@ -361,10 +410,25 @@ export function Island({
             ]}
           />
         ))}
-        {[...moves, ...guests].map((move) => (
+        {moves.map((move) => (
           <Mover key={move.key} move={move} stage={stage} />
         ))}
-        {flight && sky ? <Kerstman flight={flight} sky={sky} look={look} still={still} /> : null}
+        {guests.map((move) => (
+          <Mover key={move.key} move={move} stage={stage} />
+        ))}
+        {alive && plan.walks.length > 0
+          ? people.slice(0, PEOPLE).map((person, index) => (
+              <FigureWalker
+                key={`figuur-${person.key}`}
+                look={person.look}
+                dusk={duskOf(stableLook)}
+                lane={plan.walks[(WALKERS + index) % plan.walks.length]}
+                start={chance(index * 17 + 97)}
+                stage={stage}
+              />
+            ))
+          : null}
+        {flight && sky ? <Kerstman flight={flight} sky={sky} look={stableLook} still={still} /> : null}
       </View>
       {onPlot ? (
         <Pressable
@@ -381,7 +445,10 @@ export function Island({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t(`${festivity.title} openen`, `Open ${festivity.title}`)}
-          onPress={() => router.push(`/evenement/${festivity.eventId}`)}
+          onPress={() => {
+            viewer?.close();
+            router.push(`/evenement/${festivity.eventId}`);
+          }}
           style={[
             styles.still,
             {
@@ -395,11 +462,11 @@ export function Island({
       ) : null}
       {/* Bovenop alles, want een gebouw ervoor zou de tik opvangen. */}
       {onVisitor
-        ? guests.map((move) => <Mover key={move.key} move={move} stage={stage} onPress={() => onVisitor(move.visitor)} />)
+        ? guests.map((move) => <Mover key={move.key} move={move} stage={stage} visitor={move.visitor} onVisitor={onVisitor} />)
         : null}
     </View>
   );
-}
+});
 
 /**
  * Elke figuur met haar linkerbovenhoek in blokjes, zoals de gebouwen. Het midden van haar voeten
@@ -446,6 +513,32 @@ function placeFigures(figures: IslandFigure[], buildings: Placed[], look: Look, 
 
 type Stage = { clock: SharedValue<number>; scale: number; left: number; top: number };
 
+/**
+ * Een figuur als wandelaar (`useMiniWalker`): op een eigen stoep na die van de wandelaars,
+ * met twee passen in plaats van een huppel. Getekend in de wachtrij van `render.ts`, dus
+ * hij komt pas tevoorschijn wanneer hij klaar is.
+ */
+const FigureWalker = memo(function FigureWalker({
+  look,
+  dusk,
+  lane,
+  start,
+  stage,
+}: {
+  look: AppStudyLook;
+  dusk: number;
+  lane: Lane;
+  start: number;
+  stage: Stage;
+}) {
+  const sprites = useMiniWalker(look, dusk);
+  const move = useMemo<Move | null>(
+    () => (sprites ? { key: 'figuur', lane, sprites, steps: true, speed: 4.5, start, ground: PAVEMENT, walks: false } : null),
+    [sprites, lane, start],
+  );
+  return move ? <Mover move={move} stage={stage} /> : null;
+});
+
 /** De lengte van een baan, en per stuk naar welke van de `directions` richtingen je dan kijkt. */
 function measure({ points, loop }: Lane, directions: number) {
   const count = points.length / 3;
@@ -467,8 +560,18 @@ function measure({ points, loop }: Lane, directions: number) {
   return { count, parts, length: Math.max(1, length), facing };
 }
 
-/** Iets dat over straat gaat, of (met `onPress`) het onzichtbare raakvlak dat het volgt. */
-function Mover({ move, stage, onPress }: { move: Move; stage: Stage; onPress?: () => void }) {
+/** Iets dat over straat gaat, of (met `onVisitor`) het onzichtbare raakvlak dat het volgt. */
+const Mover = memo(function Mover({
+  move,
+  stage,
+  visitor,
+  onVisitor,
+}: {
+  move: Move;
+  stage: Stage;
+  visitor?: AppStudyVisitorKey;
+  onVisitor?: (key: AppStudyVisitorKey) => void;
+}) {
   const { lane, sprites, speed, start, walks, steps = false } = move;
   const { clock, scale } = stage;
   const { points, loop } = lane;
@@ -504,7 +607,7 @@ function Mover({ move, stage, onPress }: { move: Move; stage: Stage; onPress?: (
   // Apart, want dit verandert maar af en toe.
   const layer = useAnimatedStyle(() => ({ zIndex: order.value }));
 
-  if (onPress) {
+  if (onVisitor && visitor) {
     return (
       <Animated.View
         style={[styles.still, { left: left - TOUCH / 2, top: top - tall / 2 - TOUCH / 2, width: TOUCH, height: TOUCH }, place]}
@@ -512,7 +615,7 @@ function Mover({ move, stage, onPress }: { move: Move; stage: Stage; onPress?: (
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t('Iemand bijzonders op straat', 'Someone special in the street')}
-          onPress={onPress}
+          onPress={() => onVisitor(visitor)}
           style={styles.fill}
         />
       </Animated.View>
@@ -534,7 +637,7 @@ function Mover({ move, stage, onPress }: { move: Move; stage: Stage; onPress?: (
       {move.badge !== undefined ? <Badge image={move.badge} sprite={sprites[0]} scale={scale * grow} /> : null}
     </Animated.View>
   );
-}
+});
 
 /** Een avatar op een stokje boven wie in de parade loopt. */
 function Badge({ image, sprite, scale }: { image: number; sprite: StreetSprite; scale: number }) {

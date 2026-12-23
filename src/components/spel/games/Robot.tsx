@@ -1,6 +1,7 @@
 import * as Haptics from 'expo-haptics';
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, RotateCcw, Zap } from 'lucide-react-native';
-import { useMemo, useRef, useState } from 'react';
+import { useNavigation } from 'expo-router';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View, type GestureResponderEvent } from 'react-native';
 
 import { t } from '../../../i18n';
@@ -12,6 +13,8 @@ import { StatusLine, useStopwatch } from './common';
 import type { GameProps } from './types';
 
 const SIZE = 7;
+/** Eén arm van het kruis met de pijlen, in punten. */
+const ARM = 54;
 const PUZZLES = 3;
 /** Zoveel zetten heeft de kortste oplossing minstens, per puzzel. */
 const MIN_MOVES = [3, 4, 5];
@@ -76,6 +79,14 @@ export function Robot({ seed, onDone }: GameProps) {
   const touch = useRef<{ x: number; y: number } | null>(null);
   const puzzle = puzzles[index];
 
+  // Een veeg naar rechts over het bord was voor iOS ook de veeg terug, en die won: je
+  // stond dan plots uit het spel. Zolang het spel er staat, kan terug enkel met de knop.
+  const navigation = useNavigation();
+  useLayoutEffect(() => {
+    navigation.setOptions({ gestureEnabled: false });
+    return () => navigation.setOptions({ gestureEnabled: true });
+  }, [navigation]);
+
   const move = (dir: [number, number]) => {
     if (done.current) return;
     const next = slide(puzzle.walls, position, dir);
@@ -115,12 +126,22 @@ export function Robot({ seed, onDone }: GameProps) {
     else move(dy > 0 ? [0, 1] : [0, -1]);
   };
 
-  const arrows: { dir: [number, number]; Icon: typeof ArrowUp; label: string }[] = [
-    { dir: [-1, 0], Icon: ArrowLeft, label: t('Naar links', 'Left') },
-    { dir: [0, -1], Icon: ArrowUp, label: t('Naar boven', 'Up') },
-    { dir: [0, 1], Icon: ArrowDown, label: t('Naar beneden', 'Down') },
-    { dir: [1, 0], Icon: ArrowRight, label: t('Naar rechts', 'Right') },
+  // Als een kruis, zoals op een spelconsole: boven, links en rechts, onder.
+  const arrows: { dir: [number, number]; Icon: typeof ArrowUp; label: string; place: 'up' | 'left' | 'right' | 'down' }[] = [
+    { dir: [0, -1], Icon: ArrowUp, label: t('Naar boven', 'Up'), place: 'up' },
+    { dir: [-1, 0], Icon: ArrowLeft, label: t('Naar links', 'Left'), place: 'left' },
+    { dir: [1, 0], Icon: ArrowRight, label: t('Naar rechts', 'Right'), place: 'right' },
+    { dir: [0, 1], Icon: ArrowDown, label: t('Naar beneden', 'Down'), place: 'down' },
   ];
+  const arm = (place: 'up' | 'left' | 'right' | 'down') => {
+    const entry = arrows.find((item) => item.place === place) as (typeof arrows)[number];
+    const { dir, Icon, label } = entry;
+    return (
+      <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={() => move(dir)} style={({ pressed }) => [styles.arm, styles[place], pressed && styles.armPressed]}>
+        <Icon size={24} color={COLORS.onSelected} strokeWidth={2.5} />
+      </Pressable>
+    );
+  };
 
   return (
     <View style={styles.root}>
@@ -150,23 +171,40 @@ export function Robot({ seed, onDone }: GameProps) {
         ))}
       </View>
       <View style={styles.controls}>
-        {arrows.map(({ dir, Icon, label }) => (
-          <Pressable key={label} accessibilityRole="button" accessibilityLabel={label} onPress={() => move(dir)} style={({ pressed }) => [styles.arrow, pressed && styles.pressed]}>
-            <Icon size={24} color={COLORS.onSelected} />
+        <View style={styles.side} />
+        <View style={styles.pad}>
+          <View style={styles.padRow}>
+            <View style={styles.gap} />
+            {arm('up')}
+            <View style={styles.gap} />
+          </View>
+          <View style={styles.padRow}>
+            {arm('left')}
+            <View style={styles.hub}>
+              <View style={styles.hubDot} />
+            </View>
+            {arm('right')}
+          </View>
+          <View style={styles.padRow}>
+            <View style={styles.gap} />
+            {arm('down')}
+            <View style={styles.gap} />
+          </View>
+        </View>
+        <View style={styles.side}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('Opnieuw beginnen', 'Start over')}
+            onPress={() => {
+              if (done.current) return;
+              setPosition(puzzle.start);
+              setMoves(0);
+            }}
+            style={({ pressed }) => [styles.reset, pressed && styles.pressed]}
+          >
+            <RotateCcw size={20} color={COLORS.strong} />
           </Pressable>
-        ))}
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t('Opnieuw beginnen', 'Start over')}
-          onPress={() => {
-            if (done.current) return;
-            setPosition(puzzle.start);
-            setMoves(0);
-          }}
-          style={({ pressed }) => [styles.arrow, styles.reset, pressed && styles.pressed]}
-        >
-          <RotateCcw size={20} color={COLORS.strong} />
-        </Pressable>
+        </View>
       </View>
     </View>
   );
@@ -188,8 +226,19 @@ const styles = StyleSheet.create({
   wall: { backgroundColor: PIXEL.wood },
   crate: { width: '60%', height: '60%', borderWidth: 2, borderColor: PIXEL.ink, backgroundColor: PIXEL.brick, borderRadius: 2 },
   dock: { backgroundColor: PIXEL.tiles.yellow, borderWidth: 2, borderColor: PIXEL.gold },
-  controls: { flexDirection: 'row', gap: SPACING.sm, justifyContent: 'center' },
-  arrow: { width: 56, height: 56, borderRadius: 28, backgroundColor: COLORS.selected, alignItems: 'center', justifyContent: 'center' },
-  reset: { backgroundColor: COLORS.wash },
+  controls: { flexDirection: 'row', alignItems: 'center' },
+  side: { flex: 1, alignItems: 'center' },
+  pad: {},
+  padRow: { flexDirection: 'row' },
+  gap: { width: ARM, height: ARM },
+  arm: { width: ARM, height: ARM, backgroundColor: COLORS.selected, alignItems: 'center', justifyContent: 'center' },
+  armPressed: { opacity: 0.75 },
+  up: { borderTopLeftRadius: 14, borderTopRightRadius: 14 },
+  down: { borderBottomLeftRadius: 14, borderBottomRightRadius: 14 },
+  left: { borderTopLeftRadius: 14, borderBottomLeftRadius: 14 },
+  right: { borderTopRightRadius: 14, borderBottomRightRadius: 14 },
+  hub: { width: ARM, height: ARM, backgroundColor: COLORS.selected, alignItems: 'center', justifyContent: 'center' },
+  hubDot: { width: 18, height: 18, borderRadius: 9, backgroundColor: COLORS.onSelected, opacity: 0.18 },
+  reset: { width: 52, height: 52, borderRadius: 26, backgroundColor: COLORS.wash, alignItems: 'center', justifyContent: 'center' },
   pressed: { opacity: 0.8 },
 });

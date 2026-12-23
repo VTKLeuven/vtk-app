@@ -1,10 +1,11 @@
 import { useSyncExternalStore } from 'react';
 
-import { addDays, daysBetween, mondayOf, weekdayOf } from './planning/grid';
+import type { AppPlanning } from './api/contract';
+import { addDays, daysBetween, lessonsOf, mondayOf, weekdayOf } from './planning/grid';
 import { nowInLeuven } from './planning/now';
 import { getPref, readCache, setPref, writeCache } from './storage';
 import { fetchTrainConnections } from './api/endpoints';
-import { IS_EN } from './i18n';
+import { IS_EN, LANG, t } from './i18n';
 
 /**
  * Naar huis met de trein (december 2026, voorstel A uit
@@ -36,6 +37,43 @@ export function isLeuvenStation(station: Station | null | undefined): boolean {
 
 /** Een venster in de week: van een dag en een uur tot een dag en een uur. Dag 0 is maandag. */
 export type TripWindow = { on: boolean; fromDay: number; fromHour: number; toDay: number; toHour: number };
+
+/**
+ * Op kot of pendel (december 2026, https://claude.ai/artifact/WRUVYzonqwye8j4moQ8iG5).
+ *
+ * Op kot is zoals het altijd was: de vensters `out` en `back`, vrijdag naar huis en in
+ * het weekend terug. Wie pendelt, ziet elke lesdag van `fromHour` tot het omslagmoment
+ * de rit van thuis naar Leuven (`back`), en daarna tot `untilHour` die van Leuven naar
+ * thuis (`out`). Het omslagmoment is `switchHour`, of met `byLessons` het begin van je
+ * eerste les van die dag uit de planning; zonder les die dag weer `switchHour`.
+ */
+export type Commute = {
+  /** `null`: nog niet gekozen, en dan geldt op kot. */
+  kind: 'kot' | 'pendel' | null;
+  /** Je lesdagen, 0 is maandag. */
+  days: number[];
+  fromHour: number;
+  switchHour: number;
+  untilHour: number;
+  byLessons: boolean;
+  /**
+   * De richting omgedraaid tot dit moment (ms), met de pijlen op de kaart: voor wie
+   * vroeger naar huis gaat. Het loopt af bij het volgende omslagmoment.
+   */
+  flipUntil: number | null;
+};
+
+export const DEFAULT_COMMUTE: Commute = {
+  kind: null,
+  days: [0, 1, 2, 3, 4],
+  fromHour: 6,
+  switchHour: 12,
+  untilHour: 22,
+  byLessons: true,
+  flipUntil: null,
+};
+/** Het omslaguur kies je hiertussen. */
+export const SWITCH_HOURS = [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18];
 
 export type TrainPrefs = {
   /** De kaart op Home. */
@@ -69,6 +107,8 @@ export type TrainPrefs = {
    * Tot dan opent een tik op de kaart die vragen, ook buiten je vensters.
    */
   asked: boolean;
+  /** Op kot of pendel. */
+  commute: Commute;
 };
 
 export const DEFAULT_PREFS: TrainPrefs = {
@@ -84,6 +124,7 @@ export const DEFAULT_PREFS: TrainPrefs = {
   once: null,
   leuven: 'leuven',
   asked: false,
+  commute: DEFAULT_COMMUTE,
 };
 
 const KEY = 'naar-huis';
@@ -104,6 +145,7 @@ function read(): TrainPrefs {
         ...parsed,
         out: { ...DEFAULT_PREFS.out, ...parsed.out },
         back: { ...DEFAULT_PREFS.back, ...parsed.back },
+        commute: { ...DEFAULT_COMMUTE, ...parsed.commute },
       };
     } catch {
       value = DEFAULT_PREFS;
@@ -125,6 +167,14 @@ export function useTrainPrefs(): TrainPrefs {
 export function updateTrainPrefs(change: Partial<TrainPrefs>): void {
   setPref(KEY, JSON.stringify({ ...read(), ...change }));
   listeners.forEach((listener) => listener());
+}
+
+export function updateCommute(change: Partial<Commute>): void {
+  updateTrainPrefs({ commute: { ...read().commute, ...change } });
+}
+
+export function isPendel(prefs: TrainPrefs): boolean {
+  return prefs.commute.kind === 'pendel';
 }
 
 /** Het moment in de week, in minuten sinds maandag 00:00 in Brussel. */
@@ -165,6 +215,101 @@ function minutesUntilEnd(w: TripWindow, now: Moment): number {
   return (endOf(w) - weekMinute(now) + WEEK) % WEEK || WEEK;
 }
 
+/* ---------- Pendel ---------- */
+
+/** De eerste les van een dag, voor het omslagmoment en de lijn tussen de treinen. */
+export type FirstLesson = { startMin: number; course: string; location: string | null };
+
+/**
+ * Je eerste les op `date`, uit de planning in de leescache (dezelfde sleutel als
+ * `usePlanning`, `planning:<taal>`): dezelfde lessen als op Home, zonder wat je verborg.
+ * Er wordt niets opgehaald; zonder planning op het toestel is er geen les.
+ */
+export function firstLessonOn(date: string): FirstLesson | null {
+  const planning = readCache<AppPlanning>(`planning:${LANG}`)?.value;
+  if (!planning?.available || !planning.subscribed) return null;
+  let first: FirstLesson | null = null;
+  for (const session of lessonsOf(planning)) {
+    if (session.date !== date || (first && first.startMin <= session.startMin)) continue;
+    first = { startMin: session.startMin, course: session.course, location: session.location };
+  }
+  return first;
+}
+
+/** Het omslagmoment op `date`, in minuten: je eerste les, of het vaste uur. */
+export function pendelSwitch(prefs: TrainPrefs, date: string): number {
+  const c = prefs.commute;
+  if (c.byLessons) {
+    const lesson = firstLessonOn(date);
+    if (lesson && lesson.startMin > c.fromHour * 60 && lesson.startMin < c.untilHour * 60) return lesson.startMin;
+  }
+  return c.switchHour * 60;
+}
+
+/** De richting volgens de klok (zonder omdraaien), of `null` buiten een lesdag. */
+function pendelBase(prefs: TrainPrefs, now: Moment): 'out' | 'back' | null {
+  const c = prefs.commute;
+  if (!c.days.includes(weekdayOf(now.date))) return null;
+  if (now.minutes < c.fromHour * 60 || now.minutes >= c.untilHour * 60) return null;
+  return now.minutes < pendelSwitch(prefs, now.date) ? 'back' : 'out';
+}
+
+/** Wanneer de richting van nu ophoudt (ms): het omslagmoment, of het einde van de dag. */
+export function pendelSegmentEnd(prefs: TrainPrefs, now: Moment = momentNow()): number {
+  const turn = pendelSwitch(prefs, now.date);
+  return brusselsMs(now.date, now.minutes < turn ? turn : prefs.commute.untilHour * 60);
+}
+
+/** Of je de richting met de pijlen omdraaide. */
+export function isFlipped(prefs: TrainPrefs, now: Moment = momentNow()): boolean {
+  return prefs.commute.flipUntil !== null && prefs.commute.flipUntil > now.ms;
+}
+
+/** De richting van pendel nu, omdraaien inbegrepen; `null` buiten een lesdag. */
+function pendelDirection(prefs: TrainPrefs, now: Moment): 'out' | 'back' | null {
+  const base = pendelBase(prefs, now);
+  if (!base) return null;
+  if (!isFlipped(prefs, now)) return base;
+  return base === 'out' ? 'back' : 'out';
+}
+
+/** De pijlen op de kaart: de andere richting tot het volgende omslagmoment, of weer terug. */
+export function toggleFlip(now: Moment = momentNow()): void {
+  const prefs = read();
+  updateCommute({ flipUntil: isFlipped(prefs, now) ? null : pendelSegmentEnd(prefs, now) });
+}
+
+/**
+ * De richting van vandaag voor wie pendelt, ook buiten de uren: voor het omslagmoment
+ * naar Leuven, daarna naar huis. Voor Treinen, dat er altijd een kiest.
+ */
+export function pendelDirectionToday(prefs: TrainPrefs, now: Moment = momentNow()): 'out' | 'back' {
+  return pendelDirection(prefs, now) ?? (now.minutes < pendelSwitch(prefs, now.date) ? 'back' : 'out');
+}
+
+/** Wanneer de kaart van wie pendelt weer verschijnt: vandaag nog, morgen, of een dag verder. */
+export function nextCommuteDay(prefs: TrainPrefs, now: Moment = momentNow()): { inDays: number; day: number } | null {
+  const c = prefs.commute;
+  for (let i = 0; i < 8; i += 1) {
+    const day = weekdayOf(addDays(now.date, i));
+    if (!c.days.includes(day)) continue;
+    if (i === 0 && now.minutes >= c.fromHour * 60) continue;
+    return { inDays: i, day };
+  }
+  return null;
+}
+
+/** Hoe je plek in Leuven heet: je kot, of voor wie pendelt de campus. */
+export function leuvenPlaceName(prefs: TrainPrefs): string {
+  return isPendel(prefs) ? t('Je campus', 'Your campus') : t('Je kot', 'Your room');
+}
+
+/** De titel van een rit: naar huis, of (terug) naar Leuven. */
+export function tripTitle(prefs: TrainPrefs, direction: 'out' | 'back'): string {
+  if (direction === 'out') return t('Naar huis', 'Going home');
+  return isPendel(prefs) ? t('Naar Leuven', 'To Leuven') : t('Terug naar Leuven', 'Back to Leuven');
+}
+
 /**
  * Bij welk weekend dit hoort, als de maandag van die week: dat van de rit naar
  * huis. Een terugrit op maandagochtend hoort zo nog bij het weekend ervoor, en
@@ -193,6 +338,8 @@ export function stationForWeek(prefs: TrainPrefs, monday: string): Station | nul
  * anders het volgende. Voor de instellingen ("dit weekend naar Hasselt").
  */
 export function currentWeekend(prefs: TrainPrefs, now: Moment = momentNow()): string {
+  // Wie pendelt, wisselt een tweede thuis per week, van maandag tot zondag.
+  if (isPendel(prefs)) return mondayOf(now.date);
   if (prefs.out.on && inWindow(prefs.out, now)) return weekendOf(prefs, now, 'out');
   if (prefs.back.on && inWindow(prefs.back, now)) return weekendOf(prefs, now, 'back');
   return weekendOf(prefs, now, null);
@@ -218,10 +365,17 @@ export type Trip = {
  * geeft dit een rit zonder `home`: dan vraagt de kaart er een.
  */
 export function currentTrip(prefs: TrainPrefs, now: Moment = momentNow()): Trip | { direction: 'out' | 'back'; home: null } | null {
-  const direction = prefs.out.on && inWindow(prefs.out, now) ? 'out' : prefs.back.on && inWindow(prefs.back, now) ? 'back' : null;
+  const pendel = isPendel(prefs);
+  const direction = pendel
+    ? pendelDirection(prefs, now)
+    : prefs.out.on && inWindow(prefs.out, now)
+      ? 'out'
+      : prefs.back.on && inWindow(prefs.back, now)
+        ? 'back'
+        : null;
   if (!direction) return null;
   const once = activeOnce(prefs, now)?.station ?? null;
-  const home = once ?? stationForWeek(prefs, weekendOf(prefs, now, direction));
+  const home = once ?? stationForWeek(prefs, pendel ? mondayOf(now.date) : weekendOf(prefs, now, direction));
   if (!home) return { direction, home: null };
   return {
     direction,
@@ -234,6 +388,7 @@ export function currentTrip(prefs: TrainPrefs, now: Moment = momentNow()): Trip 
 
 /** Wanneer het venster van deze richting sluit (ms); daarna staat de kaart weer zoals gewoonlijk. */
 export function windowEndsAt(prefs: TrainPrefs, direction: 'out' | 'back', now: Moment = momentNow()): number {
+  if (isPendel(prefs)) return pendelSegmentEnd(prefs, now);
   return now.ms + minutesUntilEnd(prefs[direction], now) * 60_000;
 }
 
@@ -250,6 +405,13 @@ export function chooseOnce(station: Station | null, now: Moment = momentNow()): 
   const prefs = read();
   if (!station) {
     updateTrainPrefs({ once: null });
+    return;
+  }
+  if (isPendel(prefs)) {
+    // Wie pendelt, kiest een ander station voor vandaag: tot de kaart vanavond verdwijnt.
+    const end = prefs.commute.untilHour * 60;
+    const date = now.minutes < end ? now.date : addDays(now.date, 1);
+    updateTrainPrefs({ once: { station, until: brusselsMs(date, end) } });
     return;
   }
   const minutes = prefs.back.on || !prefs.out.on ? minutesUntilEnd(prefs.back, now) : minutesUntilEnd(prefs.out, now);

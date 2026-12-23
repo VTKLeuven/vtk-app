@@ -1,9 +1,11 @@
 import { Image } from 'expo-image';
 import * as Haptics from 'expo-haptics';
 import { ChefHat, ChevronDown, ChevronUp, Euro, Leaf, TriangleAlert, Wheat } from 'lucide-react-native';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import type { AppAlmadleBoard } from '../api/contract';
+import { fetchAlmadleBoard, finishAlmadleGame, startAlmadleClock } from '../api/endpoints';
 import { useResource } from '../api/useResource';
 import { usePauseWhilePlaying } from '../blokken/gamePause';
 import { HeadScroll } from '../components/HeadScroll';
@@ -11,8 +13,10 @@ import { PageHead } from '../components/PageHead';
 import { SearchField } from '../components/SearchField';
 import { CARD_SHADOW } from '../components/HomeSection';
 import { ScreenState } from '../components/ScreenState';
-import { Card } from '../components/ui';
-import { t } from '../i18n';
+import { GamesGate } from '../components/spel/GameStop';
+import { Board } from '../components/spel/SpelCards';
+import { Card, SectionHeading } from '../components/ui';
+import { IS_EN, t } from '../i18n';
 import { PixelSprite } from '../pixel/PixelSprite';
 import { TROPHY } from '../pixel/sprites';
 import { nowInLeuven } from '../planning/now';
@@ -23,12 +27,14 @@ import {
   saveAlmadleGuesses,
   searchText,
   trackAlmadle,
+  useAlmadleDone,
   useAlmadleGuesses,
   word,
   type AlmadleDish,
   type AlmadleRow,
   type Verdict,
 } from '../spel/almadle';
+import { useApp } from '../state/app';
 import { COLORS, FONTS, PIXEL, SPACING, TYPE } from '../theme/tokens';
 
 /**
@@ -36,13 +42,47 @@ import { COLORS, FONTS, PIXEL, SPACING, TYPE } from '../theme/tokens';
  * quiz van de dag één keer per dag, en hetzelfde gerecht als op almadle.be. De foto
  * wordt bij elke beurt scherper; per gok zeggen vijf vakjes wat klopt. Zie
  * `src/spel/almadle.ts`.
+ *
+ * **Een ranglijst** (21 december 2026, op vraag van de gebruiker): ingelogd loopt er een klok
+ * vanaf de eerste keer dat je het spel van die dag opent, op de server (`POST
+ * /spel/almadle/start`), en na het einde zie je wie van je vrienden het snelst raadde. Wie
+ * vandaag al speelde voor deze versie, krijgt zijn uitslag zonder tijd erbij.
  */
 export default function AlmadleScreen() {
+  return (
+    <GamesGate title="Almadle">
+      <Almadle />
+    </GamesGate>
+  );
+}
+
+function Almadle() {
   const date = nowInLeuven().date;
   usePauseWhilePlaying(true);
   const resource = useResource('almadle', () => fetchAlmadle(date), date);
   const guessIds = useAlmadleGuesses(date);
+  const done = useAlmadleDone(date);
   const [query, setQuery] = useState('');
+  const { viewer } = useApp();
+  const [board, setBoard] = useState<AppAlmadleBoard | null>(null);
+
+  // Eén keer per dag en per scherm: de klok starten, of wie al klaar was, zijn uitslag laten
+  // tellen als die nog niet op de server stond (gespeeld voor deze versie of zonder netwerk).
+  const synced = useRef<string | null>(null);
+  useEffect(() => {
+    if (!viewer || synced.current === date) return;
+    synced.current = date;
+    const guesses = guessIds.length;
+    void (async () => {
+      try {
+        let next = done ? await fetchAlmadleBoard(date) : await startAlmadleClock(date);
+        if (done && !next.mine?.finished && guesses > 0) next = await finishAlmadleGame({ date, guesses, won: done === 'won' });
+        setBoard(next);
+      } catch {
+        // Zonder antwoord speel je gewoon; de ranglijst ontbreekt dan.
+      }
+    })();
+  }, [viewer, date, done, guessIds.length]);
 
   const day = resource.data;
   const byId = useMemo(() => new Map((day?.dishes ?? []).map((dish) => [dish.id, dish])), [day]);
@@ -83,6 +123,11 @@ export default function AlmadleScreen() {
     if (next.length === 1) trackAlmadle('started', 0, target.id, date);
     if (result) {
       trackAlmadle(result, next.length, target.id, date);
+      if (viewer) {
+        finishAlmadleGame({ date, guesses: next.length, won: result === 'won' })
+          .then(setBoard)
+          .catch(() => undefined);
+      }
       void Haptics.notificationAsync(result === 'won' ? Haptics.NotificationFeedbackType.Success : Haptics.NotificationFeedbackType.Error);
     } else {
       void Haptics.selectionAsync();
@@ -108,6 +153,11 @@ export default function AlmadleScreen() {
             ? t(`Beurt ${rows.length + 1} van ${max}`, `Guess ${rows.length + 1} of ${max}`)
             : t('Het gerecht van vandaag', 'Today’s dish')}
         </Text>
+        {playing && viewer ? (
+          <Text style={styles.clock}>
+            {t('De klok loopt: wie het snelst raadt, staat bovenaan bij je vrienden.', 'The clock is running: whoever guesses fastest tops your friends’ board.')}
+          </Text>
+        ) : null}
       </View>
 
       {won || lost ? (
@@ -122,7 +172,22 @@ export default function AlmadleScreen() {
           <Text style={styles.endDish}>{target.name}</Text>
           <Text style={styles.endText}>{t('Morgen staat er een nieuw gerecht klaar.', 'A new dish is waiting tomorrow.')}</Text>
         </Card>
-      ) : (
+      ) : null}
+
+      {(won || lost) && board ? (
+        <View style={styles.section}>
+          <SectionHeading>{t('Wie het snelst raadde', 'Who guessed fastest')}</SectionHeading>
+          <Card>
+            <Board
+              rows={board.board}
+              format={(row) => (row.seconds != null ? `${duration(row.seconds)}  ·  ${row.score}/${max}` : `${row.score}/${max}`)}
+              empty={t('Nog niemand van je vrienden raadde het vandaag.', 'None of your friends guessed it today yet.')}
+            />
+          </Card>
+        </View>
+      ) : null}
+
+      {won || lost ? null : (
         <View style={styles.search}>
           <SearchField
             value={query}
@@ -187,6 +252,12 @@ export default function AlmadleScreen() {
       <Text style={styles.credit}>{t('Almadle is van almadle.be.', 'Almadle comes from almadle.be.')}</Text>
     </HeadScroll>
   );
+}
+
+function duration(seconds: number): string {
+  if (seconds < 60) return `${seconds} s`;
+  const minutes = Math.floor(seconds / 60);
+  return IS_EN ? `${minutes}m ${seconds % 60}s` : `${minutes} min ${seconds % 60} s`;
 }
 
 function ColumnHead({ icon, label }: { icon: React.ReactNode; label: string }) {
@@ -279,6 +350,8 @@ const styles = StyleSheet.create({
   noResults: { ...TYPE.small, color: COLORS.body, padding: SPACING.lg },
 
   end: { alignItems: 'center', gap: SPACING.xs, paddingVertical: SPACING.lg },
+  section: { gap: SPACING.sm },
+  clock: { ...TYPE.small, color: COLORS.muted, textAlign: 'center', paddingHorizontal: SPACING.md, paddingBottom: SPACING.sm },
   endTitle: { fontFamily: FONTS.bold, fontSize: 22, color: COLORS.strong },
   endText: { ...TYPE.small, color: COLORS.body, textAlign: 'center' },
   endDish: { fontFamily: FONTS.bold, fontSize: 17, color: COLORS.ink, textAlign: 'center', marginBottom: SPACING.xs },

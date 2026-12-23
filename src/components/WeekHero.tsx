@@ -1,19 +1,20 @@
 import { Image } from 'expo-image';
 import { Ticket } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { AppCalendarEvent, AppEventMoment, AppLocale } from '../api/contract';
 import { formatDay, formatTime } from '../format';
 import { dayKeyOf } from '../monthGrid';
 import { eventDayKeys } from '../moments';
-import { addDays } from '../planning/grid';
+import { addDays, mondayOf } from '../planning/grid';
 import { IS_DARK } from '../theme/mode';
 import { COLORS, FONTS, HEAD, RADIUS, SPACING } from '../theme/tokens';
 import { CroppedPhoto } from './CroppedPhoto';
 import { useStatusBar } from './PageHead';
 import { t } from '../i18n';
+import { useScreenSize, useHeadFrame } from '../layout';
 
 /** Zoveel dagen toont de strook, vandaag inbegrepen. */
 export const WEEK_DAYS = 7;
@@ -41,8 +42,11 @@ const PHOTO_HEIGHT = 206;
  * aankwam, niet wanneer; de strook zegt in één oogopslag welke dagen iets hebben.
  *
  * De eerste dag met een evenement staat open: is er vandaag niets (meer), dan
- * staat het eerstvolgende er meteen. Zonder evenementen in de komende zeven dagen
- * staat er onder de strook niets. Een dag zonder evenementen is vaag maar blijft
+ * staat het eerstvolgende er meteen. Is er de komende zeven dagen niets van VTK
+ * (en staat er geen examenlijn), dan springt de strook naar de week van het
+ * eerstvolgende evenement, ook als dat pas in februari is (18 december 2026, op
+ * vraag van de gebruiker). Komt er helemaal niets meer, dan is de kop enkel het
+ * logo, je naam en de knoppen. Een dag zonder evenementen is vaag maar blijft
  * aantikbaar, en zegt dan dat er niets gepland is. De kaarten staan niet vanzelf te draaien:
  * wat je niet zelf beweegt, beweegt niet.
  */
@@ -64,16 +68,33 @@ export function WeekHero({
   actions?: React.ReactNode;
   /**
    * Wat er staat in plaats van de week wanneer er de komende zeven dagen niets
-   * van VTK is: in de blok de examenlijn (`ExamLine`). Zonder blijft de lege week.
+   * van VTK is: in de blok de examenlijn (`ExamLine`). Zonder springt de strook
+   * naar de week van het eerstvolgende evenement.
    */
   quiet?: React.ReactNode;
   onOpen: (id: string) => void;
 }) {
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
+  const frame = useHeadFrame();
+  const { width } = useScreenSize();
   // `null` zolang je zelf niets aantikte.
   const [selected, setSelected] = useState<string | null>(null);
-  const days = useMemo(() => Array.from({ length: WEEK_DAYS }, (_, i) => addDays(today, i)), [today]);
+  // De eerste dag vanaf vandaag waarop VTK iets doet, of `null` als er niets meer komt.
+  const nextDay = useMemo(() => {
+    let first: string | null = null;
+    for (const event of events) {
+      for (const key of eventDayKeys(event)) {
+        if (key >= today && (first === null || key < first)) first = key;
+      }
+    }
+    return first;
+  }, [events, today]);
+  // Is er deze week niets en staat er geen examenlijn, dan de week van het volgende evenement.
+  const jump = !quiet && nextDay !== null && nextDay >= addDays(today, WEEK_DAYS);
+  const start = jump && nextDay ? mondayOf(nextDay) : today;
+  const days = useMemo(() => Array.from({ length: WEEK_DAYS }, (_, i) => addDays(start, i)), [start]);
+  // Komt er niets meer: enkel het logo, je naam en de knoppen.
+  const bare = !quiet && nextDay === null;
 
   // Op geel hoort een donkere statusbalk, op navy en zwart een lichte.
   useStatusBar(HEAD.statusBar);
@@ -106,7 +127,7 @@ export function WeekHero({
   const cardWidth = single ? width - SIDE * 2 : width - SIDE * 2 - PEEK;
 
   return (
-    <View style={[styles.hero, { paddingTop: insets.top + SPACING.sm }]}>
+    <View style={[styles.hero, { paddingTop: insets.top + SPACING.sm }, frame]}>
       <View style={styles.top}>
         <View style={styles.brand}>
           <Image
@@ -123,12 +144,12 @@ export function WeekHero({
         {actions}
       </View>
 
-      {firstBusy === null && quiet ? (
+      {bare ? null : firstBusy === null && quiet ? (
         quiet
       ) : (
         <>
           <Text accessibilityRole="header" style={styles.title}>
-            {t('Deze week bij VTK', 'This week at VTK')}
+            {jump ? weekOf(start, locale) : t('Deze week bij VTK', 'This week at VTK')}
           </Text>
 
           <View style={styles.strip}>
@@ -283,6 +304,16 @@ function dayTitle(key: string, today: string, locale: AppLocale): string {
   if (key === addDays(today, 1)) return t('Morgen', 'Tomorrow');
   const label = formatDay(`${key}T12:00:00Z`, locale);
   return label.charAt(0).toUpperCase() + label.slice(1);
+}
+
+/** "Week van 8 februari": de kop van een week die niet deze week is. */
+function weekOf(key: string, locale: AppLocale): string {
+  const label = new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'nl-BE', {
+    timeZone: 'UTC',
+    day: 'numeric',
+    month: 'long',
+  }).format(new Date(`${key}T12:00:00Z`));
+  return t(`Week van ${label}`, `Week of ${label}`);
 }
 
 /** "MA", "DI": de dag in twee letters, op UTC-middag zodat geen tijdzone hem verschuift. */

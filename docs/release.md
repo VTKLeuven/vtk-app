@@ -186,19 +186,41 @@ runners van GitHub Actions, die voor een publieke repo gratis zijn:
   laadt op naar TestFlight. Wat er eenmalig voor nodig is, staat in
   `scripts/ios-release/README.md`.
 
-Starten doe je op vtk.be onder **Admin › App › App releases** (recht
-`app.release`), of in GitHub onder Actions. Het buildnummer en de `versionCode`
-houdt EAS daar niet bij: iOS neemt het hoogste in App Store Connect plus één,
-Android `ANDROID_BASE_VERSION_CODE` plus het runnummer. `eas build` blijft werken
-naast deze twee; beide zetten het kanaal `production` in de build.
+**Met de hand: Actions › "App naar de stores"** (`release.yml`, december 2026). Je vult
+enkel de versie in (`1.7.4`) en drukt op Run; Android en iOS bouwen tegelijk. Android gaat
+naar productie en wordt ingediend; wil Google dat niet vanzelf (een afgekeurde of lopende
+review), dan probeert de build het nog eens zonder indienen, en dien je in de Play Console
+zelf in. iOS gaat naar TestFlight; koppelen aan de versie en indienen doe je in App Store
+Connect. Faalt één platform, dan herstart "Re-run failed jobs" enkel dat ene.
 
-**Wissel je tussen de twee, zet dan eerst de teller van EAS gelijk.** EAS weet niets
-van wat de workflow naar Google stuurde: na 1.6.1 (versionCode 25 uit de workflow)
-stond EAS nog op 18, en Google weigert een versionCode die niet hoger is dan wat het al
-heeft. `npx eas-cli@latest build:version:set -p android -e production` op de hoogste
-versionCode in de Play Console; de build zelf telt er dan één bij (december 2026: 25,
-en 1.7.2 werd 26). Omgekeerd moet `ANDROID_BASE_VERSION_CODE` plus het volgende
-runnummer boven de laatste EAS-build liggen.
+Die twee met alle opties ("Android, alle opties" en "iOS, alle opties") blijven voor
+vtk.be: **Admin › App › App releases** (recht `app.release`) start ze met hun inputs
+(`lib/app-releases.ts` op de site, ook voor SchussElo). Haal daar geen input weg zonder
+de site mee te nemen: GitHub weigert een input die de workflow niet kent.
+
+**De nummers gaan vanzelf.** iOS neemt het hoogste buildnummer in App Store Connect plus
+één, Android het hoogste versionCode dat Google Play kent plus één
+(`scripts/play-version-code.mjs`: elke bundle die ooit opgeladen werd en wat er op een
+track staat). Tot 16 december 2026 was dat voor Android `ANDROID_BASE_VERSION_CODE` plus
+het runnummer, en dat liep uit de pas met EAS ("Version code 26 has already been used").
+`eas build` blijft werken naast deze twee; beide zetten het kanaal `production` in de
+build.
+
+**Build en update moeten dezelfde config zien** (17 december 2026). Met de
+`fingerprint`-policy komt een update enkel aan bij een build waarvan de hele Expo-config
+gelijk is, en `eas update --environment production` rekent die op je eigen machine met de
+EAS-omgeving `production` (`APP_VARIANT`, `VTK_FAMILY_CONTROLS=1`). Daarom staat het kanaal
+(`updates.requestHeaders`) in `app.config.ts` en niet in een stap van de workflow, en
+zetten beide workflows `VTK_FAMILY_CONTROLS=1`, ook Android: die vlag verandert de config
+voor beide platformen. Tot die dag schreef de workflow het kanaal in `app.json` en zette
+Android de vlag niet, en geen enkele update kwam bij 1.7.3 aan. Zet een nieuwe
+omgevingsvariabele die `app.config.ts` leest dus in de workflow én bij EAS. Versie,
+versionCode en buildnummer tellen niet mee. Bouw je met EAS, zet dan de teller van EAS eerst gelijk met wat de stores al
+hebben: `npx eas-cli@latest build:version:set -p android -e production` op de hoogste
+versionCode in de Play Console (en voor iOS hetzelfde met het buildnummer).
+
+**"The job was not acquired by Runner"** bij iOS: GitHub had geen Mac vrij. Dat ligt niet
+aan de app; kies "Re-run failed jobs", of bouw die keer met EAS.
 
 ## Na de release
 
@@ -210,8 +232,8 @@ wanneer je dat zelf beslist. De preview krijgt zoals altijd elke push naar
 npx eas-cli@latest update --branch production --environment production --message "..."
 ```
 
-Een agent stelt dat zelf voor zodra een wijziging enkel JavaScript of assets raakt, en
-publiceert pas na een OK op de lijst commits die meegaan. Wanneer dat kan en hoe, staat
+Een agent publiceert dat sinds 14 december 2026 zelf na de preview-update, zonder OK,
+zodra een wijziging enkel JavaScript of assets raakt, en zegt welke commits meegingen. Wanneer dat kan en hoe, staat
 in `AGENTS.md` onder "De stores".
 
 **Wanneer een update aankomt** (december 2026, `src/updates.ts`): de app vraagt kort
@@ -234,11 +256,84 @@ zit, een SDK-sprong) vraagt een nieuwe build, een hogere `version` in `app.json`
 en een nieuwe review. Door de fingerprint komt een update die die nieuwe native
 kant nodig heeft, niet bij een oudere store-build aan; ze wacht op de nieuwe.
 
+## Een native fix op een branch, terwijl main blijft updaten
+
+Een native wijziging op `main` verandert de fingerprint. Vanaf die push komt geen enkele
+productie-update nog aan bij de store-build die mensen hebben, en dat blijft zo tot Apple
+de nieuwe versie goedkeurt en ze live staat. Dat kan dagen duren. Daarom gaat een native
+fix sinds 21 december 2026 op een eigen branch, en blijft `main` op de runtime van de
+store:
+
+1. **Maak de branch van `main`** en zet daar enkel de native wijziging op (wat in
+   `modules/`, `targets/` of de Expo-config zit), plus een hogere `version` in `app.json`.
+   JavaScript dat ook zonder de nieuwe native kant werkt, hoort op `main`: dat gaat meteen
+   als update mee.
+2. **Reken de fingerprint na**, op `main` en op de branch, voor beide platformen:
+   `APP_VARIANT=production VTK_FAMILY_CONTROLS=1 npx expo-updates runtimeversion:resolve --platform <ios|android>`.
+   Op `main` moet ze gelijk blijven aan die van de store-build; op de branch verschilt ze
+   enkel op het platform dat de fix raakt. `version` telt niet mee.
+3. **Bouw uit een schone worktree van de branch** (`git worktree add`, met `node_modules`
+   als symlink): `npx eas-cli@latest build --profile production --platform ios`, en daarna
+   `npx eas-cli@latest submit --platform ios --profile production --id <build>`. De runtime
+   van de build staat in de IPA, in `Payload/VTK.app/EXUpdates.bundle/fingerprint`.
+4. **Werk gewoon verder op `main`** en publiceer updates zoals altijd. Zet intussen geen
+   native wijziging op `main`; reken bij elke push na dat de fingerprint niet bewoog.
+5. **Is de versie goedgekeurd en live**, merge dan de branch in `main` en publiceer meteen
+   een productie-update: vanaf dan heeft `main` de runtime van de nieuwe build. Wie de
+   nieuwe versie al had, draaide tot dan de JavaScript uit de build zelf; wie de app nog
+   niet bijwerkte, krijgt geen updates meer tot hij dat doet.
+
+Zet de runtime niet met de hand vast (`runtimeVersion` als tekst in `app.config.ts`) om
+oude en nieuwe build allebei te bereiken. Zolang dat zo staat, beschermt de fingerprint
+niets meer, en een native wijziging van iemand anders stuurt dan updates naar builds die
+ze niet aankunnen. Een `.fingerprintignore` helpt ook niet: een bestand weglaten verandert
+de hash van zijn map evengoed.
+
+### Nu: iOS 1.7.4 op `ios-slot-54`
+
+Stand op 21 december 2026.
+
+| | `main` | `ios-slot-54` |
+|---|---|---|
+| Commit | vanaf `8b84f9cc` | `c7a78b88` |
+| `version` in `app.json` | 1.7.2 | 1.7.4 |
+| Runtime iOS | `fed85056…` (= de store-build 1.7.3) | `97fc8003…` |
+| Runtime Android | `4a1345e1…` | `4a1345e1…` (gelijk) |
+
+- **Wat erin zit**: het slot op een iPhone (intake #54: na pauzeren en hervatten bleven
+  de apps open) en `invalidDateComponents` (een lid kon zijn apps nooit op slot zetten).
+  Enkel `FocusLock.swift`, `VtkFocusModule.swift` en `FocusMonitor.swift`; de uitleg
+  staat op de branch in `docs/blokken-slot.md`. Op `main` staat enkel de JavaScript
+  daarvoor (`relockOnIos` in `src/focus.ts`), en die werkt met beide builds.
+- **De build**: EAS-build `b3905371` (1.7.4, buildnummer 32), met kanaal `production` en
+  runtime `97fc8003…` in de IPA nagekeken. Op 21 december 2026 opgeladen naar App Store
+  Connect (submission `384188f4`). Koppelen aan versie 1.7.4 en **Submit for Review** doe
+  je daar zelf.
+- **Android heeft geen nieuwe build nodig.** De fix raakt enkel iOS, en ook na de merge
+  blijft de Android-fingerprint gelijk. Android 1.7.3 houdt zijn eigen manier van
+  publiceren (zie `AGENTS.md`).
+- **Is 1.7.4 live in de App Store**:
+  1. `git merge ios-slot-54` op `main`, en `npm run check`.
+  2. Reken na dat de iOS-runtime nu `97fc8003…` is.
+  3. Push, en publiceer de preview- en de productie-update zoals altijd.
+  4. Haal dit deel ("Nu: iOS 1.7.4") weg en de regel erover in `AGENTS.md`, en verwijder
+     de branch.
+- **Moet er intussen nog een iOS-build**, bouw dan van `ios-slot-54` na een merge van
+  `main` erin, nooit van `main` zelf: zonder de fix zou die build het slot weer breken.
+
 **Het slot bij samen blokken** vraagt een entitlement van Apple en een verklaring
 bij Google. Wat je daarvoor doet, staat in `docs/blokken-slot.md`.
 
-**Push op Android** heeft nog Firebase nodig (FCM): een Firebase-project,
-`google-services.json` in de app (`android.googleServicesFile`) en de
-FCM V1-sleutel bij EAS. Er wordt vandaag nog niets verstuurd (zie
-`docs/architecture.md`), dus dit hoeft niet voor de eerste release, maar het is
-een native wijziging en dus een nieuwe build wanneer het er komt.
+**Push op Android** loopt via Firebase (FCM), project `vtk-app` (sinds 13
+december 2026). Twee stukken: `google-services.json` staat in de repo en in
+`app.json` (`android.googleServicesFile`), en de sleutel om te versturen (een
+service account `firebase-adminsdk` van dat project) staat bij EAS onder
+Credentials › Android › be.vtk.app › FCM V1. Het bestand is geen geheim (het zit
+in elke APK, en zijn sleutel werkt enkel voor `be.vtk.app`) en staat bewust in de
+repo en niet als variabele bij EAS: `eas update` rekent de fingerprint op je eigen
+machine uit, en zonder het bestand daar zou elke update naast de Android-build
+vallen. De sleutel bij EAS is wel een geheim: nooit in de repo. Een Android-build
+van voor die datum heeft geen Firebase en kan geen token krijgen; de app zegt dat
+dan eerlijk (`unsupported` in `src/push.ts`), en een nieuwe build meldt wie al
+toestemming gaf stil aan (`retryAndroidPush`). In Expo Go op Android werkt push
+niet, sinds SDK 53.

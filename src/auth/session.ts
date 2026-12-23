@@ -33,9 +33,11 @@ import type { AppViewer } from '../api/contract';
 /** Waar de WebView na het inloggen op uitkomt. Kort, en van ons. */
 const LOGIN_LANDING = '/account';
 
-export function loginUrl(options: { passwordFirst?: boolean } = {}): string {
+export function loginUrl(options: { passwordFirst?: boolean; next?: string } = {}): string {
   const prefix = IS_EN ? '/en' : '';
-  const query = new URLSearchParams({ next: LOGIN_LANDING });
+  // Op het web (app.vtk.be) is `next` een volledig adres terug naar de app; de site
+  // laat dat toe voor elk https-adres op *.vtk.be (`isSafeRedirectUrl`).
+  const query = new URLSearchParams({ next: options.next ?? LOGIN_LANDING });
   if (options.passwordFirst) query.set('wachtwoord', '1');
   return `${baseUrl()}${prefix}/inloggen?${query.toString()}`;
 }

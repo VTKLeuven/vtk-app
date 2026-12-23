@@ -36,8 +36,8 @@ const PREVIOUS: Record<AppStudyCityPeriod, string> = {
 };
 
 /**
- * Statistieken: je studeertijd in detail (december 2026), vanaf Mijn Leuven: je ritme,
- * een tijdlijn, hoelang je zit, en elke keer apart, die je kan inkorten of weggooien.
+ * Statistieken: je studeertijd in detail (december 2026), vanaf Mijn Leuven: een tijdlijn,
+ * elke keer apart (die je kan inkorten of weggooien), je ritme en hoelang je zit.
  * Een groepsgenoot ziet een deel hiervan (`studiegenoot/[id]`), zoals in YeolPumTa.
  */
 export default function BlokStatistiekenScreen() {
@@ -171,7 +171,7 @@ function Details({ stats, onChanged }: { stats: AppStudyStats; onChanged: () => 
           )}
           <Fact label={t('Gaan zitten', 'Sat down')} value={t(`${stats.sessions} keer`, count(stats.sessions, 'time', 'times'))} />
           <Fact label={t('Gemiddeld per keer', 'Average per session')} value={formatSpan(stats.seconds / Math.max(1, stats.sessions))} />
-          <Fact label={t('Langste keer', 'Longest session')} value={formatSpan(stats.longestSeconds)} />
+          <Fact label={t('Langste stuk zonder pauze', 'Longest stretch without a break')} value={formatSpan(stats.longestSeconds)} />
           <Fact label={t('Met je apps op slot', 'With your apps locked')} value={`${Math.round((stats.lockedSeconds / stats.seconds) * 100)}%`} />
           {stats.pausedSeconds !== undefined ? (
             <>
@@ -192,6 +192,12 @@ function Details({ stats, onChanged }: { stats: AppStudyStats; onChanged: () => 
         </View>
       </Card>
 
+      {stats.sittings && (oneDay || stats.period === 'week') ? (
+        <Timeline title={t('Wanneer je studeerde', 'When you studied')} days={stats.days.map((day) => day.date)} sittings={stats.sittings} />
+      ) : null}
+
+      {stats.sittings && stats.period !== 'maand' ? <SittingList sittings={stats.sittings} onChanged={onChanged} /> : null}
+
       {stats.rhythm ? (
         <Card>
           <Text style={styles.cardTitle}>{t('Je ritme', 'Your rhythm')}</Text>
@@ -211,10 +217,6 @@ function Details({ stats, onChanged }: { stats: AppStudyStats; onChanged: () => 
             )}
           </View>
         </Card>
-      ) : null}
-
-      {stats.sittings && (oneDay || stats.period === 'week') ? (
-        <Timeline title={t('Wanneer je studeerde', 'When you studied')} days={stats.days.map((day) => day.date)} sittings={stats.sittings} />
       ) : null}
 
       {stats.period === 'jaar' ? (
@@ -266,7 +268,6 @@ function Details({ stats, onChanged }: { stats: AppStudyStats; onChanged: () => 
       {stats.modes && stats.modes.length > 1 ? (
         <RowsCard title={t('Per manier', 'Per mode')} rows={stats.modes.map((entry) => ({ label: MODES[entry.mode], seconds: entry.seconds }))} />
       ) : null}
-      {stats.sittings && stats.period !== 'maand' ? <SittingList sittings={stats.sittings} onChanged={onChanged} /> : null}
     </>
   );
 }
@@ -308,7 +309,7 @@ function AllTime({ stats }: { stats: AppStudyStats }) {
         {allTime.sessions !== undefined ? (
           <Fact label={t('Gaan zitten', 'Sat down')} value={t(`${allTime.sessions} keer`, count(allTime.sessions, 'time', 'times'))} />
         ) : null}
-        {allTime.longestSeconds ? <Fact label={t('Langste keer ooit', 'Longest session ever')} value={formatSpan(allTime.longestSeconds)} /> : null}
+        {allTime.longestSeconds ? <Fact label={t('Langste stuk zonder pauze ooit', 'Longest stretch ever without a break')} value={formatSpan(allTime.longestSeconds)} /> : null}
         {allTime.bestDay ? (
           <Fact label={t(`Beste dag, ${shortDay(allTime.bestDay.date)}`, `Best day, ${shortDay(allTime.bestDay.date)}`)} value={formatSpan(allTime.bestDay.seconds)} />
         ) : null}
@@ -326,10 +327,10 @@ function AllTime({ stats }: { stats: AppStudyStats }) {
 function Fact({ label, value }: { label: string; value: string }) {
   return (
     <View style={styles.fact} accessible accessibilityLabel={`${label}: ${value}`}>
+      <Text style={styles.hint}>{label}</Text>
       <Text style={styles.factValue} numberOfLines={1} adjustsFontSizeToFit>
         {value}
       </Text>
-      <Text style={styles.hint}>{label}</Text>
     </View>
   );
 }
@@ -341,7 +342,9 @@ const styles = StyleSheet.create({
   stale: { opacity: 0.45 },
   cardTitle: { ...TYPE.cardTitle, color: COLORS.ink, marginBottom: SPACING.md },
   grid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: SPACING.lg },
-  fact: { width: '50%', paddingRight: SPACING.sm },
+  // Eerst wat het is, dan het getal (een lid vond het omgekeerd niet vlot lezen). Naar onder
+  // uitgelijnd, zodat twee getallen naast elkaar gelijk staan ook als een uitleg twee regels is.
+  fact: { width: '50%', paddingRight: SPACING.sm, justifyContent: 'flex-end' },
   factValue: { fontFamily: FONTS.bold, fontSize: 20, letterSpacing: -0.5, color: COLORS.strong },
   hint: { ...TYPE.small, color: COLORS.muted },
 });

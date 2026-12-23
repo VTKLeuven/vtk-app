@@ -1,16 +1,20 @@
 import { Image } from 'expo-image';
+import { memo } from 'react';
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { STUDY_AVATAR_DRAWN, STUDY_AVATAR_FIGURE, type AppStudyLandmark, type AppStudyMemberState } from '../../api/contract';
-import { drawingUri } from '../../avatar/drawing';
+import { useDrawingUri } from '../../avatar/drawing';
 import { AVATARS, COIN } from '../../blokken/avatars';
 import { landmarkProgress } from '../../blokken/buildings';
 import type { Plot } from '../../blokken/layout';
-import { buildingSprite, craneSprite, landmarkSprite, type Look, type Sprite } from '../../blokken/sprites';
+import type { StudyTier } from '../../blokken/status';
+import { buildingSprite, craneSprite, craneWorkAt, landmarkSprite, ruinSprite, type Look, type Sprite } from '../../blokken/sprites';
 import { t } from '../../i18n';
 import { initials } from '../../planning/friends';
 import { COLORS, FONTS, RADIUS, TYPE } from '../../theme/tokens';
 import { FigurePortrait } from './Figuur';
+import { CraneSite } from './Kraan';
+import { StudyStatus } from './StudyStatus';
 
 /** De beelden en kleine bouwstenen die de schermen van Samen blokken delen. */
 
@@ -19,6 +23,8 @@ export const DAY_LOOK: Look = { theme: 'gewoon', night: false };
 /**
  * Een gebouw, of de werf ervan zolang `progress` onder 1 zit. `crane` zet er een
  * kraan bij en houdt het beeld even hoog, zodat er niets verspringt terwijl je bouwt.
+ * `ruin`: een werf die niet af raakte, als ruïne (`ruinSprite`). `working` (met `crane`): de kraan
+ * bouwt echt (`CraneSite`), en staat stil zodra het `false` is; zonder blijft het de vaste kraan.
  */
 export function BuildingImage({
   building,
@@ -26,6 +32,8 @@ export function BuildingImage({
   look = DAY_LOOK,
   width,
   crane = false,
+  ruin = false,
+  working,
   label,
 }: {
   building: string;
@@ -33,8 +41,16 @@ export function BuildingImage({
   look?: Look;
   width: number;
   crane?: boolean;
+  ruin?: boolean;
+  working?: boolean;
   label?: string;
 }) {
+  const work = crane && !ruin && working !== undefined ? craneWorkAt(building, progress) : null;
+  if (work) {
+    const sprite = buildingSprite(building, progress, look);
+    return <CraneSite building={sprite} z={work.z} stop={work.stop} look={look} width={width} working={Boolean(working)} label={label} />;
+  }
+  if (ruin) return <Picture sprite={ruinSprite(building, progress, look)} under={null} progress={progress} width={width} label={label} />;
   return <Picture sprite={buildingSprite(building, progress, look)} under={crane ? craneSprite(look) : null} progress={progress} width={width} label={label} />;
 }
 
@@ -105,15 +121,41 @@ export function AvatarImage({ avatar, size }: { avatar: string; size: number }) 
 }
 
 /** Een getekende avatar (`STUDY_AVATAR_DRAWN`), even groot en even rond als de andere. */
-export function DrawingImage({ drawing, size, label }: { drawing: string; size: number; label?: string }) {
-  const uri = drawingUri(drawing, size > 60 ? 12 : 6);
+export const DrawingImage = memo(function DrawingImage({ drawing, size, label }: { drawing: string; size: number; label?: string }) {
+  const uri = useDrawingUri(drawing, size > 60 ? 12 : 6);
   const shape = { width: size, height: size, borderRadius: size * 0.28 };
   if (!uri) return <View style={[styles.avatar, shape]} />;
   return <Image source={{ uri }} accessibilityLabel={label ?? t('Getekende avatar', 'Drawn avatar')} style={[styles.avatar, shape]} />;
-}
+});
 
-/** De gekozen avatar van een lid, anders zijn profielfoto, anders zijn initialen. `ring`: een gele rand wie bezig is. */
-export function MemberAvatar({ member, size = 36, ring = true }: { member: AppStudyMemberState; size?: number; ring?: boolean }) {
+/**
+ * De gekozen avatar van een lid, anders zijn profielfoto, anders zijn initialen. `ring`: een gele rand wie bezig is.
+ * `status`: hoe lang hij vandaag al studeerde, rond de avatar (`StudyStatus`); dan valt de ring weg.
+ */
+export function MemberAvatar({
+  member,
+  size = 36,
+  ring = true,
+  status,
+}: {
+  member: AppStudyMemberState;
+  size?: number;
+  ring?: boolean;
+  status?: { tier: StudyTier; live: boolean } | null;
+}) {
+  if (status && status.tier > 0) {
+    return (
+      <StudyStatus
+        tier={status.tier}
+        live={status.live}
+        size={size}
+        avatar={member.avatar}
+        drawing={member.avatar === STUDY_AVATAR_DRAWN ? member.drawing : null}
+      >
+        <MemberAvatar member={member} size={size} ring={false} />
+      </StudyStatus>
+    );
+  }
   const live = ring && member.studying ? styles.live : null;
   if (member.avatar === STUDY_AVATAR_FIGURE && member.look) {
     return (

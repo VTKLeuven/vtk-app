@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 
 import type { AppLibrary } from '../api/contract';
 import { LIBRARY_ZONES } from '../library';
+import { alertNotificationsDenied } from '../localNotifications';
 import {
   allowLibraryReminders,
   CHECKIN_MAX,
@@ -18,7 +19,6 @@ import { CARD_SHADOW } from './HomeSection';
 import { useLibraries } from './LibraryCard';
 import { Sheet } from './planning/PlanningSheets';
 import { t } from '../i18n';
-import { alertNotificationsOff } from '../notificationsOff';
 
 /** Het uur van je reservatie gaat per halfuur. */
 const STEP = 30;
@@ -39,7 +39,7 @@ export function LibraryReminders() {
 
   const toggle = async (key: 'reserve' | 'checkIn', next: boolean) => {
     if (next && !(await allowLibraryReminders())) {
-      alertNotificationsOff();
+      alertNotificationsDenied();
       return;
     }
     updateLibraryReminders({ [key]: next });

@@ -143,7 +143,10 @@ function advance(session: AppStudySession, seconds: number): AppStudySession {
       seconds: build.seconds + counted,
       pomodoro: pomodoro ? {
         ...pomodoro,
-        position: (pomodoro.position + seconds) % (pomodoro.focusSeconds + pomodoro.restSeconds),
+        // Wie zelf pauze neemt, heeft geen cyclus: de ronde loopt door tot je pauzeert.
+        position: pomodoro.manual
+          ? pomodoro.position + seconds
+          : (pomodoro.position + seconds) % (pomodoro.focusSeconds + pomodoro.restSeconds),
       } : null,
     },
   };
@@ -170,7 +173,12 @@ export function withPending(overview: AppStudyOverview, userId: string): AppStud
     const { action, locked } = step.input;
     if (locked !== undefined) session = { ...session, locked };
     if (action === 'pause' && !session.paused) session = { ...session, paused: true, pausedAt: new Date(step.at).toISOString() };
-    if (action === 'resume') session = { ...session, paused: false, pausedAt: null };
+    if (action === 'resume' && session.paused) {
+      // Zoals de site: na een pauze die je zelf nam, begint een nieuwe ronde.
+      const pomodoro = session.build?.pomodoro;
+      const build = session.build && pomodoro?.manual ? { ...session.build, pomodoro: { ...pomodoro, position: 0 } } : session.build;
+      session = { ...session, paused: false, pausedAt: null, build };
+    }
   }
   if (!changed) return overview;
   const now = Math.max(clock, Date.now());

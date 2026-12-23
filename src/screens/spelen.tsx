@@ -2,6 +2,7 @@ import { RefreshControl, StyleSheet, Text, View } from 'react-native';
 
 import { HeadScroll } from '../components/HeadScroll';
 import { PageHead } from '../components/PageHead';
+import { GameStop } from '../components/spel/GameStop';
 import { AlmadleCard, DuelRow, FactCard, GameTile, QuizCard } from '../components/spel/SpelCards';
 import { ScreenState } from '../components/ScreenState';
 import { Button, CardList, SectionHeading, StaleNotice } from '../components/ui';
@@ -9,6 +10,7 @@ import { t } from '../i18n';
 import { useTabRouter } from '../navigation';
 import { formatDay } from '../format';
 import { lineupGames } from '../spel/games';
+import { useGamesOffUntil } from '../spel/stop';
 import { useSpel } from '../spel/useSpel';
 import { useApp } from '../state/app';
 import { COLORS, FONTS, SPACING } from '../theme/tokens';
@@ -19,12 +21,14 @@ import { COLORS, FONTS, SPACING } from '../theme/tokens';
  * `lineupGames`). Een uitdaging voor een spel dat er niet meer staat, speel je
  * nog altijd uit. De scores en ranglijsten komen van de server
  * (`/api/app/v1/spel`); de spelletjes zelf draaien hier. Zonder login kan je
- * spelen, maar telt er niets en is er geen quiz.
+ * spelen, maar telt er niets en is er geen quiz. Zette je de spelletjes uit (`GameStop`),
+ * dan blijft enkel het weetje over.
  */
 export default function SpelenScreen() {
   const router = useTabRouter();
   const { viewer, locale } = useApp();
   const resource = useSpel();
+  const off = useGamesOffUntil() !== null;
 
   if (resource.loading) return <ScreenState title={t('Spelen', 'Games')} resource={resource} label={t('Spelen ophalen', 'Loading games')} />;
   if (!resource.data) {
@@ -48,10 +52,14 @@ export default function SpelenScreen() {
     >
       {resource.stale ? <StaleNotice onRetry={() => void resource.refresh()} /> : null}
       <FactCard fact={spel.fact} />
-      <QuizCard quiz={spel.quiz} onPress={() => router.push(viewer ? '/quiz' : '/inloggen')} />
-      <AlmadleCard onPress={() => router.push('/almadle')} />
+      {off ? null : (
+        <>
+          <QuizCard quiz={spel.quiz} onPress={() => router.push(viewer ? '/quiz' : '/inloggen')} />
+          <AlmadleCard onPress={() => router.push('/almadle')} />
+        </>
+      )}
 
-      {viewer && spel.friendCount === 0 ? (
+      {!off && viewer && spel.friendCount === 0 ? (
         <View style={styles.friends}>
           <Text style={styles.friendsText}>
             {t(
@@ -63,7 +71,7 @@ export default function SpelenScreen() {
         </View>
       ) : null}
 
-      {duels.length > 0 ? (
+      {!off && duels.length > 0 ? (
         <View style={styles.section}>
           <SectionHeading>{t('Uitdagingen', 'Challenges')}</SectionHeading>
           <CardList inset={0}>
@@ -78,7 +86,7 @@ export default function SpelenScreen() {
         </View>
       ) : null}
 
-      {games.length > 0 ? (
+      {!off && games.length > 0 ? (
         <View style={styles.section}>
           <SectionHeading>{t('Spelletjes', 'Games')}</SectionHeading>
           {changesOn ? (
@@ -96,6 +104,8 @@ export default function SpelenScreen() {
           </View>
         </View>
       ) : null}
+
+      <GameStop />
     </HeadScroll>
   );
 }

@@ -17,7 +17,14 @@
  * en een check die dan faalt, leert iedereen hem uit te zetten. De test aan de
  * kant van de site (`apps/web/test/appApiContract.test.ts`) doet hetzelfde in
  * omgekeerde richting.
+ *
+ * `check` kijkt ook de figuur na (`scripts/figuur/check.mjs`): of elk stuk in
+ * `src/avatar/stukken/` in het contract staat met dezelfde prijs, en of het getekend wordt.
+ * Dat staat hier en niet als eigen npm-script, omdat `scripts` in `package.json` bij de
+ * fingerprint van productie hoort: een script erbij, en geen update komt nog bij een
+ * store-build aan (20 december 2026).
  */
+import { spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -28,6 +35,15 @@ const original = join(website, 'apps/web/lib/app-api/contract.ts');
 const copy = join(root, 'src/api/contract.ts');
 const mode = process.argv[2];
 const strict = process.argv.includes('--strict');
+
+if (mode === 'check') {
+  const figuur = spawnSync(
+    process.execPath,
+    ['--disable-warning=MODULE_TYPELESS_PACKAGE_JSON', join(root, 'scripts/figuur/check.mjs')],
+    { stdio: 'inherit' },
+  );
+  if (figuur.status !== 0) process.exit(figuur.status ?? 1);
+}
 
 if (!existsSync(original)) {
   const message = `Geen vtk-website-new gevonden op ${website}; zet VTK_WEBSITE_DIR of clone ze naast deze repo.`;

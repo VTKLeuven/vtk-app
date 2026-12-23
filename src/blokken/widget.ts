@@ -11,10 +11,10 @@ import { formatSpan } from '../format';
 import { t } from '../i18n';
 import { todayKey } from '../monthGrid';
 import { buildingName } from './buildings';
-import { focusWindows, liveBuild, nextBuilding, type LiveBuild } from './clock';
+import { autoCycle, focusWindows, liveBuild, nextBuilding, type LiveBuild } from './clock';
 import { themeToday } from './kerst';
 import { buildProgress, islandLayout, plotsOf, type Plot } from './layout';
-import { BUILDING_STEPS, buildingSprite, craneSprite, type Look, type Sprite } from './sprites';
+import { BUILDING_STEPS, buildingSprite, craneSprite, ruinSprite, type Look, type Sprite } from './sprites';
 
 /**
  * De widgets van samen blokken op een iPhone (december 2026): je stad van deze week
@@ -46,7 +46,8 @@ const STOPWATCH_FRAMES = 8;
 const DEFAULT_OPEN_MS = 3 * 60 * 60 * 1000;
 const MAX_PHASES = 40;
 
-type Frame = { id: string; plots: Plot[]; site: { building: string; progress: number } };
+/** `site.ruin`: je laatste gebouw raakte niet af en is ingestort; dan staat er geen kraan bij. */
+type Frame = { id: string; plots: Plot[]; site: { building: string; progress: number; ruin?: boolean } };
 
 type Clock = { start: number; end: number; down: boolean } | { frozen: number };
 type Bar = { start: number; end: number } | { value: number };
@@ -148,7 +149,11 @@ function planOf(overview: AppStudyOverview, city: AppStudyCity | null, now: numb
 
   // Frame 0 is je stad zonder werf, de laatste is het lege eiland van volgende week.
   const frames: Frame[] = [
-    { id: 'base', plots: base, site: last ? { building: last.building, progress: buildProgress(last) } : { building: 'leeg', progress: 0 } },
+    {
+      id: 'base',
+      plots: base,
+      site: last ? { building: last.building, progress: buildProgress(last), ruin: !last.completed } : { building: 'leeg', progress: 0 },
+    },
   ];
   const marks = liveMarks(session, now);
   for (const mark of marks) {
@@ -203,6 +208,8 @@ function planOf(overview: AppStudyOverview, city: AppStudyCity | null, now: numb
         if (begin > now) events.add(begin);
         if (end > now && end < closesAt) events.add(end);
       }
+      const due = breakDueAt(session);
+      if (due !== null && due > now && due < closesAt) events.add(due);
     }
   }
 
@@ -273,7 +280,7 @@ function whenCounted(session: AppStudySession, live: LiveBuild, now: number, clo
   if (session.paused) return null;
   const left = (goal - live.seconds) * 1000;
   if (left <= 0) return now;
-  if (!session.build?.pomodoro) return now + left < closesAt ? now + left : null;
+  if (!autoCycle(session.build)) return now + left < closesAt ? now + left : null;
   let rest = left;
   for (const [begin, end] of focusWindows(session, overviewAt, closesAt)) {
     const from = Math.max(begin, now);
@@ -282,6 +289,12 @@ function whenCounted(session: AppStudySession, live: LiveBuild, now: number, clo
     rest -= end - from;
   }
   return null;
+}
+
+/** Wanneer je werkblok om is als je de pauze van een pomodoro zelf neemt, anders `null`. */
+function breakDueAt(session: AppStudySession): number | null {
+  const pomodoro = session.build?.pomodoro;
+  return pomodoro?.manual ? overviewAt + (pomodoro.focusSeconds - pomodoro.position) * 1000 : null;
 }
 
 function sessionPhase(
@@ -313,7 +326,8 @@ function sessionPhase(
   const target = build?.targetSeconds ?? null;
   const common = { from: sec(at), frame, title: buildingName(live.building), subtitle };
   const pomodoro = live.pomodoro;
-  const cycle = build?.pomodoro;
+  // Wie zelf pauze neemt, heeft geen cyclus: zie `breakDueAt`.
+  const cycle = autoCycle(build);
 
   if (session.paused) {
     return { ...common, state: 'paused', hint: t('Gepauzeerd', 'Paused'), clock: { frozen: live.seconds }, bar: { value: live.progress } };
@@ -350,6 +364,25 @@ function sessionPhase(
       clock: { start: sec(at - live.seconds * 1000), end: sec(closesAt), down: false },
       bar: { value: 1 },
     };
+  }
+  const due = breakDueAt(session);
+  if (due !== null && build?.pomodoro) {
+    // Zoals Blokken zelf: aftellen tot je pauze, daarna optellen hoelang je langer doorwerkt (intake #56).
+    return at < due
+      ? {
+          ...common,
+          state: 'running',
+          hint: t('tot je pauze', 'until your break'),
+          clock: { start: sec(at), end: sec(due), down: true },
+          bar: { start: sec(due - build.pomodoro.focusSeconds * 1000), end: sec(due) },
+        }
+      : {
+          ...common,
+          state: 'running',
+          hint: t('langer dan je werkblok', 'past your work block'),
+          clock: { start: sec(due), end: sec(closesAt), down: false },
+          bar: { value: 1 },
+        };
   }
   if (target !== null) {
     const done = whenCounted(session, liveBuild(session, (now - overviewAt) / 1000) ?? live, now, closesAt, target) ?? closesAt;
@@ -403,7 +436,7 @@ function artOf(frames: DrawFrame[], day: Look) {
   const pieces: ArtPiece[] = [];
   // Elke werf even hoog, zodat het gebouw niet verspringt wanneer het groeit.
   const siteHeight = Math.max(
-    ...frames.flatMap(({ site }) => [buildingSprite(site.building, site.progress, day).h, hasCrane(site) ? craneSprite(day).h : 0]),
+    ...frames.flatMap(({ site }) => [siteSprite(site, day).h, hasCrane(site) ? craneSprite(day).h : 0]),
   );
 
   for (const night of [false, true]) {
@@ -424,7 +457,7 @@ function artOf(frames: DrawFrame[], day: Look) {
       pieces.push({ name: `${frame.id}-city-${suffix}`, width: ground.w, height: ground.h + room, scale: 1, maxPixels: CITY_PIXELS, layers });
 
       // De werf alleen.
-      const sprite = buildingSprite(frame.site.building, frame.site.progress, look);
+      const sprite = siteSprite(frame.site, look);
       const site = [layer(sprite, 0, siteHeight - sprite.h)];
       if (hasCrane(frame.site)) site.unshift(layer(crane, 0, siteHeight - crane.h));
       pieces.push({ name: `${frame.id}-site-${suffix}`, width: sprite.w, height: siteHeight, scale: SITE_SCALE, maxPixels: 0, layers: site });
@@ -433,7 +466,9 @@ function artOf(frames: DrawFrame[], day: Look) {
   return { sources, pieces };
 }
 
-const hasCrane = (site: Frame['site']) => site.progress < 1 && site.building !== 'leeg';
+const hasCrane = (site: Frame['site']) => site.progress < 1 && !site.ruin && site.building !== 'leeg';
+const siteSprite = (site: Frame['site'], look: Look) =>
+  site.ruin ? ruinSprite(site.building, site.progress, look) : buildingSprite(site.building, site.progress, look);
 
 // ── Hulp ────────────────────────────────────────────────────────────────────
 

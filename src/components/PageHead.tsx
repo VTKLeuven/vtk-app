@@ -12,6 +12,7 @@ import type { AppImageCrop } from '../api/contract';
 import { CroppedPhoto } from './CroppedPhoto';
 import { CARD_SHADOW } from './HomeSection';
 import { t } from '../i18n';
+import { useHeadFrame } from '../layout';
 
 export type HeadTab<T extends string> = {
   value: T;
@@ -66,6 +67,7 @@ export function PageHead<T extends string = string>({
   tabs,
   compact = false,
   inline = false,
+  onBack,
   children,
 }: {
   title: string;
@@ -85,10 +87,16 @@ export function PageHead<T extends string = string>({
    * of eronder. Voor een scherm dat elke pixel nodig heeft, zoals Beheer.
    */
   inline?: boolean;
+  /**
+   * Wat de terugknop doet in plaats van een scherm terug: een WebView die eerst
+   * door haar eigen geschiedenis gaat.
+   */
+  onBack?: () => void;
   /** Extra inhoud onderaan de kop, op papier. */
   children?: React.ReactNode;
 }) {
   const insets = useSafeAreaInsets();
+  const frame = useHeadFrame();
   const router = useRouter();
   const showBack = back && router.canGoBack();
   useStatusBar(HEAD.statusBar);
@@ -99,13 +107,13 @@ export function PageHead<T extends string = string>({
   if (inline || (showBack && !compact)) {
     const long = title.length > LONG_TITLE;
     return (
-      <View style={[styles.head, styles.headInline, { paddingTop: insets.top + SPACING.xs }]}>
+      <View style={[styles.head, styles.headInline, { paddingTop: insets.top + SPACING.xs }, frame]}>
         <View style={styles.inlineRow}>
           {showBack ? (
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={backLabel}
-              onPress={() => router.back()}
+              onPress={onBack ?? (() => router.back())}
               hitSlop={8}
               style={({ pressed }) => [styles.back, styles.backInline, pressed && styles.pressed]}
             >
@@ -167,13 +175,14 @@ export function PageHead<T extends string = string>({
         styles.head,
         compact && styles.headCompact,
         { paddingTop: insets.top + (compact ? SPACING.xs : SPACING.sm) },
+        frame,
       ]}
     >
       {showBack ? (
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={backLabel}
-          onPress={() => router.back()}
+          onPress={onBack ?? (() => router.back())}
           hitSlop={8}
           style={({ pressed }) => [
             styles.back,
@@ -289,13 +298,14 @@ export function PhotoHead({
   children?: React.ReactNode;
 }) {
   const insets = useSafeAreaInsets();
+  const frame = useHeadFrame();
   const router = useRouter();
   const showBack = back && router.canGoBack();
   useStatusBar('light');
 
   return (
     <View>
-      <View style={[photo.frame, { height: height + insets.top }]}>
+      <View style={[photo.frame, { height: height + insets.top }, frame ? { ...frame, paddingTop: 0, overflow: 'hidden' } : null]}>
         {/* Een foto uit de app zelf staat er meteen; enkel een foto van het net vloeit in. */}
         <CroppedPhoto source={image} crop={crop} kind="hero" />
         {showBack ? (

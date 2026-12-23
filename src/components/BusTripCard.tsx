@@ -31,10 +31,21 @@ import { alertHereDenied, askHere } from '../here';
 import { t } from '../i18n';
 import { useTabRouter } from '../navigation';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../theme/tokens';
-import { placeLabel, useTrainPrefs, windowEndsAt, type Train, type Trip } from '../trains';
+import {
+  brusselsMoment,
+  isFlipped,
+  isPendel,
+  placeLabel,
+  toggleFlip,
+  tripTitle,
+  useTrainPrefs,
+  windowEndsAt,
+  type Train,
+  type Trip,
+} from '../trains';
 import { CARD_SHADOW } from './HomeSection';
 import { AlarmButton, JourneySheet, LineBadge } from './JourneySheet';
-import { TrainHeader, TrainRow, WeekendSheet } from './TrainCard';
+import { lessonFor, LessonLine, TrainHeader, TrainRow, WeekendSheet } from './TrainCard';
 
 type Locale = 'nl' | 'en';
 
@@ -136,8 +147,33 @@ export function BusTripCard({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pinSignature]);
 
-  const title = trip.direction === 'out' ? t('Naar huis', 'Going home') : t('Terug naar Leuven', 'Back to Leuven');
+  const title = tripTitle(trainPrefs, trip.direction);
   const label = placeLabel(trainPrefs, trip.home);
+  // Wie pendelt (december 2026): de pijlen draaien de rit om tot het volgende omslagmoment,
+  // en onder de kop staat van waar naar waar, of tot wanneer ze omgedraaid is.
+  const pendel = isPendel(trainPrefs);
+  const flipped = pendel && isFlipped(trainPrefs);
+  const homeText = label === trip.home.name ? label : `${label}, ${trip.home.name}`;
+  const leuvenPlace = trip.direction === 'out' ? prefs.leave : prefs.arrive;
+  const leuvenText =
+    trip.direction === 'out' && prefs.fromHere
+      ? t('Waar je nu bent', 'Where you are now')
+      : leuvenPlace
+        ? shortPlace(leuvenPlace)
+        : (trip.direction === 'out' ? trip.from : trip.to).name;
+  const subline = !pendel
+    ? null
+    : flipped && trainPrefs.commute.flipUntil
+      ? t(
+          `Omgedraaid tot ${clockOf(trainPrefs.commute.flipUntil, locale)}. Tik weer op de pijlen om terug te keren.`,
+          `Turned around until ${clockOf(trainPrefs.commute.flipUntil, locale)}. Tap the arrows again to go back.`,
+        )
+      : trip.direction === 'out'
+        ? `${leuvenText} → ${homeText}`
+        : `${homeText} → ${leuvenText}`;
+  // Met "Volgens je lessen": je eerste les als lijn tussen de treinen naar Leuven.
+  const lesson = lessonFor(trainPrefs, trip.direction, brusselsMoment(now).date, now);
+  const lateFrom = lesson ? shownPlans.findIndex((plan) => plan.endAt > lesson.at) : -1;
   // Geen pil in de kop meer (9 december 2026): met het speldje erbij was er geen plaats.
   // Je plek kies je achter de drie puntjes; de schermlezer hoort ze daar.
   const pill = label === trip.home.name ? label : `${label} · ${trip.home.name}`;
@@ -173,6 +209,25 @@ export function BusTripCard({
         >
           <Search color={COLORS.strong} size={17} />
         </Pressable>
+        {pendel ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ selected: flipped }}
+            accessibilityLabel={
+              flipped
+                ? t('Terug naar de gewone richting', 'Back to the usual direction')
+                : trip.direction === 'back'
+                  ? t('Toch naar huis', 'Going home instead')
+                  : t('Toch naar Leuven', 'To Leuven instead')
+            }
+            accessibilityHint={t('Draait de rit om tot het volgende omslagmoment', 'Turns the trip around until the next switch')}
+            onPress={() => toggleFlip()}
+            hitSlop={4}
+            style={({ pressed }) => [styles.round, flipped && styles.flipOn, pressed && styles.pressed]}
+          >
+            <ArrowRightLeft color={flipped ? COLORS.onYellow : COLORS.strong} size={17} />
+          </Pressable>
+        ) : null}
         {busToggle ? (
           <Pressable
             accessibilityRole="switch"
@@ -224,6 +279,12 @@ export function BusTripCard({
         </Pressable>
       </View>
 
+      {subline ? (
+        <Text style={styles.subline} numberOfLines={2}>
+          {subline}
+        </Text>
+      ) : null}
+
       <TrainHeader />
 
       {trains === null ? (
@@ -235,27 +296,31 @@ export function BusTripCard({
       ) : shownPlans.length === 0 ? (
         <Status text={t('Geen treinen meer die je nog haalt.', 'No more trains you can still make.')} />
       ) : (
-        shownPlans.map((plan) => (
-          <TrainRow
-            key={plan.train.key}
-            train={plan.train}
-            first={plan === firstReachable}
-            direction={trip.direction}
-            locale={locale}
-            door={
-              plan.first || plan.last
-                ? {
-                    leaveAt: plan.leaveAt,
-                    endAt: plan.endAt,
-                    line: plan.first?.chosen?.line ?? plan.last?.chosen?.line ?? null,
-                    lineColor: (plan.first?.chosen ?? plan.last?.chosen)?.color ?? null,
-                  }
-                : null
-            }
-            onOpen={() => setJourneyKey(plan.train.key)}
-          />
+        shownPlans.map((plan, index) => (
+          <View key={plan.train.key}>
+            {lesson && index === lateFrom ? <LessonLine lesson={lesson.lesson} /> : null}
+            <TrainRow
+              train={plan.train}
+              late={lesson !== null && lateFrom !== -1 && index >= lateFrom}
+              first={plan === firstReachable}
+              direction={trip.direction}
+              locale={locale}
+              door={
+                plan.first || plan.last
+                  ? {
+                      leaveAt: plan.leaveAt,
+                      endAt: plan.endAt,
+                      line: plan.first?.chosen?.line ?? plan.last?.chosen?.line ?? null,
+                      lineColor: (plan.first?.chosen ?? plan.last?.chosen)?.color ?? null,
+                    }
+                  : null
+              }
+              onOpen={() => setJourneyKey(plan.train.key)}
+            />
+            </View>
         ))
       )}
+      {lesson && lateFrom === -1 && shownPlans.length > 0 ? <LessonLine lesson={lesson.lesson} /> : null}
       {trains && trainsFailed && trainsSavedAt ? (
         <Status
           text={t(
@@ -568,6 +633,8 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.wash,
   },
   busOn: { backgroundColor: COLORS.selected },
+  flipOn: { backgroundColor: COLORS.yellow, borderWidth: 2, borderColor: COLORS.onYellow },
+  subline: { ...TYPE.small, color: COLORS.muted, paddingLeft: 40, paddingRight: 14, marginTop: -2, marginBottom: 6 },
   busOff: { backgroundColor: 'transparent', borderWidth: 1.5, borderColor: COLORS.controlBorder },
   busSlash: { position: 'absolute', width: 24, height: 2, borderRadius: 1, backgroundColor: COLORS.muted, transform: [{ rotate: '-45deg' }] },
   more: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },

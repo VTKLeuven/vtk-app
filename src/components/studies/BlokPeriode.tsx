@@ -1,19 +1,7 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react-native';
 import { useNavigation } from 'expo-router';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import {
-  ScrollView,
-  StyleSheet,
-  Text,
-  useWindowDimensions,
-  View,
-  type LayoutChangeEvent,
-  type NativeScrollEvent,
-  type NativeSyntheticEvent,
-  type ScrollViewInstance,
-  type StyleProp,
-  type ViewStyle,
-} from 'react-native';
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Platform, ScrollView, StyleSheet, Text, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance, type StyleProp, type ViewStyle } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { Easing, runOnJS, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
@@ -21,6 +9,7 @@ import type { AppStudyCityPeriod } from '../../api/contract';
 import { IS_EN, t } from '../../i18n';
 import { COLORS, FONTS, SPACING, TYPE } from '../../theme/tokens';
 import { YellowRoundButton } from '../YellowHead';
+import { useScreenSize } from '../../layout';
 
 /** Een dag, week, maand of academiejaar, en terugbladeren: Mijn Leuven en Statistieken. */
 
@@ -111,7 +100,7 @@ export function PeriodSwipe({
   style?: StyleProp<ViewStyle>;
   children: React.ReactNode;
 }) {
-  const { width } = useWindowDimensions();
+  const { width } = useScreenSize();
   const x = useSharedValue(0);
   const fade = useSharedValue(1);
   const canOlder = useSharedValue(hasOlder);
@@ -187,11 +176,29 @@ export function useOlderMap(scope: string) {
 }
 
 /**
+ * Op Android staat de rij pagina's gespiegeld (21 december 2026), zoals een horizontale
+ * `inverted` FlatList: de nieuwste periode staat links in de inhoud, en de scroll draait
+ * om zodat ze op het scherm rechts staat. Bij het openen is vandaag dan altijd x = 0, en
+ * komt gisteren pas later binnen (`hasOlder`), dan komt die achteraan erbij en verschuift
+ * er niets. Op Android verschoof `maintainVisibleContentPosition` de scroll niet altijd, en
+ * een `scrollTo` voor de nieuwe breedte er was, viel terug op 0: dan opende de groep op
+ * gisteren tot je naar vandaag veegde. Elke pagina spiegelt terug. Op iOS en het web niet:
+ * daar werkt het, en op het web zou een trackpad dan de verkeerde kant op vegen.
+ */
+const MIRRORED = Platform.OS === 'android';
+const MIRROR = { transform: [{ scaleX: -1 }] } as const;
+
+/** Hoe lang na openen of wisselen de buurpagina's erbij komen, zodat openen en vegen vloeiend blijven. */
+const NEIGHBOUR_DELAY_MS = 200;
+
+/**
  * De periodes als pagina's naast elkaar (december 2026), zoals de tabbladen van Studies
  * (`TabPager`) en de dagen van Alma: een horizontale `ScrollView` met paging, dus de
  * inhoud volgt je vinger één op één en klikt native op haar plaats, en op en neer
  * scrollen blijft van het scherm. Er staan er hoogstens drie: vroeger, deze, later.
- * Elke pagina haalt haar eigen periode op, dus de buur staat er al terwijl je veegt.
+ * De zichtbare pagina tekent meteen; de buren volgen kort daarna zodat openen of wisselen
+ * van groep niet tegelijk twee grote ranglijsten opbouwt, maar de buur er toch staat zodra
+ * je veegt.
  *
  * Een pagina houdt haar `key` (haar `back`) wanneer ze in het midden komt, dus na het
  * vastklikken wordt niets opnieuw getekend: enkel de scroll springt naar het nieuwe
@@ -199,7 +206,7 @@ export function useOlderMap(scope: string) {
  * schuift er geanimeerd naartoe. De hoogte volgt de pagina in het midden. Geef een
  * andere `key` bij een andere soort periode.
  */
-export function PeriodPager({
+export const PeriodPager = memo(function PeriodPager({
   back,
   hasOlder,
   onBack,
@@ -211,16 +218,46 @@ export function PeriodPager({
   onBack: (next: number) => void;
   renderPage: (back: number) => React.ReactNode;
 }) {
-  const { width: windowWidth } = useWindowDimensions();
+  const { width: windowWidth } = useScreenSize();
   const [width, setWidth] = useState(Math.round(windowWidth));
   const [heights, setHeights] = useState<Record<number, number>>({});
   const scroller = useRef<ScrollViewInstance>(null);
   const older = hasOlder(back);
-  const pages = [...(older ? [back + 1] : []), back, ...(back > 0 ? [back - 1] : [])];
-  const center = older ? 1 : 0;
+  const olderPage = older ? back + 1 : null;
+  const newerPage = back > 0 ? back - 1 : null;
+  // In de volgorde van de inhoud: vroeger, deze, later (gespiegeld op Android, zie `MIRRORED`).
+  const inOrder = [...(olderPage !== null ? [olderPage] : []), back, ...(newerPage !== null ? [newerPage] : [])];
+  const pages = MIRRORED ? inOrder.reverse() : inOrder;
+  const center = pages.indexOf(back);
   /** De periode die nu in beeld staat; na een veeg is dat al de nieuwe. */
   const visible = useRef(back);
   const [initialOffset] = useState(() => ({ x: center * Math.round(windowWidth), y: 0 }));
+
+  // Welke pagina's al getekend zijn: de zichtbare altijd meteen, de buren na een korte pauze.
+  const [mounted, setMounted] = useState<ReadonlySet<number>>(() => new Set([back]));
+  if (!mounted.has(back)) setMounted(new Set([...mounted, back]));
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setMounted((previous) => {
+        const next = new Set<number>([back]);
+        if (olderPage !== null) next.add(olderPage);
+        if (newerPage !== null) next.add(newerPage);
+        if (next.size === previous.size && [...next].every((page) => previous.has(page))) return previous;
+        return next;
+      });
+    }, NEIGHBOUR_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [back, olderPage, newerPage]);
+
+  const mountNeighbors = () => {
+    setMounted((previous) => {
+      if ((olderPage === null || previous.has(olderPage)) && (newerPage === null || previous.has(newerPage))) return previous;
+      const next = new Set(previous);
+      if (olderPage !== null) next.add(olderPage);
+      if (newerPage !== null) next.add(newerPage);
+      return next;
+    });
+  };
 
   // Sinds iOS 26 veegt een stack over het hele scherm terug, en die native veeg won van
   // deze. Vanaf de rand blijft terugvegen werken.
@@ -303,10 +340,11 @@ export function PeriodPager({
         // bovenop `maintainVisibleContentPosition`, en dan stond de pager een pagina te ver.
         contentOffset={initialOffset}
         contentContainerStyle={styles.pagerContent}
-        style={height ? { height } : null}
+        style={[MIRRORED ? MIRROR : null, height ? { height } : null]}
         onScrollBeginDrag={() => {
           dragging.current = true;
           gliding.current = false;
+          mountNeighbors();
         }}
         onMomentumScrollBegin={() => {
           gliding.current = true;
@@ -322,22 +360,26 @@ export function PeriodPager({
         onContentSizeChange={align}
         onLayout={align}
       >
-        {pages.map((page) => (
-          <View
-            key={page}
-            style={[styles.page, { width }]}
-            onLayout={(event: LayoutChangeEvent) => {
-              const next = Math.ceil(event.nativeEvent.layout.height);
-              setHeights((current) => (current[page] === next ? current : { ...current, [page]: next }));
-            }}
-          >
-            {renderPage(page)}
-          </View>
-        ))}
+        {pages.map((page) => {
+          const isMounted = page === back || mounted.has(page);
+          return (
+            <View
+              key={page}
+              style={[styles.page, { width }, MIRRORED ? MIRROR : null]}
+              onLayout={(event: LayoutChangeEvent) => {
+                if (!isMounted) return;
+                const next = Math.ceil(event.nativeEvent.layout.height);
+                setHeights((current) => (current[page] === next ? current : { ...current, [page]: next }));
+              }}
+            >
+              {isMounted ? renderPage(page) : null}
+            </View>
+          );
+        })}
       </ScrollView>
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   // De pager loopt tot de rand van het scherm; elke pagina zet haar eigen marge terug.

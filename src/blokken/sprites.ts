@@ -1,4 +1,5 @@
 import type { AppStudyVisitorKey } from '../api/contract';
+import { SCHEMER } from '../theme/tokens';
 import plansData from './plans.json';
 import data from './sprites.json';
 
@@ -43,8 +44,36 @@ type Data = {
   };
   /** Per gebouw en per beeld (de vier werven en dan af): waar een vogel op het dak staat. */
   roofs: Record<string, number[][]>;
+  /** Op welke hoogte van de werf elke ruïne instortte (`RUINE_STAGES` in `ruine.py`). */
+  ruinStages: number[];
+  /** Een werf die niet af raakte, als ruïne: per gebouw een per hoogte in `ruinStages`. */
+  ruins: Record<string, Raw[]>;
+  /** Waar een vogel op die ruïne staat, zoals `roofs`. */
+  ruinRoofs: Record<string, number[][]>;
+  /** De kraan die bouwt op de werf van Blokken, in stukken (`scripts/blokken/kraan.py`). */
+  craneWork: CraneWorkRaw;
 };
-const { stages, bigStages, palettes, crane, bigCrane, buildings, landmarks, street, roofs } = data as Data;
+/** Een stuk met zijn ankerblokje: dat ligt in het beeld op pixel (`ax`, `ay`), de linkerbovenhoek van dat blokje. */
+type AnchoredRaw = Raw & { ax: number; ay: number };
+type CraneWorkRaw = {
+  /** De hoeken van het draaiende deel, in graden: 0 is langs `x`, 90 langs `y`. */
+  hoeken: number[];
+  /** Waar de giek rust (een index in `hoeken`) en waar de kat dan staat. */
+  rust: number[];
+  /** Het midden van de mast, in blokjes van het perceel. */
+  midden: number[];
+  mast: AnchoredRaw;
+  draai: AnchoredRaw[];
+  kat: AnchoredRaw;
+  kabel: AnchoredRaw;
+  /** De haak, met 0 tot 3 lagen bakstenen eronder. */
+  haak: AnchoredRaw[];
+  /** Een pallet die ergens staat, met 0 tot 3 lagen. */
+  pallet: AnchoredRaw[];
+  /** Per gebouw: de hoogte van de giek, en per werf waar de pallet landt (hoek, afstand, z). */
+  gebouwen: Record<string, { z: number; stops: number[][] }>;
+};
+const { stages, bigStages, palettes, crane, bigCrane, buildings, landmarks, street, roofs, ruinStages, ruins, ruinRoofs, craneWork } = data as Data;
 
 /** Wat er op een eiland van een groep of van een vriend kan staan. */
 export type FigureKey = 'haan' | 'uil' | 'specht' | 'zwaluw' | 'bloem' | 'briefje' | 'tekening';
@@ -52,7 +81,21 @@ export type FigureKey = 'haan' | 'uil' | 'specht' | 'zwaluw' | 'bloem' | 'briefj
 /** Een beeld in blokjes: `w` bij `h`, onderaan staat altijd de voorste hoek van het perceel. */
 export type Sprite = { uri: string; w: number; h: number };
 export type StreetSprite = Sprite & { x: number; y: number };
-export type Look = { theme: string; night: boolean };
+export type Look = {
+  theme: string;
+  /** Is de zon onder? Voor wat enkel aan of uit kan, zoals de lampen van een feest. */
+  night: boolean;
+  /**
+   * Hoe donker het is, van 0 (dag) tot 1 (nacht), uit `darkness` in `daylight.ts`; ertussen is
+   * het zonsondergang of zonsopgang. Zonder telt `night`: een winkel of een tegel blijft dag.
+   */
+  dusk?: number;
+};
+
+/** Hoe donker `look` is, van 0 tot 1. */
+export const duskOf = (look: Look): number => look.dusk ?? (look.night ? 1 : 0);
+/** De look van een thema op dit moment van de dag. */
+export const lookAt = (theme: string, dusk: number): Look => ({ theme, night: dusk >= 0.5, dusk });
 
 const CRC = Array.from({ length: 256 }, (_, start) => {
   let value = start;
@@ -71,17 +114,86 @@ const uint32 = (value: number) => [(value >>> 24) & 255, (value >>> 16) & 255, (
 const cache = new Map<string, Sprite>();
 
 function paint(id: string, raw: Raw, look: Look): Sprite {
-  const night = look.night ? 'nacht' : 'dag';
-  return paintWith(id, raw, palettes[`${look.theme}-${night}`] ?? palettes[`gewoon-${night}`], `${look.theme}:${night}`);
+  const dusk = duskOf(look);
+  const theme = palettes[`${look.theme}-dag`] ? look.theme : 'gewoon';
+  if (dusk <= 0 || dusk >= 1) {
+    const night = dusk >= 1 ? 'nacht' : 'dag';
+    return paintWith(id, raw, palettes[`${look.theme}-${night}`] ?? palettes[`gewoon-${night}`], `${look.theme}:${night}`);
+  }
+  const palette = duskPalette(`stad:${theme}`, palettes[`${theme}-dag`], palettes[`${theme}-nacht`], dusk);
+  return paintWith(id, raw, palette, `${theme}:${dusk}`, passingStore(dusk));
+}
+
+// ── Zonsondergang en zonsopgang ─────────────────────────────────────────────
+
+const hex = (palette: string, index: number, part: number) => parseInt(palette.substr(index * 6 + part * 2, 2), 16);
+const TINT = [0, 1, 2].map((part) => hex(SCHEMER.tint.slice(1), 0, part) / 255);
+/** Tot hier kleurt de stad warm, daarna wordt het nacht. */
+const SUNSET = 0.4;
+/** Tussen deze twee gaan de ramen aan (of 's morgens uit). */
+const LIGHTS_ON = [0.3, 0.7];
+const mix = (a: number, b: number, share: number) => a + (b - a) * share;
+const clamp = (value: number) => Math.min(1, Math.max(0, value));
+
+/** Enkel die van de laatste stap; zie `passingStore`. */
+const blends = new Map<string, string>();
+let blendDusk = -1;
+
+/**
+ * Een palet tussen dag en nacht. Eerst kleurt alles warm (`SCHEMER.tint`), dan zakt het naar
+ * de nacht; de ramen en lantaarns (wat 's nachts brandt, zie `LIT` in `maak.py`) gaan
+ * ondertussen aan. Wat brandt, herken je aan het palet zelf: elke andere kleur is 's nachts
+ * de formule hieronder op de kleur van overdag, dezelfde als in `color` in `maak.py`.
+ */
+export function duskPalette(key: string, day: string, night: string, dusk: number): string {
+  if (dusk !== blendDusk) {
+    blends.clear();
+    blendDusk = dusk;
+  }
+  const id = `${key}:${dusk}`;
+  const known = blends.get(id);
+  if (known) return known;
+  const warmth = Math.min(1, dusk / SUNSET);
+  const fall = clamp((dusk - SUNSET) / (1 - SUNSET));
+  const lights = clamp((dusk - LIGHTS_ON[0]) / (LIGHTS_ON[1] - LIGHTS_ON[0]));
+  let out = '';
+  for (let index = 0; index < day.length / 6; index += 1) {
+    const d = [0, 1, 2].map((part) => hex(day, index, part));
+    const n = [0, 1, 2].map((part) => hex(night, index, part));
+    const dark = [d[0] * 0.36 + 8, d[1] * 0.4 + 14, d[2] * 0.55 + 34];
+    const lit = n.some((value, part) => Math.abs(value - dark[part]) > 3);
+    for (let part = 0; part < 3; part += 1) {
+      const warm = mix(d[part], d[part] * TINT[part], warmth);
+      const base = mix(warm, lit ? dark[part] : n[part], fall);
+      const value = Math.round(lit ? mix(base, n[part], lights) : base);
+      out += value.toString(16).padStart(2, '0');
+    }
+  }
+  blends.set(id, out);
+  return out;
+}
+
+/**
+ * Een beeld tussen dag en nacht hoort maar een paar minuten bij het eiland: bewaar enkel die
+ * van de laatste stap, anders groeit de cache bij elke zonsondergang met een hele stad.
+ */
+let passingDusk = -1;
+const passing = new Map<string, Sprite>();
+export function passingStore(dusk: number): Map<string, Sprite> {
+  if (dusk !== passingDusk) {
+    passing.clear();
+    passingDusk = dusk;
+  }
+  return passing;
 }
 
 /**
  * Een beeld met een eigen kleurentabel, zoals `feest.json` (`src/blokken/feest.ts`). `variant`
  * hoort bij de sleutel van de cache: hetzelfde beeld in een ander palet is een ander beeld.
  */
-export function paintWith(id: string, raw: Raw, palette: string, variant: string): Sprite {
+export function paintWith(id: string, raw: Raw, palette: string, variant: string, store: Map<string, Sprite> = cache): Sprite {
   const key = `${id}:${variant}`;
-  const known = cache.get(key);
+  const known = store.get(key);
   if (known) return known;
 
   // Kleur 0 is doorzichtig; daarna de kleuren van dit beeld, in hun eigen volgorde.
@@ -95,7 +207,7 @@ export function paintWith(id: string, raw: Raw, palette: string, variant: string
     w: raw.w,
     h: raw.h,
   };
-  cache.set(key, sprite);
+  store.set(key, sprite);
   return sprite;
 }
 
@@ -137,6 +249,35 @@ export function roofOf(key: string, progress: number): { x: number; y: number } 
   return { x, y };
 }
 
+/** Welke ruïne bij een werf op deze voortgang hoort: die waarvan de hoogte het dichtst ligt. */
+function ruinAt(progress: number): number {
+  let best = 0;
+  ruinStages.forEach((stage, index) => {
+    if (Math.abs(stage - progress) < Math.abs(ruinStages[best] - progress)) best = index;
+  });
+  return best;
+}
+
+/**
+ * Een werf die niet af raakte en dus nooit meer af raakt (december 2026): ze is ingestort
+ * (`scripts/blokken/ruine.py`). Hoe hoger ze stond, hoe meer muur er overblijft. Een sleutel
+ * die deze app niet kent, blijft de werf die `buildingSprite` ervan maakt.
+ */
+export function ruinSprite(key: string, progress: number, look: Look): Sprite {
+  const images = ruins[key];
+  if (!images) return buildingSprite(key, Math.min(progress, 0.99), look);
+  const stage = ruinAt(progress);
+  return paint(`ruine:${key}:${stage}`, images[stage], look);
+}
+
+/** Waar een vogel op een ruïne staat, zoals `roofOf`. */
+export function ruinRoofOf(key: string, progress: number): { x: number; y: number } {
+  const known = ruinRoofs[key];
+  if (!known) return roofOf(key, Math.min(progress, 0.99));
+  const [x, y] = known[ruinAt(progress)];
+  return { x, y };
+}
+
 /** Een groot bouwwerk, op twee bij twee percelen. `null` voor een sleutel die deze app niet kent. */
 export function landmarkSprite(key: string, progress: number, look: Look): Sprite | null {
   const images = landmarks[key];
@@ -149,6 +290,37 @@ export function landmarkSprite(key: string, progress: number, look: Look): Sprit
 export function craneSprite(look: Look, big = false): Sprite {
   return big ? paint('kraan-groot', bigCrane, look) : paint('kraan', crane, look);
 }
+
+/** Een stuk van de kraan die bouwt: een beeld met zijn ankerblokje (zie `AnchoredRaw`). */
+export type CranePart = Sprite & { ax: number; ay: number };
+const anchored = (id: string, raw: AnchoredRaw, look: Look): CranePart => ({ ...paint(id, raw, look), ax: raw.ax, ay: raw.ay });
+
+/** Wat voor elk gebouw gelijk is aan de kraan die bouwt. */
+export const CRANE_WORK = {
+  angles: craneWork.hoeken,
+  rest: craneWork.rust as [number, number],
+  center: craneWork.midden as [number, number],
+};
+
+/**
+ * Hoe de kraan bij deze werf bouwt: de hoogte van de giek, en waar de pallet op de werf van nu
+ * landt. `null` voor een gebouw dat deze app niet kent; dan staat de vaste kraan er (`craneSprite`).
+ */
+export function craneWorkAt(key: string, progress: number): { z: number; stop: [number, number, number] } | null {
+  const known = craneWork.gebouwen[key];
+  if (!known || progress >= 1) return null;
+  const [arm, radius, z] = known.stops[Math.min(known.stops.length - 1, stageAt(progress, stages))];
+  return { z: known.z, stop: [arm, radius, z] };
+}
+
+export const craneMast = (look: Look) => anchored('werk:mast', craneWork.mast, look);
+export const craneArm = (index: number, look: Look) => anchored(`werk:giek:${index}`, craneWork.draai[index], look);
+export const craneTrolley = (look: Look) => anchored('werk:kat', craneWork.kat, look);
+export const craneCable = (look: Look) => anchored('werk:kabel', craneWork.kabel, look);
+/** De haak met `layers` lagen bakstenen eronder (0 tot 3). */
+export const craneHook = (layers: number, look: Look) => anchored(`werk:haak:${layers}`, craneWork.haak[layers], look);
+/** Een pallet die op de werf staat, met `layers` lagen bakstenen (0 tot 3). */
+export const cranePallet = (layers: number, look: Look) => anchored(`werk:pallet:${layers}`, craneWork.pallet[layers], look);
 
 // ── Wie er op straat is ──────────────────────────────────────────────────────────────
 
@@ -230,10 +402,21 @@ export type Plan = {
 };
 const plans = plansData as (Plan & Raw)[];
 
-/** De kleinste stad waar alles op past, of de grootste. */
+/**
+ * De kleinste stad waar alles op past, of de grootste met plaats voor de grote bouwwerken.
+ * De plannen van 200 en 400 (21 december 2026, voor het eiland van een groep) hebben er geen,
+ * en staan achteraan: daarom niet zomaar het laatste plan.
+ */
 export function cityPlan(plots: number, big: number): Plan {
-  return plans.find((plan) => plan.plots >= plots && plan.big >= big) ?? plans[plans.length - 1];
+  return (
+    plans.find((plan) => plan.plots >= plots && plan.big >= big) ??
+    plans.filter((plan) => plan.big >= big).reduce<Plan | undefined>((best, plan) => (!best || plan.plots > best.plots ? plan : best), undefined) ??
+    plans[plans.length - 1]
+  );
 }
+
+/** Zoveel gewone percelen heeft de grootste stad. */
+export const CITY_MAX_PLOTS = Math.max(...plans.map((plan) => plan.plots));
 
 /** De bodem van een stad: straten, water, gras en bomen. */
 export function groundSprite(plan: Plan, look: Look): Sprite {

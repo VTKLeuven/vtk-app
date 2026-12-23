@@ -1,5 +1,8 @@
 import Constants, { ExecutionEnvironment } from 'expo-constants';
-import { StyleSheet, Text, View } from 'react-native';
+import { useRef } from 'react';
+import { Alert, Platform, Pressable, StyleSheet, Text } from 'react-native';
+
+import { isDevMode, setDevMode } from '../devMode';
 
 import type { AppLocale } from '../api/contract';
 import { formatDayShort, formatTime } from '../format';
@@ -11,23 +14,44 @@ import { COLORS, SPACING, TYPE } from '../theme/tokens';
  * build, de commit waaruit de JavaScript komt (`EXPO_PUBLIC_COMMIT`, zie
  * `metro.config.js`), en of dat een update is of wat in de build zat. Zo zie je na
  * een `eas update` meteen of ze er al is.
+ *
+ * Zeven keer tikken zet developer mode aan of uit (`src/devMode.ts`).
  */
 export function AppVersion({ locale }: { locale: AppLocale }) {
   const version = Constants.expoConfig?.version ?? '?';
   const commit = process.env.EXPO_PUBLIC_COMMIT || t('onbekend', 'unknown');
   const lines = [t(`Versie ${version} · commit ${commit}`, `Version ${version} · commit ${commit}`), source(locale)];
+  const taps = useRef<number[]>([]);
+  const tap = () => {
+    const now = Date.now();
+    taps.current = [...taps.current.filter((at) => now - at < 3000), now];
+    if (taps.current.length < 7) return;
+    taps.current = [];
+    const on = !isDevMode();
+    setDevMode(on);
+    Alert.alert(
+      on ? t('Developer mode staat aan', 'Developer mode is on') : t('Developer mode staat uit', 'Developer mode is off'),
+      on
+        ? t(
+            'Ook terwijl je studeert, zie je op Blokken de instellingen, Mijn Leuven, de verzameling en de winkel.',
+            'Even while you study, Blokken shows the settings, My Leuven, the collection and the shop.',
+          )
+        : undefined,
+    );
+  };
   return (
-    <View style={styles.root} accessible accessibilityLabel={lines.join('. ')}>
+    <Pressable onPress={tap} style={styles.root} accessible accessibilityLabel={lines.join('. ')}>
       {lines.map((line) => (
-        <Text key={line} style={styles.line} selectable>
+        <Text key={line} style={styles.line}>
           {line}
         </Text>
       ))}
-    </View>
+    </Pressable>
   );
 }
 
 function source(locale: AppLocale): string {
+  if (Platform.OS === 'web') return t('Webversie · app.vtk.be', 'Web version · app.vtk.be');
   if (Constants.executionEnvironment === ExecutionEnvironment.StoreClient) return 'Expo Go';
   try {
     // Laat geladen, zoals in `src/usage.ts`: lukt het ergens niet, dan valt enkel deze regel weg.

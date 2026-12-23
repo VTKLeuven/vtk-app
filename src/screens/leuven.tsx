@@ -1,20 +1,21 @@
 import { useFestivity } from '../blokken/feest';
 import { useFocusEffect } from 'expo-router';
 import { ChevronRight, Maximize2, X } from 'lucide-react-native';
-import { useCallback, useState } from 'react';
-import { Alert, Pressable, RefreshControl, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { useCallback, useMemo, useState } from 'react';
+import { Alert, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 
-import { STUDY_VISITORS, type AppStudyBuild, type AppStudyCity, type AppStudyLandmark, type AppStudyCityPeriod, type AppStudyNote, type AppStudyOverview, type AppStudyVisitorFind, type AppStudyVisitorKey } from '../api/contract';
-import { fetchStudyCity, fetchStudyCollection, fetchStudyOverview, findStudyVisitor, removeStudyNote } from '../api/endpoints';
+import { STUDY_RUIN_CLEAR_PRICE, STUDY_VISITORS, type AppStudyBuild, type AppStudyCity, type AppStudyLandmark, type AppStudyCityPeriod, type AppStudyNote, type AppStudyOverview, type AppStudyVisitorFind, type AppStudyVisitorKey } from '../api/contract';
+import { clearStudyRuin, fetchStudyCity, fetchStudyCollection, fetchStudyOverview, findStudyVisitor, removeStudyNote } from '../api/endpoints';
 import { ApiError } from '../api/client';
 import { messageFor, useKeptData, useResource } from '../api/useResource';
 import { buildingName, landmarkLine, landmarkProgress } from '../blokken/buildings';
-import { isNight } from '../blokken/daylight';
+import { skyColor, useDarkness } from '../blokken/daylight';
 import { isChristmas, themeToday } from '../blokken/kerst';
+import { lookAt } from '../blokken/sprites';
 import { HeadScroll } from '../components/HeadScroll';
 import { YellowHead } from '../components/YellowHead';
 import { VisitorSheet } from '../components/studies/BlokBezoeker';
-import { BlokDoelen } from '../components/studies/BlokDoelen';
+import { BlokDoelen, shopErrorText } from '../components/studies/BlokDoelen';
 import { NoteRow, noteFigures, sharedGroupId } from '../components/studies/BlokBezoek';
 import { Island, type IslandFigure } from '../components/studies/BlokEiland';
 import { LandmarkCard } from '../components/studies/BlokGroot';
@@ -23,12 +24,13 @@ import { PERIODS, PeriodStepper, PeriodSwipe, rangeText } from '../components/st
 import { ShowcaseTiles } from '../components/studies/BlokTegels';
 import { MyBirdsCard, myBirds } from '../components/studies/BlokVogels';
 import { buildProgress, BuildingImage, Coins, LandmarkImage, plotsOf, ProgressBar, Segments } from '../components/studies/blokArt';
-import { Card, CardList, ErrorState, Loading, SectionHeading, StaleNotice } from '../components/ui';
+import { Button, Card, CardList, ErrorState, Loading, SectionHeading, StaleNotice } from '../components/ui';
 import { formatSpan } from '../format';
 import { IS_EN, t } from '../i18n';
 import { useTabRouter } from '../navigation';
 import { IS_DARK } from '../theme/mode';
 import { COLORS, FONTS, PIXEL, SPACING, TYPE } from '../theme/tokens';
+import { useScreenSize } from '../layout';
 
 /** Meer percelen worden te klein om nog iets te zien; dan staan de nieuwste er. */
 const MAX_PLOTS = 120;
@@ -56,7 +58,7 @@ const WHEN = new Intl.DateTimeFormat(IS_EN ? 'en-GB' : 'nl-BE', {
 export default function LeuvenScreen() {
   const router = useTabRouter();
   const festivity = useFestivity();
-  const { width } = useWindowDimensions();
+  const { width } = useScreenSize();
   const [period, setPeriod] = useState<AppStudyCityPeriod>('week');
   const [back, setBack] = useState(0);
   const [allBuilds, setAllBuilds] = useState(false);
@@ -70,56 +72,80 @@ export default function LeuvenScreen() {
   // Wat een nieuw doel of een vrije dag teruggaf, tot de gewone ophaling volgt.
   const [changed, setChanged] = useState<AppStudyOverview | null>(null);
   const overview = changed ?? you.data;
-  const night = isNight();
+  const dusk = useDarkness();
   // Bij een andere dag blijft je vorige eiland gedimd staan tot het nieuwe er is.
   const { data: city, stale } = useKeptData(resource.data, 'mij');
 
   // Terug uit de winkel: je saldo en je thema kunnen veranderd zijn.
   const { reload } = you;
+  const { reload: reloadCity } = resource;
+  const { reload: reloadCollection } = collection;
   useFocusEffect(
     useCallback(() => {
       void reload().then(() => setChanged(null));
     }, [reload]),
   );
 
-  const meet = (key: AppStudyVisitorKey) => {
-    findStudyVisitor(key)
-      .then((result) => {
-        setFind(result);
-        void collection.reload();
-        void reload().then(() => setChanged(null));
-      })
-      .catch((error: unknown) => {
-        // Na middernacht lopen er anderen rond.
-        const gone = error instanceof ApiError && error.status === 409;
-        if (gone) void resource.reload();
-        Alert.alert(
-          gone ? t('Net weg', 'Just left') : t('Dat lukte niet', 'That did not work'),
-          gone ? t('Die liep hier gisteren.', 'They were here yesterday.') : messageFor(error instanceof Error ? error : null),
-        );
-      });
-  };
+  const meet = useCallback(
+    (key: AppStudyVisitorKey) => {
+      findStudyVisitor(key)
+        .then((result) => {
+          setFind(result);
+          void reloadCollection();
+          void reload().then(() => setChanged(null));
+        })
+        .catch((error: unknown) => {
+          // Na middernacht lopen er anderen rond.
+          const gone = error instanceof ApiError && error.status === 409;
+          if (gone) void reloadCity();
+          Alert.alert(
+            gone ? t('Net weg', 'Just left') : t('Dat lukte niet', 'That did not work'),
+            gone ? t('Die liep hier gisteren.', 'They were here yesterday.') : messageFor(error instanceof Error ? error : null),
+          );
+        });
+    },
+    [reload, reloadCity, reloadCollection],
+  );
+
+  const theme = themeToday(overview?.theme);
+  const islandPlots = useMemo(() => (city ? plotsOf(city.builds.slice(-MAX_PLOTS)) : []), [city]);
+  const islandLook = useMemo(() => lookAt(theme, dusk), [theme, dusk]);
+  const islandVisitors = useMemo(
+    () => (city ? (city.visitors ?? []).map((visitor) => visitor.key).filter((key) => STUDY_VISITORS.includes(key)) : []),
+    [city],
+  );
+  const currentOverview = back === 0 ? overview : null;
+  const islandFigures = useMemo(
+    () => (city ? buildIslandFigures(city, islandPlots, currentOverview) : []),
+    [city, islandPlots, currentOverview],
+  );
+
+  // Je figuur wandelt mee over je eiland, zodra je er een bewaarde.
+  const myLook = overview?.look ?? null;
+  const people = useMemo(() => (myLook ? [{ key: 'jij', look: myLook }] : undefined), [myLook]);
 
   /** Het eiland, op Mijn Leuven en over het hele scherm; daar tik je ook op een gebouw. */
-  const renderIsland = (islandWidth: number, onPlot?: (key: string) => void) =>
+  const renderIsland = (islandWidth: number, alive: boolean, onPlot?: (key: string) => void) =>
     city ? (
       <Island
-        plots={plotsOf(city.builds.slice(-MAX_PLOTS))}
+        plots={islandPlots}
         landmarks={city.landmarks}
-        look={{ theme: themeToday(overview?.theme), night }}
+        look={islandLook}
         size={period === 'dag' ? 4 : 6}
         width={islandWidth}
-        alive
+        alive={alive}
         festivity={festivity}
         parade={city.parade}
-        visitors={(city.visitors ?? []).map((visitor) => visitor.key).filter((key) => STUDY_VISITORS.includes(key))}
+        visitors={islandVisitors}
         onVisitor={meet}
-        figures={islandFigures(city, back === 0 ? overview : null)}
+        figures={islandFigures}
+        people={people}
         onPlot={onPlot}
         label={t(`Je eiland met ${city.builds.length} gebouwen`, `Your island with ${city.builds.length} buildings`)}
       />
     ) : null;
   const pickedBuild = city?.builds.find((build) => build.id === picked) ?? null;
+  const ruins = city ? city.builds.slice(-MAX_PLOTS).filter((build) => !build.completed).length : 0;
   const pickedLandmark = city?.landmarks?.find((landmark) => landmark.key === picked) ?? null;
 
   return (
@@ -178,12 +204,12 @@ export default function LeuvenScreen() {
             onPress={() => setZoomed(true)}
             style={[
               styles.island,
-              night && styles.islandNight,
-              !night && !IS_DARK && isChristmas() && styles.islandChristmas,
+              // Op kerstdag een winterlucht, waar de sneeuw tegen te zien is; 's avonds gaat ze onder.
+              { backgroundColor: skyColor(!IS_DARK && isChristmas() ? PIXEL.tiles.sky : COLORS.paper2, COLORS.band, dusk) },
               stale && styles.stale,
             ]}
           >
-            {renderIsland(Math.min(width - SPACING.lg * 2 - SPACING.md * 2, 520))}
+            {renderIsland(Math.min(width - SPACING.lg * 2 - SPACING.md * 2, 520), !zoomed)}
             <View style={styles.zoomBadge} pointerEvents="none">
               <Maximize2 color={COLORS.strong} size={16} />
             </View>
@@ -192,6 +218,19 @@ export default function LeuvenScreen() {
             <Text style={styles.hint}>{t('Hier staat nog niets. Werk in Blokken een gebouw af.', 'Nothing here yet. Finish a building under Studying.')}</Text>
           ) : city.builds.length > MAX_PLOTS ? (
             <Text style={styles.hint}>{t(`Je laatste ${MAX_PLOTS} gebouwen staan erop.`, `Your last ${MAX_PLOTS} buildings are shown.`)}</Text>
+          ) : null}
+          {ruins > 0 ? (
+            <Text style={styles.hint}>
+              {ruins === 1
+                ? t(
+                    'Een werf die niet af raakte, is ingestort. Tik op je eiland en dan op de ruïne om ze te ruimen.',
+                    'A site that was never finished has collapsed. Tap your island, then the ruin, to clear it.',
+                  )
+                : t(
+                    `${ruins} werven die niet af raakten, zijn ingestort. Tik op je eiland en dan op een ruïne om ze te ruimen.`,
+                    `${ruins} sites that were never finished have collapsed. Tap your island, then a ruin, to clear it.`,
+                  )}
+            </Text>
           ) : null}
           {back === 0 && overview ? <MyBirdsCard overview={overview} /> : null}
           {city.notes && city.notes.length > 0 ? (
@@ -220,7 +259,7 @@ export default function LeuvenScreen() {
       {overview ? (
         <LandmarkCard
           overview={overview}
-          look={{ theme: themeToday(overview.theme), night }}
+          look={lookAt(themeToday(overview.theme), dusk)}
           onChange={(next) => {
             setChanged(next);
             // Een lopende sessie telt nu voor een ander bouwwerk.
@@ -242,8 +281,8 @@ export default function LeuvenScreen() {
       {zoomed && city ? (
         <EilandViewer
           title={t('Mijn Leuven', 'My Leuven')}
-          night={night}
-          island={(islandWidth) => renderIsland(islandWidth, setPicked)}
+          dusk={dusk}
+          island={(islandWidth) => renderIsland(islandWidth, true, setPicked)}
           footer={
             pickedBuild || pickedLandmark ? (
               <PlotCard
@@ -251,6 +290,11 @@ export default function LeuvenScreen() {
                 landmark={pickedLandmark}
                 theme={themeToday(overview?.theme)}
                 onClose={() => setPicked(null)}
+                onCleared={() => {
+                  setPicked(null);
+                  void resource.reload();
+                  void reload().then(() => setChanged(null));
+                }}
               />
             ) : null
           }
@@ -268,8 +312,12 @@ export default function LeuvenScreen() {
  * Wat er bij je gebouwen staat: wat groepsgenoten achterlieten, en de haan of de uil op je
  * nieuwste gebouw als jij die in een groep bent. Enkel in de lopende periode.
  */
-function islandFigures(city: AppStudyCity, overview: AppStudyOverview | null): IslandFigure[] {
-  const keys = plotsOf(city.builds.slice(-MAX_PLOTS)).map((plot) => plot.key);
+function buildIslandFigures(
+  city: AppStudyCity,
+  plots: ReturnType<typeof plotsOf>,
+  overview: AppStudyOverview | null,
+): IslandFigure[] {
+  const keys = plots.map((plot) => plot.key);
   // Elke vogel op een eigen dak, van je nieuwste gebouw naar achter: wie de haan en de
   // specht is, ziet ze allebei. Zijn er meer vogels dan daken, dan valt de laatste weg.
   const birds: IslandFigure[] = overview
@@ -330,18 +378,20 @@ function YourWeek({ overview, onChange, onStats }: { overview: AppStudyOverview;
       <View style={styles.days}>
         {overview.week.map((day, index) => {
           const free = overview.freeDays?.includes(day.date) ?? false;
+          // Een examendag is ook vrij (je reeks breekt niet), maar heet zo.
+          const exam = overview.examDays?.includes(day.date) ?? false;
           const label = DAYS[(new Date(`${day.date}T12:00:00Z`).getUTCDay() + 6) % 7];
           return (
             <View
               key={day.date}
               style={styles.day}
               accessible
-              accessibilityLabel={`${label}, ${formatSpan(day.seconds)}${day.goalMet ? t(', doel gehaald', ', goal reached') : free ? t(', vrij', ', day off') : ''}`}
+              accessibilityLabel={`${label}, ${formatSpan(day.seconds)}${day.goalMet ? t(', doel gehaald', ', goal reached') : exam ? t(', examen', ', exam') : free ? t(', vrij', ', day off') : ''}`}
             >
               <View style={styles.dayTrack}>
                 <View style={[styles.dayFill, day.goalMet && styles.dayMet, { height: `${Math.round((day.seconds / best) * 100)}%` }]} />
               </View>
-              <Text style={[styles.dayLabel, index === today && styles.dayToday]}>{free ? t('vrij', 'off') : label}</Text>
+              <Text style={[styles.dayLabel, index === today && styles.dayToday]} numberOfLines={1} adjustsFontSizeToFit>{exam ? t('examen', 'exam') : free ? t('vrij', 'off') : label}</Text>
             </View>
           );
         })}
@@ -367,11 +417,11 @@ function YourWeek({ overview, onChange, onStats }: { overview: AppStudyOverview;
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <View style={styles.stat}>
+    <View style={styles.stat} accessible accessibilityLabel={`${label}: ${value}`}>
+      <Text style={styles.hint}>{label}</Text>
       <Text style={styles.statValue} numberOfLines={1} adjustsFontSizeToFit>
         {value}
       </Text>
-      <Text style={styles.hint}>{label}</Text>
     </View>
   );
 }
@@ -401,16 +451,50 @@ function PlotCard({
   landmark,
   theme,
   onClose,
+  onCleared,
 }: {
   build: AppStudyBuild | null;
   landmark: AppStudyLandmark | null;
   theme: string;
   onClose: () => void;
+  onCleared: () => void;
 }) {
+  const [clearing, setClearing] = useState(false);
+  const name = build ? buildingName(build.building) : '';
+  // Een ruïne ruimen kost bakstenen, dus eerst vragen. Laten staan kost niets.
+  const clear = () => {
+    if (!build) return;
+    Alert.alert(
+      t(`${name} ruimen?`, `Clear ${name}?`),
+      t(
+        `De ruïne verdwijnt van je eiland voor ${STUDY_RUIN_CLEAR_PRICE} bakstenen. Je tijd blijft meetellen.`,
+        `The ruin disappears from your island for ${STUDY_RUIN_CLEAR_PRICE} bricks. Your time still counts.`,
+      ),
+      [
+        { text: t('Laten staan', 'Keep it'), style: 'cancel' },
+        {
+          text: t('Ruimen', 'Clear'),
+          onPress: () => {
+            setClearing(true);
+            clearStudyRuin(build.id)
+              .then(onCleared)
+              .catch((error: unknown) => Alert.alert(t('Dat lukte niet', 'That did not work'), shopErrorText(error)))
+              .finally(() => setClearing(false));
+          },
+        },
+      ],
+    );
+  };
   return (
     <Card style={styles.plotCard}>
       {build ? (
-        <BuildingImage building={build.building} progress={buildProgress(build)} look={{ theme, night: false }} width={64} />
+        <BuildingImage
+          building={build.building}
+          progress={buildProgress(build)}
+          ruin={!build.completed}
+          look={{ theme, night: false }}
+          width={64}
+        />
       ) : landmark ? (
         <LandmarkImage landmark={landmark} look={{ theme, night: false }} width={64} />
       ) : null}
@@ -418,14 +502,23 @@ function PlotCard({
         {build ? (
           <>
             <Text style={styles.buildName}>
-              {buildingName(build.building)}
-              {build.completed ? '' : t(', werf', ', site')}
+              {name}
+              {build.completed ? '' : t(', ingestort', ', collapsed')}
             </Text>
             <Text style={styles.hint}>{WHEN.format(new Date(build.startedAt))}</Text>
             <Text style={styles.plotLine}>
               {build.subject ? t(`${formatSpan(build.seconds)} aan ${build.subject}`, `${formatSpan(build.seconds)} on ${build.subject}`) : formatSpan(build.seconds)}
             </Text>
             {build.coins > 0 ? <Coins amount={build.coins} prefix="+" color={COLORS.body} size={22} /> : null}
+            {build.completed ? null : (
+              <View style={styles.clear}>
+                <Button
+                  label={t(`Puin ruimen voor ${STUDY_RUIN_CLEAR_PRICE} bakstenen`, `Clear the rubble for ${STUDY_RUIN_CLEAR_PRICE} bricks`)}
+                  onPress={clear}
+                  busy={clearing}
+                />
+              </View>
+            )}
           </>
         ) : landmark ? (
           <>
@@ -451,11 +544,11 @@ function Builds({ city, theme, all, onToggle }: { city: AppStudyCity; theme: str
         .slice(0, all ? MAX_BUILDS : FEW_BUILDS)
         .map((build) => (
           <View key={build.id} style={styles.build}>
-            <BuildingImage building={build.building} progress={buildProgress(build)} look={{ theme, night: false }} width={56} />
+            <BuildingImage building={build.building} progress={buildProgress(build)} ruin={!build.completed} look={{ theme, night: false }} width={56} />
             <View style={styles.flex}>
               <Text style={styles.buildName} numberOfLines={1}>
                 {buildingName(build.building)}
-                {build.completed ? '' : t(', werf', ', site')}
+                {build.completed ? '' : t(', ingestort', ', collapsed')}
               </Text>
               <Text style={styles.hint} numberOfLines={1}>
                 {WHEN.format(new Date(build.startedAt))}
@@ -548,10 +641,8 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.surface,
   },
   plotCard: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
+  clear: { marginTop: SPACING.sm, alignSelf: 'flex-start' },
   plotLine: { ...TYPE.body, color: COLORS.ink },
-  islandNight: { backgroundColor: COLORS.band },
-  /** Op kerstdag een winterlucht, waar de sneeuw tegen te zien is. */
-  islandChristmas: { backgroundColor: PIXEL.tiles.sky },
   hint: { ...TYPE.small, color: COLORS.muted },
   bar: { flexDirection: 'row', gap: 3, height: 14, marginBottom: SPACING.sm },
   subject: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, minHeight: 30 },

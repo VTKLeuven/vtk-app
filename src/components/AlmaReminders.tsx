@@ -3,8 +3,7 @@ import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { favoriteLabel, removeAlmaFavorite, setAlmaNotify, useAlmaFavorites } from '../almaFavorites';
 import { t } from '../i18n';
-import { allowLocalNotifications } from '../localNotifications';
-import { alertNotificationsOff } from '../notificationsOff';
+import { alertNotificationsDenied, allowLocalNotifications } from '../localNotifications';
 import { COLORS, SPACING, TYPE } from '../theme/tokens';
 import { CARD_SHADOW } from './HomeSection';
 
@@ -19,7 +18,7 @@ export function AlmaReminders() {
 
   const toggle = async (next: boolean) => {
     if (next && favorites.length > 0 && !(await allowLocalNotifications())) {
-      alertNotificationsOff();
+      alertNotificationsDenied();
       return;
     }
     setAlmaNotify(next);

@@ -1,25 +1,41 @@
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { t } from '../../i18n';
 import { useTabRouter } from '../../navigation';
 import { lineupGames } from '../../spel/games';
+import { stopMoment, useGamesOffUntil } from '../../spel/stop';
 import { useSpel } from '../../spel/useSpel';
 import { useApp } from '../../state/app';
-import { SPACING } from '../../theme/tokens';
+import { COLORS, SPACING, TYPE } from '../../theme/tokens';
 import { HomeSection } from '../HomeSection';
 import { AlmadleCard, FactCard, GameTile, QuizCard } from './SpelCards';
 
 /**
  * "Spelen" op Home: het weetje van vandaag, de quiz van de dag, Almadle en de spelletjes
  * van vandaag (`lineupGames`) als schuiflijst. Een uitdaging die op jou wacht, schuift naar voren. Lukt het
- * ophalen niet, dan valt de sectie gewoon weg: Home hoort daar niet op te wachten.
+ * ophalen niet, dan valt de sectie gewoon weg: Home hoort daar niet op te wachten. Zette je
+ * de spelletjes uit (`src/spel/stop.ts`), dan staat er enkel het weetje.
  */
 export function SpelHome() {
   const router = useTabRouter();
   const { viewer } = useApp();
   const resource = useSpel();
   const spel = resource.data;
+  const offUntil = useGamesOffUntil();
   if (!spel) return null;
+
+  if (offUntil !== null) {
+    return (
+      <HomeSection title={t('Spelen', 'Games')} bleed>
+        <View style={styles.cards}>
+          <FactCard fact={spel.fact} />
+          <Text style={styles.off}>
+            {t(`Je spelletjes staan uit tot ${stopMoment(offUntil)}.`, `Your games are off until ${stopMoment(offUntil)}.`)}
+          </Text>
+        </View>
+      </HomeSection>
+    );
+  }
 
   const summaries = new Map(spel.games.map((game) => [game.game, game]));
   const waiting = new Set(
@@ -67,6 +83,7 @@ const FIT = 3;
 
 const styles = StyleSheet.create({
   cards: { paddingHorizontal: SPACING.lg, gap: SPACING.md },
+  off: { ...TYPE.small, color: COLORS.muted },
   // Ruimte onder de tegels, zodat hun schaduw niet afgeknipt wordt.
   row: { paddingHorizontal: SPACING.lg, paddingTop: 2, paddingBottom: SPACING.xl, gap: SPACING.md },
   fit: { flexDirection: 'row' },

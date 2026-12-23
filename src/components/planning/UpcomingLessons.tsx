@@ -5,6 +5,7 @@ import type { AppLocale, AppPlanning, AppPlanningSession } from '../../api/contr
 import { fetchPlanning } from '../../api/endpoints';
 import { useResource, type Resource } from '../../api/useResource';
 import { addDays, lessonsOf, shortDay, toneOf, TYPE_LABELS } from '../../planning/grid';
+import { lessonLook, useCourseColours } from '../../planning/courseColors';
 import { nowInLeuven } from '../../planning/now';
 import { useLessonsWidget } from '../../lessonsWidget';
 import { COLORS, FONTS, PLANNING, RADIUS, SPACING, TYPE } from '../../theme/tokens';
@@ -105,12 +106,6 @@ function dayLabel(date: string, today: string): string {
   return label.charAt(0).toUpperCase() + label.slice(1);
 }
 
-const RAIL = {
-  lecture: PLANNING.lectureBorder,
-  practice: PLANNING.practiceBorder,
-  other: PLANNING.otherBorder,
-} as const;
-
 function Lesson({
   session,
   current,
@@ -126,6 +121,8 @@ function Lesson({
   onPress: () => void;
 }) {
   const type = TYPE_LABELS[session.type] ?? TYPE_LABELS.other;
+  // De rand van de les in de week: de kleur van het vak als je er een koos, anders die van de soort.
+  const rail = lessonLook(useCourseColours(), session.subject, toneOf(session.type)).border;
 
   return (
     <Pressable
@@ -153,7 +150,7 @@ function Lesson({
         <Text style={styles.start}>{session.start}</Text>
         {session.end ? <Text style={styles.end}>{session.end}</Text> : null}
       </View>
-      <View style={[styles.rail, { backgroundColor: RAIL[toneOf(session.type)] }]} />
+      <View style={[styles.rail, { backgroundColor: rail }]} />
       <View style={styles.text}>
         <Text style={styles.title} numberOfLines={2}>
           {session.course}

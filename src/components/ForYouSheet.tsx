@@ -1,4 +1,4 @@
-import { BookOpenCheck, Library, ListChecks, Newspaper, Sandwich, TrainFront } from 'lucide-react-native';
+import { BookOpenCheck, Library, ListChecks, Newspaper, PencilLine, Sandwich, TrainFront } from 'lucide-react-native';
 
 import { FOR_YOU_KEYS, setForYouShown, useForYouShown, type ForYouKey } from '../homeLayout';
 import { t } from '../i18n';
@@ -6,8 +6,9 @@ import { ArrangeSheet, type ArrangeItem } from './ArrangeSheet';
 
 /** Hoe de blokken van "Voor jou" heten in het blad om ze te schikken. */
 const FOR_YOU_ITEMS: Record<ForYouKey, ArrangeItem<ForYouKey>> = {
+  examens: { key: 'examens', label: t('Examens in je groepen', 'Exams in your groups'), icon: PencilLine },
   blok: { key: 'blok', label: t('Vandaag blokken', 'Study today'), icon: BookOpenCheck },
-  trein: { key: 'trein', label: t('Trein naar huis', 'Train home'), icon: TrainFront },
+  trein: { key: 'trein', label: t('Trein en bus', 'Train and bus'), icon: TrainFront },
   broodjes: { key: 'broodjes', label: t('Broodjes', 'Sandwiches'), icon: Sandwich },
   taken: { key: 'taken', label: t('Tickets, shiften en andere taken', 'Tickets, shifts and other tasks'), icon: ListChecks },
   bakske: { key: 'bakske', label: t('Het nieuwste Bakske', 'The latest Bakske'), icon: Newspaper },

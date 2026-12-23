@@ -2,17 +2,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { Bike, Minus, Plus, Truck, X } from 'lucide-react-native';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import {
-  Animated,
-  Linking,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  useWindowDimensions,
-  View,
-  type ScrollViewInstance,
-} from 'react-native';
+import { Animated, Linking, Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, Line, Pattern, Rect } from 'react-native-svg';
 
@@ -30,6 +20,7 @@ import { IS_DARK } from '../theme/mode';
 import { COLORS, FONTS, RADIUS, SPACING, TRANSPORT, TYPE } from '../theme/tokens';
 import { CARD_SHADOW } from '../components/HomeSection';
 import { t } from '../i18n';
+import { useScreenSize } from '../layout';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const HOURS = 24;
@@ -79,7 +70,7 @@ export default function VervoerScreen() {
   const { locale } = useApp();
   const insets = useSafeAreaInsets();
   const tabSpace = useTabBarSpace();
-  const { width } = useWindowDimensions();
+  const { width } = useScreenSize();
   const [open, setOpen] = useState<AppTransportTrip | null>(null);
   const [paneHeight, setPaneHeight] = useState(0);
   const [zoom, setZoom] = useState(1);

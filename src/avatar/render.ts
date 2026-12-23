@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
 
 import type { AppStudyLook } from '../api/contract';
+import type { StreetSprite } from '../blokken/sprites';
+import { miniColors, miniWalker, type MiniColors } from './mini';
 import { pngUri } from './png';
-import { blank, buildFigure, crop, fillRect, front, noise, paste, renderFigure, type FigurePart, type Picture } from './voxel';
+import { blank, buildFigure, crop, fillRect, front, noise, paste, renderFigure, type FigurePart, type Picture, type Pose } from './voxel';
 
 /**
  * Figuren tekenen zonder dat de app hapert (december 2026).
@@ -50,43 +52,73 @@ function remember(key: string, image: FigureImage) {
   images.set(key, image);
 }
 
-type Job = { key: string; run: () => void; waiting: (() => void)[] };
+type Job = { key: string; run: () => void; waiting: (() => void)[]; urgent: boolean };
 const queue: Job[] = [];
 const byKey = new Map<string, Job>();
 let pumping = false;
 
-/** Werkt de wachtrij af, telkens zo'n twaalf milliseconden en dan even niet. */
-function pump() {
-  const start = Date.now();
-  while (queue.length > 0 && Date.now() - start < 12) {
-    const job = queue.shift()!;
+function cancel(job: Job, done: () => void) {
+  const at = job.waiting.indexOf(done);
+  if (at >= 0) job.waiting.splice(at, 1);
+  if (job.waiting.length === 0 && byKey.get(job.key) === job) {
     byKey.delete(job.key);
-    try {
-      job.run();
-    } catch {
-      // Een figuur die niet lukt, blijft leeg; de rest van de rij gaat door.
-    }
-    for (const done of job.waiting) done();
+    const qi = queue.indexOf(job);
+    if (qi >= 0) queue.splice(qi, 1);
   }
-  if (queue.length > 0) setTimeout(pump, 0);
-  else pumping = false;
 }
 
-function schedule(key: string, run: () => void, done: () => void, urgent = false) {
+/**
+ * Werkt de wachtrij per één opdracht af, met een pauze ertussen zodat aanrakingen,
+ * bladen en animaties altijd tijd krijgen op de JS-thread.
+ */
+function pump() {
+  try {
+    const job = queue.shift();
+    if (job) {
+      byKey.delete(job.key);
+      try {
+        job.run();
+      } catch {
+        // Een figuur die niet lukt, blijft leeg; de rest van de rij gaat door.
+      }
+      while (job.waiting.length > 0) job.waiting.shift()!();
+    }
+  } finally {
+    if (queue.length > 0) setTimeout(pump, queue[0].urgent ? 4 : 16);
+    else pumping = false;
+  }
+}
+
+function schedule(key: string, run: () => void, done: () => void, urgent = false): () => void {
   const known = byKey.get(key);
   if (known) {
     known.waiting.push(done);
-    return;
+    if (urgent && !known.urgent) {
+      known.urgent = true;
+      const at = queue.indexOf(known);
+      if (at > 0) {
+        queue.splice(at, 1);
+        queue.unshift(known);
+      }
+    }
+    return () => cancel(known, done);
   }
-  const job = { key, run, waiting: [done] };
+  const job: Job = { key, run, waiting: [done], urgent };
   byKey.set(key, job);
   if (urgent) queue.unshift(job);
   else queue.push(job);
   if (!pumping) {
     pumping = true;
-    setTimeout(pump, 0);
+    setTimeout(pump, urgent ? 4 : 16);
   }
+  return () => cancel(job, done);
 }
+
+/**
+ * Een ander beeld dat in dezelfde wachtrij getekend wordt (de status rond een avatar,
+ * `src/blokken/status.ts`), zodat een volle ranglijst de app niet laat haperen.
+ */
+export const queueDrawing = schedule;
 
 const imageKey = (look: AppStudyLook, part: FigurePart, scale: number, turns: number) => `${part}:${scale}:${turns}:${lookKey(look)}`;
 
@@ -103,10 +135,11 @@ export function useFigureImage(look: AppStudyLook | null, part: FigurePart = 'po
   const key = look ? imageKey(look, part, scale, turns) : '';
   const [, setTick] = useState(0);
   const ready = key ? (images.get(key) ?? null) : null;
+  const hit = ready !== null;
   useEffect(() => {
-    if (!look || !key || images.has(key)) return;
+    if (!look || !key || hit) return;
     let alive = true;
-    schedule(
+    const stop = schedule(
       key,
       () => {
         if (images.has(key)) return;
@@ -120,10 +153,59 @@ export function useFigureImage(look: AppStudyLook | null, part: FigurePart = 'po
     );
     return () => {
       alive = false;
+      stop();
     };
     // `key` zegt alles over `look`, `part`, `scale` en `turns`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, urgent]);
+  }, [key, urgent, hit]);
+  return ready;
+}
+
+// ── Op straat ─────────────────────────────────────────────────────────────
+
+const miniColorsByLook = new Map<string, MiniColors>();
+const walkers = new Map<string, StreetSprite[]>();
+
+/**
+ * Je figuur als wandelaar op het eiland (`miniWalker`), zodra hij getekend is: beide
+ * passen in de vier richtingen. `dusk` gaat per kwart, zodat de schemering niet bij elke
+ * stap van de klok een nieuw figuurtje vraagt. De kleuren uit de grote figuur halen is
+ * het dure deel en gebeurt één keer per figuur.
+ */
+export function useMiniWalker(look: AppStudyLook | null, dusk = 0): StreetSprite[] | null {
+  const step = Math.round(Math.max(0, Math.min(1, dusk)) * 4) / 4;
+  const lk = look ? lookKey(look) : '';
+  const key = look ? `mini:${step}:${lk}` : '';
+  const [, setTick] = useState(0);
+  const ready = key ? (walkers.get(key) ?? null) : null;
+  const hit = ready !== null;
+  useEffect(() => {
+    if (!look || !key || hit) return;
+    let alive = true;
+    const stop = schedule(
+      key,
+      () => {
+        if (walkers.has(key)) return;
+        let colors = miniColorsByLook.get(lk);
+        if (!colors) {
+          colors = miniColors(look);
+          if (miniColorsByLook.size >= MAX_IMAGES) miniColorsByLook.delete(miniColorsByLook.keys().next().value as string);
+          miniColorsByLook.set(lk, colors);
+        }
+        if (walkers.size >= 40) walkers.delete(walkers.keys().next().value as string);
+        walkers.set(key, miniWalker(look, step, colors));
+      },
+      () => {
+        if (alive) setTick((n) => n + 1);
+      },
+    );
+    return () => {
+      alive = false;
+      stop();
+    };
+    // `key` zegt alles over `look` en `dusk`.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, hit]);
   return ready;
 }
 
@@ -142,7 +224,7 @@ function frontOf(look: AppStudyLook): Picture {
 
 /** Hoever twee mensen naast elkaar staan, en hoeveel hoger een rij erachter staat. */
 const STEP = 22;
-const ROW_UP = 13;
+const ROW_UP = 21;
 const MAX_PER_ROW = 9;
 /**
  * Vanaf zoveel mensen wordt de foto een panorama (het praesidium is met tachtig): hoogstens
@@ -159,9 +241,73 @@ export type GroupPhoto = FigureImage & {
   wide: boolean;
   /** Waar elk lid staat, in pixels van het beeld (voor een tik op iemand). */
   people: { id: string; x: number; y: number; w: number; h: number }[];
+  /** Waar een koppel elkaars hand vasthoudt, in pixels van het beeld: daar stijgen de hartjes op. */
+  hands: { x: number; y: number }[];
 };
 
-type Member = { id: string; look: AppStudyLook };
+/** `holdsHandWith`: de `id` van wie dit lid de hand geeft (een easter egg uit de admin). */
+type Member = { id: string; look: AppStudyLook; holdsHandWith?: string };
+
+/** Hoeveel pixels een koppel verder uit elkaar staat dan de rest, zodat de armen ertussen passen. */
+const SPREAD = 3;
+
+/**
+ * Een figuur die een hand vasthoudt, recht van voren. `left` is waar het bijgesneden beeld
+ * begint in het rooster van de figuur, zodat ze op dezelfde plek staat als zonder pose;
+ * `reach` geeft per hoogte (in blokjes) hoever het beeld links en rechts reikt.
+ */
+type Posed = { picture: Picture; left: number; zT0: number; reach: (z0: number, z1: number) => { lo: number; hi: number } };
+const posed = new Map<string, Posed>();
+const posedKey = (look: AppStudyLook, pose: Pose) => `${pose.hold}:${pose.reach}:${pose.lift}:${lookKey(look)}`;
+
+function posedFront(look: AppStudyLook, pose: Pose): Posed {
+  const key = posedKey(look, pose);
+  const known = posed.get(key);
+  if (known) return known;
+  const v = buildFigure(look, false, pose);
+  const im = front(v);
+  let left = im.w;
+  for (let y = 0; y < im.h; y++)
+    for (let x = 0; x < left; x++)
+      if (im.d[(y * im.w + x) * 4 + 3]) {
+        left = x;
+        break;
+      }
+  const reach = (z0: number, z1: number) => {
+    let lo = im.w;
+    let hi = -1;
+    for (let z = z0; z <= z1; z++) {
+      const y = im.h - 1 - z;
+      if (y < 0 || y >= im.h) continue;
+      for (let x = 0; x < im.w; x++)
+        if (im.d[(y * im.w + x) * 4 + 3]) {
+          lo = Math.min(lo, x);
+          hi = Math.max(hi, x);
+        }
+    }
+    return { lo, hi };
+  };
+  const result = { picture: crop(im, 0), left, zT0: v.meta.zT0, reach };
+  if (posed.size >= MAX_IMAGES) posed.delete(posed.keys().next().value as string);
+  posed.set(key, result);
+  return result;
+}
+
+/** De koppels in deze groep: twee leden die naar elkaar wijzen, elk in hoogstens één. */
+function couplesOf(members: Member[]): [number, number][] {
+  const index = new Map(members.map((member, i) => [member.id, i]));
+  const pairs: [number, number][] = [];
+  const taken = new Set<number>();
+  members.forEach((member, i) => {
+    const j = member.holdsHandWith ? index.get(member.holdsHandWith) : undefined;
+    if (j === undefined || j === i || taken.has(i) || taken.has(j)) return;
+    if (members[j].holdsHandWith !== member.id) return;
+    pairs.push([i, j]);
+    taken.add(i);
+    taken.add(j);
+  });
+  return pairs;
+}
 
 /** Hoe de groep staat: vooraan de eerste, en per rij erachter wat hoger en een halve stap opzij. */
 function arrange(count: number, wide: boolean): { row: number; col: number; perRow: number }[] {
@@ -360,16 +506,57 @@ function castle(im: Picture, cx: number, ground: number, width: number, wallH: n
   }
 }
 
-/**
- * De groepsfoto: iedereen met een figuur, recht van voren, in rijen op het gras voor het
- * kasteel van Arenberg. Wie achteraan staat, staat hoger en een halve stap opzij, zodat
- * elk hoofd te zien is.
- */
-export function composeGroupPhoto(members: Member[], scale: number): GroupPhoto {
-  const pictures = members.map((member) => frontOf(member.look));
+type GroupLayout = {
+  wide: boolean;
+  rowUp: number;
+  spots: { row: number; col: number; perRow: number }[];
+  couples: [number, number][];
+  w: number;
+  h: number;
+  heads: number;
+  ground: number;
+  grass: number;
+  centerOf: number[];
+};
+
+function layoutGroup(members: Member[], pictures: Picture[]): GroupLayout {
   const wide = members.length >= WIDE_FROM;
   const rowUp = wide ? WIDE_ROW_UP : ROW_UP;
-  const spots = arrange(members.length, wide);
+  // Zoals een fotograaf: de kleinsten vooraan, de grootsten achteraan.
+  // Wie in welke rij staat, volgt de lengte; binnen een rij blijft de volgorde van de groep.
+  const placed = arrange(members.length, wide);
+  // Een koppel staat vooraan, naast elkaar (een easter egg uit de admin): achteraan zou de
+  // rij ervoor hun handen verbergen. Daarna, zoals altijd, de kleinsten.
+  const couples = couplesOf(members);
+  const pairOf = new Map<number, number>();
+  for (const [a, b] of couples) {
+    pairOf.set(a, Math.min(a, b));
+    pairOf.set(b, Math.min(a, b));
+  }
+  const byHeight = members
+    .map((_, i) => i)
+    .sort((a, b) => {
+      const pa = pairOf.get(a);
+      const pb = pairOf.get(b);
+      if ((pa === undefined) !== (pb === undefined)) return pa === undefined ? 1 : -1;
+      if (pa !== undefined && pb !== undefined) return pa - pb || a - b;
+      return pictures[a].h - pictures[b].h || a - b;
+    });
+  const rowOf: number[] = [];
+  byHeight.forEach((member, k) => (rowOf[member] = placed[k].row));
+  // Binnen een rij de volgorde van de groep, met wie samen staat naast elkaar.
+  const sortKey = (i: number) => pairOf.get(i) ?? i;
+  const spots: typeof placed = [];
+  const inRow = new Map<number, number>();
+  members
+    .map((_, i) => i)
+    .sort((a, b) => sortKey(a) - sortKey(b) || a - b)
+    .forEach((i) => {
+      const row = rowOf[i];
+      const col = inRow.get(row) ?? 0;
+      inRow.set(row, col + 1);
+      spots[i] = { row, col, perRow: placed.filter((spot) => spot.row === row).length };
+    });
   const rows = spots.reduce((max, spot) => Math.max(max, spot.row + 1), 1);
   const widest = spots.reduce((max, spot) => Math.max(max, spot.perRow), 1);
   const tallest = pictures.reduce((max, picture) => Math.max(max, picture.h), 60);
@@ -380,6 +567,53 @@ export function composeGroupPhoto(members: Member[], scale: number): GroupPhoto 
   const ground = heads + (rows - 1) * rowUp + tallest;
   const h = ground + 10;
   const grass = Math.round(ground - tallest * 0.45);
+  const centerOf = spots.map((spot) => {
+    const rowWidth = (spot.perRow - 1) * STEP;
+    return w / 2 - rowWidth / 2 + spot.col * STEP + (spot.row % 2 ? STEP / 2 : 0);
+  });
+  return { wide, rowUp, spots, couples, w, h, heads, ground, grass, centerOf };
+}
+
+function couplePlan(members: Member[], pictures: Picture[], layout: GroupLayout) {
+  const { spots, couples, centerOf } = layout;
+  const plans: { L: number; R: number; plainL: Posed; plainR: Posed; originL: number; originR: number; poseL: Pose; poseR: Pose }[] = [];
+  for (const [a, b] of couples) {
+    if (spots[a].row !== spots[b].row) continue;
+    const [L, R] = centerOf[a] < centerOf[b] ? [a, b] : [b, a];
+    centerOf[L] -= SPREAD;
+    centerOf[R] += SPREAD;
+    const plainL = posedFront(members[L].look, {});
+    const plainR = posedFront(members[R].look, {});
+    const lift = Math.abs(plainL.zT0 - plainR.zT0);
+    const liftL = plainL.zT0 < plainR.zT0 ? lift : 0;
+    const liftR = plainR.zT0 < plainL.zT0 ? lift : 0;
+    // Waar het rooster van elk begint: daar staat het beeld zonder pose.
+    const originL = centerOf[L] - pictures[L].w / 2 - plainL.left;
+    const originR = centerOf[R] - pictures[R].w / 2 - plainR.left;
+    // De hand komt `reach + 1` blokjes verder dan de arm zonder pose: reken uit hoever ze
+    // moeten reiken, en teken elk maar één keer (Hermes heeft geen JIT).
+    const zl = plainL.zT0 - 5;
+    const zr = plainR.zT0 - 5;
+    const gap = originR + plainR.reach(zr, zr + 2).lo - (originL + plainL.reach(zl, zl + 2).hi);
+    const extraL = Math.ceil(liftL / 3);
+    const extraR = Math.ceil(liftR / 3);
+    const reach = Math.min(11, Math.max(3, Math.ceil((gap - 2 - extraL - extraR) / 2)));
+    const poseL: Pose = { hold: 1, reach: reach + extraL, lift: liftL };
+    const poseR: Pose = { hold: 0, reach: reach + extraR, lift: liftR };
+    plans.push({ L, R, plainL, plainR, originL, originR, poseL, poseR });
+  }
+  return plans;
+}
+
+/**
+ * De groepsfoto: iedereen met een figuur, recht van voren, in rijen op het gras voor het
+ * kasteel van Arenberg. Wie achteraan staat, staat hoger en een halve stap opzij, zodat
+ * elk hoofd te zien is.
+ */
+export function composeGroupPhoto(members: Member[], scale: number): GroupPhoto {
+  const pictures = members.map((member) => frontOf(member.look));
+  const layout = layoutGroup(members, pictures);
+  const { wide, rowUp, spots, w, h, heads, ground, grass, centerOf } = layout;
   const im = blank(w, h, '#DDE8F1');
   // Bomen achter het kasteel, het kasteel, en het gras.
   for (let x = 0; x < w; x++) {
@@ -390,59 +624,173 @@ export function composeGroupPhoto(members: Member[], scale: number): GroupPhoto 
   castle(im, w / 2, grass, w - 36, grass - (heads - 4));
   fillRect(im, 0, grass, w, h - grass, (x, y) => (noise(x, y, 6) % 7 === 0 ? '#6FA44E' : '#7DB35A'));
 
+  // Een koppel: wat verder uit elkaar, en de binnenste arm schuin naar de ander tot de
+  // handen elkaar raken. Wie kleiner is, heft de hand tot die van de ander.
+  const holding = new Map<number, Posed>();
+  const hands: GroupPhoto['hands'] = [];
+  for (const { L, R, plainL, plainR, originL, originR, poseL, poseR } of couplePlan(members, pictures, layout)) {
+    const withL = posedFront(members[L].look, poseL);
+    const withR = posedFront(members[R].look, poseR);
+    holding.set(L, { ...withL, left: originL + withL.left });
+    holding.set(R, { ...withR, left: originR + withR.left });
+    const feet = ground - spots[L].row * rowUp;
+    const zHand = Math.max(plainL.zT0, plainR.zT0) - 5;
+    hands.push({
+      x: (originL + withL.reach(zHand, zHand + 2).hi + originR + withR.reach(zHand, zHand + 2).lo + 1) / 2,
+      y: feet - zHand - 2,
+    });
+  }
+
   const people: GroupPhoto['people'] = [];
   // Achteraan eerst, zodat wie vooraan staat ervoor komt.
   const order = spots.map((spot, index) => ({ spot, index })).sort((a, b) => b.spot.row - a.spot.row || a.spot.col - b.spot.col);
   for (const { spot, index } of order) {
-    const picture = pictures[index];
-    const rowWidth = (spot.perRow - 1) * STEP;
-    const cx = w / 2 - rowWidth / 2 + spot.col * STEP + (spot.row % 2 ? STEP / 2 : 0);
+    const held = holding.get(index);
+    const picture = held?.picture ?? pictures[index];
     const feet = ground - spot.row * rowUp;
-    const x = Math.round(cx - picture.w / 2);
+    const x = held ? Math.round(held.left) : Math.round(centerOf[index] - picture.w / 2);
     const y = feet - picture.h;
     paste(im, picture, x, y);
-    people.push({ id: members[index].id, x, y, w: picture.w, h: picture.h });
+    // Waar je tikt, blijft het lijf: een arm opzij maakt het vak niet breder.
+    people.push({ id: members[index].id, x: Math.round(centerOf[index] - pictures[index].w / 2), y, w: pictures[index].w, h: picture.h });
   }
-  return { uri: pngUri(im, scale), w, h, wide, people };
+  return { uri: pngUri(im, scale), w, h, wide, people, hands };
 }
 
 const photos = new Map<string, GroupPhoto>();
 
-/** De groepsfoto, zodra ze klaar is. Elke figuur is een eigen stap in de wachtrij. */
+/**
+ * Wacht kort na het openen van een scherm voor de groepsfoto begint, zodat de navigatie
+ * en een eerste tik niet achter tientallen figuren in de rij hoeven te wachten.
+ */
+function deferStart(run: () => void): () => void {
+  let idle: number | null = null;
+  const timer = setTimeout(() => {
+    if (typeof requestIdleCallback === 'function') {
+      idle = requestIdleCallback(() => run(), { timeout: 150 });
+    } else {
+      run();
+    }
+  }, 120);
+  return () => {
+    clearTimeout(timer);
+    if (idle !== null && typeof cancelIdleCallback === 'function') cancelIdleCallback(idle);
+  };
+}
+
+/** De groepsfoto, zodra ze klaar is. Elke figuur en pose is een eigen stap in de wachtrij. */
 export function useGroupPhoto(members: Member[], scale: number): GroupPhoto | null {
-  const key = `${scale}:${members.map((member) => `${member.id}=${lookKey(member.look)}`).join(',')}`;
+  const key = `${scale}:${members.map((member) => `${member.id}=${lookKey(member.look)}>${member.holdsHandWith ?? ''}`).join(',')}`;
   const [, setTick] = useState(0);
   const ready = members.length > 0 ? (photos.get(key) ?? null) : null;
+  const hit = ready !== null;
   useEffect(() => {
-    if (members.length === 0 || photos.has(key)) return;
+    if (members.length === 0 || hit) return;
     let alive = true;
-    let left = members.length;
-    const compose = () =>
-      schedule(
+    const cancels: (() => void)[] = [];
+    const enqueue = (jobKey: string, run: () => void, done: () => void) => {
+      if (!alive) return;
+      const stop = schedule(jobKey, run, () => {
+        if (alive) done();
+      });
+      cancels.push(stop);
+    };
+    const compose = () => {
+      if (!alive) return;
+      enqueue(
         `foto:${key}`,
         () => {
+          if (photos.has(key)) return;
           if (photos.size > 20) photos.delete(photos.keys().next().value as string);
           photos.set(key, composeGroupPhoto(members, scale));
         },
-        () => {
-          if (alive) setTick((n) => n + 1);
-        },
+        () => setTick((n) => n + 1),
       );
-    for (const member of members) {
-      schedule(
-        `front:${lookKey(member.look)}`,
-        () => void frontOf(member.look),
-        () => {
+    };
+    const queueCoupleHoldings = () => {
+      if (!alive) return;
+      const couples = couplesOf(members);
+      if (couples.length === 0) {
+        compose();
+        return;
+      }
+      const pictures = members.map((member) => frontOf(member.look));
+      const layout = layoutGroup(members, pictures);
+      const plans = couplePlan(members, pictures, layout);
+      const tasks: { jobKey: string; look: AppStudyLook; pose: Pose }[] = [];
+      const seen = new Set<string>();
+      for (const { L, R, poseL, poseR } of plans) {
+        for (const [look, pose] of [
+          [members[L].look, poseL],
+          [members[R].look, poseR],
+        ] as const) {
+          const pk = posedKey(look, pose);
+          if (!posed.has(pk) && !seen.has(pk)) {
+            seen.add(pk);
+            tasks.push({ jobKey: `posed:${pk}`, look, pose });
+          }
+        }
+      }
+      if (tasks.length === 0) {
+        compose();
+        return;
+      }
+      let left = tasks.length;
+      for (const task of tasks) {
+        enqueue(
+          task.jobKey,
+          () => void posedFront(task.look, task.pose),
+          () => {
+            left -= 1;
+            if (left === 0) compose();
+          },
+        );
+      }
+    };
+    const stopDefer = deferStart(() => {
+      if (!alive) return;
+      if (photos.has(key)) {
+        setTick((n) => n + 1);
+        return;
+      }
+      const tasks: { jobKey: string; run: () => void }[] = [];
+      const seenFront = new Set<string>();
+      for (const member of members) {
+        const lk = lookKey(member.look);
+        if (!fronts.has(lk) && !seenFront.has(lk)) {
+          seenFront.add(lk);
+          tasks.push({ jobKey: `front:${lk}`, run: () => void frontOf(member.look) });
+        }
+      }
+      const seenPlain = new Set<string>();
+      for (const [a, b] of couplesOf(members)) {
+        for (const look of [members[a].look, members[b].look]) {
+          const pk = posedKey(look, {});
+          if (!posed.has(pk) && !seenPlain.has(pk)) {
+            seenPlain.add(pk);
+            tasks.push({ jobKey: `posed:${pk}`, run: () => void posedFront(look, {}) });
+          }
+        }
+      }
+      if (tasks.length === 0) {
+        queueCoupleHoldings();
+        return;
+      }
+      let left = tasks.length;
+      for (const task of tasks) {
+        enqueue(task.jobKey, task.run, () => {
           left -= 1;
-          if (left === 0) compose();
-        },
-      );
-    }
+          if (left === 0) queueCoupleHoldings();
+        });
+      }
+    });
     return () => {
       alive = false;
+      stopDefer();
+      for (const stop of cancels) stop();
     };
     // `key` zegt alles over de leden en hun figuur.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
+  }, [key, hit]);
   return ready;
 }

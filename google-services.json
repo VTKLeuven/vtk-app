@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "209447734504",
+    "project_id": "vtk-app",
+    "storage_bucket": "vtk-app.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:209447734504:android:e657a62d6713dd1f3e4d5d",
+        "android_client_info": {
+          "package_name": "be.vtk.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDlQLuD9ByDkTtfNbf8QH9tNd7B-86piN8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

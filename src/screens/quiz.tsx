@@ -8,6 +8,8 @@ import { answerQuiz, fetchQuiz, startQuiz } from '../api/endpoints';
 import { messageFor, useResource } from '../api/useResource';
 import { HeadScroll } from '../components/HeadScroll';
 import { PageHead } from '../components/PageHead';
+import { GamesGate } from '../components/spel/GameStop';
+import { QuestionText } from '../components/spel/QuestionText';
 import { Board } from '../components/spel/SpelCards';
 import { ScreenState } from '../components/ScreenState';
 import { Button, Card, InlineError, SectionHeading } from '../components/ui';
@@ -21,11 +23,19 @@ import { COLORS, FONTS, PIXEL, RADIUS, SPACING } from '../theme/tokens';
 
 /**
  * De quiz van de dag: tien vragen, twintig seconden per vraag. Welke vragen het
- * zijn, kiest de server (dezelfde voor jou en je vrienden), en ook of je antwoord
+ * zijn, kiest de server (sinds december 2026 voor iedereen dezelfde), en ook of je antwoord
  * juist is: de app krijgt het antwoord pas nadat je koos. Daarna zie je hoe je
  * vrienden het deden.
  */
 export default function QuizScreen() {
+  return (
+    <GamesGate title={t('Quiz van de dag', 'Daily quiz')}>
+      <Quiz />
+    </GamesGate>
+  );
+}
+
+function Quiz() {
   const router = useTabRouter();
   const { locale, viewer } = useApp();
   // Ook de quiz is geen studeren: de teller van Blokken staat zolang op pauze.
@@ -105,8 +115,8 @@ export default function QuizScreen() {
         <Text style={styles.title}>{t(`${current.questionCount} vragen over ingenieursdingen`, `${current.questionCount} engineering questions`)}</Text>
         <Text style={styles.body}>
           {t(
-            `Je hebt ${current.secondsPerQuestion} seconden per vraag. Eens begonnen, telt het. Je vrienden krijgen dezelfde vragen.`,
-            `You get ${current.secondsPerQuestion} seconds per question. Once you start, it counts. Your friends get the same questions.`,
+            `Je hebt ${current.secondsPerQuestion} seconden per vraag. Eens begonnen, telt het. Iedereen krijgt dezelfde vragen.`,
+            `You get ${current.secondsPerQuestion} seconds per question. Once you start, it counts. Everyone gets the same questions.`,
           )}
         </Text>
         <Button label={t('Starten', 'Start')} busy={busy} onPress={() => void begin()} />
@@ -193,7 +203,7 @@ function Question({ quiz, index, busy, onAnswer }: { quiz: AppQuiz; index: numbe
         <View style={styles.timeTrack}>
           <View style={[styles.timeFill, { width: `${(left / total) * 100}%` }, seconds <= 5 && styles.timeLow]} />
         </View>
-        <Text style={styles.questionText}>{question.question}</Text>
+        <QuestionText style={styles.questionText} text={question.question} />
       </Card>
       <View style={styles.options}>
         {question.options.map((option, choice) => (
@@ -229,7 +239,7 @@ function Feedback({ quiz, index, answer, onNext, last }: { quiz: AppQuiz; index:
             {answer.correct ? t('Juist!', 'Correct!') : answer.choice === -1 ? t('Te laat', 'Too late') : t('Helaas', 'Nope')}
           </Text>
         </View>
-        <Text style={styles.questionText}>{question.question}</Text>
+        <QuestionText style={styles.questionText} text={question.question} />
         <Text style={styles.right}>{question.options[answer.answer]}</Text>
         {answer.explanation ? <Text style={styles.body}>{answer.explanation}</Text> : null}
       </Card>

@@ -7,7 +7,7 @@ import { LANG } from '../i18n';
 import { todayKey } from '../monthGrid';
 import data from './feest.json';
 import type { IslandLayout } from './layout';
-import { paintWith, type Heading, type Look, type Raw, type Sprite, type StreetRaw, type StreetSprite } from './sprites';
+import { duskOf, duskPalette, paintWith, passingStore, type Heading, type Look, type Raw, type Sprite, type StreetRaw, type StreetSprite } from './sprites';
 
 /**
  * VTK-dagen op het eiland (december 2026): op de dag van de jobfair, de 24 urenloop of het
@@ -34,8 +34,16 @@ const PLOT = { w: 60, d: 36 };
  * Het palet voor `look`. Binnen in de zaal van het galabal blijft het licht aan: `binnen` is
  * de nacht, maar met het podium, de shuttle en de gasten in het licht van de spots.
  */
-function palette(look: Look, inside = false): [string, string] {
-  const when = look.night ? (inside ? 'binnen' : 'nacht') : 'dag';
+function palette(look: Look, inside = false): [string, string, Map<string, Sprite>?] {
+  const dusk = duskOf(look);
+  const theme = feest.palettes[`${look.theme}-dag`] ? look.theme : 'gewoon';
+  const dark = inside ? 'binnen' : 'nacht';
+  if (dusk > 0 && dusk < 1) {
+    // Bij zonsondergang en zonsopgang tussen dag en nacht, zoals de rest van de stad (`duskPalette`).
+    const blend = duskPalette(`feest:${theme}:${dark}`, feest.palettes[`${theme}-dag`], feest.palettes[`${theme}-${dark}`], dusk);
+    return [blend, `feest:${theme}:${dark}:${dusk}`, passingStore(dusk)];
+  }
+  const when = dusk >= 1 ? dark : 'dag';
   const own = feest.palettes[`${look.theme}-${when}`];
   return own ? [own, `feest:${look.theme}:${when}`] : [feest.palettes[`gewoon-${when}`], `feest:gewoon:${when}`];
 }

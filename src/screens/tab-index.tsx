@@ -8,7 +8,6 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  useWindowDimensions,
   View,
   type ScrollViewInstance,
 } from 'react-native';
@@ -28,7 +27,7 @@ import { AlmaToday } from '../components/AlmaToday';
 import { syncBlokReminders } from '../blokReminders';
 import { BlokToday } from '../components/BlokToday';
 import { CroppedPhoto } from '../components/CroppedPhoto';
-import { ExamLine, examLineOf } from '../components/ExamLine';
+import { ExamLine, examLineOf, useExamPromptDeclined } from '../components/ExamLine';
 import { ForYouSheet } from '../components/ForYouSheet';
 import { HomeShortcut } from '../components/HomeShortcut';
 import { HomeSection } from '../components/HomeSection';
@@ -38,11 +37,12 @@ import { RewardCoins } from '../components/RewardCoins';
 import { ServiceList } from '../components/ServiceList';
 import { SpelHome } from '../components/spel/SpelHome';
 import { LibraryCard } from '../components/LibraryCard';
+import { ExamsCard } from '../components/ExamsCard';
 import { MagazineReader } from '../components/MagazineReader';
 import { LinkCard, TaskCard, THEOKOT_CARD_PHOTO, THEOKOT_CARD_POSITION } from '../components/TaskCard';
 import { ScreenState } from '../components/ScreenState';
 import { Button, Card, Loading, StaleNotice } from '../components/ui';
-import { hasWeekEvents, HERO_SIDE, WEEK_DAYS, WeekHero } from '../components/WeekHero';
+import { hasWeekEvents, WEEK_DAYS, WeekHero } from '../components/WeekHero';
 import { QuickLinks } from '../components/QuickLinks';
 import { TrainCard } from '../components/TrainCard';
 import { TicketZoom } from './tab-tickets';
@@ -58,11 +58,18 @@ import { IS_NAVY } from '../theme/mode';
 import { COLORS, FONTS, HEAD, RADIUS, SPACING, TYPE } from '../theme/tokens';
 import { t } from '../i18n';
 import { TabBarSpacer } from '../components/TabBar';
+import { TWO_COLUMNS_MIN, useScreenSize, useWide } from '../layout';
 
 /** Zoveel evenementen staan er onder "Ook binnenkort"; de rest staat in Kalender. */
 const MAX_LATER = 30;
-/** Zo ver kijkt Home vooruit: de strook toont er zeven dagen van, "Ook binnenkort" de rest. */
+/** Zo ver kijkt "Ook binnenkort" vooruit. */
 const AHEAD_DAYS = 60;
+/**
+ * Zo ver kijkt de kop vooruit: is er deze week niets, dan springt de strook naar de
+ * week van het volgende evenement (na de blok in januari is dat pas februari), en
+ * komt er binnen deze tijd niets, dan is de kop enkel je naam en de knoppen.
+ */
+const HERO_AHEAD_DAYS = 120;
 
 /**
  * Home: **vandaag**.
@@ -95,6 +102,10 @@ const AHEAD_DAYS = 60;
  * voor dit ene scherm en geen nieuwe regel voor de rest van de app.
  */
 export default function HomeScreen() {
+  // Breed staan de delen onder de kop in twee kolommen (`src/layout.ts`).
+  const wide = useWide();
+  const columnWidth = useScreenSize().width;
+  const twoColumns = wide && columnWidth >= TWO_COLUMNS_MIN;
   // Een tik op de tab waar je al staat, scrolt naar boven.
   const topRef = useRef<ScrollViewInstance>(null);
   useScrollToTop(topRef);
@@ -103,7 +114,6 @@ export default function HomeScreen() {
   const resource = useResource('vandaag', () => fetchToday(locale), locale);
   const planningOn = Boolean(viewer) && bootstrap?.abilities?.planning === true;
   const upcoming = useUpcomingLessons(locale, planningOn);
-  const { width } = useWindowDimensions();
 
   // Vandaag op de klok van de server: een telefoon die op de verkeerde dag staat,
   // zou anders een andere week tonen.
@@ -113,7 +123,7 @@ export default function HomeScreen() {
   // drukke week viel de rest van de strook weg, en de schuiflijst stopte na acht.
   const week = useResource(
     'home-week',
-    () => fetchCalendar(locale, { tot: addDays(day, Math.max(WEEK_DAYS, AHEAD_DAYS)) }),
+    () => fetchCalendar(locale, { tot: addDays(day, Math.max(WEEK_DAYS, HERO_AHEAD_DAYS)) }),
     `${locale}:${day}`,
   );
 
@@ -156,7 +166,10 @@ export default function HomeScreen() {
   const later = useMemo(
     () =>
       [...(week.data?.events ?? resource.data?.upcomingEvents ?? [])]
-        .filter((event) => dayKeyOf(displayStart(event)) > day)
+        .filter((event) => {
+          const key = dayKeyOf(displayStart(event));
+          return key > day && key <= addDays(day, AHEAD_DAYS);
+        })
         .sort((a, b) => displayStart(a).localeCompare(displayStart(b)))
         .slice(0, MAX_LATER),
     [week.data, resource.data, day],
@@ -171,11 +184,13 @@ export default function HomeScreen() {
   useEffect(() => {
     if (block) syncBlokReminders(block);
   }, [block]);
+  // "Nee bedankt" onder de vraag om je examens: dan deze examenperiode niet meer vragen.
+  const [examPromptDeclined, declineExamPrompt] = useExamPromptDeclined(day);
   const examLine = useMemo(() => {
     if (!planning?.available) return null;
     const eventDays = (week.data?.events ?? []).flatMap((event) => eventDayKeys(event));
-    return examLineOf(planning.block?.exams, day, eventDays);
-  }, [planning, week.data, day]);
+    return examLineOf(planning.block?.exams, day, eventDays, examPromptDeclined);
+  }, [planning, week.data, day, examPromptDeclined]);
 
   if (resource.loading) return <Loading label={t('VTK openen', 'Open VTK')} />;
   if (!resource.data) {
@@ -221,6 +236,8 @@ export default function HomeScreen() {
   const forYou: Record<ForYouKey, React.ReactNode> = {
     // In de blok: wat je vandaag wou doen, en hoe ver je zit met je dagdoel.
     blok: planningOn && viewer ? <BlokToday locale={locale} resource={upcoming.resource} userId={viewer.id} showExam={hasWeekEvents(weekEvents, day)} /> : null,
+    // Wie van je groepen vandaag of morgen examen heeft, en wie jou succes wenste.
+    examens: <ExamsCard />,
     // Op vrijdag naar huis en in het weekend terug: de volgende vier treinen.
     trein: <TrainCard />,
     broodjes:
@@ -272,6 +289,140 @@ export default function HomeScreen() {
     bib: <LibraryCard />,
   };
 
+  // De delen onder de kop, als blokken: op een telefoon onder elkaar in deze
+  // volgorde, breed (app.vtk.be, een tablet liggend) in twee kolommen.
+  const lessonsPart = (
+      <>
+        {/* Je volgende lessen, voor wie een lessenrooster koppelde. Zonder
+            rooster of zonder komende lessen tekent dit niets. */}
+        <UpcomingLessonsList
+          upcoming={upcoming}
+          onOpen={(uid) =>
+            // Altijd Planning in de week, ook wie Kalender op Evenementen liet staan.
+            router.push({
+              pathname: '/kalender',
+              params: { tab: 'planning', week: '1', n: String(Date.now()), les: uid ?? '' },
+            })
+          }
+        />
+      </>
+  );
+  const forYouPart = (
+      <>
+        {/* Wat op jou wacht, tussen je lessen en de Alma's: na "wat heb ik nu"
+            komt "wat moet ik nog doen". De volgorde kies je zelf (`src/homeLayout.ts`). */}
+        <HomeSection
+          title={t('Voor jou', 'For you')}
+          link={{
+            label: t('Aanpassen', 'Edit'),
+            accessibilityLabel: t('Voor jou aanpassen', 'Edit For you'),
+            onPress: () => setArranging(true),
+          }}
+        >
+          <View style={styles.stack}>
+            {forYouShown.map((key) => (
+              <Fragment key={key}>{forYou[key]}</Fragment>
+            ))}
+          </View>
+          <ForYouSheet visible={arranging} onClose={() => setArranging(false)} />
+        </HomeSection>
+      </>
+  );
+  const almaPart = (
+      <>
+        {/* De Alma's op campus: open of niet, en wat er warm op het menu staat. */}
+        <AlmaToday />
+      </>
+  );
+  const announcePart = (
+      <>
+        {today.announcement ? (
+          <View style={styles.block}>
+            <Card featured>
+              <Text style={styles.cardTitle}>{today.announcement.title}</Text>
+              <Prose>{today.announcement.body}</Prose>
+              {today.announcement.ctaUrl ? (
+                <Button
+                  label={today.announcement.ctaLabel ?? t('Meer weten', 'Learn more')}
+                  variant="ghost"
+                  onPress={() =>
+                    void WebBrowser.openBrowserAsync(today.announcement!.ctaUrl as string)
+                  }
+                />
+              ) : null}
+            </Card>
+          </View>
+        ) : null}
+      </>
+  );
+  const laterPart = (
+      <>
+        {later.length > 0 ? (
+          <HomeSection
+            title={t('Ook binnenkort', 'Coming up')}
+            bleed
+            link={{
+              label: t('Kalender', 'Calendar'),
+              accessibilityLabel: t('Naar de evenementen in de kalender', 'To the events in the calendar'),
+              // Het tabblad Evenementen, en niet de planning waarop Kalender opent.
+              onPress: () => router.push({ pathname: '/kalender', params: { tab: 'agenda', n: String(Date.now()) } }),
+            }}
+          >
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.laterList}
+            >
+              {later.map((event) => (
+                <LaterCard
+                  key={event.id}
+                  event={event}
+                  today={day}
+                  locale={locale}
+                  onPress={() => router.push(`/evenement/${event.id}`)}
+                />
+              ))}
+            </ScrollView>
+          </HomeSection>
+        ) : null}
+      </>
+  );
+  const spelPart = (
+      <>
+        <SpelHome />
+      </>
+  );
+  const quickPart = (
+      <>
+        <QuickLinks
+          onOpen={(route) => {
+            // `/studies?tab=cudi`: de query als parameter, anders komt het vraagteken in het pad.
+            const [pathname, query] = route.split('?');
+            router.push(query ? { pathname, params: Object.fromEntries(new URLSearchParams(query)) } : pathname);
+          }}
+          mediaCover={bakske?.coverUrl ? mediaUrl(bakske.coverUrl) : null}
+        />
+      </>
+  );
+  const loginPart = (
+      <>
+        {!viewer ? (
+          <View style={styles.block}>
+            <Card featured>
+              <Text style={styles.cardTitle}>{t('Log in met je VTK-account', 'Log in with your VTK account')}</Text>
+              <Text style={styles.cardBody}>
+                {t(
+                  'Zonder inloggen kan je alles lezen. Broodjes, tickets, je bonnetjes en je shiften vragen een account; hetzelfde als op de site, KU Leuven-login inbegrepen.',
+                  'You can read everything without logging in. Sandwiches, tickets, your vouchers and your shifts need an account; the same one as on the website, KU Leuven login included.',
+                )}
+              </Text>
+              <Button label={t('Inloggen', 'Log in')} onPress={() => router.push('/inloggen')} />
+            </Card>
+          </View>
+        ) : null}
+      </>
+  );
+
   return (
     <View style={styles.root}>
       <ScrollView ref={topRef}
@@ -303,7 +454,7 @@ export default function HomeScreen() {
             examLine ? (
               <ExamLine
                 data={examLine}
-                width={width - HERO_SIDE * 2}
+                onDecline={declineExamPrompt}
                 onOpenBlok={() =>
                   router.push({ pathname: '/kalender', params: { tab: 'planning', blok: '1', n: String(Date.now()) } })
                 }
@@ -321,112 +472,35 @@ export default function HomeScreen() {
           </View>
         ) : null}
 
-        {/* Je volgende lessen, voor wie een lessenrooster koppelde. Zonder
-            rooster of zonder komende lessen tekent dit niets. */}
-        <UpcomingLessonsList
-          upcoming={upcoming}
-          onOpen={(uid) =>
-            // Altijd Planning in de week, ook wie Kalender op Evenementen liet staan.
-            router.push({
-              pathname: '/kalender',
-              params: { tab: 'planning', week: '1', n: String(Date.now()), les: uid ?? '' },
-            })
-          }
-        />
-
-        {/* Wat op jou wacht, tussen je lessen en de Alma's: na "wat heb ik nu"
-            komt "wat moet ik nog doen". De volgorde kies je zelf (`src/homeLayout.ts`). */}
-        <HomeSection
-          title={t('Voor jou', 'For you')}
-          link={{
-            label: t('Aanpassen', 'Edit'),
-            accessibilityLabel: t('Voor jou aanpassen', 'Edit For you'),
-            onPress: () => setArranging(true),
-          }}
-        >
-          <View style={styles.stack}>
-            {forYouShown.map((key) => (
-              <Fragment key={key}>{forYou[key]}</Fragment>
-            ))}
-          </View>
-          <ForYouSheet visible={arranging} onClose={() => setArranging(false)} />
-        </HomeSection>
-
-        {/* De Alma's op campus: open of niet, en wat er warm op het menu staat. */}
-        <AlmaToday />
-
-        {today.announcement ? (
-          <View style={styles.block}>
-            <Card featured>
-              <Text style={styles.cardTitle}>{today.announcement.title}</Text>
-              <Prose>{today.announcement.body}</Prose>
-              {today.announcement.ctaUrl ? (
-                <Button
-                  label={today.announcement.ctaLabel ?? t('Meer weten', 'Learn more')}
-                  variant="ghost"
-                  onPress={() =>
-                    void WebBrowser.openBrowserAsync(today.announcement!.ctaUrl as string)
-                  }
-                />
-              ) : null}
-            </Card>
-          </View>
-        ) : null}
-
-        {later.length > 0 ? (
-          <HomeSection
-            title={t('Ook binnenkort', 'Coming up')}
-            bleed
-            link={{
-              label: t('Kalender', 'Calendar'),
-              accessibilityLabel: t('Naar de evenementen in de kalender', 'To the events in the calendar'),
-              // Het tabblad Evenementen, en niet de planning waarop Kalender opent.
-              onPress: () => router.push({ pathname: '/kalender', params: { tab: 'agenda', n: String(Date.now()) } }),
-            }}
-          >
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.laterList}
-            >
-              {later.map((event) => (
-                <LaterCard
-                  key={event.id}
-                  event={event}
-                  today={day}
-                  locale={locale}
-                  onPress={() => router.push(`/evenement/${event.id}`)}
-                />
-              ))}
-            </ScrollView>
-          </HomeSection>
-        ) : null}
-
-        <SpelHome />
-
-        <QuickLinks
-          onOpen={(route) => {
-            // `/studies?tab=cudi`: de query als parameter, anders komt het vraagteken in het pad.
-            const [pathname, query] = route.split('?');
-            router.push(query ? { pathname, params: Object.fromEntries(new URLSearchParams(query)) } : pathname);
-          }}
-          mediaCover={bakske?.coverUrl ? mediaUrl(bakske.coverUrl) : null}
-        />
-
-        {!viewer ? (
-          <View style={styles.block}>
-            <Card featured>
-              <Text style={styles.cardTitle}>{t('Log in met je VTK-account', 'Log in with your VTK account')}</Text>
-              <Text style={styles.cardBody}>
-                {t(
-                  'Zonder inloggen kan je alles lezen. Broodjes, tickets, je bonnetjes en je shiften vragen een account; hetzelfde als op de site, KU Leuven-login inbegrepen.',
-                  'You can read everything without logging in. Sandwiches, tickets, your vouchers and your shifts need an account; the same one as on the website, KU Leuven login included.',
-                )}
-              </Text>
-              <Button label={t('Inloggen', 'Log in')} onPress={() => router.push('/inloggen')} />
-            </Card>
-          </View>
-        ) : null}
+        {twoColumns ? (
+          <>
+            <View style={styles.columns}>
+              <View style={styles.columnMain}>
+                {lessonsPart}
+                {forYouPart}
+                {announcePart}
+              </View>
+              <View style={styles.columnSide}>
+                {almaPart}
+                {spelPart}
+                {quickPart}
+              </View>
+            </View>
+            {laterPart}
+            {loginPart}
+          </>
+        ) : (
+          <>
+            {lessonsPart}
+            {forYouPart}
+            {almaPart}
+            {announcePart}
+            {laterPart}
+            {spelPart}
+            {quickPart}
+            {loginPart}
+          </>
+        )}
 
         <TabBarSpacer />
       </ScrollView>
@@ -552,6 +626,10 @@ const styles = StyleSheet.create({
   pressedHead: { opacity: 0.7 },
 
   services: { marginTop: SPACING.xl - 4, paddingHorizontal: SPACING.lg },
+  // Breed: links wat op jou wacht, rechts de Alma, spelen en snel naar.
+  columns: { flexDirection: 'row', alignItems: 'flex-start' },
+  columnMain: { flex: 3, minWidth: 0 },
+  columnSide: { flex: 2, minWidth: 0 },
   stack: { gap: 10 },
   block: { marginTop: SPACING.xl + 2, paddingHorizontal: SPACING.lg },
   pressed: { opacity: 0.7 },

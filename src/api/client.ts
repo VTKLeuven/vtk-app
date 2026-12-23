@@ -173,6 +173,16 @@ type RequestOptions = {
   signal?: AbortSignal;
 };
 
+/**
+ * Waar de API staat. In de app is dat de site zelf; op het web (app.vtk.be)
+ * dezelfde origin als de pagina: Caddy zet `/api` daar door naar de site, zodat
+ * er geen CORS en geen preflight bij komt en het sessiecookie van `.vtk.be`
+ * gewoon meereist. Links naar pagina's van de site blijven `baseUrl()`.
+ */
+export function apiOrigin(): string {
+  return Platform.OS === 'web' ? '' : baseUrl();
+}
+
 async function liveApiFetch<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), options.timeout ?? 12_000);
@@ -181,7 +191,8 @@ async function liveApiFetch<T>(path: string, options: RequestOptions = {}): Prom
 
   let response: Response;
   try {
-    response = await fetch(`${baseUrl()}${path}`, {
+    response = await fetch(`${apiOrigin()}${path}`, {
+      credentials: 'include',
       method: options.method ?? 'GET',
       headers: {
         Accept: 'application/json',

@@ -1,14 +1,22 @@
 import { useRouter } from 'expo-router';
 import { ChevronDown, ChevronLeft } from 'lucide-react-native';
-import { Animated, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Animated, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { COLORS, FONTS, HEAD, RADIUS, SPACING } from '../theme/tokens';
 import { useStatusBar } from './PageHead';
 import { usePagerHeadShift } from './TabPager';
 import { t } from '../i18n';
+import { useHeadFrame, useScreenSize } from '../layout';
 
 const SIDE = SPACING.xl - 4;
+/**
+ * Op Android delen de tabbladen van een tabscherm de balk en krimpt hun tekst als
+ * ze niet passen (december 2026). Een smal toestel met een grotere weergave en
+ * grotere tekst duwde er anders het laatste tabblad en de ronde knop uit beeld.
+ * Op iOS paste het al en blijft het zoals het was.
+ */
+const FIT_TRACK = Platform.OS === 'android';
 
 /**
  * De kop van een tab in de stijl van Home (voorstel G.1, november 2026): een geel
@@ -71,7 +79,8 @@ export function YellowHead<T extends string>({
 }) {
   const insets = useSafeAreaInsets();
   // Een smalle telefoon: iets kleiner, zodat de drie tabbladen er helemaal op staan.
-  const narrow = useWindowDimensions().width < NARROW;
+  const narrow = useScreenSize().width < NARROW;
+  const frame = useHeadFrame();
   const router = useRouter();
   const showBack = back && router.canGoBack();
   useStatusBar(HEAD.statusBar);
@@ -90,12 +99,23 @@ export function YellowHead<T extends string>({
           styles.pill,
           !back && styles.trackItem,
           !back && narrow && styles.trackItemNarrow,
+          !back && FIT_TRACK && styles.trackItemFit,
           option.badge ? styles.pillWithBadge : null,
           active && styles.pillActive,
           pressed && styles.pressed,
         ]}
       >
-        <Text style={[styles.pillLabel, !back && narrow && styles.pillLabelNarrow, active && styles.pillLabelActive]}>{option.label}</Text>
+        <Text
+          style={[
+            styles.pillLabel,
+            !back && narrow && styles.pillLabelNarrow,
+            active && styles.pillLabelActive,
+            !back && FIT_TRACK && styles.pillLabelFit,
+          ]}
+          {...(!back && FIT_TRACK ? { numberOfLines: 1, adjustsFontSizeToFit: true, minimumFontScale: 0.7, maxFontSizeMultiplier: 1.3 } : null)}
+        >
+          {option.label}
+        </Text>
         {option.badge ? (
           <View style={[styles.badge, active && styles.badgeActive]}>
             <Text style={[styles.badgeLabel, active && styles.badgeLabelActive]}>{option.badge}</Text>
@@ -105,7 +125,7 @@ export function YellowHead<T extends string>({
     );
   });
   return (
-    <Animated.View style={[styles.head, !back && styles.headCompact, { paddingTop: insets.top + SPACING.sm }, shift]}>
+    <Animated.View style={[styles.head, !back && styles.headCompact, { paddingTop: insets.top + SPACING.sm }, frame, shift]}>
       {back ? (
         // De titel naast de terugknop (eind november 2026, zoals Beheer): geen
         // aparte regel meer voor de knop. De regel eronder staat over de volle breedte.
@@ -148,7 +168,11 @@ export function YellowHead<T extends string>({
           </Text>
           {tabs || right ? (
             <View style={styles.compactRow}>
-              {tabs ? (
+              {tabs && FIT_TRACK ? (
+                <View style={[styles.track, styles.trackFit]} accessibilityRole="tablist">
+                  {pills}
+                </View>
+              ) : tabs ? (
                 // Het waas zit op de scroll zelf: past het niet (een smal toestel,
                 // grotere tekst), dan schuiven de tabbladen binnen de balk.
                 <ScrollView
@@ -304,6 +328,10 @@ const styles = StyleSheet.create({
   track: { flex: 1, height: 44, borderRadius: RADIUS.pill, backgroundColor: HEAD.wash },
   // Minstens de hele balk, en breder wanneer de tekst meer plaats vraagt.
   trackRow: { flexGrow: 1 },
+  trackFit: { flexDirection: 'row', overflow: 'hidden' },
+  // Elk tabblad naar zijn tekst, maar krimpen mag tot de balk vol is.
+  trackItemFit: { flexShrink: 1, minWidth: 0, paddingHorizontal: SPACING.sm - 2 },
+  pillLabelFit: { flexShrink: 1 },
   // Elk tabblad neemt zijn tekst en een gelijk deel van wat overblijft.
   trackItem: {
     flexGrow: 1,

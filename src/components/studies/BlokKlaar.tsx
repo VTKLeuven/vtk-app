@@ -1,17 +1,19 @@
-import { useState } from 'react';
-import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { ChevronDown } from 'lucide-react-native';
+import { Alert, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { STUDY_BUILDINGS, type AppStudyStopResult, type AppStudyTask } from '../../api/contract';
-import { chooseStopwatchBuilding } from '../../api/endpoints';
+import { STUDY_BUILDINGS, STUDY_RUIN_CLEAR_PRICE, type AppPlanning, type AppStudyStopResult, type AppStudyTask } from '../../api/contract';
+import { chooseOvertimeBuilding, chooseStopwatchBuilding, fetchStudyCollection, setStudySittingSubject } from '../../api/endpoints';
 import { messageFor } from '../../api/useResource';
 import { AVATARS, EARNED_HOW } from '../../blokken/avatars';
 import { ACHIEVEMENT_IN_TIME, ACHIEVEMENT_TEXT, TIER_NAMES, buildingFact, buildingName, landmarkLine, landmarkProgress, minutesOf } from '../../blokken/buildings';
 import { BREAK_MINUTES, endBreak, startBreak, useBreakUntil } from '../../blokken/breather';
-import { isNight } from '../../blokken/daylight';
+import { darkness } from '../../blokken/daylight';
+import { lookAt } from '../../blokken/sprites';
 import { formatSpan, formatTime } from '../../format';
 import { t } from '../../i18n';
-import { alertNotificationsOff } from '../../notificationsOff';
+import { alertNotificationsDenied } from '../../localNotifications';
 import { useApp } from '../../state/app';
 import { IS_DARK } from '../../theme/mode';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../../theme/tokens';
@@ -19,16 +21,24 @@ import { Button, Card } from '../ui';
 import { AvatarImage, BuildingImage, Choices, Coins, LandmarkImage, ProgressBar } from './blokArt';
 import { Instorting } from './BlokInstorting';
 import { TaskList } from './BlokTaken';
+import { SubjectPicker } from './BlokVak';
 
 /**
  * Na het stoppen: wat je bouwde, de muntjes regel per regel, en je taken om af te
  * vinken. Is het gebouw af, dan staat het weetje erbij.
+ *
+ * **Overuren worden een gebouw** (december 2026, op vraag van een gebruiker): zat je na
+ * een timer of pomodoro langer door dan het gebouw duurde, dan kies je hier wat die extra
+ * tijd wordt, zoals na een stopwatch (`{ overtime }` op `PATCH /studeren/sessies/:id`).
+ * Het tweede gebouw levert geen bakstenen op: die kwamen al voor de tijd.
  */
 export function BlokKlaar({
   result,
   stopwatch = false,
   locked = [],
   theme,
+  subjects,
+  planning,
   onTasks,
   onCity,
   onClose,
@@ -39,6 +49,9 @@ export function BlokKlaar({
   /** Gebouwen die het bestuur dichtzette: die kan je ook hier niet kiezen. */
   locked?: string[];
   theme: string;
+  /** Je vakken en je rooster, om achteraf nog een vak te kiezen als je het vergat. */
+  subjects: string[];
+  planning: AppPlanning | null;
   onTasks: (buildId: string, tasks: AppStudyTask[]) => void;
   onCity: () => void;
   onClose: () => void;
@@ -46,7 +59,38 @@ export function BlokKlaar({
   const insets = useSafeAreaInsets();
   const [tasks, setTasks] = useState(result.tasks ?? []);
   const [chosen, setChosen] = useState<string | null>(null);
+  const [extra, setExtra] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  // Vergat je een vak te kiezen, dan kies je het hier nog (16 december 2026); later kan het ook
+  // bij die keer in je statistieken. Het blijft staan, ook nadat je er een koos.
+  const [askSubject] = useState(() => !result.build?.subject?.trim());
+  const [subject, setSubject] = useState(result.build?.subject?.trim() ?? '');
+  const [picking, setPicking] = useState(false);
+  const subjectRef = useRef(subject);
+  const savedSubject = useRef(subject);
+  // Hoe vaak je elk gebouw al had, zodat je bij een keuze ziet wat nieuw is (16 december 2026: een
+  // lid had na een stopwatch twee keer hetzelfde, zonder het te weten). Zonder antwoord staat er niets.
+  const [had, setHad] = useState<Map<string, number> | null>(null);
+  const choosing = stopwatch || Boolean(result.build?.completed);
+  const firstBuilding = result.build?.building ?? null;
+  useEffect(() => {
+    if (!choosing) return;
+    let live = true;
+    fetchStudyCollection()
+      .then((collection) => {
+        if (!live) return;
+        // De verzameling telt dit gebouw al mee, onder wat de server eerst koos.
+        setHad(
+          new Map(
+            collection.buildings.map((entry) => [entry.key, Math.max(0, entry.count - (entry.key === firstBuilding ? 1 : 0))]),
+          ),
+        );
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [choosing, firstBuilding]);
   if (!result.build) return null;
   const build = chosen ? { ...result.build, building: chosen, completed: true } : result.build;
   // Na een stopwatch: alles wat niet langer duurt dan je zat, het grootste eerst.
@@ -55,6 +99,29 @@ export function BlokKlaar({
         .map((entry) => entry.key)
         .reverse()
     : [];
+  // Na een timer of pomodoro die af is: wat de tijd na het einde nog kan worden.
+  const overtime = !stopwatch && build.completed ? build.seconds - minutesOf(build.building) * 60 : 0;
+  const spare =
+    overtime > 0
+      ? STUDY_BUILDINGS.filter((entry) => entry.minutes * 60 <= overtime + 10 && !locked.includes(entry.key))
+          .map((entry) => entry.key)
+          .reverse()
+      : [];
+  const chooseExtra = (key: string) => {
+    if (saving) return;
+    const previous = extra;
+    // Nog eens op hetzelfde tikken, geeft de tijd terug aan het eerste gebouw.
+    const next = key === extra ? null : key;
+    setExtra(next);
+    setSaving(true);
+    chooseOvertimeBuilding(build.id, next)
+      .catch((error: unknown) => {
+        setExtra(previous);
+        Alert.alert(t('Dat lukte niet', 'That did not work'), messageFor(error instanceof Error ? error : null));
+      })
+      .finally(() => setSaving(false));
+  };
+
   const choose = (key: string) => {
     if (key === build.building || saving) return;
     const previous = chosen;
@@ -66,6 +133,23 @@ export function BlokKlaar({
         Alert.alert(t('Dat lukte niet', 'That did not work'), messageFor(error instanceof Error ? error : null));
       })
       .finally(() => setSaving(false));
+  };
+
+  const pickSubject = (value: string) => {
+    subjectRef.current = value;
+    setSubject(value);
+  };
+  const doneSubject = () => {
+    setPicking(false);
+    const next = subjectRef.current.trim();
+    if (next === savedSubject.current) return;
+    const previous = savedSubject.current;
+    savedSubject.current = next;
+    setStudySittingSubject(build.id, next).catch((error: unknown) => {
+      savedSubject.current = previous;
+      pickSubject(previous);
+      Alert.alert(t('Dat lukte niet', 'That did not work'), messageFor(error instanceof Error ? error : null));
+    });
   };
 
   const name = buildingName(build.building);
@@ -92,7 +176,7 @@ export function BlokKlaar({
           </Text>
           <Text style={styles.sub}>
             {build.completed
-              ? `${formatSpan(build.seconds)}${build.subject ? t(` aan ${build.subject}`, ` on ${build.subject}`) : ''}`
+              ? `${formatSpan(build.seconds)}${subject ? t(` aan ${subject}`, ` on ${subject}`) : ''}`
               : t(
                   `${name}, ${formatSpan(build.seconds)} van ${formatSpan(minutesOf(build.building) * 60)}`,
                   `${name}, ${formatSpan(build.seconds)} of ${formatSpan(minutesOf(build.building) * 60)}`,
@@ -102,14 +186,27 @@ export function BlokKlaar({
 
         <View style={styles.center}>
           {build.completed ? (
-            <BuildingImage building={build.building} progress={1} look={{ theme, night: isNight() }} width={270} label={name} />
+            <BuildingImage building={build.building} progress={1} look={lookAt(theme, darkness())} width={270} label={name} />
           ) : (
-            // Te vroeg gestopt: de werf schudt en de bovenste stukken vallen eraf (`BlokInstorting.tsx`).
-            <Instorting width={270} progress={build.seconds / (minutesOf(build.building) * 60)}>
+            // Te vroeg gestopt: de werf schudt, de bovenste stukken vallen eraf en wat overblijft, is
+            // de ruïne die op je eiland komt (`BlokInstorting.tsx`).
+            <Instorting
+              width={270}
+              progress={build.seconds / (minutesOf(build.building) * 60)}
+              after={
+                <BuildingImage
+                  building={build.building}
+                  progress={build.seconds / (minutesOf(build.building) * 60)}
+                  look={lookAt(theme, darkness())}
+                  width={270}
+                  ruin
+                />
+              }
+            >
               <BuildingImage
                 building={build.building}
                 progress={build.seconds / (minutesOf(build.building) * 60)}
-                look={{ theme, night: isNight() }}
+                look={lookAt(theme, darkness())}
                 width={270}
                 crane
                 label={t(`De werf van ${name} stort in`, `The site of ${name} collapses`)}
@@ -120,11 +217,34 @@ export function BlokKlaar({
         {build.completed ? null : (
           <Text style={styles.note}>
             {t(
-              'Je stopte voor het einde. Wat er stond, blijft in je stad, en je tijd telt. Werk een gebouw af voor het hele gebouw en de bakstenen voor het einde.',
-              'You stopped before the end. What was standing stays in your city, and your time counts. Finish a building for the whole building and the bricks for finishing.',
+              `Je stopte voor het einde. Afmaken kan niet meer: wat er stond, ligt nu als ruïne op je eiland, en je tijd telt gewoon. Op Mijn Leuven ruim je ze voor ${STUDY_RUIN_CLEAR_PRICE} bakstenen. Werk een gebouw af voor het hele gebouw en de bakstenen voor het einde.`,
+              `You stopped before the end. It can no longer be finished: what was standing is now a ruin on your island, and your time still counts. Clear it on My Leuven for ${STUDY_RUIN_CLEAR_PRICE} bricks. Finish a building for the whole building and the bricks for finishing.`,
             )}
           </Text>
         )}
+
+        {askSubject ? (
+          <View style={styles.choose}>
+            <Text style={styles.chooseTitle}>{t('Waaraan werkte je?', 'What were you working on?')}</Text>
+            {picking ? (
+              <Card>
+                <SubjectPicker value={subject} onChange={pickSubject} subjects={subjects} planning={planning} onDone={doneSubject} />
+              </Card>
+            ) : (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={subject ? t(`Vak: ${subject}. Tik om te wijzigen`, `Course: ${subject}. Tap to change`) : t('Vak kiezen', 'Choose a course')}
+                onPress={() => setPicking(true)}
+                style={({ pressed }) => [styles.subjectPill, pressed && styles.pressed]}
+              >
+                <Text style={styles.subjectText} numberOfLines={1}>
+                  {subject || t('Vak kiezen', 'Choose a course')}
+                </Text>
+                <ChevronDown color={COLORS.muted} size={17} />
+              </Pressable>
+            )}
+          </View>
+        ) : null}
 
         {reachable.length > 1 ? (
           <View style={styles.choose}>
@@ -135,27 +255,27 @@ export function BlokKlaar({
                 `With a stopwatch you choose what ${formatSpan(build.seconds)} becomes: anything that takes no longer. Your bricks stay the same.`,
               )}
             </Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chooseRow}>
-              {reachable.map((key) => {
-                const active = key === build.building;
-                return (
-                  <Pressable
-                    key={key}
-                    accessibilityRole="radio"
-                    accessibilityState={{ checked: active, disabled: saving }}
-                    accessibilityLabel={`${buildingName(key)}, ${formatSpan(minutesOf(key) * 60)}`}
-                    onPress={() => choose(key)}
-                    style={({ pressed }) => [styles.chooseTile, active && styles.chooseTileOn, pressed && styles.pressed]}
-                  >
-                    <BuildingImage building={key} width={72} look={{ theme, night: false }} />
-                    <Text style={styles.chooseName} numberOfLines={1}>
-                      {buildingName(key)}
-                    </Text>
-                    <Text style={styles.small}>{formatSpan(minutesOf(key) * 60)}</Text>
-                  </Pressable>
-                );
-              })}
-            </ScrollView>
+            <BuildingChoice options={reachable} value={build.building} had={had} saving={saving} theme={theme} onPick={choose} />
+          </View>
+        ) : null}
+
+        {spare.length > 0 ? (
+          <View style={styles.choose}>
+            <Text style={styles.chooseTitle}>
+              {t(`Je zat ${formatSpan(overtime)} langer`, `You stayed ${formatSpan(overtime)} longer`)}
+            </Text>
+            <Text style={styles.note}>
+              {extra
+                ? t(
+                    `Je overuren worden ${buildingName(extra)}, als tweede gebouw op je eiland. Tik nog eens om de tijd terug te geven aan ${name}.`,
+                    `Your extra time becomes ${buildingName(extra)}, a second building on your island. Tap it again to give the time back to ${name}.`,
+                  )
+                : t(
+                    'Maak er nog een gebouw van: alles wat niet langer duurt. Je bakstenen blijven gelijk.',
+                    'Make it another building: anything that takes no longer. Your bricks stay the same.',
+                  )}
+            </Text>
+            <BuildingChoice options={spare} value={extra} had={had} saving={saving} theme={theme} onPick={chooseExtra} />
           </View>
         ) : null}
 
@@ -279,7 +399,7 @@ function BreakCard({ subject }: { subject: string | null }) {
     }
     setMinutes(next);
     void startBreak(next, subject).then((allowed) => {
-      if (!allowed) alertNotificationsOff();
+      if (!allowed && Platform.OS !== 'web') alertNotificationsDenied();
     });
   };
   const time = formatTime(new Date(until).toISOString(), locale);
@@ -293,10 +413,64 @@ function BreakCard({ subject }: { subject: string | null }) {
       />
       <Text style={styles.small}>
         {minutes === null
-          ? t('Je krijgt een melding als ze voorbij is.', 'You get a notification when it is over.')
+          ? Platform.OS === 'web'
+            ? t('Je vak staat straks weer klaar.', 'Your course will be ready when you return.')
+            : t('Je krijgt een melding als ze voorbij is.', 'You get a notification when it is over.')
           : t(`Tot ${time}. Je vak staat straks weer klaar.`, `Until ${time}. Your course will be ready when you return.`)}
       </Text>
     </Card>
+  );
+}
+
+/** Gebouwen om uit te kiezen, als tegels naast elkaar: na een stopwatch, of voor je overuren. */
+function BuildingChoice({
+  options,
+  value,
+  had,
+  saving,
+  theme,
+  onPick,
+}: {
+  options: string[];
+  value: string | null;
+  /** Hoe vaak je elk gebouw al had, of null zolang dat niet bekend is. */
+  had: Map<string, number> | null;
+  saving: boolean;
+  theme: string;
+  onPick: (key: string) => void;
+}) {
+  return (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chooseRow}>
+      {options.map((key) => {
+        const active = key === value;
+        const count = had ? (had.get(key) ?? 0) : null;
+        const owned =
+          count === null ? null : count === 0 ? t('Nieuw', 'New') : t(`Heb je al ${count}×`, `You have ${count}`);
+        return (
+          <Pressable
+            key={key}
+            accessibilityRole="radio"
+            accessibilityState={{ checked: active, disabled: saving }}
+            accessibilityLabel={[buildingName(key), formatSpan(minutesOf(key) * 60), owned].filter(Boolean).join(', ')}
+            onPress={() => onPick(key)}
+            style={({ pressed }) => [styles.chooseTile, active && styles.chooseTileOn, pressed && styles.pressed]}
+          >
+            <BuildingImage building={key} width={72} look={{ theme, night: false }} />
+            <Text style={styles.chooseName} numberOfLines={1}>
+              {buildingName(key)}
+            </Text>
+            <Text style={styles.small}>{formatSpan(minutesOf(key) * 60)}</Text>
+            {owned ? (
+              <View style={[styles.owned, count === 0 && styles.ownedNew]}>
+                <Text style={[styles.ownedText, count === 0 && styles.ownedNewText]} numberOfLines={1}>
+                  {owned}
+                </Text>
+              </View>
+            ) : null}
+          </Pressable>
+        );
+      })}
+    </ScrollView>
   );
 }
 
@@ -349,5 +523,22 @@ const styles = StyleSheet.create({
   },
   chooseTileOn: { borderColor: COLORS.strong },
   chooseName: { fontFamily: FONTS.semibold, fontSize: 13, color: COLORS.ink },
+  subjectPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'center',
+    gap: 6,
+    maxWidth: '100%',
+    minHeight: 44,
+    paddingLeft: 18,
+    paddingRight: 14,
+    borderRadius: RADIUS.pill,
+    backgroundColor: COLORS.surface,
+  },
+  subjectText: { flexShrink: 1, fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.strong },
+  owned: { marginTop: 2, paddingHorizontal: 8, paddingVertical: 2, borderRadius: RADIUS.pill, backgroundColor: COLORS.wash },
+  ownedNew: { backgroundColor: COLORS.selected },
+  ownedText: { fontFamily: FONTS.semibold, fontSize: 11, color: COLORS.muted },
+  ownedNewText: { color: COLORS.onSelectedAccent },
   pressed: { opacity: 0.6 },
 });

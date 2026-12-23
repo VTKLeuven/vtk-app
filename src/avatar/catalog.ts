@@ -1,5 +1,13 @@
-import { STUDY_LOOK_ITEMS, STUDY_LOOK_SAME, type AppStudyLook, type AppStudyLookPart, type AppStudyShop } from '../api/contract';
+import { STUDY_LOOK_ITEMS, STUDY_LOOK_MAX_EXTRAS, STUDY_LOOK_SAME, type AppStudyLook, type AppStudyLookPart, type AppStudyLookPrice, type AppStudyShop } from '../api/contract';
 import { t } from '../i18n';
+import { NAMEN as BAARD_NAMEN } from './stukken/baard';
+import { NAMEN as BRIL_NAMEN } from './stukken/bril';
+import { NAMEN as EXTRA_NAMEN } from './stukken/extra';
+import { NAMEN as HOOFD_NAMEN } from './stukken/hoofd';
+import type { Naam } from './stukken/namen';
+import { NAMEN as ONDER_NAMEN } from './stukken/onder';
+import { NAMEN as SCHOENEN_NAMEN } from './stukken/schoenen';
+import { NAMEN as TOP_NAMEN } from './stukken/top';
 
 /**
  * Wat er in de kiezer van je figuur staat, met de namen in twee talen (december 2026).
@@ -11,6 +19,13 @@ import { t } from '../i18n';
  * in de winkel.
  */
 type Label = { name: string; hint?: string };
+
+/** De namen uit een bestand in `stukken/`, als `Label`. */
+function labels(namen: Record<string, Naam>): Record<string, Label> {
+  const out: Record<string, Label> = {};
+  for (const [key, naam] of Object.entries(namen)) out[key] = { name: t(naam.nl, naam.en), ...(naam.hint ? { hint: t(naam.hint[0], naam.hint[1]) } : {}) };
+  return out;
+}
 
 const RICHTING = {
   architectuur: t('Architectuur', 'Architecture'),
@@ -53,6 +68,40 @@ export const LABELS: Record<AppStudyLookPart, Record<string, Label>> = {
     kaal: { name: t('Kaal', 'Bald') },
     matje: { name: t('Matje', 'Mullet') },
     hanenkam: { name: t('Hanenkam', 'Mohawk') },
+    krulkop: { name: t('Krulkop', 'Curly top') },
+    afrokort: { name: t('Korte afro', 'Short afro') },
+    twistskort: { name: t('Korte twists', 'Short twists') },
+    cornrows: { name: 'Cornrows' },
+    crewcut: { name: 'Crew cut' },
+    strak: { name: t('Strakke scheiding', 'Slick side part') },
+    bloempot: { name: t('Bloempot', 'Bowl cut') },
+    achterover: { name: t('Achterover', 'Slicked back') },
+    locs: { name: 'Locs' },
+    locslang: { name: t('Lange locs', 'Long locs') },
+    boxbraids: { name: 'Box braids' },
+    boxbraidslang: { name: t('Lange box braids', 'Long box braids') },
+    twists: { name: 'Twists' },
+    cornrowvlechten: { name: t('Cornrowvlechten', 'Cornrow braids') },
+    zijvlecht: { name: t('Zijvlecht', 'Side braid') },
+    halfop: { name: t('Halfopgestoken', 'Half-up') },
+    staartjes: { name: t('Staartjes', 'Pigtails') },
+    afropuff: { name: 'Afro puff' },
+    bantu: { name: 'Bantu knots' },
+    spacebuns: { name: 'Space buns' },
+    manbun: { name: t('Knotje', 'Man bun') },
+    vetkuif: { name: t('Vetkuif', 'Pompadour') },
+    blokhaar: { name: t('Blokhaar', 'Exam hair'), hint: t('Na een nacht blokken', 'After a night of studying') },
+    vlechtkroon: { name: t('Vlechtkroon', 'Crown braid') },
+    blokknot: { name: t('Blokknot', 'Study bun'), hint: t('Met een potlood erdoor', 'With a pencil through it') },
+    zijgeschoren: { name: t('Opzij geschoren', 'Side shave') },
+    stekels: { name: t('Stekels', 'Spikes') },
+    vtkpunten: { name: t('VTK-punten', 'VTK tips') },
+    tandwiel: { name: t('Tandwiel', 'Gear fade'), hint: t('Een tandwiel in de zijkant geschoren', 'A gear shaved into the side') },
+    afroxl: { name: 'Afro XL' },
+    vtksplit: { name: t('VTK-split', 'VTK split dye'), hint: t('Half geel, half navy', 'Half yellow, half navy') },
+    regenboog: { name: t('Regenboog', 'Rainbow') },
+    onderstroom: { name: t('Onder stroom', 'Live wire') },
+    ellenlang: { name: t('Ellenlange vlecht', 'Endless braid'), hint: t('Tot op de grond', 'All the way to the floor') },
   },
   hairColor: {
     zwart: { name: t('Zwart', 'Black') },
@@ -87,15 +136,20 @@ export const LABELS: Record<AppStudyLookPart, Record<string, Label>> = {
     sik: { name: t('Sik', 'Goatee') },
     kort: { name: t('Korte baard', 'Short beard') },
     vol: { name: t('Volle baard', 'Full beard') },
+    ...labels(BAARD_NAMEN),
   },
   glasses: {
     rond: { name: t('Rond', 'Round') },
     recht: { name: t('Recht', 'Square') },
     dik: { name: t('Dik montuur', 'Thick frame') },
+    kattenoog: { name: t('Kattenoog', 'Cat-eye') },
+    halverand: { name: t('Halve rand', 'Half-rim') },
+    schildpad: { name: t('Schildpad', 'Tortoiseshell') },
     veiligheid: { name: t('Veiligheidsbril', 'Safety goggles'), hint: RICHTING.chemie },
     zon: { name: t('Zonnebril', 'Sunglasses') },
     hartjes: { name: t('Hartjesbril', 'Heart glasses') },
     vr: { name: t('VR-bril', 'VR headset'), hint: RICHTING.ai },
+    ...labels(BRIL_NAMEN),
   },
   top: {
     tshirt_wit: { name: t('Wit T-shirt', 'White T-shirt') },
@@ -125,6 +179,7 @@ export const LABELS: Record<AppStudyLookPart, Record<string, Label>> = {
     pak: { name: t('Galapak', 'Gala suit') },
     praesidiumshirt: { name: t('Praesidiumshirt', 'Praesidium shirt') },
     praesidiumtrui: { name: t('Praesidiumtrui', 'Praesidium fleece') },
+    ...labels(TOP_NAMEN),
   },
   bottom: {
     jeans: { name: 'Jeans' },
@@ -141,6 +196,7 @@ export const LABELS: Record<AppStudyLookPart, Record<string, Label>> = {
     short: { name: 'Short' },
     rok: { name: t('Rok', 'Skirt') },
     jogging: { name: 'Jogging' },
+    ...labels(ONDER_NAMEN),
   },
   shoes: {
     wit: { name: t('Witte sneakers', 'White sneakers') },
@@ -152,6 +208,7 @@ export const LABELS: Record<AppStudyLookPart, Record<string, Label>> = {
     canvas: { name: t('Zwarte canvas', 'Black canvas') },
     streep: { name: t('Met strepen', 'Striped') },
     botten: { name: t('Botten', 'Boots') },
+    ...labels(SCHOENEN_NAMEN),
   },
   head: {
     pet: { name: t('VTK-pet', 'VTK cap') },
@@ -166,6 +223,7 @@ export const LABELS: Record<AppStudyLookPart, Record<string, Label>> = {
     haai: { name: t('Knuffelhaai', 'Plush shark') },
     afstudeerhoed: { name: t('Afstudeerhoed', 'Graduation cap') },
     kroon: { name: t('Kroon', 'Crown') },
+    ...labels(HOOFD_NAMEN),
   },
   extras: {
     koffie: { name: t('Koffie', 'Coffee') },
@@ -191,6 +249,10 @@ export const LABELS: Record<AppStudyLookPart, Record<string, Label>> = {
     robotje: { name: t('Robotje', 'Little robot'), hint: RICHTING.werktuigkunde },
     panda: { name: t('Knuffelpanda', 'Plush panda') },
     lint: { name: t('Praesidiumlint', 'Praesidium sash') },
+    lint_farmaceutica: { name: t('Lint van Farmaceutica', 'Farmaceutica sash') },
+    lint_lbk: { name: t('Lint van LBK', 'LBK sash') },
+    lint_industria: { name: t('Lint van Industria', 'Industria sash') },
+    ...labels(EXTRA_NAMEN),
   },
 };
 
@@ -222,9 +284,19 @@ export const EXTRA_PLACE: Record<string, string> = {
   robotje: 'schouder',
   oorringen: 'oren',
   lint: 'lint',
+  lint_farmaceutica: 'lint',
+  lint_lbk: 'lint',
+  lint_industria: 'lint',
+  ...Object.fromEntries(Object.entries(EXTRA_NAMEN).flatMap(([key, naam]) => (naam.plaats ? [[key, naam.plaats]] : []))),
 };
 
-export type LookPrice = number | 'praesidium';
+export type LookPrice = AppStudyLookPrice;
+
+/** Of je een stuk hebt dat niet te koop is: van het praesidium, of van je kring. */
+function granted(shop: AppStudyShop | null, part: AppStudyLookPart, name: string, price: LookPrice): boolean {
+  if (price === 'praesidium') return Boolean(shop?.praesidium);
+  return Boolean(shop?.granted?.includes(`${part}.${name}`));
+}
 
 /** Wat een stuk kost, of `undefined` voor iets dat de server niet (meer) kent. */
 export function priceOf(part: AppStudyLookPart, name: string): LookPrice | undefined {
@@ -237,19 +309,20 @@ export function choicesOf(part: AppStudyLookPart, shop: AppStudyShop | null): st
   const items = STUDY_LOOK_ITEMS[part] as Record<string, LookPrice>;
   return Object.keys(items).filter((name) => {
     if (!LABELS[part][name]) return false;
-    // Regel 11: wat je niet mag, zie je niet. Het praesidium ziet wat van hen is.
-    if (items[name] === 'praesidium') return Boolean(shop?.praesidium);
+    // Regel 11: wat je niet mag, zie je niet. Het praesidium ziet wat van hen is, een
+    // praeses van een andere kring het lint van zijn kring.
+    if (typeof items[name] === 'string') return granted(shop, part, name, items[name]);
     return true;
   });
 }
 
 export const lookItem = (part: AppStudyLookPart, name: string) => `look:${part}.${name}`;
 
-/** Of je dit stuk hebt: gratis, gekocht, de pet achterstevoren, of van het praesidium. */
+/** Of je dit stuk hebt: gratis, gekocht, de pet achterstevoren, of van het praesidium of je kring. */
 export function owns(shop: AppStudyShop | null, part: AppStudyLookPart, name: string): boolean {
   const price = priceOf(part, name);
   if (price === undefined) return false;
-  if (price === 'praesidium') return Boolean(shop?.praesidium);
+  if (typeof price === 'string') return granted(shop, part, name, price);
   if (price === 0) return true;
   const owned = shop?.owned ?? [];
   const same = STUDY_LOOK_SAME[`${part}.${name}`];
@@ -286,11 +359,14 @@ export function toBuy(shop: AppStudyShop | null, look: AppStudyLook): { items: s
   return { items, total };
 }
 
-/** Een extra erbij of eraf; wat op dezelfde plaats zat, gaat weg. */
+/**
+ * Een extra erbij of eraf; wat op dezelfde plaats zat, gaat weg. De server aanvaardt er
+ * hoogstens `STUDY_LOOK_MAX_EXTRAS`: kies je er een te veel, dan gaat wat het langst aan stond.
+ */
 export function toggleExtra(extras: string[], extra: string): string[] {
   if (extras.includes(extra)) return extras.filter((item) => item !== extra);
   const place = EXTRA_PLACE[extra];
-  return [...extras.filter((item) => EXTRA_PLACE[item] !== place), extra];
+  return [...extras.filter((item) => EXTRA_PLACE[item] !== place), extra].slice(-STUDY_LOOK_MAX_EXTRAS);
 }
 
 /** Een figuur waar enkel in staat wat deze app en de server allebei kennen. */

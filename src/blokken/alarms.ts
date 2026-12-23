@@ -6,8 +6,9 @@ import { buildingName } from './buildings';
 import { focusWindows, liveBuild } from './clock';
 
 /**
- * Een melding wanneer je gebouw af is (of wanneer je teller eerder dreigt te stoppen), en bij het begin en het einde van de pauze
- * van een pomodoro. Lokaal, dus ook zonder netwerk en in Expo Go.
+ * Een melding wanneer je gebouw af is (of wanneer de app te lang weg was en je teller wacht), bij het begin en het einde van de pauze
+ * van een pomodoro (of, wie zelf pauze neemt, na elk werkblok en wanneer je pauze om is), en tijdens een pauze voor je werf
+ * instort. Met geluid, ook wanneer de app openstaat (`src/push.ts`). Lokaal, dus ook zonder netwerk en in Expo Go.
  *
  * Er wordt hier geen toestemming gevraagd: dat doet `askPushOnce` op Home, of je zet
  * ze aan onder Meldingen. De tijden schuiven nauwelijks tussen twee levenstekens, en
@@ -22,7 +23,7 @@ const MAX = 14;
 type Alarm = { at: number; title: string; body: string; slack: number };
 
 const SLACK = 5_000;
-/** Zo lang voor je teller vanzelf stopt, vragen we om de app even te openen. */
+/** Zo lang voor een pauze je werf doet instorten, vragen we om de app even te openen. */
 const REMIND_MS = 15 * 60_000;
 /** De server noemt een gebouw af wanneer er hoogstens zoveel seconden ontbreken. */
 const MARGIN_SECONDS = 10;
@@ -31,7 +32,8 @@ let current: Alarm[] = [];
 let queue: Promise<void> = Promise.resolve();
 
 export function syncAlarms(session: AppStudySession | null, closesAt: number): void {
-  const next = session && !session.paused ? alarmsFor(session, closesAt) : [];
+  // Wacht de sessie op de vraag of je je timer vergat, dan telt er niets: geen "Klaar" meer.
+  const next = !session || session.awaySince ? [] : session.paused ? pausedAlarms(session, closesAt) : alarmsFor(session, closesAt);
   const same =
     next.length === current.length &&
     next.length > 0 &&
@@ -42,11 +44,93 @@ export function syncAlarms(session: AppStudySession | null, closesAt: number): v
   queue = queue.then(() => replace(next)).catch(() => undefined);
 }
 
+/**
+ * Wanneer de server een gepauzeerde sessie sluit zonder dat de werf af is: ze is dan een
+ * ruïne (17 december 2026). Tot dan zei niets het, en een lid vond pas bij het openen dat
+ * zijn gebouw weg was.
+ */
+function collapsed(name: string, closesAt: number): Alarm {
+  return {
+    at: closesAt,
+    title: t(`${name} is ingestort`, `${name} collapsed`),
+    body: t(
+      'Je pauze duurde drie uur, dus je teller stopte. Je tijd tot dan telt wel.',
+      'Your break lasted three hours, so your timer stopped. Your time until then still counts.',
+    ),
+    slack: 5 * 60_000,
+  };
+}
+
+/**
+ * Wanneer een lopende teller niet meer vanzelf verder telt, omdat de app te lang wegbleef
+ * (20 december 2026, intake #44). De server sluit hem dan niet meer: hij wacht tot je de
+ * app opent en zegt of je doorstudeerde (`BlokVergeten`). De app openen voor dit moment
+ * schuift `closesAt` op (`src/blokken/keepAlive.ts`), en dan plant `syncAlarms` dit later.
+ * Niet wanneer het maximum van een sessie eerst komt: dan stopt de teller echt.
+ */
+function stillThere(session: AppStudySession, closesAt: number): Alarm[] {
+  const capAt = Date.now() + (session.maxSeconds - session.seconds) * 1000;
+  if (closesAt >= capAt - 60_000) return [];
+  return [
+    {
+      at: closesAt,
+      title: t('Studeer je nog?', 'Still studying?'),
+      body: t(
+        'Je opende de app al een tijd niet, dus je teller wacht. Open hem even: studeerde je door, dan telt al je tijd mee.',
+        'You have not opened the app for a while, so your timer is waiting. Open it: if you kept studying, all your time still counts.',
+      ),
+      slack: 5 * 60_000,
+    },
+  ];
+}
+
+/**
+ * Tijdens een pauze telt er niets, dus komt er ook geen "Klaar". Maar blijft de app drie uur
+ * stil, dan sluit de server de sessie en stort een gebouw dat nog niet af was in. Een lid
+ * verloor zo zijn werf zonder het te weten (december 2026); dit is het seintje vooraf.
+ */
+function pausedAlarms(session: AppStudySession, closesAt: number): Alarm[] {
+  const build = session.build;
+  const live = liveBuild(session, 0);
+  // Wie zelf pauze neemt, hoort wanneer die pauze om is (intake #43). Hervatten doe je zelf.
+  const pomodoro = build?.pomodoro;
+  const over: Alarm[] =
+    pomodoro?.manual && session.pausedAt
+      ? [
+          {
+            at: new Date(session.pausedAt).getTime() + pomodoro.restSeconds * 1000,
+            title: t('Je pauze is om', 'Your break is over'),
+            body: t(
+              `${Math.round(pomodoro.restSeconds / 60)} minuten pauze gehad. Hervat wanneer je klaar bent.`,
+              `${Math.round(pomodoro.restSeconds / 60)} minutes of break. Resume when you are ready.`,
+            ),
+            slack: SLACK,
+          },
+        ]
+      : [];
+  if (!build?.targetSeconds || !live || live.finished) return over;
+  const name = buildingName(build.building);
+  return [
+    ...over,
+    {
+      at: closesAt - REMIND_MS,
+      title: t('Je pauze duurt lang', 'Your break is running long'),
+      body: t(
+        `Open de app even, anders stort ${name} binnen een kwartier in.`,
+        `Open the app for a moment, or ${name} collapses within fifteen minutes.`,
+      ),
+      slack: 5 * 60_000,
+    },
+    collapsed(name, closesAt),
+  ];
+}
+
 function alarmsFor(session: AppStudySession, closesAt: number): Alarm[] {
   const now = Date.now();
   const build = session.build;
   const live = liveBuild(session, 0);
-  if (!build?.targetSeconds || !live) return [];
+  const away = stillThere(session, closesAt);
+  if (!build?.targetSeconds || !live) return away;
   const name = buildingName(build.building);
   const done = (at: number): Alarm => ({
     at,
@@ -54,23 +138,33 @@ function alarmsFor(session: AppStudySession, closesAt: number): Alarm[] {
     body: t('Je tijd telt verder tot je stopt.', 'Your time keeps counting until you stop.'),
     slack: SLACK,
   });
-  // De server sluit een sessie drie uur na het laatste teken van de app. Een gebouw van
-  // meer dan drie uur haalt dat niet, en "Klaar" zou dan over een gestopte teller gaan.
-  // De app openen schuift de grens op, en dan plant `syncAlarms` alles opnieuw.
-  const reminder: Alarm = {
-    at: closesAt - REMIND_MS,
-    title: t('Open de app even', 'Open the app for a moment'),
-    body: t(
-      `Anders stopt je teller binnen een kwartier, en is ${name} niet af.`,
-      `Otherwise your timer stops within fifteen minutes, and ${name} stays unfinished.`,
-    ),
-    slack: 5 * 60_000,
-  };
+  // Drie uur na het laatste teken van de app telt de server niet verder tot je antwoordt
+  // (`stillThere`). Een "Klaar" na dat moment zou over een teller gaan die wacht.
 
-  if (!build.pomodoro) {
-    if (live.finished) return [];
+  // Zelf pauze nemen (intake #43) telt zoals een timer, met een seintje na elk werkblok.
+  const breakDue: Alarm[] = [];
+  if (build.pomodoro?.manual && live.pomodoro && live.pomodoro.secondsLeft > 0) {
+    const at = now + live.pomodoro.secondsLeft * 1000;
+    const minutes = Math.round(build.pomodoro.focusSeconds / 60);
+    if (at < closesAt) {
+      breakDue.push({
+        at,
+        title: t('Tijd voor een pauze', 'Time for a break'),
+        body: t(
+          `${minutes} minuten gewerkt. Tik op pauze wanneer je wil; tot dan telt je tijd door.`,
+          `${minutes} minutes of work. Tap pause whenever you like; until then your time keeps counting.`,
+        ),
+        slack: SLACK,
+      });
+    }
+  }
+
+  if (!build.pomodoro || build.pomodoro.manual) {
+    if (live.finished) return [...away, ...breakDue].sort((a, b) => a.at - b.at);
     const end = now + (build.targetSeconds - live.seconds) * 1000;
-    return [end <= closesAt + MARGIN_SECONDS * 1000 ? done(end) : reminder];
+    const alarms = end <= closesAt + MARGIN_SECONDS * 1000 ? [done(end), ...away] : away;
+    // Valt het werkblok samen met het einde van het gebouw, dan is "Klaar" genoeg.
+    return [...alarms, ...breakDue.filter((alarm) => Math.abs(alarm.at - end) > 60_000)].sort((a, b) => a.at - b.at);
   }
 
   const rest = Math.round(build.pomodoro.restSeconds / 60);
@@ -102,7 +196,7 @@ function alarmsFor(session: AppStudySession, closesAt: number): Alarm[] {
     left -= seconds;
   }
   // Vooraan, zodat `MAX` nooit net deze laat vallen.
-  if (left > MARGIN_SECONDS) alarms.unshift(reminder);
+  alarms.unshift(...away);
   return alarms.slice(0, MAX);
 }
 
@@ -118,7 +212,8 @@ async function replace(alarms: Alarm[]): Promise<void> {
     if (alarm.at <= Date.now() + 1_000) continue;
     await Notifications.scheduleNotificationAsync({
       identifier: `${ID}${index}`,
-      content: { title: alarm.title, body: alarm.body, data: { path: '/studies?tab=blokken' } },
+      // Met geluid (intake #43): op iOS is een lokale melding zonder `sound` stil.
+      content: { title: alarm.title, body: alarm.body, sound: 'default', data: { path: '/studies?tab=blokken' } },
       trigger: {
         type: Notifications.SchedulableTriggerInputTypes.DATE,
         date: new Date(alarm.at),

@@ -1,5 +1,5 @@
 import { useFocusEffect } from 'expo-router';
-import { Check, ChevronRight, MapPin, Settings, TrainFront } from 'lucide-react-native';
+import { BedDouble, Check, ChevronRight, Clock, MapPin, Repeat, Settings, TrainFront } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -15,17 +15,23 @@ import {
   currentTrip,
   currentWeekend,
   DAY_NAMES_LONG,
+  brusselsMs,
   fetchStations,
   cachedTrains,
   fetchTrains,
+  firstLessonOn,
   isLeuvenStation,
+  isPendel,
+  nextCommuteDay,
   placeLabel,
   placeStations,
   recentStations,
   searchKey,
   stationForWeek,
+  updateCommute,
   updateTrainPrefs,
   useTrainPrefs,
+  type FirstLesson,
   type Station,
   type Train,
   type TrainPrefs,
@@ -36,6 +42,7 @@ import {
   currentTime,
   usePinnedTrip,
   CAMPUS_ARENBERG,
+  CAMPUS_GASTHUISBERG,
   homePlaceFor,
   moveHomePlace,
   setHomePlace,
@@ -215,10 +222,21 @@ function TrainSearchRow({ prefs, needsSetup, onPress }: { prefs: TrainPrefs; nee
     const name = DAY_NAMES_LONG[index];
     return name.charAt(0).toUpperCase() + name.slice(1);
   };
+  const next = isPendel(prefs) ? nextCommuteDay(prefs) : null;
   const hint = needsSetup
     ? prefs.home
-      ? t('Tik en geef je kot in voor de bus', 'Tap and enter your room for the bus')
+      ? isPendel(prefs)
+        ? t('Tik en kies waar je les hebt, voor de bus', 'Tap and choose where you have class, for the bus')
+        : t('Tik en geef je kot in voor de bus', 'Tap and enter your room for the bus')
       : t('Tik en geef je thuis en je kot in', 'Tap and enter your home and your room')
+    : isPendel(prefs)
+      ? next === null
+        ? t('Plan een rit met de trein', 'Plan a train journey')
+        : next.inDays === 0
+          ? t(`Om ${prefs.commute.fromHour}:00 staat hier je rit naar Leuven`, `At ${prefs.commute.fromHour}:00 your trip to Leuven shows here`)
+          : next.inDays === 1
+            ? t('Morgen staat hier weer je rit naar Leuven', 'Tomorrow your trip to Leuven shows here again')
+            : t(`${day(next.day)} staat hier weer je rit naar Leuven`, `${day(next.day)} your trip to Leuven shows here again`)
     : prefs.out.on
       ? t(`${day(prefs.out.fromDay)} staat hier weer je rit naar huis`, `${day(prefs.out.fromDay)} your trip home shows here again`)
       : prefs.back.on
@@ -246,13 +264,16 @@ function TrainSearchRow({ prefs, needsSetup, onPress }: { prefs: TrainPrefs; nee
 }
 
 /**
- * De eerste keer: twee vragen. Waar thuis is (een adres; het dichtste station
- * volgt, en daarmee de bus thuis) en van waar je in Leuven vertrekt (een adres,
- * de campus, of stappen). Geen apart instellingenscherm.
+ * De eerste keer: drie vragen. Op kot of pendel (december 2026), waar thuis is (een
+ * adres; het dichtste station volgt, en daarmee de bus thuis) en van waar je in Leuven
+ * vertrekt, of voor wie pendelt waar je les hebt (een adres, de campus, of stappen).
+ * Geen apart instellingenscherm.
  */
 function SetupCard({ byTap, onAsked, onDone }: { byTap: boolean; onAsked: () => void; onDone: () => void }) {
   const prefs = useTrainPrefs();
   const bus = useBusPrefs();
+  const kind = prefs.commute.kind;
+  const pendel = kind === 'pendel';
   const [picking, setPicking] = useState<'home' | 'leuven' | null>(null);
   const home = prefs.home;
   const homePlace = homePlaceFor(bus, home);
@@ -270,19 +291,23 @@ function SetupCard({ byTap, onAsked, onDone }: { byTap: boolean; onAsked: () => 
   };
 
   const chips: { key: string; label: string; active: boolean; onPress: () => void }[] = [
-    {
-      key: 'here',
-      label: t('Mijn locatie', 'My location'),
-      active: bus.fromHere,
-      onPress: () => {
-        void askHere().then((ok) => {
-          if (ok) {
-            setWalk(false);
-            setFromHere(true);
-          } else alertHereDenied();
-        });
-      },
-    },
+    ...(pendel
+      ? []
+      : [
+          {
+            key: 'here',
+            label: t('Mijn locatie', 'My location'),
+            active: bus.fromHere,
+            onPress: () => {
+              void askHere().then((ok) => {
+                if (ok) {
+                  setWalk(false);
+                  setFromHere(true);
+                } else alertHereDenied();
+              });
+            },
+          },
+        ]),
     {
       key: 'campus',
       label: t('Campus Arenberg', 'Campus Arenberg'),
@@ -292,9 +317,22 @@ function SetupCard({ byTap, onAsked, onDone }: { byTap: boolean; onAsked: () => 
         setLeuvenPlace(CAMPUS_ARENBERG);
       },
     },
+    ...(pendel
+      ? [
+          {
+            key: 'gasthuisberg',
+            label: 'Gasthuisberg',
+            active: !bus.fromHere && leuven?.name === CAMPUS_GASTHUISBERG.name,
+            onPress: () => {
+              setWalk(false);
+              setLeuvenPlace(CAMPUS_GASTHUISBERG);
+            },
+          },
+        ]
+      : []),
     {
       key: 'walk',
-      label: t('Ik stap naar het station', 'I walk to the station'),
+      label: pendel ? t('Ik stap van het station', 'I walk from the station') : t('Ik stap naar het station', 'I walk to the station'),
       active: !bus.fromHere && walk && !leuven,
       onPress: () => {
         setWalk(true);
@@ -302,7 +340,12 @@ function SetupCard({ byTap, onAsked, onDone }: { byTap: boolean; onAsked: () => 
       },
     },
   ];
-  const ownLeuven = leuven && leuven.name !== CAMPUS_ARENBERG.name ? leuven : null;
+  const ownLeuven = leuven && leuven.name !== CAMPUS_ARENBERG.name && leuven.name !== CAMPUS_GASTHUISBERG.name ? leuven : null;
+  const leuvenQuestion = pendel ? t('Waar heb je meestal les?', 'Where do you usually have class?') : t('Van waar vertrek je in Leuven?', 'Where do you leave from in Leuven?');
+  const kinds = [
+    { key: 'kot' as const, label: t('Op kot', 'In Leuven'), Icon: BedDouble },
+    { key: 'pendel' as const, label: t('Pendel', 'Commute'), Icon: Repeat },
+  ];
 
   return (
     <View style={styles.card}>
@@ -311,46 +354,88 @@ function SetupCard({ byTap, onAsked, onDone }: { byTap: boolean; onAsked: () => 
           <TrainFront color={COLORS.onYellow} size={20} />
         </View>
         <View style={styles.headText}>
-          <Text style={styles.title}>{t('Naar huis met de trein?', 'Going home by train?')}</Text>
+          <Text style={styles.title}>{t('Met de trein naar Leuven?', 'By train to Leuven?')}</Text>
           <Text style={styles.sub}>
-            {t('Twee vragen. De app zoekt zelf je station en de bus.', 'Two questions. The app finds your station and the bus.')}
+            {t('Drie vragen. De app zoekt zelf je station en de bus.', 'Three questions. The app finds your station and the bus.')}
           </Text>
         </View>
       </View>
 
       <View style={styles.step}>
-        <StepMark done={home !== null} number={1} />
+        <StepMark done={kind !== null} number={1} />
         <View style={styles.stepBody}>
-          {home ? (
-            <>
-              <Text style={styles.stepAsked}>{t('Waar is thuis?', 'Where is home?')}</Text>
-              <Text style={styles.stepValue}>{homePlace?.name ?? home.name}</Text>
-              <Text style={styles.stepHint}>{t(`Station ${home.name}`, `${home.name} station`)}</Text>
-            </>
-          ) : (
-            <>
-              <Text style={styles.stepQuestion}>{t('Waar is thuis?', 'Where is home?')}</Text>
-              <FieldButton
-                label={t('Je adres, of enkel je gemeente', 'Your address, or just your town')}
-                onPress={() => setPicking('home')}
-              />
-            </>
-          )}
+          <Text style={styles.stepQuestion}>{t('Hoe ga je naar Leuven?', 'How do you get to Leuven?')}</Text>
+          <View style={styles.kindRow} accessibilityRole="radiogroup">
+            {kinds.map(({ key, label, Icon }) => {
+              const active = kind === key;
+              return (
+                <Pressable
+                  key={key}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: active }}
+                  onPress={() => {
+                    updateCommute({ kind: key, flipUntil: null });
+                    onAsked();
+                  }}
+                  style={({ pressed }) => [styles.kindButton, active && styles.chipActive, pressed && styles.pressed]}
+                >
+                  <Icon color={active ? COLORS.onSelectedAccent : COLORS.strong} size={17} />
+                  <Text style={[styles.chipLabel, active && styles.chipLabelActive]}>{label}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+          {kind ? (
+            <Text style={styles.stepHint}>
+              {pendel
+                ? t('Elke lesdag eerst je treinen naar Leuven, daarna die naar huis.', 'Every class day your trains to Leuven first, then the ones home.')
+                : t('Op vrijdag je treinen naar huis, in het weekend die terug.', 'On Friday your trains home, at the weekend the ones back.')}
+            </Text>
+          ) : null}
         </View>
-        {home ? (
-          <Pressable accessibilityRole="button" onPress={() => setPicking('home')} hitSlop={6} style={({ pressed }) => [styles.stepEdit, pressed && styles.pressed]}>
-            <Text style={styles.changeText}>{t('Wijzig', 'Change')}</Text>
-          </Pressable>
-        ) : null}
       </View>
+
+      {kind !== null || home !== null ? (
+        <View style={styles.step}>
+          <StepMark done={home !== null} number={2} />
+          <View style={styles.stepBody}>
+            {home ? (
+              <>
+                <Text style={styles.stepAsked}>{t('Waar is thuis?', 'Where is home?')}</Text>
+                <Text style={styles.stepValue}>{homePlace?.name ?? home.name}</Text>
+                <Text style={styles.stepHint}>{t(`Station ${home.name}`, `${home.name} station`)}</Text>
+              </>
+            ) : (
+              <>
+                <Text style={styles.stepQuestion}>{t('Waar is thuis?', 'Where is home?')}</Text>
+                <FieldButton
+                  label={t('Je adres, of enkel je gemeente', 'Your address, or just your town')}
+                  onPress={() => setPicking('home')}
+                />
+              </>
+            )}
+          </View>
+          {home ? (
+            <Pressable accessibilityRole="button" onPress={() => setPicking('home')} hitSlop={6} style={({ pressed }) => [styles.stepEdit, pressed && styles.pressed]}>
+              <Text style={styles.changeText}>{t('Wijzig', 'Change')}</Text>
+            </Pressable>
+          ) : null}
+        </View>
+      ) : null}
 
       {home ? (
         <View style={styles.step}>
-          <StepMark done={leuven !== null || walk || bus.fromHere} number={2} />
+          <StepMark done={leuven !== null || walk || bus.fromHere} number={3} />
           <View style={styles.stepBody}>
-            <Text style={styles.stepQuestion}>{t('Van waar vertrek je in Leuven?', 'Where do you leave from in Leuven?')}</Text>
+            <Text style={styles.stepQuestion}>{leuvenQuestion}</Text>
             <FieldButton
-              label={ownLeuven ? ownLeuven.name : t('Je kot, bv. Naamsestraat 80', 'Your room, e.g. Naamsestraat 80')}
+              label={
+                ownLeuven
+                  ? ownLeuven.name
+                  : pendel
+                    ? t('Een ander adres', 'Another address')
+                    : t('Je kot, bv. Naamsestraat 80', 'Your room, e.g. Naamsestraat 80')
+              }
               filled={ownLeuven !== null && !bus.fromHere}
               onPress={() => setPicking('leuven')}
             />
@@ -403,10 +488,15 @@ function SetupCard({ byTap, onAsked, onDone }: { byTap: boolean; onAsked: () => 
         </Pressable>
       </View>
       <Text style={styles.setupNote}>
-        {t(
-          'Op vrijdag staan hier dan je treinen naar huis, in het weekend die terug. Anders kiezen kan later.',
-          'On Friday your trains home show up here, at the weekend the ones back. You can change this later.',
-        )}
+        {pendel
+          ? t(
+              "Elke lesdag staan hier dan 's ochtends je treinen naar Leuven en daarna die naar huis. Anders kiezen kan later.",
+              'Every class day your trains to Leuven show up here in the morning, and the ones home after that. You can change this later.',
+            )
+          : t(
+              'Op vrijdag staan hier dan je treinen naar huis, in het weekend die terug. Anders kiezen kan later.',
+              'On Friday your trains home show up here, at the weekend the ones back. You can change this later.',
+            )}
       </Text>
 
       <HomePlaceSheet
@@ -420,10 +510,10 @@ function SetupCard({ byTap, onAsked, onDone }: { byTap: boolean; onAsked: () => 
       />
       <BusPlaceSheet
         visible={picking === 'leuven'}
-        title={t('Van waar vertrek je in Leuven?', 'Where do you leave from in Leuven?')}
+        title={leuvenQuestion}
         current={leuven}
         allowNone
-        noneLabel={t('Ik stap naar het station', 'I walk to the station')}
+        noneLabel={pendel ? t('Ik stap van het station', 'I walk from the station') : t('Ik stap naar het station', 'I walk to the station')}
         onPick={(place) => {
           setWalk(place === null);
           setLeuvenPlace(place);
@@ -498,18 +588,32 @@ export function WeekendSheet({
     if (usual?.id === station.id) {
       return places.length > 1
         ? t(`${station.name} · om de week, nu aan de beurt`, `${station.name} · alternate weeks, this one`)
-        : t(`${station.name} · zoals elke week`, `${station.name} · as every week`);
+        : pendel
+          ? t(`${station.name} · zoals elke dag`, `${station.name} · as every day`)
+          : t(`${station.name} · zoals elke week`, `${station.name} · as every week`);
     }
     return next?.id === station.id
-      ? t(`${station.name} · om de week, volgend weekend weer`, `${station.name} · alternate weeks, next weekend again`)
+      ? pendel
+        ? t(`${station.name} · om de week, volgende week weer`, `${station.name} · alternate weeks, next week again`)
+        : t(`${station.name} · om de week, volgend weekend weer`, `${station.name} · alternate weeks, next weekend again`)
       : station.name;
   };
   const elsewhere = !places.some((place) => place.id === current.id);
+  // Wie pendelt, kiest een ander station voor vandaag en niet voor het weekend.
+  const pendel = isPendel(prefs);
 
   return (
     <Sheet
       visible={visible}
-      title={direction === 'out' ? t('Dit weekend naar', 'This weekend to') : t('Dit weekend van', 'This weekend from')}
+      title={
+        pendel
+          ? direction === 'out'
+            ? t('Vandaag naar', 'Today to')
+            : t('Vandaag van', 'Today from')
+          : direction === 'out'
+            ? t('Dit weekend naar', 'This weekend to')
+            : t('Dit weekend van', 'This weekend from')
+      }
       onClose={onClose}
     >
       <View style={styles.results} accessibilityRole="radiogroup">
@@ -535,7 +639,7 @@ export function WeekendSheet({
           <View style={[styles.result, styles.resultLine]} accessibilityRole="radio" accessibilityState={{ selected: true }}>
             <View style={styles.headText}>
               <Text style={styles.resultText}>{current.name}</Text>
-              <Text style={styles.sub}>{t('Enkel dit weekend', 'Just this weekend')}</Text>
+              <Text style={styles.sub}>{pendel ? t('Enkel vandaag', 'Just today') : t('Enkel dit weekend', 'Just this weekend')}</Text>
             </View>
             <View style={[styles.radio, styles.radioOn]}>
               <Check color={COLORS.onSelected} size={14} />
@@ -547,7 +651,7 @@ export function WeekendSheet({
         <View style={styles.results}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={t('Instellingen van naar huis', 'Going home settings')}
+            accessibilityLabel={t('Instellingen van trein en bus', 'Train and bus settings')}
             onPress={() => {
               onClose();
               onSettings();
@@ -560,7 +664,9 @@ export function WeekendSheet({
           </Pressable>
         </View>
       ) : null}
-      <Text style={styles.sheetSection}>{t('ERGENS ANDERS, ENKEL DIT WEEKEND', 'SOMEWHERE ELSE, JUST THIS WEEKEND')}</Text>
+      <Text style={styles.sheetSection}>
+        {pendel ? t('ERGENS ANDERS, ENKEL VANDAAG', 'SOMEWHERE ELSE, JUST TODAY') : t('ERGENS ANDERS, ENKEL DIT WEEKEND', 'SOMEWHERE ELSE, JUST THIS WEEKEND')}
+      </Text>
       <SearchField
         value={query}
         onChange={setQuery}
@@ -601,7 +707,12 @@ export function WeekendSheet({
         </View>
       ) : null}
       <Text style={styles.statusText}>
-        {places.length > 1
+        {pendel
+          ? t(
+              'Kies je ergens anders, dan geldt dat tot vanavond. Morgen is het weer zoals gewoonlijk.',
+              'Somewhere else only counts until tonight. Tomorrow it is back to usual.',
+            )
+          : places.length > 1
           ? t(
               'Kies je ergens anders, dan geldt dat tot het weekend voorbij is. Daarna wisselt het weer vanzelf om de week.',
               'Somewhere else only counts until the weekend is over. After that it alternates by itself again.',
@@ -640,6 +751,42 @@ export function TrainHeader() {
 }
 
 /** Eén trein in een lijst: vertrek, soort en reistijd, aankomst en spoor. Een tik opent de details. */
+/**
+ * Voor wie pendelt met "Volgens je lessen" (december 2026): de les waarvoor de treinen
+ * naar Leuven op tijd moeten zijn, met haar begin in ms. Enkel naar Leuven, en enkel
+ * zolang ze nog niet begon; anders `null`.
+ */
+export function lessonFor(
+  prefs: TrainPrefs,
+  direction: 'out' | 'back' | null,
+  date: string,
+  now: number,
+): { lesson: FirstLesson; at: number } | null {
+  if (direction !== 'back' || !isPendel(prefs) || !prefs.commute.byLessons) return null;
+  const lesson = firstLessonOn(date);
+  if (!lesson) return null;
+  const at = brusselsMs(date, lesson.startMin);
+  return at > now ? { lesson, at } : null;
+}
+
+/** Je eerste les als lijn tussen de treinen: wat erna staat, brengt je te laat. */
+export function LessonLine({ lesson }: { lesson: FirstLesson }) {
+  const clock = `${Math.floor(lesson.startMin / 60)}:${String(lesson.startMin % 60).padStart(2, '0')}`;
+  const text = [clock, lesson.course, lesson.location].filter(Boolean).join(' · ');
+  return (
+    <View style={styles.lessonLine} accessible accessibilityLabel={t(`Je eerste les: ${text}`, `Your first class: ${text}`)}>
+      <View style={styles.lessonRule} />
+      <View style={styles.lessonPill}>
+        <Clock color={COLORS.onSelectedAccent} size={13} />
+        <Text style={styles.lessonText} numberOfLines={1}>
+          {text}
+        </Text>
+      </View>
+      <View style={[styles.lessonRule, styles.lessonRuleEnd]} />
+    </View>
+  );
+}
+
 export function TrainRow({
   train,
   first,
@@ -647,9 +794,12 @@ export function TrainRow({
   locale,
   onOpen,
   door = null,
+  late = false,
 }: {
   train: Train;
   first: boolean;
+  /** Na de lijn van je eerste les: lichter, met "Te laat voor je les". */
+  late?: boolean;
   /** `out` en `back` zeggen voor de schermlezer "thuis om" en "in Leuven om"; `plain` "aankomst om". */
   direction: 'out' | 'back' | 'plain';
   locale: 'nl' | 'en';
@@ -705,7 +855,7 @@ export function TrainRow({
       ]
         .filter(Boolean)
         .join(', ')}
-      style={({ pressed }) => [styles.grid, styles.row, train.canceled && styles.rowCanceled, pressed && styles.pressed]}
+      style={({ pressed }) => [styles.grid, styles.row, train.canceled && styles.rowCanceled, late && styles.rowLate, pressed && styles.pressed]}
     >
       <View style={[styles.kind, { backgroundColor: kindColor(train) }]} />
       <View style={styles.colTime}>
@@ -732,9 +882,9 @@ export function TrainRow({
             {what}
           </Text>
         </View>
-        {train.canceled || towards ? (
-          <Text style={[styles.where, first && styles.whereFirst, train.canceled && styles.canceled]} numberOfLines={1}>
-            {train.canceled ? t('afgeschaft', 'cancelled') : towards}
+        {train.canceled || towards || late ? (
+          <Text style={[styles.where, first && !late && styles.whereFirst, train.canceled && styles.canceled]} numberOfLines={1}>
+            {train.canceled ? t('afgeschaft', 'cancelled') : late ? t('Te laat voor je les', 'Too late for your class') : towards}
           </Text>
         ) : null}
       </View>
@@ -817,6 +967,21 @@ const styles = StyleSheet.create({
   colTrain: { flex: 1 },
   row: { paddingVertical: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: COLORS.line },
   rowCanceled: { opacity: 0.7 },
+  rowLate: { opacity: 0.5 },
+  lessonLine: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, paddingHorizontal: 14, paddingVertical: 6 },
+  lessonRule: { flex: 1, minWidth: 14, height: 2, borderRadius: 1, backgroundColor: COLORS.strong },
+  lessonRuleEnd: { flex: 0, width: 14 },
+  lessonPill: {
+    flexShrink: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: RADIUS.pill,
+    backgroundColor: COLORS.selected,
+  },
+  lessonText: { flexShrink: 1, fontFamily: FONTS.semibold, fontSize: 12, color: COLORS.onSelected },
   time: { fontFamily: FONTS.bold, fontSize: 17, letterSpacing: -0.4, color: COLORS.ink, fontVariant: ['tabular-nums'] },
   arrow: { fontFamily: FONTS.regular, color: COLORS.muted },
   arrive: { fontFamily: FONTS.semibold, color: COLORS.body },
@@ -870,6 +1035,17 @@ const styles = StyleSheet.create({
   fieldText: { flex: 1, fontFamily: FONTS.regular, fontSize: 15, color: COLORS.muted },
   fieldTextFilled: { fontFamily: FONTS.semibold, color: COLORS.ink },
   chipsInline: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  kindRow: { flexDirection: 'row', gap: SPACING.sm },
+  kindButton: {
+    flex: 1,
+    height: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: SPACING.sm,
+    borderRadius: RADIUS.pill,
+    backgroundColor: COLORS.wash,
+  },
   setupNote: {
     ...TYPE.small,
     color: COLORS.muted,

@@ -1,5 +1,7 @@
 import * as Notifications from 'expo-notifications';
-import { Platform } from 'react-native';
+import { Alert, Linking, Platform } from 'react-native';
+
+import { t } from './i18n';
 
 /**
  * Wat de lokale meldingen samen hebben: de bib (`libraryReminders.ts`) en je
@@ -8,13 +10,12 @@ import { Platform } from 'react-native';
  */
 
 /**
- * Vraagt toestemming voor meldingen, zonder pushtoken. Op Android moet er een
- * kanaal zijn, hetzelfde als voor de pushberichten.
+ * Maakt het standaardkanaal op Android aan. Op Android 13 en later moet er
+ * minstens één kanaal bestaan voor de vraag om toestemming.
  */
-export async function allowLocalNotifications(): Promise<boolean> {
-  const existing = await Notifications.getPermissionsAsync();
-  const granted = existing.granted || (await Notifications.requestPermissionsAsync()).granted;
-  if (granted && Platform.OS === 'android') {
+async function ensureAndroidChannel(): Promise<void> {
+  if (Platform.OS !== 'android') return;
+  try {
     await Notifications.setNotificationChannelAsync('default', {
       name: 'VTK',
       // Zie `src/push.ts` voor waarom deze regel uit staat.
@@ -22,8 +23,46 @@ export async function allowLocalNotifications(): Promise<boolean> {
       importance: Notifications.AndroidImportance.DEFAULT,
       lightColor: '#FFD23F',
     });
+  } catch {
+    // Een kanaal dat niet aangemaakt raakt, mag de vraag niet tegenhouden.
   }
-  return granted;
+}
+
+function isGranted(permission: Notifications.NotificationPermissionsStatus): boolean {
+  if (permission.status === 'denied') return false;
+  return (
+    permission.granted ||
+    // Zie `src/push.ts` voor waarom deze regel uit staat.
+    // eslint-disable-next-line import/namespace
+    permission.ios?.status === Notifications.IosAuthorizationStatus.PROVISIONAL
+  );
+}
+
+/**
+ * Vraagt toestemming voor meldingen, zonder pushtoken. Op Android wordt eerst
+ * het kanaal aangemaakt, hetzelfde als voor de pushberichten.
+ */
+export async function allowLocalNotifications(): Promise<boolean> {
+  await ensureAndroidChannel();
+  const existing = await Notifications.getPermissionsAsync();
+  if (isGranted(existing)) return true;
+  const requested = await Notifications.requestPermissionsAsync();
+  return isGranted(requested);
+}
+
+/** Melding wanneer het toestel geen meldingen toelaat, met snelkoppeling naar Instellingen. */
+export function alertNotificationsDenied(): void {
+  Alert.alert(
+    t('Meldingen staan uit', 'Notifications are off'),
+    t(
+      'Je toestel laat geen meldingen toe voor deze app. Dat kan je aanzetten in de instellingen van je telefoon.',
+      'Your device does not allow notifications for this app. You can turn that on in your phone settings.',
+    ),
+    [
+      { text: t('Sluiten', 'Close'), style: 'cancel' },
+      { text: t('Instellingen', 'Settings'), onPress: () => void Linking.openSettings() },
+    ],
+  );
 }
 
 /** Haalt elke geplande melding weg waarvan de id met `prefix` begint. */

@@ -145,10 +145,10 @@ def gevangenis():
     v.box(x0,y0,G,x1,y1,G+11,'brick','brick2'); v.gable(x0,y0,x1,y1,G+11,4,'slate','slate2',as_)
     if as_=='x':
       for z in(G+3,G+7):
-        for x in range(x0+1,x1-1,3): v.box(x,y1-1,z,x+1,y1,z+2,'dark'); v.p(x,y1-1,z+2,'stone')
+        for x in range(x0+1,x1-1,3): v.box(x,y1-1,z,x+1,y1,z+2,'win'); v.p(x,y1-1,z+2,'stone')
     else:
       for z in(G+3,G+7):
-        for y in range(y0+1,y1-1,3): v.box(x1-1,y,z,x1,y+1,z+2,'dark'); v.p(x1-1,y,z+2,'stone')
+        for y in range(y0+1,y1-1,3): v.box(x1-1,y,z,x1,y+1,z+2,'win'); v.p(x1-1,y,z+2,'stone')
   vleugel(5,cy-3,cx,cy+3,'x'); vleugel(cx,cy-3,55,cy+3,'x'); vleugel(cx-3,3,cx+3,cy,'y'); vleugel(cx-3,cy,cx+3,24,'y')
   for s in(-1,1):                                                              # twee schuine vleugels naar achter
     for k in range(9):

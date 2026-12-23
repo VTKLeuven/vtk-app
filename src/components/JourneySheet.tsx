@@ -22,10 +22,10 @@ import {
 } from '../bus';
 import { formatTime } from '../format';
 import { t } from '../i18n';
-import { alertNotificationsOff } from '../notificationsOff';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../theme/tokens';
 import type { Train, Trip } from '../trains';
 import { chooseTripCalendar } from '../tripCalendar';
+import { alertNotificationsDenied } from '../localNotifications';
 import { useApp } from '../state/app';
 import { Sheet } from './planning/PlanningSheets';
 import { hasInAppMap, openInMaps } from './StopMap';
@@ -462,7 +462,7 @@ function SkipNote({ leg }: { leg: LegPlan }) {
   if (leg.skipped === 'always') {
     return (
       <Text style={timeline.small}>
-        {t('Je neemt hier nooit de bus. Dat zet je aan onder Naar huis.', 'You never take the bus here. Change that under Going home.')}
+        {t('Je neemt hier nooit de bus. Dat zet je aan onder Trein en bus.', 'You never take the bus here. Change that under Train and bus.')}
       </Text>
     );
   }
@@ -514,7 +514,7 @@ export function AlarmButton({ plan, active, now, locale, wide = true }: { plan: 
     setBusy(true);
     const ok = await setBusAlarm(active ? null : plan);
     setBusy(false);
-    if (!ok) alertNotificationsOff();
+    if (!ok) alertNotificationsDenied();
   };
   // Kort, want de knop staat naast "Ik neem deze" en de agenda; dat ze aan staat, zegt het belletje.
   const label = t(`Melding om ${clockOf(when, locale)}`, `Notify at ${clockOf(when, locale)}`);

@@ -1,6 +1,6 @@
 import { ChevronRight } from 'lucide-react-native';
 import { useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { STUDY_LANDMARKS, studyLandmarkSeconds, type AppStudyLandmark, type AppStudyLandmarkKey, type AppStudyOverview } from '../../api/contract';
 import { chooseStudyLandmark } from '../../api/endpoints';
@@ -14,6 +14,7 @@ import { CARD_SHADOW } from '../HomeSection';
 import { Sheet, SHEET_SIDE } from '../planning/PlanningSheets';
 import { Button, Card } from '../ui';
 import { LandmarkImage, ProgressBar } from './blokArt';
+import { useScreenSize } from '../../layout';
 
 /**
  * De grote bouwwerken (december 2026): de universiteitsbibliotheek, imec, Gasthuisberg, de Oude Markt,
@@ -49,7 +50,7 @@ export function LandmarkPicker({
   onChange: (next: AppStudyOverview) => void;
   onDone: () => void;
 }) {
-  const { width } = useWindowDimensions();
+  const { width } = useScreenSize();
   const [busy, setBusy] = useState(false);
   const tile = Math.floor((Math.min(width, 560) - SHEET_SIDE * 2 - SPACING.sm) / 2);
 
@@ -104,7 +105,7 @@ export function LandmarkPicker({
 
 /** Op Mijn Leuven: de werf in het groot, hoever ze staat, en kiezen. */
 export function LandmarkCard({ overview, look, onChange }: { overview: AppStudyOverview; look: Look; onChange: (next: AppStudyOverview) => void }) {
-  const { width } = useWindowDimensions();
+  const { width } = useScreenSize();
   const [picking, setPicking] = useState(false);
   const landmark = currentLandmark(overview);
   if (!landmark && !canChooseLandmark(overview)) return null;

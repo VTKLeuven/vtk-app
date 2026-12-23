@@ -1,15 +1,19 @@
 import { X } from 'lucide-react-native';
+import { useMemo } from 'react';
 import { Modal, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { skyColor } from '../../blokken/daylight';
 import { t } from '../../i18n';
 import { COLORS, FONTS, PIXEL, RADIUS, SPACING, TYPE } from '../../theme/tokens';
+import { IslandViewerContext } from './BlokEiland';
 
 /**
  * Je eiland over het hele scherm (december 2026): knijpen om in te zoomen, slepen om
- * rond te kijken, en tikken op een gebouw (`onPlot` van `Island`).
+ * rond te kijken, en tikken op een gebouw (`onPlot` van `Island`). Wie hier de zaal van
+ * een VTK-dag aantikt, sluit eerst dit scherm (`IslandViewerContext`).
  *
  * Het eiland wordt `RENDER` keer zo breed getekend als het scherm en verkleind getoond,
  * zodat de pixels bij het inzoomen scherp blijven en niet uitvloeien.
@@ -18,17 +22,20 @@ const RENDER = 2.5;
 /** Op ware grootte past het eiland in de breedte; zover kan je inzoomen. */
 const MAX_ZOOM = 5;
 const SPRING = { damping: 22, stiffness: 220 };
+/** Vanaf hier is de lucht paars genoeg voor lichte tekst. */
+const LIGHT_TEXT_FROM = 0.6;
 
 export function EilandViewer({
   title,
-  night,
+  dusk,
   island,
   footer,
   tappable = true,
   onClose,
 }: {
   title: string;
-  night: boolean;
+  /** Hoe donker het is, van 0 tot 1 (`useDarkness`): de lucht volgt de zon. */
+  dusk: number;
   /** Het eiland op de gegeven breedte. */
   island: (width: number) => React.ReactNode;
   /** Wat onderaan over het eiland ligt, zoals het gebouw dat je aantikte. */
@@ -37,12 +44,15 @@ export function EilandViewer({
   tappable?: boolean;
   onClose: () => void;
 }) {
+  const viewer = useMemo(() => ({ close: onClose }), [onClose]);
   return (
     <Modal visible animationType="fade" onRequestClose={onClose} statusBarTranslucent>
       {/* Een modal is een eigen venster: zonder een eigen root komen de gebaren er niet aan (`PhotoViewer.tsx`). */}
-      <GestureHandlerRootView style={[styles.root, night && styles.rootNight]}>
-        <Stage island={island} />
-        <Chrome title={title} night={night} footer={footer} tappable={tappable} onClose={onClose} />
+      <GestureHandlerRootView style={[styles.root, { backgroundColor: skyColor(PIXEL.tiles.sky, COLORS.band, dusk, true) }]}>
+        <IslandViewerContext.Provider value={viewer}>
+          <Stage island={island} />
+        </IslandViewerContext.Provider>
+        <Chrome title={title} night={dusk >= LIGHT_TEXT_FROM} footer={footer} tappable={tappable} onClose={onClose} />
       </GestureHandlerRootView>
     </Modal>
   );
@@ -126,9 +136,12 @@ function Stage({ island }: { island: (width: number) => React.ReactNode }) {
 
   const pan = Gesture.Pan()
     .maxPointers(1)
-    .onStart(() => {
-      startX.value = x.value;
-      startY.value = y.value;
+    .onStart((event) => {
+      // De verschuiving telt vanaf de eerste aanraking, niet vanaf nu. Begint het slepen pas
+      // na het knijpen (een vinger bleef liggen), dan zit daar de hele weg van die vinger al
+      // in, en schoot het eiland bij de eerste keer inzoomen uit beeld en veerde het terug.
+      startX.value = x.value - event.translationX;
+      startY.value = y.value - event.translationY;
       rebase.value = false;
     })
     .onUpdate((event) => {
@@ -198,8 +211,7 @@ function Chrome({
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: PIXEL.tiles.sky },
-  rootNight: { backgroundColor: COLORS.band },
+  root: { flex: 1 },
   stage: { flex: 1, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   content: { alignItems: 'center' },
   bar: { position: 'absolute', left: SPACING.lg, right: SPACING.lg, flexDirection: 'row', alignItems: 'flex-start', gap: SPACING.md },

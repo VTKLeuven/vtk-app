@@ -41,6 +41,14 @@ geen knop bij die de vraag overslaat.
 
 ## Regels van het slot
 
+- **Lukt het slot niet, dan zeg je waarom** (16 december 2026, feedback 34: een iPhone
+  met Schermtijd aan, en toch "Het slot kon niet aan"). `lockApps` vraagt op iOS eerst
+  de toestemming opnieuw (zonder venster wanneer ze er is) en probeert nog een keer. Lukt
+  het dan nog niet, dan staat de code in de melding en gaat ze als gebeurtenis
+  `slot:<code>` naar de gebruiksteller (`AppAction` op de site). `FocusLock.swift` geeft
+  sinds die dag de naam van de fout van Schermtijd mee (`SCHEDULE:excessiveActivities`), en
+  ruimt bij te veel plannen alles op en probeert opnieuw; een oudere build geeft enkel een
+  nummer (`monitoringerror-0`).
 - **Het gaat altijd vanzelf open**, op `session.closesAt`. Op Android stopt de
   service dan, op iOS maakt het systeem `FocusMonitor` wakker. Kan iOS dat niet
   inplannen, dan komt er geen slot.
@@ -59,7 +67,23 @@ geen knop bij die de vraag overslaat.
 - **Pauze haalt het slot eraf** en telt volledig als pauze.
 - **Valt het slot weg** (toestemming ingetrokken, service gestopt), dan knipt de
   server de sessie op dat moment; de rest loopt verder zonder slot.
-- **Enkel het toestel dat het slot zette**, meldt er iets over.
+- **Enkel het toestel dat het slot zette**, meldt er iets over. Dat toestel onthoudt het
+  gebouw (`focus.owner`, `ownerKey` in `src/focus.ts`), niet de sessie: van vak wisselen
+  knipt de sessie in twee met een nieuw id, en tot 16 december 2026 ging het slot daardoor
+  stil open en bij hervatten niet terug aan (feedback 33).
+- **Zegt de server "op slot" en staat het slot op dit toestel niet echt aan** (`isLockedHere` is
+  onwaar: eigendom weg, systeem gooide het eraf of gezet op een ander toestel), dan toont
+  de werf het open slot en "Op dit toestel staan je apps niet op slot", met een tik om het
+  terug aan te zetten (feedback 36, 17 december 2026). Bij pauze gaat het slot meteen af,
+  wordt het tijdens de pauze niet bij elk levensteken opnieuw gewist (op iOS kan asynchrone
+  `clearAllSettings()` anders het nieuwe slot bij hervatten wegdrukken), en werkt de cache
+  voor `keepAlive.ts` meteen bij zodat terugkeer uit een andere app geen oud `paused: false`
+  als weggevallen slot meldt.
+- **Valt het scherm van Schermtijd weg terwijl het slot er hoort** (intake #54, 21 december
+  2026: na pauzeren en hervatten bleven de apps open op een iPhone), dan zet de app het
+  terug zodra ze ernaar kijkt (`relockOnIos` in `src/focus.ts`), en telt dat als
+  `slot:hersteld`. Enkel voor een slot dat deze run van de app zette. De oorzaak zelf zit in
+  `FocusLock.swift` en vraagt een nieuwe iOS-build.
 
 ## De widgets op een iPhone
 
@@ -129,6 +153,15 @@ gebouw voorbij, dan staat er op een iPhone "Kijk in de app", en het beeld blijft
 van de laatste keer (de widget op het vergrendelscherm groeit wel mee). Een Live
 Activity starten kan enkel met de app vooraan. `StudyActivityAttributes` staat in
 twee bestanden en moet gelijk blijven.
+
+**Wie de pauze van een pomodoro zelf neemt**, ziet hier hetzelfde als in Blokken: aftellen
+tot je pauze, en daarna hoelang je al langer doorwerkt ("langer dan je werkblok"). Tot 22
+december 2026 (intake #56) telde dit af tot het hele gebouw af was. `showTimer` in
+`src/focus.ts` geeft daarvoor een ander `target` en andere labels mee, zonder iets native.
+Met de app dicht kan een Live Activity niet zelf van aftellen naar optellen gaan: ze blijft
+op 0:00 staan met "Tijd voor een pauze. Je tijd telt door." tot je de app opent. De widget
+kan het wel, want die heeft een tijdlijn (`breakDueAt` in `widget.ts`), en Android telt
+onder nul verder.
 
 ## De ranglijst
 

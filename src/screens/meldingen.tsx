@@ -1,7 +1,7 @@
 
 import { Bell } from 'lucide-react-native';
 import { useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { AppNotificationSettings, AppNotificationTopic } from '../api/contract';
 import {
@@ -16,8 +16,7 @@ import { BlokReminders } from '../components/BlokReminders';
 import { inExamPeriod } from '../components/ExamLine';
 import { SettingGroup, SettingSwitch } from '../components/SettingRow';
 import { Button, Card, SectionHeading } from '../components/ui';
-import { alertNotificationsOff } from '../notificationsOff';
-import { disablePush, enablePush, hasBeenAsked, pushIsOn } from '../push';
+import { alertPushResult, disablePush, enablePush, pushIsOn } from '../push';
 import { useApp } from '../state/app';
 import { useTabRouter } from '../navigation';
 import { COLORS, RADIUS, SPACING, TYPE } from '../theme/tokens';
@@ -73,7 +72,10 @@ const TOPICS: Record<AppNotificationTopic, { label: string; hint: string }> = {
   },
   'study.pause': {
     label: t('Iemand vraagt pauze', 'Someone suggests a break'),
-    hint: t('Van een groepsgenoot die aan het blokken is.', 'From someone in your group who is studying.'),
+    hint: t(
+      'Van een groepsgenoot die aan het blokken is. Tik erop om te zeggen dat je eraan komt; wie het vroeg, krijgt dat altijd te horen.',
+      'From someone in your group who is studying. Tap it to say you are coming; whoever asked always hears about it.',
+    ),
   },
   'study.cheer': {
     label: t('Iemand moedigt je aan', 'Someone cheers you on'),
@@ -90,16 +92,30 @@ const TOPICS: Record<AppNotificationTopic, { label: string; hint: string }> = {
       'When someone in your group left a flower, drawing or note on your island. Also from the praesidium group, and at most once a day per person.',
     ),
   },
+  'study.luck': {
+    label: t('Succes gewenst', 'Good luck wishes'),
+    hint: t(
+      'Als een groepsgenoot je succes wenst voor een examen, met of zonder eigen berichtje. Ook uit de praesidiumgroep, en één keer per examen per persoon.',
+      'When someone in your group wishes you luck for an exam, with or without a message of their own. Also from the praesidium group, and once per exam per person.',
+    ),
+  },
   'study.praesidium': {
     label: t('Ook uit de praesidiumgroep', 'Also from the praesidium group'),
     hint: t(
-      'Staat uit tot je het aanzet. Dan krijg je pauze, aanmoedigen en porren ook uit die groep. Een bezoek op je eiland krijg je altijd, zolang "Iemand was op bezoek" aan staat.',
-      'Off until you turn it on. Then you also get breaks, cheers and nudges from that group. A visit to your island always comes through, as long as "Someone came by" is on.',
+      'Pauze, aanmoedigen en porren ook uit die groep. Zet je dit uit, dan krijg je die enkel nog uit je eigen groepen. Een bezoek op je eiland krijg je altijd, zolang "Iemand was op bezoek" aan staat.',
+      'Breaks, cheers and nudges from that group too. Turn this off to only get them from your own groups. A visit to your island always comes through, as long as "Someone came by" is on.',
     ),
   },
   'spel.duel': {
     label: t('Uitdagingen van vrienden', 'Challenges from friends'),
     hint: t('Als een vriend je uitdaagt in een spelletje, of jouw uitdaging speelde.', 'When a friend challenges you to a game, or played yours.'),
+  },
+  'friend.request': {
+    label: t('Vriendschapsverzoeken', 'Friend requests'),
+    hint: t(
+      'Als iemand je op naam vond en je vriend wil worden, of jouw verzoek aanvaardde.',
+      'When someone found you by name and wants to be your friend, or accepted your request.',
+    ),
   },
 };
 
@@ -176,18 +192,17 @@ export default function MeldingenScreen() {
         setPushOn(false);
         return;
       }
-      const ok = await enablePush();
-      setPushOn(ok);
-      if (!ok) {
-        if (hasBeenAsked()) alertNotificationsOff();
-        else Alert.alert(t('Pushberichten staan uit', 'Push notifications are off'), t('Er kon geen toestemming opgehaald worden.', 'Permission could not be obtained.'));
-      }
+      const result = await enablePush();
+      setPushOn(result === 'on');
+      if (result !== 'on') alertPushResult(result);
     } finally {
       setBusy(false);
     }
   };
 
   const deviceFirst = !pushOn || inExamPeriod(todayKey());
+  // In een browser gelden de keuzes voor je telefoon, dus daar staat niets gedimd.
+  const asleep = !pushOn && Platform.OS !== 'web';
   const onDevice = <OnDevice planning={bootstrap?.abilities?.planning === true} />;
 
   const topicList = (entries: AppNotificationSettings['topics']) =>
@@ -208,29 +223,46 @@ export default function MeldingenScreen() {
   return (
     <>
       <HeadScroll head={<PageHead title={t('Meldingen', 'Notifications')} subtitle={t('Waarvoor je telefoon afgaat', 'What your phone notifies you about')} />} contentContainerStyle={styles.content} style={styles.root}>
-        <Card featured={!pushOn}>
-          <View style={styles.headRow}>
-            <Bell color={COLORS.strong} size={20} />
-            <Text style={styles.title}>{t('Pushberichten', 'Push notifications')}</Text>
-          </View>
-          <Text style={styles.body}>
-            {pushOn
-              ? t('Dit toestel staat aangemeld. Hieronder kies je welke berichten je wil.', 'This device is registered. Choose below which notifications you want.')
-              : t('Zonder dit komt er niets binnen van VTK of van je blokgroepen, hoe je het hieronder ook instelt.', 'Without this nothing comes in from VTK or your study groups, no matter how you set it up below.')}
-          </Text>
-          <Button
-            label={pushOn ? t('Uitzetten op dit toestel', 'Turn off on this device') : t('Aanzetten', 'Turn on')}
-            variant={pushOn ? 'ghost' : 'primary'}
-            busy={busy}
-            onPress={() => void togglePush()}
-          />
-        </Card>
+        {Platform.OS === 'web' ? (
+          // In de browser (app.vtk.be) komen er geen pushberichten; wat je hier kiest,
+          // geldt voor de app op je telefoon.
+          <Card>
+            <View style={styles.headRow}>
+              <Bell color={COLORS.strong} size={20} />
+              <Text style={styles.title}>{t('Op je telefoon', 'On your phone')}</Text>
+            </View>
+            <Text style={styles.body}>
+              {t(
+                'Meldingen komen binnen in de app op je telefoon, niet in de browser. Wat je hieronder kiest, geldt daar.',
+                'Notifications arrive in the app on your phone, not in the browser. What you choose below applies there.',
+              )}
+            </Text>
+          </Card>
+        ) : (
+          <Card featured={!pushOn}>
+            <View style={styles.headRow}>
+              <Bell color={COLORS.strong} size={20} />
+              <Text style={styles.title}>{t('Pushberichten', 'Push notifications')}</Text>
+            </View>
+            <Text style={styles.body}>
+              {pushOn
+                ? t('Dit toestel staat aangemeld. Hieronder kies je welke berichten je wil.', 'This device is registered. Choose below which notifications you want.')
+                : t('Zonder dit komt er niets binnen van VTK of van je blokgroepen, hoe je het hieronder ook instelt.', 'Without this nothing comes in from VTK or your study groups, no matter how you set it up below.')}
+            </Text>
+            <Button
+              label={pushOn ? t('Uitzetten op dit toestel', 'Turn off on this device') : t('Aanzetten', 'Turn on')}
+              variant={pushOn ? 'ghost' : 'primary'}
+              busy={busy}
+              onPress={() => void togglePush()}
+            />
+          </Card>
+        )}
 
         {/* Eerst wat van vtk.be komt (en de pushberichten hierboven nodig heeft), dan wat je
             telefoon zelf plant. In de blok, en zolang push uit staat, omgekeerd: dan is dat wat
             je zoekt, of het enige dat werkt. */}
         {deviceFirst ? onDevice : null}
-        <View style={[styles.server, !pushOn && styles.asleep]}>
+        <View style={[styles.server, asleep && styles.asleep]}>
         <SettingGroup title={t('Van VTK', 'From VTK')}>
           {topicList(settings.topics.filter((entry) => !isStudy(entry.topic)))}
         </SettingGroup>
@@ -241,8 +273,8 @@ export default function MeldingenScreen() {
           </SettingGroup>
         ) : null}
 
-        </View>
 
+        </View>
         {deviceFirst ? null : onDevice}
 
         <SectionHeading>{t('Categorieën volgen', 'Follow categories')}</SectionHeading>
@@ -281,6 +313,8 @@ export default function MeldingenScreen() {
 
 /** De meldingen die je telefoon zelf plant: ze werken ook zonder pushberichten. De blokkalender vraagt een login. */
 function OnDevice({ planning = false }: { planning?: boolean }) {
+  // Een browser (app.vtk.be) kan ze niet plannen.
+  if (Platform.OS === 'web') return null;
   return (
     <>
       {planning ? <BlokReminders /> : null}

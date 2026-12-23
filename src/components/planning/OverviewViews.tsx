@@ -7,6 +7,7 @@ import type { CourseRow, OverviewSession, SemesterView } from '../../planning/ov
 import type { PlanningHandle } from '../../planning/usePlanning';
 import { COLORS, FONTS, PLANNING, RADIUS, SPACING, TYPE } from '../../theme/tokens';
 import { CARD_SHADOW } from '../HomeSection';
+import { usePagerLock } from '../TabPager';
 import { IS_EN, t } from '../../i18n';
 
 /**
@@ -283,6 +284,8 @@ export function SemesterGrid({ data, onCourse }: { data: SemesterView; onCourse:
     () => (currentIndex === null ? 0 : Math.max(0, (currentIndex - 2) * weekWidth)),
     [currentIndex, weekWidth],
   );
+  // Zoals de week: op Android nam de pager van Kalender een veeg door de weken anders soms over.
+  const pagerLock = usePagerLock();
 
   return (
     <View style={styles.gap}>
@@ -318,6 +321,7 @@ export function SemesterGrid({ data, onCourse }: { data: SemesterView; onCourse:
         </View>
         <ScrollView
           horizontal
+          {...pagerLock}
           showsHorizontalScrollIndicator={false}
           contentOffset={{ x: initialX, y: 0 }}
           style={{ width: Math.max(0, width - NAME_WIDTH) }}

@@ -1,13 +1,22 @@
-name: iOS Release (App Store)
+name: iOS, alle opties (vtk.be)
 
 # Een iOS-build zonder EAS: prebuild, ondertekenen en archiveren op een macOS-runner
 # van GitHub (gratis voor een publieke repo), en daarna naar TestFlight. Starten
 # kan hier met de hand of vanuit Admin › App › App releases op vtk.be. Wat er
 # eenmalig voor nodig is, staat in scripts/ios-release/README.md.
+#
+# Met de hand gebruik je "App naar de stores" (release.yml): enkel de versie, iOS en
+# Android samen. Deze blijft
+# voor vtk.be, dat haar met deze inputs start.
 
 run-name: iOS ${{ inputs.version_name || 'versie uit app.json' }}${{ inputs.upload_to_testflight && ' naar TestFlight' || '' }}
 
 on:
+  workflow_call:
+    inputs:
+      upload_to_testflight: { type: boolean, default: true }
+      version_name: { type: string, required: false }
+      build_number: { type: string, required: false }
   workflow_dispatch:
     inputs:
       upload_to_testflight:
@@ -34,7 +43,6 @@ env:
   APP_VARIANT: production
   EXPO_PUBLIC_VTK_URL: https://vtk.be
   VTK_FAMILY_CONTROLS: '1'
-  UPDATES_CHANNEL: production
 
 jobs:
   build-and-upload:
@@ -101,12 +109,8 @@ jobs:
 
           appJson.expo.version = version;
           appJson.expo.ios = { ...appJson.expo.ios, buildNumber };
-          // EAS zet het kanaal van expo-updates in de build; zonder EAS doen we
-          // het zelf, anders vraagt de app nooit om een update van `production`.
-          appJson.expo.updates = {
-            ...appJson.expo.updates,
-            requestHeaders: { ...appJson.expo.updates?.requestHeaders, 'expo-channel-name': process.env.UPDATES_CHANNEL },
-          };
+          // Het kanaal `production` komt uit `app.config.ts` en niet van hier: wat hier in
+          // `app.json` komt, telt mee in de fingerprint, en `eas update` ziet het niet.
           fs.writeFileSync('app.json', JSON.stringify(appJson, null, 2) + '\n');
           fs.appendFileSync(process.env.GITHUB_OUTPUT, `version_name=${version}\nbuild_number=${buildNumber}\n`);
           console.log(`iOS build ${version} (${buildNumber}) for ${appJson.expo.ios.bundleIdentifier}`);

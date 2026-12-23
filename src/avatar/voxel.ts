@@ -1,4 +1,12 @@
 import type { AppStudyLook } from '../api/contract';
+import { BAARDEN } from './stukken/baard';
+import { BRILLEN } from './stukken/bril';
+import { EXTRAS } from './stukken/extra';
+import { HAAR, HAAR_ROND } from './stukken/haar';
+import { HOEDEN } from './stukken/hoofd';
+import { ONDER } from './stukken/onder';
+import { SCHOENEN } from './stukken/schoenen';
+import { TOPS_MEER } from './stukken/top';
 
 /**
  * Je figuur als blokjes (december 2026): hetzelfde blokje als de stad
@@ -17,7 +25,7 @@ import type { AppStudyLook } from '../api/contract';
 
 export type Color = string | null;
 export type Paint = Color | ((x: number, y: number, z: number) => Color);
-type Fn = (x: number, y: number, z: number) => Color;
+export type Fn = (x: number, y: number, z: number) => Color;
 export type Picture = { w: number; h: number; d: Uint8ClampedArray };
 
 // ── Kleuren ───────────────────────────────────────────────────────────────
@@ -146,7 +154,7 @@ export const EYES: Record<string, string> = {
   blauw: '#3E6FA8',
   grijs: '#6F7C8C',
 };
-const K = {
+export const K = {
   zwart: '#23262F',
   wit: '#F4F5F7',
   wit2: '#DCE0E8',
@@ -166,13 +174,39 @@ const K = {
 
 // ── Wat je kan dragen ─────────────────────────────────────────────────────
 
-type Top = {
+export type Top = {
   mouw: 'kort' | 'lang' | 'geen';
   c: Fn;
   mouwc?: string;
   deco?: string;
   /** Hoort er een broek bij (een overall, een kostuum), dan is dat deze kleur. */
   broek?: Fn;
+  /** Valt los over de taille, zoals een fleece of een hoodie: geen taille bij een vrouw. */
+  los?: boolean;
+  /** Tekent er nog iets bij, na `deco` (een stuk uit `stukken/top.ts`). */
+  teken?: (k: BodyKit) => void;
+};
+
+/**
+ * Wat een stuk uit `stukken/` meekrijgt om op het lijf te tekenen: het rooster, het hoofd,
+ * het lijf (`R`: romp, armen, benen, handen), de figuur zelf en wat penselen. `F` kleurt
+ * het voorste blokje op de romp in kolom x en hoogte z, zoals in `deco`.
+ */
+export type BodyKit = {
+  v: Grid;
+  H: Head;
+  R: Body;
+  look: AppStudyLook;
+  skin: string;
+  vrouw: boolean;
+  man: boolean;
+  topc: Fn;
+  F: Front;
+  h3: (x: number, y: number, z: number) => number;
+  mix: typeof mix;
+  shade: typeof shade;
+  /** Het logo van VTK, klein (7 breed) of groot (8 breed), met `F` op de borst. */
+  logo: typeof logo;
 };
 const solid =
   (c: string): Fn =>
@@ -187,10 +221,10 @@ const TOPS: Record<string, Top> = {
   hemd_blauw: { mouw: 'lang', c: tex('#BFD3EE', '#B3C8E6'), deco: 'hemd' },
   blouse: { mouw: 'lang', c: tex('#F7F4EE', '#EDE8DF'), deco: 'blouse' },
   tshirt_vtk: { mouw: 'kort', c: tex('#22305A', '#283766'), deco: 'vtkgeel' },
-  hoodie: { mouw: 'lang', c: tex('#9AA1B0', '#9097A7', 4), deco: 'hoodie' },
-  hoodie_navy: { mouw: 'lang', c: tex(K.navy, K.navy2, 4), deco: 'hoodievtk' },
-  hoodie_geel: { mouw: 'lang', c: tex('#F2C533', '#E8B92A', 4), deco: 'hoodie' },
-  fleece_groen: { mouw: 'lang', c: tex('#2C4A3A', '#30513F', 3), deco: 'fleece' },
+  hoodie: { mouw: 'lang', c: tex('#9AA1B0', '#9097A7', 4), deco: 'hoodie' , los: true },
+  hoodie_navy: { mouw: 'lang', c: tex(K.navy, K.navy2, 4), deco: 'hoodievtk' , los: true },
+  hoodie_geel: { mouw: 'lang', c: tex('#F2C533', '#E8B92A', 4), deco: 'hoodie' , los: true },
+  fleece_groen: { mouw: 'lang', c: tex('#2C4A3A', '#30513F', 3), deco: 'fleece' , los: true },
   flanel: {
     mouw: 'lang',
     c: (x, y, z) => {
@@ -213,9 +247,19 @@ const TOPS: Record<string, Top> = {
   kostuum: { mouw: 'lang', c: tex(K.navy, K.navy2), deco: 'kostuum', broek: tex(K.navy, K.navy2, 4) },
   pak: { mouw: 'lang', c: tex('#1F2230', '#252938'), deco: 'pak', broek: tex('#1F2230', '#252938', 4) },
   praesidiumshirt: { mouw: 'kort', c: tex(K.navy, K.navy2), deco: 'prshirt' },
-  praesidiumtrui: { mouw: 'lang', c: tex(K.fleece, K.fleece2, 3), deco: 'praesidium' },
+  praesidiumtrui: { mouw: 'lang', c: tex(K.fleece, K.fleece2, 3), deco: 'praesidium' , los: true },
 };
-type Bottom = { c: Fn; naad?: string; kort?: boolean; rok?: boolean; streep?: string; boord?: boolean; wijd?: boolean };
+export type Bottom = {
+  c: Fn;
+  naad?: string;
+  kort?: boolean;
+  rok?: boolean;
+  streep?: string;
+  boord?: boolean;
+  wijd?: boolean;
+  /** Tekent er nog iets bij (een broek uit `stukken/onder.ts`). */
+  teken?: (k: BodyKit) => void;
+};
 const BOTTOMS: Record<string, Bottom> = {
   jeans: { c: tex('#3F5E8C', '#36527C', 4), naad: '#5577A8' },
   lichtejeans: { c: tex('#A9BCD6', '#9CB0CB', 4), naad: '#C3D2E6' },
@@ -232,7 +276,16 @@ const BOTTOMS: Record<string, Bottom> = {
   rok: { c: (x) => (x % 3 === 0 ? '#1E2B4C' : '#2B3B62'), rok: true },
   jogging: { c: tex('#8C93A3', '#838A9A'), streep: '#F4F5F7', boord: true },
 };
-type Shoe = { c: string; zool: string; accent: string; hoog?: number; neus?: string; strepen?: boolean };
+export type Shoe = {
+  c: string;
+  zool: string;
+  accent: string;
+  hoog?: number;
+  neus?: string;
+  strepen?: boolean;
+  /** Tekent er nog iets bij (schoenen uit `stukken/schoenen.ts`). */
+  teken?: (k: BodyKit) => void;
+};
 const SHOES: Record<string, Shoe> = {
   wit: { c: '#F4F5F7', zool: '#C9CED8', accent: '#DCE0E8' },
   zwart: { c: '#23262F', zool: '#15171C', accent: '#3A3F4D' },
@@ -252,7 +305,7 @@ const DY = 30;
 const DZ = 86;
 const clampStep = (n: number, max: number) => Math.max(0, Math.min(max, Math.round(Number.isFinite(n) ? n : 0)));
 
-type Head = {
+export type Head = {
   cx: number;
   cy: number;
   hx0: number;
@@ -268,7 +321,7 @@ type Head = {
   mz: number;
   isHoofd: (x: number, y: number, z: number) => boolean;
 };
-type Body = {
+export type Body = {
   x0: number;
   x1: number;
   yb: number;
@@ -288,10 +341,23 @@ type Body = {
   ly0: number;
   ly1: number;
   legs: number[][];
+  /** Waar elke hand is: 0 rechts, 1 links. */
+  handen: Grip[];
+  skin: string;
 };
+/** Een hand als doos: x, y en z van tot (zonder het einde). */
+export type Grip = { x0: number; x1: number; y0: number; y1: number; z0: number; z1: number; mx: number; my: number };
+
+/**
+ * Hoe een figuur staat, voor de groepsfoto (december 2026): wie in een koppel staat
+ * (`holdsHandWith` in het contract), houdt met `hold` de hand van de ander vast. Die arm
+ * hangt dan schuin naar buiten, `reach` blokjes ver, met de hand een blokje verder; `lift`
+ * heft de hand zoveel blokjes, zodat een kleinere de hand van een grotere haalt.
+ */
+export type Pose = { hold?: 0 | 1; reach?: number; lift?: number };
 
 /** De figuur als blokjes. `grond`: met een stukje gras eronder. */
-export function buildFigure(look: AppStudyLook, grond = false): Grid {
+export function buildFigure(look: AppStudyLook, grond = false, pose: Pose = {}): Grid {
   const v = new Grid(DX, DY, DZ);
   const cx = 20;
   const cy = 15;
@@ -306,9 +372,9 @@ export function buildFigure(look: AppStudyLook, grond = false): Grid {
   const skin = SKINS[clampStep(look.skin, 9)];
   const skinD = shade(skin, 0.88);
   const hair = HAIR[look.hairColor] ?? HAIR.bruin;
-  const top = TOPS[look.top] ?? TOPS.tshirt_wit;
-  const bottom: Bottom = top.broek ? { c: top.broek } : (BOTTOMS[look.bottom] ?? BOTTOMS.jeans);
-  const shoe = SHOES[look.shoes] ?? SHOES.wit;
+  const top: Top = TOPS[look.top] ?? TOPS_MEER[look.top] ?? TOPS.tshirt_wit;
+  const bottom: Bottom = top.broek ? { c: top.broek } : (BOTTOMS[look.bottom] ?? ONDER[look.bottom] ?? BOTTOMS.jeans);
+  const shoe: Shoe = SHOES[look.shoes] ?? SCHOENEN[look.shoes] ?? SHOES.wit;
   const vrouw = look.body === 'vrouw';
   const man = look.body === 'man';
 
@@ -383,7 +449,8 @@ export function buildFigure(look: AppStudyLook, grond = false): Grid {
   const taille = build >= 3 ? 1 : 2;
   const tEind = torH - 8;
   const rand = (t: number) => {
-    if (!vrouw) return look.body === 'neutraal' && t >= 4 && t <= tEind ? -1 : 0;
+    if (!vrouw) return look.body === 'neutraal' && t >= 4 && t <= tEind && !top.los ? -1 : 0;
+    if (top.los) return 0;
     if (t <= 1) return 1;
     if (t === 2) return 0;
     if (t >= 3 && t <= tEind) return t === 3 || t === tEind ? -taille + 1 : -taille;
@@ -472,7 +539,47 @@ export function buildFigure(look: AppStudyLook, grond = false): Grid {
     const c = top.mouwc ?? topc(x, y, z) ?? '#000000';
     return z === mouwTot && top.mouw === 'lang' ? shade(c, 0.86) : c;
   };
+  // Wie iets vasthoudt, buigt die arm: de onderarm wijst naar voren en het ding zit in de
+  // vuist. Een hangende arm met iets ervoor zag eruit alsof het ernaast zweefde.
+  const extras = new Set(look.extras ?? []);
+  const buig = [0, 1].map((i) => pose.hold !== i && Object.keys(HAND).some((k) => extras.has(k) && !HANGT.has(k) && kant(k) === i));
+  const handen: Grip[] = [];
   armen.forEach((a, i) => {
+    if (buig[i]) {
+      const zE = zA1 - 9;
+      const yE = ay0 + ad + 5;
+      const lang = top.mouw === 'lang';
+      v.box(a[0], ay0, zE, a[1], ay1, zA1, mouw);
+      v.p(i === 0 ? a[0] : a[1] - 1, ay0, zA1 - 1, null);
+      v.box(a[0], ay0, zE - 3, a[1], yE, zE, (x, y, z) => {
+        if (y >= yE - 3) return z === zE - 3 ? skinD : skin;
+        if (!lang) return skin;
+        const c = top.mouwc ?? topc(x, y, z) ?? '#000000';
+        return y === yE - 4 ? shade(c, 0.86) : c;
+      });
+      for (let x = a[0]; x < a[1]; x++) v.p(x, ay0, zE - 3, null);
+      if (muscles === 2) {
+        const bx = i === 0 ? a[0] - 1 : a[1];
+        v.box(bx, ay0 + 1, zA1 - 7, bx + 1, ay1 - 1, zA1 - 2, mouw);
+      }
+      handen[i] = { x0: a[0], x1: a[1], y0: yE - 3, y1: yE, z0: zE - 3, z1: zE, mx: (a[0] + a[1]) / 2, my: yE - 1.5 };
+      return;
+    }
+    handen[i] = { x0: a[0], x1: a[1], y0: ay0, y1: ay1, z0: zA0, z1: zA0 + 3, mx: (a[0] + a[1]) / 2, my: (ay0 + ay1) / 2 };
+    if (pose.hold === i) {
+      // Een hand vasthouden: per laag een stukje verder naar buiten, onderaan het verst.
+      const dir = i === 0 ? -1 : 1;
+      const reach = pose.reach ?? 3;
+      const zH = zA0 + (pose.lift ?? 0);
+      const span = Math.max(1, zA1 - 1 - zH);
+      for (let z = zH; z < zA1; z++) {
+        const off = Math.round(Math.pow((zA1 - 1 - z) / span, 1.25) * reach) * dir;
+        v.box(a[0] + off, ay0, z, a[1] + off, ay1, z + 1, mouw);
+      }
+      const hx = i === 0 ? a[0] - reach - 1 : a[1] + reach;
+      v.box(hx, ay0 + 1, zH, hx + 1, ay1, zH + 3, skin);
+      return;
+    }
     v.box(a[0], ay0, zA0, a[1], ay1, zA1, mouw);
     v.p(i === 0 ? a[0] : a[1] - 1, ay0, zA1 - 1, null);
     if (muscles === 2) {
@@ -520,25 +627,46 @@ export function buildFigure(look: AppStudyLook, grond = false): Grid {
         v.p(x, y, z, skin);
       }
   gezicht(v, look, H, skin, hair, vrouw);
+  // Een hoofddeksel uit `stukken/` dat zelf haar weghaalt, moet weten welke blokjes haar en
+  // baard zijn, en niet enkel hun kleur: een rugzak of een kap kan dezelfde kleur hebben.
+  const sporen = look.head && HOEDEN[look.head] ? { voor: v.a.slice(), haar: [] as Color[], baard: [] as Color[] } : null;
   haar(v, look.hair, hair, skin, H, zT1, zb);
+  afronden(v, H, look.hair);
+  if (sporen) sporen.haar = v.a.slice();
   baard(v, look.beard, hair, skin, H);
+  if (sporen) sporen.baard = v.a.slice();
 
-  const R: Body = { x0, x1, yb, yf, zT0, zT1, zb, cx, cy, tw, armen, zA0, zA1, ay0, ay1, se, ly0, ly1, legs };
+  const R: Body = { x0, x1, yb, yf, zT0, zT1, zb, cx, cy, tw, armen, zA0, zA1, ay0, ay1, se, ly0, ly1, legs, handen, skin };
   deco(v, top.deco, R, H, topc);
 
-  const extras = new Set(look.extras ?? []);
+  // Wat `stukken/` erbij tekent: een bovenstuk, een broek of schoenen met meer dan een kleur.
+  const kit: BodyKit = { v, H, R, look, skin, vrouw, man, topc, F: (x, z, c) => v.voor(x, z, yb - 1, yf + 3, c), h3, mix, shade, logo };
+  top.teken?.(kit);
+  if (!top.broek) bottom.teken?.(kit);
+  shoe.teken?.(kit);
+
   if (extras.has('rugzak')) rugzak(v, R);
   if (extras.has('koker')) koker(v, R);
   if (extras.has('sjaal')) sjaal(v, R);
   if (extras.has('das')) das(v, R);
   if (extras.has('stethoscoop')) stethoscoop(v, R);
   if (extras.has('slinger')) slinger(v, R);
-  if (extras.has('lint')) lint(v, R);
-  for (const [key, draw] of Object.entries(HAND)) if (extras.has(key)) draw(v, R);
+  for (const key of Object.keys(LINTEN)) if (extras.has(key)) lint(v, R, LINTEN[key]);
+  for (const [key, draw] of Object.entries(HAND)) {
+    // Wie een hand vasthoudt, heeft daar niets anders in.
+    if (pose.hold !== undefined && pose.hold === kant(key)) continue;
+    if (!extras.has(key)) continue;
+    const h = R.handen[kant(key)];
+    draw(v, h, R);
+    // De vingers om wat erin zit.
+    if (!SCHOOT.has(key)) v.box(h.x0, h.y0, h.z0, h.x1, h.y1, h.z1, (_x, _y, z) => (z === h.z0 ? shade(R.skin, 0.88) : R.skin));
+  }
   if (extras.has('robotje')) robotje(v, R);
   if (extras.has('oorringen')) oorringen(v, H);
-  if (look.glasses) bril(v, H, look.glasses);
-  hoed(v, look.head, H);
+  // De extra's uit `stukken/extra.ts`, in hun eigen volgorde (eerst wat op de huid zit).
+  for (const [key, extra] of Object.entries(EXTRAS)) if (extras.has(key)) extra.teken(kit);
+  if (look.glasses) bril(v, H, look.glasses, look, skin);
+  hoed(v, look.head, H, sporen);
   v.meta = { zT0, zT1, hz0: H.hz0, hz1: H.hz1, zb };
   return v;
 }
@@ -575,12 +703,16 @@ function gezicht(v: Grid, look: AppStudyLook, H: Head, skin: string, hair: strin
     v.box(iris, f, ez, iris + 2, f + 1, ez + 2, oog);
     v.p(side > 0 ? iris + 1 : iris, f, ez + 1, '#14161C');
     if (vrouw) {
-      // Wimpers: een lijn boven het oog en een vleugel naar buiten.
+      // Wimpers: een lijn boven het oog en een vleugel naar buiten. Achter een bril valt de
+      // vleugel weg: die stak boven het montuur uit, en met de lijn erbij werd de bovenrand een
+      // dikke zwarte balk (16 december 2026, "ik ben precies een brilsmurf").
       for (let lx = ex; lx < ex + 3; lx++) v.p(lx, f, ez + 2, lash);
-      const ox = side > 0 ? ex - 1 : ex + 3;
-      v.voor(ox, ez + 2, H.hy0, f + 1, lash);
-      v.voor(ox, ez + 1, H.hy0, f + 1, lash);
-      v.voor(side > 0 ? ex - 2 : ex + 4, ez + 3, H.hy0, f + 1, lash);
+      if (!look.glasses) {
+        const ox = side > 0 ? ex - 1 : ex + 3;
+        v.voor(ox, ez + 2, H.hy0, f + 1, lash);
+        v.voor(ox, ez + 1, H.hy0, f + 1, lash);
+        v.voor(side > 0 ? ex - 2 : ex + 4, ez + 3, H.hy0, f + 1, lash);
+      }
       v.p(side > 0 ? ex : ex + 2, f, ez - 1, mix(skin, '#E58A92', 0.25));
     }
   }
@@ -611,17 +743,13 @@ function gezicht(v: Grid, look: AppStudyLook, H: Head, skin: string, hair: strin
     }
     if (!vrouw && dik === 2) brow(i === 0 ? b[1] : b[0] - 1, ez + 3);
   });
-  // Neus.
+  // Neus: in pixelart een schaduw en geen blok. Eén blokje vooruit in de huidskleur, voor
+  // wie schuin kijkt, en rechts onder de punt een donkerder pixel: het licht komt van links.
   const n = clampStep(look.nose, 2);
-  v.box(cx - 1, f + 1, z0 + 4, cx + 1, f + 2, z0 + (n === 0 ? 5 : 6), shade(skin, 1.02));
-  if (n === 2) {
-    v.box(cx - 2, f + 1, z0 + 4, cx + 2, f + 2, z0 + 5, skin);
-    v.box(cx - 1, f + 1, z0 + 6, cx + 1, f + 2, z0 + 7, skin);
-  }
-  v.p(cx - 2, f, z0 + 4, schaduw);
-  v.p(cx + 1, f, z0 + 4, schaduw);
-  v.p(cx - 1, f + 1, z0 + 4, shade(skin, 0.9));
-  v.p(cx, f + 1, z0 + 4, shade(skin, 0.9));
+  v.box(cx - 1, f + 1, z0 + 5, cx, f + 2, z0 + (n === 2 ? 7 : 6), skin);
+  v.p(cx, f, z0 + 4, shade(skin, 0.8));
+  if (n >= 1) v.p(cx, f, z0 + 5, shade(skin, 0.9));
+  if (n === 2) v.p(cx - 1, f, z0 + 4, shade(skin, 0.9));
   // Mond.
   const m = clampStep(look.mouth, 2);
   if (lip2) {
@@ -664,8 +792,8 @@ function gezicht(v: Grid, look: AppStudyLook, H: Head, skin: string, hair: strin
 
 // ── Haar: een schil rond het hoofd, met per kant hoe ver ze reikt ─────────
 
-type Thick = number | ((x: number, y: number, z: number) => number);
-type Shell = {
+export type Thick = number | ((x: number, y: number, z: number) => number);
+export type Shell = {
   top: Thick;
   zij: Thick;
   rug: Thick;
@@ -677,8 +805,8 @@ type Shell = {
   onder?: boolean;
   ruw?: boolean;
 };
-type Region = 'top' | 'voor' | 'zij' | 'rug';
-type HairPaint = (x: number, y: number, z: number, d: number, reg: Region) => Color;
+export type Region = 'top' | 'voor' | 'zij' | 'rug';
+export type HairPaint = (x: number, y: number, z: number, d: number, reg: Region) => Color;
 
 function schil(v: Grid, H: Head, s: Shell, kleur: HairPaint) {
   const num = (q: Thick | undefined) => (typeof q === 'number' ? q : q ? 5 : 0);
@@ -727,6 +855,35 @@ function schil(v: Grid, H: Head, s: Shell, kleur: HairPaint) {
       }
 }
 
+/**
+ * Wat een kapsel uit `stukken/haar.ts` meekrijgt: het hoofd, de kleuren en de penselen van
+ * `haar`, `schil` om een schil te leggen, en `basis` om op een kapsel van hier verder te bouwen.
+ * Zo hoeft dat bestand niets van hier in te laden, en is er geen kring tussen de twee.
+ */
+export type HairKit = {
+  v: Grid;
+  H: Head;
+  /** De kleur van het haar, donkerder en lichter. */
+  c: string;
+  c2: string;
+  c3: string;
+  skin: string;
+  /** De bovenkant van de romp (de schouders) en de grond. */
+  zT1: number;
+  zb: number;
+  kleur: HairPaint;
+  krul: HairPaint;
+  kortgeknipt: HairPaint;
+  kort: (fy: number) => number;
+  vast: (n: number) => () => number;
+  schil: (s: Shell, kleur: HairPaint) => void;
+  /** Een kapsel van hier tekenen, eventueel in een andere kleur. */
+  basis: (stijl: string, kleur?: string) => void;
+  h3: (x: number, y: number, z: number) => number;
+  mix: typeof mix;
+  shade: typeof shade;
+};
+
 function haar(v: Grid, stijl: string, c: string, skin: string, H: Head, zT1: number, zb: number) {
   const { cx, hx0, hx1, hy0, hy1, hz0, hz1 } = H;
   if (stijl === 'kaal') {
@@ -736,11 +893,13 @@ function haar(v: Grid, stijl: string, c: string, skin: string, H: Head, zT1: num
   }
   const c2 = shade(c, 0.8);
   const c3 = shade(c, 1.14);
+  // Korte strengen langs de zijkant en de pony, bovenop enkel wat glans: willekeurige
+  // ruis leest op deze schaal als vuil.
   const kleur: HairPaint = (x, y, z, _d, reg) => {
-    const h = h3(x, y, z) % 11;
-    if (h === 0 || h === 5) return c2;
-    if (reg === 'top' && h === 3) return c3;
-    return c;
+    const h = h3(x, y, z);
+    if (reg === 'top' || z >= hz1 - 1) return h % 7 === 0 ? c3 : h % 13 === 0 ? c2 : c;
+    if ((x * 5 + Math.floor((z + (x & 1)) / 2)) % 6 === 0) return c2;
+    return h % 9 === 0 ? c3 : c;
   };
   const krul: HairPaint = (x, y, z) => {
     const h = h3(x, y, z) % 5;
@@ -749,20 +908,33 @@ function haar(v: Grid, stijl: string, c: string, skin: string, H: Head, zT1: num
   const kortgeknipt: HairPaint = (x, y, z) => (h3(x, y, z) % 2 ? mix(c, skin, 0.3) : mix(c, skin, 0.55));
   const kort = (fy: number) => (fy >= 11 ? 11 : fy >= 9 ? 7 : fy >= 4 ? 9 : 4);
   const vast = (n: number) => () => n;
-  const lokken = (eind: number, golf: boolean, bob: boolean) => {
-    for (let x = hx0 - 2; x < hx1 + 2; x++)
-      for (let y = hy0 - 2; y < hy1 - 1; y++)
-        for (let z = eind; z < hz0 + 2; z++) {
-          const buiten = x < hx0 || x >= hx1;
-          const rugkant = y < hy0;
-          if (!buiten && !rugkant) continue;
-          if (buiten && y > hy0 + (bob ? 11 : 6) && z < hz0 - 1) continue;
-          if (buiten && !bob && z < zT1 + 1 && y > hy0 + 2) continue;
-          if (golf && (x === hx0 - 2 || x === hx1 + 1) && (z + Math.floor(y / 2)) % 4 === 0) continue;
-          if (z === eind && h3(x, y, z) % 2) continue;
-          v.p(x, y, z, golf ? krul(x, y, z, 1, 'zij') : kleur(x, y, z, 1, 'zij'));
-        }
-  };
+  const meer = HAAR[stijl];
+  if (meer) {
+    meer({
+      v,
+      H,
+      c,
+      c2,
+      c3,
+      skin,
+      zT1,
+      zb,
+      kleur,
+      krul,
+      kortgeknipt,
+      kort,
+      vast,
+      schil: (s, k) => schil(v, H, s, k),
+      basis: (ander, kleur2) => {
+        haar(v, ander, kleur2 ?? c, skin, H, zT1, zb);
+        afronden(v, H, ander);
+      },
+      h3,
+      mix,
+      shade,
+    });
+    return;
+  }
   switch (stijl) {
     case 'buzz':
       schil(v, H, { top: 0, zij: 0, rug: 0, pony: vast(12), slaap: kort, nek: vast(3) }, (x, y, z) =>
@@ -773,7 +945,13 @@ function haar(v: Grid, stijl: string, c: string, skin: string, H: Head, zT1: num
       schil(v, H, { top: 0, zij: 0, rug: 0, pony: vast(12), slaap: (fy) => (fy >= 4 ? 9 : 4), nek: vast(4) }, (x, y, z) =>
         mix(c, skin, (h3(x, y, z) % 2 ? 0.35 : 0.55) * (z < hz0 + 10 ? 1 : 0.4)),
       );
-      schil(v, H, { top: 3, zij: 0, rug: 0, voor: 1, pony: vast(12), slaap: vast(13), nek: vast(13) }, kleur);
+      // Bovenop langer, maar niet breder dan het hoofd: anders wordt het een pet.
+      schil(
+        v,
+        H,
+        { top: 2, zij: 0, rug: 0, voor: (_x, _y, z) => (z >= hz1 - 2 ? 1 : 0), pony: vast(12), slaap: vast(13), nek: vast(13), boven: (fx) => Math.abs(fx) < 5.5 },
+        kleur,
+      );
       return;
     case 'scheiding':
     case 'pixie': {
@@ -824,13 +1002,20 @@ function haar(v: Grid, stijl: string, c: string, skin: string, H: Head, zT1: num
         v,
         H,
         {
-          top: (_x, y) => 2 + Math.round(((y - hy0) / 11) * 3),
+          // Achteraan plat, naar voren opgezet, en enkel bovenop: de zijkanten blijven kort.
+          top: (x, y) => {
+            // Een heuvel: in het midden en vooraan het hoogst, en wat naar links opgezet.
+            const fx = x - cx + 0.5;
+            const hoog = 1 + ((y - hy0) / 11) * 3 + (fx > -4 && fx < 1 ? 0.6 : 0);
+            return Math.max(1, Math.round(hoog * (1 - (fx / 6.5) ** 2 * 0.65)));
+          },
           zij: 0,
           rug: 0,
           voor: (_x, _y, z) => (z >= hz1 - 1 ? 2 : 0),
           pony: vast(12),
           slaap: vast(13),
           nek: vast(13),
+          boven: (fx) => Math.abs(fx) < 6,
         },
         kleur,
       );
@@ -870,38 +1055,98 @@ function haar(v: Grid, stijl: string, c: string, skin: string, H: Head, zT1: num
     }
     case 'lang':
     case 'golvend':
-    case 'bob':
     case 'halflang':
-    case 'pony': {
-      const bob = stijl === 'bob';
+    case 'pony':
+    case 'bob': {
       const golf = stijl === 'golvend';
       const pony = stijl === 'pony';
-      const eind = bob ? hz0 + 1 : stijl === 'halflang' ? zT1 - 3 : zT1 - 9;
+      const bob = stijl === 'bob';
+      const eind = bob ? hz0 + 1 : stijl === 'halflang' ? zT1 - 2 : zT1 - 9;
+      const licht = shade(c, 1.28);
+      // Strengen in plaats van ruis: korte, verticale streepjes, bij golvend schuin.
+      const streng: HairPaint = (x, y, z, _d, reg) => {
+        // Bovenop zou een streepje per kolom een raster van stippen worden: daar enkel wat glans.
+        if (reg === 'top' || z >= hz1 - 1) return h3(x, y, z) % 7 === 0 ? c3 : h3(x, y, z) % 13 === 0 ? c2 : c;
+        const k = golf ? (x + Math.floor(z / 2) + (y & 1)) % 4 : (x * 5 + Math.floor((z + (x & 1)) / 3)) % 6;
+        return k === 0 ? c2 : c;
+      };
+      const ponyRand = (fx: number) => {
+        const a = Math.abs(fx);
+        if (pony) return a > 5.5 ? 3 : 9;
+        if (bob) return fx < -2 ? (a > 5.5 ? 3 : 11) : a > 5.5 ? 3 : 12 - Math.round((fx + 2) / 2.2);
+        return a < 1 ? 13 : a < 3 ? 12 : a < 5 ? 11 : a < 6 ? 9 : 3;
+      };
       schil(
         v,
         H,
         {
-          top: 2,
-          zij: 2,
-          rug: 2,
-          voor: (x) => (bob || pony || Math.abs(x - cx + 0.5) > 4 ? 1 : 0),
+          top: 1,
+          zij: 1,
+          rug: bob ? 1 : 2,
+          voor: (x, _y, z) => (z >= hz0 + 9 && (pony || bob || Math.abs(x - cx + 0.5) > 3) ? 1 : 0),
           onder: true,
-          pony: bob
-            ? (fx) => (Math.abs(fx) > 5.5 ? 1 : 9)
-            : pony
-              ? (fx) => (Math.abs(fx) > 5.5 ? 2 : 10)
-              : (fx) => {
-                  const a = Math.abs(fx);
-                  return a < 2 ? 12 : a < 4 ? 11 : a < 5.5 ? 9 : 2;
-                },
+          pony: ponyRand,
           slaap: vast(bob ? 1 : 0),
-          nek: vast(bob ? 0 : -2),
+          nek: vast(bob ? 1 : -2),
         },
-        golf ? krul : kleur,
+        streng,
       );
-      lokken(eind, golf, bob);
-      // Een pony knipt recht: de onderste rij een tikje donkerder.
-      if (pony) for (let x = cx - 6; x < cx + 6; x++) v.voor(x, hz0 + 10, H.hy0, H.hy1 + 3, c2);
+      // Langs het gezicht naar beneden: smal aan de slaap, breder naar de schouder, en
+      // onder de schouder enkel achter de rug, zodat de trui vooraan zichtbaar blijft.
+      const ybody = H.cy - 3;
+      for (const s of [-1, 1]) {
+        const at = (k: number) => (s < 0 ? hx0 - 1 - k : hx1 + k);
+        for (let z = eind; z < hz0 + 7; z++) {
+          const wave = golf ? (Math.floor(z / 2) % 2 === 0 ? 1 : 0) : 0;
+          const breed = bob ? (z < hz0 + 2 ? 1 : 2) : z >= hz0 + 3 ? 1 : z >= zT1 ? 2 : 3;
+          for (let k = 0; k < breed + wave; k++) {
+            const x = at(k);
+            const voorrand = z >= zT1 ? hy1 - 2 - k : ybody;
+            for (let y = hy0 - 1; y < voorrand; y++) {
+              if (z === eind && h3(x, y, z) % 2) continue;
+              v.p(x, y, z, streng(x, y, z, 1, 'zij'));
+            }
+          }
+        }
+      }
+      // De rug: een lap die in een zachte punt eindigt.
+      if (!bob)
+        for (let x = hx0 - 1; x < hx1 + 1; x++)
+          for (let y = hy0 - 2; y < hy0 + 1; y++)
+            for (let z = eind + Math.round(Math.abs(cx - 0.5 - x) / 3); z < hz0 + 2; z++) v.p(x, y, z, streng(x, y, z, 1, 'rug'));
+      // Rond bovenaan in plaats van een doos: de hoeken van de schil eraf.
+      for (let x = hx0 - 3; x < hx1 + 3; x++)
+        for (let y = hy0 - 3; y < hy1 + 3; y++)
+          for (let z = hz1 - 1; z < hz1 + 2; z++) {
+            const a = Math.abs(x - cx + 0.5);
+            if (H.isHoofd(x, y, z)) continue;
+            if ((z >= hz1 && a >= 5.5) || (z === hz1 - 1 && a >= 6.5)) v.p(x, y, z, null);
+          }
+      // De scheiding in het midden, en een pony die recht geknipt is.
+      if (!pony && !bob)
+        for (let y = hy0; y < hy1 + 2; y++) for (let z = hz1 - 2; z < hz1 + 2; z++) for (const x of [cx - 1, cx]) if (v.g(x, y, z) && !H.isHoofd(x, y, z)) v.p(x, y, z, shade(c, 0.72));
+      if (pony) for (let x = cx - 6; x < cx + 6; x++) v.voor(x, hz0 + 9, hy0, hy1 + 3, c2);
+      // Een glans bovenaan, links en rechts van de scheiding, en een schaduw onder de pony.
+      const huid = skin;
+      for (let x = hx0; x < hx1; x++) {
+        const fx = x - cx + 0.5;
+        const a = Math.abs(fx);
+        const zg = hz1 - (a > 4 ? 2 : 1);
+        if (a >= 1.5 && a <= 5) {
+          const y = v.voor(x, zg, hy0, hy1 + 3, () => null);
+          if (y >= 0) v.p(x, y, zg, golf && a > 3.5 ? c : licht);
+        }
+        const r = Math.ceil(ponyRand(fx));
+        if (r > 2 && r < 14) {
+          const zs = hz0 + r - 1;
+          for (let y = hy1 + 2; y >= hy0; y--) {
+            const col = v.g(x, y, zs);
+            if (!col) continue;
+            if (col === huid) v.p(x, y, zs, shade(huid, 0.9));
+            break;
+          }
+        }
+      }
       return;
     }
     case 'staart':
@@ -983,19 +1228,77 @@ function haar(v: Grid, stijl: string, c: string, skin: string, H: Head, zT1: num
       schil(v, H, { top: 0, zij: 0, rug: 0, pony: vast(12), slaap: (fy) => (fy >= 4 ? 8 : 4), nek: vast(4) }, (x, y, z) =>
         h3(x, y, z) % 2 ? mix(c, skin, 0.55) : mix(c, skin, 0.7),
       );
-      for (let y = hy0; y < hy1; y++) {
-        const hh = 3 + ((y - hy0) % 3 === 0 ? 2 : 1) + (y > hy1 - 4 ? 1 : 0);
-        v.box(cx - 1, y, hz1 - 1, cx + 1, y + 1, hz1 - 1 + hh, (_x, yy, z) => (z > hz1 + 2 && (z + yy) % 3 === 0 ? c2 : c));
+      // Een kam van vier breed aan de wortel, die naar boven smaller wordt, met punten.
+      for (let y = hy0 - 1; y < hy1 + 1; y++) {
+        const boog = Math.round(3 * Math.sin((Math.PI * (y - hy0 + 1.5)) / (hy1 - hy0 + 3)));
+        const hh = 3 + boog + ((y - hy0) % 3 === 0 ? 1 : 0);
+        for (let k = 0; k < hh; k++) {
+          const half = k < 3 ? 2 : 1;
+          v.box(cx - half, y, hz1 - 1 + k, cx + half, y + 1, hz1 + k, (x, yy, z) => (Math.abs(x - cx + 0.5) > 1 ? c2 : (z + yy) % 3 === 0 ? c3 : c));
+        }
       }
-      v.box(cx - 1, hy1, hz1 + 1, cx + 1, hy1 + 2, hz1 + 4, c);
       return;
     default:
       // `kort`, en alles wat deze app nog niet kent.
-      schil(v, H, { top: 2, zij: 1, rug: 1, pony: vast(11), slaap: kort, nek: vast(4) }, kleur);
-      for (let x = hx0 + 1; x < hx1 - 1; x++) if (h3(x, 1, 1) % 3 === 0) v.p(x, hy1, hz1 - 2, c);
+      // Een pony die niet als een liniaal geknipt is: hier en daar valt een lok lager.
+      schil(
+        v,
+        H,
+        { top: 2, zij: 1, rug: 1, voor: (_x, _y, z) => (z >= hz1 - 2 ? 1 : 0), pony: (fx) => ((Math.round(fx * 2) + 21) % 5 === 0 ? 10 : 11), slaap: kort, nek: vast(4) },
+        kleur,
+      );
   }
   void zb;
 }
+
+/**
+ * Hoe dik een kapsel buiten het hoofd reikt en hoe rond het is: de schil volgt een doos met
+ * afgeronde hoeken, en zonder dit wordt elk kapsel een helm of een pet. Een hogere exponent
+ * is hoekiger. Lang haar rondt zichzelf af; een kam, lokken of een knot steken bewust uit.
+ */
+const ROND: Record<string, [number, number]> = {
+  kort: [2.5, 3],
+  buzz: [1, 3],
+  fade: [2.5, 3],
+  scheiding: [3.5, 3],
+  pixie: [3.5, 3],
+  midden: [2.5, 3],
+  krullen: [3.5, 2.5],
+  krullenlang: [3.5, 2.5],
+  afro: [5.5, 2.2],
+  matje: [2.5, 3],
+};
+
+function afronden(v: Grid, H: Head, stijl: string) {
+  const [t, p] = ROND[stijl] ?? HAAR_ROND[stijl] ?? [0, 0];
+  if (!t) return;
+  for (let x = H.hx0 - 7; x < H.hx1 + 7; x++)
+    for (let y = H.hy0 - 7; y < H.hy1 + 7; y++)
+      for (let z = H.hz0 + 9; z < H.hz1 + 8; z++) {
+        if (!v.g(x, y, z) || H.isHoofd(x, y, z)) continue;
+        const ax = Math.abs(x + 0.5 - H.mx) / (7 + t);
+        const ay = Math.abs(y + 0.5 - H.my) / (6 + t);
+        const az = Math.abs(z + 0.5 - H.mz) / (7 + t);
+        if (ax ** p + ay ** p + az ** p > 1) v.p(x, y, z, null);
+      }
+}
+
+/**
+ * Wat een baard uit `stukken/baard.ts` meekrijgt. `laag(rij0, rij1, zij, kleur, vrij)` legt
+ * een laag op de huid van rij `rij0` tot `rij1` vanaf de kin (en opzij tot `zij` blokjes van
+ * voren), behalve waar `vrij` (x, z) zegt, en laat de mond open: zo tekent `baard` hier
+ * stoppels en een korte baard.
+ */
+export type BeardKit = {
+  v: Grid;
+  H: Head;
+  c: string;
+  skin: string;
+  laag: (rij0: number, rij1: number, zij: number, kleur: Fn, vrij: (x: number, z: number) => boolean) => void;
+  h3: (x: number, y: number, z: number) => number;
+  mix: typeof mix;
+  shade: typeof shade;
+};
 
 function baard(v: Grid, stijl: string | null, c: string, skin: string, H: Head) {
   if (!stijl) return;
@@ -1018,6 +1321,11 @@ function baard(v: Grid, stijl: string | null, c: string, skin: string, H: Head) 
           v.p(x, y, z, kleur(x, y, z));
         }
   };
+  const meer = BAARDEN[stijl];
+  if (meer) {
+    meer({ v, H, c, skin, laag, h3, mix, shade });
+    return;
+  }
   if (stijl === 'stoppels') {
     laag(0, 5, 6, (x, y, z) => (h3(x, y, z) % 2 ? mix(c, skin, 0.45) : skin), (x, z) => z === z0 + 4 && Math.abs(x - cx + 0.5) < 2);
     return;
@@ -1045,7 +1353,7 @@ function baard(v: Grid, stijl: string | null, c: string, skin: string, H: Head) 
 
 // ── Wat op een bovenstuk staat ────────────────────────────────────────────
 
-type Front = (x: number, z: number, c: Paint) => number;
+export type Front = (x: number, z: number, c: Paint) => number;
 
 function deco(v: Grid, d: string | undefined, R: Body, H: Head, topc: Fn) {
   const { cx, yf, yb, zT0, zT1, x0, x1, cy } = R;
@@ -1288,15 +1596,19 @@ function deco(v: Grid, d: string | undefined, R: Body, H: Head, topc: Fn) {
             v.p(x, y, z, h3(x, y, z) % 3 ? k1 : k2);
           }
       for (let x = cx - 4; x < cx + 4; x++) if (v.g(x, cy + 3, zT1 + 2)) v.p(x, cy + 3, zT1 + 2, shade(k1, 1.25));
-      rits(K.rits, 9);
-      F(cx - 1, zT1 - 10, K.steel);
-      F(cx - 1, zT1 - 11, K.steel);
+      // Een halve rits tot op de borst, met het trekkertje eronder.
+      rits(K.rits, d === 'praesidium' ? 5 : 9);
+      F(cx - 1, zT1 - (d === 'praesidium' ? 6 : 10), K.steel);
+      if (d !== 'praesidium') F(cx - 1, zT1 - 11, K.steel);
       if (d === 'praesidium') {
-        const naam = [1, 1, 0, 1, 1, 1];
-        naam.forEach((on, i) => {
-          if (on && cx + 1 + i < x1 - 1) F(cx + 1 + i, zT1 - 6, K.wit);
+        // De naam op de linkerborst (rechts in beeld), klein, en het logo laag op de buik.
+        for (let i = 0; i < 4; i++) F(cx + 2 + i, zT1 - 5, i === 2 ? K.wit2 : K.wit);
+        const rijen = ['x.xxx.x.', 'xxxxxxxx', 'xx..xx.x'];
+        const w = rijen[0].length;
+        const lx = cx - Math.ceil(w / 2);
+        rijen.forEach((rij, i) => {
+          for (let k = 0; k < w; k++) if (rij[k] === 'x') F(lx + k, zT0 + 7 - i, K.wit);
         });
-        logo(F, cx, zT0 + 4, K.wit, false);
       }
       break;
     }
@@ -1425,15 +1737,61 @@ function slinger(v: Grid, R: Body) {
   }
   for (let x = cx - 2; x < cx + 2; x++) v.p(x, yf + 1, zT1 - 10, kleuren[(x + 2) % kleuren.length]);
 }
-function lint(v: Grid, R: Body) {
-  // Van de rechterschouder naar de linkerheup, voor en achter: blauw, wit, blauw, met een
-  // schild, een paar pins, en op de heup de knoop met de uiteinden en gouden franje.
+type Lint = {
+  /** De zes pixels over de breedte, van de ene rand naar de andere. */
+  strook: string[];
+  /** De knoop op de heup. */
+  knoop: string;
+  /** De twee uiteinden onder de knoop, drie pixels breed. */
+  einde: string[];
+  /** Het schild, drie breed en vier hoog, van boven naar onder; een spatie is de strook. */
+  schild: string[];
+  kleur: Record<string, string>;
+};
+/**
+ * Het lint van het praesidium (blauw, wit, blauw), en als easter egg dat van drie andere
+ * kringen voor hun praeses (`"kring"` in het contract): Farmaceutica wit en groen,
+ * LBK groen, geel, groen, en Industria blauw, rood, blauw.
+ */
+const LINTEN: Record<string, Lint> = {
+  lint: {
+    strook: [K.lint2, K.lint, K.wit, K.wit, K.lint, K.lint2],
+    knoop: K.lint,
+    einde: [K.lint, K.wit, K.lint],
+    schild: ['ggg', 'ggr', 'gzg', ' gg'],
+    kleur: { g: K.goud, r: K.rood, z: '#1B1F2A' },
+  },
+  lint_farmaceutica: {
+    strook: [K.wit2, K.wit, K.wit, '#5FB574', '#5FB574', '#4C9E61'],
+    knoop: '#5FB574',
+    einde: [K.wit, '#5FB574', '#5FB574'],
+    schild: ['wgw', 'ggg', 'wgw', ' ww'],
+    kleur: { w: K.wit, g: '#2F7A45' },
+  },
+  lint_lbk: {
+    strook: ['#3E9A3A', '#55B748', '#F2C230', '#F2C230', '#55B748', '#3E9A3A'],
+    knoop: '#55B748',
+    einde: ['#55B748', '#F2C230', '#55B748'],
+    schild: ['rgg', 'gzg', 'nzg', ' gg'],
+    kleur: { g: '#E9B826', z: '#1B1F2A', r: K.rood, n: '#2E6B34' },
+  },
+  lint_industria: {
+    strook: ['#22388F', '#2C46A8', '#D0333A', '#D0333A', '#2C46A8', '#22388F'],
+    knoop: '#2C46A8',
+    einde: ['#2C46A8', '#D0333A', '#2C46A8'],
+    schild: ['www', 'wgw', 'wrw', ' ww'],
+    kleur: { w: K.wit, g: K.goud, r: '#2C46A8' },
+  },
+};
+function lint(v: Grid, R: Body, L: Lint) {
+  // Van de rechterschouder naar de linkerheup, voor en achter, met een schild, een paar
+  // pins, en op de heup de knoop met de uiteinden en gouden franje.
   const top = R.zT1 - 1;
   const bot = R.zT0 + 2;
   const span = top - bot;
   const xa = R.x0 + 1;
   const xb = R.x1 - 2;
-  const strook = [K.lint2, K.lint, K.wit, K.wit, K.lint, K.lint2];
+  const strook = L.strook;
   const xc = (z: number) => Math.round(xa + ((top - z) / span) * (xb - xa));
   for (let z = top; z >= bot; z--) {
     for (let k = 0; k < 6; k++) {
@@ -1450,11 +1808,11 @@ function lint(v: Grid, R: Body) {
     }
   const zs = top - 5;
   const xs = xc(zs);
-  const schild: [number, number, string][] = [
-    [0, 0, K.goud], [1, 0, K.goud], [-1, 1, K.goud], [0, 1, '#1B1F2A'], [1, 1, K.goud], [-1, 2, K.goud],
-    [0, 2, K.goud], [1, 2, K.rood], [-1, 3, K.goud], [0, 3, K.goud], [1, 3, K.goud],
-  ];
-  for (const [dx, dz, c] of schild) v.voor(xs + dx, zs + dz, R.yb, R.yf + 3, c);
+  L.schild.forEach((rij, i) =>
+    [...rij].forEach((teken, j) => {
+      if (teken !== ' ') v.voor(xs + j - 1, zs + 3 - i, R.yb, R.yf + 3, L.kleur[teken]);
+    }),
+  );
   const zp = top - 1;
   const xp = xc(zp);
   v.voor(xp - 1, zp, R.yb, R.yf + 3, K.rood);
@@ -1462,16 +1820,14 @@ function lint(v: Grid, R: Body) {
   v.voor(xp, zp - 9, R.yb, R.yf + 3, K.wit);
   const hx = R.x1 - 2;
   const yv = R.yf + 1;
-  v.box(hx - 1, yv - 1, bot - 1, hx + 2, yv + 1, bot + 2, K.lint);
+  v.box(hx - 1, yv - 1, bot - 1, hx + 2, yv + 1, bot + 2, L.knoop);
   v.p(hx, yv, bot, K.goud);
   [
     [hx - 3, 0],
     [hx + 1, 1],
   ].forEach(([ex, n]) => {
     for (let z = R.zT0 - 9 + n * 2; z < bot; z++) {
-      v.p(ex, yv, z, K.lint);
-      v.p(ex + 1, yv, z, K.wit);
-      v.p(ex + 2, yv, z, K.lint);
+      for (let k = 0; k < 3; k++) v.p(ex + k, yv, z, L.einde[k]);
     }
     const zf = R.zT0 - 9 + n * 2;
     for (let xq = ex; xq < ex + 3; xq++) {
@@ -1481,136 +1837,192 @@ function lint(v: Grid, R: Body) {
     }
   });
 }
-/** Waar een hand is: 0 is de rechterhand (links in beeld), 1 de linker. */
-function hand(R: Body, i: number) {
-  const a = R.armen[i];
-  return { x0: a[0], x1: a[1], y: R.ay1, z: R.zA0 };
-}
-const HAND: Record<string, (v: Grid, R: Body) => void> = {
-  koffie(v, R) {
-    const h = hand(R, 0);
-    v.box(h.x0, h.y, h.z, h.x1, h.y + 3, h.z + 6, (_x, _y, z) => (z >= h.z + 2 && z <= h.z + 3 ? '#B08356' : K.wit));
-    v.box(h.x0, h.y, h.z + 6, h.x1, h.y + 3, h.z + 7, K.zwart);
+/** Wat in de rechterhand zit (hand 0); de rest van `HAND` zit in de linker. */
+const RECHTERHAND = new Set(['koffie', 'erlenmeyer', 'soldeerbout', 'windmolen', 'plattegrond', 'champagne']);
+const kant = (key: string) => (RECHTERHAND.has(key) ? 0 : 1);
+/** Wat je draagt met de arm naar beneden, zoals een map: je hand om de bovenrand. */
+const HANGT = new Set(['cursus', 'laptop']);
+/** Wat op de onderarm rust in plaats van in de vuist: geen vingers erover. */
+const SCHOOT = new Set(['pakje', 'panda']);
+/**
+ * Wat je in een hand hebt (december 2026). Elk ding gaat door de vuist (`Grip`), die er
+ * daarna overheen getekend wordt: wat boven en onder de vingers uitsteekt, is wat je ziet.
+ * Wie iets vasthoudt, heeft de onderarm naar voren (zie `buig` in `buildFigure`).
+ */
+const HAND: Record<string, (v: Grid, h: Grip, R: Body) => void> = {
+  koffie(v, h) {
+    const x = Math.round(h.mx - 1.5);
+    const y = Math.round(h.my - 1.5);
+    v.box(x, y, h.z0 - 2, x + 3, y + 3, h.z1 + 4, (_x, _y, z) => (z >= h.z1 + 1 && z <= h.z1 + 2 ? '#B08356' : K.wit));
+    v.box(x, y, h.z1 + 4, x + 3, y + 3, h.z1 + 5, K.zwart);
+    v.p(x + 1, y + 1, h.z1 + 5, K.zwart);
   },
-  erlenmeyer(v, R) {
-    const h = hand(R, 0);
-    const mx = (h.x0 + h.x1) / 2;
-    for (let z = 0; z < 9; z++) {
-      const r = z < 5 ? 2.6 - z * 0.25 : 0.9;
+  erlenmeyer(v, h) {
+    // Vast aan de hals, de kolf hangt eronder.
+    const mx = h.mx;
+    const my = h.my;
+    for (let z = h.z0 - 8; z < h.z1 + 2; z++) {
+      const r = z >= h.z0 ? 1 : Math.min(3, 1 + (h.z0 - z) * 0.4);
       for (let x = Math.floor(mx - 3); x < mx + 3; x++)
-        for (let y = h.y; y < h.y + 5; y++) {
-          const d = Math.max(Math.abs(x + 0.5 - mx), Math.abs(y + 0.5 - (h.y + 2.5)));
+        for (let y = Math.floor(my - 3); y < my + 3; y++) {
+          const d = Math.max(Math.abs(x + 0.5 - mx), Math.abs(y + 0.5 - my));
           if (d > r) continue;
-          const glas = d > r - 1 ? '#D6E7F2' : z < 3 ? '#4FD18B' : '#E9F3FA';
-          v.p(x, y, h.z - 2 + z, z === 8 ? '#AEB7C6' : glas);
+          const vloeistof = z < h.z0 - 5;
+          v.p(x, y, z, z === h.z1 + 1 ? '#AEB7C6' : vloeistof ? (d > r - 1 ? '#3DBA78' : '#4FD18B') : d > r - 1 ? '#D6E7F2' : '#E9F3FA');
         }
     }
   },
-  soldeerbout(v, R) {
-    const h = hand(R, 0);
-    for (let k = 0; k < 9; k++) {
-      const c = k < 5 ? '#C8372D' : k < 7 ? K.steel : '#6B7385';
-      v.p(h.x0 + 1, h.y + Math.floor(k / 2), h.z + 1 + k, c);
+  soldeerbout(v, h) {
+    // Schuin naar voren en omhoog: het handvat in de vuist, de punt gloeit.
+    const x = Math.floor(h.mx);
+    for (let k = 0; k < 12; k++) {
+      const y = h.y0 + 1 + Math.floor(k * 0.6);
+      const z = h.z0 + 1 + Math.floor(k * 0.55);
+      const c = k < 6 ? '#C8372D' : k < 9 ? K.steel : '#6B7385';
+      v.p(x, y, z, c);
+      if (k < 9) v.p(x - 1, y, z, c);
     }
-    v.p(h.x0 + 1, h.y + 5, h.z + 10, '#F2B233');
+    v.p(x, h.y0 + 1 + Math.floor(12 * 0.6), h.z0 + 1 + Math.floor(12 * 0.55), '#F2B233');
   },
-  windmolen(v, R) {
-    const h = hand(R, 0);
-    const x = h.x0 + 1;
-    for (let z = h.z; z < h.z + 12; z++) v.p(x, h.y + 1, z, K.wit);
-    const hz = h.z + 12;
-    v.p(x, h.y + 2, hz, K.steel);
-    for (let k = 1; k <= 4; k++) {
-      v.p(x, h.y + 2, hz + k, K.wit);
-      v.p(x - k, h.y + 2, hz - Math.round(k * 0.6), K.wit);
-      v.p(x + k, h.y + 2, hz - Math.round(k * 0.6), K.wit);
+  windmolen(v, h) {
+    // Een windturbine als staf: de mast door de vuist, de wieken bovenaan.
+    const x = Math.floor(h.mx);
+    const y = Math.floor(h.my);
+    for (let z = h.z0 - 2; z < h.z1 + 11; z++) v.p(x, y, z, z < h.z1 + 4 ? '#DCE0E8' : K.wit);
+    const hz = h.z1 + 11;
+    v.box(x, y, hz, x + 1, y + 3, hz + 2, K.steel);
+    const yw = y + 3;
+    v.p(x, yw, hz, '#8C94A6');
+    for (let k = 1; k <= 6; k++) {
+      const w = k < 4 ? 2 : 1;
+      for (let j = 0; j < w; j++) {
+        v.p(x - j, yw, hz + k, K.wit);
+        v.p(x - k, yw, hz - Math.round(k * 0.58) - j, k === 6 ? '#C8372D' : K.wit);
+        v.p(x + k, yw, hz - Math.round(k * 0.58) - j, K.wit);
+      }
     }
+    v.p(x, yw, hz + 6, '#C8372D');
+    v.p(x + 6, yw, hz - 3, '#C8372D');
   },
-  plattegrond(v, R) {
-    const h = hand(R, 0);
-    v.box(h.x0 - 1, h.y, h.z, h.x1 + 1, h.y + 1, h.z + 7, (x, _y, z) =>
-      (x + z) % 4 === 0 ? '#4FA56A' : z === h.z + 3 ? '#3B8FD9' : (x * 3 + z) % 7 === 0 ? '#C8372D' : '#F1E9D2',
+  plattegrond(v, h, R) {
+    // Een open kaart die je voor je houdt.
+    const y = h.y1;
+    const x0 = Math.round(h.mx - 4);
+    v.box(x0, y, h.z0, x0 + 8, y + 1, h.z0 + 8, (x, _y, z) =>
+      (x + z) % 4 === 0 ? '#4FA56A' : z === h.z0 + 4 ? '#3B8FD9' : (x * 3 + z) % 7 === 0 ? '#C8372D' : x === x0 + 4 ? '#E0D6BA' : '#F1E9D2',
     );
+    // De duim ervoor.
+    v.box(Math.floor(h.mx) - 1, y + 1, h.z0 + 1, Math.floor(h.mx) + 1, y + 2, h.z0 + 3, R.skin);
   },
-  champagne(v, R) {
-    const h = hand(R, 0);
-    const x = h.x0 + 1;
-    for (let z = h.z - 3; z < h.z + 10; z++) {
-      const c = z > h.z + 7 ? K.goud : '#24553A';
-      const w = z > h.z + 4 ? 1 : 2;
-      v.box(x - (w - 1), h.y, z, x + w, h.y + w + 1, z + 1, c);
-    }
-    v.box(x - 1, h.y + 2, h.z, x + 2, h.y + 3, h.z + 3, '#F1E9D2');
+  champagne(v, h) {
+    const x = Math.floor(h.mx) - 1;
+    const y = Math.floor(h.my) - 1;
+    v.box(x, y, h.z0 - 5, x + 2, y + 2, h.z1 + 3, '#24553A');
+    v.box(x, y + 1, h.z0 - 4, x + 2, y + 2, h.z0 - 1, '#F1E9D2');
+    for (let z = h.z1 + 3; z < h.z1 + 7; z++) v.p(x, y + 1, z, z >= h.z1 + 5 ? K.goud : '#24553A');
+    v.p(x + 1, y + 1, h.z1 + 3, '#24553A');
   },
-  geodriehoek(v, R) {
-    const h = hand(R, 1);
-    for (let k = 0; k < 9; k++) for (let j = 0; j <= k; j++) v.p(h.x1 - 1 + j - Math.floor(k / 2), h.y, h.z + 9 - k, j === 0 || j === k || k === 8 ? '#C9A227' : '#F5E7A8');
-  },
-  laptop(v, R) {
-    const h = hand(R, 1);
-    v.box(h.x0 - 2, h.y, h.z + 1, h.x1 + 3, h.y + 7, h.z + 2, '#9AA1B0');
-    v.box(h.x0 - 2, h.y, h.z + 2, h.x1 + 3, h.y + 1, h.z + 9, (x, _y, z) => (x === h.x0 - 2 || x === h.x1 + 2 || z === h.z + 8 ? '#9AA1B0' : '#2B3550'));
-    v.p(h.x0, h.y + 1, h.z + 5, '#7FA9D6');
-  },
-  dnamodel(v, R) {
-    const h = hand(R, 1);
-    const mx = h.x0 + 1;
-    for (let z = 0; z < 14; z++) {
-      const a = (z / 14) * Math.PI * 2;
-      const dx = Math.round(Math.cos(a) * 2);
-      const dy = Math.round(Math.sin(a) * 1.2);
-      v.p(mx + dx, h.y + 2 + dy, h.z + z, '#3B8FD9');
-      v.p(mx - dx, h.y + 2 - dy, h.z + z, '#E8455A');
-      if (z % 3 === 0) for (let k = -Math.abs(dx) + 1; k < Math.abs(dx); k++) v.p(mx + k, h.y + 2, h.z + z, z % 2 ? '#FFD23F' : '#4FBF6A');
-    }
-  },
-  wafer(v, R) {
-    const h = hand(R, 1);
-    const kleuren = ['#7A8CC7', '#7FC7C2', '#B4D27A', '#E3B865', '#C98AC7'];
-    for (let x = -5; x <= 5; x++)
-      for (let z = -5; z <= 5; z++) {
-        if (x * x + z * z > 27) continue;
-        v.p(h.x1 + x, h.y + 1, h.z + 6 + z, (x + z + 20) % 3 === 0 ? '#DCE0E8' : kleuren[(x + 10) % kleuren.length]);
+  geodriehoek(v, h) {
+    // Rechtop in de vuist, de rechte hoek onderaan naar buiten.
+    const y = Math.floor(h.my);
+    const d = h.x0 > 20 ? 1 : -1;
+    const xs = d > 0 ? h.x0 : h.x1 - 1;
+    // Tien blokjes, of zoveel als er nog in het raster past bij een brede, gespierde figuur.
+    const n = Math.min(10, d > 0 ? v.X - xs : xs + 1);
+    for (let r = 0; r < n; r++)
+      for (let j = 0; j < n - r; j++) {
+        const rand = j === 0 || j === n - 1 - r || r === 0;
+        v.p(xs + d * j, y, h.z0 + r, rand ? '#C9A227' : '#F5E7A8');
       }
   },
-  pakje(v, R) {
-    const h = hand(R, 1);
-    v.box(h.x0 - 1, h.y - 2, h.z, h.x1 + 3, h.y + 4, h.z + 6, (x, y, z) => (x === h.x0 + 1 && z > h.z + 1 ? '#D9C08A' : h3(x, y, z) % 5 ? '#B98A57' : '#A97B4A'));
+  laptop(v, h) {
+    // Dichtgeklapt, aan de rand vast, met de arm naar beneden.
+    const x = Math.floor(h.mx) - 1;
+    v.box(x, h.y0 - 4, h.z0 - 7, x + 2, h.y1 + 4, h.z1 - 1, (xx, y, z) => {
+      if (xx === x + 1 && y === Math.floor(h.my) && z === h.z0 - 3) return '#E6E9EE';
+      return xx === x ? '#6B7385' : z === h.z0 - 7 ? '#7C8496' : '#9AA1B0';
+    });
   },
-  cursus(v, R) {
-    const x = R.armen[1][1];
-    v.box(x, R.cy - 5, R.zA0 + 1, x + 2, R.cy + 5, R.zA0 + 13, (xx, y, z) => {
-      if (xx === x && y > R.cy - 5) return z === R.zA0 + 12 ? '#E8E1D0' : K.wit;
-      if (z >= R.zA0 + 8 && z <= R.zA0 + 9) return K.geel;
+  dnamodel(v, h) {
+    // Een staafje door de vuist met de dubbele helix erop.
+    const mx = Math.floor(h.mx);
+    const my = Math.floor(h.my);
+    v.box(mx, my, h.z0 - 1, mx + 1, my + 1, h.z1 + 1, K.steel);
+    for (let z = 0; z < 13; z++) {
+      const a = (z / 13) * Math.PI * 2;
+      const dx = Math.round(Math.cos(a) * 2);
+      const dy = Math.round(Math.sin(a) * 1.4);
+      const zz = h.z1 + 1 + z;
+      v.p(mx + dx, my + dy, zz, '#3B8FD9');
+      v.p(mx - dx, my - dy, zz, '#E8455A');
+      if (z % 3 === 0) for (let k = -Math.abs(dx) + 1; k < Math.abs(dx); k++) v.p(mx + k, my, zz, z % 2 ? '#FFD23F' : '#4FBF6A');
+    }
+  },
+  wafer(v, h) {
+    // Een siliciumwafer aan de rand vast, naar voren gedraaid.
+    const y = h.y1 - 1;
+    const mx = h.mx;
+    const zc = h.z1 + 4;
+    const kleuren = ['#7A8CC7', '#7FC7C2', '#B4D27A', '#E3B865', '#C98AC7'];
+    for (let x = Math.floor(mx - 6); x < mx + 6; x++)
+      for (let z = zc - 6; z <= zc + 6; z++) {
+        const dx = x + 0.5 - mx;
+        const dz = z - zc;
+        if (dx * dx + dz * dz > 30) continue;
+        const rand = dx * dx + dz * dz > 22;
+        v.p(x, y, z, rand ? '#C3C9D4' : (x + z + 40) % 3 === 0 ? '#DCE0E8' : kleuren[(x + 10) % kleuren.length]);
+      }
+  },
+  pakje(v, h, R) {
+    // Op de onderarm, tegen je zij.
+    const x0 = h.x0 - 1;
+    const x1 = h.x1 + 1;
+    const y0 = R.ay0 + 1;
+    v.box(x0, y0, h.z1, x1, h.y1 + 1, h.z1 + 6, (x, y, z) => {
+      if (y === h.y1 && (x === Math.floor(h.mx) || z === h.z1 + 3)) return '#D9C08A';
+      if (z === h.z1 + 5 && x === Math.floor(h.mx)) return '#D9C08A';
+      return h3(x, y, z) % 5 ? '#B98A57' : '#A97B4A';
+    });
+  },
+  cursus(v, h) {
+    // Een cursus aan de rug vast, met de arm naar beneden.
+    const x = Math.floor(h.mx) - 1;
+    v.box(x, h.y0 - 4, h.z0 - 8, x + 2, h.y1 + 3, h.z1 - 1, (xx, y, z) => {
+      if (y === h.y1 + 2 && xx === x + 1) return z === h.z0 - 8 ? '#E8E1D0' : K.wit;
+      if (z >= h.z0 - 4 && z <= h.z0 - 3) return K.geel;
       return '#3B5BC0';
     });
   },
-  rekenmachine(v, R) {
-    const h = hand(R, 1);
-    v.box(h.x0, h.y, h.z, h.x1 + 1, h.y + 1, h.z + 8, (x, _y, z) => {
-      if (z >= h.z + 6) return z === h.z + 7 ? '#3A3F4D' : '#9CC79A';
+  rekenmachine(v, h) {
+    const x0 = Math.round(h.mx - 2);
+    const y = h.y1 - 1;
+    v.box(x0, y, h.z0, x0 + 4, y + 1, h.z1 + 7, (x, _y, z) => {
+      if (z >= h.z1 + 4) return z === h.z1 + 6 || x === x0 || x === x0 + 3 ? '#3A3F4D' : '#9CC79A';
       return (x + z) % 2 ? '#3A3F4D' : '#6B7385';
     });
   },
-  panda(v, R) {
-    // Een knuffelpanda onder de linkerarm.
-    const a = R.armen[1];
-    const px = a[1];
+  panda(v, h) {
+    // Een knuffelpanda op je onderarm, tegen je aan.
+    const px = Math.round(h.mx - 3.5);
+    const py = h.y1 - 6;
+    const pz = h.z1 - 1;
+    const cxp = px + 3.5;
+    const cyp = py + 3.5;
     for (let x = px; x < px + 7; x++)
-      for (let y = R.cy - 3; y < R.cy + 4; y++)
-        for (let z = R.zA0 + 2; z < R.zA0 + 15; z++) {
-          const lijf = ((x + 0.5 - (px + 3.5)) / 3.5) ** 2 + ((y + 0.5 - R.cy) / 3.5) ** 2 + ((z + 0.5 - (R.zA0 + 6)) / 4.2) ** 2 <= 1;
-          const kop = ((x + 0.5 - (px + 3.5)) / 3.2) ** 2 + ((y + 0.5 - R.cy) / 3.2) ** 2 + ((z + 0.5 - (R.zA0 + 12)) / 2.8) ** 2 <= 1;
+      for (let y = py; y < py + 7; y++)
+        for (let z = pz; z < pz + 13; z++) {
+          const lijf = ((x + 0.5 - cxp) / 3.5) ** 2 + ((y + 0.5 - cyp) / 3.3) ** 2 + ((z + 0.5 - (pz + 4)) / 4.2) ** 2 <= 1;
+          const kop = ((x + 0.5 - cxp) / 3.2) ** 2 + ((y + 0.5 - cyp) / 3) ** 2 + ((z + 0.5 - (pz + 10)) / 2.8) ** 2 <= 1;
           if (!lijf && !kop) continue;
-          const zwart = lijf && (z < R.zA0 + 4 || z > R.zA0 + 8 || x < px + 2 || x > px + 4);
-          v.p(x, y, z, kop ? K.wit : zwart ? '#23262F' : K.wit);
+          const zwart = lijf && !kop && (z < pz + 2 || z > pz + 6 || x < px + 2 || x > px + 4);
+          v.p(x, y, z, zwart ? '#23262F' : K.wit);
         }
-    const zk = R.zA0 + 12;
+    const zk = pz + 10;
     for (const ox of [px + 1, px + 5]) {
-      v.p(ox, R.cy, zk + 3, '#23262F');
-      v.voor(ox + (ox === px + 1 ? 1 : -1), zk, R.cy - 3, R.cy + 4, '#23262F');
+      v.p(ox, Math.round(cyp), zk + 3, '#23262F');
+      v.voor(ox + (ox === px + 1 ? 1 : -1), zk, py, py + 8, '#23262F');
     }
-    v.voor(px + 3, zk - 1, R.cy - 3, R.cy + 4, '#23262F');
+    v.voor(px + 3, zk - 1, py, py + 8, '#23262F');
   },
 };
 function robotje(v: Grid, R: Body) {
@@ -1633,8 +2045,24 @@ function oorringen(v: Grid, H: Head) {
   }
 }
 
-function bril(v: Grid, H: Head, soort: string) {
+/** Wat een bril of iets in het gezicht uit `stukken/` meekrijgt. */
+export type FaceKit = {
+  v: Grid;
+  H: Head;
+  look: AppStudyLook;
+  skin: string;
+  h3: (x: number, y: number, z: number) => number;
+  mix: typeof mix;
+  shade: typeof shade;
+};
+
+function bril(v: Grid, H: Head, soort: string, look: AppStudyLook, skin: string) {
   const { cx, hf: f, ez } = H;
+  const meer = BRILLEN[soort];
+  if (meer) {
+    meer({ v, H, look, skin, h3, mix, shade });
+    return;
+  }
   if (soort === 'vr') {
     v.box(H.hx0, f + 1, ez - 2, H.hx1, f + 4, ez + 4, (x, y, z) => (y === f + 3 && z > ez - 2 && z < ez + 3 && x > H.hx0 && x < H.hx1 - 1 ? '#2B2F3A' : h3(x, y, z) % 6 ? '#F4F5F7' : '#DCE0E8'));
     for (let y = H.hy0; y < f + 1; y++) {
@@ -1648,8 +2076,25 @@ function bril(v: Grid, H: Head, soort: string) {
     return;
   }
   const kleur =
-    ({ rond: '#8C94A6', recht: '#23262F', dik: '#5A3A24', zon: '#1B1F2A', veiligheid: '#C9D6E3', hartjes: '#D9324A' } as Record<string, string>)[soort] ??
-    '#8C94A6';
+    (
+      {
+        rond: '#8C94A6',
+        recht: '#23262F',
+        dik: '#5A3A24',
+        zon: '#1B1F2A',
+        veiligheid: '#C9D6E3',
+        hartjes: '#D9324A',
+        kattenoog: '#2A2230',
+        halverand: '#2A2D36',
+        schildpad: '#7A4E2D',
+      } as Record<string, string>
+    )[soort] ?? '#8C94A6';
+  // De fijnere monturen (16 december 2026): enkel de bovenrand is donker, de rest een dunne
+  // lichte lijn of niets, zodat het oog niet in een zware doos zit.
+  if (soort === 'kattenoog' || soort === 'halverand' || soort === 'schildpad') {
+    fijnBril(v, H, soort, kleur);
+    return;
+  }
   for (const e of [cx - 5, cx + 2]) {
     if (soort === 'hartjes') {
       const hart = ['x.x.x', 'xxxxx', '.xxx.', '..x..'];
@@ -1689,76 +2134,256 @@ function bril(v: Grid, H: Head, soort: string) {
   }
 }
 
+/**
+ * Kattenoog, halve rand en schildpad. Een glas is vijf breed en vier hoog zoals de andere;
+ * het verschil zit in wat er van de rand getekend wordt.
+ * - kattenoog: een donkere bovenrand die aan de buitenkant een pixel opwipt, en onderaan een
+ *   lichte, ingekorte rand;
+ * - halve rand: enkel boven donker (zoals een browline), de zijkanten en de onderkant dun zilver;
+ * - schildpad: rond, in bruin met lichtere vlekjes, en zonder hoeken.
+ */
+function fijnBril(v: Grid, H: Head, soort: string, kleur: string) {
+  const { cx, hf: f, ez } = H;
+  const licht = soort === 'kattenoog' ? '#B89AA8' : '#B4BAC6';
+  const vlek = (x: number, z: number) => (h3(x, 3, z) % 3 === 0 ? '#B07A45' : kleur);
+  for (const [e, side] of [
+    [cx - 5, 1],
+    [cx + 2, -1],
+  ] as const) {
+    const buiten = side > 0 ? e - 1 : e + 3;
+    for (let x = e - 1; x <= e + 3; x++)
+      for (let z = ez - 1; z <= ez + 2; z++) {
+        const zijkant = x === e - 1 || x === e + 3;
+        const boven = z === ez + 2;
+        const onder = z === ez - 1;
+        if (!zijkant && !boven && !onder) continue;
+        const hoek = zijkant && (boven || onder);
+        if (soort === 'schildpad') {
+          if (hoek) continue;
+          v.p(x, f, z, vlek(x, z));
+          continue;
+        }
+        if (soort === 'kattenoog') {
+          if (onder && x === buiten) continue;
+          v.p(x, f, z, boven || (zijkant && x === buiten && z === ez + 1) ? kleur : licht);
+          continue;
+        }
+        // Halve rand.
+        if (onder && zijkant) continue;
+        v.p(x, f, z, boven || (zijkant && z === ez + 1) ? kleur : licht);
+      }
+    // De punt van het kattenoog, schuin naar buiten en omhoog.
+    if (soort === 'kattenoog') v.p(buiten - side, f, ez + 3, kleur);
+  }
+  const brug = soort === 'schildpad' ? '#5E3B22' : kleur;
+  v.p(cx - 1, f, ez + 1, brug);
+  v.p(cx, f, ez + 1, brug);
+  const poot = soort === 'schildpad' ? '#5E3B22' : kleur;
+  for (let y = H.cy + 1; y < f; y++) {
+    v.zij(H.hx0 - 1, H.hx1, y, ez + 1, poot);
+    for (let x = H.hx1 + 1; x >= H.hx0; x--)
+      if (v.g(x, y, ez + 1)) {
+        v.p(x, y, ez + 1, poot);
+        break;
+      }
+  }
+}
+
 // ── Hoofddeksels ──────────────────────────────────────────────────────────
 
-function hoed(v: Grid, h: string | null, H: Head) {
+/**
+ * Hoe breed het hoofd met het haar is op de hoogte van de rand van een hoed: een hoed met
+ * een vaste maat zat op een hoofd met veel haar als een schoteltje erbovenop, met het haar
+ * er rondom onderuit. Met deze maat sluit de hoed rond wat er staat. Begrensd, zodat een
+ * afro geen sombrero krijgt: wat dan nog uitsteekt, komt onder de rand uit.
+ */
+export type Fit = { rx: number; ry: number; oy: number; front: number; back: number };
+function pasvorm(v: Grid, H: Head, z0: number, z1: number): Fit {
+  let x0 = H.cx;
+  let x1 = H.cx;
+  let y0 = H.cy;
+  let y1 = H.cy;
+  for (let x = H.hx0 - 8; x < H.hx1 + 8; x++)
+    for (let y = H.hy0 - 8; y < H.hy1 + 8; y++)
+      for (let z = z0; z < z1; z++)
+        if (v.g(x, y, z)) {
+          x0 = Math.min(x0, x);
+          x1 = Math.max(x1, x + 1);
+          y0 = Math.min(y0, y);
+          y1 = Math.max(y1, y + 1);
+        }
+  const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n));
+  const rx = clamp(Math.max(H.cx - x0, x1 - H.cx), 7, 9.5) + 0.6;
+  const yb = Math.max(y0, H.cy - 9);
+  const yf = Math.min(y1, H.cy + 8);
+  const ry = clamp((yf - yb) / 2, 6, 8.5) + 0.6;
+  const oy = clamp((yb + yf) / 2 - H.cy, -2, 1);
+  return { rx, ry, oy, front: Math.round(H.cy + oy + ry), back: Math.round(H.cy + oy - ry) };
+}
+
+/**
+ * Wat een hoofddeksel uit `stukken/hoofd.ts` meekrijgt: de pasvorm rond het haar (`F`, met
+ * `ym` het midden in y), de rand waar het op het hoofd rust, en `koepel` en `schijf` zoals de
+ * hoofddeksels hier ze gebruiken. `voor` kleurt het voorste blokje in kolom x op hoogte z.
+ */
+export type HatKit = {
+  v: Grid;
+  H: Head;
+  F: Fit;
+  ym: number;
+  rand: number;
+  koepel: (z0: number, z1: number, grow: number, c: Paint, rond?: number) => void;
+  schijf: (z: number, rx: number, ry: number, c: Paint, oy?: number, binnen?: number) => void;
+  voor: Front;
+  h3: (x: number, y: number, z: number) => number;
+  mix: typeof mix;
+  shade: typeof shade;
+  logo: typeof logo;
+  /** Of dit blokje nog haar is: getekend door het kapsel en sindsdien niet overschilderd. */
+  isHaar: (x: number, y: number, z: number) => boolean;
+  /** Hetzelfde voor de baard. */
+  isBaard: (x: number, y: number, z: number) => boolean;
+};
+/** Wat het kapsel en de baard tekenden: het rooster ervoor, erna en na de baard (zie `buildFigure`). */
+type Sporen = { voor: Color[]; haar: Color[]; baard: Color[] };
+/** Een hoofddeksel uit `stukken/hoofd.ts`. */
+export type HatDef = {
+  /** Zoveel rijen onder de kruin rust het op het hoofd (standaard 3; een muts 4). */
+  diep?: number;
+  /** Wat er van het haar boven de rand blijft: `weg` (standaard), `boven` (enkel boven de kruin weg, zoals een kroon) of `alles`. */
+  haar?: 'weg' | 'boven' | 'alles';
+  teken: (k: HatKit) => void;
+};
+
+function hoed(v: Grid, h: string | null, H: Head, sporen: Sporen | null = null) {
   if (!h) return;
-  const { hx0, hx1, hy0, hy1, hz1, cx, cy } = H;
-  const onder = h === 'muts' || h === 'kerstmuts' ? hz1 - 4 : hz1 - 2;
+  const { hx0, hx1, hz1, cx, cy } = H;
+  const meer: HatDef | undefined = HOEDEN[h];
+  // Een muts en een kerstmuts zakken tot net boven de wenkbrauwen, een pet iets minder.
+  const rand = meer ? hz1 - (meer.diep ?? 3) : h === 'muts' || h === 'kerstmuts' || h === 'haai' ? hz1 - 4 : hz1 - 3;
+  const F = pasvorm(v, H, rand, rand + 2);
+  const ym = cy + F.oy;
   // Wat boven de rand van de hoed uitsteekt (haar), gaat eronder.
-  if (!['koptelefoon', 'zonnebrilop'].includes(h)) {
-    for (let x = hx0 - 6; x < hx1 + 6; x++) for (let y = hy0 - 6; y < hy1 + 3; y++) for (let z = onder + 2; z < v.Z; z++) v.p(x, y, z, null);
+  // Bij een kroon pas boven de rand, zodat je het haar erin ziet.
+  if (!['koptelefoon', 'zonnebrilop'].includes(h) && meer?.haar !== 'alles') {
+    const z0 = h === 'kroon' || meer?.haar === 'boven' ? hz1 + 1 : rand + 2;
+    for (let x = hx0 - 9; x < hx1 + 9; x++) for (let y = 0; y < v.Y; y++) for (let z = z0; z < v.Z; z++) v.p(x, y, z, null);
   }
-  const koepel = (z0: number, z1: number, rx: number, ry: number, c: Paint, oy = 0) => {
-    for (let x = hx0 - 3; x < hx1 + 3; x++)
-      for (let y = hy0 - 3; y < hy1 + 3; y++)
+  /** Een koepel die onderaan rond het hoofd sluit en bovenaan afrondt. */
+  const koepel = (z0: number, z1: number, grow: number, c: Paint, rond = 3) => {
+    for (let x = hx0 - 9; x < hx1 + 9; x++)
+      for (let y = 0; y < v.Y; y++)
         for (let z = z0; z < z1; z++) {
-          const t = (z - z0) / Math.max(1, z1 - z0 - 1);
-          const sx = rx * Math.sqrt(Math.max(0, 1 - t * t * 0.75));
-          const sy = ry * Math.sqrt(Math.max(0, 1 - t * t * 0.75));
-          if (((x + 0.5 - cx) / sx) ** 2 + ((y + 0.5 - (cy + oy)) / sy) ** 2 <= 1) v.p(x, y, z, c);
+          const t = (z + 0.5 - z0) / (z1 - z0);
+          const s = Math.sqrt(Math.max(0, 1 - Math.pow(t, rond)));
+          const sx = (F.rx + grow) * s;
+          const sy = (F.ry + grow) * s;
+          if (sx > 0 && ((x + 0.5 - cx) / sx) ** 2 + ((y + 0.5 - ym) / sy) ** 2 <= 1) v.p(x, y, z, c);
         }
   };
+  /** Een platte schijf (een klep, een rand) op hoogte z. */
+  const schijf = (z: number, rx: number, ry: number, c: Paint, oy = 0, binnen = 0) => {
+    for (let x = hx0 - 9; x < hx1 + 9; x++)
+      for (let y = 0; y < v.Y; y++) {
+        const d = ((x + 0.5 - cx) / rx) ** 2 + ((y + 0.5 - ym - oy) / ry) ** 2;
+        if (d <= 1 && d >= binnen) v.p(x, y, z, c);
+      }
+  };
+  if (meer) {
+    const was = (na: Color[] | undefined, ervoor: Color[] | undefined) => (x: number, y: number, z: number) => {
+      if (!na || !ervoor || !v.ok(x, y, z)) return false;
+      const i = v.i(x, y, z);
+      return na[i] !== null && na[i] !== ervoor[i] && v.a[i] === na[i];
+    };
+    meer.teken({
+      v,
+      H,
+      F,
+      ym,
+      rand,
+      koepel,
+      schijf,
+      voor: (x, z, c) => v.voor(x, z, 0, F.front + 1, c),
+      h3,
+      mix,
+      shade,
+      logo,
+      isHaar: was(sporen?.haar, sporen?.voor),
+      isBaard: was(sporen?.baard, sporen?.haar),
+    });
+    return;
+  }
   switch (h) {
     case 'pet':
     case 'petachter': {
-      koepel(hz1 - 2, hz1 + 4, 8.3, 7.3, (x, y, z) => (h3(x, y, z) % 6 ? '#22305A' : '#283766'));
-      v.p(cx - 1, cy, hz1 + 4, K.geel);
-      v.p(cx, cy, hz1 + 4, K.geel);
+      const pc: Fn = (x, y, z) => (h3(x, y, z) % 6 ? '#22305A' : '#283766');
+      koepel(rand, hz1 + 4, 0, pc);
+      // Een naad over het midden en een knopje bovenop.
+      for (let y = 0; y < v.Y; y++)
+        for (let z = hz1 + 4; z > rand; z--)
+          if (v.g(cx, y, z)) {
+            v.p(cx, y, z, '#1B2748');
+            break;
+          }
+      v.p(cx, Math.round(ym), hz1 + 4, K.geel);
       const achter = h === 'petachter';
-      for (let x = hx0 + 1; x < hx1 - 1; x++)
-        for (let k = 1; k <= 5; k++) {
-          if (Math.abs(x + 0.5 - cx) > 6 - Math.max(0, k - 3) * 1.5) continue;
-          v.p(x, achter ? hy0 - k : hy1 - 1 + k, hz1 - 1, '#1B2748');
+      // De klep: vanaf de rand van de pet naar voren (of naar achteren), smaller naar het eind.
+      for (let x = Math.floor(cx - F.rx); x < cx + F.rx; x++)
+        for (let k = 0; k <= 5; k++) {
+          if (Math.abs(x + 0.5 - cx) > F.rx - 1.5 - Math.max(0, k - 2) * 1.2) continue;
+          const y = achter ? F.back - k : F.front - 1 + k;
+          v.p(x, y, rand, k === 0 ? pc : '#1B2748');
         }
-      if (!achter) logo((x, z, c) => v.voor(x, z, hy0, hy1 + 2, c), cx, hz1, K.geel, true);
+      if (!achter) logo((x, z, c) => v.voor(x, z, 0, F.front + 1, c), cx, rand + 3, K.geel, true);
       break;
     }
     case 'muts':
-      koepel(hz1 - 4, hz1 + 4, 8.2, 7.2, (x, y, z) => (z < hz1 - 1 ? ((x + z) % 2 ? K.geel : '#F2C533') : (x + y) % 2 ? '#22305A' : '#283766'));
+      koepel(rand, hz1 + 4, 0.2, (x, y, z) => (z < rand + 3 ? ((x + z) % 2 ? K.geel : '#F2C533') : (x + y) % 2 ? '#22305A' : '#283766'), 2.4);
       for (let x = cx - 2; x < cx + 2; x++)
-        for (let y = cy - 2; y < cy + 2; y++)
-          for (let z = hz1 + 4; z < hz1 + 8; z++)
-            if ((x + 0.5 - cx) ** 2 + (y + 0.5 - cy) ** 2 + (z - hz1 - 5.5) ** 2 <= 4.2) v.p(x, y, z, h3(x, y, z) % 2 ? K.geel : '#F2C533');
+        for (let y = Math.round(ym) - 2; y < Math.round(ym) + 2; y++)
+          for (let z = hz1 + 3; z < hz1 + 7; z++)
+            if ((x + 0.5 - cx) ** 2 + (y + 0.5 - ym) ** 2 + (z - hz1 - 4.5) ** 2 <= 4.2) v.p(x, y, z, h3(x, y, z) % 2 ? K.geel : '#F2C533');
       break;
     case 'zonnebrilop': {
-      // Een zonnebril bovenop het haar geschoven.
-      const y = hy1 - 3;
+      // Een zonnebril bovenop het haar geschoven: op het hoogste punt, net achter de pony.
+      const y = Math.min(H.hy1 - 3, F.front - 3);
       for (const e of [cx - 5, cx + 1]) {
         for (let x = e; x < e + 4; x++) {
           let z = v.Z - 1;
-          while (z > 0 && !v.g(x, y, z)) z--;
+          while (z > 0 && !v.g(x, y, z) && !v.g(x, y + 1, z)) z--;
           v.p(x, y, z + 1, x === e || x === e + 3 ? '#1B1F2A' : '#3A2A4D');
           v.p(x, y + 1, z + 1, '#1B1F2A');
         }
       }
+      for (let x = cx - 1; x < cx + 1; x++) {
+        let z = v.Z - 1;
+        while (z > 0 && !v.g(x, y, z)) z--;
+        v.p(x, y, z + 1, '#1B1F2A');
+      }
       break;
     }
-    case 'koptelefoon':
-      for (let z = H.hz0 + 5; z <= hz1 + 3; z++) {
-        const q = Math.max(0, z - hz1 + 1);
+    case 'koptelefoon': {
+      // De beugel volgt het haar: zo ligt hij erop en niet erin.
+      const zt = Math.max(hz1 + 1, ...[cx - 3, cx, cx + 2].map((x) => {
+        let z = v.Z - 1;
+        while (z > 0 && !v.g(x, cy, z)) z--;
+        return z + 1;
+      }));
+      const wx = Math.ceil(F.rx - 0.6);
+      for (let z = H.hz0 + 5; z <= zt; z++) {
+        const q = Math.max(0, z - zt + 3);
         for (const y of [cy, cy + 1]) {
-          v.p(hx0 - 2 + q, y, z, K.zwart);
-          v.p(hx1 + 1 - q, y, z, K.zwart);
+          v.p(cx - wx - 1 + q, y, z, K.zwart);
+          v.p(cx + wx - q, y, z, K.zwart);
         }
       }
-      for (let x = hx0 + 2; x < hx1 - 2; x++) {
-        v.p(x, cy, hz1 + 3, K.zwart);
-        v.p(x, cy + 1, hz1 + 3, K.zwart);
+      for (let x = cx - wx + 2; x < cx + wx - 2; x++) {
+        v.p(x, cy, zt, K.zwart);
+        v.p(x, cy + 1, zt, K.zwart);
       }
       [
-        [hx0 - 3, hx0],
-        [hx1, hx1 + 3],
+        [Math.min(hx0, cx - wx) - 3, Math.min(hx0, cx - wx)],
+        [Math.max(hx1, cx + wx), Math.max(hx1, cx + wx) + 3],
       ].forEach((s, i) => {
         v.box(s[0], cy - 2, H.hz0 + 3, s[1], cy + 4, H.hz0 + 10, (x, y) => {
           const buiten = i === 0 ? x === s[0] : x === s[1] - 1;
@@ -1766,29 +2391,31 @@ function hoed(v: Grid, h: string | null, H: Head) {
         });
       });
       break;
+    }
     case 'helm': {
       const hc: Fn = (x, y, z) => (h3(x, y, z) % 7 ? K.geel : '#F2C533');
-      for (let x = hx0 - 2; x < hx1 + 2; x++)
-        for (let y = hy0 - 2; y < hy1 + 4; y++) if (((x + 0.5 - cx) / 9.2) ** 2 + ((y + 0.5 - cy - 1) / 9) ** 2 <= 1) v.p(x, y, hz1 - 2, hc);
-      koepel(hz1 - 1, hz1 + 6, 7.8, 7, hc);
-      for (let y = hy0; y < hy1; y++)
-        for (let z = hz1 + 3; z < hz1 + 7; z++)
-          if (v.g(cx, y, z - 1) || v.g(cx, y, z)) {
-            v.p(cx - 1, y, z, '#EDBD22');
-            v.p(cx, y, z, '#EDBD22');
+      schijf(rand, F.rx + 1.6, F.ry + 1.8, hc, 0.6);
+      koepel(rand + 1, hz1 + 6, 0, hc, 2.2);
+      // Een rib over het midden en een wit plaatje vooraan.
+      for (let y = 0; y < v.Y; y++)
+        for (let z = hz1 + 6; z > rand + 2; z--)
+          if (v.g(cx, y, z)) {
+            v.p(cx - 1, y, z + 1, '#EDBD22');
+            v.p(cx, y, z + 1, '#EDBD22');
             break;
           }
-      v.box(cx - 2, hy1 - 1, hz1, cx + 2, hy1 + 1, hz1 + 2, K.wit);
+      v.box(cx - 2, F.front - 1, rand + 2, cx + 2, F.front + 1, rand + 4, K.wit);
       break;
     }
     case 'lashelm': {
-      // Een lashelm met het vizier omhoog.
+      // Een lashelm met het vizier omhoog, aan twee knoppen opzij.
       const lc: Fn = (x, y, z) => (h3(x, y, z) % 5 ? '#3A3F4D' : '#30343F');
-      koepel(hz1 - 3, hz1 + 4, 8.3, 7.4, lc);
-      for (const x of [hx0 - 2, hx1 + 1]) v.box(x, cy - 1, H.hz0 + 5, x + 1, cy + 2, hz1, '#2B2F3A');
-      for (let x = hx0 - 1; x < hx1 + 1; x++)
+      koepel(rand, hz1 + 4, 0.3, lc);
+      const wx = Math.ceil(F.rx);
+      for (const x of [cx - wx - 1, cx + wx]) v.box(x, cy - 1, rand - 1, x + 1, cy + 2, rand + 2, '#2B2F3A');
+      for (let x = cx - wx; x < cx + wx; x++)
         for (let k = 0; k < 8; k++) {
-          const y = hy1 - 1 - Math.floor(k * 0.4);
+          const y = F.front - 1 - Math.floor(k * 0.45);
           const z = hz1 + 1 + k;
           const venster = k >= 3 && k <= 5 && x > cx - 5 && x < cx + 4;
           v.p(x, y, z, venster ? '#2F7A4A' : lc(x, y, z));
@@ -1796,69 +2423,109 @@ function hoed(v: Grid, h: string | null, H: Head) {
       break;
     }
     case 'haai': {
-      // Een knuffelhaai die je hoofd opeet.
+      // Een knuffelhaai die je hoofd opeet: je gezicht zit in zijn open bek, de tanden over
+      // je voorhoofd, de ogen opzij, de rugvin bovenop en zijn lijf loopt naar achteren
+      // smaller uit tot een staart.
       const blauw: Fn = (x, y, z) => (h3(x, y, z) % 6 ? '#7C98B8' : '#7090B0');
-      for (let x = hx0 - 2; x < hx1 + 2; x++)
-        for (let y = hy0 - 9; y < hy1 + 4; y++)
-          for (let z = hz1 - 4; z < hz1 + 6; z++) {
-            const t = (y + 0.5 - (hy0 - 9)) / (hy1 + 4 - (hy0 - 9));
-            const rx = 3 + 6 * Math.sin(Math.PI * Math.min(1, t * 1.15));
-            const rz = 2 + 4 * Math.sin(Math.PI * Math.min(1, t * 1.15));
-            if (((x + 0.5 - cx) / rx) ** 2 + ((z + 0.5 - (hz1 + 1)) / rz) ** 2 > 1) continue;
-            const buik = z < hz1 - 1 && y > hy0;
-            v.p(x, y, z, buik ? K.wit : blauw);
+      const buik = '#EEF2F6';
+      const yf = F.front + 1;
+      const yb = 1;
+      const zc = rand + 1;
+      const prof = (u: number) => {
+        const lijf = u < 0.5 ? 0.3 + 0.7 * Math.sin(((u / 0.5) * Math.PI) / 2) : 1;
+        const snuit = u > 0.82 ? Math.sqrt(Math.max(0, 1 - ((u - 0.82) / 0.18) ** 2 * 0.55)) : 1;
+        return lijf * snuit;
+      };
+      for (let y = yb; y < yf; y++) {
+        const u = (y + 0.5 - yb) / (yf - yb);
+        const p = prof(u);
+        const rx = (F.rx + 0.6) * p;
+        const rz = 6.6 * p;
+        for (let x = hx0 - 9; x < hx1 + 9; x++)
+          for (let z = rand; z < zc + 8; z++) {
+            if (((x + 0.5 - cx) / rx) ** 2 + ((z + 0.5 - zc) / rz) ** 2 > 1) continue;
+            // De buik is licht: onderaan opzij, waar het lijf naar binnen draait.
+            const opzij = Math.abs(x + 0.5 - cx) > rx * 0.72;
+            v.p(x, y, z, z < zc && opzij ? buik : blauw);
           }
-      // De bek rond je voorhoofd, de ogen, de vin en de staart.
-      for (let x = hx0 - 1; x < hx1 + 1; x++) if (x % 2 === 0) v.p(x, hy1 + 2, hz1 - 3, K.wit);
-      v.p(hx0 - 1, hy1, hz1 + 2, K.zwart);
-      v.p(hx1, hy1, hz1 + 2, K.zwart);
-      for (let k = 0; k < 4; k++) v.box(cx - 1, hy0 + 1 - k, hz1 + 6 + k, cx + 1, hy0 + 3 - k, hz1 + 7 + k, blauw);
-      for (let k = 0; k < 4; k++) v.box(cx - 1, hy0 - 10 - k, hz1 + 1 + k, cx + 1, hy0 - 9 - k, hz1 + 3 + k, blauw);
+      }
+      // De bek: een roze rand vooraan met twee rijen tanden die over je voorhoofd hangen.
+      for (let x = Math.floor(cx - F.rx); x < cx + F.rx; x++) {
+        const y = v.voor(x, rand, 0, v.Y, '#C2566A');
+        if (y < 0) continue;
+        v.p(x, y, rand + 1, v.g(x, y, rand + 1) ? '#7090B0' : null);
+        const k = (x - cx + 30) % 3;
+        if (k !== 2) v.p(x, y, rand - 1, K.wit);
+        if (k === 0) v.p(x, y, rand - 2, K.wit);
+      }
+      // Ogen opzij, net achter de snuit: zwart met een glimlicht.
+      const ye = F.front - 2;
+      for (const kant of [-1, 1]) {
+        let x = kant < 0 ? hx0 - 9 : hx1 + 8;
+        while (x !== cx && !v.g(x, ye, rand + 3)) x -= kant;
+        v.p(x, ye, rand + 3, K.zwart);
+        v.p(x, ye, rand + 4, K.zwart);
+        v.p(x, ye + 1, rand + 3, K.zwart);
+        v.p(x, ye + 1, rand + 4, K.wit);
+      }
+      // De rugvin: een driehoek die naar achteren helt.
+      const yv = Math.round(ym) - 1;
+      let top = zc + 8;
+      while (top > rand && !v.g(cx, yv, top)) top--;
+      for (let k = 0; k < 6; k++)
+        for (let j = 0; j < 5 - k; j++) v.box(cx - 1, yv + 2 - j - Math.ceil(k * 0.7), top + 1 + k, cx + 1, yv + 3 - j - Math.ceil(k * 0.7), top + 2 + k, blauw);
+      // De staart: twee lobben aan het einde, de bovenste het langst.
+      for (let k = 0; k < 7; k++) v.box(cx - 1, 0, zc + k, cx + 1, yb + 2 - Math.floor(k / 3), zc + k + 1, blauw);
+      for (let k = 1; k < 4; k++) v.box(cx - 1, 0, zc - k, cx + 1, yb + 2 - Math.floor(k / 2), zc - k + 1, blauw);
       break;
     }
-    case 'studentenpet':
-      for (let x = hx0 - 3; x < hx1 + 3; x++)
-        for (let y = hy0 - 3; y < hy1 + 3; y++) {
-          const dd = ((x + 0.5 - cx) / 10) ** 2 + ((y + 0.5 - cy) / 9.4) ** 2;
-          if (dd <= 1) {
-            v.p(x, y, hz1 + 1, h3(x, y, 1) % 5 ? '#22305A' : '#283766');
-            v.p(x, y, hz1 + 2, h3(x, y, 2) % 5 ? '#22305A' : '#283766');
-          }
-          if (dd <= 0.62) v.p(x, y, hz1 + 3, '#283766');
-          const de = ((x + 0.5 - cx) / 7.6) ** 2 + ((y + 0.5 - cy) / 6.6) ** 2;
-          if (de <= 1 && de > 0.6) {
-            v.p(x, y, hz1 - 2, '#22305A');
-            v.p(x, y, hz1 - 1, K.goud);
-            v.p(x, y, hz1, K.goud);
-          }
-        }
-      for (let x = cx - 5; x < cx + 5; x++) for (let k = 0; k < 3; k++) if (Math.abs(x + 0.5 - cx) < 5 - k) v.p(x, hy1 + k, hz1 - 2, '#111318');
+    case 'studentenpet': {
+      const nc: Fn = (x, y) => (h3(x, y, 1) % 5 ? '#22305A' : '#283766');
+      // De band met de gouden boord rond het hoofd, de platte bol erboven.
+      koepel(rand, rand + 3, 0, (_x, _y, z) => (z === rand ? '#22305A' : K.goud), 99);
+      koepel(rand + 3, rand + 4, 0.3, nc, 99);
+      schijf(rand + 4, F.rx + 2.2, F.ry + 2, nc);
+      schijf(rand + 5, F.rx + 2.2, F.ry + 2, nc);
+      schijf(rand + 6, F.rx + 1.4, F.ry + 1.2, '#283766');
+      for (let x = cx - 5; x < cx + 5; x++) for (let k = 0; k < 3; k++) if (Math.abs(x + 0.5 - cx) < 5 - k) v.p(x, F.front - 1 + k, rand, '#111318');
       break;
-    case 'afstudeerhoed':
-      koepel(hz1 - 2, hz1 + 2, 8, 7, '#1B1F2A');
-      v.box(cx - 11, cy - 11, hz1 + 2, cx + 11, cy + 11, hz1 + 3, K.zwart);
-      for (let x = cx - 1; x < cx + 11; x++) v.p(x, cy, hz1 + 3, K.goud);
-      for (let z = hz1 - 4; z <= hz1 + 2; z++) v.p(cx + 11, cy, z, K.goud);
-      v.box(cx + 10, cy - 1, hz1 - 7, cx + 12, cy + 1, hz1 - 4, K.franje);
+    }
+    case 'afstudeerhoed': {
+      koepel(rand, rand + 4, 0, '#1B1F2A', 99);
+      const zt = rand + 4;
+      const yc = Math.round(ym);
+      v.box(cx - 11, yc - 11, zt, cx + 11, yc + 11, zt + 1, K.zwart);
+      v.p(cx - 1, yc, zt + 1, K.goud);
+      v.p(cx, yc, zt + 1, K.goud);
+      for (let x = cx - 1; x < cx + 11; x++) v.p(x, yc, zt + 1, K.goud);
+      for (let z = zt - 6; z <= zt; z++) v.p(cx + 11, yc, z, K.goud);
+      v.box(cx + 10, yc - 1, zt - 9, cx + 12, yc + 1, zt - 6, K.franje);
       break;
-    case 'kerstmuts':
-      koepel(hz1 - 4, hz1 - 1, 8.4, 7.4, (x, y, z) => (h3(x, y, z) % 3 ? K.wit : '#E6E9EE'));
-      for (let z = hz1 - 1; z < hz1 + 9; z++) {
-        const t = (z - hz1 + 1) / 10;
-        const rx = 7.4 * (1 - t) + 1;
-        const ry = 6.6 * (1 - t) + 1;
+    }
+    case 'kerstmuts': {
+      koepel(rand, rand + 3, 0.5, (x, y, z) => (h3(x, y, z) % 3 ? K.wit : '#E6E9EE'), 99);
+      for (let z = rand + 3; z < hz1 + 9; z++) {
+        const t = (z - rand - 3) / (hz1 + 9 - rand - 3);
+        const rx = (F.rx - 0.4) * (1 - t) + 1;
+        const ry = (F.ry - 0.4) * (1 - t) + 1;
         const ox = t * t * 7;
-        for (let x = hx0 - 2; x < hx1 + 10; x++)
-          for (let y = hy0; y < hy1; y++)
-            if (((x + 0.5 - cx - ox) / rx) ** 2 + ((y + 0.5 - cy) / ry) ** 2 <= 1) v.p(x, y, z, h3(x, y, z) % 6 ? K.rood : '#B12F26');
+        for (let x = hx0 - 9; x < hx1 + 12; x++)
+          for (let y = 0; y < v.Y; y++)
+            if (((x + 0.5 - cx - ox) / rx) ** 2 + ((y + 0.5 - ym) / ry) ** 2 <= 1) v.p(x, y, z, h3(x, y, z) % 6 ? K.rood : '#B12F26');
       }
-      v.box(cx + 7, cy - 2, hz1 + 5, cx + 11, cy + 2, hz1 + 9, K.wit);
+      const yc = Math.round(ym);
+      v.box(cx + 6, yc - 2, hz1 + 6, cx + 10, yc + 2, hz1 + 10, K.wit);
       break;
-    case 'kroon':
-      for (let x = hx0; x < hx1; x++)
-        for (let y = hy0; y < hy1; y++) {
-          const ex = Math.min(x - hx0, hx1 - 1 - x);
-          const ey = Math.min(y - hy0, hy1 - 1 - y);
+    }
+    case 'kroon': {
+      // Een gouden ring rond het hoofd met haar, met punten.
+      const wx = Math.ceil(F.rx - 0.6);
+      const y0 = Math.floor(ym - F.ry + 0.6);
+      const y1 = Math.ceil(ym + F.ry - 0.6);
+      for (let x = cx - wx; x < cx + wx; x++)
+        for (let y = y0; y < y1; y++) {
+          const ex = Math.min(x - (cx - wx), cx + wx - 1 - x);
+          const ey = Math.min(y - y0, y1 - 1 - y);
           if (ex > 0 && ey > 0) continue;
           if (ex === 0 && ey === 0) continue;
           for (let z = hz1 - 1; z < hz1 + 2; z++) v.p(x, y, z, K.goud);
@@ -1867,11 +2534,12 @@ function hoed(v: Grid, h: string | null, H: Head) {
             v.p(x, y, hz1 + 3, '#F5D56A');
           }
         }
-      v.p(cx - 1, hy1 - 1, hz1, K.rood);
-      v.p(cx, hy1 - 1, hz1, K.rood);
-      v.p(hx0 + 3, hy1 - 1, hz1, '#3B5BC0');
-      v.p(hx1 - 4, hy1 - 1, hz1, '#2F9E6B');
+      v.p(cx - 1, y1 - 1, hz1, K.rood);
+      v.p(cx, y1 - 1, hz1, K.rood);
+      v.p(cx - wx + 3, y1 - 1, hz1, '#3B5BC0');
+      v.p(cx + wx - 4, y1 - 1, hz1, '#2F9E6B');
       break;
+    }
     default:
       break;
   }

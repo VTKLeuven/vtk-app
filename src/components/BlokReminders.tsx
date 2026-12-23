@@ -1,14 +1,13 @@
 import { updateBlokReminders, useBlokReminders, type BlokReminderSettings } from '../blokReminders';
 import { t } from '../i18n';
-import { allowLocalNotifications } from '../localNotifications';
-import { alertNotificationsOff } from '../notificationsOff';
+import { alertNotificationsDenied, allowLocalNotifications } from '../localNotifications';
 import { SettingGroup, SettingSwitch } from './SettingRow';
 
 /** De twee meldingen uit je blokkalender, onder Meldingen (`src/blokReminders.ts`). */
 export function BlokReminders() {
   const settings = useBlokReminders();
   const toggle = async (key: keyof BlokReminderSettings, next: boolean) => {
-    if (next && !(await allowLocalNotifications())) return alertNotificationsOff();
+    if (next && !(await allowLocalNotifications())) return alertNotificationsDenied();
     updateBlokReminders({ [key]: next });
   };
   return (

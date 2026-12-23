@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { ScrollView, StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance } from 'react-native';
+import { Platform, ScrollView, StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance } from 'react-native';
 
 import { COLORS, FONTS } from '../theme/tokens';
 
@@ -33,6 +33,16 @@ export function Wheel<T extends number>({
   /** De waarde waar het wiel zelf op landde; een andere `value` komt van buiten en draait het wiel mee. */
   const settled = useRef(value);
   const index = Math.max(0, values.indexOf(value));
+
+  // In de browser doet `contentOffset` niets en komt er geen einde van de vaart: daar draaien we
+  // het wiel zelf naar de gekozen waarde, en beslissen we zodra het even stilstaat.
+  const still = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const first = useRef(index);
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    scroller.current?.scrollTo({ y: first.current * ITEM, animated: false });
+    return () => clearTimeout(still.current);
+  }, []);
 
   useEffect(() => {
     if (settled.current === value) return;
@@ -70,6 +80,16 @@ export function Wheel<T extends number>({
         decelerationRate="fast"
         contentOffset={{ x: 0, y: index * ITEM }}
         contentContainerStyle={styles.content}
+        scrollEventThrottle={32}
+        onScroll={
+          Platform.OS === 'web'
+            ? (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+                const { y } = event.nativeEvent.contentOffset;
+                clearTimeout(still.current);
+                still.current = setTimeout(() => settle(y), 140);
+              }
+            : undefined
+        }
         onMomentumScrollEnd={(event: NativeSyntheticEvent<NativeScrollEvent>) => settle(event.nativeEvent.contentOffset.y)}
         onScrollEndDrag={(event: NativeSyntheticEvent<NativeScrollEvent>) => {
           // Zonder vaart komt er geen momentum meer: dan hier al beslissen.

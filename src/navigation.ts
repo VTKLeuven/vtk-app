@@ -1,4 +1,5 @@
 import { useRouter } from 'expo-router';
+import { Platform } from 'react-native';
 import { createContext, createElement, useContext, useMemo, type ReactNode } from 'react';
 
 /**
@@ -93,6 +94,8 @@ export const TAB_ROUTES = {
     'studiegenoot/[id]',
     // Op bezoek op het eiland van een groepsgenoot, en iets achterlaten (december 2026).
     'bezoek/[id]',
+    // Een vraag om pauze en wie eraan komt; de melding opent dit (december 2026).
+    'pauze/[id]',
     // Samen blokken: je eiland, je gebouwen en prestaties, en de winkel.
     'leuven',
     'blok-statistieken',
@@ -148,6 +151,7 @@ export const TAB_ROUTES = {
     'mijn-tickets',
     'broodjes',
     'beheer',
+    'beheer-logistiek',
     'vervoer',
     'web',
     // Het liederboek.
@@ -307,7 +311,18 @@ export function useTabRouter() {
     const options = { withAnchor: true } as const;
     return {
       ...router,
-      push: (target: TabTarget) => router.push(resolve(target) as never, options),
+      push: (target: TabTarget) => {
+        // Op het web (app.vtk.be) kan een pagina van vtk.be niet in de app: een
+        // onderdeel van de admin, een stap op cudi of het feedbackformulier opent
+        // in een nieuw tabblad, en meteen, want een popup na een wachttijd houdt de
+        // browser tegen.
+        if (Platform.OS === 'web' && typeof target !== 'string' && target.pathname === '/web') {
+          const url = target.params?.url;
+          if (typeof url === 'string') window.open(url, '_blank', 'noopener');
+          return;
+        }
+        router.push(resolve(target) as never, options);
+      },
       replace: (target: TabTarget) => router.replace(resolve(target) as never, options),
       navigate: (target: TabTarget) => router.navigate(resolve(target) as never, options),
     };

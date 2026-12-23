@@ -1,0 +1,55 @@
+name: Web (app.vtk.be)
+
+# De webversie: bouwt bij elke push en zet ze bij een push naar main op Liv.
+# Zie docs/web.md. Zonder het geheim WEB_SSH_KEY wordt er enkel gebouwd.
+
+on:
+  push:
+    branches: ['**']
+  workflow_dispatch:
+
+concurrency:
+  group: web-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  web:
+    name: Bouwen en uitrollen
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+      - run: node scripts/web.mjs build
+
+      - name: Is er een sleutel?
+        id: key
+        run: echo "present=${{ secrets.WEB_SSH_KEY != '' }}" >> "$GITHUB_OUTPUT"
+
+      - name: Install SSH key
+        if: github.ref == 'refs/heads/main' && steps.key.outputs.present == 'true'
+        uses: webfactory/ssh-agent@e83874834305fe9a4a2997156cb26c5de65a8555 # v0.10.0
+        with:
+          ssh-private-key: ${{ secrets.WEB_SSH_KEY }}
+
+      - name: Naar Liv
+        if: github.ref == 'refs/heads/main' && steps.key.outputs.present == 'true'
+        env:
+          SSH_USER: ${{ secrets.WEB_SSH_USER || 'it' }}
+          SSH_HOST: ${{ secrets.WEB_SSH_HOST }}
+        run: |
+          # Eerst de nieuwe bestanden, dan pas index.html: zo wijst een open
+          # pagina nooit naar een bundel die er nog niet staat. Oude bundels
+          # blijven staan voor wie de vorige index.html nog open heeft.
+          rsync -az -e "ssh -o StrictHostKeyChecking=accept-new" --exclude index.html dist/web/ "$SSH_USER@$SSH_HOST:/srv/app.vtk.be/"
+          rsync -az -e "ssh -o StrictHostKeyChecking=accept-new" dist/web/index.html "$SSH_USER@$SSH_HOST:/srv/app.vtk.be/index.html"

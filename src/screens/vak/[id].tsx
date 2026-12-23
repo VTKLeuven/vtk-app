@@ -2,10 +2,10 @@ import * as WebBrowser from 'expo-web-browser';
 import { useLocalSearchParams } from 'expo-router';
 import { ChevronDown, ChevronRight, FileText, Star } from 'lucide-react-native';
 import { useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 
 import type { AppBurgieclanCourse, AppBurgieclanDocument } from '../../api/contract';
-import { fetchBurgieclanCourse, fetchBurgieclanFile, setBurgieclanFavorite } from '../../api/endpoints';
+import { fetchBurgieclanCourse, setBurgieclanFavorite } from '../../api/endpoints';
 import { messageFor, useResource } from '../../api/useResource';
 import { YellowHead, YellowHeadButton } from '../../components/YellowHead';
 import { EvaluationsView } from '../../components/studies/BurgieclanEvaluations';
@@ -37,7 +37,6 @@ export default function VakScreen() {
   const [view, setView] = useState<View_>('documenten');
   const [favorite, setFavorite] = useState<boolean | null>(null);
   const [starBusy, setStarBusy] = useState(false);
-  const [opening, setOpening] = useState<number | null>(null);
   const [openGroups, setOpenGroups] = useState<Set<string>>(() => new Set());
 
   const detail = resource.data;
@@ -83,17 +82,13 @@ export default function VakScreen() {
     }
   };
 
-  const open = async (document: AppBurgieclanDocument) => {
-    setOpening(document.id);
-    try {
-      const file = await fetchBurgieclanFile(document.id);
-      // In de app zelf (`pdf.tsx`), niet meer in het browservenster van het systeem.
-      router.push({ pathname: '/pdf', params: { url: file.url, title: document.name } });
-    } catch (error) {
-      Alert.alert(t('Document niet geopend', 'Document not opened'), messageFor(error instanceof Error ? error : null));
-    } finally {
-      setOpening(null);
-    }
+  // In de app zelf (`pdf.tsx`), niet meer in het browservenster van het systeem. Enkel
+  // de id gaat mee: `pdf.tsx` haalt de link zelf op. Een ondertekende link als
+  // parameter kwam dubbel gedecodeerd aan (expo-router decodeert ze een tweede keer),
+  // met spaties en aanhalingstekens erin; Android weigerde zo'n adres en geen enkel
+  // document opende er nog (december 2026).
+  const open = (document: AppBurgieclanDocument) => {
+    router.push({ pathname: '/pdf', params: { id: String(document.id), title: document.name } });
   };
 
   // De kop staat in de scroll en schuift mee weg, bij de documenten en bij de evaluaties.
@@ -190,8 +185,8 @@ export default function VakScreen() {
                       key={document.id}
                       accessibilityRole="button"
                       accessibilityLabel={document.hasFile ? t(`${document.name} openen`, `Open ${document.name}`) : t(`${document.name}, geen bestand`, `${document.name}, no file`)}
-                      disabled={!document.hasFile || opening !== null}
-                      onPress={() => void open(document)}
+                      disabled={!document.hasFile}
+                      onPress={() => open(document)}
                       style={({ pressed }) => [
                         styles.row,
                         (index > 0 || grouped.length > 1) && styles.rowDivider,
@@ -216,11 +211,7 @@ export default function VakScreen() {
                           </View>
                         ) : null}
                       </View>
-                      {opening === document.id ? (
-                        <ActivityIndicator color={COLORS.strong} />
-                      ) : (
-                        <ChevronRight color={COLORS.muted} size={18} />
-                      )}
+                      <ChevronRight color={COLORS.muted} size={18} />
                     </Pressable>
                   ))
                 : null}

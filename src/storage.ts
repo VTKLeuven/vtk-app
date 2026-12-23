@@ -36,16 +36,22 @@ db.execSync(`
 
 // ── Voorkeuren ──────────────────────────────────────────────────────────────
 
+const prefCache = new Map<string, string | null>();
+
 export function getPref(key: string): string | null {
+  if (prefCache.has(key)) return prefCache.get(key) ?? null;
   try {
     const row = db.getFirstSync<{ value: string }>('SELECT value FROM prefs WHERE key = ?', key);
-    return row?.value ?? null;
+    const value = row?.value ?? null;
+    prefCache.set(key, value);
+    return value;
   } catch {
     return null;
   }
 }
 
 export function setPref(key: string, value: string): void {
+  prefCache.set(key, value);
   try {
     db.runSync('INSERT OR REPLACE INTO prefs (key, value) VALUES (?, ?)', key, value);
   } catch (error) {
@@ -54,6 +60,7 @@ export function setPref(key: string, value: string): void {
 }
 
 export function clearPref(key: string): void {
+  prefCache.set(key, null);
   try {
     db.runSync('DELETE FROM prefs WHERE key = ?', key);
   } catch {

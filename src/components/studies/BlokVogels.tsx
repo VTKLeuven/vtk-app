@@ -1,7 +1,9 @@
 import { Image } from 'expo-image';
-import { StyleSheet, Text, View } from 'react-native';
+import { ChevronDown } from 'lucide-react-native';
+import { useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import type { AppStudyGroup, AppStudyOverview } from '../../api/contract';
+import type { AppStudyBirds, AppStudyGroup, AppStudyOverview } from '../../api/contract';
 import { figureSprite, type FigureKey } from '../../blokken/sprites';
 import { formatSpan, formatTime } from '../../format';
 import { LANG, t } from '../../i18n';
@@ -15,6 +17,9 @@ import { InfoButton } from './InfoButton';
  * één stuk zat en de zwaluw voor wie vandaag als eerste zijn eigen dagdoel haalde. Een studiedag
  * loopt van 4:00 tot 4:00, dus wie om 2:00 nog begint, telt met zijn einde op de avond ervoor.
  * De server beslist (`AppStudyBirds`); hier staat enkel wie het is.
+ *
+ * Blader je in de ranglijst terug naar een vorige dag, dan zijn het de vogels van die dag
+ * (22 december 2026, `AppStudyGroupBoard.birds`), met de uil van die dag zelf.
  */
 
 const DAY = { theme: 'gewoon', night: false };
@@ -23,7 +28,7 @@ type Bird = 'haan' | 'uil' | 'specht' | 'zwaluw';
 /** In deze volgorde: wie er meer dan een heeft, draagt de eerste op zijn dak. */
 const BIRDS: Bird[] = ['haan', 'zwaluw', 'specht', 'uil'];
 
-function holderOf(birds: AppStudyGroup['birds'], bird: Bird) {
+function holderOf(birds: AppStudyBirds | null | undefined, bird: Bird) {
   if (!birds) return null;
   if (bird === 'haan') return birds.early;
   if (bird === 'uil') return birds.late;
@@ -31,14 +36,19 @@ function holderOf(birds: AppStudyGroup['birds'], bird: Bird) {
   return birds.goal ?? null;
 }
 
-/** Welke vogel iemand nu draagt; de haan gaat voor als het dezelfde is. */
-export function birdOf(group: AppStudyGroup, userId: string): FigureKey | null {
-  return BIRDS.find((bird) => holderOf(group.birds, bird)?.userId === userId) ?? null;
+/** Welke vogel iemand draagt; de haan gaat voor als het dezelfde is. */
+export function birdOf(birds: AppStudyBirds | null | undefined, userId: string): FigureKey | null {
+  return BIRDS.find((bird) => holderOf(birds, bird)?.userId === userId) ?? null;
 }
 
-/** Alle vogels die iemand nu draagt, in de volgorde van `BIRDS`. */
-export function birdsOf(group: AppStudyGroup, userId: string): FigureKey[] {
-  return BIRDS.filter((bird) => holderOf(group.birds, bird)?.userId === userId);
+/** Alle vogels die iemand draagt, in de volgorde van `BIRDS`. */
+export function birdsOf(birds: AppStudyBirds | null | undefined, userId: string): FigureKey[] {
+  return BIRDS.filter((bird) => holderOf(birds, bird)?.userId === userId);
+}
+
+/** Of er minstens een vogel is. */
+export function anyBird(birds: AppStudyBirds | null | undefined): boolean {
+  return BIRDS.some((bird) => holderOf(birds, bird));
 }
 
 /** De naam van de vogel, voor naast een naam in de ranglijst. */
@@ -50,12 +60,12 @@ export function birdLabel(bird: FigureKey | null | undefined): string | null {
   return null;
 }
 
-const TILES: Record<Bird, string> = {
-  haan: PIXEL.tiles.yellow,
-  uil: PIXEL.tiles.periwinkle,
-  specht: PIXEL.tiles.rose,
-  zwaluw: PIXEL.tiles.sky,
-};
+/**
+ * Eén vlak achter elke vogel (14 december 2026): vier kleuren onder elkaar lazen als vier
+ * soorten dingen, terwijl het vier van hetzelfde zijn.
+ */
+const TILE = PIXEL.tiles.sky;
+const TILES: Record<Bird, string> = { haan: TILE, uil: TILE, specht: TILE, zwaluw: TILE };
 
 /** De vogel als beeldje, op ware verhouding in een vierkant van `size`. */
 export function BirdImage({ bird, size }: { bird: FigureKey; size: number }) {
@@ -64,23 +74,57 @@ export function BirdImage({ bird, size }: { bird: FigureKey; size: number }) {
   return <Image source={{ uri: sprite.uri }} contentFit="fill" style={{ width: sprite.w * fit, height: sprite.h * fit }} />;
 }
 
-/** Wie vandaag welke vogel is, als rijen. Niets als er nog geen enkele is. */
-export function BirdsCard({ group }: { group: AppStudyGroup }) {
-  const birds = group.birds;
-  if (!birds || !BIRDS.some((bird) => holderOf(birds, bird))) return null;
+/**
+ * Wie welke vogel is, als rijen. Niets als er nog geen enkele is. Standaard dicht
+ * (14 december 2026): enkel een regel met de vogels die er zijn, en een tik toont wie.
+ * `past`: de vogels van een vorige dag, dus zonder "vandaag" en "gisteren".
+ */
+export function BirdsCard({
+  group,
+  birds,
+  past = false,
+}: {
+  group: AppStudyGroup;
+  birds: AppStudyBirds | null | undefined;
+  past?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  if (!birds || !anyBird(birds)) return null;
+  const present = BIRDS.filter((bird) => holderOf(birds, bird));
   const nameOf = (userId: string) => {
     const member = group.members.find((entry) => entry.userId === userId);
     return member?.isYou ? t('Jij', 'You') : (member?.name.split(/\s+/)[0] ?? t('Iemand', 'Someone'));
   };
   const at = (iso: string) => formatTime(iso, LANG);
+  const head = (
+    <Pressable
+      key="head"
+      accessibilityRole="button"
+      accessibilityState={{ expanded: open }}
+      onPress={() => setOpen((value) => !value)}
+      style={({ pressed }) => [styles.head, pressed && styles.pressed]}
+    >
+      <View style={styles.heads}>
+        {present.map((bird) => (
+          <View key={bird} style={styles.headTile}>
+            <BirdImage bird={bird} size={22} />
+          </View>
+        ))}
+      </View>
+      <Text style={styles.headTitle}>{t('De rare vogels', 'The odd birds')}</Text>
+      <ChevronDown size={20} color={COLORS.muted} style={open ? styles.flipped : undefined} />
+    </Pressable>
+  );
+  if (!open) return <CardList>{head}</CardList>;
   return (
     <CardList>
+      {head}
       {birds.early ? (
         <Row
           bird="haan"
           tile={TILES.haan}
           info={BIRD_HINTS.haan}
-          label={t('Vroege vogel, vandaag', 'Early bird, today')}
+          label={past ? t('Vroege vogel, die dag', 'Early bird, that day') : t('Vroege vogel, vandaag', 'Early bird, today')}
           value={t(`${nameOf(birds.early.userId)}, om ${at(birds.early.at)}`, `${nameOf(birds.early.userId)}, at ${at(birds.early.at)}`)}
         />
       ) : null}
@@ -89,7 +133,11 @@ export function BirdsCard({ group }: { group: AppStudyGroup }) {
           bird="zwaluw"
           tile={TILES.zwaluw}
           info={BIRD_HINTS.zwaluw}
-          label={t('Eerst aan het dagdoel, vandaag', 'First to the daily goal, today')}
+          label={
+            past
+              ? t('Eerst aan het dagdoel, die dag', 'First to the daily goal, that day')
+              : t('Eerst aan het dagdoel, vandaag', 'First to the daily goal, today')
+          }
           value={t(`${nameOf(birds.goal.userId)}, om ${at(birds.goal.at)}`, `${nameOf(birds.goal.userId)}, at ${at(birds.goal.at)}`)}
         />
       ) : null}
@@ -98,7 +146,7 @@ export function BirdsCard({ group }: { group: AppStudyGroup }) {
           bird="specht"
           tile={TILES.specht}
           info={BIRD_HINTS.specht}
-          label={t('Langst aan één stuk, vandaag', 'Longest in one go, today')}
+          label={past ? t('Langst aan één stuk, die dag', 'Longest in one go, that day') : t('Langst aan één stuk, vandaag', 'Longest in one go, today')}
           value={`${nameOf(birds.long.userId)}, ${formatSpan(birds.long.seconds)}`}
         />
       ) : null}
@@ -107,7 +155,7 @@ export function BirdsCard({ group }: { group: AppStudyGroup }) {
           bird="uil"
           tile={TILES.uil}
           info={BIRD_HINTS.uil}
-          label={t('Nachtuil, gisteren', 'Night owl, yesterday')}
+          label={past ? t('Nachtuil, die dag', 'Night owl, that day') : t('Nachtuil, gisteren', 'Night owl, yesterday')}
           value={t(`${nameOf(birds.late.userId)}, tot ${at(birds.late.at)}`, `${nameOf(birds.late.userId)}, until ${at(birds.late.at)}`)}
         />
       ) : null}
@@ -242,8 +290,8 @@ export const BIRD_HINTS: Record<Bird, { title: string; text: string }> = {
     title: t('Nachtuil', 'Night owl'),
     text:
       t(
-        'De uil gaat naar wie gisteren als laatste stopte, na minstens een kwartier. Wie na middernacht nog begint maar voor 4:00, telt met zijn einde op de avond ervoor.',
-        'The owl goes to whoever stopped last yesterday, after at least a quarter of an hour. Starting after midnight but before 4:00 counts, with the time you stop, for the evening before.',
+        'De uil gaat naar wie gisteren als laatste stopte, na minstens een kwartier. Wie na middernacht nog begint maar voor 4:00, telt met zijn einde op de avond ervoor. Blader je terug, dan zie je de uil van die dag zelf.',
+        'The owl goes to whoever stopped last yesterday, after at least a quarter of an hour. Starting after midnight but before 4:00 counts, with the time you stop, for the evening before. Go back a day and you see the owl of that day itself.',
       ) + COMMON,
   },
 };
@@ -256,4 +304,10 @@ const styles = StyleSheet.create({
   label: { ...TYPE.small, fontFamily: FONTS.semibold, color: COLORS.muted },
   value: { fontFamily: FONTS.semibold, fontSize: 16, color: COLORS.ink },
   line: { ...TYPE.body, color: COLORS.body },
+  head: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, minHeight: 56 },
+  heads: { flexDirection: 'row', gap: 4 },
+  headTile: { width: 32, height: 32, borderRadius: 10, backgroundColor: TILE, alignItems: 'center', justifyContent: 'center' },
+  headTitle: { flex: 1, fontFamily: FONTS.semibold, fontSize: 16, color: COLORS.ink },
+  flipped: { transform: [{ rotate: '180deg' }] },
+  pressed: { opacity: 0.6 },
 });

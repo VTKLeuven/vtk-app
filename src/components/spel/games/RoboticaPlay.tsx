@@ -6,6 +6,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { t } from '../../../i18n';
 import { PLAY_TEXT, type PlayKind, type PlayRound } from '../../../spel/robotica';
 import { COLORS, FONTS, PIXEL, RADIUS, SPACING } from '../../../theme/tokens';
+import { useScreenDrag } from '../ScreenDrag';
 import { SCENE_H, SCENE_W } from './RoboticaParts';
 import {
   BALANCE_SCALE,
@@ -211,6 +212,14 @@ function ReachRoundView({ round, width, last, onScore, onNext }: Props) {
   const scale = SCENE_W / Math.max(1, width);
   const finger = (event: { nativeEvent: { pageX: number; pageY: number } }) => ({ x: event.nativeEvent.pageX * scale, y: event.nativeEvent.pageY * scale });
 
+  // Slepen kan over het hele scherm, niet enkel over het beeld: de arm volgt het verschil.
+  useScreenDrag({
+    active: () => !game.done,
+    start: (event) => game.dragStart(finger(event)),
+    move: (event) => game.dragMove(finger(event)),
+    end: game.dragEnd,
+  });
+
   useOnChange(game.bumps, (bumps, before) => {
     if (bumps > before) void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
   });
@@ -324,6 +333,8 @@ function BalanceRoundView({ round, width, last, onScore, onNext }: Props) {
     },
     onResponderMove: (event: { nativeEvent: { pageX: number } }) => game.dragMove(meters(event.nativeEvent.pageX)),
   };
+  // Ook over de rest van het scherm: de kar volgt het verschil, dus waar je begint, maakt niet uit.
+  useScreenDrag({ active: drag.onStartShouldSetResponder, start: drag.onResponderGrant, move: drag.onResponderMove });
 
   const k = game.replayK;
   const sample = (series: number[]) => series[Math.min(series.length - 1, k ?? 0)] ?? 0;
@@ -376,7 +387,7 @@ function BalanceRoundView({ round, width, last, onScore, onNext }: Props) {
       ) : done ? null : (
         <View style={styles.pad} {...drag} accessibilityLabel={t('Sleep hier om de kar te bewegen', 'Drag here to move the cart')}>
           <MoveHorizontal size={22} color={COLORS.strong} strokeWidth={2.5} />
-          <Text style={styles.padText}>{game.countdown !== null ? t('Klaar...', 'Ready...') : t('Sleep hier of op het beeld', 'Drag here or on the picture')}</Text>
+          <Text style={styles.padText}>{game.countdown !== null ? t('Klaar...', 'Ready...') : t('Sleep waar je wil op het scherm', 'Drag anywhere on the screen')}</Text>
         </View>
       )}
     </Frame>

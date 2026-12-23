@@ -1,14 +1,15 @@
 import { useLocalSearchParams } from 'expo-router';
 import { LockKeyhole } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 
-import type { AppStudyMemberStats } from '../../api/contract';
+import type { AppStudyMemberState, AppStudyMemberStats } from '../../api/contract';
 import { fetchStudyMemberStats, fetchStudyOverview } from '../../api/endpoints';
 import { messageFor, useResource } from '../../api/useResource';
 import { HeadScroll } from '../../components/HeadScroll';
 import { YellowHead } from '../../components/YellowHead';
 import { MemberAvatar, Segments } from '../../components/studies/blokArt';
+import { MemberExams } from '../../components/studies/BlokExamens';
 import { BarCard, RowsCard } from '../../components/studies/BlokGrafiek';
 import { PeriodPager, PeriodStepper, rangeText, useOlderMap } from '../../components/studies/BlokPeriode';
 import { Timeline, brussels, clockText } from '../../components/studies/BlokSessies';
@@ -18,6 +19,7 @@ import { IS_EN, LANG, t } from '../../i18n';
 import { useTabRouter } from '../../navigation';
 import { shortDay } from '../../planning/grid';
 import { COLORS, FONTS, SPACING, TYPE } from '../../theme/tokens';
+import { useScreenSize } from '../../layout';
 
 type Period = AppStudyMemberStats['period'];
 
@@ -59,7 +61,7 @@ export default function StudiegenootScreen() {
     >
       {member ? (
         <View style={styles.who}>
-          <MemberAvatar member={member} size={52} />
+          <AvatarZoom member={member} />
           <View style={styles.flex}>
             <Text style={styles.name} numberOfLines={1}>
               {member.name}
@@ -80,6 +82,9 @@ export default function StudiegenootScreen() {
       {member && !member.isYou && group ? (
         <Button label={t('Op bezoek', 'Visit')} variant="ghost" onPress={() => router.push(`/bezoek/${userId}?groep=${encodeURIComponent(groupId)}`)} />
       ) : null}
+
+      {/* Zijn examens, zoals de groep ze in de kalender ziet (15 december 2026). */}
+      {group ? <MemberExams group={group} userId={userId} /> : null}
 
       <Segments
         value={period}
@@ -111,6 +116,43 @@ export default function StudiegenootScreen() {
 }
 
 /** Eén periode: het totaal met de pijlen, de cijfers en de apps. Haalt zichzelf op. */
+/**
+ * De avatar bovenaan; een tik toont hem in het groot (15 december 2026, op vraag van de
+ * gebruiker), of het nu een foto, een figuur, een tekening of een avatar uit de winkel is.
+ * Een tik ernaast of terug sluit hem.
+ */
+function AvatarZoom({ member }: { member: AppStudyMemberState }) {
+  const [open, setOpen] = useState(false);
+  const { width } = useScreenSize();
+  const size = Math.min(width - SPACING.xl * 2, 320);
+  return (
+    <>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={t(`Avatar van ${member.name} in het groot`, `${member.name}'s avatar, enlarged`)}
+        hitSlop={6}
+        onPress={() => setOpen(true)}
+        style={({ pressed }) => pressed && styles.pressed}
+      >
+        <MemberAvatar member={member} size={52} />
+      </Pressable>
+      <Modal visible={open} transparent animationType="fade" statusBarTranslucent onRequestClose={() => setOpen(false)}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('Sluiten', 'Close')}
+          onPress={() => setOpen(false)}
+          style={styles.zoom}
+        >
+          <MemberAvatar member={member} size={size} ring={false} />
+          <Text style={styles.zoomName} numberOfLines={1}>
+            {member.name}
+          </Text>
+        </Pressable>
+      </Modal>
+    </>
+  );
+}
+
 function MemberPage({
   groupId,
   userId,
@@ -181,7 +223,7 @@ function Details({ stats }: { stats: AppStudyMemberStats }) {
             label={t('Gestopt om', 'Stopped at')}
             value={stats.lastEnd ? stopText(stats.firstStart, stats.lastEnd) : stats.studying ? t('Nog bezig', 'Still going') : '-'}
           />
-          <Fact label={t('Langste keer', 'Longest session')} value={formatSpan(stats.longestSeconds)} />
+          <Fact label={t('Langste stuk zonder pauze', 'Longest stretch without a break')} value={formatSpan(stats.longestSeconds)} />
           <Fact label={t('Gaan zitten', 'Sat down')} value={t(`${stats.sessions} keer`, count(stats.sessions, 'time', 'times'))} />
           <Fact label={t('Gemiddeld per keer', 'Average per session')} value={formatSpan(stats.seconds / Math.max(1, stats.sessions))} />
           <Fact label={t('Met de apps op slot', 'With apps locked')} value={`${Math.round((stats.lockedSeconds / Math.max(1, stats.seconds)) * 100)}%`} />
@@ -287,10 +329,10 @@ function AllowedApps({ stats }: { stats: AppStudyMemberStats }) {
 function Fact({ label, value }: { label: string; value: string }) {
   return (
     <View style={styles.fact} accessible accessibilityLabel={`${label}: ${value}`}>
+      <Text style={styles.hint}>{label}</Text>
       <Text style={styles.factValue} numberOfLines={1} adjustsFontSizeToFit>
         {value}
       </Text>
-      <Text style={styles.hint}>{label}</Text>
     </View>
   );
 }
@@ -302,12 +344,18 @@ const styles = StyleSheet.create({
   stale: { opacity: 0.45 },
   flex: { flex: 1, minWidth: 0 },
   who: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
+  pressed: { opacity: 0.7 },
+  // Hetzelfde zwart als de fotoviewer (`PhotoViewer`).
+  zoom: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: SPACING.lg, padding: SPACING.xl, backgroundColor: 'rgba(0,0,0,0.94)' },
+  zoomName: { fontFamily: FONTS.bold, fontSize: 20, color: COLORS.onDark },
   name: { fontFamily: FONTS.bold, fontSize: 18, color: COLORS.ink },
   live: { color: COLORS.okInk },
   cardTitle: { ...TYPE.cardTitle, color: COLORS.ink, marginBottom: SPACING.sm },
   body: { ...TYPE.body, color: COLORS.body },
   grid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: SPACING.lg },
-  fact: { width: '50%', paddingRight: SPACING.sm },
+  // Eerst wat het is, dan het getal (een lid vond het omgekeerd niet vlot lezen). Naar onder
+  // uitgelijnd, zodat twee getallen naast elkaar gelijk staan ook als een uitleg twee regels is.
+  fact: { width: '50%', paddingRight: SPACING.sm, justifyContent: 'flex-end' },
   factValue: { fontFamily: FONTS.bold, fontSize: 20, letterSpacing: -0.5, color: COLORS.strong },
   hint: { ...TYPE.small, color: COLORS.muted },
   row: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, minHeight: 56 },

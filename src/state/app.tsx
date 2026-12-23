@@ -4,6 +4,7 @@ import { fetchBootstrap } from '../api/bootstrap';
 import { NetworkError } from '../api/client';
 import type { AppBootstrap, AppLocale, AppViewer } from '../api/contract';
 import { noteViewer, pendingGate } from '../auth/session';
+import { keepSessionAlive } from '../blokken/keepAlive';
 import { applyLanguage, LANG } from '../i18n';
 import { readCache, writeCache } from '../storage';
 
@@ -49,15 +50,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [stale, setStale] = useState(Boolean(cached));
   const [error, setError] = useState<Error | null>(null);
 
-  const viewerId = useRef(cached?.value.viewer?.id ?? null);
+  const lastViewer = useRef(cached?.value.viewer?.id ?? null);
 
   const load = useCallback(
     async (next: AppLocale) => {
       try {
         const payload = await fetchBootstrap(next);
         const id = payload.viewer?.id ?? null;
-        void noteViewer(id, viewerId.current);
-        viewerId.current = id;
+        void noteViewer(id, lastViewer.current);
+        lastViewer.current = id;
         setBootstrap(payload);
         writeCache(CACHE_KEY, payload);
         setStale(false);
@@ -77,6 +78,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     void load(locale);
   }, [load, locale]);
+
+  // Een lopende sessie van Blokken meldt zich bij elke start en terugkeer, waar je ook
+  // staat; anders telt de teller drie uur na het begin niet meer vanzelf verder
+  // (`src/blokken/keepAlive.ts`).
+  const viewerId = bootstrap?.viewer?.id ?? null;
+  useEffect(() => (viewerId ? keepSessionAlive(viewerId) : undefined), [viewerId]);
 
   const setLocale = useCallback((next: AppLocale) => {
     void applyLanguage(next);

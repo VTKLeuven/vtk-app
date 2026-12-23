@@ -111,11 +111,12 @@ oude inhoud toont is erger dan een leeg scherm: iemand plant er zijn avond mee.
 
 ## Push
 
-De app registreert haar Expo-pushtoken op `/api/app/v1/push/register`, maar er
-wordt vandaag **nog niets verstuurd**. De reden dat dit er nu al in zit: een
-pushtoken vraagt native code (`expo-notifications`) en die kan niet via
-`eas update` bijgezet worden. Kwam dit pas later, dan had iedereen op dat moment
-een nieuwe build nodig.
+De app registreert haar Expo-pushtoken op `/api/app/v1/push/register`, en de
+site stuurt via de pushdienst van Expo (`lib/app-api/push.ts`): samen blokken
+(pauze, aanmoedigen, porren, bezoek, "Ik kom eraan!") en wat het bestuur verstuurt.
+Expo geeft het door aan Apple (APNs) en Google (FCM). Een pushtoken vraagt native
+code (`expo-notifications`), en op Android ook Firebase in de build; zie "Push op
+Android" in `docs/release.md`.
 
 ## Lokaal testen
 

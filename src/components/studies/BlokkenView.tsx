@@ -1,10 +1,10 @@
 import { useFocusEffect, useScrollToTop } from 'expo-router';
 
 import { ChevronRight, Settings2, Users } from 'lucide-react-native';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, AppState, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
 
-import { STUDY_POMODOROS, type AppPlanning, type AppStudyOverview, type AppStudyStopResult, type AppStudyTask } from '../../api/contract';
+import { STUDY_POMODOROS, type AppPlanning, type AppStudyGroup, type AppStudyOverview, type AppStudyStopResult, type AppStudyTask } from '../../api/contract';
 import {
   fetchPlanning,
   fetchStudyCity,
@@ -15,11 +15,13 @@ import {
   setStudySubjects,
   setStudyTasks,
   startStudySession,
+  stopStudySession,
   updateStudySession,
 } from '../../api/endpoints';
 import { messageFor, useResource } from '../../api/useResource';
 import { buildingName, landmarkLine } from '../../blokken/buildings';
 import { focusWindows, windowsFrom } from '../../blokken/clock';
+import { cacheStudyOverview, markBeat, sendBeat, sinceBeat } from '../../blokken/keepAlive';
 import { themeToday } from '../../blokken/kerst';
 import { rememberStudy } from '../../blokken/last';
 import {
@@ -39,15 +41,27 @@ import { burgieclanCourseOf, plannedMatch } from '../../blokken/planned';
 import { widgetCity, widgetOverview } from '../../blokken/widget';
 import { YellowHead, YellowHeadButton } from '../../components/YellowHead';
 import { Button, Card, ErrorState, Loading, StaleNotice } from '../../components/ui';
-import { allowedAppsReport, lockApps, lockReport, ownsLock, syncFocus, unlockApps } from '../../focus';
+import {
+  allowedAppsReport,
+  isFocusTransitioning,
+  isLockedHere,
+  lockApps,
+  lockError,
+  lockReport,
+  ownsLock,
+  pauseApps,
+  releaseFocusHold,
+  syncFocus,
+  unlockApps,
+} from '../../focus';
 import { formatSpan } from '../../format';
+import { useDevMode } from '../../devMode';
 import { t } from '../../i18n';
 import { useTabRouter } from '../../navigation';
 import { nowInLeuven } from '../../planning/now';
 import { useApp } from '../../state/app';
 import { COLORS, FONTS, HEAD, SPACING, TYPE } from '../../theme/tokens';
 import { CARD_SHADOW } from '../HomeSection';
-import { Sheet } from '../planning/PlanningSheets';
 import { TabBarSpacer } from '../TabBar';
 import { LandmarkImage, plotsOf } from './blokArt';
 import { Island } from './BlokEiland';
@@ -56,8 +70,10 @@ import { BlokBezig } from './BlokBezig';
 import { AvatarStack, currentGroup, GroupSheet, liveLine, presentMembers } from './BlokGroep';
 import { BlokKlaar } from './BlokKlaar';
 import { BlokStart, LandmarkPill, type StartInput } from './BlokStart';
+import { BlokVergeten } from './BlokVergeten';
 import { ShowcaseTiles } from './BlokTegels';
-import { SubjectPicker } from './BlokVak';
+import { NextExamCard } from './BlokExamens';
+import { todayKey } from '../../monthGrid';
 import type { StudiesTabs } from './tabs';
 
 type BuildTasks = { id: string; tasks: AppStudyTask[] };
@@ -67,6 +83,14 @@ function withTasks(overview: AppStudyOverview, waiting: BuildTasks | null): AppS
   const { session } = overview;
   if (!waiting || !session?.build || session.build.id !== waiting.id) return overview;
   return { ...overview, session: { ...session, build: { ...session.build, tasks: waiting.tasks } } };
+}
+
+/** Waarom het slot niet aan kon, met de code erbij: die vraagt de gebruiker in Feedback App mee te sturen. */
+function lockFailed(): string {
+  const code = lockError();
+  return code
+    ? t(`Het slot kon niet aan (${code}).`, `The lock could not be turned on (${code}).`)
+    : t('Het slot kon niet aan.', 'The lock could not be turned on.');
 }
 
 /**
@@ -80,17 +104,23 @@ function withTasks(overview: AppStudyOverview, waiting: BuildTasks | null): AppS
  * tegels: je groep (`src/screens/studiegroep/[id].tsx`) en Mijn Leuven
  * (`src/screens/leuven.tsx`, alles over jou), met
  * de verzameling en de winkel (`ShowcaseTiles`) er laag onder. Zet hier niets bij dat daar past.
+ * Daaronder staat sinds december 2026 je volgende examen (`NextExamCard`), boven je grote
+ * bouwwerk: zo vroeg de gebruiker het.
  *
  * **De klok loopt hier lokaal en de waarheid staat op de server.** De app telt elke
- * seconde door vanaf wat ze kreeg, en meldt zich elke minuut opnieuw. Blijft dat
+ * seconde door vanaf wat ze kreeg, en meldt zich elke minuut opnieuw, en bij elke start
+ * en terugkeer in de app, ook buiten Blokken (`src/blokken/keepAlive.ts`). Blijft dat
  * levensteken weg, dan telt de server de sessie tot het laatste moment waarop hij
  * wist dat ze liep; zie `lib/app-api/study.ts` aan de andere kant.
  *
  * **De teller loopt door buiten de app** (sinds november 2026; tot dan was weg
  * uit de app pauze). Wie studeert, legt zijn telefoon weg. Pauzeren doe je met de
- * knop. Blijft de app langer dan drie uur dicht, dan sluit de server de sessie
- * drie uur na het laatste levensteken (`STUDY_AWAY_SECONDS` op de site), zodat
- * een vergeten teller geen nacht oplevert.
+ * knop. Blijft de app langer dan drie uur dicht, dan telt de server niet verder dan
+ * drie uur na het laatste levensteken (`STUDY_AWAY_SECONDS` op de site), zodat een
+ * vergeten teller geen nacht oplevert. Sinds 20 december 2026 (intake #44) vraagt dit
+ * scherm dan "Vergeten je timer af te zetten?" (`BlokVergeten`): nee telt alles en de
+ * teller loopt door, ja stopt op het moment dat je kiest. Een pauze van drie uur sluit
+ * wel meteen.
  *
  * **De andere apps kunnen op slot** zolang de teller loopt (december 2026,
  * `src/focus.ts`), en de widget op het startscherm toont dezelfde teller. Vanaf
@@ -105,6 +135,7 @@ function withTasks(overview: AppStudyOverview, waiting: BuildTasks | null): AppS
 const HEARTBEAT_MS = 60_000;
 /** Hoe vaak de zaal ververst wanneer er geen sessie loopt maar het scherm openstaat. */
 const ROOM_REFRESH_MS = 45_000;
+const EMPTY_GROUPS: AppStudyGroup[] = [];
 
 /**
  * Samen blokken, het eerste tabblad van Studies (`src/screens/tab-studies.tsx`).
@@ -127,12 +158,11 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
   const [overview, setOverview] = useState<AppStudyOverview | null>(null);
   const [pickingGroup, setPickingGroup] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const dev = useDevMode();
   const [landmarkOpen, setLandmarkOpen] = useState(false);
   const [finished, setFinished] = useState<AppStudyStopResult | null>(null);
   /** Of wat er net stopte een stopwatch was: dan kies je daarna zelf het gebouw. */
   const [finishedStopwatch, setFinishedStopwatch] = useState(false);
-  /** Het blad om tijdens de sessie een ander vak te kiezen; `null` is dicht. */
-  const [subjectDraft, setSubjectDraft] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -140,6 +170,27 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
   // die iemand leest; het enige doel is opnieuw tekenen, één keer per seconde.
   const [, setTick] = useState(0);
   const anchor = useRef(0);
+  const [focused, setFocused] = useState(false);
+  const [focusCount, setFocusCount] = useState(0);
+  const [appActive, setAppActive] = useState(() => AppState.currentState === 'active');
+
+  useFocusEffect(
+    useCallback(() => {
+      setFocused(true);
+      setFocusCount((value) => value + 1);
+      setTick((value) => value + 1);
+      return () => setFocused(false);
+    }, []),
+  );
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => {
+      const active = state === 'active';
+      setAppActive(active);
+      if (active) setTick((value) => value + 1);
+    });
+    return () => subscription.remove();
+  }, []);
 
   /** Taken die nog naar de server moeten. */
   const unsaved = useRef<BuildTasks | null>(null);
@@ -150,13 +201,16 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
   // `claim`: dit toestel zette net het slot voor deze sessie.
   const applyOverview = useCallback(
     (answer: AppStudyOverview, claim = false) => {
-      // Een levensteken van voor een wijziging kan erna aankomen; dan telt het niet meer.
-      if (lastServer.current && lastServer.current.now > answer.now) return;
+      const nextAt = new Date(answer.now).getTime();
+      const prevAt = lastServer.current ? new Date(lastServer.current.now).getTime() : 0;
+      // Een traag levensteken van voor een pauze of hervatting mag het scherm niet terugdraaien.
+      if (!claim && nextAt < prevAt) return;
       lastServer.current = answer;
+      if (viewerId) cacheStudyOverview(viewerId, answer);
       // Taken die nog niet bewaard zijn, winnen van wat de server al weet.
       const next = withTasks(answer, unsaved.current);
       const shown = viewerId ? withPending(next, viewerId) : next;
-      syncFocus(shown, claim);
+      syncFocus(shown, claim, shown !== next);
       setOverview(shown);
       anchor.current = Date.now();
       setTick((value) => value + 1);
@@ -169,11 +223,30 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
   }, [resource.data, applyOverview]);
 
   const session = overview?.session ?? null;
-  // Stopte de sessie ergens anders terwijl je een vak koos, dan mag dat blad niet terugkomen bij de volgende.
-  if (!session && subjectDraft !== null) setSubjectDraft(null);
-  const groups = overview?.groups ?? [];
-  const group = currentGroup(groups);
-  const present = group ? presentMembers(group) : [];
+  // Zonder lopende teller alles; met een teller enkel de werf, behalve in developer mode.
+  const showAll = !session || dev;
+  const [lockCheck, setLockCheck] = useState(0);
+  // Controleert de echte staat van het slot bij sessiewissel, terugkeer en na de Android-startmarge,
+  // zonder elke seconde van de klok over de native brug te gaan.
+  const lockedHere = useMemo(() => {
+    void appActive;
+    void focusCount;
+    void lockCheck;
+    return isLockedHere(session);
+  }, [session, appActive, focusCount, lockCheck]);
+
+  useEffect(() => {
+    if (!session?.locked || session.paused || !appActive) return;
+    const timer = setTimeout(() => setLockCheck((value) => value + 1), 3_000);
+    return () => clearTimeout(timer);
+  }, [session, appActive]);
+  const groups = overview?.groups ?? EMPTY_GROUPS;
+  // `currentGroup` leest de laatst gekozen groep uit `prefs`; `focusCount` ververst die bij terugkeer.
+  const group = useMemo(() => {
+    void focusCount;
+    return currentGroup(groups);
+  }, [groups, focusCount]);
+  const present = useMemo(() => (group ? presentMembers(group) : []), [group]);
   // Je eiland van deze week, voor de tegel; hetzelfde verzoek als op Mijn Leuven.
   const city = useResource('studeren-stad', () => fetchStudyCity('week', 0), 'week:0', Boolean(viewer));
   const collection = useResource('studeren-verzameling', fetchStudyCollection, '', Boolean(viewer));
@@ -193,14 +266,25 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
     else router.push('/studiegroep/nieuw');
   };
 
-  /** De klok tikt enkel wanneer er iets te tikken valt. */
-  useEffect(() => {
-    if (!session || session.paused) return;
-    const timer = setInterval(() => setTick((value) => value + 1), 1000);
-    return () => clearInterval(timer);
-  }, [session]);
+  const onBlokken = tabs.value === 'blokken';
 
-  const elapsed = session && !session.paused && anchor.current ? Math.floor((Date.now() - anchor.current) / 1000) : 0;
+  /**
+   * De klok tikt enkel wanneer dit tabblad openstaat, de app actief is en de sessie loopt. Bij een
+   * pomodoro waar je zelf pauze neemt, ook tijdens die pauze: dan telt ze haar eigen lengte af
+   * (intake #51, 21 december 2026; tot dan bleef dat getal staan).
+   */
+  const manualBreak = Boolean(session?.paused && session.build?.pomodoro?.manual);
+  useEffect(() => {
+    if (!session || (session.paused && !manualBreak) || session.awaySince || !focused || !onBlokken || !appActive) return;
+    const timer = setInterval(() => {
+      if (AppState.currentState === 'active') setTick((value) => value + 1);
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [session, manualBreak, focused, onBlokken, appActive]);
+
+  // Wacht de sessie op de vraag of je je timer vergat, dan telt er niets bij tot het antwoord.
+  const elapsed =
+    session && !session.paused && !session.awaySince && anchor.current ? Math.floor((Date.now() - anchor.current) / 1000) : 0;
 
   // De vakken van je lessenrooster, zodat je ze hier niet opnieuw moet intikken. Wie
   // er geen koppelde, krijgt een lege lijst.
@@ -291,10 +375,10 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
   /**
    * Pauzeren, hervatten of stoppen: meteen doorgestuurd, of zonder netwerk eerst op het
    * toestel en later naar de server (`src/blokken/offline.ts`). Wat het slot moet doen,
-   * gebeurde al voor dit opgeroepen wordt.
+   * gebeurde al voor dit opgeroepen wordt. Geeft `false` wanneer de server weigerde.
    */
-  const act = async (action: StepAction, claim = false) => {
-    if (!viewerId || !session) return;
+  const act = async (action: StepAction, claim = false): Promise<boolean> => {
+    if (!viewerId || !session) return false;
     setBusy(true);
     setProblem(null);
     const step = { ...action, userId: viewerId, key: sessionKey(session), build: session.build?.id, at: Date.now() } as PendingStep;
@@ -302,16 +386,21 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
     const queued = pendingSteps(viewerId).length > 0;
     if (queued) queueStep(step);
     try {
-      if (queued) settle(await flushPending(viewerId), claim);
-      else settle(await sendStep(step, false), claim, Boolean(session.build));
+      const result = queued ? await flushPending(viewerId) : await sendStep(step, false);
+      releaseFocusHold();
+      settle(result, claim, !queued && Boolean(session.build));
+      return true;
     } catch (error) {
       if (!shouldWait(error)) {
+        releaseFocusHold();
         // De server weigerde het hervatten: dan hoort het slot er ook niet op.
-        if (action.kind === 'update' && action.input.locked) unlockApps();
+        if (action.kind === 'update' && action.input.action === 'resume' && action.input.locked) unlockApps();
+        else if (action.kind === 'update' && action.input.action === 'pause') void resource.reload();
         setProblem(messageFor(error instanceof Error ? error : null));
-        return;
+        return false;
       }
       if (!queued) queueStep(step);
+      releaseFocusHold();
       if (lastServer.current) applyOverview(lastServer.current, claim);
       setProblem(
         isOffline(error)
@@ -321,6 +410,7 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
             )
           : messageFor(error instanceof Error ? error : null),
       );
+      return true;
     } finally {
       setBusy(false);
     }
@@ -332,9 +422,12 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
       // Wat nog wachtte, gaat eerst: een oude stop mag nooit een nieuwe sessie stoppen.
       await flush();
       const entry = input.pomodoro === undefined ? null : STUDY_POMODOROS[input.pomodoro];
-      const cycle = entry && { focusSeconds: entry.focus * 60, restSeconds: entry.rest * 60 };
+      // Wie zelf pauze neemt, heeft geen vaste rondes: het slot blijft dan aan zoals bij een timer.
+      const cycle = entry && !input.manualBreaks && { focusSeconds: entry.focus * 60, restSeconds: entry.rest * 60 };
       const now = Date.now();
       const locked = withLock && (await lockApps(null, cycle ? (until) => windowsFrom(now, cycle, now, until) : undefined));
+      // Je teller loopt dan zonder slot; zeg dat, anders denk je dat je apps dicht zijn.
+      if (withLock && !locked && lockError()) setProblem(lockFailed());
       try {
         return await startStudySession({ ...input, locked, ...(locked ? await allowedAppsReport() : {}) });
       } catch (error) {
@@ -350,8 +443,8 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
   /** De apps alsnog op slot, terwijl de teller al loopt. */
   const lockNow = () =>
     call(async () => {
-      const locked = await lockApps(session?.closesAt, windows);
-      if (!locked) throw new Error(t('Het slot kon niet aan.', 'The lock could not be turned on.'));
+      const locked = await lockApps(null, windows);
+      if (!locked) throw new Error(lockFailed());
       try {
         return await updateStudySession({ action: 'heartbeat', locked: true, ...(await allowedAppsReport()) });
       } catch (error) {
@@ -362,15 +455,41 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
 
   /** Ook zonder netwerk: het slot gaat er bij een pauze meteen af en bij hervatten weer op. */
   const pauseOrResume = async () => {
-    if (!session) return;
-    if (!session.paused) return act({ kind: 'update', input: { action: 'pause', ...lockReport(session) } });
+    if (!session || busy) return;
+    if (!session.paused) {
+      const report = lockReport(session);
+      if (ownsLock(session)) pauseApps();
+      await act({ kind: 'update', input: { action: 'pause', ...report } });
+      return;
+    }
     // Enkel wie het slot had, houdt het; een tweede toestel neemt het niet over.
-    if (!session.locked || !ownsLock(session)) return act({ kind: 'update', input: { action: 'resume' } });
-    const locked = await lockApps(null, windows);
-    return act({ kind: 'update', input: { action: 'resume', locked } }, true);
+    if (!session.locked || !ownsLock(session)) {
+      await act({ kind: 'update', input: { action: 'resume' } });
+      return;
+    }
+    setBusy(true);
+    setProblem(null);
+    let locked = false;
+    try {
+      locked = await lockApps(null, windows);
+    } finally {
+      setBusy(false);
+    }
+    const failed = !locked && lockError() ? lockFailed() : null;
+    const ok = await act({ kind: 'update', input: { action: 'resume', locked } }, locked);
+    if (ok && failed) setProblem(failed);
   };
 
   const skipBreak = () => call(() => updateStudySession({ action: 'skipBreak', ...lockReport(session) }));
+
+  /** Van vak wisselen zonder te stoppen: de server knipt de sessie, het gebouw loopt door. */
+  const switchSubject = (subject: string) =>
+    call(async () => {
+      await flush();
+      const answer = await updateStudySession({ action: 'heartbeat', subject, ...lockReport(session) });
+      if (answer.session) rememberStudy(answer.session.subject, answer.session.build?.tasks ?? []);
+      return answer;
+    });
 
   /** Het slot gaat er meteen af, ook zonder netwerk: niemand blijft opgesloten. */
   const stop = async () => {
@@ -414,27 +533,37 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
     }
   };
 
-  /** Een ander vak tijdens de sessie: de server hangt de hele sessie eraan. */
-  const changeSubject = (next: string) => {
-    if (!session || next.trim() === (session.subject ?? '')) return;
-    void call(async () => {
-      await flush();
-      const answer = await updateStudySession({ action: 'heartbeat', subject: next.trim(), ...lockReport(session) });
-      if (answer.session) rememberStudy(answer.session.subject, answer.session.build?.tasks ?? []);
-      return answer;
-    });
-  };
-  // Een tik op een vak kiest en sluit in één keer: de staat is dan nog die van ervoor.
-  const pickedSubject = useRef('');
-  const openSubject = () => {
-    pickedSubject.current = session?.subject ?? '';
-    setSubjectDraft(pickedSubject.current);
-  };
-  const closeSubject = () => {
-    changeSubject(pickedSubject.current);
-    setSubjectDraft(null);
-  };
+  /** Het vak op Burgieclan, voor de documenten tijdens je sessie. */
   const course = burgieclanCourseOf(planning.data, session?.subject ?? null);
+
+  /** "Nee, laat alles meetellen" (intake #44): de tijd zonder de app telt, en de teller loopt door. */
+  const keepAway = () => call(() => updateStudySession({ action: 'countAway', ...lockReport(session) }));
+
+  /**
+   * "Ja": stoppen op het moment dat je koos. Eerst telt de server tot daar (`countAway` met
+   * `at`), dan stopt hij daar. Vraagt netwerk, zoals beginnen; een stopwatch kiest daarna
+   * zijn gebouw in `BlokKlaar`.
+   */
+  const stopAt = async (at: number) => {
+    if (!session) return;
+    const when = new Date(at).toISOString();
+    const build = session.build?.id;
+    const report = lockReport(session);
+    if (ownsLock(session)) unlockApps();
+    setBusy(true);
+    setProblem(null);
+    try {
+      await updateStudySession({ action: 'countAway', at: when, build, ...report });
+      const result = await stopStudySession({ at: when, build });
+      releaseFocusHold();
+      applyOverview(result.overview);
+      finish(result, session.build?.mode === 'stopwatch', Boolean(session.build));
+    } catch (error) {
+      setProblem(messageFor(error instanceof Error ? error : null));
+    } finally {
+      setBusy(false);
+    }
+  };
 
   /** Afvinken staat er meteen, ook zonder netwerk; dan gaat het mee met het volgende levensteken. */
   const saveTasks = (buildId: string, tasks: AppStudyTask[]) => {
@@ -463,18 +592,24 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
   useEffect(() => {
     if (!viewer) return;
     const period = session ? HEARTBEAT_MS : ROOM_REFRESH_MS;
-    const timer = setInterval(() => {
-      if (AppState.currentState !== 'active') return;
+    const tick = () => {
+      if (AppState.currentState !== 'active' || isFocusTransitioning()) return;
       void sendTasks();
       // Eerst wat zonder netwerk gebeurde; het antwoord daarop is ook het levensteken.
       if (pendingSteps(viewer.id).length > 0) {
+        markBeat();
         void flush().catch(() => {});
       } else if (session) {
-        void updateStudySession({ action: 'heartbeat', ...lockReport(session) }).then((next) => applyOverview(next)).catch(() => {});
+        void sendBeat(session).then((next) => applyOverview(next)).catch(() => {});
       } else {
         void fetchStudyOverview().then((next) => applyOverview(next)).catch(() => {});
       }
-    }, period);
+    };
+    // Dit effect begint opnieuw bij elk antwoord, dus de tijdklok alleen haalde de minuut
+    // niet wie kort keek. Is het laatste teken een minuut oud (net geopend na een koude
+    // start), dan vertrekt er meteen een (`src/blokken/keepAlive.ts`).
+    if (session && sinceBeat() >= HEARTBEAT_MS) tick();
+    const timer = setInterval(tick, period);
     return () => clearInterval(timer);
   }, [viewer, session, applyOverview, flush, sendTasks]);
 
@@ -486,11 +621,11 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
   useEffect(() => {
     if (!viewerId) return;
     const subscription = AppState.addEventListener('change', (state) => {
-      if (state !== 'active') return;
+      if (state !== 'active' || isFocusTransitioning()) return;
       void sendTasks();
       if (pendingSteps(viewerId).length > 0) void flush().catch(() => {});
       else if (session) {
-        void updateStudySession({ action: 'heartbeat', ...lockReport(session) }).then((next) => applyOverview(next)).catch(() => {});
+        void sendBeat(session).then((next) => applyOverview(next)).catch(() => {});
       }
     });
     return () => subscription.remove();
@@ -575,7 +710,8 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
           tabs={tabs}
           right={
             // Tijdens het bouwen valt er niets in te stellen; de plaats blijft vrij (`keepRight`).
-            session ? undefined : (
+            // In developer mode wel (`src/devMode.ts`).
+            session && !dev ? undefined : (
               <YellowHeadButton label={t('Instellingen', 'Settings')} onPress={() => setSettingsOpen(true)}>
                 <Settings2 color={HEAD.onButton} size={19} />
               </YellowHeadButton>
@@ -588,6 +724,7 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
         <BlokBezig
           overview={overview}
           session={session}
+          lockedHere={lockedHere}
           elapsed={elapsed}
           busy={busy}
           onLock={() => void lockNow()}
@@ -595,8 +732,14 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
           onSkipBreak={() => void skipBreak()}
           onStop={() => void stop()}
           onTasks={saveTasks}
-          onSubject={openSubject}
+          planning={planning.data ?? null}
+          onSubject={(subject) => void switchSubject(subject)}
           onDocuments={course ? () => router.push(`/vak/${course}`) : undefined}
+          away={
+            session.awaySince ? (
+              <BlokVergeten session={session} busy={busy} onKeep={() => void keepAway()} onStopAt={(at) => void stopAt(at)} />
+            ) : undefined
+          }
           footer={
             group ? (
               <Pressable
@@ -619,7 +762,15 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
       <View style={styles.content}>
         {resource.stale ? <StaleNotice onRetry={() => void resource.refresh()} /> : null}
 
-        {session ? null : (
+        {session && dev ? (
+          <Text style={styles.devNote}>
+            {t(
+              'Developer mode: wat hieronder staat, zie je enkel zelf terwijl je teller loopt.',
+              'Developer mode: only you see what follows while your timer runs.',
+            )}
+          </Text>
+        ) : null}
+        {!showAll ? null : (
           <BlokStart
             // Vink je na het stoppen nog iets af, dan begint het startscherm daarna daarmee.
             // Elke dag begin je opnieuw, ook als het scherm de nacht open bleef.
@@ -631,7 +782,11 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
             onCloseSettings={() => setSettingsOpen(false)}
             landmarkOpen={landmarkOpen}
             onCloseLandmark={() => setLandmarkOpen(false)}
-            onStart={(input, withLock) => void start(input, withLock)}
+            onStart={(input, withLock) =>
+              session
+                ? Alert.alert(t('Je teller loopt al', 'Your timer is already running'), t('Stop hem eerst.', 'Stop it first.'))
+                : void start(input, withLock)
+            }
             onSaveSubjects={(subjects) => call(() => setStudySubjects(subjects))}
             onOverview={applyOverview}
           />
@@ -639,7 +794,7 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
 
         {problem ? <Text style={styles.problem}>{problem}</Text> : null}
 
-        {session ? null : (
+        {!showAll ? null : (
           <View style={styles.doors}>
             <Door
               picture={
@@ -675,9 +830,13 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
             />
           </View>
         )}
-        {session ? null : <ShowcaseTiles overview={overview} collection={collection.data} />}
+        {!showAll ? null : <ShowcaseTiles overview={overview} collection={collection.data} />}
+        {/* Je volgende examen, of de vraag om ze in te vullen (december 2026); onder de tegels, boven je grote bouwwerk. */}
+        {showAll && planning.data?.available && planning.data.block ? (
+          <NextExamCard exams={planning.data.block.exams} today={planning.data.today || todayKey()} />
+        ) : null}
         {/* Wie al een groot bouwwerk bouwt, ziet het hier, onder de tegels; zonder staat de vraag boven (in `BlokStart`). */}
-        {!session && landmark ? <LandmarkPill landmark={landmark} onPress={() => setLandmarkOpen(true)} /> : null}
+        {showAll && landmark ? <LandmarkPill landmark={landmark} onPress={() => setLandmarkOpen(true)} /> : null}
       </View>
 
       {pickingGroup ? (
@@ -699,31 +858,14 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
           onClose={() => setPickingGroup(false)}
         />
       ) : null}
-      {subjectDraft !== null && session ? (
-        <Sheet
-          visible
-          title={t('Waaraan werk je?', 'What are you working on?')}
-          onClose={closeSubject}
-        >
-          <Text style={styles.sheetNote}>{t('Je hele sessie telt voor het vak dat je kiest.', 'Your whole session counts for the course you choose.')}</Text>
-          <SubjectPicker
-            value={subjectDraft}
-            onChange={(next) => {
-              pickedSubject.current = next;
-              setSubjectDraft(next);
-            }}
-            subjects={overview.subjects}
-            planning={planning.data}
-            onDone={closeSubject}
-          />
-        </Sheet>
-      ) : null}
       {finished ? (
         <BlokKlaar
           result={finished}
           stopwatch={finishedStopwatch}
           locked={(overview.lockedBuildings ?? []).map((entry) => entry.key)}
           theme={themeToday(overview.theme)}
+          subjects={overview.subjects}
+          planning={planning.data ?? null}
           onTasks={saveTasks}
           onCity={() => {
             setFinished(null);
@@ -775,8 +917,8 @@ const styles = StyleSheet.create({
   lead: { ...TYPE.small, fontSize: 14, color: COLORS.body, paddingHorizontal: SPACING.xs },
   cardTitle: { ...TYPE.cardTitle, color: COLORS.ink },
   body: { ...TYPE.body, color: COLORS.body },
-  sheetNote: { ...TYPE.small, color: COLORS.muted },
   problem: { ...TYPE.small, color: COLORS.ink, textAlign: 'center' },
+  devNote: { ...TYPE.small, color: COLORS.muted, textAlign: 'center' },
   pressed: { opacity: 0.6 },
   doors: { flexDirection: 'row', gap: SPACING.md },
   door: { flex: 1, minWidth: 0, gap: 6, paddingHorizontal: 14, paddingVertical: SPACING.md, borderRadius: 20, backgroundColor: COLORS.raised, ...CARD_SHADOW },

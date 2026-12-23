@@ -1,17 +1,6 @@
 import { ChevronDown, ChevronRight, Coffee, Lock, X } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
-import {
-  ActivityIndicator,
-  Alert,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Switch,
-  Text,
-  useWindowDimensions,
-  View,
-  type ScrollViewInstance,
-} from 'react-native';
+import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Switch, Text, View, type ScrollViewInstance } from 'react-native';
 
 import { STUDY_BUILDINGS, STUDY_POMODOROS, type AppPlanning, type AppStudyMode, type AppStudyOverview, type AppStudyTask } from '../../api/contract';
 import { fetchStudyOverview, updateStudyShop } from '../../api/endpoints';
@@ -20,6 +9,8 @@ import { endBreak, useBreakUntil } from '../../blokken/breather';
 import { lastStudy, rememberStudy } from '../../blokken/last';
 import { setNextStudy, useNextStudy, type NextStudy } from '../../blokken/next';
 import { SUBJECT_LENGTH, TASK_LENGTH } from '../../blokken/planned';
+import { buildingSprite } from '../../blokken/sprites';
+import { TOTAL_CLOCK_PREF } from '../../blokken/totalClock';
 import { CAN_LOCK, allowedCount, focusChoice, missingPermissions, setFocusChoice } from '../../focus';
 import { formatSpan, formatTime } from '../../format';
 import { t } from '../../i18n';
@@ -29,12 +20,13 @@ import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../../theme/tokens';
 import { usePagerLock } from '../TabPager';
 import { Sheet, SHEET_SIDE } from '../planning/PlanningSheets';
 import { Button, CardList } from '../ui';
-import { BuildingImage, Choices, Coins, LandmarkImage, Segments } from './blokArt';
+import { BuildingImage, Choices, Coins, DAY_LOOK, LandmarkImage, Segments } from './blokArt';
 import { shopErrorText } from './BlokDoelen';
 import { LANDMARK_TITLE, LandmarkPicker, canChooseLandmark, currentLandmark } from './BlokGroot';
 import { CANNOT_LOCK, LockLine, lockRequired } from './BlokSlot';
 import { SubjectPicker, SubjectsEditor } from './BlokVak';
 import { FocusContent, FOCUS_TITLE } from './FocusSheet';
+import { useScreenSize } from '../../layout';
 
 /** Wat je koos om te beginnen. */
 export type StartInput = {
@@ -42,12 +34,15 @@ export type StartInput = {
   mode: AppStudyMode;
   building?: string;
   pomodoro?: number;
+  /** Bij een pomodoro: de pauze zelf nemen (intake #43). */
+  manualBreaks?: boolean;
   tasks: AppStudyTask[];
 };
 
 const MODE_PREF = 'blok.mode';
 const BUILDING_PREF = 'blok.building';
 const POMODORO_PREF = 'blok.pomodoro';
+const MANUAL_BREAKS_PREF = 'blok.pomodoro.zelf';
 
 /** De breedte van één gebouw in de rij; wat ernaast ligt, steekt er half uit. */
 const STEP = 220;
@@ -73,7 +68,7 @@ type Open = 'settings' | 'focus' | 'start' | 'subject' | 'subjects' | 'buildings
  * opent Instellingen (`settingsOpen`), de pil je vak en je taken, en een tik op het
  * gebouw de lijst met alle gebouwen.
  *
- * Het gebouw bepaalt de tijd: een timer van 45 minuten is de CBA. Bij een stopwatch
+ * Het gebouw bepaalt de tijd: een timer van 60 minuten is de CBA. Bij een stopwatch
  * kies je niets en krijg je wat je tijd waard is.
  */
 export function BlokStart({
@@ -101,10 +96,12 @@ export function BlokStart({
   /** Je koos een ander groot bouwwerk. */
   onOverview: (next: AppStudyOverview) => void;
 }) {
-  const { height } = useWindowDimensions();
+  const { height } = useScreenSize();
   const [mode, setMode] = useState<AppStudyMode>(savedMode);
   const [building, setBuilding] = useState(savedBuilding);
   const [pomodoro, setPomodoro] = useState(() => (getPref(POMODORO_PREF) === '1' ? 1 : 0));
+  const [manualBreaks, setManualBreaks] = useState(() => getPref(MANUAL_BREAKS_PREF) === '1');
+  const [totalClock, setTotalClock] = useState(() => getPref(TOTAL_CLOCK_PREF) === '1');
   // Na een sessie staat klaar waar je mee bezig was, tot morgen (`src/blokken/last.ts`).
   const [last] = useState(lastStudy);
   const [subject, setSubject] = useState(last?.subject ?? '');
@@ -177,7 +174,7 @@ export function BlokStart({
         subject: subject.trim() || undefined,
         mode,
         ...(mode === 'stopwatch' ? {} : { building }),
-        ...(mode === 'pomodoro' ? { pomodoro } : {}),
+        ...(mode === 'pomodoro' ? { pomodoro, ...(manualBreaks ? { manualBreaks } : {}) } : {}),
         tasks: chosen,
       },
       locked,
@@ -228,7 +225,12 @@ export function BlokStart({
           {mode === 'stopwatch'
             ? t('Zolang je wil. Op het einde kies je zelf het gebouw.', 'As long as you like. At the end you choose the building.')
             : mode === 'pomodoro'
-              ? t(`Rondes van ${cycle.focus} min met ${cycle.rest} min pauze.`, `Rounds of ${cycle.focus} min with ${cycle.rest} min breaks.`)
+              ? manualBreaks
+                ? t(
+                    `Rondes van ${cycle.focus} min. De pauze van ${cycle.rest} min neem je zelf.`,
+                    `Rounds of ${cycle.focus} min. You take the ${cycle.rest} min break yourself.`,
+                  )
+                : t(`Rondes van ${cycle.focus} min met ${cycle.rest} min pauze.`, `Rounds of ${cycle.focus} min with ${cycle.rest} min breaks.`)
               : t('Het gebouw bepaalt de tijd. Veeg voor een ander.', 'The building sets the time. Swipe for another.')}
         </Text>
         </BreakLine>
@@ -323,6 +325,53 @@ export function BlokStart({
                   }}
                 />
               ) : null}
+              {/* Intake #43 (20 december 2026): wie langer doorwerkt dan het werkblok, kiest zelf wanneer de pauze begint. */}
+              {mode === 'pomodoro' ? (
+                <CardList>
+                  <View style={styles.row}>
+                    <View style={styles.flex}>
+                      <Text style={styles.rowTitle}>{t('Zelf pauze nemen', 'Take breaks yourself')}</Text>
+                      <Text style={styles.rowSub}>
+                        {t(
+                          `Na ${cycle.focus} minuten krijg je een seintje, en de tijd telt door tot je op pauze tikt`,
+                          `After ${cycle.focus} minutes you get a nudge, and the time keeps counting until you tap pause`,
+                        )}
+                      </Text>
+                    </View>
+                    <Switch
+                      value={manualBreaks}
+                      onValueChange={(next) => {
+                        setManualBreaks(next);
+                        setPref(MANUAL_BREAKS_PREF, next ? '1' : '0');
+                      }}
+                      trackColor={{ true: COLORS.yellow, false: COLORS.line2 }}
+                      thumbColor={COLORS.plate}
+                      accessibilityLabel={t('Zelf pauze nemen', 'Take breaks yourself')}
+                    />
+                  </View>
+                </CardList>
+              ) : null}
+              {/* Intake #48 (21 december 2026). */}
+              <CardList>
+                <View style={styles.row}>
+                  <View style={styles.flex}>
+                    <Text style={styles.rowTitle}>{t('Totaal van vandaag tonen', "Show today's total")}</Text>
+                    <Text style={styles.rowSub}>
+                      {t('Onder de klok van je werf: hoelang je vandaag al studeerde', 'Below the clock of your site: how long you studied today')}
+                    </Text>
+                  </View>
+                  <Switch
+                    value={totalClock}
+                    onValueChange={(next) => {
+                      setTotalClock(next);
+                      setPref(TOTAL_CLOCK_PREF, next ? '1' : '0');
+                    }}
+                    trackColor={{ true: COLORS.yellow, false: COLORS.line2 }}
+                    thumbColor={COLORS.plate}
+                    accessibilityLabel={t('Totaal van vandaag tonen', "Show today's total")}
+                  />
+                </View>
+              </CardList>
               {CAN_LOCK ? (
                 <CardList>
                   <View style={styles.row}>
@@ -465,7 +514,7 @@ function BuildingPager({
   onChange: (key: string) => void;
   onOpen: () => void;
 }) {
-  const { width } = useWindowDimensions();
+  const { width } = useScreenSize();
   const scroller = useRef<ScrollViewInstance>(null);
   // Aan het laatste gebouw mag een veeg niet doorlopen naar Cursusdienst.
   const lock = usePagerLock();
@@ -536,7 +585,7 @@ function BuildingPager({
             style={[styles.page, !active && styles.neighbour]}
           >
             <View style={locked.has(entry.key) && styles.closed}>
-              <BuildingImage building={entry.key} width={image} />
+              <BuildingImage building={entry.key} width={fitWidth(entry.key, image)} />
             </View>
             {locked.has(entry.key) ? <LockBadge price={locked.get(entry.key) ?? 0} /> : null}
           </Pressable>
@@ -544,6 +593,15 @@ function BuildingPager({
       })}
     </ScrollView>
   );
+}
+
+/**
+ * Zo breed dat het gebouw in de rij past (`image * 1.12` hoog). Enkel Sint-Maartensdal is
+ * hoger; het wordt wat kleiner in plaats van bovenaan afgeknipt (Android knipt een `ScrollView`).
+ */
+function fitWidth(key: string, image: number): number {
+  const sprite = buildingSprite(key, 1, DAY_LOOK);
+  return Math.min(image, Math.floor((image * 1.12 * sprite.w) / sprite.h));
 }
 
 /** Op een gebouw dat nog dicht is: een slotje en wat ontgrendelen kost. */
@@ -557,7 +615,7 @@ function LockBadge({ price }: { price: number }) {
 }
 
 function BuildingGrid({ value, locked, onPick }: { value: string; locked: ReadonlyMap<string, number>; onPick: (key: string) => void }) {
-  const { width } = useWindowDimensions();
+  const { width } = useScreenSize();
   const tile = Math.floor((Math.min(width, 560) - SHEET_SIDE * 2 - SPACING.sm * 2) / 3);
   return (
     <View style={styles.grid}>

@@ -14,7 +14,6 @@ import {
   type ScrollViewInstance,
   StyleSheet,
   Text,
-  useWindowDimensions,
   View,
   type LayoutChangeEvent,
   type NativeScrollEvent,
@@ -36,6 +35,7 @@ import {
   type DayContent,
   type Ref,
 } from '../../planning/grid';
+import { buildBlok } from '../../planning/blok';
 import { nowInLeuven } from '../../planning/now';
 import { buildSemester, defaultSemester, semesterKeys, semesterName, type Totals } from '../../planning/overview';
 import { firstName, type FriendLesson } from '../../planning/friends';
@@ -44,18 +44,23 @@ import { usePlanning } from '../../planning/usePlanning';
 import { getPref, setPref } from '../../storage';
 import { useTrackView } from '../../usage';
 import { IS_DARK } from '../../theme/mode';
-import { COLORS, FONTS, PLANNING, RADIUS, SPACING, TYPE } from '../../theme/tokens';
+import { COLORS, COURSE_COLORS, FONTS, LESSON_COLORS, ON_COURSE, PLANNING, RADIUS, SPACING, TYPE } from '../../theme/tokens';
+import { useCourseColours } from '../../planning/courseColors';
 import { Empty, ErrorState, Loading, StaleNotice } from '../ui';
 import { DetailSheet, ExportSheet, selectionOf, SettingsSheet, SetupForm, Sheet, type Selection } from './PlanningSheets';
 import { CARD_SHADOW } from '../HomeSection';
 import { BlokView } from './BlokView';
 import { FriendLessonSheet, FriendsCorner, FriendsSheet } from './FriendSheets';
 import { PersonalSheet, type ItemDraft, type PersonalTarget } from './PersonalSheet';
+import { PhoneCalendarsSheet, PhoneEventSheet } from './PhoneSheets';
+import { usePhoneEvents, type PhoneEvent } from '../../phoneAgenda';
 import { CourseList, SemesterGrid } from './OverviewViews';
 import { ModeBar, PLANNING_MODES, ToolbarButton, type PlanningMode } from './ViewPicker';
 import { YellowRoundButton } from '../YellowHead';
 import { t } from '../../i18n';
 import { TabBarSpacer, useTabBarSpace } from '../TabBar';
+import { usePagerLock } from '../TabPager';
+import { useScreenSize } from '../../layout';
 
 const GUTTER = 44;
 /** De hoogte van een uur in de week waarmee ze de eerste keer opent. Knijpen verandert ze; zie `usePinchZoom`. */
@@ -68,7 +73,12 @@ const MAX_HOUR = 160;
 const HOUR_KEY = 'planning-uurhoogte';
 /** Eén stap inzoomen met VoiceOver of TalkBack (veeg omhoog op de urenkolom). */
 const ZOOM_STEP = 1.25;
-const VISIBLE_DAYS = 3;
+/** Hoeveel dagen de week naast elkaar toont: standaard drie, en zelf te kiezen van één tot zeven (december 2026, op vraag van een student). */
+export const DEFAULT_VISIBLE_DAYS = 3;
+export const MAX_VISIBLE_DAYS = 7;
+const VISIBLE_DAYS_KEY = 'planning-dagen';
+/** Smaller dan dit staan de naam en het nummer van een dag onder elkaar, en worden de blokken krapper. */
+const NARROW = 64;
 /** Aantal dagen voor en na het zichtbare venster waarvoor dagkoppen gemount blijven. */
 const HEAD_BUFFER = 14;
 const CHIP_ROW = 20;
@@ -94,6 +104,11 @@ function storedHour(): number {
   return Number.isFinite(value) && value > 0 ? clampHour(value) : HOUR;
 }
 
+function storedVisibleDays(): number {
+  const value = Number(getPref(VISIBLE_DAYS_KEY));
+  return Number.isInteger(value) && value >= 1 && value <= MAX_VISIBLE_DAYS ? value : DEFAULT_VISIBLE_DAYS;
+}
+
 function storedMode(): PlanningMode | null {
   const value = getPref(MODE_KEY);
   return value && (PLANNING_MODES as readonly string[]).includes(value) ? (value as PlanningMode) : null;
@@ -117,6 +132,8 @@ const BLOCK_STYLE = {
   // De les van een vriend over je eigen rooster heen: wit met een volle rand en zijn
   // initialen. Geen kleur van een les, want je hebt ze zelf niet.
   friend: { backgroundColor: COLORS.surface, borderColor: COLORS.controlBorder, edge: COLORS.controlBorder, color: COLORS.body, title: COLORS.ink },
+  // Een afspraak uit een agenda van je toestel: wit, met de kleur van die agenda als bolletje.
+  phone: { backgroundColor: COLORS.surface, borderColor: COLORS.controlBorder, edge: COLORS.controlBorder, color: COLORS.body, title: COLORS.ink },
 } as const;
 
 /**
@@ -129,16 +146,16 @@ const BLOCK_STYLE = {
  * is afvinken op burgieclan.be. Een VTK-evenement zet je erin vanaf zijn eigen
  * scherm ("In mijn planning").
  *
- * Waarom drie dagen en geen week: zeven kolommen op een telefoon zijn elk 50
- * punten breed, en daarin past geen vaknaam. Drie is wat je vandaag en morgen
- * nodig hebt, en vegen brengt je verder.
+ * Waarom standaard drie dagen en geen week: zeven kolommen op een telefoon zijn
+ * elk 50 punten breed, en daarin past amper een vaknaam. Drie is wat je vandaag
+ * en morgen nodig hebt, en vegen brengt je verder. Wie liever de hele week ziet,
+ * kiest onder de instellingen van één tot zeven (`planning-dagen`).
  */
 export const PlanningView = memo(function PlanningView({
   locale,
   renderHead,
   onOpenEvent,
   onOpenCourse,
-  onOpenStudies,
   onOpenFriends,
   onOpenRoom,
   focus,
@@ -160,8 +177,6 @@ export const PlanningView = memo(function PlanningView({
   onOpenEvent: (id: string) => void;
   /** Een vak uit de catalogus van Burgieclan (`/vak/<id>`). */
   onOpenCourse: (id: string) => void;
-  /** Studies › Samen blokken, voor de studietimer. */
-  onOpenStudies: () => void;
   /** Je vriendencode tonen of scannen (`/vrienden`). */
   onOpenFriends: () => void;
   /** De weg naar het lokaal van een les (`/lokalen?waar=...`). */
@@ -174,7 +189,11 @@ export const PlanningView = memo(function PlanningView({
   const friends = useFriends(hasFriends);
   const [choosingFriends, setChoosingFriends] = useState(false);
   const [friendLesson, setFriendLesson] = useState<FriendLesson | null>(null);
+  const [phoneEvent, setPhoneEvent] = useState<PhoneEvent | null>(null);
+  const [choosingCalendars, setChoosingCalendars] = useState(false);
   const [chosenMode, setChosenMode] = useState<PlanningMode | null>(storedMode);
+  // De dag die Blok opent nadat je in de week op een examen of taak tikte.
+  const [blokDate, setBlokDate] = useState<{ date: string; nonce: number } | null>(null);
   // Een eigen item om in te vullen: een nieuw blok dat iemand in de week neerzette door
   // lang te drukken, of een bestaand item waarop getikt werd.
   const [personal, setPersonal] = useState<PersonalTarget | null>(null);
@@ -183,7 +202,12 @@ export const PlanningView = memo(function PlanningView({
   const [openCourse, setOpenCourse] = useState<string | null>(null);
   const handleSelect = useCallback(
     (ref: Ref) => {
-      if (ref.kind === 'personal') setPersonal({ kind: 'edit', item: ref.item });
+      if (ref.kind === 'blok') {
+        // Niet bewaard als voorkeur, zoals de examenlijn op Home: de volgende keer opent de week weer.
+        setBlokDate({ date: ref.date, nonce: Date.now() });
+        setChosenMode('blok');
+      } else if (ref.kind === 'phone') setPhoneEvent(ref.event);
+      else if (ref.kind === 'personal') setPersonal({ kind: 'edit', item: ref.item });
       else if (ref.kind === 'friend') setFriendLesson(ref.lesson);
       else setSelection(selectionOf(ref));
     },
@@ -193,6 +217,7 @@ export const PlanningView = memo(function PlanningView({
   const hasBlok = data?.block ? data.block.exams.length + data.block.tasks.length > 0 : false;
   const mode: PlanningMode = chosenMode ?? (data && !data.subscribed && hasBlok ? 'blok' : 'week');
   const setMode = (next: PlanningMode) => {
+    setResume(null);
     setPref(MODE_KEY, next);
     setChosenMode(next);
   };
@@ -202,6 +227,12 @@ export const PlanningView = memo(function PlanningView({
   const [settings, setSettings] = useState(false);
   const [relinking, setRelinking] = useState(false);
   const [showHidden, setShowHiddenState] = useState(() => getPref(SHOW_HIDDEN_KEY) === '1');
+  const [visibleDays, setVisibleDaysState] = useState(storedVisibleDays);
+  // De eerste dag die je ziet: een ander aantal dagen tekent de week opnieuw, en
+  // dan blijf je waar je was in plaats van terug naar vandaag te springen. Enkel
+  // daarvoor; wie naar Per vak en terug gaat, opent zoals altijd op vandaag.
+  const firstDay = useRef<string | null>(null);
+  const [resume, setResume] = useState<{ today: string; date: string } | null>(null);
 
   // Van Home: naar de week, en de les die je aantikte meteen open (of naar Blok,
   // vanaf de examenlijn). Niet bewaard als voorkeur; wie Blok koos, krijgt Blok
@@ -215,18 +246,25 @@ export const PlanningView = memo(function PlanningView({
     if (!focusNonce || focusNonce === appliedFocus) return;
     appliedFocus = focusNonce;
     setChosenMode(focusMode ?? 'week');
+    setResume(null);
     setSelection(focusSession ? { kind: 'session', id: focusSession } : null);
   }, [focusNonce, focusSession, focusMode]);
 
   // Terug op dit scherm (na een evenement in je planning gezet te hebben): opnieuw.
   const reload = resource.reload;
   const reloadFriends = friends.reload;
+  // De afspraken uit je eigen agenda's, voor dezelfde dagen als het raster. Enkel wie
+  // een planning heeft: de keuze staat in haar instellingen.
+  const days = useMemo(() => (data ? dayRange(data) : []), [data]);
+  const phone = usePhoneEvents(data?.subscribed ? (days[0] ?? null) : null, data?.subscribed ? (days[days.length - 1] ?? null) : null);
+  const reloadPhone = phone.reload;
   const focusedOnce = useRef(false);
   useFocusEffect(
     useCallback(() => {
       if (focusedOnce.current) {
         void reload();
         reloadFriends();
+        reloadPhone();
       }
       focusedOnce.current = true;
       // Ook als de app terug op de voorgrond komt: bleef ze de nacht open, dan is het een andere dag.
@@ -234,14 +272,15 @@ export const PlanningView = memo(function PlanningView({
         if (next === 'active') void reload();
       });
       return () => subscription.remove();
-    }, [reload, reloadFriends]),
+    }, [reload, reloadFriends, reloadPhone]),
   );
 
-  const days = useMemo(() => (data ? dayRange(data) : []), [data]);
   const friendView = friends.view;
+  const blok = useMemo(() => (data ? buildBlok(data) : null), [data]);
+  const phoneEvents = phone.events;
   const content = useMemo(
-    () => (data ? contentByDay(data, showHidden, friendView) : new Map<string, DayContent>()),
-    [data, showHidden, friendView],
+    () => (data ? contentByDay(data, showHidden, friendView, blok, phoneEvents) : new Map<string, DayContent>()),
+    [data, showHidden, friendView, blok, phoneEvents],
   );
   const keys = useMemo(() => (data ? semesterKeys(data) : []), [data]);
   const fallbackSemester = data ? defaultSemester(data, keys) : null;
@@ -280,11 +319,28 @@ export const PlanningView = memo(function PlanningView({
         onClose={() => setChoosingFriends(false)}
         onManage={onOpenFriends}
       />
-      <ExportSheet visible={exporting} handle={handle} onClose={() => setExporting(false)} />
+      <ExportSheet
+        visible={exporting}
+        handle={handle}
+        onPhoneCalendars={() => {
+          setExporting(false);
+          setChoosingCalendars(true);
+        }}
+        onClose={() => setExporting(false)}
+      />
+      <PhoneEventSheet event={phoneEvent} onClose={() => setPhoneEvent(null)} />
+      <PhoneCalendarsSheet visible={choosingCalendars} onClose={() => setChoosingCalendars(false)} />
       <SettingsSheet
         visible={settings}
         handle={handle}
         showHidden={showHidden}
+        visibleDays={visibleDays}
+        onVisibleDays={(next) => {
+          setPref(VISIBLE_DAYS_KEY, String(next));
+          setVisibleDaysState(next);
+          const date = firstDay.current;
+          setResume(date ? { today: data.today, date } : null);
+        }}
         onToggleHidden={() => {
           setPref(SHOW_HIDDEN_KEY, showHidden ? '0' : '1');
           setShowHiddenState(!showHidden);
@@ -349,8 +405,9 @@ export const PlanningView = memo(function PlanningView({
         >
           <View style={styles.overscroll} />
           <BlokView
+            key={blokDate?.nonce ?? 'blok'}
+            initialDate={blokDate?.date}
             handle={handle}
-            onOpenStudies={onOpenStudies}
             header={
               <>
                 {renderHead(null)}
@@ -480,8 +537,13 @@ export const PlanningView = memo(function PlanningView({
             </Pressable>
           ) : null
         }
-        key={data.today}
+        key={`${data.today}:${visibleDays}`}
         planningToday={data.today}
+        visibleDays={visibleDays}
+        startDate={resume && resume.today === data.today ? resume.date : null}
+        onFirstDay={(date) => {
+          firstDay.current = date;
+        }}
         content={content}
         days={days}
         refreshing={resource.refreshing}
@@ -545,7 +607,7 @@ export const PlanningView = memo(function PlanningView({
         }
         toolbarRight={
           <>
-            <ToolbarButton label={t('Exporteren naar je agenda', 'Export to your calendar')} onPress={() => setExporting(true)}>
+            <ToolbarButton label={t('Je planning en je agenda', 'Your planning and your calendar')} onPress={() => setExporting(true)}>
               <CalendarPlus size={17} color={COLORS.ink} />
             </ToolbarButton>
             <ToolbarButton label={t('Instellingen van de planning', 'Planning settings')} onPress={() => setSettings(true)}>
@@ -562,6 +624,9 @@ export const PlanningView = memo(function PlanningView({
 
 function Grid({
   planningToday,
+  visibleDays,
+  startDate,
+  onFirstDay,
   days,
   content,
   refreshing,
@@ -585,6 +650,12 @@ function Grid({
   onDraft: (draft: ItemDraft) => void;
   onMovePersonal: (item: AppPlanningPersonal, date: string, startMin: number, endMin: number) => void;
   planningToday: string;
+  /** Hoeveel dagen er naast elkaar staan, van één tot zeven. */
+  visibleDays: number;
+  /** De eerste dag die in beeld komt; zonder is dat vandaag. */
+  startDate: string | null;
+  /** Bij elke dag die vooraan komt te staan, zodat een nieuw aantal dagen daar opent. */
+  onFirstDay: (date: string) => void;
   days: string[];
   content: Map<string, DayContent>;
   refreshing: boolean;
@@ -596,11 +667,19 @@ function Grid({
   /** Wiens rooster je ziet, zolang er een vriend gekozen is. */
   legend: React.ReactNode;
 }) {
-  const { width } = useWindowDimensions();
+  const { width } = useScreenSize();
   // Het raster staat in een witte kaart met een marge links en rechts.
-  const column = (width - GRID_MARGIN * 2 - GUTTER) / VISIBLE_DAYS;
-  const todayIndex = Math.max(0, days.indexOf(planningToday));
-  const [first, setFirst] = useState(todayIndex);
+  const column = (width - GRID_MARGIN * 2 - GUTTER) / visibleDays;
+  const startIndex = startDate ? days.indexOf(startDate) : -1;
+  const todayIndex = Math.max(0, startIndex >= 0 ? startIndex : days.indexOf(planningToday));
+  const [first, setFirstState] = useState(todayIndex);
+  const setFirst = useCallback(
+    (index: number) => {
+      setFirstState(index);
+      if (days[index]) onFirstDay(days[index]);
+    },
+    [days, onFirstDay],
+  );
   const [now, setNow] = useState(nowInLeuven);
   const [scrollX] = useState(() => new Animated.Value(todayIndex * column));
   const list = useRef<FlatList<string>>(null);
@@ -627,6 +706,7 @@ function Grid({
     days,
     content,
     column,
+    visibleDays,
     hour,
     initialX: todayIndex * column,
     initialY,
@@ -642,18 +722,25 @@ function Grid({
   const scrolling = !drag.active && !zoom.pinching;
   const hoursInView = zoom.viewport > 0 ? Math.round(zoom.viewport / hour) : null;
 
+  // Zoveel regels als de dagen die je nu ziet nodig hebben, niet de drukste dag van het hele
+  // rooster: sinds je blok in de week staat (december 2026), had bijna elke week anders twee lege
+  // regels boven de uren.
   const chipRows = useMemo(() => {
     let most = 0;
-    for (const day of content.values()) most = Math.max(most, day.chips.length);
+    for (const date of days.slice(first, first + visibleDays)) most = Math.max(most, content.get(date)?.chips.length ?? 0);
     return Math.min(most, 2);
-  }, [content]);
+  }, [content, days, first, visibleDays]);
 
   const headStart = Math.max(0, first - HEAD_BUFFER);
-  const headEnd = Math.min(days.length, first + VISIBLE_DAYS + HEAD_BUFFER);
+  const headEnd = Math.min(days.length, first + visibleDays + HEAD_BUFFER);
   const headDays = days.slice(headStart, headEnd);
 
 
   const onSettle = (x: number) => setFirst(Math.max(0, Math.min(days.length - 1, Math.round(x / column))));
+  // De pager van Kalender (Planning, Evenementen, Mijn lijst) houdt stil zolang je vinger op de
+  // week ligt (15 december 2026). Op Android ziet een ouder een horizontale veeg voor het kind,
+  // dus nam de pager ze soms over en kwam je niet verder in de week (gemeld op een S24 Ultra).
+  const pagerLock = usePagerLock();
 
   return (
     <View style={styles.root}>
@@ -752,7 +839,7 @@ function Grid({
               snapToInterval={column}
               decelerationRate="fast"
               showsHorizontalScrollIndicator={false}
-              initialNumToRender={VISIBLE_DAYS + 4}
+              initialNumToRender={visibleDays + 4}
               maxToRenderPerBatch={6}
               windowSize={7}
               scrollEventThrottle={16}
@@ -760,8 +847,15 @@ function Grid({
                 useNativeDriver: true,
                 listener: drag.onHorizontalScroll,
               })}
+              onTouchStart={pagerLock.onTouchStart}
+              onTouchEnd={pagerLock.onTouchEnd}
+              onTouchCancel={pagerLock.onTouchCancel}
+              onScrollBeginDrag={pagerLock.onScrollBeginDrag}
               onMomentumScrollEnd={(e) => onSettle(e.nativeEvent.contentOffset.x)}
-              onScrollEndDrag={(e) => onSettle(e.nativeEvent.contentOffset.x)}
+              onScrollEndDrag={(e) => {
+                pagerLock.onScrollEndDrag();
+                onSettle(e.nativeEvent.contentOffset.x);
+              }}
               extraData={`${now.date}:${now.minutes}:${content.size}:${drag.movingKey ?? ''}:${draft?.date ?? ''}:${draft?.startMin ?? ''}:${hour}`}
               renderItem={({ item }) => (
                 <DayColumn
@@ -921,6 +1015,7 @@ function useDragToPlace({
   days,
   content,
   column,
+  visibleDays,
   hour,
   initialX,
   initialY,
@@ -934,6 +1029,7 @@ function useDragToPlace({
   days: string[];
   content: Map<string, DayContent>;
   column: number;
+  visibleDays: number;
   /** De hoogte van een uur, zoals je ingezoomd staat. */
   hour: number;
   initialX: number;
@@ -975,9 +1071,9 @@ function useDragToPlace({
   });
 
   // Alles wat de callbacks lezen, via een ref: het gebaar wordt niet opnieuw opgebouwd bij elke render.
-  const latest = useRef({ days, content, column, hour, onDraft, onMovePersonal, onFirst });
+  const latest = useRef({ days, content, column, visibleDays, hour, onDraft, onMovePersonal, onFirst });
   useEffect(() => {
-    latest.current = { days, content, column, hour, onDraft, onMovePersonal, onFirst };
+    latest.current = { days, content, column, visibleDays, hour, onDraft, onMovePersonal, onFirst };
   });
 
   const place = useCallback(() => {
@@ -996,13 +1092,13 @@ function useDragToPlace({
   const tick = useCallback(() => {
     const d = state.current;
     if (!d.active) return;
-    const { days: list_, column: col, onFirst: first } = latest.current;
+    const { days: list_, column: col, visibleDays: shown, onFirst: first } = latest.current;
     const edgeX = 28;
-    const width = col * VISIBLE_DAYS;
+    const width = col * shown;
     const nowMs = Date.now();
     if ((d.x < edgeX || d.x > width - edgeX) && nowMs - d.lastHorizontal > 550) {
       const index = Math.round(hOffset.current / col) + (d.x < edgeX ? -1 : 1);
-      const target = Math.min(Math.max(index, 0), Math.max(0, list_.length - VISIBLE_DAYS));
+      const target = Math.min(Math.max(index, 0), Math.max(0, list_.length - shown));
       if (target * col !== hOffset.current) {
         list.current?.scrollToOffset({ offset: target * col, animated: true });
         hOffset.current = target * col;
@@ -1184,7 +1280,7 @@ const DayHead = memo(function DayHead({
   const weekend = weekdayOf(date) >= 5;
   return (
     <View style={[styles.dayHead, { width }]}>
-      <View style={styles.dayLabel}>
+      <View style={[styles.dayLabel, width < NARROW && styles.dayLabelNarrow]}>
         <Text style={[styles.dayName, weekend && styles.muted]}>{weekdayShort(date)}</Text>
         <View style={[styles.dayNumber, today && styles.dayNumberToday]}>
           <Text style={[styles.dayNumberText, today && styles.dayNumberTextToday]}>{dayNumber(date)}</Text>
@@ -1198,11 +1294,31 @@ const DayHead = memo(function DayHead({
               accessibilityRole="button"
               accessibilityLabel={chip.label}
               onPress={() => onSelect(chip.ref)}
-              style={[styles.chip, chip.vtk && styles.chipVtk, chip.done && styles.done]}
+              style={[
+                styles.chip,
+                chip.vtk && styles.chipVtk,
+                chip.colour !== undefined && {
+                  backgroundColor: COURSE_COLORS[chip.colour % COURSE_COLORS.length],
+                  borderColor: COURSE_COLORS[chip.colour % COURSE_COLORS.length],
+                },
+                chip.done && styles.done,
+              ]}
             >
-              <Text numberOfLines={1} style={[styles.chipText, chip.done && styles.struck]}>
-                {chip.label}
-              </Text>
+              <View style={styles.chipRow}>
+                {chip.exam ? <GraduationCap size={11} color={ON_COURSE} /> : null}
+                {chip.dot ? <View style={[styles.phoneDot, { backgroundColor: chip.dot }]} /> : null}
+                <Text
+                  numberOfLines={1}
+                  style={[
+                    styles.chipText,
+                    chip.colour !== undefined && { color: ON_COURSE },
+                    chip.exam && styles.chipExam,
+                    chip.done && styles.struck,
+                  ]}
+                >
+                  {chip.label}
+                </Text>
+              </View>
             </Pressable>
           ))}
           {more > 0 ? (
@@ -1246,7 +1362,9 @@ const DayColumn = memo(function DayColumn({
   draft: ItemDraft | null;
 }) {
   const placed = useMemo(() => place(blocks), [blocks]);
+  const colours = useCourseColours();
   const weekend = weekdayOf(date) >= 5;
+  const narrow = width < NARROW;
   return (
     <View style={[styles.column, { width, height: 24 * hour }, weekend && styles.weekend]}>
       {placed.map((block) => {
@@ -1256,7 +1374,16 @@ const DayColumn = memo(function DayColumn({
         const height = Math.max(Math.min(24, hour / 2 + 6), ((block.endMin - block.startMin) / 60) * hour - 2);
         // Te laag voor het uur en de titel onder elkaar: dan staan ze op één regel.
         const compact = height < 34;
-        const look = BLOCK_STYLE[block.tone];
+        // Een examen in de kleur van zijn vak, zoals in Blok.
+        const course = block.colour !== undefined ? COURSE_COLORS[block.colour % COURSE_COLORS.length] : null;
+        // Een les van een vak waarvoor je zelf een kleur koos (intake #50): die kleur.
+        const subject = block.ref.kind === 'session' ? block.ref.session.subject : block.ref.kind === 'friend' && block.tone !== 'friend' ? block.ref.lesson.session.subject : null;
+        const own = subject !== null && colours[subject] !== undefined ? LESSON_COLORS[colours[subject]] : null;
+        const look = course
+          ? { backgroundColor: course, borderColor: course, edge: course, color: ON_COURSE, title: ON_COURSE }
+          : own
+            ? { backgroundColor: own.bg, borderColor: own.bg, edge: own.border, color: own.text, title: own.title }
+            : BLOCK_STYLE[block.tone];
         const laneWidth = width / block.lanes;
         const lines = Math.max(1, Math.floor((height - 18) / 15));
         return (
@@ -1292,6 +1419,7 @@ const DayColumn = memo(function DayColumn({
               block.hidden && styles.blockHidden,
               block.key === movingKey && styles.blockMoving,
               compact && styles.blockCompact,
+              narrow && styles.blockNarrow,
               pressed && styles.pressed,
             ]}
           >
@@ -1312,6 +1440,8 @@ const DayColumn = memo(function DayColumn({
                   accessible={false}
                 />
               ) : null}
+              {course ? <GraduationCap size={11} color={ON_COURSE} /> : null}
+              {block.dot ? <View style={[styles.phoneDot, { backgroundColor: block.dot }]} /> : null}
               {block.time ? <Text style={[styles.blockTime, { color: look.color }]}>{block.time}</Text> : null}
               {block.mandatory ? <Flag size={10} color={PLANNING.danger} /> : null}
               {block.done ? <Check size={11} color={look.color} /> : null}
@@ -1323,7 +1453,7 @@ const DayColumn = memo(function DayColumn({
                 </View>
               ) : null}
             </View>
-            <Text numberOfLines={lines} style={[styles.blockTitle, { color: look.title }, block.done && styles.struck]}>
+            <Text numberOfLines={lines} style={[styles.blockTitle, narrow && styles.blockTitleNarrow, { color: look.title }, block.done && styles.struck]}>
               {block.title}
             </Text>
             {height > 70 && block.place ? (
@@ -1524,6 +1654,7 @@ const styles = StyleSheet.create({
   headClip: { flex: 1, overflow: 'hidden' },
   dayHead: { paddingHorizontal: 3, paddingBottom: 4, gap: 3 },
   dayLabel: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5 },
+  dayLabelNarrow: { flexDirection: 'column', gap: 0 },
   dayName: { ...TYPE.small, fontFamily: FONTS.medium, color: COLORS.body },
   dayNumber: { minWidth: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
   dayNumberToday: { backgroundColor: COLORS.yellow },
@@ -1539,7 +1670,9 @@ const styles = StyleSheet.create({
     borderColor: COLORS.line2,
   },
   chipVtk: { backgroundColor: COLORS.lowBg, borderColor: COLORS.yellowDeep },
-  chipText: { fontFamily: FONTS.medium, fontSize: 11, color: COLORS.ink },
+  chipText: { flexShrink: 1, fontFamily: FONTS.medium, fontSize: 11, color: COLORS.ink },
+  chipRow: { flexDirection: 'row', alignItems: 'center', gap: 3 },
+  chipExam: { fontFamily: FONTS.semibold },
 
   body: { flexDirection: 'row' },
   gutter: { width: GUTTER },
@@ -1568,11 +1701,13 @@ const styles = StyleSheet.create({
   },
   blockVtk: { borderWidth: 1.5 },
   blockPersonal: { borderWidth: 1.5, borderStyle: 'dashed' },
+  phoneDot: { width: 7, height: 7, borderRadius: 3.5 },
   blockLogo: { width: 18, height: 10 },
   blockMandatory: { borderLeftWidth: 3, borderLeftColor: PLANNING.danger },
   blockHidden: { borderStyle: 'dashed', opacity: 0.5 },
   blockMoving: { opacity: 0.3 },
   blockCompact: { paddingVertical: 2, justifyContent: 'center' },
+  blockNarrow: { paddingHorizontal: 3 },
   blockTop: { flexDirection: 'row', alignItems: 'center', gap: 3 },
   blockBadge: { marginLeft: 'auto', paddingHorizontal: 4, borderRadius: RADIUS.pill, backgroundColor: COLORS.band, flexShrink: 1 },
   blockBadgeText: { fontFamily: FONTS.bold, fontSize: 9, lineHeight: 13, color: COLORS.onDark },
@@ -1587,6 +1722,7 @@ const styles = StyleSheet.create({
   friendLegendAction: { ...TYPE.small, fontFamily: FONTS.semibold, color: COLORS.strong, textDecorationLine: 'underline' },
   blockTime: { fontFamily: FONTS.semibold, fontSize: 10.5, fontVariant: ['tabular-nums'] },
   blockTitle: { fontFamily: FONTS.semibold, fontSize: 12, lineHeight: 15, color: COLORS.ink },
+  blockTitleNarrow: { fontSize: 11, lineHeight: 14 },
   blockPlace: { fontFamily: FONTS.regular, fontSize: 10.5, marginTop: 1 },
   done: { opacity: 0.55 },
   struck: { textDecorationLine: 'line-through' },

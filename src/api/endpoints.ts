@@ -13,6 +13,7 @@ import type {
   AppBusRides,
   AppTrainConnections,
   AppAdminDashboard,
+  AppLogisticsAdmin,
   AppAlma,
   AppAlbumDetail,
   AppBurgieclanCourse,
@@ -42,6 +43,8 @@ import type {
   AppPiano,
   AppDuel,
   AppFriendCode,
+  AppGameAttempt,
+  AppAlmadleBoard,
   AppGameBoard,
   AppGameKey,
   AppGameScoreResult,
@@ -49,6 +52,7 @@ import type {
   AppQuizAnswerResult,
   AppSpel,
   AppFriends,
+  AppFriendSearch,
   AppFriendTimetable,
   AppPlanning,
   AppPlanningOperation,
@@ -69,12 +73,19 @@ import type {
   AppStudyCityPeriod,
   AppStudyCollection,
   AppStudyGroupBoard,
+  AppStudyGroupCity,
+  AppStudyGroupExams,
+  AppStudyExamsSoon,
+  AppStudyExamWishResult,
+  AppStudyGroupCityPeriod,
   AppStudyMemberStats,
   AppStudySittingChange,
+  AppStudyRuinCleared,
   AppStudyLandmarkKey,
   AppStudyMode,
   AppStudyMemberIsland,
   AppStudyNoteKind,
+  AppStudyBreakRequest,
   AppStudyNudgeKind,
   AppStudyNudgeResult,
   AppStudyShop,
@@ -97,6 +108,7 @@ import type {
   AppVoucherRedeemResult,
   AppVouchers,
 } from './contract';
+import { studyBuildingMinutes } from './contract';
 
 /**
  * De endpoints van de app-API. Eén regel per aanroep, zodat de schermen niets van
@@ -428,9 +440,14 @@ export function startStudySession(input: {
   building?: string;
   /** De index in `STUDY_POMODOROS`. */
   pomodoro?: number;
+  /** Bij een pomodoro: de pauze zelf nemen, en tot dan telt de tijd door (intake #43). */
+  manualBreaks?: boolean;
   tasks?: AppStudyTask[];
 } & AllowedApps): Promise<AppStudyOverview> {
-  return apiFetch(appApi('/studeren/sessie'), { method: 'POST', body: input });
+  // De duur die de app bij het gebouw toont, zodat de timer daarmee loopt: een app van voor
+  // 18 december 2026 stuurt ze niet, en krijgt dan de duur van toen (intake #38).
+  const minutes = input.building && input.mode !== 'stopwatch' ? (studyBuildingMinutes(input.building) ?? undefined) : undefined;
+  return apiFetch(appApi('/studeren/sessie'), { method: 'POST', body: { ...input, minutes } });
 }
 
 /**
@@ -576,6 +593,37 @@ export function fetchStudyGroupBoard(groupId: string, period: AppStudyGroupBoard
   return apiFetch(appApi(`/studeren/groepen/${encodeURIComponent(groupId)}/stand?periode=${period}&terug=${back}`));
 }
 
+/**
+ * Wat de groep bouwde in een dag, week, maand of de lopende periode; `back` 1 is de vorige. Met
+ * `alle=1` elk gebouw (21 december 2026): de stad groeit mee, en daarboven komt er een eiland bij.
+ */
+export function fetchStudyGroupCity(groupId: string, period: AppStudyGroupCityPeriod, back: number): Promise<AppStudyGroupCity> {
+  return apiFetch(appApi(`/studeren/groepen/${encodeURIComponent(groupId)}/eiland?periode=${period}&terug=${back}&alle=1`));
+}
+
+/** De examens van een groep, voor de examenkalender (december 2026). */
+export function fetchStudyGroupExams(groupId: string, locale: AppLocale): Promise<AppStudyGroupExams> {
+  return apiFetch(appApi(`/studeren/groepen/${encodeURIComponent(groupId)}/examens?locale=${locale}`));
+}
+
+/** Examens van je groepsgenoten vandaag en morgen, en wie jou succes wenste (Home). */
+export function fetchStudyExamsSoon(locale: AppLocale): Promise<AppStudyExamsSoon> {
+  return apiFetch(appApi(`/studeren/examens?locale=${locale}`));
+}
+
+/** Of je groepen je examens zien. */
+export function setShareExams(share: boolean, locale: AppLocale): Promise<AppStudyExamsSoon> {
+  return apiFetch(appApi(`/studeren/examens?locale=${locale}`), { method: 'PUT', body: { share } });
+}
+
+/** Een groepsgenoot succes wensen; zonder `message` het standaardbericht. */
+export function wishExamLuck(examId: string, message: string | null, locale: AppLocale): Promise<AppStudyExamWishResult> {
+  return apiFetch(appApi(`/studeren/examens/succes?locale=${locale}`), {
+    method: 'POST',
+    body: message ? { examId, message } : { examId },
+  });
+}
+
 /** De cijfers van een groepsgenoot, zoals in YeolPumTa. */
 export function fetchStudyMemberStats(
   groupId: string,
@@ -588,14 +636,24 @@ export function fetchStudyMemberStats(
   );
 }
 
-/** Een vorige keer zitten inkorten, nooit langer dan ze was. */
-export function shortenStudySitting(id: string, seconds: number): Promise<AppStudySittingChange> {
-  return apiFetch(appApi(`/studeren/sessies/${encodeURIComponent(id)}`), { method: 'PATCH', body: { seconds } });
+/** Een vorige keer zitten een ander begin en einde geven; tijd erbij levert geen bakstenen op. */
+export function editStudySitting(id: string, startedAt: string, endedAt: string): Promise<AppStudySittingChange> {
+  return apiFetch(appApi(`/studeren/sessies/${encodeURIComponent(id)}`), { method: 'PATCH', body: { startedAt, endedAt } });
 }
 
 /** Na een stopwatch zelf het gebouw kiezen, uit wat niet langer duurt dan je zat. */
 export function chooseStopwatchBuilding(id: string, building: string): Promise<AppStudySittingChange> {
   return apiFetch(appApi(`/studeren/sessies/${encodeURIComponent(id)}`), { method: 'PATCH', body: { building } });
+}
+
+/** Na een timer of pomodoro van je overuren een tweede gebouw maken; `null` geeft de tijd terug. */
+export function chooseOvertimeBuilding(id: string, building: string | null): Promise<AppStudySittingChange> {
+  return apiFetch(appApi(`/studeren/sessies/${encodeURIComponent(id)}`), { method: 'PATCH', body: { overtime: building } });
+}
+
+/** Een vorige keer achteraf een vak geven; een lege tekst haalt het weg. */
+export function setStudySittingSubject(id: string, subject: string): Promise<AppStudySittingChange> {
+  return apiFetch(appApi(`/studeren/sessies/${encodeURIComponent(id)}`), { method: 'PATCH', body: { subject } });
 }
 
 /** Een vorige keer zitten weggooien. */
@@ -634,6 +692,11 @@ export function buyStudyFreeDay(date: string): Promise<AppStudyOverview> {
   return apiFetch(appApi('/studeren/vrije-dag'), { method: 'POST', body: { date } });
 }
 
+/** Een ruïne van je eiland laten ruimen, voor `STUDY_RUIN_CLEAR_PRICE` bakstenen. */
+export function clearStudyRuin(id: string): Promise<AppStudyRuinCleared> {
+  return apiFetch(appApi(`/studeren/ruines/${encodeURIComponent(id)}`), { method: 'DELETE' });
+}
+
 export function setStudyTasks(buildId: string, tasks: AppStudyTask[]): Promise<AppStudyOverview> {
   return apiFetch(appApi('/studeren/taken'), { method: 'PUT', body: { buildId, tasks } });
 }
@@ -643,6 +706,16 @@ export function sendStudyNudge(
   input: { kind: 'pause' } | { kind: Exclude<AppStudyNudgeKind, 'pause'>; userId: string },
 ): Promise<AppStudyNudgeResult> {
   return apiFetch(appApi(`/studeren/groepen/${encodeURIComponent(groupId)}/bericht`), { method: 'POST', body: input });
+}
+
+/** Een vraag om pauze en wie eraan komt (december 2026). */
+export function fetchStudyBreak(id: string): Promise<AppStudyBreakRequest> {
+  return apiFetch(appApi(`/studeren/pauzes/${encodeURIComponent(id)}`));
+}
+
+/** "Ik kom eraan!" (`true`), of toch niet. Wie pauze vroeg, krijgt een melding. */
+export function replyToStudyBreak(id: string, coming: boolean): Promise<AppStudyBreakRequest> {
+  return apiFetch(appApi(`/studeren/pauzes/${encodeURIComponent(id)}/kom`), { method: coming ? 'POST' : 'DELETE' });
 }
 
 /** Het eiland van een groepsgenoot, zoals je het op bezoek ziet. */
@@ -696,6 +769,26 @@ export function fetchFriendInvite(code: string): Promise<AppFriendInvite> {
   return apiFetch(appApi(`/vrienden/uitnodiging/${encodeURIComponent(code)}`));
 }
 
+/** Leden op naam, om een verzoek te sturen. Minder dan drie letters geeft niets. */
+export function searchFriends(query: string): Promise<AppFriendSearch> {
+  return apiFetch<AppFriendSearch>(appApi('/vrienden/zoek', { q: query.trim() }));
+}
+
+/** Een verzoek sturen; vroeg die ander jou al, dan staat hij meteen in `added`. */
+export function sendFriendRequest(ref: string): Promise<AppFriends> {
+  return apiFetch<AppFriends>(appApi('/vrienden/verzoeken'), { method: 'POST', body: { ref } });
+}
+
+/** Een verzoek aan jou aanvaarden of weigeren. */
+export function answerFriendRequest(id: string, accept: boolean): Promise<AppFriends> {
+  return apiFetch<AppFriends>(appApi(`/vrienden/verzoeken/${encodeURIComponent(id)}`), { method: 'POST', body: { accept } });
+}
+
+/** Je eigen verzoek intrekken. */
+export function withdrawFriendRequest(id: string): Promise<AppFriends> {
+  return apiFetch<AppFriends>(appApi(`/vrienden/verzoeken/${encodeURIComponent(id)}`), { method: 'DELETE' });
+}
+
 export function removeFriend(id: string): Promise<AppFriends> {
   return apiFetch<AppFriends>(appApi(`/vrienden/${encodeURIComponent(id)}`), { method: 'DELETE' });
 }
@@ -709,6 +802,11 @@ export function fetchFriendTimetable(id: string): Promise<AppFriendTimetable> {
 
 export function fetchAdminDashboard(locale: AppLocale): Promise<AppAdminDashboard> {
   return apiFetch<AppAdminDashboard>(appApi('/beheer', { locale }));
+}
+
+/** Het beheer van de uitleendienst, voor wie `logistiek.manage` heeft. */
+export function fetchLogisticsAdmin(locale: AppLocale): Promise<AppLogisticsAdmin> {
+  return apiFetch<AppLogisticsAdmin>(appApi('/beheer/logistiek', { locale }));
 }
 
 /** De voordeur op afstand openen; de Pi kan even nodig hebben. */
@@ -917,6 +1015,29 @@ export function answerQuiz(
 
 export function submitGameScore(game: AppGameKey, score: number): Promise<AppGameScoreResult> {
   return apiFetch<AppGameScoreResult>(appApi('/spel/scores'), { method: 'POST', body: { game, score } });
+}
+
+/**
+ * De volgende poging van een spel: voor iedereen dezelfde puzzel op dezelfde plaats
+ * in de reeks. De teller gaat op bij het starten, niet bij de score.
+ */
+export function startGameAttempt(game: AppGameKey): Promise<AppGameAttempt> {
+  return apiFetch<AppGameAttempt>(appApi(`/spel/scores/${encodeURIComponent(game)}/start`), { method: 'POST' });
+}
+
+/** Almadle: de ranglijst van die dag bij jou en je vrienden. */
+export function fetchAlmadleBoard(date: string): Promise<AppAlmadleBoard> {
+  return apiFetch<AppAlmadleBoard>(appApi('/spel/almadle', { date }));
+}
+
+/** Almadle: het spel van die dag geopend. De klok loopt op de server vanaf de eerste keer. */
+export function startAlmadleClock(date: string): Promise<AppAlmadleBoard> {
+  return apiFetch<AppAlmadleBoard>(appApi('/spel/almadle/start'), { method: 'POST', body: { date } });
+}
+
+/** Almadle: het einde van je spel van die dag. Enkel het eerste telt. */
+export function finishAlmadleGame(input: { date: string; guesses: number; won: boolean }): Promise<AppAlmadleBoard> {
+  return apiFetch<AppAlmadleBoard>(appApi('/spel/almadle'), { method: 'POST', body: input });
 }
 
 export function fetchGameBoard(game: AppGameKey): Promise<AppGameBoard> {

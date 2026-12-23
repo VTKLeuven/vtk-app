@@ -23,7 +23,7 @@ export type AppPlace = {
   params?: Record<string, string>;
 };
 
-type Needs = 'viewer' | 'scan' | 'admin' | 'transport';
+type Needs = 'viewer' | 'scan' | 'admin' | 'transport' | 'logistics';
 type Entry = AppPlace & { words: string; needs?: Needs };
 
 const KALENDER = t('Kalender', 'Calendar');
@@ -37,7 +37,7 @@ const ENTRIES: Entry[] = [
   { key: 'blokplanner', label: t('Blokkalender en examens', 'Study period and exams'), where: t('Kalender › Planning › Blok', 'Calendar › Planning › Study period'), pathname: '/kalender', params: { tab: 'planning', blok: '1' }, words: 'blok blokkalender blokplanning examen examens examenrooster taken leerstof verdelen todo exam exams study period tasks planner' },
   { key: 'punten', label: t('Punten berekenen', 'Grade calculator'), where: t('Kalender › Planning › Blok', 'Calendar › Planning › Study period'), pathname: '/punten', words: 'punten punt gemiddelde studiepunten resultaat resultaten slagen grade grades average gpa ects credits score' },
   { key: 'evenementen', label: t('Evenementen', 'Events'), where: KALENDER, pathname: '/kalender', params: { tab: 'agenda' }, words: 'evenement evenementen activiteiten agenda feest cantus party events activities' },
-  { key: 'vrienden', label: t('Vrienden en hun lessen', 'Friends and their lessons'), where: KALENDER, pathname: '/vrienden', words: 'vrienden vriend rooster delen qr friends friend share timetable', needs: 'viewer' },
+  { key: 'vrienden', label: t('Vrienden en hun lessen', 'Friends and their lessons'), where: KALENDER, pathname: '/vrienden', words: 'vrienden vriend verzoek toevoegen rooster delen qr request add friends friend share timetable', needs: 'viewer' },
   { key: 'lokalen', label: t('Lokalen', 'Rooms'), where: t('Meer › Doen', 'More › Do'), pathname: '/lokalen', words: 'lokaal lokalen aula auditorium zaal gebouw kaart campus arenberg route rooms room building map' },
   // Studies
   { key: 'blokken', label: t('Samen blokken', 'Study together'), where: 'Studies', pathname: '/studies', params: { tab: 'blokken' }, words: 'studietimer study timer blokken studeren timer stopwatch pomodoro focus groep studeergroep study studying together group' },
@@ -72,6 +72,7 @@ const ENTRIES: Entry[] = [
   { key: 'almadle', label: 'Almadle', where: t('Home › Spelen', 'Home › Games'), pathname: '/almadle', words: 'almadle wordle alma gerecht raden dish guess' },
   { key: 'deur', label: t('Tickets scannen', 'Scan tickets'), where: MEER, pathname: '/deur', words: 'scan scannen scanner deur tickets door', needs: 'scan' },
   { key: 'beheer', label: t('Beheer', 'Admin'), where: MEER, pathname: '/beheer', words: 'beheer admin bestuur', needs: 'admin' },
+  { key: 'beheerlogistiek', label: t('Beheer Logistiek', 'Logistics admin'), where: MEER, pathname: '/beheer-logistiek', words: 'logistiek beheer aanvragen loods ritten logistics admin requests warehouse', needs: 'logistics' },
   { key: 'vervoer', label: 'Transport', where: MEER, pathname: '/vervoer', words: 'transport logistiek rit ritten auto camionette angela logistics van rides', needs: 'transport' },
   // Instellingen
   { key: 'instellingen', label: t('Instellingen', 'Settings'), where: MEER, pathname: '/voorkeuren', words: 'instellingen voorkeuren settings preferences' },
@@ -82,6 +83,7 @@ const ENTRIES: Entry[] = [
   { key: 'knop', label: t('Ronde knop op Home', 'Round button on Home'), where: INSTELLINGEN, pathname: '/voorkeuren', params: { open: 'shortcut' }, words: 'ronde knop snelkoppeling round button shortcut', needs: 'viewer' },
   { key: 'meldingen', label: t('Meldingen', 'Notifications'), where: INSTELLINGEN, pathname: '/meldingen', words: 'melding meldingen push herinnering geluid notification notifications reminder alerts' },
   { key: 'naarhuis', label: t('Je station en je adres', 'Your station and address'), where: INSTELLINGEN, pathname: '/naar-huis', words: 'naar huis going home station thuis huis adres kot trein bus home address station' },
+  { key: 'spelletjesuit', label: t('Spelletjes een tijd uitzetten', 'Turn off games for a while'), where: INSTELLINGEN, pathname: '/voorkeuren', words: 'spelletjes spelen uitzetten stoppen afleiding blokkeren games off block distraction' },
   { key: 'feedback', label: t('Feedback over de app', 'Feedback on the app'), where: INSTELLINGEN, pathname: '/web', words: 'feedback fout bug probleem idee suggestie melden problem idea suggestion report' },
   { key: 'profiel', label: t('Je account', 'Your account'), where: MEER, pathname: '/profiel', words: 'account profiel gegevens uitloggen verwijderen profile log out logout delete details', needs: 'viewer' },
   { key: 'inloggen', label: t('Inloggen', 'Log in'), where: MEER, pathname: '/inloggen', words: 'inloggen aanmelden login log in sign' },
@@ -99,6 +101,7 @@ function visible(entry: Entry, viewer: AppViewer | null, abilities: AppBootstrap
   if (entry.needs === 'viewer') return viewer !== null;
   if (entry.needs === 'scan') return abilities?.scanTickets === true;
   if (entry.needs === 'admin') return abilities?.admin === true;
+  if (entry.needs === 'logistics') return abilities?.logisticsAdmin === true;
   if (entry.needs === 'transport') return abilities?.transport === true;
   return true;
 }

@@ -8,8 +8,12 @@ import { getPref, setPref } from './storage';
  * snelknop in de kop.
  */
 
-/** De blokken van "Voor jou". `blok` is je dag uit de blokkalender (enkel in de blok), `taken` alles wat de server als taak stuurt (tickets, shiften, ...). */
-export const FOR_YOU_KEYS = ['blok', 'trein', 'broodjes', 'taken', 'bakske', 'bib'] as const;
+/**
+ * De blokken van "Voor jou". `examens` (december 2026): wie van je groepen vandaag of morgen
+ * examen heeft. `blok` is je dag uit de blokkalender (enkel in de blok), `taken` alles wat de
+ * server als taak stuurt (tickets, shiften, ...).
+ */
+export const FOR_YOU_KEYS = ['examens', 'blok', 'trein', 'broodjes', 'taken', 'bakske', 'bib'] as const;
 export type ForYouKey = (typeof FOR_YOU_KEYS)[number];
 
 /** De tegels die onder "Snel naar" kunnen staan; de eerste zes staan er standaard. */
@@ -48,8 +52,16 @@ function readList<T extends string>(pref: string, allowed: readonly T[], fallbac
       if (Array.isArray(parsed)) {
         const known = parsed.filter((key): key is T => (allowed as readonly string[]).includes(key as string));
         value = [...new Set(known)];
-        // Een blok dat er later bijkwam, staat onderaan en valt niet weg.
-        if (complete) for (const key of allowed) if (!value.includes(key)) value.push(key);
+        // Een blok dat er later bijkwam, valt niet weg: het staat op zijn plaats uit de
+        // standaardvolgorde (de examens bovenaan), na wat daar al voor stond.
+        if (complete) {
+          for (const key of allowed) {
+            if (value.includes(key)) continue;
+            const before = allowed.slice(0, allowed.indexOf(key)).filter((other) => value.includes(other));
+            const at = before.length === 0 ? 0 : value.indexOf(before[before.length - 1]) + 1;
+            value.splice(at, 0, key);
+          }
+        }
       }
     } catch {
       value = [...fallback];

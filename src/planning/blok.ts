@@ -132,14 +132,6 @@ export function shiftMonth(month: string, by: number): string {
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
 }
 
-/** De komende weken, vanaf deze: tot en met je laatste examen, minstens vier en hoogstens vijf. */
-export function comingWeeks(today: string, exams: { date: string }[]): string[][] {
-  const first = mondayOf(today);
-  const last = exams.reduce((latest, exam) => (exam.date > latest ? exam.date : latest), today);
-  const count = Math.min(5, Math.max(4, Math.floor(daysBetween(first, last) / 7) + 1));
-  return Array.from({ length: count }, (_, week) => Array.from({ length: 7 }, (_, day) => addDays(first, week * 7 + day)));
-}
-
 /** "vandaag", "morgen", "over 12 dagen". */
 export function dayDistance(date: string, today: string): string {
   const days = daysBetween(today, date);

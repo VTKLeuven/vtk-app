@@ -1,11 +1,12 @@
 import { Check, ChevronRight, LockKeyhole } from 'lucide-react-native';
-import { useEffect, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Pressable, Share, StyleSheet, Text, View } from 'react-native';
 
 import type { AppStudyGroup, AppStudyMemberState, AppStudyPeriod } from '../../api/contract';
 import { fetchStudyGroupBoard } from '../../api/endpoints';
 import { messageFor, useResource } from '../../api/useResource';
 import { buildingName } from '../../blokken/buildings';
+import { studyTier, studyTierHours } from '../../blokken/status';
 import type { FigureKey } from '../../blokken/sprites';
 import { formatSpan } from '../../format';
 import { t } from '../../i18n';
@@ -165,9 +166,9 @@ function PresentList({ group }: { group: AppStudyGroup }) {
 }
 
 /** Eén regel bovenaan een grote groep; een tik toont wie er zit. */
-function PresentRow({ group }: { group: AppStudyGroup }) {
+const PresentRow = memo(function PresentRow({ group }: { group: AppStudyGroup }) {
   const [open, setOpen] = useState(false);
-  const present = presentMembers(group);
+  const present = useMemo(() => presentMembers(group), [group]);
   return (
     <>
       <Pressable
@@ -187,7 +188,7 @@ function PresentRow({ group }: { group: AppStudyGroup }) {
       ) : null}
     </>
   );
-}
+});
 
 function MoreButton({ all, count, onPress }: { all: boolean; count: number; onPress: () => void }) {
   return (
@@ -210,22 +211,29 @@ const GRID_PREVIEW = 16;
  * Is dat nog niet genoeg, dan komen er letters bij.
  */
 export function shortNames(members: { userId: string; name: string }[]): Map<string, string> {
-  const parts = members.map((member) => {
+  type Person = { id: string; first: string; last: string };
+  const byFirst = new Map<string, Person[]>();
+  for (const member of members) {
     const words = member.name.trim().split(/\s+/);
-    return { id: member.userId, first: words[0] ?? member.name, last: words.slice(1).join(' ') };
-  });
+    const person: Person = { id: member.userId, first: words[0] ?? member.name, last: words.slice(1).join(' ') };
+    const key = person.first.toLowerCase();
+    const bucket = byFirst.get(key);
+    if (bucket) bucket.push(person);
+    else byFirst.set(key, [person]);
+  }
   const result = new Map<string, string>();
-  for (const person of parts) {
-    const same = parts.filter((other) => other.first.toLowerCase() === person.first.toLowerCase());
-    if (same.length === 1 || !person.last) {
-      result.set(person.id, person.first);
-      continue;
+  for (const same of byFirst.values()) {
+    for (const person of same) {
+      if (same.length === 1 || !person.last) {
+        result.set(person.id, person.first);
+        continue;
+      }
+      let length = 1;
+      const prefix = (last: string) => last.slice(0, length).toLowerCase();
+      while (length < person.last.length && same.some((other) => other.id !== person.id && prefix(other.last) === prefix(person.last)))
+        length += 1;
+      result.set(person.id, `${person.first} ${person.last.slice(0, length)}`);
     }
-    let length = 1;
-    const prefix = (last: string) => last.slice(0, length).toLowerCase();
-    while (length < person.last.length && same.some((other) => other.id !== person.id && prefix(other.last) === prefix(person.last)))
-      length += 1;
-    result.set(person.id, `${person.first} ${person.last.slice(0, length)}`);
   }
   return result;
 }
@@ -239,7 +247,24 @@ type Row = {
   memberCount?: number;
   member?: AppStudyMemberState;
 };
-type Scope = 'dag' | 'week' | 'maand' | 'period';
+type RankedRow = Row & { place: number };
+export type Scope = 'dag' | 'week' | 'maand' | 'period';
+
+const EMPTY_POSTS: NonNullable<AppStudyGroup['posts']> = [];
+const EMPTY_NUMBER_MAP = new Map<string, number>();
+const EMPTY_STANDINGS: PostStanding[] = [];
+const EMPTY_RANKED: RankedRow[] = [];
+
+function toStanding(row: RankedRow): PostStanding {
+  return {
+    key: row.key,
+    name: row.name,
+    memberCount: row.memberCount ?? 0,
+    mine: row.mine,
+    seconds: row.seconds,
+    place: row.place,
+  };
+}
 
 /**
  * De kop van je groep en de ranglijst (december 2026, naar de mockups "Je groep" en
@@ -251,11 +276,12 @@ type Scope = 'dag' | 'week' | 'maand' | 'period';
  * van die persoon (`studiegenoot/[id]`). De lopende week komt uit het
  * overzicht, want dat ververst vanzelf; de rest vraagt ze apart op.
  */
-export function GroupBoard({
+export const GroupBoard = memo(function GroupBoard({
   group,
   period,
   onRemove,
   onOpen,
+  onPeriod,
 }: {
   group: AppStudyGroup;
   period: AppStudyPeriod | null;
@@ -263,6 +289,8 @@ export function GroupBoard({
   onRemove?: (member: AppStudyMemberState) => void;
   /** Een tik op een naam: de cijfers van die persoon. */
   onOpen?: (member: AppStudyMemberState) => void;
+  /** Welke periode er open staat, zodat het eiland van de groep ze volgt. */
+  onPeriod?: (scope: Scope, back: number) => void;
 }) {
   // Zoals in YeolPumTa opent de ranglijst op vandaag (december 2026).
   const [scope, setScope] = useState<Scope>('dag');
@@ -271,47 +299,69 @@ export function GroupBoard({
   const [all, setAll] = useState(false);
   const [picked, setPicked] = useState<PickedPost | null>(null);
   const nudges = useNudges(group);
+  const nudgesPressRef = useRef(nudges.press);
+  useEffect(() => {
+    nudgesPressRef.current = nudges.press;
+  });
+  const onNudgeMember = useCallback((member: AppStudyMemberState) => {
+    nudgesPressRef.current(member);
+  }, []);
   const older = useOlderMap(scope);
-  const others = group.members.some((member) => !member.isYou && !member.paused);
+  useEffect(() => {
+    onPeriod?.(scope, scope === 'period' ? 0 : back);
+  }, [scope, back, onPeriod]);
+  const others = useMemo(() => group.members.some((member) => !member.isYou && !member.paused), [group.members]);
   const big = group.memberCount > 8;
   const periodName = period?.kind === 'blok' ? t('Blok', 'Exams') : t('Semester', 'Semester');
-  const scopes: { value: Scope; label: string }[] = [
-    { value: 'dag', label: t('Dag', 'Day') },
-    { value: 'week', label: t('Week', 'Week') },
-    { value: 'maand', label: t('Maand', 'Month') },
-    ...(period ? [{ value: 'period' as const, label: periodName }] : []),
-  ];
-  const page = (pageBack: number) => (
-    <BoardPage
-      group={group}
-      period={period}
-      scope={scope}
-      back={pageBack}
-      by={by}
-      onBy={setBy}
-      all={all}
-      onAll={setAll}
-      nudges={nudges}
-      onOpen={onOpen}
-      onRemove={onRemove}
-      onPick={setPicked}
-      onBack={setBack}
-      onOlder={older.report}
-    />
+  const hasPeriod = Boolean(period);
+  const scopes = useMemo<{ value: Scope; label: string }[]>(
+    () => [
+      { value: 'dag', label: t('Dag', 'Day') },
+      { value: 'week', label: t('Week', 'Week') },
+      { value: 'maand', label: t('Maand', 'Month') },
+      ...(hasPeriod ? [{ value: 'period' as const, label: periodName }] : []),
+    ],
+    [hasPeriod, periodName],
   );
+  const onScopeChange = useCallback((next: Scope) => {
+    setScope(next);
+    setBack(0);
+  }, []);
+  const page = useCallback(
+    (pageBack: number) => (
+      <BoardPage
+        group={group}
+        period={period}
+        scope={scope}
+        back={pageBack}
+        by={by}
+        onBy={setBy}
+        all={all}
+        onAll={setAll}
+        nudgedIds={nudges.sent}
+        onNudge={onNudgeMember}
+        onOpen={onOpen}
+        onRemove={onRemove}
+        onPick={setPicked}
+        onBack={setBack}
+        onOlder={older.report}
+      />
+    ),
+    [group, period, scope, by, all, nudges.sent, onNudgeMember, onOpen, onRemove, older.report],
+  );
+  const pickedMembers = useMemo(() => {
+    if (!picked) return [];
+    const postName = picked.standing.name;
+    return group.members
+      .filter((member) => (member.post ?? '').split(' · ').includes(postName))
+      .sort((a, b) => (picked.seconds.get(b.userId) ?? 0) - (picked.seconds.get(a.userId) ?? 0) || a.name.localeCompare(b.name, 'nl'));
+  }, [picked, group.members]);
 
   return (
     <>
       {big ? <PresentRow group={group} /> : null}
 
-      <Segments
-        value={scope}
-        options={scopes}
-        onChange={(next) => {
-          setScope(next);
-          setBack(0);
-        }}
-      />
+      <Segments value={scope} options={scopes} onChange={onScopeChange} />
       {/* De dagen als pagina's: opzij vegen zoals tussen de tabbladen van Studies (december 2026). */}
       {scope === 'period' ? (
         <View style={styles.swipe}>{page(0)}</View>
@@ -335,56 +385,47 @@ export function GroupBoard({
               </Text>
             </View>
           </View>
-          <GroupPhotoCard
-            title={picked.standing.name}
-            members={group.members.filter((member) => (member.post ?? '').split(' · ').includes(picked.standing.name))}
-            total={picked.standing.memberCount}
-          />
+          <GroupPhotoCard title={picked.standing.name} members={pickedMembers} total={picked.standing.memberCount} />
           <CardList>
-            {group.members
-              .filter((member) => (member.post ?? '').split(' · ').includes(picked.standing.name))
-              .sort(
-                (a, b) => (picked.seconds.get(b.userId) ?? 0) - (picked.seconds.get(a.userId) ?? 0) || a.name.localeCompare(b.name, 'nl'),
-              )
-              .map((member) => (
-                <Pressable
-                  key={member.userId}
-                  disabled={!onOpen}
-                  accessibilityRole={onOpen ? 'button' : undefined}
-                  accessibilityHint={onOpen ? t('Toont de cijfers', 'Shows the statistics') : undefined}
-                  onPress={() => {
-                    setPicked(null);
-                    onOpen?.(member);
-                  }}
-                  style={({ pressed }) => [styles.rank, pressed && styles.pressed]}
-                >
-                  <MemberAvatar member={member} size={40} ring={false} />
-                  <View style={styles.flex}>
-                    <Text style={[styles.name, member.isYou && styles.mine]} numberOfLines={1}>
-                      {member.isYou ? t('Jij', 'You') : member.name}
-                    </Text>
-                    {picked.now ? <Status member={member} timed /> : null}
+            {pickedMembers.map((member) => (
+              <Pressable
+                key={member.userId}
+                disabled={!onOpen}
+                accessibilityRole={onOpen ? 'button' : undefined}
+                accessibilityHint={onOpen ? t('Toont de cijfers', 'Shows the statistics') : undefined}
+                onPress={() => {
+                  setPicked(null);
+                  onOpen?.(member);
+                }}
+                style={({ pressed }) => [styles.rank, pressed && styles.pressed]}
+              >
+                <MemberAvatar member={member} size={40} ring={false} />
+                <View style={styles.flex}>
+                  <Text style={[styles.name, member.isYou && styles.mine]} numberOfLines={1}>
+                    {member.isYou ? t('Jij', 'You') : member.name}
+                  </Text>
+                  {picked.now ? <Status member={member} timed /> : null}
+                </View>
+                <Text style={styles.time}>{formatSpan(picked.seconds.get(member.userId) ?? 0)}</Text>
+                {others && !member.isYou && !member.paused ? (
+                  <View style={styles.nudge}>
+                    <NudgeButton member={member} nudges={nudges} />
                   </View>
-                  <Text style={styles.time}>{formatSpan(picked.seconds.get(member.userId) ?? 0)}</Text>
-                  {others && !member.isYou && !member.paused ? (
-                    <View style={styles.nudge}>
-                      <NudgeButton member={member} nudges={nudges} />
-                    </View>
-                  ) : null}
-                </Pressable>
-              ))}
+                ) : null}
+              </Pressable>
+            ))}
           </CardList>
         </Sheet>
       ) : null}
     </>
   );
-}
+});
 
 /** Een post in het blad, met de tijden van de periode waarop je tikte. */
 type PickedPost = { standing: PostStanding; seconds: Map<string, number>; now: boolean };
 
 /** Eén periode van de ranglijst: het totaal met de pijlen, het doel en de ranglijst. Haalt zichzelf op. */
-function BoardPage({
+const BoardPage = memo(function BoardPage({
   group,
   period,
   scope,
@@ -393,7 +434,8 @@ function BoardPage({
   onBy,
   all,
   onAll,
-  nudges,
+  nudgedIds,
+  onNudge,
   onOpen,
   onRemove,
   onPick,
@@ -408,14 +450,15 @@ function BoardPage({
   onBy: (next: 'person' | 'post') => void;
   all: boolean;
   onAll: (next: boolean) => void;
-  nudges: ReturnType<typeof useNudges>;
+  nudgedIds: string[];
+  onNudge: (member: AppStudyMemberState) => void;
   onOpen?: (member: AppStudyMemberState) => void;
   onRemove?: (member: AppStudyMemberState) => void;
   onPick: (picked: PickedPost) => void;
   onBack: (next: number) => void;
   onOlder: (back: number, value: boolean) => void;
 }) {
-  const posts = group.posts ?? [];
+  const posts = group.posts ?? EMPTY_POSTS;
   const asked = scope === 'period' ? 'week' : scope;
   const resource = useResource(
     'studiegroep-stand',
@@ -433,83 +476,103 @@ function BoardPage({
     if (running) void reload();
   }, [running, group.weekSeconds, reload]);
   const ready = live || scope === 'period' || board !== null;
-  const secondsOf = new Map(board?.members.map((member) => [member.userId, member.seconds]));
-  const averageOf = new Map(board?.posts.map((post) => [post.slug, post.averageSeconds]));
+  const needsBoard = !live && scope !== 'period';
+  const secondsOf = useMemo(
+    () => (needsBoard ? new Map(board?.members.map((member) => [member.userId, member.seconds])) : EMPTY_NUMBER_MAP),
+    [needsBoard, board],
+  );
+  const averageOf = useMemo(
+    () => (needsBoard ? new Map(board?.posts.map((post) => [post.slug, post.averageSeconds])) : EMPTY_NUMBER_MAP),
+    [needsBoard, board],
+  );
   const perPost = by === 'post' && posts.length > 0;
-  const myPosts = new Set(group.members.filter((member) => member.isYou).flatMap((member) => (member.post ?? '').split(' · ')));
+  const myPosts = useMemo(
+    () => new Set(group.members.filter((member) => member.isYou).flatMap((member) => (member.post ?? '').split(' · '))),
+    [group.members],
+  );
+  const short = useMemo(() => shortNames(group.members), [group.members]);
+  const memberSeconds = useCallback(
+    (member: AppStudyMemberState) =>
+      today
+        ? member.todaySeconds
+        : live
+          ? member.weekSeconds
+          : scope === 'period'
+            ? (member.periodSeconds ?? 0)
+            : (secondsOf.get(member.userId) ?? 0),
+    [today, live, scope, secondsOf],
+  );
 
-  /** Het gemiddelde van vandaag per post: het overzicht geeft enkel dat van de week en de periode. */
-  const todayOf = (post: (typeof posts)[number]) => {
-    const theirs = group.members.filter((member) => (member.post ?? '').split(' · ').includes(post.name));
-    return theirs.length === 0 ? 0 : Math.round(theirs.reduce((sum, member) => sum + member.todaySeconds, 0) / theirs.length);
-  };
-  const short = shortNames(group.members);
-  const memberSeconds = (member: AppStudyMemberState) =>
-    today
-      ? member.todaySeconds
-      : live
-        ? member.weekSeconds
-        : scope === 'period'
-          ? (member.periodSeconds ?? 0)
-          : (secondsOf.get(member.userId) ?? 0);
-  const rows: Row[] = perPost
-    ? posts.map((post) => ({
-        key: post.slug,
-        name: post.name,
-        sub: `${post.memberCount} ${post.memberCount === 1 ? t('lid', 'member') : t('leden', 'members')}`,
-        mine: myPosts.has(post.name),
-        memberCount: post.memberCount,
-        seconds: today
-          ? todayOf(post)
-          : live
-            ? post.weekAverageSeconds
-            : scope === 'period'
-              ? post.periodAverageSeconds
-              : (averageOf.get(post.slug) ?? 0),
-      }))
-    : group.members.map((member) => ({
-        key: member.userId,
-        name: member.isYou ? t('Jij', 'You') : (short.get(member.userId) ?? member.name),
-        sub: member.post ?? null,
-        mine: member.isYou,
-        seconds: memberSeconds(member),
-        member,
-      }));
-  const ranked = rows
-    .sort((a, b) => b.seconds - a.seconds || a.name.localeCompare(b.name, 'nl'))
-    .map((row, index) => ({ ...row, place: index + 1 }));
+  const ranked = useMemo<RankedRow[]>(() => {
+    // Het gemiddelde van vandaag per post: het overzicht geeft enkel dat van de week en de periode.
+    const todayOf = (post: (typeof posts)[number]) => {
+      const theirs = group.members.filter((member) => (member.post ?? '').split(' · ').includes(post.name));
+      return theirs.length === 0 ? 0 : Math.round(theirs.reduce((sum, member) => sum + member.todaySeconds, 0) / theirs.length);
+    };
+    const rows: Row[] = perPost
+      ? posts.map((post) => ({
+          key: post.slug,
+          name: post.name,
+          sub: `${post.memberCount} ${post.memberCount === 1 ? t('lid', 'member') : t('leden', 'members')}`,
+          mine: myPosts.has(post.name),
+          memberCount: post.memberCount,
+          seconds: today
+            ? todayOf(post)
+            : live
+              ? post.weekAverageSeconds
+              : scope === 'period'
+                ? post.periodAverageSeconds
+                : (averageOf.get(post.slug) ?? 0),
+        }))
+      : group.members.map((member) => ({
+          key: member.userId,
+          name: member.isYou ? t('Jij', 'You') : (short.get(member.userId) ?? member.name),
+          sub: member.post ?? null,
+          mine: member.isYou,
+          seconds: memberSeconds(member),
+          member,
+        }));
+    return rows
+      .sort((a, b) => b.seconds - a.seconds || a.name.localeCompare(b.name, 'nl'))
+      .map((row, index) => ({ ...row, place: index + 1 }));
+  }, [perPost, posts, group.members, myPosts, today, live, scope, averageOf, short, memberSeconds]);
+
   // Per post: top 3 op het podium, plaatsen 4-5 en de jouwe eronder; per persoon een raster van vier rijen.
   const long = ranked.length > (perPost ? POST_PREVIEW : GRID_PREVIEW);
-  const shown =
-    long && !all ? ranked.filter((row) => (perPost ? row.place <= POST_PREVIEW : row.place <= GRID_PREVIEW) || row.mine) : ranked;
-  const toStanding = (row: (typeof ranked)[number]): PostStanding => ({
-    key: row.key,
-    name: row.name,
-    memberCount: row.memberCount ?? 0,
-    mine: row.mine,
-    seconds: row.seconds,
-    place: row.place,
-  });
-  const podiumTop = perPost ? ranked.slice(0, 3).map(toStanding) : [];
-  const podiumRest = perPost ? shown.filter((row) => row.place > 3) : [];
+  const shown = useMemo(
+    () => (long && !all ? ranked.filter((row) => (perPost ? row.place <= POST_PREVIEW : row.place <= GRID_PREVIEW) || row.mine) : ranked),
+    [long, all, ranked, perPost],
+  );
+  const podiumTop = useMemo(() => (perPost ? ranked.slice(0, 3).map(toStanding) : EMPTY_STANDINGS), [perPost, ranked]);
+  const podiumRest = useMemo(() => (perPost ? shown.filter((row) => row.place > 3) : EMPTY_RANKED), [perPost, shown]);
 
-  const total = today
-    ? group.members.reduce((sum, member) => sum + member.todaySeconds, 0)
-    : live
-      ? group.weekSeconds
-      : scope === 'period'
-        ? group.members.reduce((sum, member) => sum + (member.periodSeconds ?? 0), 0)
-        : (board?.seconds ?? 0);
+  const boardSeconds = needsBoard ? (board?.seconds ?? 0) : 0;
+  const total = useMemo(
+    () =>
+      today
+        ? group.members.reduce((sum, member) => sum + member.todaySeconds, 0)
+        : live
+          ? group.weekSeconds
+          : scope === 'period'
+            ? group.members.reduce((sum, member) => sum + (member.periodSeconds ?? 0), 0)
+            : boardSeconds,
+    [today, live, scope, group.members, group.weekSeconds, boardSeconds],
+  );
   const goal = scope === 'week' ? (group.weeklyGoalMinutes ?? 0) * 60 : 0;
   const hasOlder = board?.hasOlder;
   useEffect(() => {
     if (hasOlder !== undefined) onOlder(back, hasOlder);
   }, [back, hasOlder, onOlder]);
-  const pick = (standing: PostStanding): PickedPost => ({
-    standing,
-    seconds: new Map(group.members.map((member) => [member.userId, memberSeconds(member)])),
-    now: back === 0,
-  });
+  const handlePick = useCallback(
+    (standing: PostStanding) => {
+      onPick({
+        standing,
+        seconds: new Map(group.members.map((member) => [member.userId, memberSeconds(member)])),
+        now: back === 0,
+      });
+    },
+    [onPick, group.members, memberSeconds, back],
+  );
   const span =
     scope === 'period'
       ? period?.kind === 'blok'
@@ -524,7 +587,8 @@ function BoardPage({
               ? t('Deze week', 'This week')
               : t('Deze maand', 'This month')
           : '...';
-  const others = group.members.some((member) => !member.isYou && !member.paused);
+  const others = useMemo(() => group.members.some((member) => !member.isYou && !member.paused), [group.members]);
+  const nudgedSet = useMemo(() => new Set(nudgedIds), [nudgedIds]);
 
   return (
     <>
@@ -558,8 +622,8 @@ function BoardPage({
               <InfoButton
                 title={t('Ranglijst', 'Leaderboard')}
                 text={t(
-                  'Groen randje: nu bezig. Slotje: andere apps op slot. Tik op iemand voor de cijfers; lang drukken om aan te moedigen wie bezig is, of te porren wie dat niet is. Een keer per dag per persoon.',
-                  'Green border: studying now. Lock: other apps locked. Tap someone for their statistics; long press to cheer on whoever is studying, or nudge everyone else. Once a day per person.',
+                  'Groen randje: nu bezig. Vanaf 2 uur vandaag krijg je een gele rand met lijnen, en om de 2 uur meer: vonken, navy, vlammen en op 10 uur vuur. Het beweegt zolang je bezig bent. Wie niet bezig is, staat grijs. Slotje: andere apps op slot. Tik op iemand voor de cijfers; lang drukken om aan te moedigen wie bezig is, of te porren wie dat niet is. Een keer per dag per persoon.',
+                  'Green border: studying now. From 2 hours today you get a yellow border with lines, and more every 2 hours: sparks, navy, flames and fire at 10 hours. It moves while you are studying. Whoever is not studying is greyed out. Lock: other apps locked. Tap someone for their statistics; long press to cheer on whoever is studying, or nudge everyone else. Once a day per person.',
                 )}
               />
             ) : null}
@@ -578,11 +642,11 @@ function BoardPage({
                     place={row.place}
                     seconds={row.seconds}
                     now={back === 0}
-                    bird={back === 0 ? birdOf(group, row.member.userId) : null}
+                    bird={birdOf(back === 0 ? group.birds : board?.birds, row.member.userId)}
                     onOpen={onOpen}
-                    onNudge={others && !row.member.isYou && !row.member.paused ? () => nudges.press(row.member!) : undefined}
-                    nudged={nudges.sent.includes(row.member.userId)}
-                    onRemove={onRemove && !row.member.isYou ? () => onRemove(row.member!) : undefined}
+                    onNudge={others && !row.member.isYou && !row.member.paused ? onNudge : undefined}
+                    nudged={nudgedSet.has(row.member.userId)}
+                    onRemove={onRemove && !row.member.isYou ? onRemove : undefined}
                   />
                 ) : null,
               )}
@@ -591,13 +655,13 @@ function BoardPage({
           </Card>
         ) : ready ? (
           <CardList>
-            {podiumTop.length > 0 ? <PostPodium key="podium" top={podiumTop} onOpen={(standing) => onPick(pick(standing))} /> : null}
+            {podiumTop.length > 0 ? <PostPodium key="podium" top={podiumTop} onOpen={handlePick} /> : null}
             {podiumRest.map((row) => (
               <Pressable
                 key={row.key}
                 accessibilityRole="button"
                 accessibilityHint={t('Toont wie er op deze post staat', 'Shows who is in this post')}
-                onPress={() => onPick(pick(toStanding(row)))}
+                onPress={() => handlePick(toStanding(row))}
                 style={({ pressed }) => [styles.rank, pressed && styles.pressed]}
               >
                 <Text style={styles.place}>{row.place}</Text>
@@ -627,7 +691,7 @@ function BoardPage({
       </View>
     </>
   );
-}
+});
 
 /**
  * Eén persoon in het raster (december 2026, zoals YeolPumTa): de avatar met een groen
@@ -635,7 +699,7 @@ function BoardPage({
  * top drie, en de tijd. Een tik opent de cijfers; lang drukken moedigt aan of port, en
  * laat wie de groep maakte iemand verwijderen.
  */
-function MemberTile({
+const MemberTile = memo(function MemberTile({
   member,
   name,
   place,
@@ -656,19 +720,24 @@ function MemberTile({
   /** De vogel van de groep die deze persoon draagt (`BlokVogels.tsx`). */
   bird?: FigureKey | null;
   onOpen?: (member: AppStudyMemberState) => void;
-  onNudge?: () => void;
+  onNudge?: (member: AppStudyMemberState) => void;
   nudged: boolean;
-  onRemove?: () => void;
+  onRemove?: (member: AppStudyMemberState) => void;
 }) {
   const live = now && member.studying;
   const paused = now && member.paused;
+  // Wie in de lopende periode niet bezig is (pauze of helemaal niet), staat gedimd (15 december 2026).
+  const idle = now && !live;
+  // Hoe lang vandaag al, rond de avatar (`StudyStatus`): enkel in de lopende periode, want
+  // het gaat over vandaag. Wie een trede heeft, draagt die in plaats van de groene rand.
+  const tier = now ? studyTier(member.todaySeconds) : 0;
   const nudge = onNudge && !nudged ? (member.studying ? t('Aanmoedigen', 'Cheer on') : t('Porren', 'Nudge')) : null;
   const more = () => {
     if (!nudge && !onRemove) return;
     Alert.alert(member.name, undefined, [
-      ...(nudge && onNudge ? [{ text: nudge, onPress: onNudge }] : []),
+      ...(nudge && onNudge ? [{ text: nudge, onPress: () => onNudge(member) }] : []),
       ...(onRemove
-        ? [{ text: t('Uit de groep verwijderen', 'Remove from the group'), style: 'destructive' as const, onPress: onRemove }]
+        ? [{ text: t('Uit de groep verwijderen', 'Remove from the group'), style: 'destructive' as const, onPress: () => onRemove(member) }]
         : []),
       { text: t('Annuleren', 'Cancel'), style: 'cancel' as const },
     ]);
@@ -683,6 +752,7 @@ function MemberTile({
         formatSpan(seconds),
         state,
         live && member.locked ? t('apps op slot', 'apps locked') : null,
+        tier > 0 ? t(`vandaag al meer dan ${studyTierHours(tier)} uur`, `over ${studyTierHours(tier)} hours today`) : null,
         birdName,
       ]
         .filter(Boolean)
@@ -693,15 +763,15 @@ function MemberTile({
         ...(onRemove ? [{ name: 'remove', label: t('Uit de groep verwijderen', 'Remove from the group') }] : []),
       ]}
       onAccessibilityAction={(event) => {
-        if (event.nativeEvent.actionName === 'nudge') onNudge?.();
-        if (event.nativeEvent.actionName === 'remove') onRemove?.();
+        if (event.nativeEvent.actionName === 'nudge') onNudge?.(member);
+        if (event.nativeEvent.actionName === 'remove') onRemove?.(member);
       }}
       onPress={() => onOpen?.(member)}
       onLongPress={more}
       style={({ pressed }) => [styles.tile, pressed && styles.pressed]}
     >
-      <View style={[styles.tileAvatar, live && styles.tileLive, paused && styles.tilePaused]}>
-        <MemberAvatar member={member} size={TILE_AVATAR} ring={false} />
+      <View style={[styles.tileAvatar, tier > 0 ? idle && styles.tileDim : [live && styles.tileLive, paused && styles.tilePaused, idle && styles.tileDim]]}>
+        <MemberAvatar member={member} size={TILE_AVATAR} ring={false} status={{ tier, live }} />
         {place <= 3 ? (
           <View style={[styles.badge, styles.badgeRank]}>
             <Text style={styles.badgeText}>{place}</Text>
@@ -724,7 +794,7 @@ function MemberTile({
       <Text style={[styles.tileTime, live && styles.live]}>{formatSpan(seconds)}</Text>
     </Pressable>
   );
-}
+});
 
 const TILE_AVATAR = 52;
 
@@ -798,6 +868,7 @@ const styles = StyleSheet.create({
   tileAvatar: { padding: 3, borderRadius: 20, borderWidth: 3, borderColor: 'transparent' },
   tileLive: { borderColor: COLORS.okInk },
   tilePaused: { borderColor: COLORS.muted, borderStyle: 'dashed', opacity: 0.6 },
+  tileDim: { opacity: 0.6 },
   badge: {
     position: 'absolute',
     minWidth: 20,
