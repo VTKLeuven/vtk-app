@@ -289,7 +289,7 @@ export function PersonalSheet({
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1 },
+  flex: { flex: 1, minWidth: 0 },
   group: { backgroundColor: COLORS.surface, borderRadius: RADIUS.md, overflow: 'hidden' },
   line: { height: 1, backgroundColor: COLORS.line, marginLeft: SPACING.md },
   field: { minHeight: 48, paddingHorizontal: SPACING.md, ...TYPE.body, color: COLORS.ink },

@@ -1430,7 +1430,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACING.md,
     marginBottom: SPACING.sm,
   },
-  searchInput: { flex: 1, paddingVertical: 10, ...TYPE.body, color: COLORS.ink },
+  searchInput: { flex: 1, minWidth: 0, paddingVertical: 10, ...TYPE.body, color: COLORS.ink },
   flex: { flex: 1 },
   flexShrink: { flexShrink: 1 },
   hintBalloon: {

@@ -642,7 +642,7 @@ const styles = StyleSheet.create({
     marginHorizontal: SPACING.lg,
     paddingHorizontal: SPACING.lg,
   },
-  searchInput: { flex: 1, height: HIT_TARGET, fontFamily: FONTS.regular, fontSize: 15, color: SCANNER.text },
+  searchInput: { flex: 1, minWidth: 0, height: HIT_TARGET, fontFamily: FONTS.regular, fontSize: 15, color: SCANNER.text },
   hint: {
     fontFamily: FONTS.regular,
     fontSize: 12,

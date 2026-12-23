@@ -276,7 +276,7 @@ const styles = StyleSheet.create({
   alternate: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, marginBottom: SPACING.md },
   alternateText: { flex: 1, gap: 2 },
   alternateLabel: { fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.ink },
-  nameInput: { flex: 1, fontFamily: FONTS.semibold, fontSize: 16, color: COLORS.ink, paddingVertical: 0 },
+  nameInput: { flex: 1, minWidth: 0, fontFamily: FONTS.semibold, fontSize: 16, color: COLORS.ink, paddingVertical: 0 },
   now: { ...TYPE.small, color: COLORS.body, marginBottom: SPACING.md },
   segment: { flexDirection: 'row', padding: 3, borderRadius: RADIUS.pill, backgroundColor: COLORS.wash, marginBottom: SPACING.md },
   segmentItem: { flex: 1, height: 38, borderRadius: RADIUS.pill, alignItems: 'center', justifyContent: 'center' },

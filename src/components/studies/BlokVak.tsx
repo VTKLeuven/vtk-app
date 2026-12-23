@@ -376,6 +376,7 @@ const styles = StyleSheet.create({
   sheetInput: {
     ...TYPE.body,
     flex: 1,
+    minWidth: 0,
     color: COLORS.ink,
     backgroundColor: COLORS.surface,
     borderRadius: RADIUS.md,

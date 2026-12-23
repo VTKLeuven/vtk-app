@@ -36,6 +36,8 @@ export type Deck = {
   name: string;
   /** De naam van het vak, zoals in Samen blokken, of leeg. */
   subject: string;
+  /** Oefenen van antwoord naar vraag: je ziet de uitleg en geeft de term. */
+  reverse: boolean;
   cards: Flashcard[];
 };
 
@@ -79,6 +81,7 @@ function readDeck(id: string): Deck | null {
       owner: typeof raw.owner === 'string' ? raw.owner : null,
       name: raw.name,
       subject: typeof raw.subject === 'string' ? raw.subject : '',
+      reverse: raw.reverse === true,
       cards: Array.isArray(raw.cards) ? raw.cards.map(readCard).filter((card): card is Flashcard => card !== null) : [],
     };
   } catch {
@@ -125,7 +128,7 @@ function write(deck: Deck, answering = false): boolean {
   const known = decks.some((other) => other.id === deck.id);
   const next = known ? decks.map((other) => (other.id === deck.id ? deck : other)) : [...decks, deck];
   const saved =
-    setPref(deckKey(deck.id), JSON.stringify({ owner: deck.owner, name: deck.name, subject: deck.subject, cards: deck.cards })) &&
+    setPref(deckKey(deck.id), JSON.stringify({ owner: deck.owner, name: deck.name, subject: deck.subject, reverse: deck.reverse, cards: deck.cards })) &&
     (known || setPref(INDEX_KEY, JSON.stringify(next.map((other) => other.id))));
   if (saved) {
     warned = false;
@@ -163,11 +166,15 @@ const clean = ({ question, answer }: CardText): CardText => ({
 export function createDeck(owner: string | null, name: string, subject: string): string | null {
   const id = newId();
   latest();
-  return write({ id, owner, name: name.trim().slice(0, NAME_LENGTH), subject: subject.trim(), cards: [] }) ? id : null;
+  return write({ id, owner, name: name.trim().slice(0, NAME_LENGTH), subject: subject.trim(), reverse: false, cards: [] }) ? id : null;
 }
 
 export function editDeck(id: string, name: string, subject: string): void {
   update(id, (deck) => ({ ...deck, name: name.trim().slice(0, NAME_LENGTH), subject: subject.trim() }));
+}
+
+export function setReverse(id: string, reverse: boolean): void {
+  update(id, (deck) => ({ ...deck, reverse }));
 }
 
 export function deleteDeck(id: string): void {
@@ -231,6 +238,18 @@ export function restoreCard(id: string, before: Flashcard): void {
 
 export const dueCards = (deck: Deck, today: string): Flashcard[] => deck.cards.filter((card) => card.due <= today);
 export const knownCards = (deck: Deck): number => deck.cards.filter((card) => card.step >= KNOWN).length;
+/** Wat je nog niet drie keer na elkaar wist, ook als het vandaag niet terugkomt. */
+export const unknownCards = (deck: Deck): Flashcard[] => deck.cards.filter((card) => card.step < KNOWN);
+const plain = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+/** Kaarten waarin elk woord van je zoekterm staat, in de vraag of het antwoord. */
+export function findCards(cards: Flashcard[], term: string): Flashcard[] {
+  const words = plain(term).split(/\s+/).filter(Boolean);
+  if (words.length === 0) return cards;
+  return cards.filter((card) => {
+    const text = plain(`${card.question} ${card.answer}`);
+    return words.every((word) => text.includes(word));
+  });
+}
 /** Van 0 tot 1 hoe ver je met de hele stapel bent; elke keer dat je een kaart wist, telt mee. */
 export const deckProgress = (deck: Deck): number =>
   deck.cards.length === 0 ? 0 : deck.cards.reduce((sum, card) => sum + Math.min(card.step, KNOWN), 0) / (deck.cards.length * KNOWN);

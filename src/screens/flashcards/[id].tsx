@@ -6,10 +6,12 @@ import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { cardCount, CardSheet, DeckSheet, PasteSheet, shareDeck } from '../../components/FlashcardForms';
 import { HeadScroll } from '../../components/HeadScroll';
 import { HeadButton, PageHead } from '../../components/PageHead';
+import { SearchField } from '../../components/SearchField';
+import { SettingGroup, SettingSwitch } from '../../components/SettingRow';
 import { ActionRow } from '../../components/planning/PlanningSheets';
 import { ProgressBar } from '../../components/studies/blokArt';
 import { Button, Card, CardList, Empty, SectionHeading } from '../../components/ui';
-import { addCards, deleteCard, deckProgress, deleteDeck, dueCards, editCard, editDeck, knownCards, MAX_CARDS, useDecks, type CardText, type Flashcard } from '../../flashcards';
+import { addCards, deleteCard, deckProgress, deleteDeck, dueCards, editCard, editDeck, findCards, knownCards, MAX_CARDS, setReverse, unknownCards, useDecks, type CardText, type Flashcard } from '../../flashcards';
 import { t } from '../../i18n';
 import { useTabRouter } from '../../navigation';
 import { dayDistance } from '../../planning/blok';
@@ -18,6 +20,8 @@ import { COLORS, FONTS, SPACING, TYPE } from '../../theme/tokens';
 
 /** Zoveel kaarten staan er meteen; een stapel van vijfhonderd tekent anders traag. */
 const FIRST = 40;
+/** Vanaf zoveel kaarten staat er een zoekveld. */
+const SEARCH_FROM = 12;
 
 /** Eén stapel: hoeveel er vandaag terugkomen, en alle kaarten om te wijzigen. */
 export default function FlashcardDeckScreen() {
@@ -28,6 +32,7 @@ export default function FlashcardDeckScreen() {
   const [sheet, setSheet] = useState<'deck' | 'card' | 'paste' | null>(null);
   const [editing, setEditing] = useState<Flashcard | null>(null);
   const [all, setAll] = useState(false);
+  const [term, setTerm] = useState('');
   const today = nowInLeuven().date;
 
   if (!deck) {
@@ -40,9 +45,15 @@ export default function FlashcardDeckScreen() {
 
   const due = dueCards(deck, today).length;
   const known = knownCards(deck);
-  const shown = all ? deck.cards : deck.cards.slice(0, FIRST);
-  const practise = (everything: boolean) =>
-    router.push({ pathname: '/flashcards/oefenen', params: { stapel: deck.id, ...(everything ? { alles: '1' } : {}) } });
+  const unknown = unknownCards(deck);
+  // Enkel als het iets anders geeft dan "Oefenen" of "Alles oefenen".
+  const offerUnknown = unknown.length < deck.cards.length && unknown.some((card) => card.due > today);
+  const searchable = deck.cards.length >= SEARCH_FROM;
+  const searching = searchable && term.trim().length > 0;
+  const found = searching ? findCards(deck.cards, term) : deck.cards;
+  const shown = all ? found : found.slice(0, FIRST);
+  const practise = (which?: 'alles' | 'onbekend') =>
+    router.push({ pathname: '/flashcards/oefenen', params: { stapel: deck.id, ...(which === 'alles' ? { alles: '1' } : which ? { onbekend: '1' } : {}) } });
 
   const share = async () => {
     const outcome = await shareDeck(deck);
@@ -107,8 +118,15 @@ export default function FlashcardDeckScreen() {
                 )}
               </Text>
             </View>
-            {due > 0 ? <Button label={t('Oefenen', 'Practise')} onPress={() => practise(false)} /> : null}
-            {due < deck.cards.length ? <Button label={t('Alles oefenen', 'Practise everything')} variant="ghost" onPress={() => practise(true)} /> : null}
+            {due > 0 ? <Button label={t('Oefenen', 'Practise')} onPress={() => practise()} /> : null}
+            {offerUnknown ? (
+              <Button
+                label={t(`Wat je nog niet kent (${unknown.length})`, `What you do not know yet (${unknown.length})`)}
+                variant="ghost"
+                onPress={() => practise('onbekend')}
+              />
+            ) : null}
+            {due < deck.cards.length ? <Button label={t('Alles oefenen', 'Practise everything')} variant="ghost" onPress={() => practise('alles')} /> : null}
           </Card>
         ) : (
           <Text style={styles.hint}>
@@ -116,15 +134,36 @@ export default function FlashcardDeckScreen() {
           </Text>
         )}
 
+        {deck.cards.length > 0 ? (
+          <SettingGroup>
+            <SettingSwitch
+              label={t('Omgekeerd oefenen', 'Practise in reverse')}
+              hint={t('Je ziet het antwoord en geeft de vraag.', 'You see the answer and give the question.')}
+              value={deck.reverse}
+              onChange={(next) => setReverse(deck.id, next)}
+            />
+          </SettingGroup>
+        ) : null}
+
         <View style={styles.section}>
           <SectionHeading>{t('Kaarten', 'Cards')}</SectionHeading>
+          {searchable ? (
+            <SearchField
+              value={term}
+              onChange={setTerm}
+              placeholder={t('Zoek een kaart', 'Search a card')}
+              label={t('Zoeken in deze stapel', 'Search this deck')}
+              style={styles.search}
+            />
+          ) : null}
+          {searching && found.length === 0 ? <Text style={styles.hint}>{t('Geen kaart gevonden.', 'No card found.')}</Text> : null}
           <CardList inset={0}>
             {[
               <AddRow key="nieuw" icon={Plus} label={t('Kaart toevoegen', 'Add card')} onPress={() => setSheet('card')} />,
               <AddRow key="plakken" icon={ClipboardPaste} label={t('Lijst plakken', 'Paste a list')} onPress={() => setSheet('paste')} />,
               ...shown.map((card) => <CardRow key={card.id} card={card} today={today} onPress={() => setEditing(card)} />),
-              ...(shown.length < deck.cards.length
-                ? [<AddRow key="meer" icon={Plus} label={t(`Toon alle ${cardCount(deck.cards.length)}`, `Show all ${cardCount(deck.cards.length)}`)} onPress={() => setAll(true)} />]
+              ...(shown.length < found.length
+                ? [<AddRow key="meer" icon={Plus} label={t(`Toon alle ${cardCount(found.length)}`, `Show all ${cardCount(found.length)}`)} onPress={() => setAll(true)} />]
                 : []),
             ]}
           </CardList>
@@ -208,6 +247,7 @@ const styles = StyleSheet.create({
   progress: { gap: 6 },
   big: { fontFamily: FONTS.bold, fontSize: 20, lineHeight: 26, color: COLORS.strong },
   hint: { ...TYPE.small, color: COLORS.body },
+  search: { margin: 0 },
   section: { gap: SPACING.sm },
   row: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, minHeight: 56, paddingHorizontal: SPACING.lg, paddingVertical: 10 },
   question: { fontFamily: FONTS.semibold, fontSize: 15, lineHeight: 20, color: COLORS.ink },

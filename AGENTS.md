@@ -600,7 +600,7 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
   is werk dat nergens anders staat, dus een stapel draagt haar eigenaar en is verborgen tot die weer inlogt (enkel het
   verwijderen van je account wist ze). Te openen vanuit het blad van een vak in de blokkalender, een vak van Burgieclan, een
   lopende sessie (enkel als je voor dat vak kaarten hebt), "Vandaag blokken" op Home (enkel als er vandaag terugkomen), Meer en
-  Zoeken; nooit vanaf het startscherm van Blokken. In de browser gaat oefenen met de spatiebalk en de pijltjes.
+  Zoeken; nooit vanaf het startscherm van Blokken. In de browser gaat oefenen met de spatiebalk en de pijltjes. Een stapel kan omgekeerd (`reverse`), je kan enkel oefenen wat je nog niet kent (`unknownCards`), vanaf twaalf kaarten staat er een zoekveld, en tijdens het oefenen verbeter je een kaart met "Kaart wijzigen".
 - `src/campus/` - geografie, positiebepaling (`expo-location`) en wandelroutes
   op campus Arenberg voor de lokalenzoeker (`src/screens/lokalen.tsx`).
 - `src/alma.ts`, `src/screens/alma.tsx`, `src/components/AlmaToday.tsx` - de

@@ -209,7 +209,7 @@ const styles = StyleSheet.create({
     ...CARD_SHADOW,
   },
   navSelectLabel: { fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.ink },
-  navInput: { flex: 1, ...TYPE.body, color: COLORS.ink, paddingVertical: 0 },
+  navInput: { flex: 1, minWidth: 0, ...TYPE.body, color: COLORS.ink, paddingVertical: 0 },
   menu: {
     backgroundColor: COLORS.surface,
     borderRadius: 22,

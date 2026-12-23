@@ -73,5 +73,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: COLORS.line2,
   },
-  input: { ...TYPE.body, color: COLORS.ink, flex: 1, paddingVertical: SPACING.md },
+  // Zonder `minWidth: 0` duwt het veld in de browser op een smal scherm het kruisje eruit.
+  input: { ...TYPE.body, color: COLORS.ink, flex: 1, minWidth: 0, paddingVertical: SPACING.md },
 });

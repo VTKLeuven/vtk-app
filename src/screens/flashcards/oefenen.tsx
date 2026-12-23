@@ -1,14 +1,15 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { Undo2 } from 'lucide-react-native';
+import { Pencil, Undo2 } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { CardSheet } from '../../components/FlashcardForms';
 import { HeadScroll } from '../../components/HeadScroll';
 import { CARD_SHADOW } from '../../components/HomeSection';
 import { PageHead } from '../../components/PageHead';
 import { ProgressBar } from '../../components/studies/blokArt';
 import { Button, Card } from '../../components/ui';
-import { answerCard, dueCards, restoreCard, useDecks, type Deck, type Flashcard } from '../../flashcards';
+import { answerCard, dueCards, editCard, restoreCard, unknownCards, useDecks, type Deck, type Flashcard } from '../../flashcards';
 import { t } from '../../i18n';
 import { useTabRouter } from '../../navigation';
 import { nowInLeuven } from '../../planning/now';
@@ -28,29 +29,33 @@ function shuffle<T>(items: T[]): T[] {
 }
 
 /** Welke kaarten er aan de beurt komen; ligt vast zodra je begint. */
-function pick(decks: Deck[], id: string | undefined, everything: boolean): Turn[] {
+function pick(decks: Deck[], id: string | undefined, which: 'vandaag' | 'onbekend' | 'alles'): Turn[] {
   const today = nowInLeuven().date;
+  const cardsOf = (deck: Deck) => (which === 'alles' ? deck.cards : which === 'onbekend' ? unknownCards(deck) : dueCards(deck, today));
   return shuffle(
     decks
       .filter((deck) => !id || deck.id === id)
-      .flatMap((deck) => (everything ? deck.cards : dueCards(deck, today)).map((card) => ({ deck: deck.id, card: card.id }))),
+      .flatMap((deck) => cardsOf(deck).map((card) => ({ deck: deck.id, card: card.id }))),
   );
 }
 
 /**
  * Jezelf overhoren: de vraag, een tik voor het antwoord, en of je het wist. Wat je niet wist,
  * komt enkele kaarten later nog eens, tot je het weet. Zonder `stapel` alles wat vandaag
- * terugkomt, van al je stapels; met `alles=1` de hele stapel, ook wat nog niet hoeft.
+ * terugkomt, van al je stapels; met `alles=1` de hele stapel, ook wat nog niet hoeft, en met
+ * `onbekend=1` wat je nog niet drie keer na elkaar wist. Een stapel kan omgekeerd (`Deck.reverse`).
  */
 export default function PractiseScreen() {
-  const { stapel, alles } = useLocalSearchParams<{ stapel?: string; alles?: string }>();
+  const { stapel, alles, onbekend } = useLocalSearchParams<{ stapel?: string; alles?: string; onbekend?: string }>();
   const router = useRouter();
   const tabRouter = useTabRouter();
   const { decks } = useDecks();
-  const [queue, setQueue] = useState<Turn[]>(() => pick(decks, stapel, alles === '1'));
+  const [queue, setQueue] = useState<Turn[]>(() => pick(decks, stapel, alles === '1' ? 'alles' : onbekend === '1' ? 'onbekend' : 'vandaag'));
   const [total] = useState(queue.length);
   const [missed, setMissed] = useState<string[]>([]);
   const [open, setOpen] = useState(false);
+  /** De kaart waarvan je tijdens het oefenen de tekst verbetert. */
+  const [editing, setEditing] = useState<{ deck: string; card: Flashcard } | null>(null);
   const [last, setLast] = useState<{ queue: Turn[]; missed: string[]; card: Flashcard; deck: string } | null>(null);
 
   // Een kaart die intussen weg is, telt niet meer mee.
@@ -61,6 +66,8 @@ export default function PractiseScreen() {
   };
   const left = queue.filter((turn) => find(turn) !== null);
   const now = left.length > 0 ? find(left[0]) : null;
+  const front = now ? (now.deck.reverse ? now.card.answer : now.card.question) : '';
+  const behind = now ? (now.deck.reverse ? now.card.question : now.card.answer) : '';
 
   const answer = (knew: boolean) => {
     if (!now) return;
@@ -84,7 +91,7 @@ export default function PractiseScreen() {
   const keys = useRef<(key: string) => boolean>(() => false);
   useEffect(() => {
     keys.current = (key) => {
-      if (!now) return false;
+      if (!now || editing) return false;
       if (key === ' ' || key === 'Enter') {
         if (open) return false;
         setOpen(true);
@@ -126,18 +133,18 @@ export default function PractiseScreen() {
           <Pressable
             id={CARD_ID}
             accessibilityRole="button"
-            accessibilityLabel={open ? `${now.card.question}. ${now.card.answer}` : now.card.question}
+            accessibilityLabel={open ? `${front}. ${behind}` : front}
             accessibilityHint={open ? undefined : t('Toont het antwoord', 'Shows the answer')}
             onPress={() => setOpen(!open)}
             style={styles.card}
           >
             {!stapel ? <Text style={styles.deck}>{now.deck.name}</Text> : null}
             <View style={styles.middle}>
-              <Text style={open ? styles.asked : styles.question}>{now.card.question}</Text>
+              <Text style={open ? styles.asked : front.length > LONG ? styles.long : styles.question}>{front}</Text>
               {open ? (
                 <>
                   <View style={styles.line} />
-                  <Text style={styles.answer}>{now.card.answer}</Text>
+                  <Text style={behind.length > LONG ? styles.long : styles.answer}>{behind}</Text>
                 </>
               ) : null}
             </View>
@@ -153,12 +160,25 @@ export default function PractiseScreen() {
               <Answer label={t('Toon het antwoord', 'Show the answer')} primary onPress={() => setOpen(true)} />
             </View>
           )}
-          {last ? (
-            <Pressable accessibilityRole="button" onPress={undo} hitSlop={8} style={({ pressed }) => [styles.undo, pressed && styles.pressed]}>
-              <Undo2 color={COLORS.body} size={16} />
-              <Text style={styles.undoText}>{t('Vorige kaart opnieuw', 'Previous card again')}</Text>
-            </Pressable>
-          ) : null}
+          <View style={styles.small}>
+            {last ? (
+              <Pressable accessibilityRole="button" onPress={undo} hitSlop={8} style={({ pressed }) => [styles.undo, pressed && styles.pressed]}>
+                <Undo2 color={COLORS.body} size={16} />
+                <Text style={styles.undoText}>{t('Vorige kaart opnieuw', 'Previous card again')}</Text>
+              </Pressable>
+            ) : null}
+            {open ? (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setEditing({ deck: now.deck.id, card: now.card })}
+                hitSlop={8}
+                style={({ pressed }) => [styles.undo, pressed && styles.pressed]}
+              >
+                <Pencil color={COLORS.body} size={15} />
+                <Text style={styles.undoText}>{t('Kaart wijzigen', 'Edit card')}</Text>
+              </Pressable>
+            ) : null}
+          </View>
         </>
       ) : (
         <Card style={styles.done}>
@@ -175,10 +195,23 @@ export default function PractiseScreen() {
           <Button label={t('Terug', 'Back')} onPress={() => (router.canGoBack() ? router.back() : tabRouter.replace('/flashcards'))} />
         </Card>
       )}
+      {editing ? (
+        <CardSheet
+          title={t('Kaart wijzigen', 'Edit card')}
+          initial={editing.card}
+          onClose={() => setEditing(null)}
+          onSave={(card) => {
+            editCard(editing.deck, editing.card.id, card);
+            setEditing(null);
+          }}
+        />
+      ) : null}
     </HeadScroll>
   );
 }
 
+/** Een langere tekst staat kleiner en links, anders leest een definitie als een gedicht. */
+const LONG = 140;
 /** Waar de toetsen van de browser aan zien dat de focus op de kaart zelf staat. */
 const CARD_ID = 'oefenkaart';
 const SHOW_ID = 'oefenkaart-tonen';
@@ -207,6 +240,8 @@ const styles = StyleSheet.create({
   primary: { backgroundColor: COLORS.selected },
   buttonText: { fontFamily: FONTS.semibold, fontSize: 16, color: COLORS.strong },
   primaryText: { color: COLORS.onSelectedAccent },
+  long: { alignSelf: 'stretch', fontFamily: FONTS.medium, fontSize: 17, lineHeight: 25, color: COLORS.ink },
+  small: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: SPACING.xl },
   undo: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: SPACING.sm, minHeight: 40 },
   undoText: { ...TYPE.small, color: COLORS.body },
   done: { gap: SPACING.md },

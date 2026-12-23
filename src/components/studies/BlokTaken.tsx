@@ -191,7 +191,7 @@ const styles = StyleSheet.create({
     borderColor: COLORS.controlBorder,
     backgroundColor: COLORS.surface,
   },
-  input: { flex: 1, fontFamily: FONTS.regular, fontSize: 15, color: COLORS.ink, paddingVertical: 10 },
+  input: { flex: 1, minWidth: 0, fontFamily: FONTS.regular, fontSize: 15, color: COLORS.ink, paddingVertical: 10 },
   full: { ...TYPE.small, color: COLORS.muted, marginTop: 4, marginBottom: SPACING.md },
   taskRow: { flexDirection: 'row', alignItems: 'center' },
   taskMain: { flex: 1, minWidth: 0 },
