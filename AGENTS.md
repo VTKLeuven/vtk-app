@@ -709,7 +709,7 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
   (`lib/app-api/studyRewards.ts`); wat bestaat, staat in het contract. **De
   tekeningen worden gemaakt, niet getekend**: `python3 scripts/blokken/maak.py`
   schrijft `src/blokken/sprites.json`, `src/blokken/plans.json` en `assets/blokken/`.
-  **Er zijn 55 gebouwen** (21 december 2026): de 25 uit het canvas
+  **Er zijn 71 gebouwen** (23 december 2026): de 25 uit het canvas
   https://claude.ai/artifact/TQVPq7Kgc3N9Sqjj5D4foK (Lerkeveld tot De Waaiberg) en Thomas Morus
   (https://claude.ai/artifact/Df4TJAqGMnaQCGLYH1XeGY, 2u30) staan in
   `scripts/blokken/stad.py` en komen als laatste in `sprites.json`, zodat elk ouder beeld zijn
@@ -718,7 +718,11 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
   en komt na de kraan; Fathi loopt ook als bezoeker over het eiland (`fathi`). Een kleur heet daar
   `nl...`, want `C` is gedeeld en een bestaande naam overschrijven kleurt een ander gebouw anders. Hij
   staat schuin in het raster (zijn voorkant op de diagonaal), want enkel zo wordt elk blokje van zijn
-  gezicht een vol pixel; zijn naamplaatje staat wel recht, want schuin of plat lazen de letters niet. `maak.py` vraagt numpy, Pillow, networkx en scipy; een `uv venv` met die
+  gezicht een vol pixel; zijn naamplaatje staat wel recht, want schuin of plat lazen de letters niet.
+  De zestien uit de binnenstad (23 december 2026, van de Janseniustoren en de Grote Spui tot de
+  Sint-Geertruikerk en het Provinciehuis) staan in `scripts/blokken/binnenstad.py`, met kleuren
+  `bs...`, `bt...` en `bu...`, en komen als allerlaatste in `sprites.json`. In het contract staan ze
+  op bouwtijd tussen de rest: de site wil de lijst van kort naar lang. `maak.py` vraagt numpy, Pillow, networkx en scipy; een `uv venv` met die
   vier maakt alles byte voor byte opnieuw. Toen ging elke duur maal 4/3: de Universiteitshal duurt 8 uur en blijft het
   langste, net zo lang als de langste sessie (`STUDY_MAX_SECONDS`). Een gebouw dat voor die dag
   begon, houdt op de site zijn oude duur (`builtMinutes` in het contract, `StudyBuild.minutes`);
