@@ -40,24 +40,34 @@ export function useBreakUntil(): number {
   );
 }
 
+/** Plannen en annuleren na elkaar: anders haalde een trage eerste keuze de melding van de tweede weg. */
+let queue: Promise<unknown> = Promise.resolve();
+function inTurn<T>(work: () => Promise<T>): Promise<T> {
+  const next = queue.then(work, work);
+  queue = next.catch(() => undefined);
+  return next;
+}
+
 /** Begint je pauze. `false`: het toestel laat geen meldingen toe, dus er komt geen seintje. */
 export async function startBreak(minutes: number, subject: string | null): Promise<boolean> {
   const at = Date.now() + minutes * 60_000;
   set(at);
   try {
     if (!(await allowLocalNotifications())) return false;
-    // Ondertussen al herbegonnen of een andere pauze gekozen: dan niet meer.
-    if (until !== at) return true;
-    await scheduleLocalNotification(
-      ID,
-      new Date(at),
-      {
-        title: t('Je pauze is voorbij', 'Your break is over'),
-        body: subject ? t(`Verder met ${subject}?`, `Back to ${subject}?`) : t('Klaar voor de volgende sessie?', 'Ready for the next session?'),
-      },
-      { path: '/studies?tab=blokken' },
-    );
-    if (until !== at) await cancelLocalNotifications(ID);
+    await inTurn(async () => {
+      // Ondertussen al herbegonnen of een andere pauze gekozen: dan niet meer.
+      if (until !== at) return;
+      await scheduleLocalNotification(
+        ID,
+        new Date(at),
+        {
+          title: t('Je pauze is voorbij', 'Your break is over'),
+          body: subject ? t(`Verder met ${subject}?`, `Back to ${subject}?`) : t('Klaar voor de volgende sessie?', 'Ready for the next session?'),
+        },
+        // Het volgnummer maakt van elke melding een nieuwe opdracht, ook als Studies al open staat.
+        { path: `/studies?tab=blokken&n=${at}` },
+      );
+    });
     return true;
   } catch {
     return false;
@@ -67,5 +77,5 @@ export async function startBreak(minutes: number, subject: string | null): Promi
 export function endBreak(): void {
   if (until === 0) return;
   set(0);
-  void cancelLocalNotifications(ID).catch(() => undefined);
+  void inTurn(() => cancelLocalNotifications(ID)).catch(() => undefined);
 }

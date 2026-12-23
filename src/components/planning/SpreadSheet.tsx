@@ -99,6 +99,8 @@ export function SpreadSheet({
       if (closed.current) return;
       const ok = await handle.run({ op: 'addTask', task: { date: parts[index].date, subject: course.key, title: titleOf(parts[index], unit, first) } });
       if (!ok) {
+        // Er staat nog niets in: het voorstel mag weer mee met het vak dat je kiest.
+        if (index === 0) setFrozenFirst(null);
         setProblem(
           index === 0
             ? t('Er staat nog niets in je kalender.', 'Nothing was added to your calendar yet.')

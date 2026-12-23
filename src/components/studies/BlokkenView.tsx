@@ -60,6 +60,15 @@ import { ShowcaseTiles } from './BlokTegels';
 import { SubjectPicker } from './BlokVak';
 import type { StudiesTabs } from './tabs';
 
+type BuildTasks = { id: string; tasks: AppStudyTask[] };
+
+/** Het overzicht met de taken die op dit toestel al veranderden maar nog niet bewaard zijn. */
+function withTasks(overview: AppStudyOverview, waiting: BuildTasks | null): AppStudyOverview {
+  const { session } = overview;
+  if (!waiting || !session?.build || session.build.id !== waiting.id) return overview;
+  return { ...overview, session: { ...session, build: { ...session.build, tasks: waiting.tasks } } };
+}
+
 /**
  * Samen blokken.
  *
@@ -132,14 +141,20 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
   const [, setTick] = useState(0);
   const anchor = useRef(0);
 
+  /** Taken die nog naar de server moeten. */
+  const unsaved = useRef<BuildTasks | null>(null);
   /** Wat de server laatst zei, zonder de stappen die nog in de wachtrij staan. */
   const lastServer = useRef<AppStudyOverview | null>(null);
   const viewerId = viewer?.id ?? '';
 
   // `claim`: dit toestel zette net het slot voor deze sessie.
   const applyOverview = useCallback(
-    (next: AppStudyOverview, claim = false) => {
-      lastServer.current = next;
+    (answer: AppStudyOverview, claim = false) => {
+      // Een levensteken van voor een wijziging kan erna aankomen; dan telt het niet meer.
+      if (lastServer.current && lastServer.current.now > answer.now) return;
+      lastServer.current = answer;
+      // Taken die nog niet bewaard zijn, winnen van wat de server al weet.
+      const next = withTasks(answer, unsaved.current);
       const shown = viewerId ? withPending(next, viewerId) : next;
       syncFocus(shown, claim);
       setOverview(shown);
@@ -154,6 +169,8 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
   }, [resource.data, applyOverview]);
 
   const session = overview?.session ?? null;
+  // Stopte de sessie ergens anders terwijl je een vak koos, dan mag dat blad niet terugkomen bij de volgende.
+  if (!session && subjectDraft !== null) setSubjectDraft(null);
   const groups = overview?.groups ?? [];
   const group = currentGroup(groups);
   const present = group ? presentMembers(group) : [];
@@ -204,8 +221,36 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
     [applyOverview],
   );
 
+  /** Bewaart de taken, een voor een: de laatste stand wint, en zonder netwerk blijft ze wachten. */
+  const sending = useRef(false);
+  const sendTasks = useCallback(async () => {
+    if (sending.current) return;
+    sending.current = true;
+    try {
+      while (unsaved.current) {
+        const batch = unsaved.current;
+        const answer = await setStudyTasks(batch.id, batch.tasks);
+        if (unsaved.current === batch) unsaved.current = null;
+        applyOverview(answer);
+      }
+    } catch (error) {
+      // De server weigerde ze: dan geldt wat hij heeft. Anders proberen we het straks opnieuw.
+      if (!shouldWait(error)) {
+        unsaved.current = null;
+        if (lastServer.current) applyOverview(lastServer.current);
+        setProblem(messageFor(error instanceof Error ? error : null));
+      }
+    } finally {
+      sending.current = false;
+    }
+  }, [applyOverview]);
+
   /** Wat een stop opleverde: het gebouw in `BlokKlaar`, of de melding dat het te kort was. */
-  const finish = (result: AppStudyStopResult, stopwatch: boolean, tooShort: boolean) => {
+  const finish = (stopped: AppStudyStopResult, stopwatch: boolean, tooShort: boolean) => {
+    const waiting = unsaved.current;
+    const result = waiting && stopped.build?.id === waiting.id ? { ...stopped, tasks: waiting.tasks } : stopped;
+    // Nog eens op de dag dat je stopt: een sessie over middernacht begon gisteren.
+    if (result.tasks) rememberStudy(result.subject, result.tasks);
     if (result.build) {
       setFinishedStopwatch(stopwatch);
       setFinished(result);
@@ -342,15 +387,27 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
   /** Wat er nu bij welk gebouw staat, om te weten wat er net veranderde. */
   const shownTasks = useRef<{ id: string; tasks: AppStudyTask[] } | null>(null);
 
+  const ticking = useRef<Promise<void>>(Promise.resolve());
+  const latestPlanning = useRef<AppPlanning | null>(null);
+  useEffect(() => {
+    latestPlanning.current = planning.data;
+  }, [planning.data]);
+
   /** Stond de taak ook in je blokkalender, dan is ze daar ook af (`src/blokken/planned.ts`). */
-  const tickPlanned = async (about: string | null, before: AppStudyTask[], after: AppStudyTask[]) => {
+  const tickPlanned = (about: string | null, before: AppStudyTask[], after: AppStudyTask[]) => {
+    // Na elkaar: wie een vinkje meteen weer uitzet, moet ook in de blokkalender op "open" eindigen.
+    ticking.current = ticking.current.then(() => tickNow(about, before, after));
+  };
+  const tickNow = async (about: string | null, before: AppStudyTask[], after: AppStudyTask[]) => {
     const today = nowInLeuven().date;
     for (const task of after) {
       if (task.done === (before.find((item) => item.text === task.text)?.done ?? false)) continue;
-      const planned = plannedMatch(planning.data, about, task.text, today);
+      const planned = plannedMatch(latestPlanning.current, about, task.text, today);
       if (!planned || planned.done === task.done) continue;
       try {
-        planning.replace(await planningOperation(locale, { op: 'taskDone', id: planned.id, value: task.done }), true);
+        const answer = await planningOperation(locale, { op: 'taskDone', id: planned.id, value: task.done });
+        latestPlanning.current = answer;
+        planning.replace(answer, true);
       } catch {
         // Je sessie gaat voor; in de blokkalender vink je ze dan zelf af.
       }
@@ -379,22 +436,21 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
   };
   const course = burgieclanCourseOf(planning.data, session?.subject ?? null);
 
-  /** Afvinken staat er meteen; lukt het bewaren niet, dan zet de server het terug. */
+  /** Afvinken staat er meteen, ook zonder netwerk; dan gaat het mee met het volgende levensteken. */
   const saveTasks = (buildId: string, tasks: AppStudyTask[]) => {
     const running = session?.build?.id === buildId ? session : null;
     const before = shownTasks.current?.id === buildId ? shownTasks.current.tasks : (running?.build?.tasks ?? finished?.tasks ?? []);
     const about = running ? running.subject : (finished?.build?.subject ?? null);
     shownTasks.current = { id: buildId, tasks };
     rememberStudy(about, tasks);
-    void tickPlanned(about, before, tasks);
+    tickPlanned(about, before, tasks);
+    unsaved.current = { id: buildId, tasks };
     setOverview((current) =>
       current?.session?.build?.id === buildId
         ? { ...current, session: { ...current.session, build: { ...current.session.build, tasks } } }
         : current,
     );
-    void setStudyTasks(buildId, tasks).catch((error: unknown) =>
-      setProblem(messageFor(error instanceof Error ? error : null)),
-    );
+    void sendTasks();
   };
 
   /**
@@ -409,6 +465,7 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
     const period = session ? HEARTBEAT_MS : ROOM_REFRESH_MS;
     const timer = setInterval(() => {
       if (AppState.currentState !== 'active') return;
+      void sendTasks();
       // Eerst wat zonder netwerk gebeurde; het antwoord daarop is ook het levensteken.
       if (pendingSteps(viewer.id).length > 0) {
         void flush().catch(() => {});
@@ -419,7 +476,7 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
       }
     }, period);
     return () => clearInterval(timer);
-  }, [viewer, session, applyOverview, flush]);
+  }, [viewer, session, applyOverview, flush, sendTasks]);
 
   /**
    * Terug in de app: meteen een levensteken, zodat de klok en de zaal kloppen
@@ -430,13 +487,14 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
     if (!viewerId) return;
     const subscription = AppState.addEventListener('change', (state) => {
       if (state !== 'active') return;
+      void sendTasks();
       if (pendingSteps(viewerId).length > 0) void flush().catch(() => {});
       else if (session) {
         void updateStudySession({ action: 'heartbeat', ...lockReport(session) }).then((next) => applyOverview(next)).catch(() => {});
       }
     });
     return () => subscription.remove();
-  }, [viewerId, session, applyOverview, flush]);
+  }, [viewerId, session, applyOverview, flush, sendTasks]);
 
   // Bij het openen: wat nog wachtte, meteen proberen.
   useEffect(() => {
@@ -452,6 +510,8 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
         void resource.reload();
         void city.reload();
         void collection.reload();
+        // Wat je net in de blokkalender zette, moet je hier kunnen kiezen en afvinken.
+        void planning.reload();
       }
       focusedOnce.current = true;
       // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -500,6 +560,9 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
     <ScrollView
       ref={topRef}
       style={styles.root}
+      // Voor "Taak toevoegen" tijdens een sessie: de knop werkt meteen, en het veld blijft boven het klavier.
+      keyboardShouldPersistTaps="handled"
+      automaticallyAdjustKeyboardInsets
       refreshControl={
         <RefreshControl refreshing={resource.refreshing} tintColor={COLORS.strong} onRefresh={() => void resource.refresh()} />
       }
@@ -559,7 +622,8 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
         {session ? null : (
           <BlokStart
             // Vink je na het stoppen nog iets af, dan begint het startscherm daarna daarmee.
-            key={finished ? 'klaar' : 'start'}
+            // Elke dag begin je opnieuw, ook als het scherm de nacht open bleef.
+            key={`${nowInLeuven().date}${finished ? '-klaar' : ''}`}
             overview={overview}
             planning={planning.data ?? null}
             busy={busy}

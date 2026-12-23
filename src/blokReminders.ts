@@ -131,7 +131,7 @@ async function schedule(): Promise<void> {
               ),
               // Wat je er zelf bij schreef: het lokaal en wat je meeneemt.
               ...exams.flatMap((exam) => {
-                const own = examNoteOf(exam);
+                const own = examNoteOf(exam, block.exams);
                 return own ? [own.room, own.note].filter(Boolean).map((line) => (/[.!?]$/.test(line) ? line : `${line}.`)) : [];
               }),
               t('Leg je studentenkaart klaar, en succes.', 'Get your student card ready, and good luck.'),

@@ -34,6 +34,7 @@ export type BlokView = {
   /** Wat je kan kiezen bij een vak: eerst de eigen vakken, dan die uit het lessenrooster. */
   options: { key: string; label: string }[];
   day: (date: string) => BlokDay;
+  exams: AppPlanningExam[];
   /** Wat er voor een vak nog open staat, op datum; ook wat je nog moet inhalen. */
   openTasks: (key: string) => AppPlanningTask[];
   /** Hoe alle taken van een vak heten, ook wat af is. */
@@ -105,6 +106,7 @@ export function buildBlok(planning: AppPlanning): BlokView {
     course: (key) => (key ? (byKey.get(key) ?? null) : null),
     options,
     day: (date) => ({ date, exams: examsOn.get(date) ?? [], tasks: tasksOn.get(date) ?? [], free: free.has(date) }),
+    exams,
     openTasks: (key) => tasks.filter((task) => task.subject === key && !task.done).sort((a, b) => a.date.localeCompare(b.date)),
     titles: (key) => tasks.filter((task) => task.subject === key).map((task) => task.title),
     closedDays: (from, until) => [...new Set([...freeDays, ...exams.map((exam) => exam.date)])].filter((date) => date >= from && date <= until),

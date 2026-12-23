@@ -515,8 +515,8 @@ function MonthCalendar({
 // ── Eén dag ─────────────────────────────────────────────────────────────────
 
 /** Het lokaal en je notitie, onder elkaar. */
-const examFacts = (exam: AppPlanningExam, notes: ReturnType<typeof useExamNotes>) => {
-  const own = examNoteOf(exam, notes);
+const examFacts = (exam: AppPlanningExam, exams: AppPlanningExam[], notes: ReturnType<typeof useExamNotes>) => {
+  const own = examNoteOf(exam, exams, notes);
   return own ? [own.room, own.note].filter(Boolean).join('\n') : '';
 };
 
@@ -552,7 +552,7 @@ function DayDetails({
         `${name} on ${shortDay(exam.date)} will be removed from your exam calendar. Your tasks for this course stay.`,
       ), [
       { text: t('Behouden', 'Keep'), style: 'cancel' },
-      { text: t('Verwijderen', 'Remove'), style: 'destructive', onPress: () => void handle.run({ op: 'deleteExam', id: exam.id }).then((ok) => ok && forgetExamNote(exam)) },
+      { text: t('Verwijderen', 'Remove'), style: 'destructive', onPress: () => void handle.run({ op: 'deleteExam', id: exam.id }).then((ok) => ok && forgetExamNote(exam, view.exams)) },
     ]);
   };
 
@@ -583,7 +583,7 @@ function DayDetails({
               <Text style={styles.examText} numberOfLines={6}>
                 {view.course(exam.subject)?.label ?? exam.subjectLabel}
                 {exam.time ? <Text style={styles.examTime}>  {exam.time}</Text> : null}
-                {examFacts(exam, notes) ? <Text style={styles.examNote}>{`\n${examFacts(exam, notes)}`}</Text> : null}
+                {examFacts(exam, view.exams, notes) ? <Text style={styles.examNote}>{`\n${examFacts(exam, view.exams, notes)}`}</Text> : null}
               </Text>
               <Pressable accessibilityRole="button" accessibilityLabel={t('Examen wijzigen', 'Edit exam')} hitSlop={8} onPress={() => onEditExam(exam)} style={styles.examAction}>
                 <Pencil size={15} color={COLORS.plate} />
@@ -890,7 +890,7 @@ function ExamSheet({
   const [course, setCourse] = useState<Picked | null>(
     exam ? { key: exam.subject, label: view.course(exam.subject)?.label ?? exam.subjectLabel } : initial,
   );
-  const [own] = useState(() => (exam ? examNoteOf(exam) : null));
+  const [own] = useState(() => (exam ? examNoteOf(exam, view.exams) : null));
   const [room, setRoom] = useState(own?.room ?? '');
   const [note, setNote] = useState(own?.note ?? '');
   const reminders = useBlokReminders();
@@ -907,7 +907,7 @@ function ExamSheet({
     const input = { subject: course.key, date: day, time: timeValue };
     const ok = await handle.run(exam ? { op: 'updateExam', id: exam.id, exam: input } : { op: 'addExam', exam: input });
     if (!ok) return;
-    saveExamNote({ subject: course.key, date: day }, { room, note }, exam ?? undefined);
+    saveExamNote({ subject: course.key, date: day }, { room, note }, view.exams, exam ?? undefined);
     if (remind) {
       if (await allowLocalNotifications()) updateBlokReminders({ exam: true });
       else alertNotificationsOff();

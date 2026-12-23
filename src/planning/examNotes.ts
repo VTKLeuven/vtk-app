@@ -44,12 +44,28 @@ function write(next: Notes): void {
   listeners.forEach((listener) => listener());
 }
 
-/** Wat je bij dit examen schreef. Verplaatst iemand het op Burgieclan, dan vinden we het nog op het vak. */
-export function examNoteOf(exam: Pick<AppPlanningExam, 'subject' | 'date'>, notes: Notes = read()): ExamNote | null {
-  const exact = notes[keyOf(exam.subject, exam.date)];
-  if (exact) return exact;
-  const same = Object.entries(notes).filter(([key]) => key.slice(key.indexOf('|') + 1) === exam.subject);
-  return same.length === 1 ? same[0][1] : null;
+type ExamKey = Pick<AppPlanningExam, 'subject' | 'date'>;
+
+/**
+ * Onder welke sleutel de notitie van dit examen staat. Verplaatste iemand het op Burgieclan,
+ * dan staat ze nog bij de oude dag: die vinden we op het vak, maar enkel als daar geen ander
+ * examen meer staat. Anders kreeg een tweede examen het lokaal van het eerste.
+ */
+function findKey(exam: ExamKey, notes: Notes, exams: readonly ExamKey[]): string | null {
+  const exact = keyOf(exam.subject, exam.date);
+  if (notes[exact]) return exact;
+  const lost = Object.keys(notes).filter((key) => {
+    const cut = key.indexOf('|');
+    if (key.slice(cut + 1) !== exam.subject) return false;
+    return !exams.some((other) => other.subject === exam.subject && other.date === key.slice(0, cut));
+  });
+  return lost.length === 1 ? lost[0] : null;
+}
+
+/** Wat je bij dit examen schreef; `exams` zijn alle examens uit je blokkalender. */
+export function examNoteOf(exam: ExamKey, exams: readonly ExamKey[], notes: Notes = read()): ExamNote | null {
+  const key = findKey(exam, notes, exams);
+  return key ? notes[key] : null;
 }
 
 export function useExamNotes(): Notes {
@@ -63,19 +79,23 @@ export function useExamNotes(): Notes {
   );
 }
 
-/** Bewaart wat je schreef; `before` is het examen zoals het was, als je het verplaatste. */
-export function saveExamNote(exam: { subject: string; date: string }, note: ExamNote, before?: { subject: string; date: string }): void {
+/** Bewaart wat je schreef; `before` is het examen zoals het was, `exams` alles van voor de wijziging. */
+export function saveExamNote(exam: ExamKey, note: ExamNote, exams: readonly ExamKey[], before?: ExamKey): void {
   const next = { ...read() };
-  if (before) delete next[keyOf(before.subject, before.date)];
+  for (const old of before ? [before, exam] : [exam]) {
+    const key = findKey(old, next, exams);
+    if (key) delete next[key];
+  }
   const clean = { room: note.room.trim().slice(0, ROOM_LENGTH), note: note.note.trim().slice(0, NOTE_LENGTH) };
   if (clean.room || clean.note) next[keyOf(exam.subject, exam.date)] = clean;
-  else delete next[keyOf(exam.subject, exam.date)];
   write(next);
 }
 
-export function forgetExamNote(exam: { subject: string; date: string }): void {
+export function forgetExamNote(exam: ExamKey, exams: readonly ExamKey[]): void {
   const next = { ...read() };
-  delete next[keyOf(exam.subject, exam.date)];
+  const key = findKey(exam, next, exams);
+  if (!key) return;
+  delete next[key];
   write(next);
 }
 

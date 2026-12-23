@@ -1,6 +1,7 @@
 import { clearBlokReminders } from '../blokReminders';
 import { endBreak } from '../blokken/breather';
 import { forgetLastStudy } from '../blokken/last';
+import { setNextStudy } from '../blokken/next';
 import { apiFetch, ApiError, baseUrl } from '../api/client';
 import { endDemoSession, isDemoSession } from '../demo/demo';
 import { resetFocus } from '../focus';
@@ -80,6 +81,7 @@ export async function forgetOwnData(): Promise<void> {
   clearSearches();
   clearGrades();
   forgetLastStudy();
+  setNextStudy(null);
   clearExamNotes();
   endBreak();
   await clearBlokReminders();

@@ -1,4 +1,5 @@
 import { ArrowRight, CalendarDays, CalendarRange, Calculator, FileText, GraduationCap, MapPin, Pencil, Shuffle, Timer } from 'lucide-react-native';
+import { useEffect, useRef, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { AppPlanningExam } from '../../api/contract';
@@ -54,7 +55,7 @@ export function CourseSheet({
   const course = view.course(subject);
   const exam = course?.exam ?? null;
   const past = exam !== null && exam.date < view.today;
-  const note = exam ? examNoteOf(exam, notes) : null;
+  const note = exam ? examNoteOf(exam, view.exams, notes) : null;
   const catalogue = /^course:(.+)$/.exec(subject)?.[1] ?? null;
   const open = view.openTasks(subject);
   const last = exam && !past ? addDays(exam.date, -1) : null;
@@ -64,6 +65,15 @@ export function CourseSheet({
     ? openDays(view.today, last, new Set(view.closedDays(view.today, last)))
     : [];
   const moves = rearrange(open, days);
+  /** Hoever het herverdelen staat. Blad dicht: dan stopt het daar, en wat verplaatst is, blijft zo. */
+  const [moving, setMoving] = useState<{ at: number; of: number } | null>(null);
+  const closed = useRef(false);
+  useEffect(() => {
+    closed.current = false;
+    return () => {
+      closed.current = true;
+    };
+  }, []);
   const redistribute = () => {
     if (!exam) return;
     Alert.alert(
@@ -78,11 +88,16 @@ export function CourseSheet({
           text: t('Herverdelen', 'Spread'),
           onPress: () =>
             void (async () => {
-              for (const { task, date } of moves) {
+              for (const [index, { task, date }] of moves.entries()) {
+                if (closed.current) return;
+                setMoving({ at: index + 1, of: moves.length });
                 // Lukt er een niet, dan stopt het daar; `run` zegt al wat er misging.
-                if (!(await handle.run({ op: 'updateTask', id: task.id, task: taskOn(task, date) }))) return;
+                if (!(await handle.run({ op: 'updateTask', id: task.id, task: taskOn(task, date) }))) {
+                  setMoving(null);
+                  return;
+                }
               }
-              onClose();
+              if (!closed.current) onClose();
             })(),
         },
       ],
@@ -151,7 +166,9 @@ export function CourseSheet({
         ) : (
           <ActionRow icon={CalendarRange} label={t('Leerstof verdelen over dagen', 'Spread material over days')} onPress={onSpread} />
         )}
-        {open.length > 1 && moves.length > 0 ? (
+        {moving ? (
+          <ActionRow icon={Shuffle} label={t(`Verplaatsen, ${moving.at} van ${moving.of}`, `Moving, ${moving.at} of ${moving.of}`)} disabled onPress={redistribute} />
+        ) : open.length > 1 && moves.length > 0 ? (
           <ActionRow icon={Shuffle} label={t('Open taken herverdelen tot je examen', 'Spread open tasks until your exam')} disabled={handle.busy} onPress={redistribute} />
         ) : null}
         {catalogue ? (
