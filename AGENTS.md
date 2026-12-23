@@ -858,7 +858,7 @@ elke zelfgemaakte veeg niet vloeiend genoeg; maak er geen nieuwe. Mijn Leuven ho
 (een Pan van react-native-gesture-handler), omdat drie eilanden tegelijk tekenen te zwaar is;
 daar blijven de vorige cijfers gedimd staan tot de nieuwe er zijn (`useKeptData`). Zet in zo'n
 pagina geen horizontale lijst. Sinds iOS 26 veegt een stack over het hele scherm terug, dus
-beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand. `blok-statistieken.tsx` is van jezelf: je ritme, een tijdlijn, hoelang je zit,
+beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand. `blok-statistieken.tsx` is van jezelf: je tijd per vak met wanneer je examen is (en de vakken met een examen binnen vijf weken waar je nog niets voor deed, `courseRows`), je ritme, een tijdlijn, hoelang je zit,
   en elke keer apart, die je daar weggooit of een ander begin en einde geeft (13 december 2026,
   met draaiwielen; tot dan enkel korter met -15/-5/-1). Langer mag, op vertrouwen, maar **tijd
   erbij levert nooit bakstenen op**: de site zet ze als rij zonder slot, een werf raakt er niet

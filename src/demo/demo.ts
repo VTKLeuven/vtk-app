@@ -237,6 +237,7 @@ function createInitialState(): DemoMutableState {
       exams: [
         { id: 'demo-exam-1', subject: 'course:101', subjectLabel: t('Lineaire Algebra', 'Linear Algebra'), date: brusselsDateKey(14), time: '09:00' },
         { id: 'demo-exam-2', subject: `name:${t('Thermodynamica', 'Thermodynamics')}`, subjectLabel: t('Thermodynamica', 'Thermodynamics'), date: brusselsDateKey(20), time: '14:00' },
+        { id: 'demo-exam-3', subject: 'course:104', subjectLabel: t('Algoritmen & Datastructuren', 'Algorithms & Data Structures'), date: brusselsDateKey(27), time: '09:00' },
       ],
       tasks: [
         { id: 'demo-task-0', date: brusselsDateKey(-1), subject: 'course:101', subjectLabel: t('Lineaire Algebra', 'Linear Algebra'), title: t('H3 samenvatten', 'Summarise ch. 3'), done: false },

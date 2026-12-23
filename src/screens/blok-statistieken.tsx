@@ -1,9 +1,10 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { RefreshControl, StyleSheet, Text, View } from 'react-native';
 
-import { STUDY_SITTING_BUCKETS, type AppStudyCityPeriod, type AppStudyMode, type AppStudyStats } from '../api/contract';
-import { fetchStudyStats } from '../api/endpoints';
+import { STUDY_SITTING_BUCKETS, type AppPlanningExam, type AppStudyCityPeriod, type AppStudyMode, type AppStudyStats } from '../api/contract';
+import { fetchPlanning, fetchStudyStats } from '../api/endpoints';
 import { messageFor, useResource } from '../api/useResource';
+import { SUBJECT_LENGTH } from '../blokken/planned';
 import { HeadScroll } from '../components/HeadScroll';
 import { YellowHead } from '../components/YellowHead';
 import { BarCard, RowsCard, YearCard, type Bar } from '../components/studies/BlokGrafiek';
@@ -14,8 +15,10 @@ import { Card, ErrorState, Loading, StaleNotice } from '../components/ui';
 import { formatSpan } from '../format';
 import { IS_EN, t } from '../i18n';
 import { useWide } from '../layout';
-import { shortDay } from '../planning/grid';
+import { dayDistance, EXAM_NEAR } from '../planning/blok';
+import { daysBetween, shortDay } from '../planning/grid';
 import { nowInLeuven } from '../planning/now';
+import { useApp } from '../state/app';
 import { COLORS, FONTS, SPACING, TYPE } from '../theme/tokens';
 
 const WEEKDAYS = IS_EN
@@ -149,7 +152,38 @@ const lengthLabel = (index: number) => {
   return `${span(edges[index])}-${span(edges[index + 1])}`;
 };
 
+/**
+ * Je tijd per vak, met erbij wanneer je examen is. In de lopende periode staan ook de vakken met
+ * een examen binnen vijf weken waar je nog niets voor deed: een vak dat ontbreekt, valt niet op.
+ */
+function courseRows(stats: AppStudyStats, exams: AppPlanningExam[], today: string) {
+  const same = (name: string) => name.slice(0, SUBJECT_LENGTH).trim().toLowerCase();
+  const coming = exams.filter((exam) => exam.date >= today).sort((a, b) => a.date.localeCompare(b.date));
+  const detail = (exam: AppPlanningExam | undefined) => (exam ? t(`Examen ${dayDistance(exam.date, today)}`, `Exam ${dayDistance(exam.date, today)}`) : undefined);
+  const rows = stats.subjects.map((subject) => {
+    const name = subject.name;
+    return {
+      label: name ?? t('Zonder vak', 'No course'),
+      seconds: subject.seconds,
+      detail: stats.back === 0 && name ? detail(coming.find((exam) => same(exam.subjectLabel) === same(name))) : undefined,
+    };
+  });
+  if (stats.back !== 0 || stats.period === 'dag') return rows;
+  const seen = new Set(stats.subjects.map((subject) => same(subject.name ?? '')));
+  for (const exam of coming) {
+    if (daysBetween(today, exam.date) > EXAM_NEAR || seen.has(same(exam.subjectLabel))) continue;
+    seen.add(same(exam.subjectLabel));
+    rows.push({ label: exam.subjectLabel, seconds: 0, detail: detail(exam) });
+  }
+  return rows;
+}
+
 function Details({ stats, onChanged }: { stats: AppStudyStats; onChanged: () => void }) {
+  const { locale, viewer, bootstrap } = useApp();
+  // Dezelfde planning als Home en Kalender, dus meestal al op het toestel.
+  const planning = useResource('planning', () => fetchPlanning(locale), locale, viewer !== null && bootstrap?.abilities?.planning === true);
+  const exams = planning.data?.block?.exams ?? [];
+  const { date: today } = nowInLeuven();
   const studied = stats.days.filter((day) => day.seconds > 0);
   const best = studied.reduce((top, day) => (day.seconds > top.seconds ? day : top), studied[0]);
   const goals = stats.days.filter((day) => day.goalMet).length;
@@ -196,6 +230,8 @@ function Details({ stats, onChanged }: { stats: AppStudyStats; onChanged: () => 
           ) : null}
         </View>
       </Card>
+
+      <RowsCard title={t('Per vak', 'Per course')} rows={courseRows(stats, exams, today)} />
 
       {stats.sittings && (oneDay || stats.period === 'week') ? (
         <Timeline title={t('Wanneer je studeerde', 'When you studied')} days={stats.days.map((day) => day.date)} sittings={stats.sittings} />
@@ -266,10 +302,6 @@ function Details({ stats, onChanged }: { stats: AppStudyStats; onChanged: () => 
           bars={stats.lengths.map((value, index) => ({ key: String(index), title: lengthLabel(index), label: lengthLabel(index), seconds: value }))}
         />
       ) : null}
-      <RowsCard
-        title={t('Per vak', 'Per course')}
-        rows={stats.subjects.map((subject) => ({ label: subject.name ?? t('Zonder vak', 'No course'), seconds: subject.seconds }))}
-      />
       {stats.modes && stats.modes.length > 1 ? (
         <RowsCard title={t('Per manier', 'Per mode')} rows={stats.modes.map((entry) => ({ label: MODES[entry.mode], seconds: entry.seconds }))} />
       ) : null}

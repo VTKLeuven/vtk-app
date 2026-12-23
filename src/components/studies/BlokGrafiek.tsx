@@ -72,7 +72,7 @@ export function BarCard({
 }
 
 /** Liggende balken met de naam erbij, voor de vakken. */
-export function RowsCard({ title, rows }: { title: string; rows: { label: string; seconds: number }[] }) {
+export function RowsCard({ title, rows }: { title: string; rows: { label: string; seconds: number; /** Een regel onder de naam. */ detail?: string }[] }) {
   const best = Math.max(1, ...rows.map((row) => row.seconds));
   const total = Math.max(
     1,
@@ -83,7 +83,7 @@ export function RowsCard({ title, rows }: { title: string; rows: { label: string
     <Card>
       <Text style={styles.title}>{title}</Text>
       {rows.map((row) => (
-        <View key={row.label} style={styles.row} accessible accessibilityLabel={`${row.label}, ${formatSpan(row.seconds)}`}>
+        <View key={row.label} style={styles.row} accessible accessibilityLabel={[row.label, formatSpan(row.seconds), row.detail].filter(Boolean).join(', ')}>
           <View style={styles.rowHead}>
             <Text style={styles.rowName} numberOfLines={1}>
               {row.label}
@@ -93,8 +93,9 @@ export function RowsCard({ title, rows }: { title: string; rows: { label: string
               {`  ${Math.round((row.seconds / total) * 100)}%`}
             </Text>
           </View>
+          {row.detail ? <Text style={styles.detail}>{row.detail}</Text> : null}
           <View style={styles.track}>
-            <View style={[styles.fill, { width: `${Math.max(1, (row.seconds / best) * 100)}%` }]} />
+            <View style={[styles.fill, { width: row.seconds === 0 ? 0 : `${Math.max(1, (row.seconds / best) * 100)}%` }]} />
           </View>
         </View>
       ))}
@@ -162,6 +163,7 @@ const styles = StyleSheet.create({
   labelBox: { flex: 1, alignItems: 'center', overflow: 'visible' },
   label: { ...TYPE.small, fontSize: 11, lineHeight: 15, minWidth: 30, textAlign: 'center', color: COLORS.muted },
   row: { gap: 6, marginTop: SPACING.md },
+  detail: { ...TYPE.small, color: COLORS.muted },
   rowHead: { flexDirection: 'row', alignItems: 'baseline', gap: SPACING.md },
   rowName: { flex: 1, fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.ink },
   track: { height: 6, borderRadius: RADIUS.pill, backgroundColor: COLORS.paper2, overflow: 'hidden' },
