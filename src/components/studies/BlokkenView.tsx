@@ -19,14 +19,14 @@ import {
   updateStudySession,
 } from '../../api/endpoints';
 import { messageFor, useResource } from '../../api/useResource';
-import { noteStudying } from '../../blokReminders';
+import { noteStudying, syncBlokReminders } from '../../blokReminders';
 import { buildingName, landmarkLine } from '../../blokken/buildings';
 import { endBreak } from '../../blokken/breather';
 import { focusWindows, windowsFrom } from '../../blokken/clock';
 import { cacheStudyOverview, markBeat, sendBeat, sinceBeat } from '../../blokken/keepAlive';
 import { themeToday } from '../../blokken/kerst';
 import { rememberStudy } from '../../blokken/last';
-import { setNextStudy, useNextStudy, type NextStudy } from '../../blokken/next';
+import { asksSwitch, sameSubject, setNextStudy, useNextStudy, type NextStudy } from '../../blokken/next';
 import {
   keepTaskSubjects,
   queueTasks,
@@ -551,8 +551,10 @@ export function BlokkenView({
       const build = session?.build;
       const answer = await updateStudySession({ action: 'heartbeat', subject, ...lockReport(session) });
       if (build) keepTaskSubjects(build.id, build.tasks ?? [], session.subject);
-      const tasks = build && task ? addedTask(build.tasks ?? [], task) : (build?.tasks ?? []);
-      if (build && task && tasks !== build.tasks) {
+      // Wat je intussen afvinkte, telt mee: vertrek van wat er nu op het scherm staat.
+      const current = (shownTasks.current?.id === build?.id ? shownTasks.current?.tasks : build?.tasks) ?? [];
+      const tasks = build && task ? addedTask(current, task) : current;
+      if (build && tasks !== current) {
         shownTasks.current = { id: build.id, tasks };
         queueTasks(viewerId, { id: build.id, tasks });
       }
@@ -567,12 +569,20 @@ export function BlokkenView({
     const build = session?.build;
     const subject = wanted.subject.slice(0, SUBJECT_LENGTH).trim();
     const task = wanted.task?.slice(0, TASK_LENGTH).trim() || null;
-    if (subject.toLowerCase() !== (session?.subject ?? '').trim().toLowerCase()) void switchSubject(subject, task);
+    // Een taak zonder vak komt er gewoon bij: je sessie houdt haar vak.
+    if (subject && !sameSubject(subject, session?.subject ?? '')) void switchSubject(subject, task);
     else if (build && task) {
       const next = addedTask(build.tasks ?? [], task);
       if (next !== build.tasks) saveTasks(build.id, next);
     }
   };
+
+  // Hetzelfde vak, en de taak staat er al: dan valt er niets te vragen, en mag de wens niet blijven
+  // hangen. Anders stond ze na het stoppen opnieuw klaar, in plaats van je open taken.
+  const settled = Boolean(session && wish && !asksSwitch(wish, session.subject ?? '', session.build?.tasks ?? []));
+  useEffect(() => {
+    if (settled) setNextStudy(null);
+  }, [settled]);
 
   /** Het slot gaat er meteen af, ook zonder netwerk: niemand blijft opgesloten. */
   const stop = async () => {
@@ -608,6 +618,7 @@ export function BlokkenView({
         const answer = await planningOperation(locale, { op: 'taskDone', id: planned.id, value: task.done });
         latestPlanning.current = answer;
         planning.replace(answer, true);
+        syncBlokReminders(answer.block);
       } catch {
         // Je sessie gaat voor; in de blokkalender vink je ze dan zelf af.
       }
@@ -634,6 +645,7 @@ export function BlokkenView({
       );
       latestPlanning.current = answer;
       planning.replace(answer, true);
+      syncBlokReminders(answer.block);
       return true;
     } catch (error) {
       Alert.alert(t('Dat lukte niet', 'That did not work'), messageFor(error instanceof Error ? error : null));

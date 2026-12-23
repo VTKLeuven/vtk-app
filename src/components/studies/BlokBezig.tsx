@@ -7,7 +7,7 @@ import { BREAK_MINUTES, endBreak, startBreak, useBreakUntil } from '../../blokke
 import { buildingName } from '../../blokken/buildings';
 import { countedSince, liveBuild, nextBuilding, type LiveBuild } from '../../blokken/clock';
 import { TOTAL_CLOCK_PREF } from '../../blokken/totalClock';
-import type { NextStudy } from '../../blokken/next';
+import { asksSwitch, switchesTo, type NextStudy } from '../../blokken/next';
 import { plannedLeft } from '../../blokken/planned';
 import { skyColor, useDarkness } from '../../blokken/daylight';
 import { themeToday } from '../../blokken/kerst';
@@ -409,11 +409,10 @@ function SwitchCard({
   onYes: () => void;
   onNo: () => void;
 }) {
-  const other = sameSubject(wish.subject, subject) ? null : wish.subject;
+  const other = switchesTo(wish, subject);
   const known = tasks.some((task) => task.text === wish.task);
   const full = !known && tasks.length >= STUDY_MAX_TASKS;
-  // Hetzelfde vak en niets nieuws om erbij te zetten: dan valt er niets te vragen.
-  if (!other && (!wish.task || known)) return null;
+  if (!asksSwitch(wish, subject, tasks)) return null;
   return (
     <Card style={styles.switch}>
       <Text style={styles.switchTitle}>
@@ -446,8 +445,6 @@ function SwitchCard({
   );
 }
 
-const sameSubject = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
-
 /** Een seintje na je pauze, zoals na een sessie (`BlokKlaar`). Je teller hervat je zelf. */
 function BreakLength({ subject }: { subject: string | null }) {
   const { locale } = useApp();
@@ -463,13 +460,18 @@ function BreakLength({ subject }: { subject: string | null }) {
     }
     setMinutes(next);
     void startBreak(next, subject).then((allowed) => {
-      if (!allowed) alertNotificationsDenied();
+      if (allowed) return;
+      // Zonder melding is de keuze hier niets waard: je pauze loopt op de teller zelf.
+      endBreak();
+      alertNotificationsDenied();
     });
   };
   return (
     <View style={styles.break}>
       <Text style={styles.hint}>
-        {until > 0
+        {until > 0 && until <= Date.now()
+          ? t('Je pauze is voorbij.', 'Your break is over.')
+          : until > 0
           ? t(`Je krijgt een melding om ${formatTime(new Date(until).toISOString(), locale)}.`, `You get a notification at ${formatTime(new Date(until).toISOString(), locale)}.`)
           : t('Een melding als je pauze om is?', 'A notification when your break is over?')}
       </Text>

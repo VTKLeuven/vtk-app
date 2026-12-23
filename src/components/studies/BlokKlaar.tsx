@@ -162,6 +162,12 @@ export function BlokKlaar({
     });
   };
 
+  /** Sluiten terwijl je nog een vak aan het intikken was: dat vak telt, een leeggemaakt veld niet. */
+  const leave = (next: () => void) => {
+    if (picking && subjectRef.current.trim()) doneSubject();
+    next();
+  };
+
   const name = buildingName(build.building);
   const reward = result.reward;
   const landmark = result.landmark;
@@ -175,7 +181,7 @@ export function BlokKlaar({
   const fact = build.completed ? buildingFact(build.building) : null;
 
   return (
-    <Modal visible animationType="slide" onRequestClose={onClose} statusBarTranslucent>
+    <Modal visible animationType="slide" onRequestClose={() => leave(onClose)} statusBarTranslucent>
       <ScrollView
         style={styles.root}
         contentContainerStyle={[styles.content, { paddingTop: insets.top + SPACING.xl, paddingBottom: insets.bottom + SPACING.xl }]}
@@ -409,8 +415,8 @@ export function BlokKlaar({
         <BreakCard subject={build.subject} />
 
         <View style={styles.buttons}>
-          <Button label={t('Bekijk mijn Leuven', 'See my Leuven')} onPress={onCity} />
-          <Button label={t('Sluiten', 'Close')} variant="ghost" onPress={onClose} />
+          <Button label={t('Bekijk mijn Leuven', 'See my Leuven')} onPress={() => leave(onCity)} />
+          <Button label={t('Sluiten', 'Close')} variant="ghost" onPress={() => leave(onClose)} />
         </View>
       </ScrollView>
     </Modal>

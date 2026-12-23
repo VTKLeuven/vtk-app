@@ -13,6 +13,16 @@ export const BUILDING_PREF = 'blok.building';
  */
 export type NextStudy = { subject: string; task: string | null };
 
+export const sameSubject = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+/** Het vak waar een wens naar overschakelt, of `null`: hetzelfde vak, of een taak zonder vak. */
+export const switchesTo = (wish: NextStudy, subject: string): string | null =>
+  !wish.subject.trim() || sameSubject(wish.subject, subject) ? null : wish.subject;
+
+/** Valt er bij een lopende teller iets te vragen? Niet voor hetzelfde vak met een taak die er al staat. */
+export const asksSwitch = (wish: NextStudy, subject: string, tasks: { text: string }[]): boolean =>
+  switchesTo(wish, subject) !== null || (Boolean(wish.task) && !tasks.some((task) => task.text === wish.task));
+
 let next: NextStudy | null = null;
 const listeners = new Set<() => void>();
 

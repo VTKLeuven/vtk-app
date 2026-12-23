@@ -56,6 +56,7 @@ export function LibraryReminders() {
           </Text>
         </View>
         <Toggle
+          accessibilityLabel={t('Melding om bibplaats te reserveren', 'Reminder to book a library seat')}
           value={settings.reserve}
           onValueChange={(next) => void toggle('reserve', next)}
         />
@@ -85,6 +86,7 @@ export function LibraryReminders() {
           </Text>
         </View>
         <Toggle
+          accessibilityLabel={t('Melding om in te checken', 'Reminder to check in')}
           value={settings.checkIn}
           onValueChange={(next) => void toggle('checkIn', next)}
         />

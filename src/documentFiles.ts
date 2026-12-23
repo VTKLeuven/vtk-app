@@ -22,8 +22,19 @@ export function cachedDocument(id: number): File | null {
   }
 }
 
+/** Wat er nu onderweg is: wie teruggaat en hetzelfde document opnieuw opent, wacht op dezelfde download. */
+const underway = new Map<number, Promise<File>>();
+
 /** Haalt een document op en bewaart het. Pas als het er helemaal is, krijgt het zijn naam. */
-export async function downloadDocument(id: number, title: string, url: string): Promise<File> {
+export function downloadDocument(id: number, title: string, url: string): Promise<File> {
+  const busy = underway.get(id);
+  if (busy) return busy;
+  const started = download(id, title, url).finally(() => underway.delete(id));
+  underway.set(id, started);
+  return started;
+}
+
+async function download(id: number, title: string, url: string): Promise<File> {
   const dir = new Directory(root(), String(id));
   if (!dir.exists) dir.create({ intermediates: true });
   const base =
@@ -34,6 +45,9 @@ export async function downloadDocument(id: number, title: string, url: string): 
       .slice(0, 80) || 'document';
   const file = new File(dir, 'onderweg.part');
   await File.downloadFileAsync(url, file, { idempotent: true });
+  // Een leeg of half bestand van vroeger met dezelfde naam zou het hernoemen tegenhouden.
+  const old = new File(dir, `${base}.pdf`);
+  if (old.exists) old.delete();
   file.rename(`${base}.pdf`);
   prune(id);
   return file;

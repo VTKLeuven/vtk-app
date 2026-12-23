@@ -38,6 +38,7 @@ export function AlmaReminders() {
           </Text>
         </View>
         <Toggle
+          accessibilityLabel={t('Je favoriete gerechten', 'Your favourite dishes')}
           value={notify}
           onValueChange={(next) => void toggle(next)}
         />

@@ -95,6 +95,14 @@ export async function forgetOwnData(): Promise<void> {
   await clearLessonReminders();
 }
 
+/** Dezelfde schoonmaak met de leescache en de lijsten van de scanner erbij: na het verwijderen van je account, of als er iemand anders inlogt. */
+export async function forgetAccount(): Promise<void> {
+  // Eerst en meteen: wat de nieuwe gebruiker hierna ophaalt, mag niet mee weg.
+  clearCache();
+  clearManifests();
+  await forgetOwnData();
+}
+
 /**
  * Wie er nu ingelogd is, telkens de app dat opnieuw vroeg. Verliep de sessie vanzelf, dan
  * gaan enkel de meldingen weg: je punten blijven staan tot je weer inlogt. Logt er iemand
@@ -110,7 +118,7 @@ export async function noteViewer(id: string | null, before: string | null): Prom
   }
   const owner = getPref(OWNER_KEY);
   if (owner === id) return;
-  if (owner !== null) await forgetOwnData();
+  if (owner !== null) await forgetAccount();
   setPref(OWNER_KEY, id);
 }
 
@@ -121,10 +129,13 @@ export async function noteViewer(id: string | null, before: string | null): Prom
  * hoorden, de meldingen over zijn examens (`src/blokReminders.ts`) wat er laatst
  * gezocht is en de ingevulde punten (`src/grades.ts`).
  * Het slot op de andere apps gaat eraf (`src/focus.ts`). De wachtrij van de scanner blijft staan (zie `scanner/storage.ts`).
+ *
+ * **Eerst de server, dan pas het toestel.** Zonder netwerk blijft je sessie bestaan, en dan gooit dit de fout
+ * door en blijft alles staan. Tot 23 december 2026 waren je punten en notities dan weg, terwijl je nog ingelogd was.
  */
 export async function signOut(): Promise<void> {
-  await forgetOwnData();
   if (isDemoSession()) {
+    await forgetOwnData();
     endDemoSession();
     clearManifests();
     resetFocus();
@@ -133,11 +144,10 @@ export async function signOut(): Promise<void> {
   try {
     await apiFetch('/api/auth/better/sign-out', { method: 'POST', body: {} });
   } catch (error) {
-    // Al uitgelogd of geen netwerk: het scherm hierna vertelt de waarheid.
-    if (!(error instanceof ApiError)) console.warn('Uitloggen mislukte', error);
+    // Enkel een weigering van vtk.be zelf betekent dat er geen sessie meer was; al de rest is niet gelukt.
+    if (!(error instanceof ApiError) || error.unexplained || error.status >= 500) throw error;
   }
-  clearCache();
-  clearManifests();
+  await forgetAccount();
   resetFocus();
 }
 

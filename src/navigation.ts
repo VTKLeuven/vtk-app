@@ -125,6 +125,21 @@ export const TAB_ROUTES = {
     // Zoeken vindt ook je vakken van Burgieclan, en daar opent een document.
     'vak/[id]',
     'pdf',
+    // En de schermen van de cursusdienst en van Samen blokken: terug gaat dan weer naar je zoekresultaten.
+    'cudi-tijdsloten',
+    'cudi-bestellingen',
+    'leuven',
+    'blok-statistieken',
+    'figuur',
+    'verzameling',
+    'blok-winkel',
+    'tekenen',
+    'bezoek/[id]',
+    'studiegroep/[id]',
+    'studiegroep/nieuw',
+    'pauze/[id]',
+    'studiegroep-instellingen/[id]',
+    'studiegenoot/[id]',
     // Instellingen: alles wat je aan de app zelf kiest (december 2026). `/instellingen` is de servermodal.
     'voorkeuren',
     'punten',

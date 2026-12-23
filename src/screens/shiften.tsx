@@ -80,7 +80,7 @@ export default function ShiftenScreen() {
 
   // Een les op hetzelfde uur, om het te zien voor je je inschrijft. Enkel een woordje uitleg: inschrijven mag gewoon.
   const clashes = useMemo(() => {
-    const lessons = cachedLessons();
+    const lessons = viewer ? cachedLessons() : [];
     const found = new Map<string, string>();
     if (lessons.length === 0) return found;
     for (const shift of [...(resource.data?.mine ?? []), ...(resource.data?.available ?? [])]) {
@@ -88,7 +88,7 @@ export default function ShiftenScreen() {
       if (lesson) found.set(shift.id, `${lesson.course} (${lesson.start})`);
     }
     return found;
-  }, [resource.data]);
+  }, [resource.data, viewer]);
 
   const scroller = useRef<ScrollViewInstance>(null);
   const offsets = useRef<Record<string, number>>({});

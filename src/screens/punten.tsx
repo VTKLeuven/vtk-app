@@ -68,7 +68,8 @@ export default function PuntenScreen() {
     ]).then(([course]) => {
       if (gone || opened.current) return;
       opened.current = true;
-      setEditing(course);
+      // Opende je intussen zelf een vak, dan blijft dat staan.
+      setEditing((now) => now ?? course);
     });
     return () => {
       gone = true;

@@ -4,12 +4,12 @@ import * as WebBrowser from 'expo-web-browser';
 import { useFocusEffect } from 'expo-router';
 import { Coins, Sandwich, Settings2, TicketCheck, Trash2, UserRoundPen, Wrench } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, Platform, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { Alert, AppState, Platform, RefreshControl, StyleSheet, Text, View } from 'react-native';
 
 import { baseUrl } from '../api/client';
 import { fetchProfile } from '../api/endpoints';
-import { useResource } from '../api/useResource';
-import { forgetOwnData, signOut } from '../auth/session';
+import { messageFor, useResource } from '../api/useResource';
+import { forgetAccount, signOut } from '../auth/session';
 import { AppVersion } from '../components/AppVersion';
 import { PageHead } from '../components/PageHead';
 import { SettingGroup, SettingRow } from '../components/SettingRow';
@@ -77,7 +77,7 @@ export default function ProfielScreen() {
   // Weg is weg: ook wat er van jou enkel op dit toestel stond.
   const gone = viewer === null;
   useEffect(() => {
-    if (gone && checkDeletion.current) void forgetOwnData();
+    if (gone && checkDeletion.current) void forgetAccount();
     checkDeletion.current = false;
   }, [gone]);
 
@@ -249,6 +249,12 @@ export default function ProfielScreen() {
             setSigningOut(true);
             void signOut()
               .then(() => refresh())
+              .catch((error: unknown) =>
+                Alert.alert(
+                  t('Uitloggen lukte niet', 'Could not log out'),
+                  t(`${messageFor(error instanceof Error ? error : null)} Je bent nog ingelogd, en er is niets gewist.`, `${messageFor(error instanceof Error ? error : null)} You are still logged in, and nothing was erased.`),
+                ),
+              )
               .finally(() => setSigningOut(false));
           }}
         />

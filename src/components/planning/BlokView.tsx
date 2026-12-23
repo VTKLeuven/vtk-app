@@ -141,9 +141,12 @@ export function BlokView({
     select(view.today);
   };
   const undoCatchUp = async () => {
-    for (const task of caughtUp) {
-      if (!(await handle.run({ op: 'updateTask', id: task.id, task: taskOn(task, task.date) }))) return;
-      setCaughtUp((current) => current.filter((item) => item.id !== task.id));
+    for (const old of caughtUp) {
+      // Enkel de dag gaat terug: wat je intussen hernoemde, verzette of weggooide, blijft zo.
+      const now = handle.data?.block?.tasks.find((item) => item.id === old.id);
+      const task = now && now.date === view.today ? now : null;
+      if (task && !(await handle.run({ op: 'updateTask', id: task.id, task: taskOn(task, old.date) }))) return;
+      setCaughtUp((current) => current.filter((item) => item.id !== old.id));
     }
   };
 
@@ -374,8 +377,9 @@ function LayoutButton({ to, onPress }: { to: Layout; onPress: () => void }) {
   );
 }
 
-/** Dagen vooruit als er nog geen examen zo ver staat, en het meeste dat de lijst toont. */
+/** Dagen vooruit als er nog geen examen zo ver staat, het meeste dat de lijst vooruit toont, en terug. */
 const LIST_AHEAD = 13;
+const LIST_BACK = 60;
 const LIST_MAX = 120;
 
 /**
@@ -407,9 +411,11 @@ function BlokList({
     const all = [...(block?.exams ?? []).map((e) => e.date), ...(block?.tasks ?? []).map((x) => x.date), ...(block?.freeDays ?? [])].sort();
     const ahead = addDays(view.today, LIST_AHEAD);
     const last = all.length > 0 && all[all.length - 1] > ahead ? all[all.length - 1] : ahead;
-    const start = past && all.length > 0 && all[0] < view.today ? all[0] : view.today;
+    const back = addDays(view.today, -LIST_BACK);
+    const start = past && all.length > 0 && all[0] < view.today ? (all[0] > back ? all[0] : back) : view.today;
+    const end = addDays(view.today, LIST_MAX);
     const list: string[] = [];
-    for (let date = start; date <= last && list.length < LIST_MAX; date = addDays(date, 1)) list.push(date);
+    for (let date = start; date <= last && date < end; date = addDays(date, 1)) list.push(date);
     return list;
   }, [block, view.today, past]);
   const hasPast = (block?.exams ?? []).some((e) => e.date < view.today) || (block?.tasks ?? []).some((x) => x.date < view.today);

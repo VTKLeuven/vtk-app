@@ -165,7 +165,7 @@ function TodayCard({
       <View style={styles.actions}>
         <Pressable
           accessibilityRole="button"
-          onPress={() => (session ? router.push({ pathname: '/studies', params: { tab: 'blokken' } }) : start('', null))}
+          onPress={() => router.push({ pathname: '/studies', params: { tab: 'blokken' } })}
           style={({ pressed }) => [styles.pill, styles.primary, pressed && styles.pressed]}
         >
           <Text style={[styles.pillText, styles.primaryText]} numberOfLines={1}>
