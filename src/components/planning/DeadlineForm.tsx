@@ -1,11 +1,13 @@
 import { useState } from 'react';
-import { Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import type { AppPlanningItem } from '../../api/contract';
 import { t } from '../../i18n';
-import { updateLessonReminders, useLessonReminders } from '../../lessonReminders';
+import { EVENING_AT, updateLessonReminders, useLessonReminders } from '../../lessonReminders';
 import { alertNotificationsDenied, allowLocalNotifications } from '../../localNotifications';
 import type { BlokView as Blok } from '../../planning/blok';
+import { addDays } from '../../planning/grid';
+import { nowInLeuven } from '../../planning/now';
 import type { PlanningHandle } from '../../planning/usePlanning';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../../theme/tokens';
 import { Segments } from '../studies/blokArt';
@@ -38,6 +40,7 @@ export function DeadlineForm({
   kind,
   date: initialDate,
   slot,
+  text,
   onDone,
 }: {
   view: Blok;
@@ -49,19 +52,22 @@ export function DeadlineForm({
   date?: string;
   /** De uren van een blok in de week, "HH:MM". */
   slot?: { start: string; end: string };
+  /** De titel en de notitie van het blad eromheen, zodat ze blijven staan als je van soort wisselt. */
+  text?: { title: string; onTitle: (next: string) => void; note: string; onNote: (next: string) => void };
   onDone: () => void;
 }) {
   const listed = handle.data?.subjects ?? [];
   // Een vak dat ondertussen uit je rooster verdween, kan Burgieclan niet meer aannemen.
   const known = item !== null && listed.some((subject) => subject.key === item.subject);
-  const [subject, setSubject] = useState<string | null>(known ? item.subject : listed.length === 1 ? listed[0].key : null);
+  const [subject, setSubject] = useState<string | null>(known ? item.subject : !item && listed.length === 1 ? listed[0].key : null);
   const [ownKind, setOwnKind] = useState<DeadlineKind>(item?.kind ?? 'deadline');
-  const [title, setTitle] = useState(item?.title ?? '');
+  const [ownTitle, setOwnTitle] = useState(item?.title ?? '');
   const [day, setDay] = useState<string | null>(item?.date ?? initialDate ?? null);
   // `null`: nog niets getypt. Een verplichte sessie krijgt dan de uren van het blok dat je neerzette.
   const [typedStart, setTime] = useState<string | null>(item?.time ?? null);
   const [typedEnd, setEnd] = useState<string | null>(item?.end ?? null);
-  const [note, setNote] = useState(item?.note ?? '');
+  const [ownNote, setOwnNote] = useState(item?.note ?? '');
+  const { title, note, onTitle, onNote } = text ?? { title: ownTitle, note: ownNote, onTitle: setOwnTitle, onNote: setOwnNote };
   const [remind, setRemind] = useState(false);
   const [saving, setSaving] = useState(false);
   const reminders = useLessonReminders();
@@ -76,6 +82,11 @@ export function DeadlineForm({
   const badEnd = until.value !== null && (from.value === null || until.value <= from.value);
   const ready = subject !== null && title.trim() !== '' && day !== null && !from.invalid && !until.invalid && !badEnd;
 
+  // De avond ervoor moet nog komen, anders belooft de schakelaar iets dat niet gebeurt.
+  const clock = nowInLeuven();
+  const eve = day ? addDays(day, -1) : null;
+  const inTime = eve === null || eve > clock.date || (eve === clock.date && clock.minutes < EVENING_AT);
+
   const save = async () => {
     if (!ready || !subject || !day || saving) return;
     setSaving(true);
@@ -83,10 +94,15 @@ export function DeadlineForm({
       op: 'addItem',
       item: { subject, kind: chosenKind, title: title.trim(), date: day, time: from.value, end: until.value, note: note.trim() },
     });
-    if (ok && item) await handle.run({ op: 'deleteItem', id: item.id });
+    if (ok && item && !(await handle.run({ op: 'deleteItem', id: item.id }))) {
+      Alert.alert(
+        t('De oude staat er nog', 'The old one is still there'),
+        t(`Je wijziging is bewaard, maar de vorige versie van "${item.title}" kon niet weg. Verwijder die zelf.`, `Your change is saved, but the previous version of "${item.title}" could not be removed. Remove it yourself.`),
+      );
+    }
     setSaving(false);
     if (!ok) return;
-    if (remind) {
+    if (remind && inTime) {
       if (await allowLocalNotifications()) updateLessonReminders({ deadline: true });
       else alertNotificationsDenied();
     }
@@ -117,10 +133,15 @@ export function DeadlineForm({
       ) : (
         <Text style={styles.muted}>{t('Er staan nog geen vakken in je lessenrooster.', 'There are no courses in your timetable yet.')}</Text>
       )}
+      {item && !known && listed.length > 0 ? (
+        <Text style={styles.muted}>
+          {t(`${item.subjectLabel} staat niet meer in je lessenrooster. Om dit te wijzigen, kies je een ander vak.`, `${item.subjectLabel} is no longer in your timetable. To edit this, choose another course.`)}
+        </Text>
+      ) : null}
       <Text style={styles.label}>{t('Wat', 'What')}</Text>
       <TextInput
         value={title}
-        onChangeText={setTitle}
+        onChangeText={onTitle}
         placeholder={mandatory ? t('bv. Labo 2', 'e.g. Lab 2') : t('bv. Verslag indienen', 'e.g. Hand in report')}
         placeholderTextColor={COLORS.muted}
         maxLength={200}
@@ -164,7 +185,7 @@ export function DeadlineForm({
       <Text style={styles.label}>{t('Notitie (optioneel)', 'Note (optional)')}</Text>
       <TextInput
         value={note}
-        onChangeText={setNote}
+        onChangeText={onNote}
         placeholder={t('bv. in groep, via Toledo', 'e.g. in group, on Toledo')}
         placeholderTextColor={COLORS.muted}
         multiline
@@ -173,10 +194,10 @@ export function DeadlineForm({
         accessibilityLabel={t('Notitie', 'Note')}
       />
       {/* De melding staat standaard uit; hier is het moment dat je ze wil. */}
-      {reminders.deadline || Platform.OS === 'web' ? null : (
+      {reminders.deadline || !inTime || Platform.OS === 'web' ? null : (
         <View style={styles.remind}>
-          <Text style={styles.remindText}>{t('Herinner me de avond ervoor', 'Remind me the evening before')}</Text>
-          <Toggle value={remind} onValueChange={setRemind} accessibilityLabel={t('Herinner me de avond voor een deadline', 'Remind me the evening before a deadline')} />
+          <Text style={styles.remindText}>{t('Herinner me de avond voor elke deadline', 'Remind me the evening before every deadline')}</Text>
+          <Toggle value={remind} onValueChange={setRemind} accessibilityLabel={t('Herinner me de avond voor elke deadline', 'Remind me the evening before every deadline')} />
         </View>
       )}
       <Button label={item ? t('Bewaren', 'Save') : t('Toevoegen', 'Add')} busy={saving} disabled={!ready} onPress={() => void save()} />

@@ -132,7 +132,15 @@ export function PersonalSheet({
     return (
       <Sheet visible title={t('Nieuw item', 'New item')} onClose={onClose}>
         {tabs}
-        <DeadlineForm view={view} handle={handle} kind={kind} date={date} slot={{ start: hhmm(start), end: hhmm(end) }} onDone={onClose} />
+        <DeadlineForm
+          view={view}
+          handle={handle}
+          kind={kind}
+          date={date}
+          slot={{ start: hhmm(start), end: hhmm(end) }}
+          text={{ title, onTitle: setTitle, note, onNote: setNote }}
+          onDone={onClose}
+        />
       </Sheet>
     );
   }

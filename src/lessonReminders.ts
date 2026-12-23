@@ -34,11 +34,12 @@ const KEYS: Record<keyof LessonReminderSettings, string> = {
 /** Of er meldingen klaarstaan die nog weg moeten als je ze uitzet. */
 const PLANNED_KEY = 'les-melding-gepland';
 const ID_PREFIX = 'lessenrooster-';
-const EVENING_AT = 20 * 60;
+export const EVENING_AT = 20 * 60;
 const BEFORE_MINUTES = 15;
 /** iOS houdt hoogstens 64 meldingen bij; de bib, de Alma en de blokkalender willen er ook. */
 const MAX_EVENINGS = 6;
-const EVENINGS_AHEAD = 14;
+/** Deadlines tellen apart en kijken niet maar enkele dagen vooruit: anders namen je lessen hun plaats in. */
+const MAX_DEADLINES = 8;
 const MAX_LESSONS = 10;
 
 const listeners = new Set<() => void>();
@@ -107,7 +108,8 @@ function eveningMessage(date: string, at: Date, lessons: AppPlanningSession[], i
   if (first) {
     title = t(`Morgen om ${first.start}: ${first.course}`, `Tomorrow at ${first.start}: ${first.course}`);
     if (first.location) lines.push(`${first.location}.`);
-    const more = lessons.length - 1;
+    // Twee reeksen op hetzelfde uur tellen als één: je zit er maar in één.
+    const more = new Set(lessons.map((session) => session.startMin)).size - 1;
     // De les die het laatst stopt, en niet de laatste die begint.
     const last = lessons.reduce((a, b) => (b.endMin > a.endMin ? b : a));
     const until = last.end ?? last.start;
@@ -142,18 +144,20 @@ export function lessonMessages(planning: AppPlanning, settings: LessonReminderSe
     : [];
 
   if (settings.first || settings.deadline) {
-    let evenings = 0;
-    for (let offset = 1; offset <= EVENINGS_AHEAD && evenings < MAX_EVENINGS; offset++) {
-      const date = addDays(today, offset);
-      const at = brusselsInstant(addDays(date, -1), EVENING_AT);
-      if (at.getTime() <= now) continue;
+    const eveningOf = (date: string) => brusselsInstant(addDays(date, -1), EVENING_AT);
+    const coming = (all: string[], max: number) =>
+      [...new Set(all)].filter((date) => date > today && eveningOf(date).getTime() > now).sort().slice(0, max);
+    const dates = new Set([
+      ...(settings.first ? coming(lessons.map((session) => session.date), MAX_EVENINGS) : []),
+      ...(settings.deadline ? coming(planning.items.filter((item) => !item.done).map((item) => item.date), MAX_DEADLINES) : []),
+    ]);
+    for (const date of [...dates].sort()) {
+      const at = eveningOf(date);
       const ofDay = settings.first ? lessons.filter((session) => session.date === date) : [];
       const items = settings.deadline
         ? planning.items.filter((item) => item.date === date && !item.done).sort((a, b) => (a.time ?? '24:00').localeCompare(b.time ?? '24:00'))
         : [];
-      if (ofDay.length === 0 && items.length === 0) continue;
       out.push(eveningMessage(date, at, ofDay, items));
-      evenings += 1;
     }
   }
 
@@ -171,10 +175,11 @@ export function lessonMessages(planning: AppPlanning, settings: LessonReminderSe
       // Twee lessen op hetzelfde uur: één melding, bij de eerste van de twee.
       if (together[0] !== session) continue;
       const id = `les-${session.date}-${session.startMin}`;
+      const names = [...new Set(together.map((other) => other.course))].join(', ');
       out.push({
         id,
         at,
-        title: t(`Om ${session.start}: ${together.map((other) => other.course).join(', ')}`, `At ${session.start}: ${together.map((other) => other.course).join(', ')}`),
+        title: t(`Om ${session.start}: ${names}`, `At ${session.start}: ${names}`),
         body:
           together.map((other) => other.location).filter((place, i, all) => place && all.indexOf(place) === i).join(', ') ||
           t('Je les begint over een kwartier.', 'Your class starts in fifteen minutes.'),
