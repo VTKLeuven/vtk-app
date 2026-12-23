@@ -69,6 +69,8 @@ export function CourseSheet({
     ? openDays(view.today, last, new Set(view.closedDays(view.today, last)))
     : [];
   const moves = rearrange(open, days);
+  // Hoeveel dagen er echt nog zijn, en op hoeveel daarvan nog niets staat (voor welk vak ook).
+  const idle = days.filter((date) => view.day(date).tasks.length === 0).length;
   /** Hoever het herverdelen staat. Blad dicht: dan stopt het daar, en wat verplaatst is, blijft zo. */
   const [moving, setMoving] = useState<{ at: number; of: number } | null>(null);
   const closed = useRef(false);
@@ -118,6 +120,14 @@ export function CourseSheet({
               : `${capital(shortDay(exam.date))}${exam.time ? t(` om ${shortTime(exam.time)}`, ` at ${shortTime(exam.time)}`) : ''}, ${dayDistance(exam.date, view.today)}`
             : t('Nog geen examen ingevuld', 'No exam set yet')}
         </Text>
+        {days.length > 0 ? (
+          <Text style={styles.fact}>
+            {t(
+              `Nog ${days.length} ${days.length === 1 ? 'dag' : 'dagen'} om te studeren${idle === 0 ? '' : `, ${idle} zonder iets gepland`}`,
+              `${days.length} ${days.length === 1 ? 'day' : 'days'} left to study${idle === 0 ? '' : `, ${idle} with nothing planned`}`,
+            )}
+          </Text>
+        ) : null}
         {note?.room ? <Text style={styles.fact}>{note.room}</Text> : null}
         {note?.note ? <Text style={styles.fact}>{note.note}</Text> : null}
         {seconds >= 60 ? <Text style={styles.fact}>{t(`${formatSpan(seconds)} gestudeerd dit academiejaar`, `${formatSpan(seconds)} studied this academic year`)}</Text> : null}

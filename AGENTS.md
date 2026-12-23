@@ -516,6 +516,7 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
   pas dan komen er gewone taken bij. **Er wordt nog altijd niets uit zichzelf voor je gepland.**
   "Later herhalen" bij een taak (`RepeatPicker.tsx`, `repeatDays` in `spread.ts`) stelt dagen voor na 1, 3, 7 en 14
   dagen, voor je examen en niet op een vrije dag; wat je laat aangevinkt, komt er als gewone taken bij.
+  Het blad van een vak zegt hoeveel dagen er nog zijn om te studeren (zonder vrije dagen en examendagen) en op hoeveel daarvan nog niets staat.
   Per vak staat er hoeveel taken af zijn en hoelang je er dit academiejaar aan zat (uit Samen
   blokken, op de naam van het vak). "Vandaag blokken" onder "Voor jou" op Home staat er enkel
   als er iets gepland of in te halen is, of vanaf vijf weken voor een examen; je volgende
