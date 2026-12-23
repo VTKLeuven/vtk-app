@@ -14,6 +14,7 @@ import {
   Link2,
   MapPin,
   Navigation,
+  Pencil,
   RefreshCw,
   Repeat,
   ExternalLink,
@@ -31,12 +32,14 @@ import type { AppPlanning, AppPlanningSession, AppRooms } from '../../api/contra
 import { cachedResource } from '../../api/useResource';
 import { placeFor, ROOMS_RESOURCE } from '../../campus/match';
 import { mondayOf, shortDay, toneOf, TYPE_LABELS, type Ref, type Tone } from '../../planning/grid';
+import type { BlokView } from '../../planning/blok';
 import { setCourseColour, TONE_LOOK, useCourseColours } from '../../planning/courseColors';
 import type { PlanningHandle } from '../../planning/usePlanning';
 import { COLORS, FONTS, LESSON_COLORS, ON_COURSE, PLANNING, RADIUS, SPACING, TYPE } from '../../theme/tokens';
 import { Button } from '../ui';
 import { CARD_SHADOW } from '../HomeSection';
 import { SlideSheet } from '../SlideSheet';
+import { DeadlineForm } from './DeadlineForm';
 import { t } from '../../i18n';
 import { useKeyboardInset } from '../../keyboard';
 
@@ -227,12 +230,15 @@ const range = (start: string | null, end: string | null) => (start ? (end ? `${s
  */
 export function DetailSheet({
   handle,
+  view,
   selection,
   onClose,
   onOpenEvent,
   onOpenRoom,
 }: {
   handle: PlanningHandle;
+  /** Voor de maand waarin je een andere dag kiest. */
+  view: BlokView | null;
   selection: Selection;
   onClose: () => void;
   onOpenEvent: (id: string) => void;
@@ -243,7 +249,12 @@ export function DetailSheet({
   // Het laatste wat open stond, blijft staan terwijl het blad wegschuift: zonder
   // inhoud kromp het blad halverwege het sluiten en verschoot het.
   const [shown, setShown] = useState<Selection>(selection);
-  if (selection && selection !== shown) setShown(selection);
+  // De deadline die je in dit blad wijzigt; opnieuw geopend begint het weer bij de details.
+  const [editing, setEditing] = useState<string | null>(null);
+  if (selection && selection !== shown) {
+    setShown(selection);
+    setEditing(null);
+  }
   const visible = selection !== null;
   const ref = planning ? resolve(planning, selection ?? shown) : null;
   const busy = handle.busy;
@@ -286,6 +297,13 @@ export function DetailSheet({
 
   if (ref.kind === 'item') {
     const { item } = ref;
+    if (editing === item.id && view) {
+      return (
+        <Sheet visible={visible} title={item.kind === 'deadline' ? t('Deadline wijzigen', 'Edit deadline') : t('Verplichte sessie wijzigen', 'Edit mandatory session')} onClose={onClose}>
+          <DeadlineForm key={item.id} view={view} handle={handle} item={item} onDone={onClose} />
+        </Sheet>
+      );
+    }
     return (
       <Sheet visible={visible} title={item.title} onClose={onClose}>
         <Text style={styles.kicker}>{item.kind === 'deadline' ? 'Deadline' : t('Verplichte sessie', 'Mandatory session')}</Text>
@@ -302,6 +320,8 @@ export function DetailSheet({
             disabled={busy}
             onPress={() => void handle.run({ op: 'itemDone', id: item.id, value: !item.done })}
           />
+          {/* Wijzigen maakt een nieuwe (`DeadlineForm`), en dan was het vinkje weg. */}
+          {view && !item.done ? <ActionRow icon={Pencil} label={t('Wijzigen', 'Edit')} disabled={busy} onPress={() => setEditing(item.id)} /> : null}
           <ActionRow
             icon={Trash2}
             label={t('Verwijderen', 'Remove')}
@@ -830,7 +850,7 @@ export function SettingsSheet({
           <ActionRow
             icon={ExternalLink}
             label={t('Open op Burgieclan', 'Open on Burgieclan')}
-            hint={t('Het overzicht per vak en deadlines toevoegen.', 'The overview per course and adding deadlines.')}
+            hint={t('Dezelfde planning, op een groter scherm.', 'The same planning, on a bigger screen.')}
             onPress={() => void WebBrowser.openBrowserAsync(planning.burgieclanUrl)}
           />
         ) : null}

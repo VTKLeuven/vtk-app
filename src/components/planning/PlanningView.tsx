@@ -51,6 +51,8 @@ import { Empty, ErrorState, Loading, StaleNotice } from '../ui';
 import { DetailSheet, ExportSheet, selectionOf, SettingsSheet, SetupForm, Sheet, type Selection } from './PlanningSheets';
 import { CARD_SHADOW } from '../HomeSection';
 import { BlokView } from './BlokView';
+import { DeadlineForm } from './DeadlineForm';
+import { DeadlineList } from './DeadlineList';
 import { FriendLessonSheet, FriendsCorner, FriendsSheet } from './FriendSheets';
 import { PersonalSheet, type ItemDraft, type PersonalTarget } from './PersonalSheet';
 import { PhoneCalendarsSheet, PhoneEventSheet } from './PhoneSheets';
@@ -225,6 +227,9 @@ export const PlanningView = memo(function PlanningView({
   };
   useTrackView(data ? `kalender:planning${mode === 'week' ? '' : `:${mode}`}` : null);
   const [selection, setSelection] = useState<Selection>(null);
+  // Elke keer openen een hoger nummer, zodat het formulier leeg begint; negatief is dicht, met
+  // dezelfde inhoud terwijl het blad wegschuift.
+  const [addingDeadline, setAddingDeadline] = useState(0);
   const [exporting, setExporting] = useState(false);
   const [settings, setSettings] = useState(false);
   const [relinking, setRelinking] = useState(false);
@@ -312,12 +317,18 @@ export const PlanningView = memo(function PlanningView({
       {data.subscribed && personal ? (
         <PersonalSheet
           key={personal.kind === 'new' ? `${personal.draft.date}-${personal.draft.startMin}` : personal.item.id}
+          view={blok}
           target={personal}
           handle={handle}
           onClose={() => setPersonal(null)}
         />
       ) : null}
-      <DetailSheet handle={handle} selection={selection} onClose={() => setSelection(null)} onOpenEvent={onOpenEvent} onOpenRoom={onOpenRoom} />
+      <DetailSheet handle={handle} view={blok} selection={selection} onClose={() => setSelection(null)} onOpenEvent={onOpenEvent} onOpenRoom={onOpenRoom} />
+      <Sheet visible={addingDeadline > 0} title={t('Toevoegen bij een vak', 'Add to a course')} onClose={() => setAddingDeadline((n) => -Math.abs(n))}>
+        {blok ? (
+          <DeadlineForm key={Math.abs(addingDeadline)} view={blok} handle={handle} onDone={() => setAddingDeadline((n) => -Math.abs(n))} />
+        ) : null}
+      </Sheet>
       <FriendLessonSheet lesson={friendLesson} planning={data} handle={handle} onClose={() => setFriendLesson(null)} />
       <FriendsSheet
         visible={choosingFriends}
@@ -497,6 +508,16 @@ export const PlanningView = memo(function PlanningView({
                     ? { disabled: index < 0 || index >= keys.length - 1, onPress: () => setSemesterChoice(keys[index + 1]) }
                     : null
                 }
+              />
+            ) : null}
+            {mode === 'vak' && data.subjects.length > 0 ? (
+              <DeadlineList
+                planning={data}
+                today={clockToday}
+                busy={handle.busy}
+                onAdd={() => setAddingDeadline((n) => Math.abs(n) + 1)}
+                onOpen={(id) => setSelection({ kind: 'item', id })}
+                onDone={(id) => void handle.run({ op: 'itemDone', id, value: true })}
               />
             ) : null}
             {!overview ? (

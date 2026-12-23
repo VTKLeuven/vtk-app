@@ -3,10 +3,13 @@ import { useMemo, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import type { AppPlanningPersonal } from '../../api/contract';
+import type { BlokView } from '../../planning/blok';
 import { addDays, shortDay } from '../../planning/grid';
 import type { PlanningHandle } from '../../planning/usePlanning';
 import { COLORS, FONTS, PLANNING, RADIUS, SPACING, TYPE } from '../../theme/tokens';
 import { Button } from '../ui';
+import { Segments } from '../studies/blokArt';
+import { DeadlineForm, type DeadlineKind } from './DeadlineForm';
 import { Sheet } from './PlanningSheets';
 import { Wheel } from './Wheel';
 import { t } from '../../i18n';
@@ -41,10 +44,12 @@ const round5 = (minutes: number) => Math.min(LAST, Math.round(minutes / 5) * 5);
  * dag en uren staan dan al juist. Een bestaand item opent hier met een tik.
  */
 export function PersonalSheet({
+  view,
   target,
   handle,
   onClose,
 }: {
+  view: BlokView | null;
   target: PersonalTarget;
   handle: PlanningHandle;
   onClose: () => void;
@@ -63,6 +68,9 @@ export function PersonalSheet({
     round5(editing ? toMinutes(editing.end, 10 * 60) : target.kind === 'new' ? Math.min(target.draft.endMin, LAST) : 10 * 60),
   );
   const [open, setOpen] = useState<'start' | 'end' | null>(null);
+  // Een nieuw item kan ook bij een vak horen: dan is het een deadline of een verplichte sessie.
+  const [kind, setKind] = useState<'own' | DeadlineKind>('own');
+  const kinds = target.kind === 'new' && view && (handle.data?.subjects.length ?? 0) > 0;
 
   // Een half jaar heen en terug rond de gekozen dag; genoeg voor een agenda.
   const dates = useMemo(() => Array.from({ length: 365 }, (_, i) => addDays(initialDate, i - 182)), [initialDate]);
@@ -108,8 +116,30 @@ export function PersonalSheet({
     ]);
   };
 
+  const tabs = kinds ? (
+    <Segments
+      value={kind}
+      options={[
+        { value: 'own', label: t('Voor mezelf', 'For myself') },
+        { value: 'deadline', label: 'Deadline' },
+        { value: 'mandatory', label: t('Verplicht', 'Mandatory') },
+      ]}
+      onChange={setKind}
+    />
+  ) : null;
+
+  if (kinds && kind !== 'own') {
+    return (
+      <Sheet visible title={t('Nieuw item', 'New item')} onClose={onClose}>
+        {tabs}
+        <DeadlineForm view={view} handle={handle} kind={kind} date={date} slot={{ start: hhmm(start), end: hhmm(end) }} onDone={onClose} />
+      </Sheet>
+    );
+  }
+
   return (
     <Sheet visible title={editing ? t('Item wijzigen', 'Edit item') : t('Nieuw item', 'New item')} onClose={onClose}>
+      {tabs}
       <View style={styles.group}>
         <TextInput
           value={title}

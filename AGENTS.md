@@ -531,6 +531,11 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
   lessenrooster zonder examen staan er gedempt bij, zodat je er geen vergeet. **Het lokaal en een
   notitie bij een examen staan enkel op het toestel** (`src/planning/examNotes.ts`), want
   Burgieclan kent enkel vak, dag en uur; ze gaan mee in de melding van de avond ervoor.
+- `src/components/planning/DeadlineForm.tsx`, `DeadlineList.tsx` - deadlines en verplichte sessies in de app (december 2026).
+  Bovenaan Per vak staat wat over al je vakken heen nog open is, met "Toevoegen"; in de week kan het ook door lang te
+  drukken ("Nieuw item" › Deadline of Verplicht). Het is de lijst van Burgieclan (`addItem`, `itemDone`, `deleteItem`), en
+  enkel vakken uit je lessenrooster mogen. De site kent geen wijzigen (`updateItem` staat niet in het contract): "Wijzigen"
+  voegt een nieuwe toe en haalt pas daarna de oude weg. Komt die operatie er in vtk-website-new bij, gebruik ze dan hier.
 - `src/lessonReminders.ts`, `src/components/LessonReminders.tsx` - drie lokale meldingen uit je planning, standaard uit
   (Meldingen › Lessen en deadlines, december 2026): je eerste les van morgen en een deadline van morgen, samen in één
   melding om 20:00, en een kwartier voor een les (niet als je dan nog in een andere les zit). Opnieuw gepland telkens de

@@ -24,6 +24,15 @@ export const longDay = (date: string) =>
 export const monthTitle = (month: string) => `${MONTHS_LONG[Number(month.slice(5, 7)) - 1]} ${month.slice(0, 4)}`;
 export const colourOf = (index: number) => COURSE_COLORS[index % COURSE_COLORS.length];
 
+const TIME = /^([01]?\d|2[0-3])[:.u]([0-5]\d)$/;
+
+/** Een getypt uur: "9:00", "9.00" en "9u00" worden "09:00"; leeg is geen uur. */
+export function typedTime(text: string): { value: string | null; invalid: boolean } {
+  const trimmed = text.trim();
+  const match = TIME.exec(trimmed);
+  return { value: match ? `${match[1].padStart(2, '0')}:${match[2]}` : null, invalid: trimmed !== '' && !match };
+}
+
 export type Picked = { key: string; label: string };
 
 /**

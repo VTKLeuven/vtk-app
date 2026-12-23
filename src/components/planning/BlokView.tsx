@@ -48,7 +48,7 @@ import { CARD_SHADOW } from '../HomeSection';
 import { useLibraries } from '../LibraryCard';
 import { InfoButton } from '../studies/InfoButton';
 import { Button, CardList } from '../ui';
-import { capital, colourOf, CoursePicker, DayField, longDay, MONTHS_LONG, WEEKDAYS, type Picked } from './BlokForms';
+import { capital, colourOf, CoursePicker, DayField, longDay, MONTHS_LONG, typedTime, WEEKDAYS, type Picked } from './BlokForms';
 import { CourseSheet } from './CourseSheet';
 import { ExamBar, MonthGrid } from './MonthGrid';
 import { ActionRow, Sheet } from './PlanningSheets';
@@ -1101,8 +1101,6 @@ function TaskForm({
   );
 }
 
-const TIME = /^([01]?\d|2[0-3])[:.u]([0-5]\d)$/;
-
 function ExamSheet({
   view,
   handle,
@@ -1134,10 +1132,7 @@ function ExamSheet({
   const [hours, setHours] = useState(String((exam?.duration ?? EXAM_MINUTES) / 60).replace('.', IS_EN ? '.' : ','));
   const minutes = Math.round(Number(hours.trim().replace(',', '.')) * 60);
   const hoursInvalid = !Number.isFinite(minutes) || minutes < 15 || minutes > 720;
-  const trimmed = time.trim();
-  const match = TIME.exec(trimmed);
-  const timeValue = match ? `${match[1].padStart(2, '0')}:${match[2]}` : null;
-  const timeInvalid = trimmed !== '' && !timeValue;
+  const { value: timeValue, invalid: timeInvalid } = typedTime(time);
 
   const save = async () => {
     if (!course || !day || timeInvalid || hoursInvalid) return;

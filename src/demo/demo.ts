@@ -178,6 +178,8 @@ type DemoMutableState = {
   studyWeeklyGoalMinutes: number | null;
   planningDoneUids: Set<string>;
   planningPersonal: NonNullable<AppPlanning['personal']>;
+  /** `null`: nog niets gewijzigd, dan wat er van bij het begin staat. */
+  planningItems: AppPlanning['items'] | null;
   planningBlock: NonNullable<AppPlanning['block']>;
   burgieclanFavorites: Set<number>;
   cudiOrders: AppCudiOrder[];
@@ -230,6 +232,7 @@ function createInitialState(): DemoMutableState {
         endMin: 1050,
       },
     ],
+    planningItems: null,
     planningBlock: {
       exams: [
         { id: 'demo-exam-1', subject: 'course:101', subjectLabel: t('Lineaire Algebra', 'Linear Algebra'), date: brusselsDateKey(14), time: '09:00' },
@@ -873,7 +876,7 @@ function buildPlanning(locale: AppLocale): AppPlanning {
       { key: 'course:104', label: pick(locale, 'Algoritmen & Datastructuren', 'Algorithms & Data Structures') },
     ],
     sessions,
-    items: [
+    items: state.planningItems ?? [
       {
         id: 'demo-item-1',
         subject: 'course:102',
@@ -1972,6 +1975,14 @@ export async function handleDemoRequest(
             endMin: item.allDay ? 1440 : parseMin(item.end, 600),
           },
         ];
+      } else if (op.op === 'addItem') {
+        const before = buildPlanning(locale);
+        const subjectLabel = before.subjects.find((entry) => entry.key === op.item.subject)?.label ?? op.item.subject;
+        state.planningItems = [...before.items, { id: `demo-item-${Date.now()}`, ...op.item, subjectLabel, done: false }];
+      } else if (op.op === 'itemDone') {
+        state.planningItems = buildPlanning(locale).items.map((item) => (item.id === op.id ? { ...item, done: op.value } : item));
+      } else if (op.op === 'deleteItem') {
+        state.planningItems = buildPlanning(locale).items.filter((item) => item.id !== op.id);
       } else if (op.op === 'deletePersonal') {
         state.planningPersonal = state.planningPersonal.filter((p) => p.id !== op.id);
       } else {

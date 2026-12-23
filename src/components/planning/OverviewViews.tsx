@@ -57,7 +57,7 @@ function ProgressBar({ row }: { row: CourseRow }) {
   );
 }
 
-const ratio = (row: CourseRow) => (row.past > 0 ? `${row.done}/${row.past}` : `vanaf ${dayMonth(row.sessions[0].session.date)}`);
+const ratio = (row: CourseRow) => (row.past > 0 ? `${row.done}/${row.past}` : t(`vanaf ${dayMonth(row.sessions[0].session.date)}`, `from ${dayMonth(row.sessions[0].session.date)}`));
 
 // ── Per vak ─────────────────────────────────────────────────────────────────
 
