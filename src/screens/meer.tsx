@@ -17,6 +17,7 @@ import { YellowHead } from '../components/YellowHead';
 import { ErrorState, Loading, MarginRegister, SectionHeading, StaleNotice, type RegisterLink } from '../components/ui';
 import { nativeRouteFor, pageSlugFor } from '../nativeRoute';
 import { useApp } from '../state/app';
+import { useWide } from '../layout';
 import { useTabRouter } from '../navigation';
 import { applyTheme, THEME, type ThemeMode } from '../theme/mode';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../theme/tokens';
@@ -54,6 +55,7 @@ export default function MeerScreen() {
   const topRef = useRef<ScrollViewInstance>(null);
   useScrollToTop(topRef);
   const router = useTabRouter();
+  const wide = useWide();
   const { bootstrap, viewer, locale, loading, stale, error, refresh } = useApp();
   // De kaft van het nieuwste Bakske, als foto bij Media (dezelfde cache als Home).
   const media = useResource('media', () => fetchMedia(locale), locale);
@@ -113,70 +115,88 @@ export default function MeerScreen() {
       : []),
   ];
 
+  // Jij, als witte kaart in de kop. Een eigen tab was dat niet waard: je
+  // opent je profiel een paar keer per jaar, niet een paar keer per dag.
+  const me = (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={viewer ? t(`Profiel van ${viewer.name}`, `Profile of ${viewer.name}`) : t('Inloggen', 'Log in')}
+      onPress={() => router.push(viewer ? '/profiel' : '/inloggen')}
+      style={({ pressed }) => [styles.me, pressed && styles.pressedDark]}
+    >
+      {viewer?.avatarUrl ? (
+        <Image cachePolicy="memory-disk" source={{ uri: viewer.avatarUrl }} style={styles.avatar} contentFit="cover" />
+      ) : (
+        <View style={[styles.avatar, styles.avatarEmpty]}>
+          <Text style={styles.initials}>{viewer ? initialsOf(viewer.name) : '?'}</Text>
+        </View>
+      )}
+      <View style={styles.flex}>
+        <Text style={styles.meName} numberOfLines={1}>
+          {viewer?.name ?? t('Niet ingelogd', 'Not logged in')}
+        </Text>
+        <Text style={styles.meHint} numberOfLines={1}>
+          {viewer ? t('Je profiel en meldingen', 'Your profile and notifications') : t('Log in om te bestellen en tickets te kopen', 'Log in to order and buy tickets')}
+        </Text>
+      </View>
+      <ChevronRight color={COLORS.muted} size={18} />
+    </Pressable>
+  );
+  // Twee kolommen: links feedback, rechts het thema. Feedback op de app gaat
+  // naar Dopl, het formulier zonder zijn eigen kop, in je taal en met je naam
+  // en e-mail al ingevuld als je ingelogd bent.
+  const pair = (
+    <View style={styles.pair}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={t('Feedback over de app geven', 'Give feedback on the app')}
+        onPress={() =>
+          router.push({ pathname: '/web', params: { url: feedbackUrl(locale, viewer), title: 'Feedback App' } })
+        }
+        style={({ pressed }) => [styles.search, styles.flex, styles.pairItem, pressed && styles.pressedDark]}
+      >
+        <View style={styles.searchIcon}>
+          <MessageSquare color={COLORS.yellow} size={15} />
+        </View>
+        <Text style={[styles.feedbackText, styles.flex]} numberOfLines={1}>
+          Feedback App
+        </Text>
+      </Pressable>
+      <ThemePicker />
+    </View>
+  );
+  const search = (
+    <Pressable
+      accessibilityRole="search"
+      accessibilityLabel={t('Zoeken', 'Search')}
+      onPress={() => router.push('/zoeken')}
+      style={({ pressed }) => [styles.search, pressed && styles.pressedDark]}
+    >
+      <View style={styles.searchIcon}>
+        <Search color={COLORS.yellow} size={15} />
+      </View>
+      <Text style={styles.searchText}>{t('Zoeken op vtk.be', 'Search vtk.be')}</Text>
+    </Pressable>
+  );
+
   return (
     <View style={styles.root}>
       <ScrollView ref={topRef} contentContainerStyle={styles.scroll} style={styles.root}>
         <View style={styles.overscroll} />
         <YellowHead title={t('Meer', 'More')}>
-          {/* Jij, als witte kaart in de kop. Een eigen tab was dat niet waard: je
-              opent je profiel een paar keer per jaar, niet een paar keer per dag. */}
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={viewer ? t(`Profiel van ${viewer.name}`, `Profile of ${viewer.name}`) : t('Inloggen', 'Log in')}
-            onPress={() => router.push(viewer ? '/profiel' : '/inloggen')}
-            style={({ pressed }) => [styles.me, pressed && styles.pressedDark]}
-          >
-            {viewer?.avatarUrl ? (
-              <Image cachePolicy="memory-disk" source={{ uri: viewer.avatarUrl }} style={styles.avatar} contentFit="cover" />
-            ) : (
-              <View style={[styles.avatar, styles.avatarEmpty]}>
-                <Text style={styles.initials}>{viewer ? initialsOf(viewer.name) : '?'}</Text>
-              </View>
-            )}
-            <View style={styles.flex}>
-              <Text style={styles.meName} numberOfLines={1}>
-                {viewer?.name ?? t('Niet ingelogd', 'Not logged in')}
-              </Text>
-              <Text style={styles.meHint} numberOfLines={1}>
-                {viewer ? t('Je profiel en meldingen', 'Your profile and notifications') : t('Log in om te bestellen en tickets te kopen', 'Log in to order and buy tickets')}
-              </Text>
+          {wide ? (
+            // Eén rij; zoeken staat dan al in de zijbalk.
+            <View style={styles.headRow}>
+              <View style={styles.flex}>{me}</View>
+              <View style={styles.headPair}>{pair}</View>
             </View>
-            <ChevronRight color={COLORS.muted} size={18} />
-          </Pressable>
-
-          {/* Twee kolommen: links feedback, rechts het thema. Feedback op de app gaat
-              naar Dopl, het formulier zonder zijn eigen kop, in je taal en met je naam
-              en e-mail al ingevuld als je ingelogd bent. */}
-          <View style={styles.pair}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t('Feedback over de app geven', 'Give feedback on the app')}
-              onPress={() =>
-                router.push({ pathname: '/web', params: { url: feedbackUrl(locale, viewer), title: 'Feedback App' } })
-              }
-              style={({ pressed }) => [styles.search, styles.flex, styles.pairItem, pressed && styles.pressedDark]}
-            >
-              <View style={styles.searchIcon}>
-                <MessageSquare color={COLORS.yellow} size={15} />
-              </View>
-              <Text style={[styles.feedbackText, styles.flex]} numberOfLines={1}>
-                Feedback App
-              </Text>
-            </Pressable>
-            <ThemePicker />
-          </View>
-
-          <Pressable
-            accessibilityRole="search"
-            accessibilityLabel={t('Zoeken', 'Search')}
-            onPress={() => router.push('/zoeken')}
-            style={({ pressed }) => [styles.search, pressed && styles.pressedDark]}
-          >
-            <View style={styles.searchIcon}>
-              <Search color={COLORS.yellow} size={15} />
-            </View>
-            <Text style={styles.searchText}>{t('Zoeken op vtk.be', 'Search vtk.be')}</Text>
-          </Pressable>
+          ) : (
+            <>
+              {me}
+              {pair}
+              {search}
+            </>
+          )}
         </YellowHead>
         {stale ? <StaleNotice onRetry={() => void refresh()} /> : null}
         <View style={styles.content}>
@@ -451,6 +471,9 @@ const styles = StyleSheet.create({
   pressedDark: { opacity: 0.7 },
   hint: { ...TYPE.small, color: COLORS.muted },
 
+  headRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.lg },
+  // `pair` trekt zichzelf iets omhoog; hier staat ze naast je profiel, dus in het midden.
+  headPair: { width: 360, paddingTop: SPACING.xs },
   me: {
     flexDirection: 'row',
     alignItems: 'center',

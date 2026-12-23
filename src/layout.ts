@@ -26,10 +26,13 @@ export function useWide(): boolean {
   return useWindowDimensions().width >= WIDE_MIN;
 }
 
-/** Hoe breed de zijbalk is: met tekst, of enkel iconen. */
+/** De lucht rond de zijbalk: ze ligt los op het papier, op één lijn met de gele kop. */
+export const SIDEBAR_GAP = 16;
+
+/** Hoe breed de zijbalk is, met de lucht links ervan: met tekst, of enkel iconen. */
 export function sidebarWidth(windowWidth: number): number {
   if (windowWidth < WIDE_MIN) return 0;
-  return windowWidth >= SIDEBAR_LABELS_MIN ? 232 : 84;
+  return windowWidth >= SIDEBAR_LABELS_MIN ? 248 : 88;
 }
 
 /**

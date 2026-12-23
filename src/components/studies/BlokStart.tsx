@@ -210,6 +210,7 @@ export function BlokStart({
         { value: 'pomodoro', label: 'Pomodoro' },
       ]}
       onChange={chooseMode}
+      style={styles.column}
     />
   );
   const art =
@@ -278,7 +279,7 @@ export function BlokStart({
           else if (choice === 'on' && missingPermissions().length === 0) begin(true);
           else setSheet('start');
         }}
-        style={({ pressed }) => [styles.start, (pressed || busy) && styles.pressed]}
+        style={({ pressed }) => [styles.start, styles.column, (pressed || busy) && styles.pressed]}
       >
         {busy ? (
           <ActivityIndicator color={COLORS.onSelectedAccent} size="small" />
@@ -467,7 +468,7 @@ export function BlokStart({
         <View style={styles.site}>
           <KerstLucht />
           <View style={styles.modesKerst}>
-            <View style={styles.solid}>{modes}</View>
+            <View style={[styles.solid, styles.column]}>{modes}</View>
           </View>
           <View>
             <View style={[styles.hill, { top: image * 1.12 }]}>
@@ -789,6 +790,8 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.7 },
 
   explain: { ...TYPE.small, fontSize: 14, color: COLORS.body },
+  // Op een breed scherm niet uitgerekt over de hele kolom.
+  column: { width: '100%', maxWidth: 480, alignSelf: 'center' },
   landmarkLine: {
     flexDirection: 'row',
     alignItems: 'center',
