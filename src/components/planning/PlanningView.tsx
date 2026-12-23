@@ -8,6 +8,7 @@ import {
   Animated,
   AppState,
   type FlatList,
+  PixelRatio,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -1339,6 +1340,22 @@ const DayHead = memo(function DayHead({
   );
 });
 
+/** Hoe breed een letter in onze vette tekst gemiddeld is, tegenover de lettergrootte. */
+const LETTER = 0.6;
+const MIN_TITLE = 9.5;
+
+/**
+ * Een lang woord ("Thermodynamica") brak midden in de kolom af. Dan wordt de titel net klein
+ * genoeg dat het op één regel past, tot aan `MIN_TITLE`; daaronder is het niet meer te lezen.
+ */
+function titleSize(title: string, room: number, base: number): { fontSize: number; lineHeight: number } | null {
+  const longest = Math.max(...title.split(/[\s-]+/).map((word) => word.length));
+  const fits = room / (longest * LETTER * PixelRatio.getFontScale());
+  if (fits >= base) return null;
+  const fontSize = Math.max(MIN_TITLE, Math.floor(fits * 2) / 2);
+  return { fontSize, lineHeight: Math.ceil(fontSize * 1.25) };
+}
+
 const DayColumn = memo(function DayColumn({
   date,
   width,
@@ -1385,7 +1402,9 @@ const DayColumn = memo(function DayColumn({
             ? { backgroundColor: own.bg, borderColor: own.bg, edge: own.border, color: own.text, title: own.title }
             : BLOCK_STYLE[block.tone];
         const laneWidth = width / block.lanes;
-        const lines = Math.max(1, Math.floor((height - 18) / 15));
+        // De rand en de witruimte van het blok eraf: 6 aan elke kant, 3 in een smalle kolom.
+        const size = titleSize(block.title, laneWidth - 4 - (narrow ? 6 : 12) - (block.mandatory ? 4 : 2), narrow ? 11 : 12);
+        const lines = Math.max(1, Math.floor((height - 18) / (size?.lineHeight ?? 15)));
         return (
           <Pressable
             key={block.key}
@@ -1453,7 +1472,7 @@ const DayColumn = memo(function DayColumn({
                 </View>
               ) : null}
             </View>
-            <Text numberOfLines={lines} style={[styles.blockTitle, narrow && styles.blockTitleNarrow, { color: look.title }, block.done && styles.struck]}>
+            <Text numberOfLines={lines} style={[styles.blockTitle, narrow && styles.blockTitleNarrow, size, { color: look.title }, block.done && styles.struck]}>
               {block.title}
             </Text>
             {height > 70 && block.place ? (
