@@ -38,7 +38,7 @@ import { buildBlok, dayDistance, type BlokCourse, type BlokView as Blok } from '
 import { examNoteOf, forgetExamNote, NOTE_LENGTH, ROOM_LENGTH, saveExamNote, useExamNotes } from '../../planning/examNotes';
 import { addDays, EXAM_MINUTES, shortDay, weekdayOf } from '../../planning/grid';
 import { nowInLeuven } from '../../planning/now';
-import { taskOn } from '../../planning/spread';
+import { movesBefore, stepTasks, taskOn, type BlokStep } from '../../planning/spread';
 import type { PlanningHandle } from '../../planning/usePlanning';
 import { getPref, setPref } from '../../storage';
 import { useApp } from '../../state/app';
@@ -132,22 +132,50 @@ export function BlokView({
     router.push({ pathname: '/studies', params: { tab: 'blokken' } });
   };
 
-  // Waar de gemiste taken stonden voor je ze op vandaag zette, om dat terug te draaien.
-  const [caughtUp, setCaughtUp] = useState<AppPlanningTask[]>([]);
+  // Wat je net in één tik veranderde (inhalen, herverdelen, leerstof verdelen), om dat terug te draaien.
+  const [step, setStep] = useState<BlokStep | null>(null);
+  const stepLeft = step ? stepTasks(step, data.block?.tasks ?? []) : [];
   const catchUp = async () => {
-    const before = view.missed;
+    const moves = view.missed.map((task) => ({ id: task.id, from: task.date, to: view.today }));
     if (!(await handle.run({ op: 'catchUp', date: view.today }))) return;
-    setCaughtUp(before);
+    setStep({ kind: 'caughtUp', moves });
     select(view.today);
   };
-  const undoCatchUp = async () => {
-    for (const old of caughtUp) {
-      // Enkel de dag gaat terug: wat je intussen hernoemde, verzette of weggooide, blijft zo.
-      const now = handle.data?.block?.tasks.find((item) => item.id === old.id);
-      const task = now && now.date === view.today ? now : null;
-      if (task && !(await handle.run({ op: 'updateTask', id: task.id, task: taskOn(task, old.date) }))) return;
-      setCaughtUp((current) => current.filter((item) => item.id !== old.id));
+  const undoStep = async () => {
+    for (const { task, from } of stepLeft) {
+      if (!(await handle.run(from ? { op: 'updateTask', id: task.id, task: taskOn(task, from) } : { op: 'deleteTask', id: task.id }))) return;
     }
+    setStep(null);
+  };
+  /**
+   * Een examen dat vroeger valt: taken die nu op of na die dag staan, helpen niet meer. We zeggen het
+   * en stellen herverdelen voor; er verschuift niets zonder die tik.
+   */
+  const checkAfterExam = (course: Picked, date: string) => {
+    const open = view.openTasks(course.key);
+    const late = open.filter((task) => task.date >= date).length;
+    if (late === 0 || date <= view.today) return;
+    const moves = movesBefore(view, course.key, date);
+    const title = late === 1 ? t('1 taak valt op of na je examen', '1 task is on or after your exam') : t(`${late} taken vallen op of na je examen`, `${late} tasks are on or after your exam`);
+    const where = t(`Je examen ${course.label} is op ${shortDay(date)}.`, `Your exam ${course.label} is on ${shortDay(date)}.`);
+    if (moves.length === 0) return Alert.alert(title, where);
+    const spreadText =
+      open.length === 1
+        ? t('Herverdelen zet ze op een dag ervoor.', 'Spreading puts it on a day before.')
+        : t(`Herverdelen zet je ${open.length} open taken gelijk over de dagen ervoor, in dezelfde volgorde.`, `Spreading puts your ${open.length} open tasks evenly on the days before, in the same order.`);
+    Alert.alert(title, `${where} ${spreadText}`, [
+      { text: t('Laat zo', 'Leave them'), style: 'cancel' },
+      {
+        text: t('Herverdelen', 'Spread'),
+        onPress: () =>
+          void (async () => {
+            setStep({ kind: 'moved', moves: moves.map(({ task, date: to }) => ({ id: task.id, from: task.date, to })) });
+            for (const { task, date: to } of moves) {
+              if (!(await handle.run({ op: 'updateTask', id: task.id, task: taskOn(task, to) }))) return;
+            }
+          })(),
+      },
+    ]);
   };
 
   const select = (date: string) => {
@@ -159,6 +187,24 @@ export function BlokView({
     setCourseSheet(null);
     setTimeout(next, 350);
   };
+
+  // Naast de knop waarmee je het deed: "Leerstof verdelen" staat onderaan, de rest bovenaan.
+  const undoLow = step?.kind === 'added' && step.low;
+  const undoBar =
+    step && stepLeft.length > 0 ? (
+      <View style={styles.undo}>
+        <Text style={styles.undoText}>{stepText(step, stepLeft.length)}</Text>
+        <Pressable
+          accessibilityRole="button"
+          disabled={handle.busy}
+          hitSlop={8}
+          onPress={() => void undoStep()}
+          style={({ pressed }) => (pressed || handle.busy) && styles.pressed}
+        >
+          <Text style={styles.undoAction}>{t('Ongedaan maken', 'Undo')}</Text>
+        </Pressable>
+      </View>
+    ) : null;
 
   return (
     <View style={styles.gap}>
@@ -193,24 +239,8 @@ export function BlokView({
               </Text>
             </Pressable>
           </View>
-        ) : caughtUp.length > 0 ? (
-          <View style={styles.undo}>
-            <Text style={styles.undoText}>
-              {caughtUp.length === 1
-                ? t('1 taak staat nu op vandaag.', '1 task is now on today.')
-                : t(`${caughtUp.length} taken staan nu op vandaag.`, `${caughtUp.length} tasks are now on today.`)}
-            </Text>
-            <Pressable
-              accessibilityRole="button"
-              disabled={handle.busy}
-              hitSlop={8}
-              onPress={() => void undoCatchUp()}
-              style={({ pressed }) => (pressed || handle.busy) && styles.pressed}
-            >
-              <Text style={styles.undoAction}>{t('Ongedaan maken', 'Undo')}</Text>
-            </Pressable>
-          </View>
         ) : null}
+        {undoLow ? null : undoBar}
 
         {/* Je examens boven de kalender (14 december 2026, op vraag van de gebruiker). */}
         <CourseTimeline
@@ -250,6 +280,7 @@ export function BlokView({
               onStart={startTimer}
               onAddExam={() => setExamSheet({ date: selected, exam: null, course: null })}
               onEditExam={(exam) => setExamSheet({ date: exam.date, exam, course: null })}
+              onStudied={() => router.push({ pathname: '/blok-statistieken', params: { dag: selected } })}
               onToday={selected !== view.today ? () => select(view.today) : undefined}
             />
           </>
@@ -258,6 +289,7 @@ export function BlokView({
         {/* Onder de dag, zoals de gebruiker het vroeg: het hoort bij je examens, niet bij de vakken. */}
         <ShareExams />
 
+        {undoLow ? undoBar : null}
         {/* Twee hulpmiddelen die iets berekenen; ze zetten niets uit zichzelf in je kalender. */}
         <CardList inset={0}>
           <Pressable
@@ -302,6 +334,7 @@ export function BlokView({
           view={view}
           handle={handle}
           initial={spreading.course}
+          onStart={(parts) => setStep({ kind: 'added', known: new Set((data.block?.tasks ?? []).map((task) => task.id)), parts, low: spreading.course === null })}
           onDone={(first) => {
             setSpreading(null);
             if (first) select(first);
@@ -322,6 +355,7 @@ export function BlokView({
             setLayoutState('month');
             select(date);
           }}
+          onMove={(moves) => setStep({ kind: 'moved', moves })}
           onExam={(exam) => fromCourse(() => setExamSheet({ date: exam?.date ?? null, exam, course: courseSheet }))}
           onSpread={() => fromCourse(() => setSpreading({ course: courseSheet }))}
           onStart={(subject, task) => {
@@ -345,15 +379,24 @@ export function BlokView({
           date={examSheet.date}
           exam={examSheet.exam}
           initial={examSheet.course}
-          onDone={(date) => {
+          onDone={(date, course) => {
             setExamSheet(null);
-            if (date) select(date);
+            if (!date) return;
+            select(date);
+            // Na het blad: iOS toont een venster pas als het weg is.
+            if (course) setTimeout(() => checkAfterExam(course, date), 400);
           }}
         />
       ) : null}
     </View>
   );
 }
+
+const stepText = (step: BlokStep, count: number) => {
+  if (step.kind === 'caughtUp') return count === 1 ? t('1 taak staat nu op vandaag.', '1 task is now on today.') : t(`${count} taken staan nu op vandaag.`, `${count} tasks are now on today.`);
+  if (step.kind === 'moved') return count === 1 ? t('1 taak verplaatst.', '1 task moved.') : t(`${count} taken herverdeeld.`, `${count} tasks spread again.`);
+  return count === 1 ? t('1 taak toegevoegd.', '1 task added.') : t(`${count} taken toegevoegd.`, `${count} tasks added.`);
+};
 
 /** "Analyse 1" en "analyse 1 " zijn hetzelfde vak: de studietimer bewaart enkel de naam. */
 const sameName = (name: string) => name.trim().toLowerCase().slice(0, 60);
@@ -463,7 +506,7 @@ function BlokList({
                   </Text>
                 </View>
                 <Text style={[styles.listWeekday, weekend && styles.listWeekend]}>{WEEKDAYS[weekdayOf(date)]}</Text>
-                {adding === date ? null : <Plus size={13} color={COLORS.line2} style={styles.listPlus} />}
+                {adding === date ? null : <Plus size={16} color={COLORS.muted} style={styles.listPlus} />}
               </Pressable>
               <View style={styles.listItems}>
                 {day.exams.map((exam) => (
@@ -771,11 +814,14 @@ function DayDetails({
   onStart,
   onAddExam,
   onEditExam,
+  onStudied,
   onToday,
 }: {
   date: string;
   /** Hoelang je die dag studeerde met Samen blokken, in seconden: naast wat je plande, wat het werd. */
   studied: number;
+  /** De cijfers van die dag. */
+  onStudied: () => void;
   view: Blok;
   handle: PlanningHandle;
   onStart: StartStudy;
@@ -812,7 +858,18 @@ function DayDetails({
           {isToday ? <Text style={styles.kicker}>{t('Vandaag', 'Today')}</Text> : null}
           <Text style={styles.dayTitle}>{capital(longDay(date))}</Text>
           {day.free ? <Text style={styles.muted}>{t('Een vrije dag', 'A day off')}</Text> : null}
-          {studied >= 60 ? <Text style={styles.muted}>{t(`${formatSpan(studied)} gestudeerd`, `${formatSpan(studied)} studied`)}</Text> : null}
+          {studied >= 60 ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityHint={t('Toont waaraan, en elke keer apart', 'Shows on what, and every session')}
+              onPress={onStudied}
+              hitSlop={6}
+              style={({ pressed }) => [styles.studied, pressed && styles.pressed]}
+            >
+              <Text style={styles.muted}>{t(`${formatSpan(studied)} gestudeerd`, `${formatSpan(studied)} studied`)}</Text>
+              <ChevronRight size={15} color={COLORS.muted} />
+            </Pressable>
+          ) : null}
         </View>
         {onToday ? (
           <Pressable accessibilityRole="button" onPress={onToday} hitSlop={6} style={({ pressed }) => [styles.todayPill, pressed && styles.pressed]}>
@@ -1159,7 +1216,7 @@ function ExamSheet({
   exam: AppPlanningExam | null;
   /** Het vak waarvoor je het opende. */
   initial: Picked | null;
-  onDone: (date: string | null) => void;
+  onDone: (date: string | null, course?: Picked) => void;
 }) {
   const [course, setCourse] = useState<Picked | null>(
     exam ? { key: exam.subject, label: view.course(exam.subject)?.label ?? exam.subjectLabel } : initial,
@@ -1187,7 +1244,7 @@ function ExamSheet({
       if (await allowLocalNotifications()) updateBlokReminders({ exam: true });
       else alertNotificationsDenied();
     } else syncBlokReminders();
-    onDone(day);
+    onDone(day, course);
   };
 
   return (
@@ -1294,7 +1351,7 @@ function CourseTimeline({
           <ChevronDown size={20} color={COLORS.muted} style={open ? styles.flipped : undefined} />
         </Pressable>
         <InfoButton
-          title={t('Je blok', 'Your exam period')}
+          title={t('Je blok', 'Your exam calendar')}
           text={t(
             'Zet je examens in de kalender en plan per dag wat je wil doen. Tik op een dag om te beginnen.',
             'Put your exams in the calendar and plan what you want to do each day. Tap a day to start.',
@@ -1449,6 +1506,7 @@ const styles = StyleSheet.create({
   card: { backgroundColor: COLORS.surface, borderRadius: 20, ...CARD_SHADOW },
 
 
+  studied: { flexDirection: 'row', alignItems: 'center', gap: 2, alignSelf: 'flex-start' },
   undo: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, paddingHorizontal: SPACING.xs },
   undoText: { ...TYPE.body, flex: 1, color: COLORS.body },
   undoAction: { fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.strong, textDecorationLine: 'underline' },
@@ -1522,7 +1580,7 @@ const styles = StyleSheet.create({
   listWeekday: { fontFamily: FONTS.medium, fontSize: 11, lineHeight: 13, color: COLORS.muted },
   listPlus: { marginTop: 3 },
   listItems: { flex: 1, minWidth: 0, gap: 6 },
-  listEmpty: { ...TYPE.small, color: COLORS.line2, paddingTop: 5 },
+  listEmpty: { ...TYPE.small, color: COLORS.muted, paddingTop: 5 },
   listExam: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 30, paddingHorizontal: 10, borderRadius: 8 },
   listExamText: { flex: 1, fontFamily: FONTS.semibold, fontSize: 14, color: ON_COURSE },
   listExamTime: { fontFamily: FONTS.medium, fontSize: 13, color: ON_COURSE, fontVariant: ['tabular-nums'] },
@@ -1532,7 +1590,7 @@ const styles = StyleSheet.create({
   listTaskBody: { flex: 1, minWidth: 0, paddingVertical: 1 },
   listCourseText: { fontFamily: FONTS.semibold, fontSize: 12, lineHeight: 15 },
   listTitle: { fontFamily: FONTS.regular, fontSize: 14.5, lineHeight: 19, color: COLORS.ink },
-  listTitleEmpty: { color: COLORS.line2 },
+  listTitleEmpty: { color: COLORS.muted },
   listInput: { minHeight: 32, marginTop: 2, paddingHorizontal: SPACING.sm, borderRadius: 8, borderWidth: 1, borderColor: COLORS.controlBorder, backgroundColor: COLORS.surface, fontFamily: FONTS.regular, fontSize: 14.5, color: COLORS.ink },
   listCheckHit: { width: 32, alignItems: 'center', justifyContent: 'center' },
   listCheck: { width: 22, height: 22, borderRadius: 6, borderWidth: 1.5, borderColor: COLORS.controlBorder, alignItems: 'center', justifyContent: 'center' },

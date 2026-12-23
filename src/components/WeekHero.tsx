@@ -124,7 +124,9 @@ export function WeekHero({
   const day = selected && days.includes(selected) ? selected : firstBusy;
   const items = day ? (byDay.get(day) ?? []) : [];
   const single = items.length === 1;
-  const cardWidth = single ? width - SIDE * 2 : width - SIDE * 2 - PEEK;
+  // Breed heeft het gele vlak zelf een marge links en rechts.
+  const inner = width - SIDE * 2 - (frame ? frame.marginHorizontal * 2 : 0);
+  const cardWidth = single ? inner : inner - PEEK;
 
   return (
     <View style={[styles.hero, { paddingTop: insets.top + SPACING.sm }, frame]}>

@@ -525,8 +525,11 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
   (Meldingen › Blokkalender): de avond voor een examen en 's ochtends wat je die dag plande.
   Het uur van die laatste kies je zelf, en met "Ook zonder planning" komt ze in de vijf weken voor een examen ook op een dag
   zonder taken ("Tijd om te beginnen", `dayMessages`), niet op een vrije dag en niet als er die dag al een sessie liep.
+  Wat je in één tik deed (inhalen, leerstof verdelen, herverdelen), kan je in één tik ongedaan maken (`BlokStep`, `stepTasks` in
+  `spread.ts`). Vervroeg je een examen en vallen er open taken op of na die dag, dan zegt een venster dat en stelt het herverdelen
+  voor (`checkAfterExam`); zonder die tik verschuift er niets.
   In de Lijst opent een tik op het vak van een taak hetzelfde menu (zonder vak: de drie puntjes).
-  In de kop van een voorbije dag (en van vandaag) staat hoelang je toen studeerde, uit de jaarcijfers van Samen blokken.
+  In de kop van een voorbije dag (en van vandaag) staat hoelang je toen studeerde, uit de jaarcijfers van Samen blokken; een tik opent de statistieken van die dag (`?dag=`).
   Leerstof verdelen en Punten berekenen staan onder de dag, onder "Je groepen zien je examens".
   Een tik op een vak in "Je examens" (`CourseTimeline`) opent `CourseSheet.tsx`: je examen, wat er open staat, de timer,
   de documenten, leerstof verdelen en open taken herverdelen (`rearrange`). Vakken uit het
@@ -551,6 +554,7 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
   vandaag uit de blokkalender; vink je er een af in een sessie, dan is ze daar ook af (herkend aan
   de naam en het vak). Daaronder staan de deadlines van de komende twee weken (`deadlinesFor`); die vink je enkel in je
   planning zelf af, want eraan gewerkt is niet ingediend. Na een sessie staan je vak en open taken tot het einde van de dag weer klaar.
+  Kies je voor je begint een ander vak, dan vallen de taken van het vorige weg (`tasksAfterSwitch`); wat je zelf intikte, blijft.
   Onder "Taken" staat tijdens een sessie wat je vandaag nog voor dat vak plande (`plannedLeft`), om met één tik toe te voegen.
   Sinds 23 december 2026 staat er ook wat je nog moet inhalen (`overdueFor`), ook bij het wisselen van vak. Tik je ergens op
   de timer terwijl er al een teller loopt, dan vraagt de werf om over te schakelen (`SwitchCard`, `takeWish`). Een open taak zet je na

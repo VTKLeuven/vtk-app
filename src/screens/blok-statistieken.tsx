@@ -1,3 +1,4 @@
+import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState, type ReactNode } from 'react';
 import { RefreshControl, StyleSheet, Text, View } from 'react-native';
 
@@ -45,8 +46,11 @@ const PREVIOUS: Record<AppStudyCityPeriod, string> = {
  * Een groepsgenoot ziet een deel hiervan (`studiegenoot/[id]`), zoals in YeolPumTa.
  */
 export default function BlokStatistiekenScreen() {
-  const [period, setPeriod] = useState<AppStudyCityPeriod>('week');
-  const [back, setBack] = useState(0);
+  // Uit de blokkalender (`?dag=2026-12-22`): meteen op die dag.
+  const { dag } = useLocalSearchParams<{ dag?: string }>();
+  const [asked] = useState(() => (dag && /^\d{4}-\d{2}-\d{2}$/.test(dag) ? daysBetween(dag, nowInLeuven().date) : -1));
+  const [period, setPeriod] = useState<AppStudyCityPeriod>(asked >= 0 ? 'dag' : 'week');
+  const [back, setBack] = useState(Math.max(0, asked));
   const older = useOlderMap(period);
   // Omlaag trekken ververst de periode in beeld (elke pagina haalt haar eigen op).
   const [nonce, setNonce] = useState(0);
@@ -146,7 +150,12 @@ const DAYPARTS: { label: string; from: number; to: number }[] = [
 
 const lengthLabel = (index: number) => {
   const edges = [0, ...STUDY_SITTING_BUCKETS];
-  const span = (minutes: number) => (minutes % 60 === 0 ? t(`${minutes / 60}u`, `${minutes / 60}h`) : `${minutes}m`);
+  const span = (minutes: number) => {
+    const hours = Math.floor(minutes / 60);
+    if (hours === 0) return `${minutes}m`;
+    const rest = minutes % 60 === 0 ? '' : String(minutes % 60).padStart(2, '0');
+    return t(`${hours}u${rest}`, `${hours}h${rest}`);
+  };
   if (index === 0) return `< ${span(edges[1])}`;
   if (index >= STUDY_SITTING_BUCKETS.length) return `${span(edges[index])}+`;
   return `${span(edges[index])}-${span(edges[index + 1])}`;
@@ -237,7 +246,7 @@ function Details({ stats, onChanged }: { stats: AppStudyStats; onChanged: () => 
         <Timeline title={t('Wanneer je studeerde', 'When you studied')} days={stats.days.map((day) => day.date)} sittings={stats.sittings} />
       ) : null}
 
-      {stats.sittings && stats.period !== 'maand' ? <SittingList sittings={stats.sittings} onChanged={onChanged} /> : null}
+      {stats.sittings && stats.period !== 'maand' ? <SittingList sittings={stats.sittings} dated={stats.period !== 'dag'} onChanged={onChanged} /> : null}
 
       {stats.rhythm ? (
         <Card>

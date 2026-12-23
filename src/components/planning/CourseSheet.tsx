@@ -14,7 +14,7 @@ import { t } from '../../i18n';
 import { dayDistance, type BlokView as Blok } from '../../planning/blok';
 import { examNoteOf, useExamNotes } from '../../planning/examNotes';
 import { addDays, EXAM_MINUTES, shortDay } from '../../planning/grid';
-import { openDays, rearrange, taskOn } from '../../planning/spread';
+import { movesBefore, openDays, taskOn } from '../../planning/spread';
 import type { PlanningHandle } from '../../planning/usePlanning';
 import { COLORS, FONTS, PLANNING, SPACING, TYPE } from '../../theme/tokens';
 import { ProgressBar } from '../studies/blokArt';
@@ -44,6 +44,7 @@ export function CourseSheet({
   onSpread,
   onStart,
   onOpen,
+  onMove,
 }: {
   subject: string;
   label: string;
@@ -58,6 +59,8 @@ export function CourseSheet({
   onStart: (subject: string, task: string | null) => void;
   /** Een scherm in de app: het lokaal, de documenten, je flashcards of je punten. */
   onOpen: (target: { kind: 'room'; room: string } | { kind: 'documents'; id: string } | { kind: 'grades' } | { kind: 'cards' }) => void;
+  /** Je verdeelt je open taken opnieuw: wat er verhuist, voor "Ongedaan maken". */
+  onMove: (moves: { id: string; from: string; to: string }[]) => void;
 }) {
   const notes = useExamNotes();
   const left = useLeftOff()(label);
@@ -76,7 +79,9 @@ export function CourseSheet({
   const days = last && last >= view.today
     ? openDays(view.today, last, new Set(view.closedDays(view.today, last)))
     : [];
-  const moves = rearrange(open, days);
+  const moves = exam ? movesBefore(view, subject, exam.date) : [];
+  // Je examen werd vervroegd, of je plande te ver: dat zie je anders enkel op die dagen zelf.
+  const after = exam && !past ? open.filter((task) => task.date > exam.date).length : 0;
   // Hoeveel dagen er echt nog zijn, en op hoeveel daarvan nog niets staat (voor welk vak ook).
   const idle = days.filter((date) => view.day(date).tasks.length === 0).length;
   /** Hoever het herverdelen staat. Blad dicht: dan stopt het daar, en wat verplaatst is, blijft zo. */
@@ -118,6 +123,7 @@ export function CourseSheet({
           text: t('Herverdelen', 'Spread'),
           onPress: () =>
             void (async () => {
+              onMove(moves.map(({ task, date }) => ({ id: task.id, from: task.date, to: date })));
               for (const [index, { task, date }] of moves.entries()) {
                 if (closed.current) return;
                 setMoving({ at: index + 1, of: moves.length });
@@ -150,6 +156,11 @@ export function CourseSheet({
               `Nog ${days.length} ${days.length === 1 ? 'dag' : 'dagen'} om te studeren${idle === 0 ? '' : `, ${idle} zonder iets gepland`}`,
               `${days.length} ${days.length === 1 ? 'day' : 'days'} left to study${idle === 0 ? '' : `, ${idle} with nothing planned`}`,
             )}
+          </Text>
+        ) : null}
+        {after > 0 ? (
+          <Text style={[styles.fact, styles.late]}>
+            {after === 1 ? t('1 open taak staat na je examen', '1 open task is after your exam') : t(`${after} open taken staan na je examen`, `${after} open tasks are after your exam`)}
           </Text>
         ) : null}
         {note?.room ? <Text style={styles.fact}>{note.room}</Text> : null}

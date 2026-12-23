@@ -1,4 +1,5 @@
 import type { AppPlanningTask, AppPlanningTaskInput } from '../api/contract';
+import type { BlokView } from './blok';
 import { addDays } from './grid';
 
 /**
@@ -53,6 +54,35 @@ export function rearrange(tasks: AppPlanningTask[], days: string[]): { task: App
   return tasks
     .map((task, index) => ({ task, date: days[Math.floor((index * days.length) / tasks.length)] }))
     .filter(({ task, date }) => task.date !== date);
+}
+
+/** De open taken van een vak gelijk over de open dagen van vandaag tot de dag voor zijn examen. */
+export function movesBefore(view: BlokView, subject: string, examDate: string): { task: AppPlanningTask; date: string }[] {
+  const last = addDays(examDate, -1);
+  return last < view.today ? [] : rearrange(view.openTasks(subject), openDays(view.today, last, new Set(view.closedDays(view.today, last))));
+}
+
+/**
+ * Wat er net in één tik veranderde, om dat terug te draaien: taken die van dag veranderden, of taken
+ * die erbij kwamen. Bij die laatste kennen we geen id (het antwoord is de hele planning), dus onthoudt
+ * de stap wat er voordien al stond.
+ */
+export type BlokStep =
+  | { kind: 'caughtUp' | 'moved'; moves: { id: string; from: string; to: string }[] }
+  // `low`: gestart met de knop onderaan, dus daar staat ook "Ongedaan maken".
+  | { kind: 'added'; known: ReadonlySet<string>; parts: { date: string; title: string }[]; low: boolean };
+
+/** Wat er van die stap nog staat zoals hij het zette; wat je intussen verzette, hernoemde of weggooide, blijft van jou. */
+export function stepTasks(step: BlokStep, tasks: AppPlanningTask[]): { task: AppPlanningTask; from: string | null }[] {
+  if (step.kind === 'added') {
+    return tasks
+      .filter((task) => !task.done && !step.known.has(task.id) && step.parts.some((part) => part.date === task.date && part.title === task.title))
+      .map((task) => ({ task, from: null }));
+  }
+  return step.moves.flatMap((move) => {
+    const task = tasks.find((item) => item.id === move.id && item.date === move.to);
+    return task ? [{ task, from: move.from }] : [];
+  });
 }
 
 /** Na hoeveel dagen je iets herhaalt: telkens wat later, want wat je net zag, vergeet je het snelst. */

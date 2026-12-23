@@ -869,8 +869,9 @@ const styles = StyleSheet.create({
   stations: { flexDirection: 'row', alignItems: 'center' },
   stationList: { flex: 1 },
   stationLine: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, paddingHorizontal: SPACING.lg, paddingVertical: 14 },
-  stationLabel: { width: 44, fontFamily: FONTS.semibold, fontSize: 13, color: COLORS.muted },
-  stationName: { flex: 1, fontFamily: FONTS.semibold, fontSize: 17, color: COLORS.ink },
+  stationLabel: { width: 44, flexShrink: 0, fontFamily: FONTS.semibold, fontSize: 13, color: COLORS.muted },
+  // `minWidth`: een tekstveld in de browser wil anders niet smaller dan zo'n 150 punten.
+  stationName: { flex: 1, minWidth: 0, fontFamily: FONTS.semibold, fontSize: 17, color: COLORS.ink },
   stationEmpty: { color: COLORS.muted },
   stationInput: { padding: 0, margin: 0 },
   results: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: COLORS.line },

@@ -36,6 +36,31 @@ export function plannedFor(planning: AppPlanning | null, today: string): Planned
     .map(plannedOf);
 }
 
+/**
+ * Je taken voor deze sessie nadat je een ander vak koos: wat er al stond toen je nog aan het vorige
+ * zat, hoort er niet meer bij, en een taak uit je planning van een ander vak ook niet. Zo bleef
+ * "H4 oefeningen" van Lineaire Algebra staan bij een sessie Thermodynamica (23 december 2026).
+ * Wat je intussen zelf intikte, blijft.
+ */
+export function tasksAfterSwitch(
+  planning: AppPlanning | null,
+  today: string,
+  tasks: string[],
+  subject: string,
+  before: { subject: string; tasks: string[] },
+): string[] {
+  const switched = before.subject.trim() !== '' && same(before.subject) !== same(subject);
+  const items = [...plannedFor(planning, today), ...overdueFor(planning, today), ...deadlinesFor(planning, today)];
+  const kept = tasks.filter((text) => {
+    if (switched && before.tasks.includes(text) && text.trim() !== '') {
+      return items.some((item) => item.subject !== '' && item.task === text && same(item.subject) === same(subject));
+    }
+    const owners = items.filter((item) => item.task === text);
+    return owners.length === 0 || owners.some((item) => item.subject === '' || same(item.subject) === same(subject));
+  });
+  return kept.length === tasks.length ? tasks : kept;
+}
+
 /** Hoogstens zoveel gemiste taken bij "Waaraan werk je?"; de rest staat in de blokkalender. */
 const MAX_OVERDUE = 4;
 

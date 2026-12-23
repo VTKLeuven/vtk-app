@@ -38,12 +38,15 @@ export function SpreadSheet({
   view,
   handle,
   initial = null,
+  onStart,
   onDone,
 }: {
   view: Blok;
   handle: PlanningHandle;
   /** Het vak waarvoor je het opende; anders stellen we er een voor. */
   initial?: Picked | null;
+  /** Wat er nu bij komt, voor "Ongedaan maken"; ook als het halverwege stopt. */
+  onStart: (parts: { date: string; title: string }[]) => void;
   onDone: (first: string | null) => void;
 }) {
   const upcoming = view.courses.filter((course) => course.exam && course.exam.date > view.today);
@@ -93,6 +96,7 @@ export function SpreadSheet({
     if (!course || parts.length === 0) return;
     setProblem(null);
     setFrozenFirst(first);
+    if (!placed) onStart(parts.map((part) => ({ date: part.date, title: titleOf(part, unit, first) })));
     // Wat er na een mislukte poging al in staat, komt er niet nog eens bij.
     for (let index = placed ?? 0; index < parts.length; index++) {
       setPlaced(index);

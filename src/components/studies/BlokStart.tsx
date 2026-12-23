@@ -8,7 +8,7 @@ import { buildingName, landmarkLine, minutesOf } from '../../blokken/buildings';
 import { endBreak, useBreakUntil } from '../../blokken/breather';
 import { lastStudy, rememberStudy } from '../../blokken/last';
 import { BUILDING_PREF, MODE_PREF, setNextStudy, useNextBuilding, useNextStudy, type NextStudy } from '../../blokken/next';
-import { SUBJECT_LENGTH, TASK_LENGTH } from '../../blokken/planned';
+import { SUBJECT_LENGTH, TASK_LENGTH, tasksAfterSwitch } from '../../blokken/planned';
 import { buildingSprite } from '../../blokken/sprites';
 import { TOTAL_CLOCK_PREF } from '../../blokken/totalClock';
 import { CAN_LOCK, allowedCount, focusChoice, missingPermissions, setFocusChoice } from '../../focus';
@@ -18,6 +18,7 @@ import { useApp } from '../../state/app';
 import { getPref, setPref } from '../../storage';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../../theme/tokens';
 import { usePagerLock } from '../TabPager';
+import { nowInLeuven } from '../../planning/now';
 import { Sheet, SHEET_SIDE } from '../planning/PlanningSheets';
 import { Button, CardList } from '../ui';
 import { BuildingImage, Choices, Coins, DAY_LOOK, LandmarkImage, Segments } from './blokArt';
@@ -124,6 +125,13 @@ export function BlokStart({
   const [choice, setChoice] = useState(focusChoice);
   const [sheet, setSheet] = useState<Open | null>(null);
   const open: Open | null = sheet ?? (settingsOpen ? 'settings' : landmarkOpen ? 'landmark' : null);
+  // Waaraan je werkte toen je "Waaraan werk je?" opende. Is dat blad dicht en koos je een ander vak,
+  // dan vallen de taken van het vorige weg, hoe je het ook sloot.
+  const [opened, setOpened] = useState<{ subject: string; tasks: string[] } | null>(null);
+  if (opened && open !== 'subject' && open !== 'subjects') {
+    setOpened(null);
+    setTasks(tasksAfterSwitch(planning, nowInLeuven().date, tasks, subject, opened));
+  }
   const required = lockRequired(overview);
   const landmark = currentLandmark(overview);
 
@@ -270,7 +278,10 @@ export function BlokStart({
             ? t(`Vak: ${subject.trim()}. Tik om te wijzigen`, `Course: ${subject.trim()}. Tap to change`)
             : t('Vak kiezen', 'Choose a course')
         }
-        onPress={() => setSheet('subject')}
+        onPress={() => {
+          setOpened({ subject, tasks });
+          setSheet('subject');
+        }}
         style={({ pressed }) => [styles.pill, pressed && styles.pressed]}
       >
         <Text style={styles.pillText} numberOfLines={1}>

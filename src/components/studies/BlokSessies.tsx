@@ -162,7 +162,16 @@ function rangeLine(sitting: { startedAt: string; endedAt: string | null }): stri
  * Elke keer, per dag. Een afgesloten keer tik je aan om ze in te korten of weg te gooien.
  * Wat nog loopt, stop je eerst.
  */
-export function SittingList({ sittings, onChanged }: { sittings: AppStudySitting[]; onChanged: () => void }) {
+export function SittingList({
+  sittings,
+  dated,
+  onChanged,
+}: {
+  sittings: AppStudySitting[];
+  /** De dag erbij, ook als het er maar een is: in een week weet je anders niet welke keer je wijzigt. */
+  dated: boolean;
+  onChanged: () => void;
+}) {
   const [open, setOpen] = useState<AppStudySitting | null>(null);
   const shown = sittings.filter((sitting) => sitting.seconds > 0 || !sitting.endedAt);
   if (shown.length === 0) return null;
@@ -172,7 +181,7 @@ export function SittingList({ sittings, onChanged }: { sittings: AppStudySitting
       <Text style={styles.listTitle}>{t('Elke keer', 'Every session')}</Text>
       {days.map((day) => (
         <View key={day} style={styles.list}>
-          {days.length > 1 ? <Text style={styles.dayLabel}>{shortDay(day)}</Text> : null}
+          {dated || days.length > 1 ? <Text style={styles.dayLabel}>{shortDay(day)}</Text> : null}
           <CardList>
             {shown
               .filter((sitting) => brussels(sitting.startedAt).date === day)

@@ -120,6 +120,7 @@ export function BlokBezig({
   const decks = decksFor(useDecks().decks, subject).filter((deck) => deck.cards.length > 0);
   const cards = decks.reduce((sum, deck) => sum + dueCards(deck, todayKey()).length, 0);
   const tasks = session.build?.tasks ?? [];
+  const firstOpen = tasks.findIndex((task) => !task.done);
   // Wat je vandaag voor dit vak plande en nog niet bij je taken staat.
   const plannedToday = plannedLeft(planning, session.subject, tasks, todayKey());
   const dusk = useDarkness();
@@ -329,6 +330,12 @@ export function BlokBezig({
                   <TaskList tasks={tasks} removable onChange={(next) => onTasks(session.build!.id, next)} />
                   <TaskAdder tasks={tasks} planned={plannedToday} onChange={(next) => onTasks(session.build!.id, next)} />
                 </>
+              ) : firstOpen >= 0 ? (
+                // Dicht zie je toch waar je mee bezig bent, en vink je het meteen af.
+                <TaskList
+                  tasks={[tasks[firstOpen]]}
+                  onChange={([changed]) => onTasks(session.build!.id, tasks.map((task, index) => (index === firstOpen ? changed : task)))}
+                />
               ) : null}
             </View>
           ) : null}

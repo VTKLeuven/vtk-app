@@ -63,7 +63,7 @@ import { YellowRoundButton } from '../YellowHead';
 import { t } from '../../i18n';
 import { TabBarSpacer, useTabBarSpace } from '../TabBar';
 import { usePagerLock } from '../TabPager';
-import { useScreenSize } from '../../layout';
+import { useScreenSize, useWide } from '../../layout';
 
 const GUTTER = 44;
 /** De hoogte van een uur in de week waarmee ze de eerste keer opent. Knijpen verandert ze; zie `usePinchZoom`. */
@@ -78,6 +78,8 @@ const HOUR_KEY = 'planning-uurhoogte';
 const ZOOM_STEP = 1.25;
 /** Hoeveel dagen de week naast elkaar toont: standaard drie, en zelf te kiezen van één tot zeven (december 2026, op vraag van een student). */
 export const DEFAULT_VISIBLE_DAYS = 3;
+/** Op een tablet of laptop past er meer. */
+const WIDE_VISIBLE_DAYS = 5;
 export const MAX_VISIBLE_DAYS = 7;
 const VISIBLE_DAYS_KEY = 'planning-dagen';
 /** Smaller dan dit staan de naam en het nummer van een dag onder elkaar, en worden de blokken krapper. */
@@ -107,9 +109,10 @@ function storedHour(): number {
   return Number.isFinite(value) && value > 0 ? clampHour(value) : HOUR;
 }
 
-function storedVisibleDays(): number {
+/** `null` zolang je niets koos: dan volgt het de breedte van je scherm. */
+function storedVisibleDays(): number | null {
   const value = Number(getPref(VISIBLE_DAYS_KEY));
-  return Number.isInteger(value) && value >= 1 && value <= MAX_VISIBLE_DAYS ? value : DEFAULT_VISIBLE_DAYS;
+  return Number.isInteger(value) && value >= 1 && value <= MAX_VISIBLE_DAYS ? value : null;
 }
 
 function storedMode(): PlanningMode | null {
@@ -234,7 +237,9 @@ export const PlanningView = memo(function PlanningView({
   const [settings, setSettings] = useState(false);
   const [relinking, setRelinking] = useState(false);
   const [showHidden, setShowHiddenState] = useState(() => getPref(SHOW_HIDDEN_KEY) === '1');
-  const [visibleDays, setVisibleDaysState] = useState(storedVisibleDays);
+  const wide = useWide();
+  const [chosenDays, setVisibleDaysState] = useState(storedVisibleDays);
+  const visibleDays = chosenDays ?? (wide ? WIDE_VISIBLE_DAYS : DEFAULT_VISIBLE_DAYS);
   // De eerste dag die je ziet: een ander aantal dagen tekent de week opnieuw, en
   // dan blijf je waar je was in plaats van terug naar vandaag te springen. Enkel
   // daarvoor; wie naar Per vak en terug gaat, opent zoals altijd op vandaag.

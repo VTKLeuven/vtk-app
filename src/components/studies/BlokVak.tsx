@@ -94,6 +94,7 @@ export function SubjectPicker({
   const overdue = withPlan ? overdueFor(planning, today) : [];
   const deadlines = withPlan ? deadlinesFor(planning, today) : [];
   const isPicked = (item: Planned) => (item.task ? tasks.includes(item.task) : value !== '' && same(value) === same(item.subject));
+  const chosen = tasks.filter((task) => task.trim()).length;
   const pickPlanned = (item: Planned) => {
     if (onPlanned) return onPlanned(item);
     if (item.task && tasks.includes(item.task)) return onTasks?.(tasks.filter((task) => task !== item.task));
@@ -193,6 +194,19 @@ export function SubjectPicker({
           <Text style={styles.heading}>{t('Deadlines die eraan komen', 'Upcoming deadlines')}</Text>
           <CardList>{deadlines.map((item) => plannedRow(item, `${item.subject}, ${dayDistance(item.date, today)}`))}</CardList>
         </>
+      ) : null}
+      {/* Je kan er meer dan een kiezen, dus het blad blijft open; Klaar stond onder al je vakken, buiten beeld. */}
+      {onTasks && [...planned, ...overdue, ...deadlines].some(isPicked) ? (
+        <Button
+          label={
+            chosen === 0
+              ? t('Klaar', 'Done')
+              : chosen === 1
+                ? t('Klaar, 1 taak gekozen', 'Done, 1 task chosen')
+                : t(`Klaar, ${chosen} taken gekozen`, `Done, ${chosen} tasks chosen`)
+          }
+          onPress={onDone}
+        />
       ) : null}
       {planned.length + overdue.length + deadlines.length > 0 ? <Text style={styles.heading}>{t('Of kies zelf', 'Or choose yourself')}</Text> : null}
       <TextInput

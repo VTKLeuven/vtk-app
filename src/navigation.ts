@@ -88,7 +88,9 @@ export const TAB_ROUTES = {
     // Je vriendencode tonen en die van een ander scannen, vanuit de planning.
     'vrienden',
     // De weg naar het lokaal van een les, vanuit het venster van die les.
-    'lokalen'],
+    'lokalen',
+    // Wat je op een dag studeerde, vanuit die dag in de blokkalender (december 2026).
+    'blok-statistieken'],
   studies: [
     'studiegroep/[id]',
     'studiegroep/nieuw',
