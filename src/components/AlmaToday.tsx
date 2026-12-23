@@ -14,6 +14,7 @@ import { COLORS, FONTS, SPACING, TYPE } from '../theme/tokens';
 import { CARD_SHADOW, HomeSection } from './HomeSection';
 import { PhotoViewer, type ViewerPhoto } from './PhotoViewer';
 import { t } from '../i18n';
+import { useKeepFresh } from '../useKeepFresh';
 
 /**
  * De Alma's op Home, onder je lessen: per restaurant of het open is en wat er
@@ -54,6 +55,7 @@ export function AlmaToday() {
     `${locale}:${nextDate}`,
     Boolean(nextDate) && needsNext,
   );
+  useKeepFresh(resource.reload, next.reload);
   if (restaurants.length === 0 || restaurants.every((restaurant) => restaurant.unavailable)) return null;
 
   const open = (slug?: string, dag?: string) =>

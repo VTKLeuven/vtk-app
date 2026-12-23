@@ -176,7 +176,7 @@ export default function AlbumsScreen() {
             {resource.stale ? <StaleNotice onRetry={() => void resource.refresh()} /> : null}
             {term ? (
               <Text style={styles.count}>
-                {found} van {albums.length} albums
+                {t(`${found} van ${albums.length} albums`, `${found} of ${albums.length} albums`)}
               </Text>
             ) : null}
           </>

@@ -231,7 +231,10 @@ export default function ScanScreen() {
               <View style={styles.cameraDenied}>
                 <AlertCircle size={15} color={SCANNER.onStatusMuted} />
                 <Text style={styles.cameraDeniedText}>
-                  Cameratoegang werd geweigerd; zet ze aan in de instellingen van je toestel.
+                  {t(
+                    'Cameratoegang werd geweigerd; zet ze aan in de instellingen van je toestel.',
+                    'Camera access was denied; turn it on in your device settings.',
+                  )}
                 </Text>
               </View>
             ) : null}

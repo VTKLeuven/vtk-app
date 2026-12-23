@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { useNavigationContainerRef, useRouter } from 'expo-router';
 import { Platform } from 'react-native';
 import { createContext, createElement, useContext, useMemo, type ReactNode } from 'react';
 
@@ -265,6 +265,21 @@ export function TabScope({ tab, children }: { tab: TabName; children: ReactNode 
   return createElement(TabContext.Provider, { value: tab }, children);
 }
 
+type NavState = { key?: string; index?: number; routes: { name: string; state?: unknown }[] };
+
+/** De sleutel van de stapel van een tab, als er meer op ligt dan haar tabscherm. */
+function stackOf(state: unknown, tab: string): string | null {
+  const { routes } = (state ?? { routes: [] }) as NavState;
+  for (const route of routes) {
+    const nested = route.state as NavState | undefined;
+    if (!nested) continue;
+    if (route.name === tab) return nested.routes.length > 1 ? (nested.key ?? null) : null;
+    const deeper = stackOf(nested, tab);
+    if (deeper) return deeper;
+  }
+  return null;
+}
+
 /** De tab waarin het scherm staat dat dit aanroept. */
 export function useCurrentTab(): TabName {
   return useContext(TabContext) ?? '(home)';
@@ -280,6 +295,7 @@ export function useCurrentTab(): TabName {
  */
 export function useTabRouter() {
   const router = useRouter();
+  const container = useNavigationContainerRef();
   const tab = useCurrentTab();
 
   return useMemo(() => {
@@ -321,12 +337,24 @@ export function useTabRouter() {
           if (typeof url === 'string') window.open(url, '_blank', 'noopener');
           return;
         }
-        router.push(resolve(target) as never, options);
+        const resolved = resolve(target);
+        const pathname = (typeof resolved === 'string' ? resolved : resolved.pathname).split('?')[0];
+        // Een tabscherm: naar het scherm dat er al ligt. Stond er nog iets op die stapel, dan legde
+        // een push er een tweede bovenop (december 2026), zonder terugknop en met twee keer Blokken.
+        if (isTabRootPath(pathname) && pathname === PREFIX[tab]) {
+          router.dismissTo(resolved as never, options);
+          return;
+        }
+        if (isTabRootPath(pathname)) {
+          const stack = stackOf(container.getRootState(), pathname.slice(1));
+          if (stack) container.dispatch({ type: 'POP_TO_TOP', target: stack });
+        }
+        router.push(resolved as never, options);
       },
       replace: (target: TabTarget) => router.replace(resolve(target) as never, options),
       navigate: (target: TabTarget) => router.navigate(resolve(target) as never, options),
     };
-  }, [router, tab]);
+  }, [router, container, tab]);
 }
 
 /** Waar een knop naartoe wijst: een pad, of een pad met parameters. */

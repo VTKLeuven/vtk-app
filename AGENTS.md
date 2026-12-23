@@ -391,6 +391,8 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
   - **Gebruik `useTabRouter` uit `src/navigation.ts`, nooit `useRouter`** (behalve
     voor `back()`). De adressen in een scherm blijven gewoon `/piano`; welke tab
     ervoor komt, hoort een knop niet te weten.
+  - Een tabscherm openen (`/studies`, `/tickets`) gaat met `push` van `useTabRouter` altijd naar het
+    scherm dat er al ligt: die ruimt eerst op wat er op die stapel stond. Voordien kwam er een tweede bij.
   - Een nieuw scherm: bestand in `src/screens/`, regel bij in `TAB_ROUTES`,
     `npm run routes`. **In élke tab van waaruit je het kan openen**, niet enkel in
     de meest voor de hand liggende: een snelkoppeling op Home naar een scherm dat
@@ -1026,6 +1028,12 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
   met zijn moment naar de server); houd dat zo. Zie `docs/blokken-slot.md`.
 - `src/api/useResource.ts` - het patroon van elk scherm dat gegevens ophaalt:
   cache tonen, ophalen, en het zeggen wanneer die verversing niet lukte.
+- `src/useKeepFresh.ts` - een scherm dat blijft staan, stil verversen bij het terugkomen of als de app weer
+  opengaat (december 2026): meteen op een nieuwe dag, na een wijziging ergens in de app of na het inloggen,
+  anders hoogstens één keer per minuut. **Geef een nieuw tabscherm of een scherm met gegevens die elders
+  wijzigen deze hook**; tot dan zag wie 's morgens de app opende op Home nog gisteren.
+- `src/addToCalendar.ts` - "In agenda" voor een reis, je eigen shift en je uren aan de piano: de VTK-planning
+  of de agenda van de telefoon, enkel op een tik. Het blijft een kopie.
 - `src/format.ts` - datums, uren en geld, altijd in `Europe/Brussels`.
 - `src/i18n.ts` - de taal (`LANG`, `IS_EN`) en `t(nl, en)`. Zie regel 7.
 - `src/restart.ts` - herlaadt de app, voor wat bij de start vastligt (thema, taal).

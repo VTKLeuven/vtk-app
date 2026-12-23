@@ -73,10 +73,14 @@ export function isOffline(error: unknown): boolean {
   return error instanceof NetworkError || (error instanceof Error && error.name === 'NetworkError');
 }
 
-/** Geen netwerk, een storing van de server of een verlopen login: de stap blijft bewaard. */
+/**
+ * Geen netwerk, een storing van de server, te veel aanvragen of een verlopen login: de stap blijft
+ * bewaard. Ook bij een 403 zonder uitleg: zo antwoordt de inlogpagina van een wifi, niet vtk.be.
+ */
 export function shouldWait(error: unknown): boolean {
   if (isOffline(error)) return true;
-  return error instanceof ApiError && (error.status >= 500 || error.isUnauthenticated);
+  if (!(error instanceof ApiError)) return false;
+  return error.status >= 500 || error.status === 429 || error.isUnauthenticated || (error.status === 403 && error.unexplained);
 }
 
 export type Flushed = {

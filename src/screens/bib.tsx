@@ -35,6 +35,7 @@ import {
 import { useApp } from '../state/app';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../theme/tokens';
 import { t } from '../i18n';
+import { todayKey } from '../monthGrid';
 
 /**
  * Bibliotheken: hoe vol de bibs van KU Leuven nu zitten, zoals de teller aan de
@@ -199,7 +200,7 @@ function bySeven(days: Day[]): { start: string; days: Day[] }[] {
 function Details({ library }: { library: AppLibrary }) {
   const { locale } = useApp();
   const weeks = bySeven(library.days ?? []);
-  const today = library.days?.[0]?.date ?? null;
+  const today = todayKey();
   const [width, setWidth] = useState(0);
   const [page, setPage] = useState(0);
   const scroller = useRef<ScrollViewInstance>(null);

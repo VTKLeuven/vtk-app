@@ -26,6 +26,8 @@ import { useTabParam } from '../useTabParam';
 import { useTrackView } from '../usage';
 import { t } from '../i18n';
 import { TabBarSpacer } from '../components/TabBar';
+import { useKeepFresh } from '../useKeepFresh';
+import { interestFailed } from '../interest';
 
 /** De tabbladen in de kop. */
 type Tab = 'planning' | 'agenda' | 'mijn';
@@ -229,6 +231,8 @@ function EventsPage({
   // Stil verversen wanneer dit tabblad opnieuw open komt; niet bij het eerste tekenen.
   const wasActive = useRef(active);
   const { reload } = resource;
+  // Het andere tabblad ververst zodra je het opent, hieronder.
+  useKeepFresh(() => (active ? reload() : Promise.resolve()));
   useEffect(() => {
     if (active && !wasActive.current) void reload();
     wasActive.current = active;
@@ -240,9 +244,16 @@ function EventsPage({
    * doen, en dan tikt iedereen twee keer.
    */
   const toggleInterest = (id: string, next: boolean) => {
-    void setEventInterest(id, next)
-      .catch(() => undefined)
-      .then(() => resource.reload());
+    const before = resource.data;
+    if (before) {
+      resource.replace({ ...before, events: before.events.map((event) => (event.id === id ? { ...event, interested: next } : event)) }, false);
+    }
+    setEventInterest(id, next)
+      .then(() => resource.reload())
+      .catch((error: unknown) => {
+        if (before) resource.replace(before, false);
+        interestFailed(error);
+      });
   };
   const interest = (event: AppCalendarEvent) => (viewer ? (next: boolean) => toggleInterest(event.id, next) : undefined);
   const open = (event: AppCalendarEvent) => router.push(`/evenement/${event.id}`);

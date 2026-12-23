@@ -95,10 +95,14 @@ export function BlokView({
   const setSelected = (date: string) => setChosen(date === today ? null : date);
   const [month, setMonth] = useState(selected.slice(0, 7));
   const [examSheet, setExamSheet] = useState<{ date: string | null; exam: AppPlanningExam | null; course: Picked | null } | null>(null);
-  const [courseSheet, setCourseSheet] = useState<Picked | null>(() => {
-    const course = initialCourse ? view.course(initialCourse) : null;
-    return course ? { key: course.key, label: course.label } : null;
-  });
+  const [courseSheet, setCourseSheet] = useState<Picked | null>(null);
+  // Het gevraagde vak, zodra het in de planning staat: die kan nog van voor je examen dateren.
+  const [awaited, setAwaited] = useState<string | null>(initialCourse ?? null);
+  const awaitedCourse = view.course(awaited);
+  if (awaitedCourse) {
+    setAwaited(null);
+    setCourseSheet({ key: awaitedCourse.key, label: awaitedCourse.label });
+  }
   const [spreading, setSpreading] = useState<{ course: Picked | null } | null>(null);
   // Wie op een dag tikte in de week, krijgt die dag, ook wie anders de lijst gebruikt.
   const [layout, setLayoutState] = useState<Layout>(() => (!initialDate && getPref(LAYOUT_KEY) === 'list' ? 'list' : 'month'));

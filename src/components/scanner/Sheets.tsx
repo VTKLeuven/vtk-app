@@ -484,9 +484,10 @@ export function ScannersSheet({
             <ActivityIndicator color={SCANNER.accent} />
           )}
           <Text style={styles.hint}>
-            Laat deze code scannen in de VTK-app (Meer, Code scannen) of met de gewone camera.
-            De code vernieuwt om de paar tellen, dus een screenshot of een doorgestuurde foto
-            werkt niet.
+            {t(
+              'Laat deze code scannen in de VTK-app (Meer, Code scannen) of met de gewone camera. De code vernieuwt om de paar tellen, dus een screenshot of een doorgestuurde foto werkt niet.',
+              'Have this code scanned in the VTK app (More, Scan code) or with the regular camera. The code refreshes every few seconds, so a screenshot or a forwarded photo will not work.',
+            )}
           </Text>
         </View>
       ) : null}

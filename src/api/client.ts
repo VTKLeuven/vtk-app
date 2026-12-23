@@ -124,6 +124,8 @@ export class ApiError extends Error {
     message: string,
     readonly status: number,
     readonly code?: string,
+    /** Er kwam geen antwoord van vtk.be zelf, maar een pagina van iets ertussen (een wifi, een proxy). */
+    readonly unexplained = false,
   ) {
     super(message);
     this.name = 'ApiError';
@@ -227,6 +229,7 @@ async function liveApiFetch<T>(path: string, options: RequestOptions = {}): Prom
       payload?.message ?? payload?.error ?? withoutMessage(response.status),
       response.status,
       payload?.error,
+      unreadable !== null,
     );
   }
   // Wel een antwoord, maar geen van vtk.be: de inlogpagina van een wifi, of afgebroken onderweg.
@@ -245,6 +248,27 @@ async function liveApiFetch<T>(path: string, options: RequestOptions = {}): Prom
  * de melding van de server.
  */
 export async function apiFetch<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const answer = await sessionFetch<T>(path, options);
+  if (options.method && options.method !== 'GET' && !QUIET.test(path)) markChanged();
+  return answer;
+}
+
+/** Wat naar de server gaat zonder dat er voor jou iets verandert: het gebruik van de app, en de pushsleutel. */
+const QUIET = /\/(gebruik|push\/(un)?register)(\?|$)/;
+
+let changedAt = 0;
+
+/** Er veranderde iets op de server, ook als dat niet langs `apiFetch` ging (een betaling in de WebView). */
+export function markChanged(): void {
+  changedAt = Date.now();
+}
+
+/** Of er sinds dat moment iets gewijzigd werd; dan is wat een scherm toen ophaalde, misschien oud. */
+export function changedSince(at: number): boolean {
+  return changedAt >= at;
+}
+
+async function sessionFetch<T>(path: string, options: RequestOptions): Promise<T> {
   if (isDemoSession()) {
     const handled = await handleDemoRequest(path, options, (livePath, timeout) =>
       liveApiFetch(livePath, { method: 'GET', timeout }),

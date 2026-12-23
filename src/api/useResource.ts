@@ -26,6 +26,8 @@ export type Resource<T> = {
   /** Wat je ziet komt uit de cache; de verversing is niet gelukt. */
   stale: boolean;
   error: Error | null;
+  /** Wanneer de server gaf wat er nu staat (milliseconden), ook als het uit de cache komt. */
+  savedAt: number | null;
   /** Omlaag getrokken: zet `refreshing` aan, zodat de spinner blijft staan. */
   refresh: () => Promise<void>;
   /**
@@ -52,6 +54,7 @@ type ResourceState<T> = {
   refreshing: boolean;
   stale: boolean;
   error: Error | null;
+  savedAt: number | null;
 };
 
 function initialState<T>(key: string, enabled: boolean): ResourceState<T> {
@@ -65,6 +68,7 @@ function initialState<T>(key: string, enabled: boolean): ResourceState<T> {
       refreshing: false,
       stale: false,
       error: null,
+      savedAt: null,
     };
   }
   const fromCache = readCache<T>(key);
@@ -77,6 +81,7 @@ function initialState<T>(key: string, enabled: boolean): ResourceState<T> {
     refreshing: false,
     stale: false,
     error: null,
+    savedAt: fromCache?.savedAt ?? null,
   };
 }
 
@@ -133,6 +138,7 @@ export function useResource<T>(
                 refreshing: false,
                 stale: false,
                 error: null,
+                savedAt: Date.now(),
               }
             : prev,
         );
@@ -176,7 +182,7 @@ export function useResource<T>(
       if (keep) writeCache(key, value);
       setState((prev) =>
         prev.key === key && prev.enabled
-          ? { ...prev, data: value, hasCache: prev.hasCache || keep, loading: false, refreshing: false, stale: keep ? false : prev.stale, error: keep ? null : prev.error }
+          ? { ...prev, data: value, hasCache: prev.hasCache || keep, loading: false, refreshing: false, stale: keep ? false : prev.stale, error: keep ? null : prev.error, savedAt: keep ? Date.now() : prev.savedAt }
           : prev,
       );
     },
@@ -189,6 +195,7 @@ export function useResource<T>(
     refreshing: current.refreshing,
     stale: current.stale,
     error: current.error,
+    savedAt: current.savedAt,
     refresh,
     reload,
     replace,

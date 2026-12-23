@@ -111,7 +111,7 @@ export default function DeurScreen() {
                     <Text style={styles.title}>{event.title}</Text>
                     {event.location ? <Text style={styles.detail}>{event.location}</Text> : null}
                     <Text style={styles.detail}>
-                      {event.checkedIn} van {event.total} binnen
+                      {t(`${event.checkedIn} van ${event.total} binnen`, `${event.checkedIn} of ${event.total} checked in`)}
                     </Text>
                     {pending > 0 ? (
                       <Text style={styles.pending}>

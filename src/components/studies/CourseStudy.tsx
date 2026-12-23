@@ -14,6 +14,7 @@ import { nowInLeuven } from '../../planning/now';
 import { useApp } from '../../state/app';
 import { SettingRow } from '../SettingRow';
 import { CardList } from '../ui';
+import { useKeepFresh } from '../../useKeepFresh';
 
 /** Zoals de site een vak in Samen blokken bewaart: op zijn naam, hoogstens zestig tekens. */
 const nameOf = (name: string) => name.trim().toLowerCase().slice(0, 60);
@@ -28,13 +29,21 @@ export function CourseStudy({ course }: { course: AppBurgieclanCourse }) {
   const router = useTabRouter();
   const { locale, viewer, bootstrap } = useApp();
   const planned = viewer !== null && bootstrap?.abilities?.planning === true;
-  const planning = useResource('planning', () => fetchPlanning(locale), locale, planned).data;
-  const stats = useResource('studeren-statistieken', () => fetchStudyStats('jaar', 0), 'jaar:0', viewer !== null).data;
+  const planningResource = useResource('planning', () => fetchPlanning(locale), locale, planned);
+  const statsResource = useResource('studeren-statistieken', () => fetchStudyStats('jaar', 0), 'jaar:0', viewer !== null);
+  // Terug van de blokkalender of van een sessie: je examen, je taken of je tijd kunnen anders zijn.
+  useKeepFresh(planningResource.reload, statsResource.reload);
+  const planning = planningResource.data;
+  const stats = statsResource.data;
   if (!viewer) return null;
 
   const { date: today } = nowInLeuven();
   const view = planning?.block ? buildBlok({ ...planning, today }) : null;
-  const mine = view?.course(`course:${course.id}`) ?? view?.courses.find((item) => nameOf(item.label) === nameOf(course.name)) ?? null;
+  // Op naam enkel wat je zelf intikte: twee vakken in de catalogus kunnen hetzelfde heten.
+  const mine =
+    view?.course(`course:${course.id}`) ??
+    view?.courses.find((item) => item.key.startsWith('name:') && nameOf(item.label) === nameOf(course.name)) ??
+    null;
   const exam = mine?.exam && mine.exam.date >= today ? mine.exam : null;
   const open = mine ? mine.tasks - mine.done : 0;
 

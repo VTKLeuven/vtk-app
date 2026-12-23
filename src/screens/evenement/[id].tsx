@@ -3,7 +3,7 @@ import { useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { CalendarCheck, CalendarPlus, Info, Smartphone, Star } from 'lucide-react-native';
 import { useState } from 'react';
-import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { baseUrl } from '../../api/client';
 import { fetchCalendarEvent, fetchTicketEvent, setEventInterest } from '../../api/endpoints';
@@ -13,7 +13,7 @@ import { DatePin } from '../../components/DatePin';
 import { HeadButton, PageHead, PhotoHead } from '../../components/PageHead';
 import { TicketOrderBar, TicketTypes, useTicketSelection } from '../../components/TicketShop';
 import { ScreenState } from '../../components/ScreenState';
-import { Button, CardList, SectionHeading } from '../../components/ui';
+import { Button, CardList, SectionHeading, StaleNotice } from '../../components/ui';
 import { addEventToDeviceCalendar, addResultMessage } from '../../deviceCalendar';
 import { formatDayShort, formatEventWhen, formatTimeRange } from '../../format';
 import { markdownToPlainText } from '../../markdown';
@@ -27,6 +27,8 @@ import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../../theme/tokens';
 import { CARD_SHADOW } from '../../components/HomeSection';
 import { t } from '../../i18n';
 import { TabBarSpacer } from '../../components/TabBar';
+import { useKeepFresh } from '../../useKeepFresh';
+import { interestFailed } from '../../interest';
 
 /** In de browser (app.vtk.be) wordt "In agenda" een .ics-bestand (`deviceCalendar.web.ts`). */
 const WEB = Platform.OS === 'web';
@@ -107,6 +109,7 @@ export function EventView({ id }: { id: string }) {
     ticketSlug !== null,
   );
   const selection = useTicketSelection(ticket.data);
+  useKeepFresh(resource.reload, ticket.reload);
 
   if (resource.loading) return <ScreenState title={t('Evenement', 'Event')} resource={resource} />;
   if (!resource.data) {
@@ -124,9 +127,14 @@ export function EventView({ id }: { id: string }) {
   const next = leadMoment(event, now);
 
   const toggleInterest = () => {
-    void setEventInterest(event.id, !event.interested)
-      .catch(() => undefined)
-      .then(() => resource.reload());
+    const next = !event.interested;
+    resource.replace({ ...event, interested: next }, false);
+    setEventInterest(event.id, next)
+      .then(() => resource.reload())
+      .catch((error: unknown) => {
+        resource.replace(event, false);
+        interestFailed(error);
+      });
   };
 
   const addToCalendar = async () => {
@@ -165,7 +173,20 @@ export function EventView({ id }: { id: string }) {
 
   return (
     <View style={styles.root}>
-      <ScrollView style={styles.root} contentContainerStyle={styles.content}>
+      <ScrollView
+        style={styles.root}
+        contentContainerStyle={styles.content}
+        refreshControl={
+          <RefreshControl
+            refreshing={resource.refreshing}
+            tintColor={COLORS.strong}
+            onRefresh={() => {
+              void resource.refresh();
+              void ticket.reload();
+            }}
+          />
+        }
+      >
         <View style={styles.overscroll} />
         {event.imageUrl ? (
           // De affiche over de volle breedte, met de gele datumpin op de rand.
@@ -181,6 +202,7 @@ export function EventView({ id }: { id: string }) {
         )}
 
         <View style={styles.body}>
+          {resource.stale ? <StaleNotice onRetry={() => void resource.refresh()} /> : null}
           <CardList>
             <Fact label={t('Wanneer', 'When')}>
               {series && upcomingMoments.length > 0 ? (

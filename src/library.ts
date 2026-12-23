@@ -186,6 +186,19 @@ export function fillOf(library: AppLibrary): number | null {
   return Math.min(1, library.occupancy / library.capacity);
 }
 
+/** Ouder dan dit zegt een bezetting niets meer: dan toont de app ze niet, ook niet even. */
+const OCCUPANCY_MAX_AGE_MS = 10 * 60_000;
+
+/** De bibs, zonder bezetting als die te oud is, en zonder de dagen die voorbij zijn. */
+export function currentLibraries(libraries: AppLibrary[], savedAt: number | null, today: string): AppLibrary[] {
+  const recent = savedAt !== null && Date.now() - savedAt < OCCUPANCY_MAX_AGE_MS;
+  return libraries.map((library) => ({
+    ...library,
+    occupancy: recent ? library.occupancy : null,
+    days: library.days?.filter((day) => day.date >= today),
+  }));
+}
+
 /** "312 van 700 plaatsen bezet", of `null` wanneer dat niet te zeggen is. */
 export function occupancyLine(library: AppLibrary): string | null {
   if (fillOf(library) === null) return null;

@@ -59,6 +59,7 @@ import { COLORS, FONTS, HEAD, RADIUS, SPACING, TYPE } from '../theme/tokens';
 import { t } from '../i18n';
 import { TabBarSpacer } from '../components/TabBar';
 import { TWO_COLUMNS_MIN, useScreenSize, useWide } from '../layout';
+import { useKeepFresh } from '../useKeepFresh';
 
 /** Zoveel evenementen staan er onder "Ook binnenkort"; de rest staat in Kalender. */
 const MAX_LATER = 30;
@@ -146,6 +147,7 @@ export default function HomeScreen() {
     `${locale}:${viewer?.id ?? 'anon'}`,
     Boolean(viewer) && hasTicketTask,
   );
+  useKeepFresh(resource.reload, week.reload, theokot.reload, myTickets.reload, upcoming.resource.reload);
   const [zoomed, setZoomed] = useState<{ order: AppMyOrder; index: number } | null>(null);
 
   const { shown: forYouShown } = useForYouShown();

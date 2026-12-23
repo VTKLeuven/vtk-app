@@ -800,7 +800,7 @@ function weekLabel(weekStart: string, locale: AppLocale): string {
   const full = new Intl.DateTimeFormat(tag, { timeZone: 'UTC', day: 'numeric', month: 'long' });
   const dayOnly = new Intl.DateTimeFormat(tag, { timeZone: 'UTC', day: 'numeric' });
   const from = monday.getUTCMonth() === sunday.getUTCMonth() ? dayOnly.format(monday) : full.format(monday);
-  return `${from} tot ${full.format(sunday)}`;
+  return t(`${from} tot ${full.format(sunday)}`, `${from} to ${full.format(sunday)}`);
 }
 
 const styles = StyleSheet.create({

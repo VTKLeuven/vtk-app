@@ -4,7 +4,7 @@ import { Check } from 'lucide-react-native';
 import { useMemo, useRef, useState } from 'react';
 import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import { ApiError, baseUrl } from '../../api/client';
+import { ApiError, baseUrl, markChanged } from '../../api/client';
 import type { AppPaymentMethod, AppTicketEventDetail } from '../../api/contract';
 import { fetchOrderStatus, fetchTicketEvent, startOrderPayment, startTicketCheckout } from '../../api/endpoints';
 import { useResource } from '../../api/useResource';
@@ -30,6 +30,7 @@ import { COLORS, FONTS, HEAD, RADIUS, SPACING, TYPE } from '../../theme/tokens';
 import { t } from '../../i18n';
 import { barMargin, useTabBarSpace } from '../../components/TabBar';
 import { useHoldUpdates } from '../../updates';
+import { useOpenMyTickets } from '../mijn-tickets';
 
 /**
  * De tweede stap van tickets kopen: wie er komt, je gegevens, de voorwaarden en
@@ -65,6 +66,8 @@ export default function TicketOrderScreen() {
   const { locale, viewer } = useApp();
   const { slug, aantallen } = useLocalSearchParams<{ slug: string; aantallen?: string }>();
 
+  const openMyTickets = useOpenMyTickets();
+
   const resource = useResource(`ticket:${slug}`, () => fetchTicketEvent(locale, slug), `${locale}:${slug}`);
 
   if (resource.loading) return <ScreenState title={t('Bestellen', 'Order')} resource={resource} />;
@@ -80,8 +83,10 @@ export default function TicketOrderScreen() {
       viewerName={viewer?.name ?? ''}
       viewerEmail={viewer?.email ?? ''}
       onDone={() => {
+        // Betalen ging niet langs `apiFetch`: zo haalt Mijn tickets de bestelling zeker op.
+        markChanged();
         void resource.reload();
-        router.replace('/mijn-tickets');
+        openMyTickets();
       }}
     />
   );
@@ -462,7 +467,7 @@ function Order({
       <View style={[styles.bar, { marginBottom: barMargin(tabSpace) }]}>
         <View style={styles.flex}>
           <Text style={styles.barTotal}>
-            {seats.length} {seats.length === 1 ? 'ticket' : 'tickets'}, {free ? 'gratis' : formatEuro(totalCents)}
+            {seats.length} {seats.length === 1 ? 'ticket' : 'tickets'}, {free ? t('gratis', 'free') : formatEuro(totalCents)}
           </Text>
           {todo ? (
             <Text style={styles.hint} numberOfLines={1}>

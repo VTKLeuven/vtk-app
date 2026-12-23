@@ -34,6 +34,8 @@ import { COLORS, FONTS, HEAD, RADIUS, SPACING, TYPE } from '../theme/tokens';
 import { HeadScroll } from '../components/HeadScroll';
 import { t } from '../i18n';
 import { Toggle } from '../components/Toggle';
+import { useKeepFresh } from '../useKeepFresh';
+import { chooseCalendar } from '../addToCalendar';
 
 const SIDE = SPACING.xl - 4;
 /** Tot zoveel plaatsen tonen we bolletjes; daarboven "3/12". */
@@ -67,6 +69,7 @@ export default function ShiftenScreen() {
   const router = useTabRouter();
   const { locale, viewer } = useApp();
   const resource = useResource('shiften', () => fetchShifts(locale), locale, viewer !== null);
+  useKeepFresh(resource.reload);
   const days = useMemo(() => {
     const all = [...(resource.data?.mine ?? []), ...(resource.data?.available ?? [])].sort((a, b) =>
       a.start.localeCompare(b.start),
@@ -207,6 +210,8 @@ export default function ShiftenScreen() {
   );
 }
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
 function groupByDay(shifts: AppShift[]): { key: string; shifts: AppShift[] }[] {
   const days = new Map<string, AppShift[]>();
   for (const shift of shifts) {
@@ -339,6 +344,7 @@ function ShiftRow({
   locale: 'nl' | 'en';
   onChanged: () => void;
 }) {
+  const planning = useApp().bootstrap?.abilities?.planning === true;
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState(false);
   // Voor het inschrijven: mag een student deze plaats later innemen? Op een
@@ -375,6 +381,28 @@ function ShiftRow({
       [
         { text: t('Blijven staan', 'Stay'), style: 'cancel' },
         { text: t('Uitschrijven', 'Unregister'), style: 'destructive', onPress: () => void act('unregister') },
+      ],
+    );
+  };
+
+  /**
+   * Wie zich inschrijft voor een shift van vandaag of morgen, kan er kort daarna niet meer af. Dan
+   * eerst vragen; de rest blijft één tik. De regel zelf staat op de server.
+   */
+  const signUp = () => {
+    if (new Date(shift.start).getTime() - Date.now() > DAY_MS) {
+      void act('register');
+      return;
+    }
+    Alert.alert(
+      t('Inschrijven?', 'Sign up?'),
+      t(
+        `${shift.name} begint ${formatDay(shift.start, locale)} om ${formatTime(shift.start, locale)}. Dat is binnen het etmaal: je kan je daarna maar heel even weer uitschrijven.`,
+        `${shift.name} starts ${formatDay(shift.start, locale)} at ${formatTime(shift.start, locale)}. That is within 24 hours: you can only unregister again for a few minutes.`,
+      ),
+      [
+        { text: t('Annuleren', 'Cancel'), style: 'cancel' },
+        { text: t('Inschrijven', 'Sign up'), onPress: () => void act('register') },
       ],
     );
   };
@@ -445,7 +473,7 @@ function ShiftRow({
                 accessibilityRole="button"
                 accessibilityLabel={t(`Inschrijven voor ${shift.name}`, `Sign up for ${shift.name}`)}
                 disabled={busy}
-                onPress={() => void act('register')}
+                onPress={signUp}
                 hitSlop={6}
                 style={({ pressed }) => [styles.go, (busy || pressed) && styles.pressed]}
               >
@@ -562,6 +590,25 @@ function ShiftRow({
             </View>
           ) : null}
 
+          {shift.registered ? (
+            <Button
+              label={t('In agenda', 'Add to calendar')}
+              variant="ghost"
+              onPress={() =>
+                chooseCalendar(
+                  {
+                    title: `Shift: ${shift.name}`,
+                    start: shift.start,
+                    end: shift.end,
+                    location: shift.location || null,
+                    notes: t('Schrijf je je uit, haal dit dan zelf weg.', 'If you unregister, remove this yourself.'),
+                  },
+                  locale,
+                  planning,
+                )
+              }
+            />
+          ) : null}
           {shift.registered ? (
             shift.canUnregister ? (
               <Button label={t('Uitschrijven', 'Unregister')} variant="ghost" busy={busy} onPress={confirmUnregister} />

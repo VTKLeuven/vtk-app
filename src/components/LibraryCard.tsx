@@ -2,16 +2,17 @@ import { Image } from 'expo-image';
 import { useFocusEffect } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { BookOpen, ChevronRight, ExternalLink } from 'lucide-react-native';
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { AppLibrary } from '../api/contract';
 import { fetchLibraries } from '../api/endpoints';
 import { useResource } from '../api/useResource';
 import {
+  currentLibraries,
   fillOf,
-  kurtLinkFor,
   KURT_URL,
+  kurtLinkFor,
   libraryPhoto,
   libraryStatusLine,
   occupancyLine,
@@ -25,6 +26,7 @@ import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../theme/tokens';
 import { CARD_SHADOW } from './HomeSection';
 import { LinkCard, PHOTO_WIDTH } from './TaskCard';
 import { t } from '../i18n';
+import { todayKey } from '../monthGrid';
 
 /**
  * De bibliotheken, één keer per scherm opgehaald. Home en het scherm
@@ -43,7 +45,11 @@ export function useLibraries() {
       void reload();
     }, [reload]),
   );
-  return resource;
+  // Uit de leescache kan het van gisteren zijn: dan geen bezetting, ook niet tot het antwoord er is.
+  const today = todayKey();
+  const { data, savedAt } = resource;
+  const libraries = useMemo(() => data && { ...data, libraries: currentLibraries(data.libraries, savedAt, today) }, [data, savedAt, today]);
+  return { ...resource, data: libraries };
 }
 
 /**

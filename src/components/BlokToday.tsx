@@ -1,6 +1,4 @@
-import { useFocusEffect } from 'expo-router';
 import { Check, ChevronRight, Play } from 'lucide-react-native';
-import { useCallback, useRef } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { AppLocale, AppPlanning, AppPlanningTask } from '../api/contract';
@@ -18,6 +16,7 @@ import { usePlanning } from '../planning/usePlanning';
 import { COLORS, COURSE_COLORS, FONTS, PLANNING, RADIUS, SPACING, TYPE } from '../theme/tokens';
 import { CARD_SHADOW } from './HomeSection';
 import { ProgressBar } from './studies/blokArt';
+import { useKeepFresh } from '../useKeepFresh';
 
 /** Zoveel taken staan er op de kaart; de rest staat in de blokkalender. */
 const MAX_TASKS = 4;
@@ -76,19 +75,8 @@ function TodayCard({
   const handle = usePlanning(locale, resource);
   const study = useResource('studeren', fetchStudyOverview, userId);
 
-  // Terug van de blokkalender of van een sessie: opnieuw, maar niet bij het eerste tekenen.
-  const { reload } = resource;
-  const { reload: reloadStudy } = study;
-  const seen = useRef(false);
-  useFocusEffect(
-    useCallback(() => {
-      if (seen.current) {
-        void reload();
-        void reloadStudy();
-      }
-      seen.current = true;
-    }, [reload, reloadStudy]),
-  );
+  // Terug van een sessie: opnieuw. De planning ververst Home zelf.
+  useKeepFresh(study.reload);
 
   if (!handle.data) return null;
   // De planning kan uit de leescache van gisteren komen; vandaag is dan toch vandaag.

@@ -450,8 +450,10 @@ export function CudiView({ tabs, linked }: { tabs: StudiesTabs; linked: boolean 
               <Card>
                 <Text style={styles.title}>{t('Duid eerst je vakken aan', 'Select your courses first')}</Text>
                 <Text style={styles.body}>
-                  Je ziet hier de cursussen van de vakken op je profiel bij de cursusdienst. Kies ze één
-                  keer; daarna staan ze hier.
+                  {t(
+                    'Je ziet hier de cursussen van de vakken op je profiel bij de cursusdienst. Kies ze één keer; daarna staan ze hier.',
+                    'Here you see the course books for the courses on your course shop profile. Choose them once; after that they are listed here.',
+                  )}
                 </Text>
                 <Button
                   label={t('Vakken kiezen', 'Choose courses')}
@@ -480,8 +482,7 @@ export function CudiView({ tabs, linked }: { tabs: StudiesTabs; linked: boolean 
               <View style={styles.flex}>
                 <Text style={styles.collapseTitle}>{t('Voor iedereen', 'For everyone')}</Text>
                 <Text style={styles.hint} numberOfLines={1}>
-                  {shown.general.reduce((sum, group) => sum + group.articles.length, 0)} artikels:{' '}
-                  {shown.general.map((group) => group.type.toLocaleLowerCase('nl')).join(', ')}
+                  {`${articleCount(shown.general.reduce((sum, group) => sum + group.articles.length, 0))}: ${shown.general.map((group) => group.type.toLocaleLowerCase('nl')).join(', ')}`}
                 </Text>
               </View>
               <ChevronDown size={20} color={COLORS.muted} style={generalOpen ? styles.chevronOpen : undefined} />
@@ -511,7 +512,7 @@ export function CudiView({ tabs, linked }: { tabs: StudiesTabs; linked: boolean 
         <View style={styles.bar}>
           <View style={styles.flex}>
             <Text style={styles.barTotal}>
-              {count} {count === 1 ? 'artikel' : 'artikels'}, {euro(total)}
+              {articleCount(count)}, {euro(total)}
             </Text>
             <Pressable
               accessibilityRole="button"
@@ -942,6 +943,10 @@ const pillBase = {
   paddingVertical: 3,
   overflow: 'hidden' as const,
 };
+
+function articleCount(count: number): string {
+  return count === 1 ? t('1 artikel', '1 item') : t(`${count} artikels`, `${count} items`);
+}
 
 const styles = StyleSheet.create({
   slotCard: {

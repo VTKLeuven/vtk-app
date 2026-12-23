@@ -30,6 +30,7 @@ import { HeadScroll } from '../components/HeadScroll';
 import { t } from '../i18n';
 import { TabBarSpacer, barMargin, useTabBarSpace } from '../components/TabBar';
 import { Toggle } from '../components/Toggle';
+import { useKeepFresh } from '../useKeepFresh';
 
 /** Onder dit aantal zegt de voorraad iets; daarboven staat ze er niet, zoals op /theokot. */
 const LOW_STOCK = 5;
@@ -55,7 +56,8 @@ const LOW_STOCK = 5;
 export default function BroodjesScreen() {
   const router = useTabRouter();
   const { locale, viewer, gate, refresh: refreshApp } = useApp();
-  const resource = useResource('theokot', () => fetchTheokot(locale), locale);
+  const resource = useResource('theokot', () => fetchTheokot(locale), locale, viewer !== null);
+  useKeepFresh(resource.reload);
 
   // De gele kop van de andere schermen. Sinds eind november 2026 staat er niets
   // meer in: de dagen en je bestelling staan eronder, als lijst.

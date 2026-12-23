@@ -6,8 +6,10 @@ import type { AppCudiTimeslot, AppCudiTimeslots } from '../api/contract';
 import { fetchCudiTimeslots, releaseCudiTimeslot, reserveCudiTimeslot } from '../api/endpoints';
 import { messageFor, useResource } from '../api/useResource';
 import { YellowHead } from '../components/YellowHead';
-import { CardList, Empty, ErrorState, Loading, StaleNotice } from '../components/ui';
+import { Button, Card, CardList, Empty, ErrorState, Loading, StaleNotice } from '../components/ui';
 import { formatDay, formatTime } from '../format';
+import { capital } from '../components/planning/BlokForms';
+import { useTabRouter } from '../navigation';
 import { useApp } from '../state/app';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../theme/tokens';
 import { CARD_SHADOW } from '../components/HomeSection';
@@ -29,6 +31,7 @@ import { TabBarSpacer } from '../components/TabBar';
  * waren het drie tegels naast elkaar per dag, en die lazen als een rooster.
  */
 export default function CudiTijdslotenScreen() {
+  const router = useTabRouter();
   const { locale, viewer } = useApp();
   const resource = useResource(
     'cudi-tijdsloten',
@@ -46,6 +49,21 @@ export default function CudiTijdslotenScreen() {
     </YellowHead>
   );
 
+  // Een oud adres of een verlopen login: zonder account is er niets op te halen.
+  if (!viewer) {
+    return (
+      <View style={styles.root}>
+        {head()}
+        <View style={styles.login}>
+          <Card>
+            <Text style={styles.title}>{t('Log eerst in', 'Log in first')}</Text>
+            <Text style={styles.hint}>{t('Een tijdslot hangt aan je account.', 'A time slot is linked to your account.')}</Text>
+            <Button label={t('Inloggen', 'Log in')} onPress={() => router.push('/inloggen')} />
+          </Card>
+        </View>
+      </View>
+    );
+  }
   if (resource.loading && !data) {
     return (
       <View style={styles.root}>
@@ -139,8 +157,10 @@ export default function CudiTijdslotenScreen() {
         ))}
         {data.cutoffHours > 0 ? (
           <Text style={styles.hint}>
-            {t('Vanaf', 'From')} {data.cutoffHours} uur voor de start staat een tijdslot vast. Kom je niet, dan telt dat als niet
-            opgedaagd.
+            {t(
+              `Vanaf ${data.cutoffHours} uur voor de start staat een tijdslot vast. Kom je niet, dan telt dat als niet opgedaagd.`,
+              `From ${data.cutoffHours} hours before the start a time slot is final. If you do not come, that counts as a no-show.`,
+            )}
           </Text>
         ) : null}
       </View>
@@ -177,7 +197,7 @@ export default function CudiTijdslotenScreen() {
             data.days.map((day) => (
               <View key={day.date} style={styles.day}>
                 <Text accessibilityRole="header" style={styles.dayName}>
-                  {formatDay(`${day.date}T12:00:00Z`, locale)}
+                  {capital(formatDay(`${day.date}T12:00:00Z`, locale))}
                 </Text>
                 <CardList>
                   {day.slots.map((slot) => {
@@ -270,6 +290,7 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: SPACING.xl - 4, paddingTop: SPACING.xl - 2, gap: SPACING.xl },
   flex: { flex: 1 },
   pressed: { opacity: 0.6 },
+  login: { padding: SPACING.lg },
   title: { ...TYPE.cardTitle, color: COLORS.ink },
   body: { ...TYPE.body, color: COLORS.body },
   hint: { ...TYPE.small, color: COLORS.muted },
@@ -303,7 +324,6 @@ const styles = StyleSheet.create({
     fontSize: 20,
     letterSpacing: -0.4,
     color: COLORS.strong,
-    textTransform: 'capitalize',
     paddingHorizontal: SPACING.xs,
   },
   slot: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, minHeight: 60, paddingVertical: SPACING.sm },

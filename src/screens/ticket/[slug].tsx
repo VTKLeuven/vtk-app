@@ -1,16 +1,16 @@
 import { Clock, MapPin } from 'lucide-react-native';
 import { useLocalSearchParams } from 'expo-router';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import type { AppTicketEventDetail } from '../../api/contract';
 import { fetchCalendar, fetchTicketEvent } from '../../api/endpoints';
-import { useResource } from '../../api/useResource';
+import { type Resource, useResource } from '../../api/useResource';
 import { DatePin } from '../../components/DatePin';
 import { PageHead, PhotoHead } from '../../components/PageHead';
 import { Prose } from '../../components/Prose';
 import { ShopHeading, TicketOrderBar, TicketTypes, useTicketSelection } from '../../components/TicketShop';
 import { ScreenState } from '../../components/ScreenState';
-import { Card, CardList } from '../../components/ui';
+import { Card, CardList, StaleNotice } from '../../components/ui';
 import { formatEventWhen } from '../../format';
 import { dayKeyOf } from '../../monthGrid';
 import { addDays } from '../../planning/grid';
@@ -21,6 +21,7 @@ import { COLORS, SPACING, TYPE } from '../../theme/tokens';
 import { EventView } from '../evenement/[id]';
 import { t } from '../../i18n';
 import { TabBarSpacer } from '../../components/TabBar';
+import { useKeepFresh } from '../../useKeepFresh';
 
 /**
  * Tickets kopen, stap één: welke tickets en hoeveel.
@@ -43,6 +44,7 @@ export default function TicketShopScreen() {
   const { slug } = useLocalSearchParams<{ slug: string }>();
 
   const resource = useResource(`ticket:${slug}`, () => fetchTicketEvent(locale, slug), `${locale}:${slug}`);
+  useKeepFresh(resource.reload);
   const day = resource.data ? dayKeyOf(resource.data.startsAt) : '';
   const linked = useResource(
     'ticket-evenement',
@@ -63,6 +65,7 @@ export default function TicketShopScreen() {
   return (
     <Shop
       event={resource.data}
+      resource={resource}
       locale={locale}
       onNeedsLogin={() => router.push('/inloggen')}
       onOrder={(quantities) =>
@@ -77,11 +80,13 @@ export default function TicketShopScreen() {
 
 function Shop({
   event,
+  resource,
   locale,
   onNeedsLogin,
   onOrder,
 }: {
   event: AppTicketEventDetail;
+  resource: Resource<AppTicketEventDetail>;
   locale: 'nl' | 'en';
   onNeedsLogin: () => void;
   onOrder: (quantities: Record<string, number>) => void;
@@ -90,7 +95,11 @@ function Shop({
 
   return (
     <View style={styles.root}>
-      <ScrollView contentContainerStyle={styles.content} style={styles.root}>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        style={styles.root}
+        refreshControl={<RefreshControl refreshing={resource.refreshing} tintColor={COLORS.strong} onRefresh={() => void resource.refresh()} />}
+      >
         {event.imageUrl ? null : (
           <View style={styles.bleed}>
             <PageHead title={event.title} subtitle={event.ownerGroupName} />
@@ -107,6 +116,8 @@ function Shop({
             />
           </View>
         ) : null}
+
+        {resource.stale ? <StaleNotice onRetry={() => void resource.refresh()} /> : null}
 
         {/* Wanneer en waar in één kaart, met een haarlijn ertussen. */}
         <CardList>

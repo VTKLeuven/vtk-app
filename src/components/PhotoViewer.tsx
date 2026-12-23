@@ -240,7 +240,7 @@ function Pager({
         </Animated.View>
       ) : (
         <Animated.Text style={[styles.counter, { bottom: insets.bottom + SPACING.xl }, chrome]}>
-          {index + 1} van {photos.length}
+          {t(`${index + 1} van ${photos.length}`, `${index + 1} of ${photos.length}`)}
         </Animated.Text>
       )}
     </Animated.View>

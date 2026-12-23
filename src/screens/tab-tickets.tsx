@@ -27,6 +27,7 @@ import { useTrackView } from '../usage';
 import { t } from '../i18n';
 import { TabBarSpacer } from '../components/TabBar';
 import { useScreenSize } from '../layout';
+import { useKeepFresh } from '../useKeepFresh';
 
 type Tab = 'kopen' | 'mijne';
 /** In de volgorde van de pillen, voor het opzij vegen. */
@@ -74,6 +75,8 @@ export default function TicketsScreen() {
     () => (viewer ? fetchMyTickets(locale) : Promise.resolve([])),
     `${locale}:${viewer?.id ?? 'anon'}`,
   );
+
+  useKeepFresh(sales.reload, mine.reload);
 
   // Het bolletje telt enkel wat er nog komt; voorbije tickets staan standaard verborgen.
   const ticketCount = (mine.data ?? [])
