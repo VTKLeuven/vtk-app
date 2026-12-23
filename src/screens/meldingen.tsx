@@ -1,5 +1,6 @@
 
 import { Bell } from 'lucide-react-native';
+import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -126,6 +127,8 @@ const isStudy = (topic: AppNotificationTopic) => topic.startsWith('study.');
 export default function MeldingenScreen() {
   const router = useTabRouter();
   const { locale, viewer, bootstrap } = useApp();
+  // `deel=lessen`: de bel boven je planning.
+  const { deel } = useLocalSearchParams<{ deel?: string }>();
   const resource = useResource(
     'meldingen',
     () =>
@@ -201,10 +204,10 @@ export default function MeldingenScreen() {
     }
   };
 
-  const deviceFirst = !pushOn || inExamPeriod(todayKey());
+  const deviceFirst = !pushOn || deel === 'lessen' || inExamPeriod(todayKey());
   // In een browser gelden de keuzes voor je telefoon, dus daar staat niets gedimd.
   const asleep = !pushOn && Platform.OS !== 'web';
-  const onDevice = <OnDevice planning={bootstrap?.abilities?.planning === true} />;
+  const onDevice = <OnDevice planning={bootstrap?.abilities?.planning === true} lessons={deel === 'lessen'} />;
 
   const topicList = (entries: AppNotificationSettings['topics']) =>
     entries.map((entry) => {
@@ -260,8 +263,8 @@ export default function MeldingenScreen() {
         )}
 
         {/* Eerst wat van vtk.be komt (en de pushberichten hierboven nodig heeft), dan wat je
-            telefoon zelf plant. In de blok, en zolang push uit staat, omgekeerd: dan is dat wat
-            je zoekt, of het enige dat werkt. */}
+            telefoon zelf plant. In de blok, vanaf de bel boven je planning en zolang push uit staat,
+            omgekeerd: dan is dat wat je zoekt, of het enige dat werkt. */}
         {deviceFirst ? onDevice : null}
         <View style={[styles.server, asleep && styles.asleep]}>
         <SettingGroup title={t('Van VTK', 'From VTK')}>
@@ -313,14 +316,15 @@ export default function MeldingenScreen() {
 }
 
 /** De meldingen die je telefoon zelf plant: ze werken ook zonder pushberichten. De blokkalender vraagt een login. */
-function OnDevice({ planning = false }: { planning?: boolean }) {
+function OnDevice({ planning = false, lessons = false }: { planning?: boolean; lessons?: boolean }) {
   // Een browser (app.vtk.be) kan ze niet plannen.
   if (Platform.OS === 'web') return null;
+  const examsFirst = !lessons && inExamPeriod(todayKey());
   return (
     <>
-      {planning && inExamPeriod(todayKey()) ? <BlokReminders /> : null}
+      {planning && examsFirst ? <BlokReminders /> : null}
       {planning ? <LessonReminders /> : null}
-      {planning && !inExamPeriod(todayKey()) ? <BlokReminders /> : null}
+      {planning && !examsFirst ? <BlokReminders /> : null}
       <View style={styles.group}>
         <SectionHeading>{t('Bibliotheek', 'Library')}</SectionHeading>
         <LibraryReminders />

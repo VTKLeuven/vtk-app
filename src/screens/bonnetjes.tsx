@@ -20,11 +20,11 @@ import { t } from '../i18n';
 /**
  * Bonnetjes: je shiften van dit jaar, wat ze opleverden en wat je ermee kan.
  *
- * De vorm komt van /shift/history op de site: je titel groot bovenaan met de
- * ladder van 3 tot 50 shiften en waar jij staat, daaronder je saldo met wat er
- * ooit verdiend en al gebruikt is, en wat er recent afging. De pas om mee te
- * betalen staat tussen het saldo en de lijst, want daarvoor open je dit scherm
- * aan een toog.
+ * De vorm komt van /shift/history op de site: je titel met de ladder van 3 tot 50
+ * shiften en waar jij staat, je saldo met wat er ooit verdiend en al gebruikt is, en
+ * wat er recent afging. Heb je bonnetjes, dan staan je saldo en de pas om mee te
+ * betalen bovenaan (december 2026): daarvoor open je dit scherm aan een toog, en
+ * onder de ladder viel de QR buiten beeld.
  *
  * **Eén bonnetje per begonnen uur shift**, en dat is een kringregel die op de
  * server leeft (`lib/shift/rewards.ts`), net als de titels en de telling
@@ -69,6 +69,11 @@ export default function BonnetjesScreen() {
   const { balance, earned, used, shiftYear, history } = resource.data;
   const spent = history.filter((entry) => entry.kind === 'spent').slice(0, 8);
   const earnedEntries = history.filter((entry) => entry.kind === 'earned').slice(0, 8);
+  const ladder = shiftYear ? (
+    <View style={styles.pad}>
+      <Hero year={shiftYear} locale={locale} />
+    </View>
+  ) : null;
 
   return (
     <>
@@ -81,11 +86,8 @@ export default function BonnetjesScreen() {
       >
         {resource.stale ? <StaleNotice onRetry={() => void resource.refresh()} /> : null}
 
-        {shiftYear ? (
-          <View style={styles.pad}>
-            <Hero year={shiftYear} locale={locale} />
-          </View>
-        ) : null}
+        {/* Met bonnetjes eerst je saldo en de pas: aan een toog moet je daar niet voor scrollen. */}
+        {balance > 0 ? null : ladder}
 
         <View style={[styles.pad, styles.section]}>
           <SectionHeading>{t('Je bonnetjes', 'Your vouchers')}</SectionHeading>
@@ -124,6 +126,8 @@ export default function BonnetjesScreen() {
             </Card>
           )}
         </View>
+
+        {balance > 0 ? ladder : null}
 
         {spent.length > 0 ? (
           <Register title={t('Recent gebruikt', 'Recently used')} entries={spent} locale={locale} />

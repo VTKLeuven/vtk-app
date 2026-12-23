@@ -3,6 +3,7 @@ import {
   BookOpen,
   CalendarCheck,
   CalendarDays,
+  CalendarSync,
   Check,
   ChevronDown,
   ChevronUp,
@@ -234,6 +235,7 @@ export function DetailSheet({
   selection,
   onClose,
   onOpenEvent,
+  onOpenCourse,
   onOpenRoom,
 }: {
   handle: PlanningHandle;
@@ -242,6 +244,8 @@ export function DetailSheet({
   selection: Selection;
   onClose: () => void;
   onOpenEvent: (id: string) => void;
+  /** Het vak van Burgieclan in de app (`/vak/<id>`). */
+  onOpenCourse: (id: string) => void;
   /** De lokalenzoeker, met de plaats van een les zoals het rooster ze schrijft. */
   onOpenRoom: (location: string) => void;
 }) {
@@ -360,6 +364,7 @@ export function DetailSheet({
       session={ref.session}
       planning={planning}
       onClose={onClose}
+      onOpenCourse={onOpenCourse}
       onOpenRoom={onOpenRoom}
     />
   );
@@ -379,6 +384,7 @@ function SessionSheet({
   session,
   planning,
   onClose,
+  onOpenCourse,
   onOpenRoom,
 }: {
   visible: boolean;
@@ -386,8 +392,11 @@ function SessionSheet({
   session: AppPlanningSession;
   planning: AppPlanning;
   onClose: () => void;
+  onOpenCourse: (id: string) => void;
   onOpenRoom: (location: string) => void;
 }) {
+  // Een vak uit de catalogus heeft een eigen scherm in de app; enkel zonder id blijft de link van Burgieclan over.
+  const catalogue = /^course:(\d+)$/.exec(session.subject)?.[1] ?? null;
   const busy = handle.busy;
   const run = handle.run;
   const week = mondayOf(session.date);
@@ -460,6 +469,18 @@ function SessionSheet({
             onOpenRoom(location);
           }}
         />
+        {catalogue || session.courseUrl ? (
+          <ActionRow
+            icon={BookOpen}
+            label={catalogue ? t('Vak openen', 'Open course') : t('Vak op Burgieclan', 'Course on Burgieclan')}
+            hint={t('Cursussen, examens en samenvattingen.', 'Course notes, exams and summaries.')}
+            onPress={() => {
+              if (!catalogue) return void WebBrowser.openBrowserAsync(session.courseUrl as string);
+              onClose();
+              onOpenCourse(catalogue);
+            }}
+          />
+        ) : null}
 
         {parallel && session.hidden === null ? (
           <ActionRow
@@ -520,14 +541,6 @@ function SessionSheet({
           </View>
         ) : null}
 
-        {session.courseUrl ? (
-          <ActionRow
-            icon={BookOpen}
-            label={t('Vak op Burgieclan', 'Course on Burgieclan')}
-            hint={t('Cursussen, examens en samenvattingen.', 'Course notes, exams and summaries.')}
-            onPress={() => void WebBrowser.openBrowserAsync(session.courseUrl as string)}
-          />
-        ) : null}
       </View>
     </Sheet>
   );
@@ -787,6 +800,7 @@ export function SettingsSheet({
   onVisibleDays,
   onToggleHidden,
   onChangeLink,
+  onExport,
   onClose,
 }: {
   visible: boolean;
@@ -797,12 +811,24 @@ export function SettingsSheet({
   onVisibleDays: (days: number) => void;
   onToggleHidden: () => void;
   onChangeLink: () => void;
+  /** Je planning in de agenda van je gsm, en omgekeerd (`ExportSheet`). */
+  onExport: () => void;
   onClose: () => void;
 }) {
   const planning = handle.data;
   return (
     <Sheet visible={visible} title="Planning" onClose={onClose}>
       <View style={styles.actions}>
+        <ActionRow
+          icon={CalendarSync}
+          label={t('Je planning en je agenda', 'Your planning and your calendar')}
+          hint={
+            Platform.OS === 'web'
+              ? t('Je lessen in Apple Agenda, Google Agenda of Outlook.', 'Your classes in Apple Calendar, Google Calendar or Outlook.')
+              : t('Je lessen in Google Agenda of Outlook, of je eigen afspraken hier.', 'Your classes in Google Calendar or Outlook, or your own events here.')
+          }
+          onPress={onExport}
+        />
         <ActionRow
           icon={RefreshCw}
           label={t('Nu synchroniseren', 'Sync now')}

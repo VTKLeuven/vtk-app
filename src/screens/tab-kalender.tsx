@@ -80,17 +80,19 @@ export default function KalenderScreen() {
   // `week=1` (van Home): de planning in de week, en met `les` meteen die les open (`deadline`: die deadline).
   // `blok=1` (de examenlijn op Home): de planning in Blok, waar je examens invult, en met `vak`
   // (de sleutel uit de planning) meteen het blad van dat vak.
-  const params = useLocalSearchParams<{ tab?: string; n?: string; week?: string; les?: string; deadline?: string; blok?: string; vak?: string; vriend?: string }>();
+  const params = useLocalSearchParams<{ tab?: string; n?: string; week?: string; les?: string; deadline?: string; blok?: string; vak?: string; vriend?: string; blad?: string }>();
   // Een tik op een naam in Vrienden (`vriend`). Het adres houdt een parameter vast, dus enkel bij de opdracht die ze meegaf.
   const friend = params.n?.startsWith('vriend-') ? params.vriend : undefined;
+  // Een instelling van de planning, geopend vanaf Meer › Instellingen of Zoeken (`blad`).
+  const sheet = params.n?.startsWith('blad-') ? (params.blad === 'agenda' ? ('agenda' as const) : ('instellingen' as const)) : undefined;
   const focus = useMemo(
     () =>
       params.blok === '1' && params.n
         ? { nonce: params.n, mode: 'blok' as const, course: params.vak }
         : params.week === '1' && params.n
-          ? { session: params.les, item: params.deadline, friend, nonce: params.n }
+          ? { session: params.les, item: params.deadline, friend, sheet, nonce: params.n }
           : null,
-    [params.week, params.blok, params.n, params.les, params.deadline, params.vak, friend],
+    [params.week, params.blok, params.n, params.les, params.deadline, params.vak, friend, sheet],
   );
   const [chosen, setChosen] = useState<Tab | null>(() =>
     params.tab === 'planning' || params.tab === 'agenda' || params.tab === 'mijn' ? params.tab : null,
@@ -112,11 +114,17 @@ export default function KalenderScreen() {
   };
   // De tabbladen liggen naast elkaar, in de volgorde van de pillen; zie `TabPager`.
   const tabOrder = tabs.options.map((option) => option.value);
-  const bell = viewer ? (
-    <YellowHeadButton label={t('Meldingen instellen', 'Notification settings')} onPress={() => router.push('/meldingen')}>
-      <Bell color={HEAD.onButton} size={19} />
-    </YellowHeadButton>
-  ) : undefined;
+  // Vanaf je planning meteen bij de meldingen over je lessen, niet bovenaan bij de broodjes.
+  const bellTo = (part?: 'lessen') =>
+    viewer ? (
+      <YellowHeadButton
+        label={t('Meldingen instellen', 'Notification settings')}
+        onPress={() => router.push(part ? { pathname: '/meldingen', params: { deel: part } } : '/meldingen')}
+      >
+        <Bell color={HEAD.onButton} size={19} />
+      </YellowHeadButton>
+    ) : undefined;
+  const bell = bellTo();
 
   // De planning heeft haar eigen verticale scroll (de uren van de dag) en tekent
   // de kop zelf.
@@ -126,7 +134,7 @@ export default function KalenderScreen() {
         locale={locale}
         focus={focus}
         renderHead={(extra) => (
-          <YellowHead title={t('Kalender', 'Calendar')} tabs={tabs} right={bell}>
+          <YellowHead title={t('Kalender', 'Calendar')} tabs={tabs} right={bellTo('lessen')}>
             {extra}
           </YellowHead>
         )}

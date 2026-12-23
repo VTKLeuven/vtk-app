@@ -19,7 +19,7 @@ const FRESH_MS = 60_000;
  * werd (`changedSince`) of als er iemand anders ingelogd is; anders hoogstens één keer per
  * minuut, zodat wisselen tussen tabs geen aanvragen kost. Bleef er intussen een aanvraag
  * zonder antwoord (geen netwerk), dan telt die minuut niet. Is een wijziging nog onderweg, dan
- * kijkt het nog eens zodra ze er is. De eerste keer niet: dan haalt
+ * kijkt het nog eens zodra ze er is. Vlak na het laden niet: dan haalde
  * `useResource` zelf al op.
  */
 export function useKeepFresh(...reloads: (() => Promise<void>)[]): void {
@@ -29,6 +29,11 @@ export function useKeepFresh(...reloads: (() => Promise<void>)[]): void {
     latest.current = reloads;
   });
   const last = useRef<{ at: number; day: string; viewerId: string | null } | null>(null);
+  // Geteld vanaf het laden, niet vanaf de eerste keer in beeld: opent een melding meteen Broodjes,
+  // dan ligt Home er al onder, en wat je daar intussen bestelde moet er bij het teruggaan staan.
+  useEffect(() => {
+    last.current ??= { at: Date.now(), day: todayKey(), viewerId };
+  }, [viewerId]);
 
   useFocusEffect(
     useCallback(() => {

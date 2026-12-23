@@ -143,6 +143,9 @@ export function dayNumber(date: string): number {
   return parts(date)[2];
 }
 
+/** "nov". */
+export const monthShort = (date: string): string => MONTHS[parts(date)[1] - 1];
+
 /** "di 24 nov". */
 export function shortDay(date: string): string {
   const [, m, d] = parts(date);

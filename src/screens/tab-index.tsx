@@ -53,6 +53,7 @@ import { formatDayShort, formatTime, formatVouchers } from '../format';
 import { dayKeyOf, todayKey } from '../monthGrid';
 import { displayStart, eventDayKeys } from '../moments';
 import { addDays } from '../planning/grid';
+import { capital } from '../components/planning/BlokForms';
 import { askPushOnce } from '../push';
 import { useApp } from '../state/app';
 import { useTabRouter } from '../navigation';
@@ -239,6 +240,7 @@ export default function HomeScreen() {
   // open staat, of een bestelling die de server als taak stuurt (klaar om af te halen,
   // voor morgen). Zonder verkoop staat het Theokot onder "Snel naar".
   const theokotTask = today.tasks.some((task) => task.kind === 'theokot-order' || task.kind === 'theokot-pickup');
+  const sandwich = orderedSandwich(theokot.data?.sessions ?? [], locale);
   const theokotOpen = (theokot.data?.sessions ?? []).some((session) => session.window === 'OPEN');
   const forYou: Record<ForYouKey, React.ReactNode> = {
     // In de blok: wat je vandaag wou doen, en hoe ver je zit met je dagdoel.
@@ -248,10 +250,11 @@ export default function HomeScreen() {
     // Op vrijdag naar huis en in het weekend terug: de volgende vier treinen.
     trein: <TrainCard />,
     broodjes:
-      theokotOpen || theokotTask ? (
+      theokotOpen || theokotTask || sandwich ? (
         <LinkCard
-          title={t('Bestel een broodje', 'Order a sandwich')}
+          title={sandwich?.title ?? t('Bestel een broodje', 'Order a sandwich')}
           detail={
+            sandwich?.detail ??
             weeklySpecial ??
             t('Bij het Theokot, af te halen met je studentenkaart.', 'At the Theokot, pick up with your student card.')
           }
@@ -550,6 +553,35 @@ function orderForTask(orders: AppMyOrder[], task: AppTodayTask): AppMyOrder | nu
   const at = Date.parse(task.at);
   const sameTime = orders.filter((order) => Date.parse(order.event.startsAt) === at && order.tickets.length > 0);
   return sameTime.find((order) => order.event.title === task.title) ?? (sameTime.length === 1 ? sameTime[0] : null);
+}
+
+/**
+ * Wat je bestelde en nog moet afhalen, voor de kaart van het Theokot: wat, welke dag en tussen welke
+ * uren. Tot december 2026 stond er ook na je bestelling nog "Bestel een broodje".
+ */
+function orderedSandwich(sessions: AppTheokotSession[], locale: AppLocale): { title: string; detail: string } | null {
+  const now = Date.now();
+  const session = [...sessions]
+    .sort((a, b) => a.pickupStart.localeCompare(b.pickupStart))
+    .find(({ order, pickupEnd }) => {
+      const count = order?.lines.reduce((sum, line) => sum + line.quantity, 0) ?? 0;
+      // Afgehaald of niet opgedaagd is voorbij, en wat je allemaal vrijgaf, is niet meer van jou.
+      return order && order.status !== 'PICKED_UP' && order.status !== 'NO_SHOW' && count > (order.releasedCount ?? 0) && Date.parse(pickupEnd) > now;
+    });
+  if (!session?.order) return null;
+  const { lines } = session.order;
+  const one = lines.reduce((sum, line) => sum + line.quantity, 0) === 1;
+  const key = dayKeyOf(session.pickupStart);
+  const today = todayKey();
+  const day = key === today ? t('vandaag', 'today') : key === addDays(today, 1) ? t('morgen', 'tomorrow') : formatDayShort(session.pickupStart, locale);
+  const ready = Date.parse(session.pickupStart) <= now;
+  return {
+    title: ready
+      ? one ? t('Je broodje ligt klaar', 'Your sandwich is ready') : t('Je broodjes liggen klaar', 'Your sandwiches are ready')
+      : one ? t('Je broodje is besteld', 'Your sandwich is ordered') : t('Je broodjes zijn besteld', 'Your sandwiches are ordered'),
+    // De uren eerst: een lange naam wordt achteraan afgekapt.
+    detail: `${capital(day)} ${formatTime(session.pickupStart, locale)} - ${formatTime(session.pickupEnd, locale)}, ${lines.map((line) => `${line.quantity}x ${line.name}`).join(', ')}`,
+  };
 }
 
 /**

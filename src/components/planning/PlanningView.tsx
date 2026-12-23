@@ -1,5 +1,5 @@
 import { Image } from 'expo-image';
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, useScrollToTop } from 'expo-router';
 import { AlertTriangle, CalendarPlus, Check, ChevronLeft, ChevronRight, Flag, GraduationCap, Settings2 } from 'lucide-react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Reanimated, { runOnJS, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
@@ -9,6 +9,7 @@ import {
   AppState,
   type FlatList,
   PixelRatio,
+  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -24,9 +25,11 @@ import {
 import type { AppLocale, AppPlanningPersonal } from '../../api/contract';
 import { messageFor } from '../../api/useResource';
 import {
+  addDays,
   contentByDay,
   dayNumber,
   dayRange,
+  monthShort,
   shortDay,
   place,
   weekdayOf,
@@ -64,6 +67,7 @@ import { t } from '../../i18n';
 import { TabBarSpacer, useTabBarSpace } from '../TabBar';
 import { usePagerLock } from '../TabPager';
 import { useScreenSize, useWide } from '../../layout';
+import { AFTER_PUSH_MS } from '../../navigation';
 
 const GUTTER = 44;
 /** De hoogte van een uur in de week waarmee ze de eerste keer opent. Knijpen verandert ze; zie `usePinchZoom`. */
@@ -173,7 +177,7 @@ export const PlanningView = memo(function PlanningView({
    * opdrachten, en `item` is een deadline in plaats van een les. Met `mode: 'blok'` (de examenlijn op Home) opent Blok in de
    * plaats van de week, met `course` meteen het blad van dat vak.
    */
-  focus?: { session?: string; item?: string; nonce: string; mode?: 'blok'; course?: string; friend?: string } | null;
+  focus?: { session?: string; item?: string; nonce: string; mode?: 'blok'; course?: string; friend?: string; sheet?: 'instellingen' | 'agenda' } | null;
   /**
    * De gele kop van Kalender, met wat deze weergave erin zet: de dagen die je ziet
    * in de week, de voortgang per vak. De planning tekent hem zelf, omdat de week
@@ -222,7 +226,10 @@ export const PlanningView = memo(function PlanningView({
   // Zonder lessenrooster maar met iets in de blokkalender: dat is wat er te zien is.
   const hasBlok = data?.block ? data.block.exams.length + data.block.tasks.length > 0 : false;
   const mode: PlanningMode = chosenMode ?? (data && !data.subscribed && hasBlok ? 'blok' : 'week');
+  // Een tik op "Week" terwijl de week al open staat, brengt je terug naar vandaag.
+  const [toToday, setToToday] = useState(0);
   const setMode = (next: PlanningMode) => {
+    if (next === 'week' && mode === 'week') setToToday((n) => n + 1);
     setResume(null);
     setBlokDate(null);
     setPref(MODE_KEY, next);
@@ -255,6 +262,7 @@ export const PlanningView = memo(function PlanningView({
   const focusMode = focus?.mode;
   const focusCourse = focus?.course;
   const focusFriend = focus?.friend;
+  const focusSheet = focus?.sheet;
   const showFriend = friends.show;
   useEffect(() => {
     // Eén keer per opdracht: het adres houdt ze vast, en wie daarna naar
@@ -266,7 +274,9 @@ export const PlanningView = memo(function PlanningView({
     setResume(null);
     setSelection(focusItem ? { kind: 'item', id: focusItem } : focusSession ? { kind: 'session', id: focusSession } : null);
     if (focusFriend) showFriend(focusFriend);
-  }, [focusNonce, focusSession, focusItem, focusMode, focusCourse, focusFriend, showFriend]);
+    // Van Meer › Instellingen: het blad waar je het instelt, eens de tab er staat.
+    if (focusSheet) setTimeout(() => (focusSheet === 'agenda' ? setExporting(true) : setSettings(true)), AFTER_PUSH_MS);
+  }, [focusNonce, focusSession, focusItem, focusMode, focusCourse, focusFriend, focusSheet, showFriend]);
 
   // Terug op dit scherm (na een evenement in je planning gezet te hebben): opnieuw.
   const reload = resource.reload;
@@ -311,6 +321,20 @@ export const PlanningView = memo(function PlanningView({
     return buildSemester(data, semester, data.today === now.date ? now.minutes : data.now);
   }, [data, semester]);
 
+  const onDraft = (next: ItemDraft) => {
+    // Een nieuw item is van jou; met enkel vrienden in beeld zag je het niet verschijnen.
+    friends.setMode('overlay');
+    setPersonal({ kind: 'new', draft: next });
+  };
+  /** Met de knop: vandaag het volgende hele uur, of de eerste dag die je ziet als vandaag niet in beeld staat. */
+  const addItem = () => {
+    const now = nowInLeuven();
+    const first = firstDay.current ?? now.date;
+    const here = first <= now.date && now.date < addDays(first, visibleDays);
+    const hour = Math.min(here ? Math.floor(now.minutes / 60) + 1 : 10, 22);
+    onDraft({ date: here ? now.date : first, startMin: hour * 60, endMin: hour * 60 + DRAFT_MINUTES });
+  };
+
   const modeBar = (right?: React.ReactNode) => (
     <ModeBar mode={mode} onChange={setMode}>
       {right}
@@ -332,7 +356,7 @@ export const PlanningView = memo(function PlanningView({
           onClose={() => setPersonal(null)}
         />
       ) : null}
-      <DetailSheet handle={handle} view={blok} selection={selection} onClose={() => setSelection(null)} onOpenEvent={onOpenEvent} onOpenRoom={onOpenRoom} />
+      <DetailSheet handle={handle} view={blok} selection={selection} onClose={() => setSelection(null)} onOpenEvent={onOpenEvent} onOpenCourse={onOpenCourse} onOpenRoom={onOpenRoom} />
       <Sheet visible={addingDeadline > 0} title={t('Toevoegen bij een vak', 'Add to a course')} onClose={() => setAddingDeadline((n) => -Math.abs(n))}>
         {blok ? (
           <DeadlineForm key={Math.abs(addingDeadline)} view={blok} handle={handle} onDone={() => setAddingDeadline((n) => -Math.abs(n))} />
@@ -370,6 +394,10 @@ export const PlanningView = memo(function PlanningView({
         onToggleHidden={() => {
           setPref(SHOW_HIDDEN_KEY, showHidden ? '0' : '1');
           setShowHiddenState(!showHidden);
+        }}
+        onExport={() => {
+          setSettings(false);
+          setExporting(true);
         }}
         onChangeLink={() => {
           setSettings(false);
@@ -622,11 +650,8 @@ export const PlanningView = memo(function PlanningView({
         )}
         modeBar={modeBar}
         draft={draft}
-        onDraft={(next) => {
-          // Een nieuw item is van jou; met enkel vrienden in beeld zag je het niet verschijnen.
-          friends.setMode('overlay');
-          setPersonal({ kind: 'new', draft: next });
-        }}
+        onDraft={onDraft}
+        toToday={toToday}
         onMovePersonal={(item, date, startMin, endMin) =>
           void handle.run({
             op: 'updatePersonal',
@@ -644,7 +669,7 @@ export const PlanningView = memo(function PlanningView({
         }
         toolbarRight={
           <>
-            <ToolbarButton label={t('Je planning en je agenda', 'Your planning and your calendar')} onPress={() => setExporting(true)}>
+            <ToolbarButton label={t('Nieuw item', 'New item')} onPress={addItem}>
               <CalendarPlus size={17} color={COLORS.ink} />
             </ToolbarButton>
             <ToolbarButton label={t('Instellingen van de planning', 'Planning settings')} onPress={() => setSettings(true)}>
@@ -678,6 +703,7 @@ function Grid({
   toolbarRight,
   corner,
   legend,
+  toToday,
 }: {
   /** De gele kop, met de dagen die je ziet en de knoppen om te bladeren erin. */
   renderHead: (extra: React.ReactNode) => React.ReactNode;
@@ -703,6 +729,8 @@ function Grid({
   corner: React.ReactNode;
   /** Wiens rooster je ziet, zolang er een vriend gekozen is. */
   legend: React.ReactNode;
+  /** Telt op bij elke vraag om terug naar vandaag te gaan. */
+  toToday: number;
 }) {
   const { width } = useScreenSize();
   // Het raster staat in een witte kaart met een marge links en rechts.
@@ -739,6 +767,26 @@ function Grid({
     return () => cancelAnimationFrame(id);
   }, [initialY]);
 
+  // Terug naar vandaag en dit uur: met de pil "Week", of met een tik op de tab Kalender als je er al bent.
+  const goToday = useCallback(() => {
+    const index = days.indexOf(planningToday);
+    if (index < 0) return;
+    list.current?.scrollToOffset({ offset: index * column, animated: true });
+    setFirst(index);
+    vertical.current?.scrollTo({ y: (Math.min(Math.max(nowInLeuven().minutes - 60, 7.5 * 60), 17 * 60) / 60) * hour, animated: true });
+  }, [column, days, hour, planningToday, setFirst]);
+  const top = useRef({ scrollToTop: () => {} });
+  useEffect(() => {
+    top.current.scrollToTop = goToday;
+  }, [goToday]);
+  useScrollToTop(top);
+  const asked = useRef(toToday);
+  useEffect(() => {
+    if (asked.current === toToday) return;
+    asked.current = toToday;
+    goToday();
+  }, [toToday, goToday]);
+
   const drag = useDragToPlace({
     days,
     content,
@@ -774,6 +822,16 @@ function Grid({
 
 
   const onSettle = (x: number) => setFirst(Math.max(0, Math.min(days.length - 1, Math.round(x / column))));
+  // Een muiswiel of trackpad geeft in de browser geen einde van een veeg, en dan bleven de dagkoppen achter.
+  const onHorizontal = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    drag.onHorizontalScroll(event);
+    if (Platform.OS !== 'web') return;
+    const index = Math.max(0, Math.min(days.length - 1, Math.round(event.nativeEvent.contentOffset.x / column)));
+    if (index !== first) setFirst(index);
+  };
+  // In welke maand je zit: bij de eerste van een maand, en bij de eerste dag die je ziet als dat een andere maand is dan nu.
+  const monthOf = (date: string) =>
+    date.endsWith('-01') || (date === days[first] && date.slice(0, 7) !== now.date.slice(0, 7)) ? monthShort(date) : null;
   // De pager van Kalender (Planning, Evenementen, Mijn lijst) houdt stil zolang je vinger op de
   // week ligt (15 december 2026). Op Android ziet een ouder een horizontale veeg voor het kind,
   // dus nam de pager ze soms over en kwam je niet verder in de week (gemeld op een S24 Ultra).
@@ -805,6 +863,7 @@ function Grid({
               <DayHead
                 key={date}
                 date={date}
+                month={monthOf(date)}
                 width={column}
                 today={date === now.date}
                 chips={content.get(date)?.chips ?? EMPTY_CHIPS}
@@ -882,7 +941,7 @@ function Grid({
               scrollEventThrottle={16}
               onScroll={Animated.event([{ nativeEvent: { contentOffset: { x: scrollX } } }], {
                 useNativeDriver: true,
-                listener: drag.onHorizontalScroll,
+                listener: onHorizontal,
               })}
               onTouchStart={pagerLock.onTouchStart}
               onTouchEnd={pagerLock.onTouchEnd}
@@ -1299,6 +1358,7 @@ function DragBlock({ state, width, hour }: { state: DragOverlay; width: number; 
 
 const DayHead = memo(function DayHead({
   date,
+  month,
   width,
   today,
   chips,
@@ -1306,6 +1366,8 @@ const DayHead = memo(function DayHead({
   onSelect,
 }: {
   date: string;
+  /** De maand erbij, waar je ze nodig hebt om te weten waar je zit. */
+  month: string | null;
   width: number;
   today: boolean;
   chips: Chip[];
@@ -1318,10 +1380,13 @@ const DayHead = memo(function DayHead({
   return (
     <View style={[styles.dayHead, { width }]}>
       <View style={[styles.dayLabel, width < NARROW && styles.dayLabelNarrow]}>
-        <Text style={[styles.dayName, weekend && styles.muted]}>{weekdayShort(date)}</Text>
+        <Text style={[styles.dayName, weekend && styles.muted]} numberOfLines={1}>
+          {month && width < NARROW ? `${weekdayShort(date)} ${month}` : weekdayShort(date)}
+        </Text>
         <View style={[styles.dayNumber, today && styles.dayNumberToday]}>
           <Text style={[styles.dayNumberText, today && styles.dayNumberTextToday]}>{dayNumber(date)}</Text>
         </View>
+        {month && width >= NARROW ? <Text style={[styles.dayName, weekend && styles.muted]}>{month}</Text> : null}
       </View>
       {chipRows > 0 ? (
         <View style={{ height: chipRows * CHIP_ROW + 2, gap: 2 }}>
@@ -1366,7 +1431,7 @@ const DayHead = memo(function DayHead({
               style={styles.chip}
             >
               <Text numberOfLines={1} style={styles.chipText}>
-                +{more} meer
+                {t(`+${more} meer`, `+${more} more`)}
               </Text>
             </Pressable>
           ) : null}

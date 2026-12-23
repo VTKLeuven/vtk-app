@@ -25,7 +25,7 @@ import { RewardCoins } from '../components/RewardCoins';
 import { Prose } from '../components/Prose';
 import { Button, Card, Empty, ErrorState, Loading, StaleNotice } from '../components/ui';
 import { YellowHead } from '../components/YellowHead';
-import { formatDay, formatTime } from '../format';
+import { formatDay, formatTime, formatVouchers } from '../format';
 import { dayKeyOf, todayKey } from '../monthGrid';
 import { addDays } from '../planning/grid';
 import { cachedLessons, lessonDuring } from '../planning/overlap';
@@ -470,8 +470,8 @@ function ShiftRow({
             </Text>
             {shift.reward > 0 ? (
               <RewardCoins
-                display={String(shift.reward)}
-                label={`${shift.reward} ${shift.reward === 1 ? t('bonnetje', 'voucher') : t('bonnetjes', 'vouchers')}`}
+                display={formatVouchers(shift.reward, locale)}
+                label={`${formatVouchers(shift.reward, locale)} ${shift.reward === 1 ? t('bonnetje', 'voucher') : t('bonnetjes', 'vouchers')}`}
                 size="sm"
               />
             ) : null}
@@ -553,8 +553,8 @@ function ShiftRow({
             <Text style={styles.factLabel}>{t('Levert op', 'Earns')}</Text>
             {shift.reward > 0 ? (
               <RewardCoins
-                display={String(shift.reward)}
-                label={`${shift.reward} ${shift.reward === 1 ? t('bonnetje', 'voucher') : t('bonnetjes', 'vouchers')}`}
+                display={formatVouchers(shift.reward, locale)}
+                label={`${formatVouchers(shift.reward, locale)} ${shift.reward === 1 ? t('bonnetje', 'voucher') : t('bonnetjes', 'vouchers')}`}
               />
             ) : (
               // Nul is wat de shift jou oplevert, meestal omdat je dat werkingsjaar in

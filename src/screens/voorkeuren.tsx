@@ -1,5 +1,7 @@
 import {
   Bell,
+  CalendarRange,
+  CalendarSync,
   CircleUserRound,
   Languages,
   LayoutList,
@@ -66,6 +68,9 @@ export default function VoorkeurenScreen() {
   const { viewer, locale, setLocale, bootstrap } = useApp();
   const [open, setOpen] = useState<Open>(null);
   const close = () => setOpen(null);
+  /** De bladen van de planning staan bij de planning zelf. */
+  const toPlanning = (blad: 'instellingen' | 'agenda') =>
+    router.push({ pathname: '/kalender', params: { tab: 'planning', week: '1', les: '', deadline: '', blad, n: `blad-${Date.now()}` } });
 
   const params = useLocalSearchParams<{ open?: string }>();
   useEffect(() => {
@@ -141,6 +146,23 @@ export default function VoorkeurenScreen() {
                   : t('Je totaal van vandaag op de klok', "Today's total on the clock")
               }
               onPress={() => router.push({ pathname: '/studies', params: { tab: 'blokken', open: 'instellingen' } })}
+            />
+          </SettingGroup>
+        ) : null}
+
+        {viewer && bootstrap?.abilities?.planning === true ? (
+          <SettingGroup title={t('Planning', 'Planning')}>
+            <SettingRow
+              icon={CalendarRange}
+              label={t('Je lessenrooster en de week', 'Your timetable and the week')}
+              hint={t('Koppelen, dagen naast elkaar, verborgen lessen', 'Link it, days side by side, hidden classes')}
+              onPress={() => toPlanning('instellingen')}
+            />
+            <SettingRow
+              icon={CalendarSync}
+              label={t('Je planning en je agenda', 'Your planning and your calendar')}
+              hint={t('Je lessen in Google Agenda of Outlook', 'Your classes in Google Calendar or Outlook')}
+              onPress={() => toPlanning('agenda')}
             />
           </SettingGroup>
         ) : null}

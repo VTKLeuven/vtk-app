@@ -1,4 +1,4 @@
-import type { AppBootstrap, AppBurgieclanCourses, AppViewer } from './api/contract';
+import type { AppBootstrap, AppBurgieclanCourses, AppPlanning, AppViewer } from './api/contract';
 import { cachedResource } from './api/useResource';
 import { feedbackUrl } from './feedback';
 import { LANG, t } from './i18n';
@@ -34,11 +34,13 @@ const BLOKKEN = t('Studies › Blokken', 'Studies › Study together');
 
 const ENTRIES: Entry[] = [
   // Kalender
-  { key: 'planning', label: t('Planning en lessenrooster', 'Planning and timetable'), where: KALENDER, pathname: '/kalender', params: { tab: 'planning' }, words: 'planning deadline deadlines opdracht verslag assignment lessen rooster lessenrooster uurrooster vakken week lessons classes timetable schedule courses' },
+  { key: 'planning', label: t('Planning en lessenrooster', 'Planning and timetable'), where: KALENDER, pathname: '/kalender', params: { tab: 'planning' }, words: 'planning deadline deadlines opdracht verslag toevoegen koppelen add link assignment lessen rooster lessenrooster uurrooster vakken week lessons classes timetable schedule courses' },
   { key: 'blokplanner', label: t('Blokkalender en examens', 'Exam calendar'), where: t('Kalender › Planning › Blok', 'Calendar › Planning › Exams'), pathname: '/kalender', params: { tab: 'planning', blok: '1' }, words: 'blok blokkalender blokplanning examen examens examenrooster taken leerstof verdelen herhalen herhaling todo revise revision exam exams study period tasks planner' },
   { key: 'punten', label: t('Punten berekenen', 'Grade calculator'), where: t('Kalender › Planning › Blok', 'Calendar › Planning › Exams'), pathname: '/punten', words: 'punten punt gemiddelde studiepunten resultaat resultaten slagen grade grades average gpa ects credits score' },
   { key: 'flashcards', label: 'Flashcards', where: t('Meer › Doen', 'More › Do'), pathname: '/flashcards', words: 'flashcards flashcard kaartjes kaarten stapel overhoren oefenen herhalen memoriseren quizlet anki definities cards deck practise practice revise memorise definitions' },
   { key: 'evenementen', label: t('Evenementen', 'Events'), where: KALENDER, pathname: '/kalender', params: { tab: 'agenda' }, words: 'evenement evenementen activiteiten agenda feest cantus party events activities' },
+  { key: 'agendaexport', label: t('Je planning in Google Agenda of Outlook', 'Your planning in Google Calendar or Outlook'), where: t('Kalender › Planning', 'Calendar › Planning'), pathname: '/kalender', params: { tab: 'planning', week: '1', les: '', deadline: '', blad: 'agenda', n: 'blad-zoeken' }, words: 'google agenda outlook apple calendar ical ics webcal exporteren synchroniseren abonneren koppelen gsm export sync subscribe phone', needs: 'viewer' },
+  { key: 'planninginstellen', label: t('Lessenrooster en week instellen', 'Timetable and week settings'), where: INSTELLINGEN, pathname: '/kalender', params: { tab: 'planning', week: '1', les: '', deadline: '', blad: 'instellingen', n: 'blad-zoeken' }, words: 'rooster lessenrooster uurrooster koppelen link dagen naast elkaar verborgen lessen timetable days side by side hidden classes', needs: 'viewer' },
   { key: 'vrienden', label: t('Vrienden en hun lessen', 'Friends and their lessons'), where: KALENDER, pathname: '/vrienden', words: 'vrienden vriend verzoek toevoegen rooster delen qr request add friends friend share timetable', needs: 'viewer' },
   { key: 'lokalen', label: t('Lokalen', 'Rooms'), where: t('Meer › Doen', 'More › Do'), pathname: '/lokalen', words: 'lokaal lokalen aula auditorium zaal gebouw kaart campus arenberg route rooms room building map' },
   // Studies
@@ -46,7 +48,7 @@ const ENTRIES: Entry[] = [
   { key: 'leuven', label: t('Mijn Leuven', 'My Leuven'), where: BLOKKEN, pathname: '/leuven', words: 'leuven stad eiland pixel doelen bakstenen city island goals bricks', needs: 'viewer' },
   { key: 'statistieken', label: t('Studietijd en statistieken', 'Study time and statistics'), where: BLOKKEN, pathname: '/blok-statistieken', words: 'statistieken studietijd uren ritme tijdlijn statistics stats hours time', needs: 'viewer' },
   { key: 'figuur', label: t('Je figuur', 'Your character'), where: BLOKKEN, pathname: '/figuur', words: 'figuur avatar kleren kapsel character clothes hair', needs: 'viewer' },
-  { key: 'cudi', label: t('Cursusdienst', 'Course shop'), where: 'Studies', pathname: '/studies', params: { tab: 'cudi' }, words: 'cudi cursusdienst cursus cursussen boek boeken reserveren openingsuren uren open course shop books textbooks opening hours' },
+  { key: 'cudi', label: t('Cursusdienst', 'Course shop'), where: 'Studies', pathname: '/studies', params: { tab: 'cudi' }, words: 'cudi cursusdienst cursus cursussen boek boeken kopen reserveren printen tweedehands openingsuren uren open course shop buy print second hand books textbooks opening hours' },
   { key: 'tijdsloten', label: t('Tijdslot bij de cursusdienst', 'Course shop time slot'), where: t('Studies › Cursusdienst', 'Studies › Course shop'), pathname: '/cudi-tijdsloten', words: 'cudi tijdslot afhalen ophalen cursusdienst pickup pick up time slot', needs: 'viewer' },
   { key: 'cudi-bestellingen', label: t('Bestellingen bij de cursusdienst', 'Course shop orders'), where: t('Studies › Cursusdienst', 'Studies › Course shop'), pathname: '/cudi-bestellingen', words: 'cudi bestelling bestellingen reservatie reservaties cursussen betalen annuleren vroeger order orders reservations pay cancel past', needs: 'viewer' },
   { key: 'burgieclan', label: 'Burgieclan', where: 'Studies', pathname: '/studies', params: { tab: 'burgieclan' }, words: 'burgieclan samenvatting samenvattingen oude examens examenvragen documenten vakken summaries past exams documents courses' },
@@ -54,14 +56,14 @@ const ENTRIES: Entry[] = [
   { key: 'tickets', label: t('Mijn tickets', 'My tickets'), where: 'Tickets', pathname: '/tickets', params: { tab: 'mijne' }, words: 'ticket tickets qr inkom entrance my', needs: 'viewer' },
   { key: 'kopen', label: t('Tickets kopen', 'Buy tickets'), where: 'Tickets', pathname: '/tickets', params: { tab: 'kopen' }, words: 'ticket tickets kopen verkoop buy sale' },
   // Eten en onderweg
-  { key: 'alma', label: 'Alma', where: 'Home', pathname: '/alma', words: 'alma eten menu middag lunch resto restaurant soep warme maaltijd openingsuren uren open food canteen opening hours' },
+  { key: 'alma', label: 'Alma', where: 'Home', pathname: '/alma', words: 'alma eten menu vegetarisch veggie vegan vegetarian middag lunch resto restaurant soep warme maaltijd openingsuren uren open food canteen opening hours' },
   { key: 'broodjes', label: t('Broodje bestellen', 'Order a sandwich'), where: 'Theokot', pathname: '/broodjes', words: 'broodje broodjes theokot bestellen smos eten openingsuren uren open sandwich sandwiches order food opening hours' },
-  { key: 'bib', label: t('Bibliotheken', 'Libraries'), where: t('Meer › Doen', 'More › Do'), pathname: '/bib', words: 'favoriete favourite bib bibliotheek bibliotheken kurt cba plaats reserveren leerplek openingsuren uren open library libraries seat study spot opening hours' },
+  { key: 'bib', label: t('Bibliotheken', 'Libraries'), where: t('Meer › Doen', 'More › Do'), pathname: '/bib', words: 'favoriete favourite bib bibliotheek bibliotheken kurt cba plaats reserveren leerplek studieplek studeerplek openingsuren uren open library libraries seat study spot opening hours' },
   { key: 'treinen', label: t('Trein en bus', 'Train and bus'), where: MEER, pathname: '/treinen', words: 'trein treinen bus bussen nmbs station spoor vertrek de lijn train trains platform' },
   { key: 'haltes', label: t('Bushaltes in de buurt', 'Bus stops nearby'), where: t('Meer › Trein en bus', 'More › Train and bus'), pathname: '/bushaltes', words: 'bus halte bushalte haltes de lijn stop stops nearby' },
   // Meer
-  { key: 'bonnetjes', label: t('Bonnetjes', 'Vouchers'), where: MEER, pathname: '/bonnetjes', words: 'bon bonnen bonnetjes drank fakbar voucher vouchers drinks', needs: 'viewer' },
-  { key: 'shiften', label: t('Shiften', 'Shifts'), where: MEER, pathname: '/shiften', words: 'shift shiften helpen vrijwilliger tappen shifts volunteer help' },
+  { key: 'bonnetjes', label: t('Bonnetjes', 'Vouchers'), where: MEER, pathname: '/bonnetjes', words: 'bon bonnen bonnetjes drankbonnen drank elixir fakbar voucher vouchers drinks', needs: 'viewer' },
+  { key: 'shiften', label: t('Shiften', 'Shifts'), where: MEER, pathname: '/shiften', words: 'shift shiften inschrijven uitschrijven sign up helpen vrijwilliger tappen shifts volunteer help' },
   { key: 'fotos', label: t("Foto's", 'Photos'), where: MEER, pathname: '/albums', words: 'foto fotos album albums photo photos pictures' },
   { key: 'media', label: t('Media en het Bakske', 'Media and the Bakske'), where: MEER, pathname: '/media', words: 'media bakske ir reëel irreëel magazine video podcast' },
   { key: 'piano', label: t('Piano reserveren', 'Book the piano'), where: MEER, pathname: '/piano', words: 'piano muziek reserveren music book' },
@@ -86,7 +88,7 @@ const ENTRIES: Entry[] = [
   { key: 'knop', label: t('Ronde knop op Home', 'Round button on Home'), where: INSTELLINGEN, pathname: '/voorkeuren', params: { open: 'shortcut' }, words: 'ronde knop snelkoppeling round button shortcut', needs: 'viewer' },
   { key: 'doelen', label: t('Je studiedoelen en vrije dagen', 'Your study goals and days off'), where: INSTELLINGEN, pathname: '/voorkeuren', params: { open: 'goals' }, words: 'doel doelen dagdoel weekdoel reeks vrije dag blokken goal goals daily weekly streak day off', needs: 'viewer' },
   { key: 'bloktimer', label: t('Je apps op slot en de klok van Blokken', 'App lock and clock for studying'), where: BLOKKEN, pathname: '/studies', params: { tab: 'blokken', open: 'instellingen' }, words: 'pomodoro zelf pauze slot apps blokkeren toegelaten klok totaal timer instellingen break lock block allowed apps clock total settings', needs: 'viewer' },
-  { key: 'meldingen', label: t('Meldingen', 'Notifications'), where: INSTELLINGEN, pathname: '/meldingen', words: 'melding meldingen push herinnering geluid notification notifications reminder alerts eerste les morgen deadline first class tomorrow' },
+  { key: 'meldingen', label: t('Meldingen', 'Notifications'), where: INSTELLINGEN, pathname: '/meldingen', words: 'melding meldingen notificatie notificaties push herinnering geluid notification notifications reminder alerts eerste les morgen deadline first class tomorrow' },
   { key: 'naarhuis', label: t('Trein en bus: je station en je adres', 'Train and bus: your station and address'), where: INSTELLINGEN, pathname: '/naar-huis', words: 'pendel pendelen op kot commute commuting naar huis going home station thuis huis adres kot trein bus home address station' },
   { key: 'spelletjesuit', label: t('Spelletjes een tijd uitzetten', 'Turn off games for a while'), where: INSTELLINGEN, pathname: '/voorkeuren', words: 'spelletjes spelen uitzetten stoppen afleiding blokkeren games off block distraction' },
   { key: 'feedback', label: t('Feedback over de app', 'Feedback on the app'), where: INSTELLINGEN, pathname: '/web', words: 'feedback fout bug probleem idee suggestie melden problem idea suggestion report' },
@@ -120,6 +122,7 @@ const wordsOf = (text: string) => normalize(text).split(/[^a-z0-9]+/).filter(Boo
 /**
  * De schermen en instellingen die bij een zoekterm horen. Elk getikt woord moet het begin
  * van een trefwoord zijn; wat in de naam zelf staat, komt voor wat enkel een trefwoord is.
+ * Past er zo niets ("alma 3", "deadline doorgeven"), dan komt wat bij de meeste woorden past.
  */
 export function findPlaces(query: string, viewer: AppViewer | null, abilities?: AppBootstrap['abilities']): AppPlace[] {
   const typed = wordsOf(query);
@@ -128,7 +131,8 @@ export function findPlaces(query: string, viewer: AppViewer | null, abilities?: 
   const terms = useful.length > 0 ? useful : typed;
   const starts = (words: string[]) => terms.every((term) => words.some((word) => word.startsWith(term)));
 
-  return ENTRIES.filter((entry) => visible(entry, viewer, abilities))
+  const shown = ENTRIES.filter((entry) => visible(entry, viewer, abilities));
+  const all = shown
     .map((entry) => {
       const label = wordsOf(entry.label);
       const score = label[0]?.startsWith(terms[0]) && starts(label) ? 0 : starts(label) ? 1 : starts([...label, ...wordsOf(entry.words)]) ? 2 : 3;
@@ -136,20 +140,45 @@ export function findPlaces(query: string, viewer: AppViewer | null, abilities?: 
     })
     .filter((hit) => hit.score < 3)
     .sort((a, b) => a.score - b.score)
-    .slice(0, MAX_PLACES)
-    .map(({ entry }) =>
-      entry.key === 'feedback' ? { ...entry, params: { url: feedbackUrl(LANG, viewer), title: 'Feedback App' } } : entry,
+    .slice(0, MAX_PLACES);
+  const hits = all.length > 0 ? all : partly(shown, terms);
+  return hits.map(({ entry }) =>
+      entry.key === 'feedback'
+        ? { ...entry, params: { url: feedbackUrl(LANG, viewer), title: 'Feedback App' } }
+        : // Elke tik is een nieuwe opdracht voor Kalender, ook twee keer dezelfde.
+          entry.params?.n
+          ? { ...entry, params: { ...entry.params, n: `${entry.params.n}-${Date.now()}` } }
+          : entry,
     );
 }
 
+/** Hoogstens drie die bij een deel van de woorden passen; het eerste woord weegt het zwaarst. */
+function partly(entries: Entry[], terms: string[]): { entry: Entry }[] {
+  const useful = terms.filter((term) => term.length >= 3);
+  if (terms.length < 2 || useful.length === 0) return [];
+  return entries
+    .map((entry) => {
+      const words = [...wordsOf(entry.label), ...wordsOf(entry.words)];
+      const score = useful.reduce((sum, term, index) => sum + (words.some((word) => word.startsWith(term)) ? 1 + 1 / (index + 2) : 0), 0);
+      return { entry, score };
+    })
+    .filter((hit) => hit.score > 0)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 3);
+}
+
 /**
- * Je vakken van Burgieclan, op naam of code. Uit de cache van Studies › Burgieclan: er wordt niets
- * opgehaald, dus enkel wat daar bij "Jouw vakken" stond toen je er het laatst was.
+ * Je vakken van Burgieclan, op naam of code. Uit de leescache van Studies › Burgieclan ("Jouw vakken")
+ * en van je planning; er wordt niets opgehaald.
  */
 export function findCourses(query: string, viewer: AppViewer | null): AppPlace[] {
   const terms = wordsOf(query).filter((term) => !FILLER.has(term));
   if (!viewer || terms.length === 0) return [];
-  const courses = cachedResource<AppBurgieclanCourses>('burgieclan-vakken', `${LANG}:${viewer.id}`)?.courses ?? [];
+  const courses = (cachedResource<AppBurgieclanCourses>('burgieclan-vakken', `${LANG}:${viewer.id}`)?.courses ?? []).map(({ id, name, code }) => ({ id: String(id), name, code }));
+  for (const { key, label } of cachedResource<AppPlanning>('planning', LANG)?.subjects ?? []) {
+    const id = /^course:(\d+)$/.exec(key)?.[1];
+    if (id && !courses.some((course) => course.id === id)) courses.push({ id, name: label, code: '' });
+  }
   return courses
     .filter((course) => {
       const words = [...wordsOf(course.name), ...wordsOf(course.code)];

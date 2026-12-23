@@ -323,7 +323,8 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
    bib) en wat je verbergt (een blok dat er later bijkomt, staat standaard aan), en onder "Snel naar" welke tegels en in welke volgorde (standaard zes, met het
    Theokot en Trein en bus), allebei op het toestel (`src/homeLayout.ts`, het blad
    `ArrangeSheet`, 10 december 2026). "Bestel een broodje" staat er enkel bij een open
-   verkoopdag of een bestelling die de server als taak stuurt, het nieuwste Bakske enkel
+   verkoopdag of een bestelling die de server als taak stuurt (heb je besteld, dan zegt de kaart tot het afhalen
+   voorbij is wat, welke dag en tussen welke uren: `orderedSandwich`), het nieuwste Bakske enkel
    de eerste tien dagen, en "Toon ticket" zet de QR meteen over het hele scherm
    (`TicketZoom` uit `tab-tickets.tsx`; Tickets opent enkel nog als de tickets er niet zijn). **Kalender volgt Home** (november 2026): een geel vlak
    (`YellowHead`) met de bel en de tabbladen als pillen. **Op Kalender, Studies
@@ -463,7 +464,9 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
   heeft (de Burgieclan-koppeling via `src/components/planning/PlanningView.tsx`;
   zie `docs/burgieclan-planning.md` in `vtk-website-new`); de weergaven van de
   planning (Week, Per vak, Semester, Blok) staan als witte balk eronder
-  (`ModeBar`). Lijst en Agenda (vier weken: één terug, twee verder;
+  (`ModeBar`), met rechts "Nieuw item" en de instellingen van de planning (23 december 2026; tot dan opende de
+  eerste knop de export, die nu bovenaan in die instellingen staat). Een tik op de open Week of op de tab
+  Kalender brengt je terug naar vandaag, en de kop van een dag noemt de maand op de eerste en waar ze wisselt. Lijst en Agenda (vier weken: één terug, twee verder;
   `AgendaGrid`) zijn weergaven onder Evenementen, geen tabbladen, en er is geen
   filter op categorie meer. In de lijst is elk evenement even groot (`EventRow`). Broodjes staat als snelkoppeling op
   Home en heeft enkel Bestellen.
@@ -577,7 +580,8 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
   zodat `pdf.tsx` ze meteen opent. Enkel op het toestel, weg bij het uitloggen. De lezer (pdf.js) komt van het net:
   zonder netwerk krijg je de knop om het bewaarde bestand in een andere app te openen.
 - `src/components/CudiPickupCard.tsx` - je tijdslot bij de cursusdienst onder "Voor jou" op Home, vanaf een dag ervoor
-  tot het voorbij is. Dezelfde cache als het scherm Tijdslot, dat het slot ook in je agenda zet.
+  tot het voorbij is. Dezelfde cache als het scherm Tijdslot, dat het slot ook in je agenda zet en het naar een ander uur
+  van die dag verplaatst (vrijgeven, het nieuwe nemen, en lukt dat niet, het oude terug).
 - `src/planning/overlap.ts` - de les die met een shift samenvalt, uit de planning in de leescache. Op Shiften is dat
   een regel tekst; ze houdt je inschrijving nooit tegen.
 - `src/screens/punten.tsx`, `src/grades.ts` - Punten berekenen (december 2026, vanuit Kalender ›
@@ -589,8 +593,10 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
   over slagen, tolereren of een graad, want dat beslist KU Leuven per opleiding.
 - `src/flashcards.ts`, `src/screens/flashcards.tsx`, `src/screens/flashcards/`, `src/components/FlashcardForms.tsx` -
   Flashcards (december 2026): stapels kaarten per vak om jezelf te overhoren. Wat je weet, komt terug na 1, 3, 7 en 14 dagen,
-  wat je niet weet, enkele kaarten later en morgen opnieuw. Een lijst plak je in uit Quizlet, Anki of Excel (`parseCards`), en een
-  stapel deel je als tekst die een ander weer inplakt. **Enkel op het toestel.** Uitloggen wist ze niet, anders dan je punten: het
+  wat je niet weet, enkele kaarten later en morgen opnieuw. Een lijst plak je in uit Quizlet, Anki of Excel (`parseCards`, ook
+  cellen met een nieuwe regel, csv en de kolommen en opmaak van Anki), en een stapel deel je als tekst die een ander weer inplakt.
+  Lukt bewaren niet (de opslag van de browser is vol), dan zegt de app dat: `addCards` geeft dan `null`. Op het web leest elke
+  wijziging eerst wat er nu staat, want een ander tabblad kan intussen kaarten toegevoegd hebben (`watchPrefs` in `storage.web.ts`). **Enkel op het toestel.** Uitloggen wist ze niet, anders dan je punten: het
   is werk dat nergens anders staat, dus een stapel draagt haar eigenaar en is verborgen tot die weer inlogt (enkel het
   verwijderen van je account wist ze). Te openen vanuit het blad van een vak in de blokkalender, een vak van Burgieclan, een
   lopende sessie (enkel als je voor dat vak kaarten hebt), "Vandaag blokken" op Home (enkel als er vandaag terugkomen), Meer en
@@ -1090,7 +1096,7 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
   cache tonen, ophalen, en het zeggen wanneer die verversing niet lukte.
 - `src/useKeepFresh.ts` - een scherm dat blijft staan, stil verversen bij het terugkomen of als de app weer
   opengaat (december 2026): meteen op een nieuwe dag, na een wijziging ergens in de app of na het inloggen,
-  anders hoogstens één keer per minuut, tenzij er intussen een aanvraag zonder antwoord bleef (`lostSince`). **Geef een nieuw tabscherm of een scherm met gegevens die elders
+  anders hoogstens één keer per minuut (geteld vanaf het laden, zodat Home ook klopt als een melding meteen Broodjes opende), tenzij er intussen een aanvraag zonder antwoord bleef (`lostSince`). **Geef een nieuw tabscherm of een scherm met gegevens die elders
   wijzigen deze hook**; tot dan zag wie 's morgens de app opende op Home nog gisteren.
   Een wijziging die niets aan een scherm verandert (een levensteken), krijgt `quiet` in `apiFetch`.
 - `src/interest.ts` - de ster bij een evenement: meteen op het scherm, en mislukt ze, dan komt enkel die ster
@@ -1197,7 +1203,7 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
   niet gebruikt); enkel "Uitnodiging scannen" bij Tickets scannen opent het nog.
 - `src/screens/voorkeuren.tsx`, `src/components/SettingRow.tsx` - Meer › Instellingen
   (december 2026): alles wat je aan de app zelf kiest, in groepen, met rechts wat er nu
-  staat. Thema, taal, wat er op Home staat, de ronde knop, je doelen en de timer van Samen blokken, meldingen, je station en bib,
+  staat. Thema, taal, wat er op Home staat, de ronde knop, je doelen en de timer van Samen blokken, je lessenrooster en de agenda van je planning (`/kalender?tab=planning&blad=instellingen|agenda`), meldingen, je station en bib,
   feedback en de server. Een schakelaar is overal `Toggle` (`src/components/Toggle.tsx`), nooit een losse `Switch`: die is
   in de browser groenblauw. Een nieuwe instelling krijgt hier een rij (`SettingRow` of
   `SettingSwitch` in een `SettingGroup`), ook als ze daarnaast bij haar onderdeel te vinden
@@ -1221,7 +1227,7 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
   iets anders dan de ICS-feed op de site, die je op alles abonneert.
 - `src/phoneAgenda.ts`, `src/components/planning/PhoneSheets.tsx` - de agenda's van je
   gsm in de planning (16 december 2026, feedback 31 en 32, "zoals in Quiver"): onder
-  Planning › het agenda-icoon (het blad met de export) › Agenda's van je gsm kies je per agenda (gegroepeerd per
+  Planning › Instellingen van de planning › Je planning en je agenda (het blad met de export) › Agenda's van je gsm kies je per agenda (gegroepeerd per
   account) wat meedoet, en die afspraken staan dan wit met een bolletje in de kleur van hun
   agenda in de week, een hele dag bovenaan. Een tik toont ze, enkel om te lezen, met "Open in
   je agenda". **Alles blijft op het toestel**: niets gaat naar vtk.be, Burgieclan of je

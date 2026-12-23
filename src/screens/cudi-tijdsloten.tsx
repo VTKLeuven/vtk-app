@@ -2,7 +2,7 @@ import { CalendarClock, CalendarPlus } from 'lucide-react-native';
 import { useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import type { AppCudiTimeslot } from '../api/contract';
+import type { AppCudiTimeslot, AppCudiTimeslots } from '../api/contract';
 import { fetchCudiTimeslots, releaseCudiTimeslot, reserveCudiTimeslot } from '../api/endpoints';
 import { messageFor, useResource } from '../api/useResource';
 import { chooseCalendar } from '../addToCalendar';
@@ -15,6 +15,7 @@ import { useApp } from '../state/app';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../theme/tokens';
 import { CARD_SHADOW } from '../components/HomeSection';
 import { t } from '../i18n';
+import { dayKeyOf } from '../monthGrid';
 import { TabBarSpacer } from '../components/TabBar';
 
 /**
@@ -123,6 +124,48 @@ export default function CudiTijdslotenScreen() {
     }
   };
 
+  /**
+   * Een ander uur op dezelfde dag: eerst je oude weg, dan het nieuwe, want cudi laat er maar één per dag toe.
+   * Lukt het nieuwe niet, dan proberen we je oude terug te nemen.
+   */
+  const move = async (slot: AppCudiTimeslot, old: AppCudiTimeslots['mine'][number]) => {
+    setBusy(slot.id);
+    const failed = t('Niet verplaatst', 'Not moved');
+    try {
+      const gone = await releaseCudiTimeslot(locale, old.registrationId);
+      if (!gone.ok) return Alert.alert(failed, timeslotError(gone.code, gone.message));
+      resource.replace(gone, true);
+      const next = await reserveCudiTimeslot(locale, slot.id).catch(() => null);
+      if (next?.ok) return resource.replace(next, true);
+      const why = next ? timeslotError(next.code, next.message) : t('De cursusdienst antwoordde niet.', 'The course shop did not answer.');
+      const back = await reserveCudiTimeslot(locale, old.timeslotId).catch(() => null);
+      if (back?.ok) {
+        resource.replace(back, true);
+        Alert.alert(failed, `${why} ${t('Je oude tijdslot staat er nog.', 'You still have your old time slot.')}`);
+      } else {
+        Alert.alert(failed, `${why} ${t('Je oude tijdslot konden we niet terugnemen. Kijk welk tijdslot er nu staat, en kies er anders een.', 'We could not take your old time slot back. Check which time slot you have now, and pick one if there is none.')}`);
+        void resource.reload();
+      }
+    } catch (error) {
+      Alert.alert(failed, messageFor(error instanceof Error ? error : null));
+      void resource.reload();
+    } finally {
+      setBusy(null);
+    }
+  };
+  const askMove = (slot: AppCudiTimeslot, old: AppCudiTimeslots['mine'][number]) =>
+    Alert.alert(
+      t('Je tijdslot verplaatsen?', 'Move your time slot?'),
+      t(
+        `Van ${formatTime(old.start, locale)} naar ${formatTime(slot.start, locale)}, op ${formatDay(slot.start, locale)}.`,
+        `From ${formatTime(old.start, locale)} to ${formatTime(slot.start, locale)}, on ${formatDay(slot.start, locale)}.`,
+      ),
+      [
+        { text: t('Annuleren', 'Cancel'), style: 'cancel' },
+        { text: t('Verplaatsen', 'Move'), onPress: () => void move(slot, old) },
+      ],
+    );
+
   const slotLabel = (start: string, end: string) =>
     `${formatDay(start, locale)}, ${formatTime(start, locale)} - ${formatTime(end, locale)}`;
 
@@ -224,8 +267,13 @@ export default function CudiTijdslotenScreen() {
                 <CardList>
                   {day.slots.map((slot) => {
                     const free = slot.capacity - slot.taken;
-                    const off = (slot.full || slot.blockedByOtherSlot) && !slot.mine;
-                    const disabled = slot.mine || slot.full || slot.blockedByOtherSlot || busy !== null;
+                    // Je hebt die dag al een ander: dan verplaats je dat, zolang het nog los te maken is.
+                    const old =
+                      slot.blockedByOtherSlot && !slot.mine && !slot.full
+                        ? data.mine.find((mine) => mine.cancelable && dayKeyOf(mine.start) === day.date) ?? null
+                        : null;
+                    const off = (slot.full || (slot.blockedByOtherSlot && !old)) && !slot.mine;
+                    const disabled = slot.mine || off || busy !== null;
                     return (
                       <Pressable
                         key={slot.id}
@@ -233,9 +281,9 @@ export default function CudiTijdslotenScreen() {
                         accessibilityState={{ disabled, selected: slot.mine, busy: busy === slot.id }}
                         accessibilityLabel={`${formatTime(slot.start, locale)} - ${formatTime(slot.end, locale)}, ${
                           slot.mine ? t('jouw tijdslot', 'your time slot') : slot.full ? t('volzet', 'full') : t(`${free} vrij`, `${free} free`)
-                        }`}
+                        }${old ? t(', je tijdslot hierheen verplaatsen', ', move your time slot here') : ''}`}
                         disabled={disabled}
-                        onPress={() => void reserve(slot)}
+                        onPress={() => (old ? askMove(slot, old) : void reserve(slot))}
                         style={({ pressed }) => [styles.slot, pressed && styles.pressed]}
                       >
                         <View style={styles.flex}>
@@ -250,7 +298,7 @@ export default function CudiTijdslotenScreen() {
                           >
                             {slot.full
                               ? t('Volzet', 'Full')
-                              : slot.blockedByOtherSlot && !slot.mine
+                              : slot.blockedByOtherSlot && !slot.mine && !old
                                 ? t(`${free} vrij, je hebt al een tijdslot op deze dag`, `${free} free, you already have a time slot on this day`)
                                 : t(`${free} vrij`, `${free} free`)}
                           </Text>
@@ -263,7 +311,7 @@ export default function CudiTijdslotenScreen() {
                           </View>
                         ) : !off ? (
                           <View style={styles.choose}>
-                            <Text style={styles.chooseLabel}>{t('Kies', 'Pick')}</Text>
+                            <Text style={styles.chooseLabel}>{old ? t('Verplaats', 'Move') : t('Kies', 'Pick')}</Text>
                           </View>
                         ) : null}
                       </Pressable>
