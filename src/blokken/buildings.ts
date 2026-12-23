@@ -392,6 +392,46 @@ const INFO: Record<string, Info> = {
     name: 'De Nijl',
     fact: t('Fathi, de eigenaar van de beste kebabzaak in Leuven.', 'Fathi, the owner of the best kebab shop in Leuven.'),
   },
+  // De zes uit `scripts/blokken/binnenstad.py`: getekend, maar pas te bouwen zodra het contract van de site ze kent.
+  jansenius: {
+    name: t('Janseniustoren', 'Jansenius Tower'),
+    fact: t(
+      'Samen met de toren ernaast vormde hij de waterpoort waardoor de schepen op de Dijle de stad binnenvoeren.',
+      'Together with the tower next to it, this was the water gate through which ships on the Dijle entered the city.',
+    ),
+  },
+  tweebronnen: {
+    name: 'Tweebronnen',
+    fact: t(
+      'Henry van de Velde tekende dit als technische school van de stad. Nu is het de bibliotheek.',
+      'Henry van de Velde designed this as the city\'s technical school. Today it is the public library.',
+    ),
+  },
+  tafelrond: {
+    name: 'Tafelrond',
+    fact: t(
+      'Het gildehuis van Matheus de Layens uit de vijftiende eeuw werd afgebroken. Dit is de herbouw, die in 1930 opende als Nationale Bank.',
+      'The fifteenth-century guildhall by Matheus de Layens was demolished. This is the rebuilt version, which opened in 1930 as the National Bank.',
+    ),
+  },
+  museumm: {
+    name: 'M Leuven',
+    fact: t(
+      'Stéphane Beel tekende de nieuwbouw. Het museum ging op 20 september 2009 open.',
+      'Stéphane Beel designed the new building. The museum opened on 20 September 2009.',
+    ),
+  },
+  vlierbeek: {
+    name: t('Abdij van Vlierbeek', 'Vlierbeek Abbey'),
+    fact: t('De abdij werd in 1125 gesticht en vierde in 2025 haar 900ste verjaardag.', 'The abbey was founded in 1125 and celebrated its 900th birthday in 2025.'),
+  },
+  geertrui: {
+    name: t('Sint-Geertruikerk', 'Saint Gertrude\'s Church'),
+    fact: t(
+      'De stenen spits is van 1453 en een ontwerp van Jan van Ruysbroeck, die ook de toren van het Brusselse stadhuis bouwde.',
+      'The stone spire dates from 1453 and was designed by Jan van Ruysbroeck, who also built the tower of Brussels Town Hall.',
+    ),
+  },
 };
 
 /** Een gebouw dat deze app nog niet kent, komt van een nieuwere server. */

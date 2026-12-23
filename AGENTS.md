@@ -563,6 +563,14 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
   "Blokken aan dit vak" (de timer met het vak al klaar, en hoelang je er dit academiejaar aan zat) en je
   examen met je open taken. Een tik daarop opent het blad van dat vak in de blokkalender
   (`/kalender?tab=planning&blok=1&vak=<sleutel>&n=<nonce>`).
+- `src/recentDocuments.ts`, `src/documentFiles.ts` - de documenten van Burgieclan die je het laatst opende (december
+  2026): de laatste drie staan boven "Jouw vakken", en van de laatste twaalf blijft het bestand in de cache van de app,
+  zodat `pdf.tsx` ze meteen opent. Enkel op het toestel, weg bij het uitloggen. De lezer (pdf.js) komt van het net:
+  zonder netwerk krijg je de knop om het bewaarde bestand in een andere app te openen.
+- `src/components/CudiPickupCard.tsx` - je tijdslot bij de cursusdienst onder "Voor jou" op Home, vanaf een dag ervoor
+  tot het voorbij is. Dezelfde cache als het scherm Tijdslot, dat het slot ook in je agenda zet.
+- `src/planning/overlap.ts` - de les die met een shift samenvalt, uit de planning in de leescache. Op Shiften is dat
+  een regel tekst; ze houdt je inschrijving nooit tegen.
 - `src/screens/punten.tsx`, `src/grades.ts` - Punten berekenen (december 2026, vanuit Kalender ›
   Planning › Blok en Zoeken): gemiddelde gewogen op studiepunten, wat je op een examen nog
   moet halen na een project of toets, en wat de rest moet zijn voor het gemiddelde dat je wil.
@@ -787,7 +795,13 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
   en komt na de kraan; Fathi loopt ook als bezoeker over het eiland (`fathi`). Een kleur heet daar
   `nl...`, want `C` is gedeeld en een bestaande naam overschrijven kleurt een ander gebouw anders. Hij
   staat schuin in het raster (zijn voorkant op de diagonaal), want enkel zo wordt elk blokje van zijn
-  gezicht een vol pixel; zijn naamplaatje staat wel recht, want schuin of plat lazen de letters niet. `maak.py` vraagt numpy, Pillow, networkx en scipy; een `uv venv` met die
+  gezicht een vol pixel; zijn naamplaatje staat wel recht, want schuin of plat lazen de letters niet.
+  **Zes gebouwen uit de binnenstad staan klaar maar zijn nog niet te bouwen** (23 december 2026,
+  `scripts/blokken/binnenstad.py`, kleuren `bs...`): Janseniustoren, Tweebronnen, Tafelrond, M Leuven,
+  Abdij van Vlierbeek en Sint-Geertruikerk. Hun tekening, ruïne, naam en weetje zitten al in `sprites.json`
+  en `buildings.ts`, maar de app toont enkel wat in `STUDY_BUILDINGS` staat. Zet daarvoor in het contract op
+  de site, achteraan, `jansenius` 25, `tweebronnen` 120, `tafelrond` 130, `museumm` 165, `vlierbeek` 215 en
+  `geertrui` 290 minuten, en draai dan `contract:sync` hier en `blokken:sync` in burgieclan. `maak.py` vraagt numpy, Pillow, networkx en scipy; een `uv venv` met die
   vier maakt alles byte voor byte opnieuw. Toen ging elke duur maal 4/3: de Universiteitshal duurt 8 uur en blijft het
   langste, net zo lang als de langste sessie (`STUDY_MAX_SECONDS`). Een gebouw dat voor die dag
   begon, houdt op de site zijn oude duur (`builtMinutes` in het contract, `StudyBuild.minutes`);
@@ -1173,8 +1187,8 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
   `/instellingen` is de servermodal. Alles over je account (uitloggen, verwijderen) staat
   onder je profiel.
 - `src/screens/zoeken.tsx`, `src/appIndex.ts`, `src/recentSearches.ts` - Zoeken (december 2026)
-  toont bovenaan wat de app zelf heeft (schermen, instellingen, liedjes; op het toestel, met
-  trefwoorden in twee talen) en eronder wat de server op vtk.be vindt. **Komt er een scherm of
+  toont bovenaan wat de app zelf heeft (schermen, instellingen, liedjes en je vakken van Burgieclan uit de
+  leescache; op het toestel, met trefwoorden in twee talen) en eronder wat de server op vtk.be vindt. **Komt er een scherm of
   een instelling bij, zet ze dan ook in `appIndex.ts`**, met waar ze staat; een blad onder
   Instellingen open je met `/voorkeuren?open=...`. De laatste zoektermen staan op het toestel en
   gaan weg bij het uitloggen.
