@@ -1,6 +1,6 @@
 import { ChevronRight, Minus, Plus } from 'lucide-react-native';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { AppLibrary } from '../api/contract';
 import { LIBRARY_ZONES } from '../library';
@@ -19,6 +19,7 @@ import { CARD_SHADOW } from './HomeSection';
 import { useLibraries } from './LibraryCard';
 import { Sheet } from './planning/PlanningSheets';
 import { t } from '../i18n';
+import { Toggle } from './Toggle';
 
 /** Het uur van je reservatie gaat per halfuur. */
 const STEP = 30;
@@ -62,11 +63,9 @@ export function LibraryReminders() {
             )}
           </Text>
         </View>
-        <Switch
+        <Toggle
           value={settings.reserve}
           onValueChange={(next) => void toggle('reserve', next)}
-          trackColor={{ true: COLORS.yellow, false: COLORS.line2 }}
-          thumbColor={COLORS.plate}
         />
       </View>
 
@@ -93,11 +92,9 @@ export function LibraryReminders() {
             )}
           </Text>
         </View>
-        <Switch
+        <Toggle
           value={settings.checkIn}
           onValueChange={(next) => void toggle('checkIn', next)}
-          trackColor={{ true: COLORS.yellow, false: COLORS.line2 }}
-          thumbColor={COLORS.plate}
         />
       </View>
 

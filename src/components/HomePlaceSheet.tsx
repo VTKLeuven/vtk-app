@@ -1,6 +1,6 @@
 import { Check, MapPin, TrainFront } from 'lucide-react-native';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { stationNear, type BusPlace } from '../bus';
 import { t } from '../i18n';
@@ -10,6 +10,7 @@ import { useAddressResults } from './BusPlaceSheet';
 import { Sheet } from './planning/PlanningSheets';
 import { SearchField } from './SearchField';
 import { useStationResults } from './TrainCard';
+import { Toggle } from './Toggle';
 
 type Mode = 'address' | 'station';
 
@@ -124,11 +125,9 @@ export function HomePlaceSheet({
               )}
             </Text>
           </View>
-          <Switch
+          <Toggle
             value={alternate.value}
             onValueChange={alternate.onChange}
-            trackColor={{ true: COLORS.yellow, false: COLORS.line2 }}
-            thumbColor={COLORS.plate}
             accessibilityLabel={t('Om de week mijn thuis', 'My home every other week')}
           />
         </View>

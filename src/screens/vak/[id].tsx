@@ -8,6 +8,7 @@ import type { AppBurgieclanCourse, AppBurgieclanDocument } from '../../api/contr
 import { fetchBurgieclanCourse, setBurgieclanFavorite } from '../../api/endpoints';
 import { messageFor, useResource } from '../../api/useResource';
 import { YellowHead, YellowHeadButton } from '../../components/YellowHead';
+import { CourseStudy } from '../../components/studies/CourseStudy';
 import { EvaluationsView } from '../../components/studies/BurgieclanEvaluations';
 import { HeadScroll } from '../../components/HeadScroll';
 import { Empty, ErrorState, Loading, MarginRegister, StaleNotice } from '../../components/ui';
@@ -113,8 +114,8 @@ export default function VakScreen() {
                   value: view,
                   onChange: setView,
                   options: [
-                    { value: 'documenten', label: `Documenten ${documents.length}` },
-                    { value: 'evaluaties', label: `Evaluaties ${commentCount}` },
+                    { value: 'documenten', label: t(`Documenten ${documents.length}`, `Documents ${documents.length}`) },
+                    { value: 'evaluaties', label: t(`Evaluaties ${commentCount}`, `Reviews ${commentCount}`) },
                   ],
                 }
               : undefined
@@ -137,6 +138,7 @@ export default function VakScreen() {
         }
       >
         {resource.stale ? <StaleNotice onRetry={() => void resource.refresh()} /> : null}
+        <CourseStudy course={course} />
         {documents.length === 0 ? (
           <Empty
             flush
@@ -157,7 +159,7 @@ export default function VakScreen() {
                 <Pressable
                   accessibilityRole="button"
                   accessibilityState={{ expanded }}
-                  accessibilityLabel={`${name}, ${items.length} ${items.length === 1 ? 'document' : 'documenten'}`}
+                  accessibilityLabel={`${name}, ${documentCount(items.length)}`}
                   onPress={() =>
                     setOpenGroups((current) => {
                       const next = new Set(current);
@@ -171,7 +173,7 @@ export default function VakScreen() {
                   <View style={styles.flex}>
                     <Text style={styles.groupName}>{name}</Text>
                     <Text style={styles.meta}>
-                      {items.length} {items.length === 1 ? 'document' : 'documenten'}
+                      {documentCount(items.length)}
                     </Text>
                   </View>
                   <View style={[styles.chevron, expanded && styles.chevronOpen]}>
@@ -238,9 +240,13 @@ export default function VakScreen() {
   );
 }
 
+function documentCount(count: number): string {
+  return count === 1 ? '1 document' : t(`${count} documenten`, `${count} documents`);
+}
+
 function subtitleFor(course: AppBurgieclanCourse): string | null {
   const parts = [
-    course.credits ? `${course.credits} studiepunten` : null,
+    course.credits ? t(`${course.credits} studiepunten`, `${course.credits} credits`) : null,
     course.semesters.length > 0 ? course.semesters.join(', ') : null,
     // Geen docenten meer (eind november 2026): Burgieclan geeft er hun u-nummer
     // van, en "u0012345" zegt niemand iets. Een echte naam mag blijven.

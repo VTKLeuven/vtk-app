@@ -1,6 +1,6 @@
 import { MapPin } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
-import { Alert, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import type { AppPlanningPersonal } from '../../api/contract';
 import { addDays, shortDay } from '../../planning/grid';
@@ -10,6 +10,7 @@ import { Button } from '../ui';
 import { Sheet } from './PlanningSheets';
 import { Wheel } from './Wheel';
 import { t } from '../../i18n';
+import { Toggle } from '../Toggle';
 
 /** Het blok dat iemand in de week neerzette: de dag en de uren, in minuten sinds middernacht. */
 export type ItemDraft = { date: string; startMin: number; endMin: number };
@@ -138,13 +139,12 @@ export function PersonalSheet({
       <View style={styles.group}>
         <View style={styles.row}>
           <Text style={styles.rowLabel}>{t('Hele dag', 'All day')}</Text>
-          <Switch
+          <Toggle
             value={allDay}
             onValueChange={(value) => {
               setAllDay(value);
               setOpen(null);
             }}
-            trackColor={{ true: COLORS.ink, false: COLORS.line2 }}
             accessibilityLabel={t('Hele dag', 'All day')}
             style={styles.switch}
           />

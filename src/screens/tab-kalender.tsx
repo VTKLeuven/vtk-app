@@ -76,16 +76,17 @@ export default function KalenderScreen() {
   const planningTab = viewer === null || planningAvailable;
 
   // `week=1` (van Home): de planning in de week, en met `les` meteen die les open.
-  // `blok=1` (de examenlijn op Home): de planning in Blok, waar je examens invult.
-  const params = useLocalSearchParams<{ tab?: string; n?: string; week?: string; les?: string; blok?: string }>();
+  // `blok=1` (de examenlijn op Home): de planning in Blok, waar je examens invult, en met `vak`
+  // (de sleutel uit de planning) meteen het blad van dat vak.
+  const params = useLocalSearchParams<{ tab?: string; n?: string; week?: string; les?: string; blok?: string; vak?: string }>();
   const focus = useMemo(
     () =>
       params.blok === '1' && params.n
-        ? { nonce: params.n, mode: 'blok' as const }
+        ? { nonce: params.n, mode: 'blok' as const, course: params.vak }
         : params.week === '1' && params.n
           ? { session: params.les, nonce: params.n }
           : null,
-    [params.week, params.blok, params.n, params.les],
+    [params.week, params.blok, params.n, params.les, params.vak],
   );
   const [chosen, setChosen] = useState<Tab | null>(() =>
     params.tab === 'planning' || params.tab === 'agenda' || params.tab === 'mijn' ? params.tab : null,

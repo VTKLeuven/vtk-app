@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { Bell, Check, CircleAlert } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { ApiError } from '../api/client';
 import type { AppLocale, AppTheokot, AppTheokotItem, AppTheokotSession } from '../api/contract';
@@ -29,6 +29,7 @@ import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../theme/tokens';
 import { HeadScroll } from '../components/HeadScroll';
 import { t } from '../i18n';
 import { TabBarSpacer, barMargin, useTabBarSpace } from '../components/TabBar';
+import { Toggle } from '../components/Toggle';
 
 /** Onder dit aantal zegt de voorraad iets; daarboven staat ze er niet, zoals op /theokot. */
 const LOW_STOCK = 5;
@@ -936,12 +937,10 @@ function OpenAlert() {
         <Text style={styles.stepTitle}>{t('Meld het als het opent', 'Notify me when it opens')}</Text>
         <Text style={styles.hint}>{t('Eén bericht wanneer je kan bestellen', 'One notification when you can order')}</Text>
       </View>
-      <Switch
+      <Toggle
         value={on}
         disabled={busy}
         onValueChange={(next) => void toggle(next)}
-        trackColor={{ true: COLORS.yellow, false: COLORS.line2 }}
-        thumbColor={COLORS.plate}
         accessibilityLabel={t('Melding wanneer het bestellen opent', 'Notification when ordering opens')}
       />
     </View>

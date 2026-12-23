@@ -1,6 +1,7 @@
 import * as Notifications from 'expo-notifications';
 import { useSyncExternalStore } from 'react';
 
+import { shortTime } from './exams';
 import type { AppPlanning, AppPlanningBlock } from './api/contract';
 import { cachedResource } from './api/useResource';
 import { addDays, brusselsInstant } from './brussels';
@@ -127,7 +128,7 @@ async function schedule(): Promise<void> {
             title: t(`Morgen examen ${exams[0].subjectLabel}`, `Exam ${exams[0].subjectLabel} tomorrow`),
             body: [
               ...exams.map((exam) =>
-                exam.time ? t(`${exam.subjectLabel} om ${exam.time}.`, `${exam.subjectLabel} at ${exam.time}.`) : `${exam.subjectLabel}.`,
+                exam.time ? t(`${exam.subjectLabel} om ${shortTime(exam.time)}.`, `${exam.subjectLabel} at ${shortTime(exam.time)}.`) : `${exam.subjectLabel}.`,
               ),
               // Wat je er zelf bij schreef: het lokaal en wat je meeneemt.
               ...exams.flatMap((exam) => {

@@ -1,11 +1,12 @@
 import { Bell } from 'lucide-react-native';
-import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { favoriteLabel, removeAlmaFavorite, setAlmaNotify, useAlmaFavorites } from '../almaFavorites';
 import { t } from '../i18n';
 import { alertNotificationsDenied, allowLocalNotifications } from '../localNotifications';
 import { COLORS, SPACING, TYPE } from '../theme/tokens';
 import { CARD_SHADOW } from './HomeSection';
+import { Toggle } from './Toggle';
 
 /**
  * Je favoriete gerechten onder Meldingen: de melding aan of uit, en de bellen die
@@ -36,11 +37,9 @@ export function AlmaReminders() {
             )}
           </Text>
         </View>
-        <Switch
+        <Toggle
           value={notify}
           onValueChange={(next) => void toggle(next)}
-          trackColor={{ true: COLORS.yellow, false: COLORS.line2 }}
-          thumbColor={COLORS.plate}
         />
       </View>
       {favorites.length === 0 ? (

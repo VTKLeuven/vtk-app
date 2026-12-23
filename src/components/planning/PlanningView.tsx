@@ -166,9 +166,9 @@ export const PlanningView = memo(function PlanningView({
    * Een opdracht van buitenaf, van Home: open de week, en met `session` meteen
    * het venster van die les. `nonce` maakt twee tikken op dezelfde les twee
    * opdrachten. Met `mode: 'blok'` (de examenlijn op Home) opent Blok in de
-   * plaats van de week.
+   * plaats van de week, met `course` meteen het blad van dat vak.
    */
-  focus?: { session?: string; nonce: string; mode?: 'blok' } | null;
+  focus?: { session?: string; nonce: string; mode?: 'blok'; course?: string } | null;
   /**
    * De gele kop van Kalender, met wat deze weergave erin zet: de dagen die je ziet
    * in de week, de voortgang per vak. De planning tekent hem zelf, omdat de week
@@ -193,8 +193,8 @@ export const PlanningView = memo(function PlanningView({
   const [phoneEvent, setPhoneEvent] = useState<PhoneEvent | null>(null);
   const [choosingCalendars, setChoosingCalendars] = useState(false);
   const [chosenMode, setChosenMode] = useState<PlanningMode | null>(storedMode);
-  // De dag die Blok opent nadat je in de week op een examen of taak tikte.
-  const [blokDate, setBlokDate] = useState<{ date: string; nonce: number } | null>(null);
+  // Wat Blok opent: de dag van een examen of taak waarop je in de week tikte, of een vak (`focus`).
+  const [blokDate, setBlokDate] = useState<{ date?: string; course?: string; nonce: string } | null>(null);
   // Een eigen item om in te vullen: een nieuw blok dat iemand in de week neerzette door
   // lang te drukken, of een bestaand item waarop getikt werd.
   const [personal, setPersonal] = useState<PersonalTarget | null>(null);
@@ -205,7 +205,7 @@ export const PlanningView = memo(function PlanningView({
     (ref: Ref) => {
       if (ref.kind === 'blok') {
         // Niet bewaard als voorkeur, zoals de examenlijn op Home: de volgende keer opent de week weer.
-        setBlokDate({ date: ref.date, nonce: Date.now() });
+        setBlokDate({ date: ref.date, nonce: String(Date.now()) });
         setChosenMode('blok');
       } else if (ref.kind === 'phone') setPhoneEvent(ref.event);
       else if (ref.kind === 'personal') setPersonal({ kind: 'edit', item: ref.item });
@@ -242,16 +242,17 @@ export const PlanningView = memo(function PlanningView({
   const focusNonce = focus?.nonce;
   const focusSession = focus?.session;
   const focusMode = focus?.mode;
+  const focusCourse = focus?.course;
   useEffect(() => {
     // Eén keer per opdracht: het adres houdt ze vast, en wie daarna naar
     // Evenementen en terug gaat, wil die les niet opnieuw open zien springen.
     if (!focusNonce || focusNonce === appliedFocus) return;
     appliedFocus = focusNonce;
-    setBlokDate(null);
+    setBlokDate(focusCourse ? { course: focusCourse, nonce: focusNonce } : null);
     setChosenMode(focusMode ?? 'week');
     setResume(null);
     setSelection(focusSession ? { kind: 'session', id: focusSession } : null);
-  }, [focusNonce, focusSession, focusMode]);
+  }, [focusNonce, focusSession, focusMode, focusCourse]);
 
   // Terug op dit scherm (na een evenement in je planning gezet te hebben): opnieuw.
   const reload = resource.reload;
@@ -412,6 +413,7 @@ export const PlanningView = memo(function PlanningView({
           <BlokView
             key={blokDate?.nonce ?? 'blok'}
             initialDate={blokDate?.date}
+            initialCourse={blokDate?.course}
             handle={handle}
             header={
               <>

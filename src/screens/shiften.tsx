@@ -7,7 +7,6 @@ import {
   RefreshControl,
   ScrollView,
   StyleSheet,
-  Switch,
   Text,
   View,
   type ScrollViewInstance,
@@ -34,6 +33,7 @@ import { useTabRouter } from '../navigation';
 import { COLORS, FONTS, HEAD, RADIUS, SPACING, TYPE } from '../theme/tokens';
 import { HeadScroll } from '../components/HeadScroll';
 import { t } from '../i18n';
+import { Toggle } from '../components/Toggle';
 
 const SIDE = SPACING.xl - 4;
 /** Tot zoveel plaatsen tonen we bolletjes; daarboven "3/12". */
@@ -552,13 +552,11 @@ function ShiftRow({
                   {t('Schrijft er zich een student in terwijl de shift vol is, dan neemt die je plaats in. Je krijgt dan een mail en hoeft niet meer te komen.', 'If a student signs up while the shift is full, they take your spot. You get an email and no longer need to come.')}
                 </Text>
               </View>
-              <Switch
+              <Toggle
                 value={replaceable}
                 onValueChange={(next) =>
                   shift.registered ? void toggleReplaceable(next) : setReplaceable(next)
                 }
-                trackColor={{ true: COLORS.yellow, false: COLORS.line2 }}
-                thumbColor={COLORS.plate}
                 accessibilityLabel={t('Een student mag mijn plaats innemen', 'A student may take my spot')}
               />
             </View>

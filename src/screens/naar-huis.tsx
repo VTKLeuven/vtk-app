@@ -1,6 +1,6 @@
 import { BedDouble, Check, ChevronLeft, ChevronRight, Minus, Plus, Repeat } from 'lucide-react-native';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import {
   CAMPUS_ARENBERG,
@@ -28,6 +28,7 @@ import { alertHereDenied, askHere } from '../here';
 import { t } from '../i18n';
 import { addDays, shortDay } from '../planning/grid';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../theme/tokens';
+import { Toggle } from '../components/Toggle';
 import {
   activeOnce,
   addPlace,
@@ -438,11 +439,9 @@ export default function NaarHuisScreen() {
             <Text style={styles.label}>{t('Toon op de startpagina', 'Show on the home screen')}</Text>
             <Text style={styles.hint}>{t('Je volgende treinen, bovenaan bij Voor jou', 'Your next trains, at the top of For you')}</Text>
           </View>
-          <Switch
+          <Toggle
             value={prefs.show}
             onValueChange={(show) => updateTrainPrefs({ show })}
-            trackColor={{ true: COLORS.yellow, false: COLORS.line2 }}
-            thumbColor={COLORS.plate}
             accessibilityLabel={t('Toon je treinen op de startpagina', 'Show your trains on the home screen')}
           />
         </View>
@@ -716,11 +715,9 @@ function SwitchRow({
         <Text style={styles.label}>{label}</Text>
         <Text style={styles.hint}>{hint}</Text>
       </View>
-      <Switch
+      <Toggle
         value={value}
         onValueChange={onChange}
-        trackColor={{ true: COLORS.yellow, false: COLORS.line2 }}
-        thumbColor={COLORS.plate}
         accessibilityLabel={label}
       />
     </View>
@@ -846,11 +843,9 @@ function WindowEditor({ title, value, onChange }: { title: string; value: TripWi
           <Text style={styles.label}>{title}</Text>
           <Text style={styles.hint}>{value.on ? windowLabel(value) : t('Uit', 'Off')}</Text>
         </View>
-        <Switch
+        <Toggle
           value={value.on}
           onValueChange={(on) => set({ on })}
-          trackColor={{ true: COLORS.yellow, false: COLORS.line2 }}
-          thumbColor={COLORS.plate}
           accessibilityLabel={title}
         />
       </View>

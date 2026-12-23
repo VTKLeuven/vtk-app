@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { AppPlanningExam } from '../../api/contract';
+import { shortTime } from '../../exams';
 import { formatSpan } from '../../format';
 import { finalScore, gradeText, MAX_SCORE, sameCourse, useGrades } from '../../grades';
 import { t } from '../../i18n';
@@ -114,7 +115,7 @@ export function CourseSheet({
           {exam
             ? past
               ? t(`Je examen was op ${shortDay(exam.date)}`, `Your exam was on ${shortDay(exam.date)}`)
-              : `${capital(shortDay(exam.date))}${exam.time ? t(` om ${exam.time}`, ` at ${exam.time}`) : ''}, ${dayDistance(exam.date, view.today)}`
+              : `${capital(shortDay(exam.date))}${exam.time ? t(` om ${shortTime(exam.time)}`, ` at ${shortTime(exam.time)}`) : ''}, ${dayDistance(exam.date, view.today)}`
             : t('Nog geen examen ingevuld', 'No exam set yet')}
         </Text>
         {note?.room ? <Text style={styles.fact}>{note.room}</Text> : null}

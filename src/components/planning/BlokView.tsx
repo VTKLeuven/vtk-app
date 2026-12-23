@@ -21,7 +21,7 @@ import {
   Trash2,
 } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
-import { Alert, Platform, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Alert, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import type { AppPlanningExam, AppPlanningTask, AppStudyExamsSoon } from '../../api/contract';
 import { fetchStudyExamsSoon, fetchStudyStats, setShareExams } from '../../api/endpoints';
@@ -51,6 +51,7 @@ import { CourseSheet } from './CourseSheet';
 import { ExamBar, MonthGrid } from './MonthGrid';
 import { ActionRow, Sheet } from './PlanningSheets';
 import { SpreadSheet } from './SpreadSheet';
+import { Toggle } from '../Toggle';
 
 /** Maand of lijst, onthouden op dit toestel: wie liever met de lijst werkt, krijgt die meteen. */
 type Layout = 'month' | 'list';
@@ -72,10 +73,13 @@ export function BlokView({
   handle,
   header,
   initialDate,
+  initialCourse,
 }: {
   handle: PlanningHandle;
   /** De dag die eerst openstaat: die van een examen of taak waarop je in de week tikte. */
   initialDate?: string;
+  /** Het vak waarvan het blad meteen openstaat: je kwam van zijn pagina op Burgieclan. */
+  initialCourse?: string;
   /** De werkbalk, die meeschuift met de rest. */
   header: React.ReactNode;
 }) {
@@ -91,7 +95,10 @@ export function BlokView({
   const setSelected = (date: string) => setChosen(date === today ? null : date);
   const [month, setMonth] = useState(selected.slice(0, 7));
   const [examSheet, setExamSheet] = useState<{ date: string | null; exam: AppPlanningExam | null; course: Picked | null } | null>(null);
-  const [courseSheet, setCourseSheet] = useState<Picked | null>(null);
+  const [courseSheet, setCourseSheet] = useState<Picked | null>(() => {
+    const course = initialCourse ? view.course(initialCourse) : null;
+    return course ? { key: course.key, label: course.label } : null;
+  });
   const [spreading, setSpreading] = useState<{ course: Picked | null } | null>(null);
   // Wie op een dag tikte in de week, krijgt die dag, ook wie anders de lijst gebruikt.
   const [layout, setLayoutState] = useState<Layout>(() => (!initialDate && getPref(LAYOUT_KEY) === 'list' ? 'list' : 'month'));
@@ -1180,11 +1187,9 @@ function ExamSheet({
       {reminders.exam || Platform.OS === 'web' ? null : (
         <View style={styles.freeRow}>
           <Text style={[styles.freeText, styles.flex]}>{t('Herinner me de avond ervoor', 'Remind me the evening before')}</Text>
-          <Switch
+          <Toggle
             value={remind}
             onValueChange={setRemind}
-            trackColor={{ true: COLORS.yellow, false: COLORS.line2 }}
-            thumbColor={COLORS.plate}
             accessibilityLabel={t('Herinner me de avond voor een examen', 'Remind me the evening before an exam')}
           />
         </View>
@@ -1349,12 +1354,10 @@ function ShareExams() {
       <View style={styles.flexShrink}>
         <Text style={styles.shareTitle}>{t('Je groepen zien je examens', 'Your groups see your exams')}</Text>
       </View>
-      <Switch
+      <Toggle
         value={share}
         disabled={busy}
         onValueChange={(next) => void change(next)}
-        trackColor={{ true: COLORS.yellow, false: COLORS.line2 }}
-        thumbColor={COLORS.plate}
         accessibilityLabel={t('Je groepen zien je examens', 'Your groups see your exams')}
       />
     </View>

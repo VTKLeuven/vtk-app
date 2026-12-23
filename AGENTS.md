@@ -530,6 +530,10 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
   vertrekken altijd na de wachtrij van `offline.ts`. De grote klok gaat enkel open als je erom vraagt,
   want ze houdt het scherm aan. "Even pauze?" staat in `BlokKlaar`; op het startscherm vervangt
   "Pauze tot 14:35" de uitleg bij de timer, er komt daar niets bij.
+- `src/components/studies/CourseStudy.tsx` - bovenaan een vak van Burgieclan (`vak/[id]`, december 2026):
+  "Blokken aan dit vak" (de timer met het vak al klaar, en hoelang je er dit academiejaar aan zat) en je
+  examen met je open taken. Een tik daarop opent het blad van dat vak in de blokkalender
+  (`/kalender?tab=planning&blok=1&vak=<sleutel>&n=<nonce>`).
 - `src/screens/punten.tsx`, `src/grades.ts` - Punten berekenen (december 2026, vanuit Kalender ›
   Planning › Blok en Zoeken): gemiddelde gewogen op studiepunten, wat je op een examen nog
   moet halen na een project of toets, en wat de rest moet zijn voor het gemiddelde dat je wil.
@@ -1122,7 +1126,8 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
 - `src/screens/voorkeuren.tsx`, `src/components/SettingRow.tsx` - Meer › Instellingen
   (december 2026): alles wat je aan de app zelf kiest, in groepen, met rechts wat er nu
   staat. Thema, taal, wat er op Home staat, de ronde knop, meldingen, je station en bib,
-  feedback en de server. Een nieuwe instelling krijgt hier een rij (`SettingRow` of
+  feedback en de server. Een schakelaar is overal `Toggle` (`src/components/Toggle.tsx`), nooit een losse `Switch`: die is
+  in de browser groenblauw. Een nieuwe instelling krijgt hier een rij (`SettingRow` of
   `SettingSwitch` in een `SettingGroup`), ook als ze daarnaast bij haar onderdeel te vinden
   is; het blad om te kiezen bestaat maar één keer (`ForYouSheet`, `QuickLinksSheet`,
   `ShortcutSheet`, `ThemeSheet`, `LanguageSheet`). Het adres is `/voorkeuren`, want

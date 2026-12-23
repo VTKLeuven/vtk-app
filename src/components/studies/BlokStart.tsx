@@ -1,6 +1,6 @@
 import { ChevronDown, ChevronRight, Coffee, Lock, X } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Switch, Text, View, type ScrollViewInstance } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
 
 import { STUDY_BUILDINGS, STUDY_POMODOROS, type AppPlanning, type AppStudyMode, type AppStudyOverview, type AppStudyTask } from '../../api/contract';
 import { fetchStudyOverview, updateStudyShop } from '../../api/endpoints';
@@ -27,6 +27,7 @@ import { CANNOT_LOCK, LockLine, lockRequired } from './BlokSlot';
 import { SubjectPicker, SubjectsEditor } from './BlokVak';
 import { FocusContent, FOCUS_TITLE } from './FocusSheet';
 import { useScreenSize } from '../../layout';
+import { Toggle } from '../Toggle';
 
 /** Wat je koos om te beginnen. */
 export type StartInput = {
@@ -338,14 +339,12 @@ export function BlokStart({
                         )}
                       </Text>
                     </View>
-                    <Switch
+                    <Toggle
                       value={manualBreaks}
                       onValueChange={(next) => {
                         setManualBreaks(next);
                         setPref(MANUAL_BREAKS_PREF, next ? '1' : '0');
                       }}
-                      trackColor={{ true: COLORS.yellow, false: COLORS.line2 }}
-                      thumbColor={COLORS.plate}
                       accessibilityLabel={t('Zelf pauze nemen', 'Take breaks yourself')}
                     />
                   </View>
@@ -360,14 +359,12 @@ export function BlokStart({
                       {t('Onder de klok van je werf: hoelang je vandaag al studeerde', 'Below the clock of your site: how long you studied today')}
                     </Text>
                   </View>
-                  <Switch
+                  <Toggle
                     value={totalClock}
                     onValueChange={(next) => {
                       setTotalClock(next);
                       setPref(TOTAL_CLOCK_PREF, next ? '1' : '0');
                     }}
-                    trackColor={{ true: COLORS.yellow, false: COLORS.line2 }}
-                    thumbColor={COLORS.plate}
                     accessibilityLabel={t('Totaal van vandaag tonen', "Show today's total")}
                   />
                 </View>
@@ -379,12 +376,10 @@ export function BlokStart({
                       <Text style={styles.rowTitle}>{t('Andere apps op slot', 'Lock other apps')}</Text>
                       <Text style={styles.rowSub}>{t('Nodig voor bakstenen', 'Needed for bricks')}</Text>
                     </View>
-                    <Switch
+                    <Toggle
                       value={withLock}
                       // Ontbreekt er een toestemming, dan eerst de uitleg waarvoor ze dient.
                       onValueChange={(next) => (next && missingPermissions().length > 0 ? setSheet('focus') : chooseLock(next))}
-                      trackColor={{ true: COLORS.yellow, false: COLORS.line2 }}
-                      thumbColor={COLORS.plate}
                       accessibilityLabel={t('Andere apps op slot', 'Lock other apps')}
                     />
                   </View>

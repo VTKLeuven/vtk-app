@@ -1,8 +1,9 @@
 import { ChevronRight, type LucideIcon } from 'lucide-react-native';
-import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../theme/tokens';
 import { CardList, SectionHeading } from './ui';
+import { Toggle } from './Toggle';
 
 /**
  * Een groep instellingen: een kop en één witte kaart met rijen. Overal dezelfde
@@ -81,13 +82,11 @@ export function SettingSwitch({
         <Text style={styles.label}>{label}</Text>
         {hint ? <Text style={styles.hint}>{hint}</Text> : null}
       </View>
-      <Switch
+      <Toggle
         accessibilityLabel={label}
         accessibilityHint={hint}
         value={value}
         onValueChange={onChange}
-        trackColor={{ true: COLORS.yellow, false: COLORS.line2 }}
-        thumbColor={COLORS.plate}
       />
     </View>
   );

@@ -1,6 +1,6 @@
 import { CalendarDays, Clock, MapPin } from 'lucide-react-native';
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, Linking, Platform, StyleSheet, Switch, Text, View } from 'react-native';
+import { Alert, Linking, Platform, StyleSheet, Text, View } from 'react-native';
 
 import { t } from '../../i18n';
 import {
@@ -17,6 +17,7 @@ import { shortDay } from '../../planning/grid';
 import { COLORS, FONTS, SPACING, TYPE } from '../../theme/tokens';
 import { Button } from '../ui';
 import { MetaLine, Sheet } from './PlanningSheets';
+import { Toggle } from '../Toggle';
 
 /**
  * Welke agenda's van je toestel in de planning staan. De toestemming wordt pas hier
@@ -90,10 +91,9 @@ export function PhoneCalendarsSheet({ visible, onClose }: { visible: boolean; on
                 <Text style={styles.label} numberOfLines={2}>
                   {calendar.title}
                 </Text>
-                <Switch
+                <Toggle
                   value={on}
                   onValueChange={(value) => toggle(calendar.id, value)}
-                  trackColor={{ true: COLORS.ink, false: COLORS.line2 }}
                   accessibilityLabel={calendar.title}
                   style={styles.switch}
                 />

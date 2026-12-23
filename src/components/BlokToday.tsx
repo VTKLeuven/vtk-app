@@ -7,6 +7,7 @@ import type { AppLocale, AppPlanning, AppPlanningTask } from '../api/contract';
 import { fetchStudyOverview } from '../api/endpoints';
 import { useResource, type Resource } from '../api/useResource';
 import { setNextStudy } from '../blokken/next';
+import { shortTime } from '../exams';
 import { formatSpan } from '../format';
 import { t } from '../i18n';
 import { useTabRouter } from '../navigation';
@@ -132,8 +133,8 @@ function TodayCard({
       {showExam && next && next.days <= EXAM_NEAR ? (
         <Text style={styles.exam}>
           {t(
-            `Examen ${next.exam.subjectLabel} ${dayDistance(next.exam.date, today)}, ${shortDay(next.exam.date)}${next.exam.time && next.days < 2 ? ` om ${next.exam.time}` : ''}`,
-            `Exam ${next.exam.subjectLabel} ${dayDistance(next.exam.date, today)}, ${shortDay(next.exam.date)}${next.exam.time && next.days < 2 ? ` at ${next.exam.time}` : ''}`,
+            `Examen ${next.exam.subjectLabel} ${dayDistance(next.exam.date, today)}, ${shortDay(next.exam.date)}${next.exam.time && next.days < 2 ? ` om ${shortTime(next.exam.time)}` : ''}`,
+            `Exam ${next.exam.subjectLabel} ${dayDistance(next.exam.date, today)}, ${shortDay(next.exam.date)}${next.exam.time && next.days < 2 ? ` at ${shortTime(next.exam.time)}` : ''}`,
           )}
         </Text>
       ) : null}
