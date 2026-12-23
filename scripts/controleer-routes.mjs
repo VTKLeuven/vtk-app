@@ -155,10 +155,11 @@ function duwtNaar(scherm) {
 
 /**
  * De weergaven die een tabscherm tekent zonder dat ze een eigen route zijn: de
- * tabbladen van Studies staan in `src/components/studies/`. Wat zij duwen, duwt
+ * tabbladen van Studies staan in `src/components/studies/`, de planning van Kalender in
+ * `src/components/planning/`. Wat zij duwen, duwt
  * het tabscherm, en moet dus ook in die tab bestaan.
  */
-const WEERGAVEN = { studies: 'src/components/studies' };
+const WEERGAVEN = { studies: 'src/components/studies', kalender: 'src/components/planning' };
 function weergavenVan(tab) {
   const map = WEERGAVEN[tab];
   if (!map || !existsSync(join(root, map))) return [];

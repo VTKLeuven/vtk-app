@@ -58,7 +58,7 @@ export function updateBlokReminders(change: Partial<BlokReminderSettings>): void
 }
 
 let lastBlock: AppPlanningBlock | null = null;
-let running = false;
+let running: Promise<void> | null = null;
 let again = false;
 
 /**
@@ -72,13 +72,12 @@ export function syncBlokReminders(block?: AppPlanningBlock): void {
     again = true;
     return;
   }
-  running = true;
-  void (async () => {
+  running = (async () => {
     do {
       again = false;
       await schedule();
     } while (again);
-    running = false;
+    running = null;
   })();
 }
 
@@ -86,6 +85,8 @@ export function syncBlokReminders(block?: AppPlanningBlock): void {
 export async function clearBlokReminders(): Promise<void> {
   lastBlock = null;
   try {
+    // Een ronde die nog bezig is, zou anders na het wissen verder plannen.
+    await running;
     await cancelLocalNotifications(ID_PREFIX);
   } catch {
     // Uitloggen mag hier nooit op vastlopen.
@@ -93,7 +94,7 @@ export async function clearBlokReminders(): Promise<void> {
 }
 
 /** Een tik opent de blokkalender; het volgnummer maakt van elke melding een nieuwe opdracht (`PlanningView`). */
-const pathFor = (date: string) => `/kalender?tab=planning&blok=1&n=melding-${date}`;
+const pathFor = (kind: 'examen' | 'dag', date: string) => `/kalender?tab=planning&blok=1&n=melding-${kind}-${date}`;
 
 async function schedule(): Promise<void> {
   try {
@@ -130,7 +131,7 @@ async function schedule(): Promise<void> {
               t('Leg je studentenkaart klaar, en succes.', 'Get your student card ready, and good luck.'),
             ].join(' '),
           },
-          { path: pathFor(date) },
+          { path: pathFor('examen', date) },
         );
       }
     }
@@ -152,7 +153,7 @@ async function schedule(): Promise<void> {
             title: tasks.length === 1 ? t('1 ding op je planning vandaag', '1 thing on your plan today') : t(`${tasks.length} dingen op je planning vandaag`, `${tasks.length} things on your plan today`),
             body: `${named.join(', ')}${more > 0 ? t(` en nog ${more}`, ` and ${more} more`) : ''}`,
           },
-          { path: pathFor(date) },
+          { path: pathFor('dag', date) },
         );
       }
     }

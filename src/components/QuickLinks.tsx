@@ -46,7 +46,7 @@ type Tile = {
  */
 const TILES: Record<QuickKey, Tile> = {
   shiften: { label: t('Shiften', 'Shifts'), to: '/shiften', icon: HandHeart, photo: require('../../assets/snel/shiften.jpg') },
-  fotos: { label: "Foto's", to: '/albums', icon: Camera, photo: require('../../assets/snel/sport.jpg') },
+  fotos: { label: t("Foto's", 'Photos'), to: '/albums', icon: Camera, photo: require('../../assets/snel/sport.jpg') },
   // De foto van Media is de kaft van het nieuwste Bakske (zie `QuickLinks`); dit is de terugval.
   media: { label: 'Media', to: '/media', icon: Newspaper, photo: require('../../assets/snel/sport.jpg') },
   cursusdienst: {

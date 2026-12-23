@@ -31,6 +31,7 @@ import { kurtLinkFor, useFavoriteLibrary } from '../../library';
 import { useTabRouter } from '../../navigation';
 import { buildBlok, dayDistance, monthWeeks, shiftMonth, type BlokCourse, type BlokView as Blok } from '../../planning/blok';
 import { addDays, shortDay } from '../../planning/grid';
+import { nowInLeuven } from '../../planning/now';
 import { taskOn } from '../../planning/spread';
 import type { PlanningHandle } from '../../planning/usePlanning';
 import { useApp } from '../../state/app';
@@ -65,9 +66,16 @@ export function BlokView({
 }) {
   const router = useTabRouter();
   const data = handle.data!;
-  const view = useMemo(() => buildBlok(data), [data]);
-  const [selected, setSelected] = useState(view.today);
-  const [month, setMonth] = useState(view.today.slice(0, 7));
+  // Vandaag van de klok en niet uit het antwoord: dat kan van gisteren zijn, uit de cache of
+  // omdat de app de nacht open bleef. "Naar morgen" zou de taak dan op vandaag zetten.
+  const { date: today } = nowInLeuven();
+  const view = useMemo(() => buildBlok({ ...data, today }), [data, today]);
+  // `null`: vandaag, ook als dat om middernacht een andere dag wordt.
+  const [chosen, setChosen] = useState<string | null>(null);
+  const selected = chosen ?? today;
+  const [chosenMonth, setMonth] = useState<string | null>(null);
+  const month = chosenMonth ?? selected.slice(0, 7);
+  const setSelected = (date: string) => setChosen(date === today ? null : date);
   const [spreading, setSpreading] = useState(false);
   const [examSheet, setExamSheet] = useState<{ date: string; exam: AppPlanningExam | null } | null>(null);
   // Je favoriete bib, zodat de kaart naar KURT meteen daar opent.
@@ -143,7 +151,11 @@ export function BlokView({
           </View>
         ) : null}
 
-        <MonthCalendar view={view} month={month} selected={selected} onMonth={setMonth} onSelect={setSelected} />
+        <MonthCalendar view={view} month={month} selected={selected} onMonth={setMonth} onSelect={(date) => {
+          // De maand blijft staan, ook bij een dag uit de vorige of de volgende.
+          setMonth(month);
+          setSelected(date);
+        }} />
 
         <DayDetails
           key={selected}

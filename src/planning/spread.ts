@@ -8,15 +8,12 @@ import { addDays } from './grid';
  * is de rekensom die je anders op papier maakt.
  */
 
-/** Meer dan dit is geen plan meer, en elke dag is een aanvraag aan Burgieclan. */
-export const SPREAD_MAX_DAYS = 60;
-
 export type SpreadPart = { date: string; from: number; to: number } | { date: string; repeat: true };
 
 /** De dagen van `from` tot en met `until` die niet overgeslagen worden. */
 export function openDays(from: string, until: string, skip: ReadonlySet<string>): string[] {
   const days: string[] = [];
-  for (let day = from; day <= until && days.length < SPREAD_MAX_DAYS; day = addDays(day, 1)) {
+  for (let day = from; day <= until; day = addDays(day, 1)) {
     if (!skip.has(day)) days.push(day);
   }
   return days;

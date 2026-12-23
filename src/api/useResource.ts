@@ -35,6 +35,12 @@ export type Resource<T> = {
    * en die witte strook bleef staan tot je scrolde.
    */
   reload: () => Promise<void>;
+  /**
+   * Zet zelf een antwoord neer: wat de server terugstuurde na een wijziging, of alvast wat
+   * je verwacht. Een ophaling die nog onderweg is, telt dan niet meer: die vertrok voor de
+   * wijziging en zou ze weer van het scherm halen. `keep` bewaart het ook in de cache.
+   */
+  replace: (value: T, keep: boolean) => void;
 };
 
 type ResourceState<T> = {
@@ -163,6 +169,19 @@ export function useResource<T>(
   // van `useFocusEffect` kan zetten zonder bij elke render opnieuw op te halen.
   const refresh = useCallback(() => load('refresh'), [load]);
   const reload = useCallback(() => load('reload'), [load]);
+  const replace = useCallback(
+    (value: T, keep: boolean) => {
+      if (!enabled) return;
+      seqRef.current += 1;
+      if (keep) writeCache(key, value);
+      setState((prev) =>
+        prev.key === key && prev.enabled
+          ? { ...prev, data: value, hasCache: prev.hasCache || keep, loading: false, refreshing: false, stale: keep ? false : prev.stale, error: keep ? null : prev.error }
+          : prev,
+      );
+    },
+    [key, enabled],
+  );
 
   return {
     data: current.data,
@@ -172,6 +191,7 @@ export function useResource<T>(
     error: current.error,
     refresh,
     reload,
+    replace,
   };
 }
 

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { t } from '../../i18n';
@@ -39,7 +39,8 @@ export function SpreadSheet({ view, handle, onDone }: { view: Blok; handle: Plan
   const [unit, setUnit] = useState<Unit>('chapter');
   const [count, setCount] = useState(8);
   const [repeat, setRepeat] = useState(1);
-  const [from, setFrom] = useState(view.today);
+  const [chosenFrom, setFrom] = useState(view.today);
+  const from = chosenFrom < view.today ? view.today : chosenFrom;
   // Enkel wat je zelf koos; anders volgt het einde het examen.
   const [chosenUntil, setUntil] = useState<string | null>(null);
   const [placed, setPlaced] = useState<number | null>(null);
@@ -57,12 +58,22 @@ export function SpreadSheet({ view, handle, onDone }: { view: Blok; handle: Plan
   }
   const parts = spread(count, openDays(from, until, skip), repeat);
 
+  // Blad dicht terwijl het nog bewaart: dan stopt het daar. Wat er al in staat, blijft staan.
+  const closed = useRef(false);
+  useEffect(() => {
+    closed.current = false;
+    return () => {
+      closed.current = true;
+    };
+  }, []);
+
   const save = async () => {
     if (!course || parts.length === 0) return;
     setProblem(null);
     // Wat er na een mislukte poging al in staat, komt er niet nog eens bij.
     for (let index = placed ?? 0; index < parts.length; index++) {
       setPlaced(index);
+      if (closed.current) return;
       const ok = await handle.run({ op: 'addTask', task: { date: parts[index].date, subject: course.key, title: titleOf(parts[index], unit) } });
       if (!ok) {
         setProblem(
@@ -73,7 +84,7 @@ export function SpreadSheet({ view, handle, onDone }: { view: Blok; handle: Plan
         return;
       }
     }
-    onDone(parts[0].date);
+    if (!closed.current) onDone(parts[0].date);
   };
 
   const saving = placed !== null && problem === null;

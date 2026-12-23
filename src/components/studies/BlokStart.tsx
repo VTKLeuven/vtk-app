@@ -109,7 +109,8 @@ export function BlokStart({
   if (wish && wish !== applied) {
     setApplied(wish);
     setSubject(wish.subject.slice(0, 60));
-    setTasks(wish.task ? [wish.task] : []);
+    // Zo lang als een taak hier mag zijn (`BlokTaken`).
+    setTasks(wish.task ? [wish.task.slice(0, 80)] : []);
   }
   const [choice, setChoice] = useState(focusChoice);
   const [sheet, setSheet] = useState<Open | null>(null);

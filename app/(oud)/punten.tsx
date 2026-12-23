@@ -3,5 +3,5 @@
 import { Redirect } from 'expo-router';
 
 export default function OudAdres() {
-  return <Redirect href="/meer/punten" withAnchor />;
+  return <Redirect href="/kalender/punten" withAnchor />;
 }

@@ -126,6 +126,9 @@ export function neededOnExam(during: GradeCourse['during'], target: number): num
   return (target * 100 - during.score * during.weight) / (100 - during.weight);
 }
 
+/** Of `score` op `target` uitkomt; 11,999999999999998 is door het rekenen met kommagetallen gewoon 12. */
+export const reaches = (score: number, target: number): boolean => score >= target - 1e-9;
+
 export type Summary = {
   /** Gewogen gemiddelde op twintig van wat ingevuld is, of `null`. */
   average: number | null;

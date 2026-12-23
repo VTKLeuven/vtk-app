@@ -6,6 +6,7 @@ import Reanimated, { runOnJS, useAnimatedStyle, useSharedValue } from 'react-nat
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
+  AppState,
   type FlatList,
   Pressable,
   RefreshControl,
@@ -228,6 +229,11 @@ export const PlanningView = memo(function PlanningView({
         reloadFriends();
       }
       focusedOnce.current = true;
+      // Ook als de app terug op de voorgrond komt: bleef ze de nacht open, dan is het een andere dag.
+      const subscription = AppState.addEventListener('change', (next) => {
+        if (next === 'active') void reload();
+      });
+      return () => subscription.remove();
     }, [reload, reloadFriends]),
   );
 

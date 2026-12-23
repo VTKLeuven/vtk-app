@@ -16,6 +16,7 @@ import {
   MAX_SCORE,
   neededOnExam,
   PASS,
+  reaches,
   removeCourse,
   sameCourse,
   saveCourse,
@@ -153,9 +154,9 @@ function goalText(needed: number | null, average: number | null, goal: number): 
   // Nog geen enkel punt: dan is wat je nodig hebt gewoon het gemiddelde dat je koos.
   if (average === null) return null;
   if (needed === null) {
-    return average >= goal ? t('Dat haal je met deze punten.', 'You reach it with these grades.') : t('Dat haal je niet met deze punten.', "You don't reach it with these grades.");
+    return reaches(average, goal) ? t('Dat haal je met deze punten.', 'You reach it with these grades.') : t('Dat haal je niet met deze punten.', "You don't reach it with these grades.");
   }
-  if (needed > MAX_SCORE) return t('Dat lukt niet meer met de vakken die nog open staan.', 'That is out of reach with the courses still open.');
+  if (!reaches(MAX_SCORE, needed)) return t('Dat lukt niet meer met de vakken die nog open staan.', 'That is out of reach with the courses still open.');
   if (needed <= 0) return t('Dat haal je al, wat je op de rest ook krijgt.', 'You already reach it, whatever you get on the rest.');
   return t(`Haal daarvoor gemiddeld ${atLeast(needed)}/20 op de vakken die nog open staan.`, `For that, average ${atLeast(needed)}/20 on the courses still open.`);
 }
@@ -164,7 +165,7 @@ function goalText(needed: number | null, average: number | null, goal: number): 
 function examText(during: GradeCourse['during']): string {
   const needed = neededOnExam(during, PASS);
   if (needed <= 0) return t(`Je hebt al genoeg voor ${PASS}/20`, `You already have enough for ${PASS}/20`);
-  if (needed > MAX_SCORE) return t(`${PASS}/20 lukt niet meer met het examen`, `${PASS}/20 is out of reach with the exam`);
+  if (!reaches(MAX_SCORE, needed)) return t(`${PASS}/20 lukt niet meer met het examen`, `${PASS}/20 is out of reach with the exam`);
   return t(`${atLeast(needed)}/20 op het examen voor ${PASS}/20`, `${atLeast(needed)}/20 on the exam for ${PASS}/20`);
 }
 
@@ -189,7 +190,7 @@ function CourseRow({ course, onPress }: { course: GradeCourse; onPress: () => vo
         </Text>
         <Text style={styles.hint}>{facts.join(' · ')}</Text>
       </View>
-      {value ? <Text style={[styles.score, score !== null && score < PASS && styles.low]}>{value}</Text> : null}
+      {value ? <Text style={[styles.score, score !== null && !reaches(score, PASS) && styles.low]}>{value}</Text> : null}
       <ChevronRight color={COLORS.muted} size={18} />
     </Pressable>
   );

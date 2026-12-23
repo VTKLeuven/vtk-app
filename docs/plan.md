@@ -1300,3 +1300,22 @@ https://claude.ai/artifact/85uQSc2drRK41cZCuFX8Mr; B en E niet.
 - Nog op geen toestel gezien. De Swift is getypecheckt tegen de macOS-SDK (zonder de stukken die
   enkel op iOS bestaan); de Kotlin is niet gecompileerd, want hier is geen Android-SDK.
 
+
+## December 2026: een betere metgezel voor de blok en het jaar
+
+Op de branch `verbeteringen/studiecompanion`. Enkel JavaScript: geen nieuwe native module, geen
+wijziging aan het contract, geen nieuwe route op de server.
+
+- **Instellingen op één plaats** (`/voorkeuren`, Meer › Instellingen): thema, taal, wat er op Home
+  staat, de ronde knop, meldingen, je station en bib. Profiel gaat enkel nog over je account.
+  Meldingen heeft dezelfde vorm.
+- **De blokkalender als planner**: taken en examens verplaatsen, de studietimer starten vanuit een
+  taak, leerstof verdelen over dagen, en per vak hoever je staat en hoelang je eraan zat.
+- **Vandaag blokken** op Home, en twee lokale meldingen (de avond voor een examen, en 's ochtends je
+  dag), standaard uit.
+- **Punten berekenen**: gemiddelde op studiepunten, en wat je nog nodig hebt. Enkel op het toestel.
+- **Zoeken** vindt ook schermen, instellingen en liedjes, en onthoudt je laatste zoektermen.
+- **Geen scherm zonder terugknop meer**: laden en een fout houden de kop (`ScreenState`), en een
+  scherm dat crasht toont een melding in plaats van de hele app mee te nemen (`ScreenCrash`).
+- Nagekeken in de webexport met de demo, in de drie thema's en in twee talen. **Nog op geen toestel
+  gezien**; de lokale meldingen kunnen enkel daar getest worden.

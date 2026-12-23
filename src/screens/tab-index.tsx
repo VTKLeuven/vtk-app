@@ -25,6 +25,7 @@ import { mediaUrl } from '../api/client';
 import { fetchCalendar, fetchMedia, fetchMyTickets, fetchTheokot, fetchToday } from '../api/endpoints';
 import { messageFor, useResource } from '../api/useResource';
 import { AlmaToday } from '../components/AlmaToday';
+import { syncBlokReminders } from '../blokReminders';
 import { BlokToday } from '../components/BlokToday';
 import { CroppedPhoto } from '../components/CroppedPhoto';
 import { ExamLine, examLineOf } from '../components/ExamLine';
@@ -163,6 +164,12 @@ export default function HomeScreen() {
   // In de blok: je examens als lijn in de kop, wanneer er die week niets van VTK
   // is (`WeekHero` beslist dat). De eindhalte is de eerste dag dat VTK weer iets doet.
   const planning = planningOn ? upcoming.resource.data : null;
+  // De meldingen van je blokkalender lopen maar enkele dagen vooruit; Home vult ze aan,
+  // ook als "Vandaag blokken" er niet staat.
+  const block = planning?.block;
+  useEffect(() => {
+    if (block) syncBlokReminders(block);
+  }, [block]);
   const examLine = useMemo(() => {
     if (!planning?.available) return null;
     const eventDays = (week.data?.events ?? []).flatMap((event) => eventDayKeys(event));

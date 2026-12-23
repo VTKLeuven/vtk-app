@@ -1,9 +1,9 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 
 import { fetchBootstrap } from '../api/bootstrap';
 import { NetworkError } from '../api/client';
 import type { AppBootstrap, AppLocale, AppViewer } from '../api/contract';
-import { pendingGate } from '../auth/session';
+import { noteViewer, pendingGate } from '../auth/session';
 import { applyLanguage, LANG } from '../i18n';
 import { readCache, writeCache } from '../storage';
 
@@ -49,10 +49,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [stale, setStale] = useState(Boolean(cached));
   const [error, setError] = useState<Error | null>(null);
 
+  const viewerId = useRef(cached?.value.viewer?.id ?? null);
+
   const load = useCallback(
     async (next: AppLocale) => {
       try {
         const payload = await fetchBootstrap(next);
+        const id = payload.viewer?.id ?? null;
+        void noteViewer(id, viewerId.current);
+        viewerId.current = id;
         setBootstrap(payload);
         writeCache(CACHE_KEY, payload);
         setStale(false);

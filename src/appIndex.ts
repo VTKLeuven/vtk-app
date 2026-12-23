@@ -1,5 +1,6 @@
 import type { AppBootstrap, AppViewer } from './api/contract';
-import { t } from './i18n';
+import { feedbackUrl } from './feedback';
+import { LANG, t } from './i18n';
 import { liederboek, normalize } from './liederboek';
 
 /**
@@ -39,7 +40,7 @@ const ENTRIES: Entry[] = [
   { key: 'vrienden', label: t('Vrienden en hun lessen', 'Friends and their lessons'), where: KALENDER, pathname: '/vrienden', words: 'vrienden vriend rooster delen qr friends friend share timetable', needs: 'viewer' },
   { key: 'lokalen', label: t('Lokalen', 'Rooms'), where: 'Home', pathname: '/lokalen', words: 'lokaal lokalen aula auditorium zaal gebouw kaart campus arenberg route rooms room building map' },
   // Studies
-  { key: 'blokken', label: t('Samen blokken', 'Study together'), where: 'Studies', pathname: '/studies', params: { tab: 'blokken' }, words: 'blokken studeren timer stopwatch pomodoro focus groep studeergroep study studying together group' },
+  { key: 'blokken', label: t('Samen blokken', 'Study together'), where: 'Studies', pathname: '/studies', params: { tab: 'blokken' }, words: 'studietimer study timer blokken studeren timer stopwatch pomodoro focus groep studeergroep study studying together group' },
   { key: 'leuven', label: t('Mijn Leuven', 'My Leuven'), where: BLOKKEN, pathname: '/leuven', words: 'leuven stad eiland pixel doelen bakstenen city island goals bricks', needs: 'viewer' },
   { key: 'statistieken', label: t('Studietijd en statistieken', 'Study time and statistics'), where: BLOKKEN, pathname: '/blok-statistieken', words: 'statistieken studietijd uren ritme tijdlijn statistics stats hours time', needs: 'viewer' },
   { key: 'figuur', label: t('Je figuur', 'Your character'), where: BLOKKEN, pathname: '/figuur', words: 'figuur avatar kleren kapsel character clothes hair', needs: 'viewer' },
@@ -52,7 +53,7 @@ const ENTRIES: Entry[] = [
   // Eten en onderweg
   { key: 'alma', label: 'Alma', where: 'Home', pathname: '/alma', words: 'alma eten menu middag lunch resto restaurant soep warme maaltijd food canteen' },
   { key: 'broodjes', label: t('Broodje bestellen', 'Order a sandwich'), where: 'Theokot', pathname: '/broodjes', words: 'broodje broodjes theokot bestellen smos eten sandwich sandwiches order food' },
-  { key: 'bib', label: t('Bibliotheken', 'Libraries'), where: 'Home', pathname: '/bib', words: 'bib bibliotheek bibliotheken kurt cba plaats reserveren leerplek library libraries seat study spot' },
+  { key: 'bib', label: t('Bibliotheken', 'Libraries'), where: 'Home', pathname: '/bib', words: 'favoriete favourite bib bibliotheek bibliotheken kurt cba plaats reserveren leerplek library libraries seat study spot' },
   { key: 'treinen', label: t('Trein en bus', 'Train and bus'), where: MEER, pathname: '/treinen', words: 'trein treinen bus bussen nmbs station spoor vertrek de lijn train trains platform' },
   { key: 'haltes', label: t('Bushaltes in de buurt', 'Bus stops nearby'), where: t('Meer › Trein en bus', 'More › Train and bus'), pathname: '/bushaltes', words: 'bus halte bushalte haltes de lijn stop stops nearby' },
   // Meer
@@ -80,7 +81,8 @@ const ENTRIES: Entry[] = [
   { key: 'snelnaar', label: t('Tegels onder Snel naar', 'Tiles under Quick links'), where: INSTELLINGEN, pathname: '/voorkeuren', params: { open: 'quick' }, words: 'snel naar tegels snelkoppeling quick links tiles shortcuts' },
   { key: 'knop', label: t('Ronde knop op Home', 'Round button on Home'), where: INSTELLINGEN, pathname: '/voorkeuren', params: { open: 'shortcut' }, words: 'ronde knop snelkoppeling round button shortcut', needs: 'viewer' },
   { key: 'meldingen', label: t('Meldingen', 'Notifications'), where: INSTELLINGEN, pathname: '/meldingen', words: 'melding meldingen push herinnering geluid notification notifications reminder alerts' },
-  { key: 'naarhuis', label: t('Je station en je adres', 'Your station and address'), where: INSTELLINGEN, pathname: '/naar-huis', words: 'station thuis huis adres kot trein bus home address station' },
+  { key: 'naarhuis', label: t('Je station en je adres', 'Your station and address'), where: INSTELLINGEN, pathname: '/naar-huis', words: 'naar huis going home station thuis huis adres kot trein bus home address station' },
+  { key: 'feedback', label: t('Feedback over de app', 'Feedback on the app'), where: INSTELLINGEN, pathname: '/web', words: 'feedback fout bug probleem idee suggestie melden problem idea suggestion report' },
   { key: 'profiel', label: t('Je account', 'Your account'), where: MEER, pathname: '/profiel', words: 'account profiel gegevens uitloggen verwijderen profile log out logout delete details', needs: 'viewer' },
   { key: 'inloggen', label: t('Inloggen', 'Log in'), where: MEER, pathname: '/inloggen', words: 'inloggen aanmelden login log in sign' },
 ];
@@ -101,6 +103,9 @@ function visible(entry: Entry, viewer: AppViewer | null, abilities: AppBootstrap
   return true;
 }
 
+/** Woorden die niets zeggen over wat je zoekt: "mijn bonnetjes" is "bonnetjes". */
+const FILLER = new Set(['de', 'het', 'een', 'mijn', 'je', 'jouw', 'the', 'a', 'my', 'your']);
+
 const wordsOf = (text: string) => normalize(text).split(/[^a-z0-9]+/).filter(Boolean);
 
 /**
@@ -108,8 +113,10 @@ const wordsOf = (text: string) => normalize(text).split(/[^a-z0-9]+/).filter(Boo
  * van een trefwoord zijn; wat in de naam zelf staat, komt voor wat enkel een trefwoord is.
  */
 export function findPlaces(query: string, viewer: AppViewer | null, abilities?: AppBootstrap['abilities']): AppPlace[] {
-  const terms = wordsOf(query);
-  if (terms.length === 0) return [];
+  const typed = wordsOf(query);
+  if (typed.length === 0) return [];
+  const useful = typed.filter((term) => !FILLER.has(term));
+  const terms = useful.length > 0 ? useful : typed;
   const starts = (words: string[]) => terms.every((term) => words.some((word) => word.startsWith(term)));
 
   return ENTRIES.filter((entry) => visible(entry, viewer, abilities))
@@ -121,7 +128,9 @@ export function findPlaces(query: string, viewer: AppViewer | null, abilities?: 
     .filter((hit) => hit.score < 3)
     .sort((a, b) => a.score - b.score)
     .slice(0, MAX_PLACES)
-    .map((hit) => hit.entry);
+    .map(({ entry }) =>
+      entry.key === 'feedback' ? { ...entry, params: { url: feedbackUrl(LANG, viewer), title: 'Feedback App' } } : entry,
+    );
 }
 
 /** Liedjes uit het liederboek op titel, vanaf drie letters (het boek wordt dan pas ingelezen). */

@@ -9,7 +9,7 @@ import { RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { baseUrl } from '../api/client';
 import { fetchProfile } from '../api/endpoints';
 import { useResource } from '../api/useResource';
-import { signOut } from '../auth/session';
+import { forgetOwnData, signOut } from '../auth/session';
 import { AppVersion } from '../components/AppVersion';
 import { PageHead } from '../components/PageHead';
 import { SettingGroup, SettingRow } from '../components/SettingRow';
@@ -55,13 +55,21 @@ export default function ProfielScreen() {
   // Na het formulier om je account te verwijderen: kijk opnieuw wie er ingelogd
   // is. Is het account weg, dan is de sessie dat ook, en toont dit scherm de login.
   const openedDeletion = useRef(false);
+  const checkDeletion = useRef(false);
   useFocusEffect(
     useCallback(() => {
       if (!openedDeletion.current) return;
       openedDeletion.current = false;
+      checkDeletion.current = true;
       void refresh();
     }, [refresh]),
   );
+  // Weg is weg: ook wat er van jou enkel op dit toestel stond.
+  const gone = viewer === null;
+  useEffect(() => {
+    if (gone && checkDeletion.current) void forgetOwnData();
+    checkDeletion.current = false;
+  }, [gone]);
 
   if (!viewer) {
     return (

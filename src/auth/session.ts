@@ -6,7 +6,7 @@ import { clearGrades } from '../grades';
 import { IS_EN } from '../i18n';
 import { clearManifests } from '../scanner/storage';
 import { clearSearches } from '../recentSearches';
-import { clearCache } from '../storage';
+import { clearCache, clearPref, getPref, setPref } from '../storage';
 import type { AppViewer } from '../api/contract';
 
 /**
@@ -66,6 +66,35 @@ function pathOf(url: string): string {
   return withoutBase.startsWith('/') ? withoutBase : `/${withoutBase}`;
 }
 
+const OWNER_KEY = 'own-data-user';
+
+/**
+ * Wat je zelf op dit toestel zette en over jou gaat: je punten, je zoektermen en de
+ * meldingen over je examens. Weg bij het uitloggen en na het verwijderen van je account.
+ */
+export async function forgetOwnData(): Promise<void> {
+  clearPref(OWNER_KEY);
+  clearSearches();
+  clearGrades();
+  await clearBlokReminders();
+}
+
+/**
+ * Wie er nu ingelogd is, telkens de app dat opnieuw vroeg. Verliep de sessie vanzelf, dan
+ * gaan enkel de meldingen weg: je punten blijven staan tot je weer inlogt. Logt er iemand
+ * anders in, dan is alles van de vorige weg.
+ */
+export async function noteViewer(id: string | null, before: string | null): Promise<void> {
+  if (id === null) {
+    if (before !== null) await clearBlokReminders();
+    return;
+  }
+  const owner = getPref(OWNER_KEY);
+  if (owner === id) return;
+  if (owner !== null) await forgetOwnData();
+  setPref(OWNER_KEY, id);
+}
+
 /**
  * Uitloggen op de server; het cookie verdwijnt daarmee ook uit de WebView. De
  * leescache gaat mee weg, want die hoort bij het account dat net vertrok, en de
@@ -75,9 +104,7 @@ function pathOf(url: string): string {
  * Het slot op de andere apps gaat eraf (`src/focus.ts`). De wachtrij van de scanner blijft staan (zie `scanner/storage.ts`).
  */
 export async function signOut(): Promise<void> {
-  await clearBlokReminders();
-  clearSearches();
-  clearGrades();
+  await forgetOwnData();
   if (isDemoSession()) {
     endDemoSession();
     clearManifests();

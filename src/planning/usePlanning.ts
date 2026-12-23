@@ -12,11 +12,7 @@ import {
 } from '../api/endpoints';
 import { messageFor, useResource, type Resource } from '../api/useResource';
 import { syncBlokReminders } from '../blokReminders';
-import { writeCache } from '../storage';
 import { t } from '../i18n';
-
-/** De sleutel waaronder `useResource` de planning bewaart (`<cacheKey>:<deps>`). */
-const cacheKeyFor = (locale: AppLocale) => `planning:${locale}`;
 
 export type PlanningHandle = {
   resource: Resource<AppPlanning>;
@@ -45,41 +41,35 @@ export function usePlanning(locale: AppLocale, shared?: Resource<AppPlanning>): 
   // Home haalde de planning al op voor je lessen; de kaart eronder vraagt ze niet nog eens.
   const own = useResource('planning', () => fetchPlanning(locale), locale, !shared);
   const resource = shared ?? own;
-  // Het antwoord op een wijziging, samen met de ophaling waarop het volgde. Komt
-  // er een verse ophaling (pull-to-refresh, terug naar het scherm), dan wint die.
-  const [override, setOverrideState] = useState<{ base: AppPlanning | null; value: AppPlanning | null } | null>(null);
+  const { data, replace, reload } = resource;
   const [busy, setBusy] = useState(false);
 
-  const data = override && override.base === resource.data ? override.value : resource.data;
   // Een verplaatst examen of een nieuwe taak: de meldingen van je blokkalender verhuizen mee.
   const block = data?.block;
   useEffect(() => {
     if (block) syncBlokReminders(block);
   }, [block]);
-  const setOverride = useCallback(
-    (value: AppPlanning | null) => setOverrideState({ base: resource.data, value }),
-    [resource.data],
-  );
 
   const apply = useCallback(
     async (call: () => Promise<AppPlanning>, optimistic?: AppPlanning): Promise<boolean> => {
-      const before = data;
-      if (optimistic) setOverride(optimistic);
+      if (optimistic) replace(optimistic, false);
       setBusy(true);
       try {
-        const next = await call();
-        setOverride(next);
-        writeCache(cacheKeyFor(locale), next);
+        replace(await call(), true);
         return true;
       } catch (error) {
-        if (optimistic) setOverride(before);
+        if (optimistic) {
+          // Terug naar wat er stond, en vraag meteen wat Burgieclan echt bewaarde.
+          if (data) replace(data, false);
+          void reload();
+        }
         Alert.alert(t('Dat lukte niet', 'That did not work'), messageFor(error instanceof Error ? error : null));
         return false;
       } finally {
         setBusy(false);
       }
     },
-    [data, locale, setOverride],
+    [data, replace, reload],
   );
 
   const run = useCallback(

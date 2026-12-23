@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import { clearCache, clearPref, getPref, setPref } from '../storage';
 import {
   APP_GAMES,
@@ -186,7 +187,7 @@ function createInitialState(): DemoMutableState {
     studySession: null,
     studySessionTickAt: null,
     studyTodaySeconds: 5_400,
-    studySubjects: ['Lineaire Algebra', 'Thermodynamica', 'Elektrische Netwerken'],
+    studySubjects: [t('Lineaire Algebra', 'Linear Algebra'), t('Thermodynamica', 'Thermodynamics'), t('Elektrische Netwerken', 'Electrical Networks')],
     studyCoins: 185,
     studyAvatar: 'tandwiel',
     studyTheme: 'gewoon',
@@ -210,14 +211,14 @@ function createInitialState(): DemoMutableState {
     ],
     planningBlock: {
       exams: [
-        { id: 'demo-exam-1', subject: 'course:101', subjectLabel: 'Lineaire Algebra', date: brusselsDateKey(14), time: '09:00' },
-        { id: 'demo-exam-2', subject: 'name:Thermodynamica', subjectLabel: 'Thermodynamica', date: brusselsDateKey(20), time: '14:00' },
+        { id: 'demo-exam-1', subject: 'course:101', subjectLabel: t('Lineaire Algebra', 'Linear Algebra'), date: brusselsDateKey(14), time: '09:00' },
+        { id: 'demo-exam-2', subject: `name:${t('Thermodynamica', 'Thermodynamics')}`, subjectLabel: t('Thermodynamica', 'Thermodynamics'), date: brusselsDateKey(20), time: '14:00' },
       ],
       tasks: [
-        { id: 'demo-task-0', date: brusselsDateKey(-1), subject: 'course:101', subjectLabel: 'Lineaire Algebra', title: 'H3 samenvatten', done: false },
-        { id: 'demo-task-1', date: brusselsDateKey(0), subject: 'course:101', subjectLabel: 'Lineaire Algebra', title: 'H4 oefeningen', done: false },
-        { id: 'demo-task-2', date: brusselsDateKey(0), subject: 'name:Thermodynamica', subjectLabel: 'Thermodynamica', title: 'H1 - H2', done: true },
-        { id: 'demo-task-3', date: brusselsDateKey(1), subject: 'name:Thermodynamica', subjectLabel: 'Thermodynamica', title: 'H3', done: false },
+        { id: 'demo-task-0', date: brusselsDateKey(-1), subject: 'course:101', subjectLabel: t('Lineaire Algebra', 'Linear Algebra'), title: t('H3 samenvatten', 'Summarise ch. 3'), done: false },
+        { id: 'demo-task-1', date: brusselsDateKey(0), subject: 'course:101', subjectLabel: t('Lineaire Algebra', 'Linear Algebra'), title: t('H4 oefeningen', 'Ch. 4 exercises'), done: false },
+        { id: 'demo-task-2', date: brusselsDateKey(0), subject: `name:${t('Thermodynamica', 'Thermodynamics')}`, subjectLabel: t('Thermodynamica', 'Thermodynamics'), title: t('H1 - H2', 'Ch. 1 - 2'), done: true },
+        { id: 'demo-task-3', date: brusselsDateKey(1), subject: `name:${t('Thermodynamica', 'Thermodynamics')}`, subjectLabel: t('Thermodynamica', 'Thermodynamics'), title: t('H3', 'Ch. 3'), done: false },
       ],
       freeDays: [brusselsDateKey(4)],
     },
@@ -1015,7 +1016,7 @@ function buildStudyOverview(): AppStudyOverview {
             building: 'alma3',
             studying: true,
             paused: false,
-            subject: 'Thermodynamica',
+            subject: t('Thermodynamica', 'Thermodynamics'),
             liveSeconds: 2_340,
             locked: false,
             startedAt: isoAt(0, 10, 0),
@@ -1075,7 +1076,7 @@ function buildStudyCity(period: AppStudyCityPeriod, back: number): AppStudyCity 
         startedAt: isoAt(-1, 14, 0),
         seconds: 2_700,
         completed: true,
-        subject: 'Lineaire Algebra',
+        subject: t('Lineaire Algebra', 'Linear Algebra'),
         coins: 25,
       },
       {
@@ -1084,14 +1085,14 @@ function buildStudyCity(period: AppStudyCityPeriod, back: number): AppStudyCity 
         startedAt: isoAt(0, 9, 30),
         seconds: 2_400,
         completed: true,
-        subject: 'Thermodynamica',
+        subject: t('Thermodynamica', 'Thermodynamics'),
         coins: 20,
       },
     ],
     subjects: [
-      { name: 'Lineaire Algebra', seconds: 10_800 },
-      { name: 'Thermodynamica', seconds: 7_200 },
-      { name: 'Elektrische Netwerken', seconds: state.studyTodaySeconds },
+      { name: t('Lineaire Algebra', 'Linear Algebra'), seconds: 10_800 },
+      { name: t('Thermodynamica', 'Thermodynamics'), seconds: 7_200 },
+      { name: t('Elektrische Netwerken', 'Electrical Networks'), seconds: state.studyTodaySeconds },
     ],
     hasOlder: false,
     landmarks: STUDY_LANDMARKS.map((lm) => ({
@@ -1123,9 +1124,9 @@ function buildStudyStats(period: AppStudyCityPeriod, back: number): AppStudyStat
     days: overview.week,
     hours,
     subjects: [
-      { name: 'Lineaire Algebra', seconds: 14_400 },
-      { name: 'Thermodynamica', seconds: 12_600 },
-      { name: 'Elektrische Netwerken', seconds: 9_000 },
+      { name: t('Lineaire Algebra', 'Linear Algebra'), seconds: 14_400 },
+      { name: t('Thermodynamica', 'Thermodynamics'), seconds: 12_600 },
+      { name: t('Elektrische Netwerken', 'Electrical Networks'), seconds: 9_000 },
     ],
     allTime: {
       seconds: 124_200,
@@ -1151,7 +1152,7 @@ function buildStudyStats(period: AppStudyCityPeriod, back: number): AppStudyStat
         startedAt: isoAt(-1, 14, 0),
         endedAt: isoAt(-1, 14, 45),
         seconds: 2_700,
-        subject: 'Lineaire Algebra',
+        subject: t('Lineaire Algebra', 'Linear Algebra'),
         mode: 'timer',
         building: 'cba',
         completed: true,
@@ -1218,11 +1219,11 @@ function buildStudyMemberStats(userId: string, period: AppStudyMemberStats['peri
     })),
     hours: Array.from({ length: 24 }, (_, hour) => (hour >= 9 && hour < 17 ? Math.round(seconds / 8) : 0)),
     subjects: [
-      { name: 'Thermodynamica', seconds: Math.round(seconds * 0.6) },
-      { name: 'Lineaire Algebra', seconds: Math.round(seconds * 0.4) },
+      { name: t('Thermodynamica', 'Thermodynamics'), seconds: Math.round(seconds * 0.6) },
+      { name: t('Lineaire Algebra', 'Linear Algebra'), seconds: Math.round(seconds * 0.4) },
     ],
     sittings: [
-      { startedAt: isoAt(-span * back, 9, 15), endedAt: isoAt(-span * back, 10, 0), seconds: 2_700, subject: 'Thermodynamica', locked: true },
+      { startedAt: isoAt(-span * back, 9, 15), endedAt: isoAt(-span * back, 10, 0), seconds: 2_700, subject: t('Thermodynamica', 'Thermodynamics'), locked: true },
     ],
     allowedApps: null,
   };
@@ -1543,7 +1544,7 @@ function buildFriendTimetable(id: string): AppFriendTimetable {
         end: '13:00',
         startMin: 660,
         endMin: 780,
-        course: 'Thermodynamica',
+        course: t('Thermodynamica', 'Thermodynamics'),
         code: 'H01B0a',
         subject: 'course:102',
         type: 'college',
