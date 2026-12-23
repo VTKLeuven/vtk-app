@@ -84,7 +84,7 @@ function Buildings({ data }: { data: AppStudyCollection }) {
                 <View style={!landmark.completed && styles.missing}>
                   <LandmarkImage landmark={{ ...landmark, completed: true }} width={image} />
                 </View>
-                <Text style={styles.name}>{buildingName(landmark.key)}</Text>
+                <TileName name={buildingName(landmark.key)} />
                 <Text style={styles.small}>{landmarkLine(landmark)}</Text>
                 {landmark.completed ? <Text style={styles.fact}>{buildingFact(landmark.key)}</Text> : null}
               </View>
@@ -101,7 +101,7 @@ function Buildings({ data }: { data: AppStudyCollection }) {
               <View style={count === 0 && styles.missing}>
                 <BuildingImage building={key} width={image} />
               </View>
-              <Text style={styles.name}>{buildingName(key)}</Text>
+              <TileName name={buildingName(key)} />
               <Text style={styles.small}>
                 {count === 0
                   ? t(`Nog niet, ${formatSpan(minutesOf(key) * 60)}`, `Not yet, ${formatSpan(minutesOf(key) * 60)}`)
@@ -242,6 +242,12 @@ function Earned({ data }: { data: AppStudyCollection }) {
   );
 }
 
+/** Een naam van één lang woord ("Universiteitsbibliotheek") past niet op zijn tegel en wordt dan kleiner. */
+function TileName({ name }: { name: string }) {
+  const long = name.split(' ').some((word) => word.length > 17);
+  return <Text style={[styles.name, long && styles.nameLong]}>{name}</Text>;
+}
+
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: COLORS.paper },
   content: { padding: SPACING.lg, gap: SPACING.lg },
@@ -259,7 +265,8 @@ const styles = StyleSheet.create({
     ...CARD_SHADOW,
   },
   missing: { opacity: 0.22 },
-  name: { fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.ink },
+  name: { fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.ink, textAlign: 'center' },
+  nameLong: { fontSize: 12.5, lineHeight: 19 },
   small: { ...TYPE.small, color: COLORS.muted },
   fact: { ...TYPE.small, color: COLORS.body, textAlign: 'center', marginTop: 2 },
   achievement: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },

@@ -25,7 +25,7 @@ import { ScreenState } from '../../components/ScreenState';
 import { Button, Card, ErrorState, SectionHeading } from '../../components/ui';
 import { formatSpan } from '../../format';
 import { useTabRouter } from '../../navigation';
-import { COLORS, RADIUS, SPACING, TYPE } from '../../theme/tokens';
+import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../../theme/tokens';
 import { groupErrorText } from '../studiegroep/nieuw';
 import { HeadScroll } from '../../components/HeadScroll';
 import { t } from '../../i18n';
@@ -47,10 +47,10 @@ const MAX_GOAL_HOURS = Math.floor(1_000_000 / 60);
  */
 function goalOptions(memberCount: number, current: number | null): { label: string; minutes: number | null }[] {
   const hours = [...new Set(PER_MEMBER.map((each) => Math.max(10, Math.round((each * Math.max(1, memberCount)) / 10) * 10)))];
-  const options = [{ label: t('Geen doel', 'No goal'), minutes: null as number | null }, ...hours.map((hour) => ({ label: `${hour}u`, minutes: hour * 60 }))];
+  const options = [{ label: t('Geen doel', 'No goal'), minutes: null as number | null }, ...hours.map((hour) => ({ label: t(`${hour}u`, `${hour}h`), minutes: hour * 60 }))];
   // Een doel dat iemand zelf invulde, blijft als pil staan.
   if (current && !options.some((option) => option.minutes === current)) options.push({ label: formatSpan(current * 60), minutes: current });
-  return options;
+  return options.sort((a, b) => (a.minutes ?? 0) - (b.minutes ?? 0));
 }
 
 export default function StudiegroepInstellingenScreen() {
@@ -260,6 +260,9 @@ export default function StudiegroepInstellingenScreen() {
               {formatSpan(group.weekSeconds)}
               {group.weeklyGoalMinutes ? t(` van de ${formatSpan(group.weeklyGoalMinutes * 60)}`, ` of ${formatSpan(group.weeklyGoalMinutes * 60)}`) : ''}
             </Text>
+            {group.weeklyGoalMinutes && group.weekSeconds >= group.weeklyGoalMinutes * 60 ? (
+              <Text style={styles.reached}>{t('Jullie doel van deze week is gehaald.', 'You reached this week\'s goal together.')}</Text>
+            ) : null}
             {group.isOwner ? (
               <>
                 <Text style={styles.hint}>
@@ -345,6 +348,7 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: COLORS.paper },
   content: { padding: SPACING.lg, gap: SPACING.lg, paddingBottom: SPACING.xxl },
   part: { gap: SPACING.sm },
+  reached: { ...TYPE.small, fontFamily: FONTS.semibold, color: COLORS.okInk },
   hint: { ...TYPE.small, color: COLORS.muted },
   big: { ...TYPE.sectionTitle, color: COLORS.ink },
   code: {

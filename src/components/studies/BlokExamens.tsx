@@ -1542,6 +1542,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  nextLine: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
+  nextName: { flex: 1 },
   nextChip: {
     fontFamily: FONTS.semibold,
     fontSize: 13,
@@ -1568,13 +1570,11 @@ export function NextExamCard({ exams, today }: { exams: { subjectLabel: string; 
     .filter((exam) => !examStarted(exam, today))
     .sort((a, b) => a.date.localeCompare(b.date) || (a.time ?? '99').localeCompare(b.time ?? '99'))[0];
   const days = next ? daysBetween(today, next.date) : 0;
-  const title = next
-    ? `${next.subjectLabel}, ${examWhen(next, today)}`
-    : t('Vul je examens in', 'Add your exams');
+  const title = next ? next.subjectLabel : t('Vul je examens in', 'Add your exams');
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={next ? t(`Volgend examen: ${title}`, `Next exam: ${title}`) : title}
+      accessibilityLabel={next ? t(`Volgend examen: ${title}, ${examWhen(next, today)}`, `Next exam: ${title}, ${examWhen(next, today)}`) : title}
       onPress={() => router.push({ pathname: '/kalender', params: { tab: 'planning', blok: '1', n: String(Date.now()) } })}
       style={({ pressed }) => [styles.next, pressed && styles.pressed]}
     >
@@ -1582,10 +1582,20 @@ export function NextExamCard({ exams, today }: { exams: { subjectLabel: string; 
         {next ? <PencilLine color={COLORS.lowInk} size={20} /> : <Plus color={COLORS.lowInk} size={20} />}
       </View>
       <View style={styles.rowText}>
-        {next ? <Text style={styles.kicker}>{t('VOLGEND EXAMEN', 'NEXT EXAM')}</Text> : null}
-        <Text style={styles.rowName} numberOfLines={next ? 1 : 2}>
-          {title}
-        </Text>
+        {/* De dag bij het opschrift: achter de naam van het vak werd net die afgekapt. */}
+        {next ? (
+          <Text style={styles.kicker} numberOfLines={1}>
+            {t(`EXAMEN ${examWhen(next, today)}`, `EXAM ${examWhen(next, today)}`).toUpperCase()}
+          </Text>
+        ) : null}
+        <View style={styles.nextLine}>
+          <Text style={[styles.rowName, styles.nextName]} numberOfLines={next ? 1 : 2}>
+            {title}
+          </Text>
+          {next && days > 0 ? (
+            <Text style={styles.nextChip}>{days === 1 ? t('morgen', 'tomorrow') : t(`over ${days} dagen`, `in ${days} days`)}</Text>
+          ) : null}
+        </View>
         {next ? null : (
           <Text style={styles.rowDetail}>
             {t(
@@ -1595,11 +1605,7 @@ export function NextExamCard({ exams, today }: { exams: { subjectLabel: string; 
           </Text>
         )}
       </View>
-      {next && days > 0 ? (
-        <Text style={styles.nextChip}>{days === 1 ? t('morgen', 'tomorrow') : t(`over ${days} dagen`, `in ${days} days`)}</Text>
-      ) : (
-        <ChevronRight color={COLORS.muted} size={18} />
-      )}
+      {next && days > 0 ? null : <ChevronRight color={COLORS.muted} size={18} />}
     </Pressable>
   );
 }

@@ -183,6 +183,13 @@ export function apiOrigin(): string {
   return Platform.OS === 'web' ? '' : baseUrl();
 }
 
+/** Een fout zonder uitleg van de server, meestal een storingspagina. Met de code, voor wie het meldt. */
+function withoutMessage(status: number): string {
+  return status >= 500
+    ? t(`vtk.be antwoordt even niet. Probeer het straks opnieuw. (${status})`, `vtk.be is not responding right now. Try again later. (${status})`)
+    : t(`Dat lukte niet. (${status})`, `That did not work. (${status})`);
+}
+
 async function liveApiFetch<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), options.timeout ?? 12_000);
@@ -209,15 +216,22 @@ async function liveApiFetch<T>(path: string, options: RequestOptions = {}): Prom
     options.signal?.removeEventListener('abort', onAbort);
   }
 
-  const payload = (await response.json().catch(() => null)) as (T & AppErrorBody) | null;
+  let unreadable: unknown = null;
+  const payload = (await response.json().catch((error: unknown) => {
+    unreadable = error ?? true;
+    return null;
+  })) as (T & AppErrorBody) | null;
 
   if (!response.ok) {
     throw new ApiError(
-      payload?.message ?? payload?.error ?? `HTTP ${response.status}`,
+      payload?.message ?? payload?.error ?? withoutMessage(response.status),
       response.status,
       payload?.error,
     );
   }
+  // Wel een antwoord, maar geen van vtk.be: de inlogpagina van een wifi, of afgebroken onderweg.
+  // Dat is geen verbinding, en geen weigering: anders viel een pauze uit de wachtrij weg.
+  if (unreadable) throw new NetworkError(unreadable);
   if (payload === null) throw new ApiError(t('Leeg antwoord', 'Empty response'), response.status);
   return payload;
 }

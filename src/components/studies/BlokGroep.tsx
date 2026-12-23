@@ -862,7 +862,7 @@ const styles = StyleSheet.create({
   more: { minHeight: 52, alignItems: 'center', justifyContent: 'center' },
   moreText: { fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.strong },
   hint: { ...TYPE.small, color: COLORS.muted, marginTop: SPACING.sm, paddingHorizontal: SPACING.xs },
-  gridCard: { paddingHorizontal: SPACING.xs, paddingBottom: SPACING.xs },
+  gridCard: { paddingHorizontal: SPACING.xs, paddingBottom: SPACING.md },
   grid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: SPACING.lg },
   tile: { width: '25%', alignItems: 'center', gap: 4, paddingHorizontal: 2 },
   tileAvatar: { padding: 3, borderRadius: 20, borderWidth: 3, borderColor: 'transparent' },

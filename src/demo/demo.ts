@@ -61,6 +61,10 @@ import {
   type AppToday,
   type AppViewer,
   type AppVouchers,
+  type AppStudyBreakRequest,
+  type AppStudyGroupCity,
+  type AppStudyGroupCityPeriod,
+  type AppStudyGroupExams,
 } from '../api/contract';
 
 /**
@@ -165,6 +169,10 @@ type DemoMutableState = {
   studyCoins: number;
   studyAvatar: string | null;
   studyTheme: string;
+  studyShareExams: boolean;
+  studyBreakComing: boolean;
+  /** Examens van groepsgenoten die je al succes wenste. */
+  studyWished: string[];
   studyOwned: string[];
   studyDailyGoalMinutes: number;
   studyWeeklyGoalMinutes: number | null;
@@ -201,6 +209,9 @@ function createInitialState(): DemoMutableState {
     studyCoins: 185,
     studyAvatar: 'tandwiel',
     studyTheme: 'gewoon',
+    studyShareExams: true,
+    studyBreakComing: false,
+    studyWished: [],
     studyOwned: ['avatar:tandwiel', 'theme:gewoon'],
     studyDailyGoalMinutes: 120,
     studyWeeklyGoalMinutes: 720,
@@ -1079,6 +1090,56 @@ function buildStudyOverview(): AppStudyOverview {
       completed: false,
     })),
   };
+}
+
+/** Wat de groep bouwde: ieders gebouwen, met de werf van wie nu bezig is. */
+function buildStudyGroupCity(period: AppStudyGroupCityPeriod, back: number): AppStudyGroupCity {
+  const built = (id: string, userId: string, building: string, minutes: number, completed = true, live = false) => ({
+    id: `demo-group-${id}`,
+    userId,
+    building,
+    seconds: minutes * 60,
+    completed,
+    live,
+  });
+  const running = state.studySession?.build;
+  const builds = back > 0 ? [] : [
+    built('1', 'demo-user-vtk', 'cba', 60),
+    built('2', 'demo-friend-lotte', 'alma3', 75),
+    built('3', 'demo-friend-wout', 'kot', 40),
+    built('4', 'demo-friend-lotte', 'park', 210),
+    built('5', 'demo-friend-wout', 'fonske', 30),
+    built('6', 'demo-friend-lotte', 'alma3', 39, false, true),
+    ...(running ? [{ ...built('7', 'demo-user-vtk', running.building, 0, false, true), seconds: running.seconds }] : []),
+  ];
+  return { period, back, from: brusselsDateKey(-6 - 7 * back), to: brusselsDateKey(-7 * back), hasOlder: false, total: builds.length, builds };
+}
+
+/** De examens van de groep: die uit je eigen blokkalender als je ze deelt, en die van je vrienden. */
+function buildStudyGroupExams(): AppStudyGroupExams {
+  const friend = (userId: string, subject: string, days: number, time: string) => {
+    const id = `${userId}-${days}`;
+    return { id, userId, subject, date: brusselsDateKey(days), time, wished: state.studyWished.includes(id) };
+  };
+  const mine = state.studyShareExams
+    ? state.planningBlock.exams.map((exam) => ({
+        id: exam.id,
+        userId: 'demo-user-vtk',
+        subject: exam.subjectLabel ?? '',
+        date: exam.date,
+        time: exam.time,
+        wished: false,
+        wishes: 0,
+      }))
+    : [];
+  const exams = [
+    ...mine,
+    friend('demo-friend-lotte', t('Thermodynamica', 'Thermodynamics'), 20, '14:00'),
+    friend('demo-friend-lotte', t('Elektrische Netwerken', 'Electrical Networks'), 26, '09:00'),
+    friend('demo-friend-wout', t('Lineaire Algebra', 'Linear Algebra'), 14, '09:00'),
+    friend('demo-friend-wout', t('Algoritmen & Datastructuren', 'Algorithms & Data Structures'), 23, '09:00'),
+  ].sort((a, b) => a.date.localeCompare(b.date));
+  return { today: brusselsDateKey(0), exams, shareExams: state.studyShareExams };
 }
 
 function buildStudyCity(period: AppStudyCityPeriod, back: number): AppStudyCity {
@@ -2087,11 +2148,41 @@ export async function handleDemoRequest(
       return buildStudyMemberStats(userId, (params.get('periode') as AppStudyMemberStats['period'] | null) ?? 'week', Number(params.get('terug') ?? 0) || 0);
     }
   }
+  if (/^\/api\/app\/v1\/studeren\/groepen\/[^/]+\/eiland$/.test(pathname)) {
+    return buildStudyGroupCity((params.get('periode') as AppStudyGroupCityPeriod | null) ?? 'week', Number(params.get('terug') ?? 0) || 0);
+  }
+  if (/^\/api\/app\/v1\/studeren\/groepen\/[^/]+\/examens$/.test(pathname)) return buildStudyGroupExams();
   if (pathname === '/api/app/v1/studeren/examens') {
-    return { today: isoAt(0, 12, 0).slice(0, 10), others: [], mine: [], shareExams: true };
+    const body = (options.body ?? {}) as { share?: boolean };
+    if (method === 'PUT' && typeof body.share === 'boolean') state.studyShareExams = body.share;
+    return { today: brusselsDateKey(0), others: [], mine: [], shareExams: state.studyShareExams };
+  }
+  if (pathname === '/api/app/v1/studeren/examens/succes') {
+    const { examId } = (options.body ?? {}) as { examId?: string };
+    if (examId) state.studyWished.push(examId);
+    return { sent: true };
   }
   if (pathname.startsWith('/api/app/v1/studeren/')) {
+    const breakMatch = /^\/api\/app\/v1\/studeren\/pauzes\/([^/]+)(\/kom)?$/.exec(pathname);
+    if (breakMatch) {
+      if (breakMatch[2]) state.studyBreakComing = method === 'POST';
+      return {
+        id: breakMatch[1],
+        groupId: 'demo-study-grp-1',
+        groupName: 'Arenberg Blokkers',
+        fromId: 'demo-friend-lotte',
+        fromName: 'Lotte Peeters',
+        at: new Date(Date.now() - 2 * 60_000).toISOString(),
+        openUntil: new Date(Date.now() + 28 * 60_000).toISOString(),
+        coming: [
+          { userId: 'demo-friend-wout', name: 'Wout Janssens', at: new Date(Date.now() - 60_000).toISOString() },
+          ...(state.studyBreakComing ? [{ userId: 'demo-user-vtk', name: 'Demo Student', at: new Date().toISOString() }] : []),
+        ],
+      } satisfies AppStudyBreakRequest;
+    }
     if (pathname.endsWith('/bericht')) return { sent: 0 };
+    // Een keer aanpassen of weggooien: het antwoord zegt enkel wat het met je bakstenen deed.
+    if (pathname.startsWith('/api/app/v1/studeren/sessies/')) return { seconds: 0, coinsLost: 0, coins: state.studyCoins };
     if (pathname.endsWith('/bezoeker')) {
       const body = (options.body ?? {}) as { key?: AppStudyCity['visitors'] extends (infer U)[] | undefined ? U : never };
       return { key: body.key ?? 'lemaitre', coins: 5, first: true, balance: state.studyCoins };

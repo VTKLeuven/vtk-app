@@ -136,7 +136,7 @@ export default function BlokWinkelScreen() {
           <FigurePortrait look={shop.look} size={56} />
         ) : (
           <View style={styles.figureEmpty}>
-            <UserRound color={COLORS.strong} size={26} />
+            <UserRound color={COLORS.onYellow} size={26} />
           </View>
         )}
         <View style={styles.flex}>
@@ -157,7 +157,7 @@ export default function BlokWinkelScreen() {
             <Image cachePolicy="memory-disk" source={{ uri: viewer.avatarUrl }} style={styles.photoImage} contentFit="cover" />
           ) : (
             <View style={styles.figureEmpty}>
-              <UserRound color={COLORS.strong} size={26} />
+              <UserRound color={COLORS.onYellow} size={26} />
             </View>
           )}
           <View style={[styles.flex, styles.photoText]}>
@@ -232,7 +232,7 @@ export default function BlokWinkelScreen() {
               <View style={[styles.flex, styles.themeText]}>
                 <Text style={styles.name}>{THEME_NAMES[theme.key]}</Text>
                 <Button
-                  label={buyLabel(shop.coins, theme.price, has, active, t('Kiezen', 'Choose'), t('Gekozen', 'Chosen'))}
+                  label={active ? t('Gekozen', 'Chosen') : buyLabel(shop.coins, theme.price, has, t('Kiezen', 'Choose'))}
                   variant={has ? 'ghost' : 'primary'}
                   disabled={busy || active || (!has && shop.coins < theme.price)}
                   onPress={() => void run(has ? [{ theme: theme.key }] : [{ buy: `theme:${theme.key}` }, { theme: theme.key }])}
@@ -276,24 +276,25 @@ export default function BlokWinkelScreen() {
                 ))}
               </View>
             ) : null}
-            <Button
-              label={
-                item.earned && !owned
-                  ? (EARNED_HOW[item.key] ?? t('Nog niet verdiend', 'Not earned yet'))
-                  : buyLabel(shop.coins, item.price, owned, wearing, t('Aandoen', 'Use'), t('Mijn foto terugzetten', 'Use my photo again'))
-              }
-              disabled={item.earned ? !owned : !owned && shop.coins < item.price}
-              busy={busy}
-              onPress={() =>
-                void run(
-                  wearing
-                    ? [{ avatar: null }]
-                    : owned
-                      ? [{ avatar: shown }]
-                      : [{ buy: `avatar:${item.key}` }, { avatar: shown }],
-                )
-              }
-            />
+            {wearing ? (
+              // Terug naar je foto doe je in de kaart hierboven; tweemaal dezelfde knop was verwarrend.
+              <Text style={styles.worn}>{t('Dit is nu je avatar', 'This is your avatar now')}</Text>
+            ) : (
+              <Button
+                label={
+                  item.earned && !owned
+                    ? (EARNED_HOW[item.key] ?? t('Nog niet verdiend', 'Not earned yet'))
+                    : buyLabel(shop.coins, item.price, owned, t('Aandoen', 'Use'))
+                }
+                disabled={item.earned ? !owned : !owned && shop.coins < item.price}
+                busy={busy}
+                onPress={() =>
+                  void run(
+                    owned ? [{ avatar: shown }] : [{ buy: `avatar:${item.key}` }, { avatar: shown }],
+                  )
+                }
+              />
+            )}
           </Card>
           <View style={styles.grid}>
             {byPrice(all.filter((entry) => entry.shelf === tab)).map((entry) => {
@@ -357,8 +358,7 @@ function byPrice<T extends { price: number }>(items: readonly T[]): T[] {
   return [...items].sort((a, b) => a.price - b.price);
 }
 
-function buyLabel(coins: number, price: number, owned: boolean, active: boolean, use: string, inUse: string): string {
-  if (active) return inUse;
+function buyLabel(coins: number, price: number, owned: boolean, use: string): string {
   if (owned) return use;
   if (coins < price) return t(`Nog ${price - coins} bakstenen te gaan`, `${price - coins} bricks to go`);
   return t(`Kopen voor ${price} bakstenen`, `Buy for ${price} bricks`);
@@ -394,6 +394,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   hint: { ...TYPE.small, color: COLORS.muted },
+  worn: { ...TYPE.small, color: COLORS.body, textAlign: 'center' },
   photo: { flexDirection: 'row', alignItems: 'flex-start', gap: SPACING.md },
   photoImage: { width: 56, height: 56, borderRadius: 16 },
   photoText: { gap: SPACING.xs },
