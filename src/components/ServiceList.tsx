@@ -250,8 +250,9 @@ function ExtraLink({
  * zin. In het Engels stuurt de server "until 18:00" en "tue 12:35".
  */
 function statusLine(service: AppServiceStatus, locale: AppLocale): string {
-  const detail = service.detail.trim();
-  if (service.unavailable) return detail;
+  if (service.unavailable) return service.detail.trim();
+  // "Vanavond 21:00" past niet in een tegel; het uur zegt het al.
+  const detail = service.detail.trim().replace(/^(vanavond|vandaag|tonight|today)\s+(om |at )?(?=\d)/i, '');
   if (locale === 'en') {
     if (service.openNow) return detail.startsWith('until') ? `Open ${detail}` : 'Open now';
     if (detail === 'closed') return 'Closed';

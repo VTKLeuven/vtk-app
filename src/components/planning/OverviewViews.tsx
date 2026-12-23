@@ -104,7 +104,7 @@ export function CourseList({
               </View>
               <View style={styles.courseBarRow}>
                 <ProgressBar row={row} />
-                {row.missed > 0 ? <Text style={styles.catchup}>{row.missed} in te halen</Text> : null}
+                {row.missed > 0 ? <Text style={styles.catchup}>{t(`${row.missed} in te halen`, `${row.missed} to catch up`)}</Text> : null}
               </View>
             </Pressable>
             {expanded ? (
@@ -143,10 +143,10 @@ function CourseDetail({
     <View style={styles.detail}>
       <View style={styles.badges}>
         <Text style={[styles.badge, styles.badgeMuted]}>
-          {row.done} van {row.past} voorbije afgevinkt
+          {t(`${row.done} van ${row.past} voorbije afgevinkt`, `${row.done} of ${row.past} past checked off`)}
         </Text>
-        {row.missed > 0 ? <Text style={[styles.badge, styles.badgeCatchup]}>{row.missed} in te halen</Text> : null}
-        <Text style={[styles.badge, styles.badgeMuted]}>{row.upcoming} nog te komen</Text>
+        {row.missed > 0 ? <Text style={[styles.badge, styles.badgeCatchup]}>{t(`${row.missed} in te halen`, `${row.missed} to catch up`)}</Text> : null}
+        <Text style={[styles.badge, styles.badgeMuted]}>{t(`${row.upcoming} nog te komen`, `${row.upcoming} still to come`)}</Text>
         {catalogue ? (
           <Pressable accessibilityRole="link" onPress={() => onOpenCourse(catalogue[1])} hitSlop={4}>
             <Text style={[styles.badge, styles.badgeLink]}>{t('Vak openen', 'Open course')}</Text>
@@ -260,6 +260,9 @@ const WEEK_WIDTH = 38;
 const RATIO_WIDTH = 92;
 const ROW_HEIGHT = 58;
 
+/** Een lang woord ("Thermodynamica") kleiner, want anders breekt het middenin af. */
+const longestWord = (label: string) => Math.max(...label.split(/\s+/).map((word) => word.length));
+
 function squareStyle(s: OverviewSession) {
   const base = s.past
     ? s.missed
@@ -272,11 +275,13 @@ function squareStyle(s: OverviewSession) {
 export function SemesterGrid({ data, onCourse }: { data: SemesterView; onCourse: (key: string) => void }) {
   const [width, setWidth] = useState(0);
   const weeks = data.mondays.length;
+  // Weinig weken: dan vullen ze samen de kaart, in plaats van rechts een lege strook te laten.
+  const weekWidth = Math.max(WEEK_WIDTH, Math.floor((width - NAME_WIDTH - RATIO_WIDTH) / weeks));
   const currentIndex = data.current === null ? null : data.current - data.firstWeek;
   // Open op de huidige week, met een paar weken ervoor in beeld.
   const initialX = useMemo(
-    () => (currentIndex === null ? 0 : Math.max(0, (currentIndex - 2) * WEEK_WIDTH)),
-    [currentIndex],
+    () => (currentIndex === null ? 0 : Math.max(0, (currentIndex - 2) * weekWidth)),
+    [currentIndex, weekWidth],
   );
 
   return (
@@ -305,7 +310,7 @@ export function SemesterGrid({ data, onCourse }: { data: SemesterView; onCourse:
               onPress={() => onCourse(row.key)}
               style={({ pressed }) => [styles.nameCell, styles.gridRow, pressed && styles.pressed]}
             >
-              <Text style={styles.gridName} numberOfLines={3}>
+              <Text style={[styles.gridName, longestWord(row.label) > 13 && styles.gridNameLong]} numberOfLines={3}>
                 {row.label}
               </Text>
             </Pressable>
@@ -322,7 +327,7 @@ export function SemesterGrid({ data, onCourse }: { data: SemesterView; onCourse:
               {data.mondays.map((monday, i) => {
                 const now = currentIndex === i;
                 return (
-                  <View key={monday} style={[styles.weekHead, now && styles.weekNow]}>
+                  <View key={monday} style={[styles.weekHead, { width: weekWidth }, now && styles.weekNow]}>
                     <Text style={[styles.weekLabel, now && styles.weekLabelNow]}>W{data.firstWeek + i}</Text>
                     <Text style={styles.weekDate}>{dayMonth(monday)}</Text>
                   </View>
@@ -337,7 +342,7 @@ export function SemesterGrid({ data, onCourse }: { data: SemesterView; onCourse:
                 {Array.from({ length: weeks }, (_, i) => {
                   const sessions = row.sessions.filter((s) => s.week === data.firstWeek + i);
                   return (
-                    <View key={i} style={[styles.weekCell, currentIndex === i && styles.weekNow]}>
+                    <View key={i} style={[styles.weekCell, { width: weekWidth }, currentIndex === i && styles.weekNow]}>
                       {sessions.map((s) => (
                         <View key={s.session.uid} style={[styles.square, squareStyle(s)]} />
                       ))}
@@ -479,6 +484,7 @@ const styles = StyleSheet.create({
   gridHeadText: { fontFamily: FONTS.medium, fontSize: 12, color: COLORS.muted },
   nameCell: { justifyContent: 'center', paddingHorizontal: SPACING.md },
   gridRow: { height: ROW_HEIGHT, borderBottomWidth: 1, borderBottomColor: COLORS.line },
+  gridNameLong: { fontSize: 11, lineHeight: 14 },
   gridName: { fontFamily: FONTS.medium, fontSize: 12.5, lineHeight: 16, color: COLORS.ink },
   weekHead: { width: WEEK_WIDTH, alignItems: 'center', justifyContent: 'center' },
   weekNow: { backgroundColor: COLORS.paper2 },

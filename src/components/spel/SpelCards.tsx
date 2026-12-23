@@ -73,7 +73,9 @@ export function QuizCard({ quiz, onPress }: { quiz: AppQuizSummary | null; onPre
               : t(`${leader.name} staat eerst met ${leader.score}`, `${leader.name} leads with ${leader.score}`)}
           </Text>
         ) : others > 0 ? (
-          <Text style={styles.subtle}>{t(`${others} vrienden speelden al`, `${others} friends played already`)}</Text>
+          <Text style={styles.subtle}>
+            {others === 1 ? t('1 vriend speelde al', '1 friend played already') : t(`${others} vrienden speelden al`, `${others} friends played already`)}
+          </Text>
         ) : null}
       </View>
       <View style={styles.pill}>

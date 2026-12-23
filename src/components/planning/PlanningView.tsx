@@ -1267,9 +1267,9 @@ const DayColumn = memo(function DayColumn({
               block.title,
               block.time,
               block.place,
-              block.mandatory ? 'verplicht' : null,
-              block.done ? 'afgevinkt' : null,
-              block.hidden ? 'verborgen' : null,
+              block.mandatory ? t('verplicht', 'mandatory') : null,
+              block.done ? t('afgevinkt', 'checked off') : null,
+              block.hidden ? t('verborgen', 'hidden') : null,
               block.friends ? t(`met ${block.friends.join(', ')}`, `with ${block.friends.join(', ')}`) : null,
             ]
               .filter(Boolean)
@@ -1396,7 +1396,7 @@ function Progress({
         </View>
       ) : null}
       <Text style={styles.progressTitle}>
-        {totals.done} van {total} lessen afgevinkt
+        {t(`${totals.done} van ${total} lessen afgevinkt`, `${totals.done} of ${total} classes checked off`)}
       </Text>
       <View
         style={styles.progressBar}

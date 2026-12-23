@@ -18,6 +18,9 @@ export function SettingGroup({ title, children }: { title?: string; children: Re
   );
 }
 
+/** Zo'n waarde ("Uit", "Donker") blijft altijd heel; het label gaat dan over twee regels. */
+const SHORT = 8;
+
 /** Eén instelling die iets opent: een blad om te kiezen, of een scherm. `value` is wat er nu staat. */
 export function SettingRow({
   icon: Icon,
@@ -48,7 +51,7 @@ export function SettingRow({
         {hint ? <Text style={styles.hint}>{hint}</Text> : null}
       </View>
       {value ? (
-        <Text style={styles.value} numberOfLines={1}>
+        <Text style={[styles.value, value.length <= SHORT && styles.fixed]} numberOfLines={1}>
           {value}
         </Text>
       ) : null}

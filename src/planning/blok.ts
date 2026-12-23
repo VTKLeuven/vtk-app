@@ -34,6 +34,14 @@ export type BlokView = {
   /** Wat je kan kiezen bij een vak: eerst de eigen vakken, dan die uit het lessenrooster. */
   options: { key: string; label: string }[];
   day: (date: string) => BlokDay;
+  /** Wat er voor een vak nog open staat, op datum; ook wat je nog moet inhalen. */
+  openTasks: (key: string) => AppPlanningTask[];
+  /** Hoe alle taken van een vak heten, ook wat af is. */
+  titles: (key: string) => string[];
+  /** De vrije dagen en de dagen met een examen in een periode: daar plannen we niets op. */
+  closedDays: (from: string, until: string) => string[];
+  /** De vakken uit je lessenrooster waar nog geen examen en geen taak bij staat. */
+  unplanned: { key: string; label: string }[];
   /** Taken die voorbij zijn en niet afgevinkt, oudste eerst. */
   missed: AppPlanningTask[];
   next: { exam: AppPlanningExam; days: number } | null;
@@ -74,6 +82,11 @@ export function buildBlok(planning: AppPlanning): BlokView {
   courses.forEach((c, i) => (c.colour = i));
 
   const options = courses.map((c) => ({ key: c.key, label: c.label }));
+  // Een examen op een ingetikte naam is hetzelfde vak als dat uit het lessenrooster.
+  const names = new Set(courses.map((c) => c.label.trim().toLowerCase()));
+  const unplanned = planning.subjects
+    .filter((s) => !byKey.has(s.key) && !names.has(s.label.trim().toLowerCase()))
+    .map((s) => ({ key: s.key, label: s.label }));
   for (const s of planning.subjects) if (!byKey.has(s.key)) options.push({ key: s.key, label: s.label });
 
   const free = new Set(freeDays);
@@ -92,6 +105,10 @@ export function buildBlok(planning: AppPlanning): BlokView {
     course: (key) => (key ? (byKey.get(key) ?? null) : null),
     options,
     day: (date) => ({ date, exams: examsOn.get(date) ?? [], tasks: tasksOn.get(date) ?? [], free: free.has(date) }),
+    openTasks: (key) => tasks.filter((task) => task.subject === key && !task.done).sort((a, b) => a.date.localeCompare(b.date)),
+    titles: (key) => tasks.filter((task) => task.subject === key).map((task) => task.title),
+    closedDays: (from, until) => [...new Set([...freeDays, ...exams.map((exam) => exam.date)])].filter((date) => date >= from && date <= until),
+    unplanned,
     missed: tasks.filter((t) => !t.done && t.date < today).sort((a, b) => a.date.localeCompare(b.date)),
     next: upcoming.length > 0 ? { exam: upcoming[0], days: daysBetween(today, upcoming[0].date) } : null,
     empty: exams.length === 0 && tasks.length === 0 && freeDays.length === 0,
@@ -111,6 +128,14 @@ export function shiftMonth(month: string, by: number): string {
   const [y, m] = month.split('-').map(Number);
   const d = new Date(Date.UTC(y, m - 1 + by, 1));
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+}
+
+/** De komende weken, vanaf deze: tot en met je laatste examen, minstens vier en hoogstens vijf. */
+export function comingWeeks(today: string, exams: { date: string }[]): string[][] {
+  const first = mondayOf(today);
+  const last = exams.reduce((latest, exam) => (exam.date > latest ? exam.date : latest), today);
+  const count = Math.min(5, Math.max(4, Math.floor(daysBetween(first, last) / 7) + 1));
+  return Array.from({ length: count }, (_, week) => Array.from({ length: 7 }, (_, day) => addDays(first, week * 7 + day)));
 }
 
 /** "vandaag", "morgen", "over 12 dagen". */

@@ -45,7 +45,12 @@ export default function PuntenScreen() {
   // Je vakken staan al in je planning; die neem je in één tik over.
   const planning = useResource('planning', () => fetchPlanning(locale), locale, Boolean(viewer)).data;
   const known = useMemo(() => (planning ? buildBlok(planning).options : []), [planning]);
-  const importable = known.map((o) => ({ id: o.key, name: o.label })).filter((o) => !grades.courses.some((course) => sameCourse(course, o)));
+  // Een examen op een ingetikte naam en hetzelfde vak uit het lessenrooster zijn er één; dat
+  // uit de catalogus wint, want enkel dat kent zijn studiepunten.
+  const importable = known
+    .map((o) => ({ id: o.key, name: o.label }))
+    .sort((a, b) => Number(b.id.startsWith('course:')) - Number(a.id.startsWith('course:')))
+    .filter((o, index, all) => all.findIndex((other) => sameCourse(other, o)) === index && !grades.courses.some((course) => sameCourse(course, o)));
 
   const importCourses = async () => {
     setAdding(true);

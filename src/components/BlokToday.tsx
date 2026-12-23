@@ -10,8 +10,8 @@ import { setNextStudy } from '../blokken/next';
 import { formatSpan } from '../format';
 import { t } from '../i18n';
 import { useTabRouter } from '../navigation';
-import { buildBlok, type BlokCourse } from '../planning/blok';
-import { daysBetween } from '../planning/grid';
+import { buildBlok, dayDistance, type BlokCourse } from '../planning/blok';
+import { daysBetween, shortDay } from '../planning/grid';
 import { nowInLeuven } from '../planning/now';
 import { usePlanning } from '../planning/usePlanning';
 import { COLORS, COURSE_COLORS, FONTS, PLANNING, RADIUS, SPACING, TYPE } from '../theme/tokens';
@@ -35,19 +35,42 @@ function relevant(planning: AppPlanning, today: string): boolean {
   return block.exams.some((exam) => exam.date >= today && daysBetween(today, exam.date) <= EXAM_NEAR);
 }
 
-export function BlokToday({ locale, resource, userId }: { locale: AppLocale; resource: Resource<AppPlanning>; userId: string }) {
+export function BlokToday({
+  locale,
+  resource,
+  userId,
+  showExam,
+}: {
+  locale: AppLocale;
+  resource: Resource<AppPlanning>;
+  userId: string;
+  /** De kop toont deze week evenementen en dus geen examenlijn: dan staat je volgende examen hier. */
+  showExam: boolean;
+}) {
   const { date: today } = nowInLeuven();
   if (!resource.data || !relevant(resource.data, today)) return null;
-  return <TodayCard locale={locale} resource={resource} today={today} userId={userId} />;
+  return <TodayCard locale={locale} resource={resource} today={today} userId={userId} showExam={showExam} />;
 }
 
 /**
  * "Vandaag blokken" onder "Voor jou" (december 2026): wat je vandaag wou doen, om af te
  * vinken, en hoe ver je zit met je dagdoel. De timer bij een taak opent Samen blokken met
- * het vak al klaar. Plannen zelf doe je in de blokkalender, en je volgende examen staat
- * in de kop van Home; dat staat hier dus niet nog eens.
+ * het vak al klaar. Plannen zelf doe je in de blokkalender. Je volgende examen staat in de
+ * kop van Home, behalve in een week met VTK-evenementen: dan staat het hier (`showExam`).
  */
-function TodayCard({ locale, resource, today, userId }: { locale: AppLocale; resource: Resource<AppPlanning>; today: string; userId: string }) {
+function TodayCard({
+  locale,
+  resource,
+  today,
+  userId,
+  showExam,
+}: {
+  locale: AppLocale;
+  resource: Resource<AppPlanning>;
+  today: string;
+  userId: string;
+  showExam: boolean;
+}) {
   const router = useTabRouter();
   const handle = usePlanning(locale, resource);
   const study = useResource('studeren', fetchStudyOverview, userId);
@@ -69,6 +92,7 @@ function TodayCard({ locale, resource, today, userId }: { locale: AppLocale; res
   if (!handle.data) return null;
   // De planning kan uit de leescache van gisteren komen; vandaag is dan toch vandaag.
   const view = buildBlok({ ...handle.data, today });
+  const next = view.next;
   const day = view.day(today);
   const open = day.tasks.filter((task) => !task.done);
   // Wat nog moet eerst; wat af is blijft staan zolang er plaats is, dat mag je zien.
@@ -105,6 +129,14 @@ function TodayCard({ locale, resource, today, userId }: { locale: AppLocale; res
         ) : null}
         <ChevronRight color={COLORS.muted} size={18} />
       </Pressable>
+      {showExam && next && next.days <= EXAM_NEAR ? (
+        <Text style={styles.exam}>
+          {t(
+            `Examen ${next.exam.subjectLabel} ${dayDistance(next.exam.date, today)}, ${shortDay(next.exam.date)}${next.exam.time && next.days < 2 ? ` om ${next.exam.time}` : ''}`,
+            `Exam ${next.exam.subjectLabel} ${dayDistance(next.exam.date, today)}, ${shortDay(next.exam.date)}${next.exam.time && next.days < 2 ? ` at ${next.exam.time}` : ''}`,
+          )}
+        </Text>
+      ) : null}
       {known && goal > 0 ? <ProgressBar share={overview.todaySeconds / goal} /> : null}
 
       {shown.length > 0 ? (
@@ -229,6 +261,7 @@ const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
   title: { ...TYPE.cardTitle, flex: 1, color: COLORS.ink },
   time: { ...TYPE.small, color: COLORS.body, fontVariant: ['tabular-nums'] },
+  exam: { ...TYPE.small, color: COLORS.body, marginTop: -SPACING.xs },
   empty: { ...TYPE.body, color: COLORS.muted },
   more: { ...TYPE.small, color: COLORS.muted },
   missed: { color: PLANNING.catchupText },

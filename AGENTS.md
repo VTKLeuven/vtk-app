@@ -455,8 +455,23 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
   Per vak staat er hoeveel taken af zijn en hoelang je er dit academiejaar aan zat (uit Samen
   blokken, op de naam van het vak). "Vandaag blokken" onder "Voor jou" op Home staat er enkel
   als er iets gepland of in te halen is, of vanaf vijf weken voor een examen; je volgende
-  examen staat er bewust niet bij, dat toont de kop al. Twee lokale meldingen, standaard uit
+  examen staat er enkel bij in een week met VTK-evenementen, want anders toont de kop het al
+  (`showExam`). Twee lokale meldingen, standaard uit
   (Meldingen › Blokkalender): de avond voor een examen en 's ochtends wat je die dag plande.
+  De kalender opent op de komende weken tot en met je examens (`comingWeeks`), en met de pijltjes
+  op een maand. Een tik op een vak opent `CourseSheet.tsx`: je examen, wat er open staat, de timer,
+  de documenten, leerstof verdelen en open taken herverdelen (`rearrange`). Vakken uit het
+  lessenrooster zonder examen staan er gedempt bij, zodat je er geen vergeet. **Het lokaal en een
+  notitie bij een examen staan enkel op het toestel** (`src/planning/examNotes.ts`), want
+  Burgieclan kent enkel vak, dag en uur; ze gaan mee in de melding van de avond ervoor.
+- `src/blokken/planned.ts`, `last.ts`, `breather.ts`, `src/components/studies/BlokKlok.tsx` - Samen
+  blokken aan je planning (december 2026). Onder "Waaraan werk je?" staan bovenaan je taken van
+  vandaag uit de blokkalender; vink je er een af in een sessie, dan is ze daar ook af (herkend aan
+  de naam en het vak). Na een sessie staan je vak en open taken tot het einde van de dag weer klaar.
+  Tijdens een sessie kan je van vak wisselen (**de server hangt de hele sessie eraan**), een taak
+  toevoegen en de documenten van je vak openen. De grote klok gaat enkel open als je erom vraagt,
+  want ze houdt het scherm aan. "Even pauze?" staat in `BlokKlaar`; op het startscherm vervangt
+  "Pauze tot 14:35" de uitleg bij de timer, er komt daar niets bij.
 - `src/screens/punten.tsx`, `src/grades.ts` - Punten berekenen (december 2026, vanuit Kalender ›
   Planning › Blok en Zoeken): gemiddelde gewogen op studiepunten, wat je op een examen nog
   moet halen na een project of toets, en wat de rest moet zijn voor het gemiddelde dat je wil.

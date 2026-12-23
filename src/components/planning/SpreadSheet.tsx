@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { t } from '../../i18n';
 import type { BlokView as Blok } from '../../planning/blok';
-import { addDays, shortDay } from '../../planning/grid';
-import { openDays, spread, type SpreadPart } from '../../planning/spread';
+import { addDays, shortDay, weekdayOf } from '../../planning/grid';
+import { nextNumber, openDays, spread, type SpreadPart } from '../../planning/spread';
 import type { PlanningHandle } from '../../planning/usePlanning';
-import { COLORS, FONTS, SPACING, TYPE } from '../../theme/tokens';
+import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../../theme/tokens';
 import { Choices } from '../studies/blokArt';
 import { Button, CardList } from '../ui';
-import { capital, CoursePicker, DayField, Stepper, type Picked } from './BlokForms';
+import { capital, CoursePicker, DayField, Stepper, WEEKDAYS, type Picked } from './BlokForms';
 import { Sheet } from './PlanningSheets';
 
 type Unit = 'chapter' | 'lecture' | 'exercise';
@@ -19,10 +19,13 @@ const UNITS: { value: Unit; label: string; one: string; many: string }[] = [
   { value: 'exercise', label: t('Oefenzittingen', 'Exercise sessions'), one: t('Oefenzitting', 'Exercise session'), many: t('Oefenzitting', 'Exercise sessions') },
 ];
 
-function titleOf(part: SpreadPart, unit: Unit): string {
+/** `first` is het nummer waar je begint: H1 tot H4 deed je misschien al. */
+function titleOf(part: SpreadPart, unit: Unit, first: number): string {
   if ('repeat' in part) return t('Herhalen', 'Revise');
   const names = UNITS.find((entry) => entry.value === unit) ?? UNITS[0];
-  return part.from === part.to ? `${names.one} ${part.from}` : `${names.many} ${part.from} - ${part.to}`;
+  const from = part.from + first - 1;
+  const to = part.to + first - 1;
+  return from === to ? `${names.one} ${from}` : `${names.many} ${from} - ${to}`;
 }
 
 /**
@@ -31,13 +34,28 @@ function titleOf(part: SpreadPart, unit: Unit): string {
  * Vrije dagen en dagen met een examen slaan we over. Alles wat erin komt, is een
  * gewone taak: verplaatsen, wijzigen of weggooien kan daarna per dag.
  */
-export function SpreadSheet({ view, handle, onDone }: { view: Blok; handle: PlanningHandle; onDone: (first: string | null) => void }) {
+export function SpreadSheet({
+  view,
+  handle,
+  initial = null,
+  onDone,
+}: {
+  view: Blok;
+  handle: PlanningHandle;
+  /** Het vak waarvoor je het opende; anders stellen we er een voor. */
+  initial?: Picked | null;
+  onDone: (first: string | null) => void;
+}) {
   const upcoming = view.courses.filter((course) => course.exam && course.exam.date > view.today);
   // Het eerste examen waar nog niets voor gepland staat, anders gewoon het eerste.
   const suggested = upcoming.find((course) => course.tasks === 0) ?? upcoming[0] ?? null;
-  const [course, setCourse] = useState<Picked | null>(suggested ? { key: suggested.key, label: suggested.label } : null);
+  const [course, setCourse] = useState<Picked | null>(initial ?? (suggested ? { key: suggested.key, label: suggested.label } : null));
   const [unit, setUnit] = useState<Unit>('chapter');
   const [count, setCount] = useState(8);
+  // Na wat er al gepland staat, tot je zelf een nummer kiest.
+  const [chosenFirst, setFirst] = useState<number | null>(null);
+  /** Weekdagen waarop je nooit studeert, maandag is 0. */
+  const [off, setOff] = useState<number[]>([]);
   const [repeat, setRepeat] = useState(1);
   const [chosenFrom, setFrom] = useState(view.today);
   const from = chosenFrom < view.today ? view.today : chosenFrom;
@@ -54,9 +72,13 @@ export function SpreadSheet({ view, handle, onDone }: { view: Blok; handle: Plan
   const skip = new Set<string>();
   for (let day = from; day <= until; day = addDays(day, 1)) {
     const content = view.day(day);
-    if (content.free || content.exams.length > 0) skip.add(day);
+    if (content.free || content.exams.length > 0 || off.includes(weekdayOf(day))) skip.add(day);
   }
   const parts = spread(count, openDays(from, until, skip), repeat);
+
+  // Terwijl het bewaart komen er taken bij; dan mag het voorstel niet meeschuiven.
+  const [frozenFirst, setFrozenFirst] = useState<number | null>(null);
+  const first = chosenFirst ?? frozenFirst ?? (course ? nextNumber(view.titles(course.key), unit) : 1);
 
   // Blad dicht terwijl het nog bewaart: dan stopt het daar. Wat er al in staat, blijft staan.
   const closed = useRef(false);
@@ -70,11 +92,12 @@ export function SpreadSheet({ view, handle, onDone }: { view: Blok; handle: Plan
   const save = async () => {
     if (!course || parts.length === 0) return;
     setProblem(null);
+    setFrozenFirst(first);
     // Wat er na een mislukte poging al in staat, komt er niet nog eens bij.
     for (let index = placed ?? 0; index < parts.length; index++) {
       setPlaced(index);
       if (closed.current) return;
-      const ok = await handle.run({ op: 'addTask', task: { date: parts[index].date, subject: course.key, title: titleOf(parts[index], unit) } });
+      const ok = await handle.run({ op: 'addTask', task: { date: parts[index].date, subject: course.key, title: titleOf(parts[index], unit, first) } });
       if (!ok) {
         setProblem(
           index === 0
@@ -100,6 +123,7 @@ export function SpreadSheet({ view, handle, onDone }: { view: Blok; handle: Plan
         <Text style={styles.label}>{t('Wat', 'What')}</Text>
         <Choices value={unit} options={UNITS} onChange={setUnit} />
         <Stepper label={t('Hoeveel zijn het er?', 'How many are there?')} value={count} min={1} max={60} onChange={setCount} />
+        <Stepper label={t('Vanaf nummer', 'Starting at number')} value={first} min={1} max={60} onChange={setFirst} />
         <Stepper label={t('Dagen om te herhalen op het einde', 'Days to revise at the end')} value={repeat} min={0} max={7} onChange={setRepeat} />
 
         <Text style={styles.label}>{t('Van', 'From')}</Text>
@@ -112,6 +136,24 @@ export function SpreadSheet({ view, handle, onDone }: { view: Blok; handle: Plan
         {chosenUntil && exam && until >= exam.date ? (
           <Text style={styles.hint}>{t(`Let op: je examen is op ${shortDay(exam.date)}.`, `Note: your exam is on ${shortDay(exam.date)}.`)}</Text>
         ) : null}
+        <Text style={styles.label}>{t('Nooit op', 'Never on')}</Text>
+        <View style={styles.week}>
+          {WEEKDAYS.map((name, index) => {
+            const chosen = off.includes(index);
+            return (
+              <Pressable
+                key={name}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: chosen }}
+                accessibilityLabel={name}
+                onPress={() => setOff(chosen ? off.filter((day) => day !== index) : [...off, index])}
+                style={[styles.weekday, chosen && styles.weekdayOn]}
+              >
+                <Text style={[styles.weekdayText, chosen && styles.weekdayTextOn]}>{name}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
       </View>
 
       <Text style={styles.label}>{t('Dat geeft', 'That gives')}</Text>
@@ -126,7 +168,7 @@ export function SpreadSheet({ view, handle, onDone }: { view: Blok; handle: Plan
             return (
               <View key={part.date} style={styles.part}>
                 <Text style={styles.partDay}>{capital(shortDay(part.date))}</Text>
-                <Text style={styles.partTitle}>{titleOf(part, unit)}</Text>
+                <Text style={styles.partTitle}>{titleOf(part, unit, first)}</Text>
                 {others > 0 ? <Text style={styles.hint}>{t(`naast ${others} andere`, `next to ${others} other`)}</Text> : null}
               </View>
             );
@@ -153,6 +195,11 @@ export function SpreadSheet({ view, handle, onDone }: { view: Blok; handle: Plan
 }
 
 const styles = StyleSheet.create({
+  week: { flexDirection: 'row', gap: 6 },
+  weekday: { flex: 1, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: RADIUS.pill, backgroundColor: COLORS.wash },
+  weekdayOn: { backgroundColor: COLORS.selected },
+  weekdayText: { fontFamily: FONTS.semibold, fontSize: 13, color: COLORS.body },
+  weekdayTextOn: { color: COLORS.onSelected },
   form: { gap: SPACING.sm },
   locked: { opacity: 0.5 },
   label: { fontFamily: FONTS.semibold, fontSize: 12, letterSpacing: 0.6, textTransform: 'uppercase', color: COLORS.muted, marginTop: SPACING.sm },

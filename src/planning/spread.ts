@@ -44,6 +44,33 @@ export function spread(count: number, days: string[], repeat: number): SpreadPar
   return parts;
 }
 
+/**
+ * Bestaande taken opnieuw over de dagen, in dezelfde volgorde en zo gelijk mogelijk. Geeft
+ * enkel terug wat van dag verandert.
+ */
+export function rearrange(tasks: AppPlanningTask[], days: string[]): { task: AppPlanningTask; date: string }[] {
+  if (days.length === 0) return [];
+  return tasks
+    .map((task, index) => ({ task, date: days[Math.floor((index * days.length) / tasks.length)] }))
+    .filter(({ task, date }) => task.date !== date);
+}
+
+/** Hoe iemand een hoofdstuk, een les of een oefenzitting schrijft: "H4", "Hoofdstuk 3 - 5", "Les 2". */
+const NUMBERED = {
+  chapter: /\b(?:hoofdstuk(?:ken)?|hfst\.?|hst\.?|h|chapters?|ch\.?)\s*(\d{1,2})(?:\s*(?:-|tot|to)\s*(?:h|ch\.?)?\s*(\d{1,2}))?/gi,
+  lecture: /\b(?:les(?:sen)?|hoorcolleges?|hc|lectures?)\s*(\d{1,2})(?:\s*(?:-|tot|to)\s*(\d{1,2}))?/gi,
+  exercise: /\b(?:oefenzitting(?:en)?|oz|exercise sessions?)\s*(\d{1,2})(?:\s*(?:-|tot|to)\s*(\d{1,2}))?/gi,
+} as const;
+
+/** Vanaf welk nummer er nog niets gepland staat: na "H3 samenvatten" en "H4" is dat 5. */
+export function nextNumber(titles: string[], unit: keyof typeof NUMBERED): number {
+  let highest = 0;
+  for (const title of titles) {
+    for (const match of title.matchAll(NUMBERED[unit])) highest = Math.max(highest, Number(match[1]), Number(match[2] ?? 0));
+  }
+  return highest + 1;
+}
+
 /** Een bestaande taak als invoer, voor een andere dag. Zonder eigen titel blijft de naam van het vak staan. */
 export function taskOn(task: AppPlanningTask, date: string): AppPlanningTaskInput {
   return { date, subject: task.subject, title: task.subject && task.title === task.subjectLabel ? '' : task.title };

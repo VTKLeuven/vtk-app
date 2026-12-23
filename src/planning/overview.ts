@@ -101,8 +101,9 @@ export function defaultSemester(planning: AppPlanning, keys: string[]): string |
   return keys.find((k) => k > now) ?? keys[keys.length - 1] ?? null;
 }
 
+/** Wat je al afvinkte, telt mee zoals wat voorbij is: anders stond er "0 afgevinkt" boven een les met een vinkje. */
 function isPast(s: AppPlanningSession, today: string, now: number): boolean {
-  return s.date < today || (s.date === today && s.endMin <= now);
+  return s.done || s.date < today || (s.date === today && s.endMin <= now);
 }
 
 export function buildSemester(planning: AppPlanning, key: string, now: number): SemesterView | null {

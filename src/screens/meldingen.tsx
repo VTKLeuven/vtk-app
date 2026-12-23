@@ -13,6 +13,7 @@ import { useResource } from '../api/useResource';
 import { PageHead } from '../components/PageHead';
 import { ScreenState } from '../components/ScreenState';
 import { BlokReminders } from '../components/BlokReminders';
+import { inExamPeriod } from '../components/ExamLine';
 import { SettingGroup, SettingSwitch } from '../components/SettingRow';
 import { Button, Card, SectionHeading } from '../components/ui';
 import { alertNotificationsOff } from '../notificationsOff';
@@ -25,6 +26,7 @@ import { AlmaReminders } from '../components/AlmaReminders';
 import { LibraryReminders } from '../components/LibraryReminders';
 import { HeadScroll } from '../components/HeadScroll';
 import { t } from '../i18n';
+import { todayKey } from '../monthGrid';
 
 /**
  * Waarvoor je telefoon afgaat.
@@ -185,6 +187,9 @@ export default function MeldingenScreen() {
     }
   };
 
+  const deviceFirst = !pushOn || inExamPeriod(todayKey());
+  const onDevice = <OnDevice planning={bootstrap?.abilities?.planning === true} />;
+
   const topicList = (entries: AppNotificationSettings['topics']) =>
     entries.map((entry) => {
       const copy = TOPICS[entry.topic];
@@ -222,7 +227,10 @@ export default function MeldingenScreen() {
         </Card>
 
         {/* Eerst wat van vtk.be komt (en de pushberichten hierboven nodig heeft), dan wat je
-            telefoon zelf plant. */}
+            telefoon zelf plant. In de blok, en zolang push uit staat, omgekeerd: dan is dat wat
+            je zoekt, of het enige dat werkt. */}
+        {deviceFirst ? onDevice : null}
+        <View style={[styles.server, !pushOn && styles.asleep]}>
         <SettingGroup title={t('Van VTK', 'From VTK')}>
           {topicList(settings.topics.filter((entry) => !isStudy(entry.topic)))}
         </SettingGroup>
@@ -233,7 +241,9 @@ export default function MeldingenScreen() {
           </SettingGroup>
         ) : null}
 
-        <OnDevice planning={bootstrap?.abilities?.planning === true} />
+        </View>
+
+        {deviceFirst ? null : onDevice}
 
         <SectionHeading>{t('Categorieën volgen', 'Follow categories')}</SectionHeading>
         <Text style={styles.hint}>
@@ -291,6 +301,9 @@ const styles = StyleSheet.create({
   content: { padding: SPACING.lg, gap: SPACING.lg, paddingBottom: SPACING.xxl },
   headRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
   group: { gap: SPACING.sm },
+  server: { gap: SPACING.lg },
+  // Push staat uit: je keuzes blijven staan en je kan ze wijzigen, maar er komt niets.
+  asleep: { opacity: 0.45 },
 
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },
   chip: {

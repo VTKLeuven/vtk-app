@@ -17,6 +17,12 @@ import { t } from '../i18n';
 
 /** Zoveel dagen toont de strook, vandaag inbegrepen. */
 export const WEEK_DAYS = 7;
+
+/** Of de kop evenementen toont; anders staat er wat in `quiet` zit. */
+export const hasWeekEvents = (events: AppCalendarEvent[], today: string) => {
+  const last = addDays(today, WEEK_DAYS - 1);
+  return events.some((event) => eventDayKeys(event).some((key) => key >= today && key <= last));
+};
 /** De marge links en rechts in de kop; wat in `quiet` staat, is zo veel smaller dan het scherm. */
 export const HERO_SIDE = SPACING.xl - 4;
 const SIDE = HERO_SIDE;

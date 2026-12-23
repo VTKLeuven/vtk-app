@@ -123,7 +123,7 @@ function Row({ library, favorite, hideOccupancy }: { library: AppLibrary; favori
             <View style={styles.mainText}>
               <View style={styles.nameRow}>
                 <Text style={styles.name}>{library.name}</Text>
-                <Chevron color={COLORS.muted} size={18} />
+                <Chevron color={COLORS.muted} size={18} style={styles.fixed} />
               </View>
               <Text style={[styles.status, library.openNow && !library.unavailable && styles.open]}>{status}</Text>
               {hideOccupancy ? null : <OccupancyBar library={library} />}
@@ -338,6 +338,7 @@ function ZonePicker({ library }: { library: AppLibrary }) {
 }
 
 const styles = StyleSheet.create({
+  fixed: { flexShrink: 0 },
   root: { flex: 1, backgroundColor: COLORS.paper },
   content: { padding: SPACING.lg, gap: SPACING.md, paddingBottom: SPACING.xxl },
   row: { flexDirection: 'row', alignItems: 'center' },

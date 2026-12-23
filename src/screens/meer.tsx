@@ -59,16 +59,6 @@ export default function MeerScreen() {
   const mediaCover = bakske?.coverUrl ? (mediaUrl(bakske.coverUrl) ?? null) : null;
   const [open, setOpen] = useState<string | null>(null);
 
-  if (loading) return <Loading />;
-  if (!bootstrap) {
-    return (
-      <ErrorState
-        message={error?.message ?? t('De navigatie kon niet geladen worden.', 'The navigation could not be loaded.')}
-        onRetry={() => void refresh()}
-      />
-    );
-  }
-
   const openOnWeb = (href: string) => {
     const url = /^https?:\/\//i.test(href) ? href : `${baseUrl()}${href}`;
     void WebBrowser.openBrowserAsync(url);
@@ -77,6 +67,10 @@ export default function MeerScreen() {
   const doen: Link[] = [
     ...(viewer ? [{ label: t('Bonnetjes', 'Vouchers'), onPress: () => router.push('/bonnetjes') }] : []),
     { label: t('Shiften', 'Shifts'), onPress: () => router.push('/shiften') },
+    // Drie die je in de blok zoekt en die nergens anders vast op het scherm stonden.
+    { label: t('Lokalen', 'Rooms'), onPress: () => router.push('/lokalen') },
+    { label: t('Bibliotheken', 'Libraries'), onPress: () => router.push('/bib') },
+    { label: t('Punten berekenen', 'Grade calculator'), onPress: () => router.push('/punten') },
     { label: t("Foto's", 'Photos'), onPress: () => router.push('/albums') },
     { label: 'Media', onPress: () => router.push('/media') },
     { label: 'Piano', onPress: () => router.push('/piano') },
@@ -154,8 +148,8 @@ export default function MeerScreen() {
               <View style={styles.searchIcon}>
                 <MessageSquare color={COLORS.yellow} size={15} />
               </View>
-              <Text style={[styles.feedbackText, styles.flex]} numberOfLines={1}>
-                Feedback App
+              <Text style={[styles.feedbackText, styles.flex]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
+                Feedback
               </Text>
             </Pressable>
             <Pressable
@@ -168,7 +162,7 @@ export default function MeerScreen() {
               <View style={styles.searchIcon}>
                 <Settings2 color={COLORS.yellow} size={15} />
               </View>
-              <Text style={[styles.feedbackText, styles.flex]} numberOfLines={1}>
+              <Text style={[styles.feedbackText, styles.flex]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
                 {t('Instellingen', 'Settings')}
               </Text>
             </Pressable>
@@ -196,7 +190,16 @@ export default function MeerScreen() {
 
           <View style={styles.tiles}>
             <SectionHeading>{t('Alles van VTK', 'Everything from VTK')}</SectionHeading>
-            {bootstrap.tabs.map((tab) => (
+            {/* Zonder netwerk blijft de rest van dit scherm staan: enkel dit komt van de site. */}
+            {bootstrap ? null : loading ? (
+              <Loading />
+            ) : (
+              <ErrorState
+                message={error?.message ?? t('De navigatie kon niet geladen worden.', 'The navigation could not be loaded.')}
+                onRetry={() => void refresh()}
+              />
+            )}
+            {(bootstrap?.tabs ?? []).map((tab) => (
               <TabTile
                 key={tab.id}
                 tab={tab}
@@ -213,7 +216,7 @@ export default function MeerScreen() {
                 onWeb={openOnWeb}
               />
             ))}
-            {bootstrap.tabs.length === 0 ? (
+            {bootstrap?.tabs.length === 0 ? (
               <Text style={styles.hint}>{t('Er staan nog geen onderdelen klaar.', 'There are no sections yet.')}</Text>
             ) : null}
           </View>
@@ -410,7 +413,7 @@ const styles = StyleSheet.create({
   searchText: { ...TYPE.small, fontSize: 14, color: COLORS.muted },
   pair: { flexDirection: 'row', gap: SPACING.sm, marginTop: -SPACING.xs },
   // Twee even brede witte pillen naast elkaar.
-  pairItem: { marginTop: 0 },
+  pairItem: { marginTop: 0, paddingRight: SPACING.md },
   feedbackText: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.ink },
   searchIcon: {
     width: 30,

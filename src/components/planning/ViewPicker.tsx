@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { COLORS, FONTS, RADIUS, SPACING } from '../../theme/tokens';
 import { CARD_SHADOW } from '../HomeSection';
@@ -34,6 +34,7 @@ export function ModeBar({
   onChange: (mode: PlanningMode) => void;
   children?: React.ReactNode;
 }) {
+  const narrow = useWindowDimensions().width < 350;
   return (
     <View style={styles.row}>
       <View style={styles.tabs} accessibilityRole="tablist" accessibilityLabel={t('Weergave', 'View')}>
@@ -46,9 +47,10 @@ export function ModeBar({
               accessibilityState={{ selected: active }}
               accessibilityHint={option.hint}
               onPress={() => onChange(option.value)}
+              // Elk deel krijgt zijn tekst en een gelijk deel van de rest: "Semester" is langer dan "Blok".
               style={[styles.tab, active && styles.tabActive]}
             >
-              <Text style={[styles.tabLabel, active && styles.tabLabelActive]} numberOfLines={1}>
+              <Text style={[styles.tabLabel, narrow && styles.tabLabelNarrow, active && styles.tabLabelActive]} numberOfLines={1}>
                 {option.label}
               </Text>
             </Pressable>
@@ -106,9 +108,10 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.surface,
     ...CARD_SHADOW,
   },
-  tab: { flex: 1, height: 30, alignItems: 'center', justifyContent: 'center', borderRadius: RADIUS.pill },
+  tab: { flexGrow: 1, flexShrink: 1, paddingHorizontal: 2, height: 30, alignItems: 'center', justifyContent: 'center', borderRadius: RADIUS.pill },
   tabActive: { backgroundColor: COLORS.selected },
   tabLabel: { fontFamily: FONTS.semibold, fontSize: 12.5, color: COLORS.body },
+  tabLabelNarrow: { fontSize: 11.5 },
   tabLabelActive: { fontFamily: FONTS.bold, color: COLORS.onSelected },
   // 36 en geen 44, met `hitSlop` erbij: zo blijft het raakvlak groot genoeg.
   button: {

@@ -40,8 +40,9 @@ import { SpelHome } from '../components/spel/SpelHome';
 import { LibraryCard } from '../components/LibraryCard';
 import { MagazineReader } from '../components/MagazineReader';
 import { LinkCard, TaskCard, THEOKOT_CARD_PHOTO, THEOKOT_CARD_POSITION } from '../components/TaskCard';
-import { Button, Card, ErrorState, Loading, StaleNotice } from '../components/ui';
-import { HERO_SIDE, WEEK_DAYS, WeekHero } from '../components/WeekHero';
+import { ScreenState } from '../components/ScreenState';
+import { Button, Card, Loading, StaleNotice } from '../components/ui';
+import { hasWeekEvents, HERO_SIDE, WEEK_DAYS, WeekHero } from '../components/WeekHero';
 import { QuickLinks } from '../components/QuickLinks';
 import { TrainCard } from '../components/TrainCard';
 import { TicketZoom } from './tab-tickets';
@@ -178,9 +179,8 @@ export default function HomeScreen() {
 
   if (resource.loading) return <Loading label={t('VTK openen', 'Open VTK')} />;
   if (!resource.data) {
-    return (
-      <ErrorState message={messageFor(resource.error)} onRetry={() => void resource.refresh()} />
-    );
+    // Met de kop erbij: anders staat er enkel een fout onder de statusbalk.
+    return <ScreenState title="VTK Leuven" resource={resource} />;
   }
 
   const today = resource.data;
@@ -220,7 +220,7 @@ export default function HomeScreen() {
   const theokotOpen = (theokot.data?.sessions ?? []).some((session) => session.window === 'OPEN');
   const forYou: Record<ForYouKey, React.ReactNode> = {
     // In de blok: wat je vandaag wou doen, en hoe ver je zit met je dagdoel.
-    blok: planningOn && viewer ? <BlokToday locale={locale} resource={upcoming.resource} userId={viewer.id} /> : null,
+    blok: planningOn && viewer ? <BlokToday locale={locale} resource={upcoming.resource} userId={viewer.id} showExam={hasWeekEvents(weekEvents, day)} /> : null,
     // Op vrijdag naar huis en in het weekend terug: de volgende vier treinen.
     trein: <TrainCard />,
     broodjes:

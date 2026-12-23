@@ -25,12 +25,16 @@ import type { AppPlanningExam, AppPlanningTask } from '../../api/contract';
 import { fetchStudyStats } from '../../api/endpoints';
 import { useResource } from '../../api/useResource';
 import { setNextStudy } from '../../blokken/next';
+import { syncBlokReminders, updateBlokReminders, useBlokReminders } from '../../blokReminders';
 import { formatSpan } from '../../format';
 import { t } from '../../i18n';
 import { kurtLinkFor, useFavoriteLibrary } from '../../library';
+import { allowLocalNotifications } from '../../localNotifications';
 import { useTabRouter } from '../../navigation';
-import { buildBlok, dayDistance, monthWeeks, shiftMonth, type BlokCourse, type BlokView as Blok } from '../../planning/blok';
+import { alertNotificationsOff } from '../../notificationsOff';
+import { buildBlok, comingWeeks, dayDistance, monthWeeks, shiftMonth, type BlokCourse, type BlokView as Blok } from '../../planning/blok';
 import { addDays, shortDay } from '../../planning/grid';
+import { examNoteOf, forgetExamNote, NOTE_LENGTH, ROOM_LENGTH, saveExamNote, useExamNotes } from '../../planning/examNotes';
 import { nowInLeuven } from '../../planning/now';
 import { taskOn } from '../../planning/spread';
 import type { PlanningHandle } from '../../planning/usePlanning';
@@ -40,6 +44,7 @@ import { CARD_SHADOW } from '../HomeSection';
 import { useLibraries } from '../LibraryCard';
 import { Button, CardList, SectionHeading } from '../ui';
 import { capital, colourOf, CoursePicker, DayField, longDay, monthTitle, WEEKDAYS, type Picked } from './BlokForms';
+import { CourseSheet } from './CourseSheet';
 import { ActionRow, Sheet } from './PlanningSheets';
 import { SpreadSheet } from './SpreadSheet';
 
@@ -73,11 +78,13 @@ export function BlokView({
   // `null`: vandaag, ook als dat om middernacht een andere dag wordt.
   const [chosen, setChosen] = useState<string | null>(null);
   const selected = chosen ?? today;
-  const [chosenMonth, setMonth] = useState<string | null>(null);
-  const month = chosenMonth ?? selected.slice(0, 7);
+  // `null`: de komende weken, tot en met je examens. Een maand komt er pas met de pijltjes.
+  const [month, setMonth] = useState<string | null>(null);
+  const weeks = month ? monthWeeks(month) : comingWeeks(today, data.block?.exams ?? []);
   const setSelected = (date: string) => setChosen(date === today ? null : date);
-  const [spreading, setSpreading] = useState(false);
-  const [examSheet, setExamSheet] = useState<{ date: string; exam: AppPlanningExam | null } | null>(null);
+  const [spreading, setSpreading] = useState<{ course: Picked | null } | null>(null);
+  const [examSheet, setExamSheet] = useState<{ date: string | null; exam: AppPlanningExam | null; course: Picked | null } | null>(null);
+  const [courseSheet, setCourseSheet] = useState<Picked | null>(null);
   // Je favoriete bib, zodat de kaart naar KURT meteen daar opent.
   const favorite = useFavoriteLibrary();
   const library = useLibraries().data?.libraries.find((item) => item.id === favorite) ?? null;
@@ -96,7 +103,13 @@ export function BlokView({
 
   const select = (date: string) => {
     setSelected(date);
-    setMonth(date.slice(0, 7));
+    const coming = comingWeeks(today, data.block?.exams ?? []).flat();
+    setMonth(coming.includes(date) ? null : date.slice(0, 7));
+  };
+  /** Van het blad van een vak naar een ander blad: iOS toont een tweede pas als het eerste weg is. */
+  const fromCourse = (next: () => void) => {
+    setCourseSheet(null);
+    setTimeout(next, 350);
   };
 
   return (
@@ -134,10 +147,9 @@ export function BlokView({
                       `${view.missed.length} tasks are past and not checked off.`,
                     )}
               </Text>{' '}
-              {t(
-                'Zet ze op vandaag, of open de dag om ze ergens anders te zetten.',
-                'Move them to today, or open the day to put them somewhere else.',
-              )}
+              {view.missed.length === 1
+                ? t('Zet ze op vandaag, of open de dag om ze ergens anders te zetten.', 'Move it to today, or open the day to put it somewhere else.')
+                : t('Zet ze op vandaag, of open de dag om ze ergens anders te zetten.', 'Move them to today, or open the day to put them somewhere else.')}
             </Text>
             <Pressable
               accessibilityRole="button"
@@ -145,17 +157,14 @@ export function BlokView({
               onPress={() => void handle.run({ op: 'catchUp', date: view.today }).then((ok) => ok && select(view.today))}
               style={({ pressed }) => [styles.catchupButton, pressed && styles.pressed]}
             >
-              <ArrowRight size={15} color={COLORS.plate} />
+              <ArrowRight size={15} color={PLANNING.catchupBg} />
               <Text style={styles.catchupButtonText}>{t('Naar vandaag', 'Move to today')}</Text>
             </Pressable>
           </View>
         ) : null}
 
-        <MonthCalendar view={view} month={month} selected={selected} onMonth={setMonth} onSelect={(date) => {
-          // De maand blijft staan, ook bij een dag uit de vorige of de volgende.
-          setMonth(month);
-          setSelected(date);
-        }} />
+        {/* Een tik op een dag laat de weken staan, ook bij een dag uit de vorige of de volgende maand. */}
+        <MonthCalendar view={view} month={month} weeks={weeks} selected={selected} onMonth={setMonth} onSelect={setSelected} />
 
         <DayDetails
           key={selected}
@@ -163,8 +172,8 @@ export function BlokView({
           view={view}
           handle={handle}
           onStart={startTimer}
-          onAddExam={() => setExamSheet({ date: selected, exam: null })}
-          onEditExam={(exam) => setExamSheet({ date: exam.date, exam })}
+          onAddExam={() => setExamSheet({ date: selected, exam: null, course: null })}
+          onEditExam={(exam) => setExamSheet({ date: exam.date, exam, course: null })}
           onToday={selected !== view.today ? () => select(view.today) : undefined}
         />
 
@@ -172,12 +181,32 @@ export function BlokView({
           <SectionHeading>{t('Je vakken', 'Your courses')}</SectionHeading>
           <CardList inset={0}>
             {view.courses.map((c) => (
-              <CourseRow key={c.key} course={c} today={view.today} seconds={secondsFor(c.label)} onPress={() => c.exam && select(c.exam.date)} />
+              <CourseRow key={c.key} course={c} today={view.today} seconds={secondsFor(c.label)} onPress={() => setCourseSheet({ key: c.key, label: c.label })} />
+            ))}
+            {/* De rest van je lessenrooster: hun examen vergeet je anders zonder dat iets het zegt. */}
+            {view.unplanned.map((c) => (
+              <Pressable
+                key={c.key}
+                accessibilityRole="button"
+                accessibilityLabel={t(`${c.label}, nog geen examen ingevuld`, `${c.label}, no exam set yet`)}
+                onPress={() => setExamSheet({ date: null, exam: null, course: c })}
+                style={({ pressed }) => [styles.course, pressed && styles.pressed]}
+              >
+                <View style={[styles.swatch, styles.swatchEmpty]} />
+                <View style={styles.flex}>
+                  <Text style={styles.courseLabel} numberOfLines={2}>
+                    {c.label}
+                  </Text>
+                  <Text style={styles.courseMeta}>{t('Nog geen examen ingevuld', 'No exam set yet')}</Text>
+                </View>
+                <Plus size={17} color={COLORS.muted} />
+              </Pressable>
             ))}
             <Pressable
               key="examen"
               accessibilityRole="button"
-              onPress={() => setExamSheet({ date: selected, exam: null })}
+              // Zonder dag: een examen is bijna nooit vandaag, en een verkeerde dag zie je niet staan.
+              onPress={() => setExamSheet({ date: null, exam: null, course: null })}
               style={({ pressed }) => [styles.action, pressed && styles.pressed]}
             >
               <GraduationCap size={18} color={COLORS.strong} />
@@ -188,7 +217,7 @@ export function BlokView({
               key="verdelen"
               accessibilityRole="button"
               accessibilityHint={t('Zet hoofdstukken over de dagen tot je examen', 'Puts chapters on the days until your exam')}
-              onPress={() => setSpreading(true)}
+              onPress={() => setSpreading({ course: null })}
               style={({ pressed }) => [styles.action, pressed && styles.pressed]}
             >
               <CalendarRange size={18} color={COLORS.strong} />
@@ -232,9 +261,36 @@ export function BlokView({
         <SpreadSheet
           view={view}
           handle={handle}
+          initial={spreading.course}
           onDone={(first) => {
-            setSpreading(false);
+            setSpreading(null);
             if (first) select(first);
+          }}
+        />
+      ) : null}
+      {courseSheet ? (
+        <CourseSheet
+          subject={courseSheet.key}
+          label={courseSheet.label}
+          seconds={secondsFor(courseSheet.label)}
+          view={view}
+          handle={handle}
+          onClose={() => setCourseSheet(null)}
+          onDay={(date) => {
+            setCourseSheet(null);
+            select(date);
+          }}
+          onExam={(exam) => fromCourse(() => setExamSheet({ date: exam?.date ?? null, exam, course: courseSheet }))}
+          onSpread={() => fromCourse(() => setSpreading({ course: courseSheet }))}
+          onStart={(subject, task) => {
+            setCourseSheet(null);
+            startTimer(subject, task);
+          }}
+          onOpen={(target) => {
+            setCourseSheet(null);
+            if (target.kind === 'room') router.push({ pathname: '/lokalen', params: { waar: target.room } });
+            else if (target.kind === 'documents') router.push(`/vak/${target.id}`);
+            else router.push('/punten');
           }}
         />
       ) : null}
@@ -245,6 +301,7 @@ export function BlokView({
           handle={handle}
           date={examSheet.date}
           exam={examSheet.exam}
+          initial={examSheet.course}
           onDone={(date) => {
             setExamSheet(null);
             if (date) select(date);
@@ -273,7 +330,6 @@ function CourseRow({ course, today, seconds, onPress }: { course: BlokCourse; to
       accessibilityLabel={[course.label, ...facts, course.tasks > 0 ? t(`${course.done} van ${course.tasks} taken gedaan`, `${course.done} of ${course.tasks} tasks done`) : null]
         .filter(Boolean)
         .join(', ')}
-      disabled={!exam}
       onPress={onPress}
       style={({ pressed }) => [styles.course, pressed && styles.pressed]}
     >
@@ -340,25 +396,36 @@ function LinkCard({
 function MonthCalendar({
   view,
   month,
+  weeks,
   selected,
   onMonth,
   onSelect,
 }: {
   view: Blok;
-  month: string;
+  /** `null`: de komende weken. */
+  month: string | null;
+  weeks: string[][];
   selected: string;
-  onMonth: (month: string) => void;
+  onMonth: (month: string | null) => void;
   onSelect: (date: string) => void;
 }) {
-  const weeks = monthWeeks(month);
+  // Van de komende weken bladert een pijltje naar deze maand of de volgende.
+  const now = view.today.slice(0, 7);
+  const previous = month ? shiftMonth(month, -1) : now;
+  const next = shiftMonth(month ?? now, 1);
   return (
     <View style={styles.card}>
       <View style={styles.monthHead}>
-        <Text style={styles.monthTitle}>{monthTitle(month)}</Text>
-        <Pressable accessibilityRole="button" accessibilityLabel={t('Vorige maand', 'Previous month')} hitSlop={8} onPress={() => onMonth(shiftMonth(month, -1))} style={styles.monthNav}>
+        <Text style={styles.monthTitle}>{month ? capital(monthTitle(month)) : t('Komende weken', 'Coming weeks')}</Text>
+        {month ? (
+          <Pressable accessibilityRole="button" accessibilityLabel={t('Terug naar de komende weken', 'Back to the coming weeks')} hitSlop={8} onPress={() => onMonth(null)}>
+            <Text style={styles.link}>{t('Nu', 'Now')}</Text>
+          </Pressable>
+        ) : null}
+        <Pressable accessibilityRole="button" accessibilityLabel={t('Vorige maand', 'Previous month')} hitSlop={8} onPress={() => onMonth(previous)} style={styles.monthNav}>
           <ChevronLeft size={20} color={COLORS.ink} />
         </Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel={t('Volgende maand', 'Next month')} hitSlop={8} onPress={() => onMonth(shiftMonth(month, 1))} style={styles.monthNav}>
+        <Pressable accessibilityRole="button" accessibilityLabel={t('Volgende maand', 'Next month')} hitSlop={8} onPress={() => onMonth(next)} style={styles.monthNav}>
           <ChevronRight size={20} color={COLORS.ink} />
         </Pressable>
       </View>
@@ -373,7 +440,9 @@ function MonthCalendar({
         <View key={week[0]} style={styles.weekRow}>
           {week.map((date) => {
             const day = view.day(date);
-            const inMonth = date.slice(0, 7) === month;
+            // Gedempt: een andere maand, of in de komende weken wat al voorbij is.
+            const inMonth = month ? date.slice(0, 7) === month : date >= view.today;
+            const named = !month && !(date === view.today) && (date === weeks[0][0] || date.endsWith('-01'));
             const isToday = date === view.today;
             const isSelected = date === selected;
             const label = [
@@ -398,6 +467,7 @@ function MonthCalendar({
                 <View style={[styles.dayNumber, isToday && styles.dayToday]}>
                   <Text style={[styles.dayText, !inMonth && styles.dayOutside, isToday && styles.dayTextToday]}>
                     {Number(date.slice(8, 10))}
+                    {named ? <Text style={styles.dayMonth}> {shortDay(date).split(' ').at(-1)}</Text> : null}
                   </Text>
                 </View>
                 {day.exams.slice(0, 2).map((exam) => (
@@ -444,6 +514,12 @@ function MonthCalendar({
 
 // ── Eén dag ─────────────────────────────────────────────────────────────────
 
+/** Het lokaal en je notitie, onder elkaar. */
+const examFacts = (exam: AppPlanningExam, notes: ReturnType<typeof useExamNotes>) => {
+  const own = examNoteOf(exam, notes);
+  return own ? [own.room, own.note].filter(Boolean).join('\n') : '';
+};
+
 function DayDetails({
   date,
   view,
@@ -462,6 +538,7 @@ function DayDetails({
   onEditExam: (exam: AppPlanningExam) => void;
   onToday?: () => void;
 }) {
+  const notes = useExamNotes();
   const day = view.day(date);
   const isToday = date === view.today;
   const [editing, setEditing] = useState<string | null>(null);
@@ -475,7 +552,7 @@ function DayDetails({
         `${name} on ${shortDay(exam.date)} will be removed from your exam calendar. Your tasks for this course stay.`,
       ), [
       { text: t('Behouden', 'Keep'), style: 'cancel' },
-      { text: t('Verwijderen', 'Remove'), style: 'destructive', onPress: () => void handle.run({ op: 'deleteExam', id: exam.id }) },
+      { text: t('Verwijderen', 'Remove'), style: 'destructive', onPress: () => void handle.run({ op: 'deleteExam', id: exam.id }).then((ok) => ok && forgetExamNote(exam)) },
     ]);
   };
 
@@ -503,9 +580,10 @@ function DayDetails({
           {day.exams.map((exam) => (
             <View key={exam.id} style={[styles.exam, { backgroundColor: colourOf(view.course(exam.subject)?.colour ?? 0) }]}>
               <GraduationCap size={17} color={COLORS.plate} />
-              <Text style={styles.examText} numberOfLines={2}>
+              <Text style={styles.examText} numberOfLines={6}>
                 {view.course(exam.subject)?.label ?? exam.subjectLabel}
                 {exam.time ? <Text style={styles.examTime}>  {exam.time}</Text> : null}
+                {examFacts(exam, notes) ? <Text style={styles.examNote}>{`\n${examFacts(exam, notes)}`}</Text> : null}
               </Text>
               <Pressable accessibilityRole="button" accessibilityLabel={t('Examen wijzigen', 'Edit exam')} hitSlop={8} onPress={() => onEditExam(exam)} style={styles.examAction}>
                 <Pencil size={15} color={COLORS.plate} />
@@ -797,17 +875,26 @@ function ExamSheet({
   handle,
   date,
   exam,
+  initial,
   onDone,
 }: {
   view: Blok;
   handle: PlanningHandle;
-  date: string;
+  /** `null`: die kies je nog. */
+  date: string | null;
   exam: AppPlanningExam | null;
+  /** Het vak waarvoor je het opende. */
+  initial: Picked | null;
   onDone: (date: string | null) => void;
 }) {
   const [course, setCourse] = useState<Picked | null>(
-    exam ? { key: exam.subject, label: view.course(exam.subject)?.label ?? exam.subjectLabel } : null,
+    exam ? { key: exam.subject, label: view.course(exam.subject)?.label ?? exam.subjectLabel } : initial,
   );
+  const [own] = useState(() => (exam ? examNoteOf(exam) : null));
+  const [room, setRoom] = useState(own?.room ?? '');
+  const [note, setNote] = useState(own?.note ?? '');
+  const reminders = useBlokReminders();
+  const [remind, setRemind] = useState(false);
   const [day, setDay] = useState(date);
   const [time, setTime] = useState(exam?.time ?? '');
   const trimmed = time.trim();
@@ -816,10 +903,16 @@ function ExamSheet({
   const timeInvalid = trimmed !== '' && !timeValue;
 
   const save = async () => {
-    if (!course || timeInvalid) return;
+    if (!course || !day || timeInvalid) return;
     const input = { subject: course.key, date: day, time: timeValue };
     const ok = await handle.run(exam ? { op: 'updateExam', id: exam.id, exam: input } : { op: 'addExam', exam: input });
-    if (ok) onDone(day);
+    if (!ok) return;
+    saveExamNote({ subject: course.key, date: day }, { room, note }, exam ?? undefined);
+    if (remind) {
+      if (await allowLocalNotifications()) updateBlokReminders({ exam: true });
+      else alertNotificationsOff();
+    } else syncBlokReminders();
+    onDone(day);
   };
 
   return (
@@ -839,7 +932,41 @@ function ExamSheet({
         accessibilityLabel={t('Uur van het examen', 'Time of the exam')}
       />
       {timeInvalid ? <Text style={styles.error}>{t('Schrijf het uur als 09:00.', 'Write the time as 09:00.')}</Text> : null}
-      <Button label={exam ? t('Opslaan', 'Save') : t('Examen toevoegen', 'Add exam')} busy={handle.busy} disabled={!course || timeInvalid} onPress={() => void save()} />
+      <Text style={styles.label}>{t('Lokaal (optioneel)', 'Room (optional)')}</Text>
+      <TextInput
+        value={room}
+        onChangeText={setRoom}
+        placeholder={t('bv. 200C 00.03', 'e.g. 200C 00.03')}
+        placeholderTextColor={COLORS.muted}
+        maxLength={ROOM_LENGTH}
+        style={styles.input}
+        accessibilityLabel={t('Lokaal van het examen', 'Room of the exam')}
+      />
+      <Text style={styles.label}>{t('Niet vergeten (optioneel)', "Don't forget (optional)")}</Text>
+      <TextInput
+        value={note}
+        onChangeText={setNote}
+        placeholder={t('bv. open boek, rekenmachine', 'e.g. open book, calculator')}
+        placeholderTextColor={COLORS.muted}
+        maxLength={NOTE_LENGTH}
+        style={styles.input}
+        accessibilityLabel={t('Wat je niet mag vergeten', 'What not to forget')}
+      />
+      <Text style={styles.muted}>{t('Het lokaal en je notitie blijven op dit toestel.', 'The room and your note stay on this device.')}</Text>
+      {/* De melding staat standaard uit; hier is het moment dat je ze wil. */}
+      {reminders.exam ? null : (
+        <View style={styles.freeRow}>
+          <Text style={[styles.freeText, styles.flex]}>{t('Herinner me de avond ervoor', 'Remind me the evening before')}</Text>
+          <Switch
+            value={remind}
+            onValueChange={setRemind}
+            trackColor={{ true: COLORS.yellow, false: COLORS.line2 }}
+            thumbColor={COLORS.plate}
+            accessibilityLabel={t('Herinner me de avond voor een examen', 'Remind me the evening before an exam')}
+          />
+        </View>
+      )}
+      <Button label={exam ? t('Opslaan', 'Save') : t('Examen toevoegen', 'Add exam')} busy={handle.busy} disabled={!course || !day || timeInvalid} onPress={() => void save()} />
     </Sheet>
   );
 }
@@ -886,10 +1013,13 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.pill,
     backgroundColor: PLANNING.catchupText,
   },
-  catchupButtonText: { fontFamily: FONTS.semibold, fontSize: 13, color: COLORS.plate },
+  catchupButtonText: { fontFamily: FONTS.semibold, fontSize: 13, color: PLANNING.catchupBg },
 
   monthHead: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: SPACING.md, paddingTop: SPACING.md, paddingBottom: SPACING.xs },
-  monthTitle: { fontFamily: FONTS.bold, fontSize: 17, color: COLORS.ink, flex: 1, textTransform: 'capitalize' },
+  monthTitle: { fontFamily: FONTS.bold, fontSize: 17, color: COLORS.ink, flex: 1 },
+  dayMonth: { fontFamily: FONTS.medium, fontSize: 10.5 },
+  examNote: { ...TYPE.small, color: COLORS.plate },
+  swatchEmpty: { backgroundColor: COLORS.line2 },
   monthNav: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
   weekRow: { flexDirection: 'row', paddingHorizontal: 6 },
   weekday: { flex: 1, textAlign: 'center', ...TYPE.small, fontSize: 11.5, color: COLORS.muted, paddingVertical: 4 },

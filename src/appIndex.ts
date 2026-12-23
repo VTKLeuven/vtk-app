@@ -38,7 +38,7 @@ const ENTRIES: Entry[] = [
   { key: 'punten', label: t('Punten berekenen', 'Grade calculator'), where: t('Kalender › Planning › Blok', 'Calendar › Planning › Study period'), pathname: '/punten', words: 'punten punt gemiddelde studiepunten resultaat resultaten slagen grade grades average gpa ects credits score' },
   { key: 'evenementen', label: t('Evenementen', 'Events'), where: KALENDER, pathname: '/kalender', params: { tab: 'agenda' }, words: 'evenement evenementen activiteiten agenda feest cantus party events activities' },
   { key: 'vrienden', label: t('Vrienden en hun lessen', 'Friends and their lessons'), where: KALENDER, pathname: '/vrienden', words: 'vrienden vriend rooster delen qr friends friend share timetable', needs: 'viewer' },
-  { key: 'lokalen', label: t('Lokalen', 'Rooms'), where: 'Home', pathname: '/lokalen', words: 'lokaal lokalen aula auditorium zaal gebouw kaart campus arenberg route rooms room building map' },
+  { key: 'lokalen', label: t('Lokalen', 'Rooms'), where: t('Meer › Doen', 'More › Do'), pathname: '/lokalen', words: 'lokaal lokalen aula auditorium zaal gebouw kaart campus arenberg route rooms room building map' },
   // Studies
   { key: 'blokken', label: t('Samen blokken', 'Study together'), where: 'Studies', pathname: '/studies', params: { tab: 'blokken' }, words: 'studietimer study timer blokken studeren timer stopwatch pomodoro focus groep studeergroep study studying together group' },
   { key: 'leuven', label: t('Mijn Leuven', 'My Leuven'), where: BLOKKEN, pathname: '/leuven', words: 'leuven stad eiland pixel doelen bakstenen city island goals bricks', needs: 'viewer' },
@@ -53,7 +53,7 @@ const ENTRIES: Entry[] = [
   // Eten en onderweg
   { key: 'alma', label: 'Alma', where: 'Home', pathname: '/alma', words: 'alma eten menu middag lunch resto restaurant soep warme maaltijd food canteen' },
   { key: 'broodjes', label: t('Broodje bestellen', 'Order a sandwich'), where: 'Theokot', pathname: '/broodjes', words: 'broodje broodjes theokot bestellen smos eten sandwich sandwiches order food' },
-  { key: 'bib', label: t('Bibliotheken', 'Libraries'), where: 'Home', pathname: '/bib', words: 'favoriete favourite bib bibliotheek bibliotheken kurt cba plaats reserveren leerplek library libraries seat study spot' },
+  { key: 'bib', label: t('Bibliotheken', 'Libraries'), where: t('Meer › Doen', 'More › Do'), pathname: '/bib', words: 'favoriete favourite bib bibliotheek bibliotheken kurt cba plaats reserveren leerplek library libraries seat study spot' },
   { key: 'treinen', label: t('Trein en bus', 'Train and bus'), where: MEER, pathname: '/treinen', words: 'trein treinen bus bussen nmbs station spoor vertrek de lijn train trains platform' },
   { key: 'haltes', label: t('Bushaltes in de buurt', 'Bus stops nearby'), where: t('Meer › Trein en bus', 'More › Train and bus'), pathname: '/bushaltes', words: 'bus halte bushalte haltes de lijn stop stops nearby' },
   // Meer

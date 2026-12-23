@@ -6,6 +6,7 @@ import { cachedResource } from './api/useResource';
 import { addDays, brusselsInstant } from './brussels';
 import { LANG, t } from './i18n';
 import { cancelLocalNotifications, scheduleLocalNotification } from './localNotifications';
+import { examNoteOf } from './planning/examNotes';
 import { nowInLeuven } from './planning/now';
 import { getPref, setPref } from './storage';
 
@@ -128,6 +129,11 @@ async function schedule(): Promise<void> {
               ...exams.map((exam) =>
                 exam.time ? t(`${exam.subjectLabel} om ${exam.time}.`, `${exam.subjectLabel} at ${exam.time}.`) : `${exam.subjectLabel}.`,
               ),
+              // Wat je er zelf bij schreef: het lokaal en wat je meeneemt.
+              ...exams.flatMap((exam) => {
+                const own = examNoteOf(exam);
+                return own ? [own.room, own.note].filter(Boolean).map((line) => (/[.!?]$/.test(line) ? line : `${line}.`)) : [];
+              }),
               t('Leg je studentenkaart klaar, en succes.', 'Get your student card ready, and good luck.'),
             ].join(' '),
           },

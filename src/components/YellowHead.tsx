@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { ChevronDown, ChevronLeft } from 'lucide-react-native';
-import { Animated, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Animated, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { COLORS, FONTS, HEAD, RADIUS, SPACING } from '../theme/tokens';
@@ -70,6 +70,8 @@ export function YellowHead<T extends string>({
   children?: React.ReactNode;
 }) {
   const insets = useSafeAreaInsets();
+  // Een smalle telefoon: iets kleiner, zodat de drie tabbladen er helemaal op staan.
+  const narrow = useWindowDimensions().width < NARROW;
   const router = useRouter();
   const showBack = back && router.canGoBack();
   useStatusBar(HEAD.statusBar);
@@ -87,12 +89,13 @@ export function YellowHead<T extends string>({
         style={({ pressed }) => [
           styles.pill,
           !back && styles.trackItem,
+          !back && narrow && styles.trackItemNarrow,
           option.badge ? styles.pillWithBadge : null,
           active && styles.pillActive,
           pressed && styles.pressed,
         ]}
       >
-        <Text style={[styles.pillLabel, active && styles.pillLabelActive]}>{option.label}</Text>
+        <Text style={[styles.pillLabel, !back && narrow && styles.pillLabelNarrow, active && styles.pillLabelActive]}>{option.label}</Text>
         {option.badge ? (
           <View style={[styles.badge, active && styles.badgeActive]}>
             <Text style={[styles.badgeLabel, active && styles.badgeLabelActive]}>{option.badge}</Text>
@@ -282,6 +285,9 @@ export function YellowRoundButton({
   );
 }
 
+/** Zo smal zijn enkel de kleinste telefoons (iPhone SE van de eerste generatie). */
+const NARROW = 350;
+
 const styles = StyleSheet.create({
   head: {
     paddingHorizontal: SIDE,
@@ -306,6 +312,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACING.sm,
     backgroundColor: 'transparent',
   },
+  trackItemNarrow: { paddingHorizontal: 5 },
   rightSlot: { width: 44 },
   title: {
     fontFamily: FONTS.bold,
@@ -369,6 +376,7 @@ const styles = StyleSheet.create({
   },
   badgeLabelActive: { color: HEAD.selected },
   pillLabel: { fontFamily: FONTS.semibold, fontSize: 14, color: HEAD.ink },
+  pillLabelNarrow: { fontSize: 12.5 },
   pillLabelActive: { fontFamily: FONTS.bold, color: HEAD.onSelectedAccent },
 
   segmented: {

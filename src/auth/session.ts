@@ -6,6 +6,7 @@ import { endDemoSession, isDemoSession } from '../demo/demo';
 import { resetFocus } from '../focus';
 import { clearGrades } from '../grades';
 import { IS_EN } from '../i18n';
+import { clearExamNotes } from '../planning/examNotes';
 import { clearManifests } from '../scanner/storage';
 import { clearSearches } from '../recentSearches';
 import { clearCache, clearPref, getPref, setPref } from '../storage';
@@ -79,6 +80,7 @@ export async function forgetOwnData(): Promise<void> {
   clearSearches();
   clearGrades();
   forgetLastStudy();
+  clearExamNotes();
   endBreak();
   await clearBlokReminders();
 }

@@ -142,7 +142,8 @@ export function DayField({
   startOpen = false,
 }: {
   view: Blok;
-  value: string;
+  /** `null`: nog niets gekozen. */
+  value: string | null;
   onChange: (date: string) => void;
   /** De eerste dag die je mag kiezen. */
   min?: string;
@@ -150,23 +151,23 @@ export function DayField({
   startOpen?: boolean;
 }) {
   const [open, setOpen] = useState(startOpen);
-  const [month, setMonth] = useState(value.slice(0, 7));
+  const [month, setMonth] = useState((value ?? min ?? view.today).slice(0, 7));
   return (
     <View>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`${label}: ${longDay(value)}`}
+        accessibilityLabel={`${label}: ${value ? longDay(value) : t('nog niet gekozen', 'not chosen yet')}`}
         accessibilityState={{ expanded: open }}
         onPress={() => {
-          setMonth(value.slice(0, 7));
+          if (value) setMonth(value.slice(0, 7));
           setOpen(!open);
         }}
         style={({ pressed }) => [styles.picked, pressed && styles.pressed]}
       >
         <CalendarDays size={16} color={COLORS.muted} />
         <Text style={styles.pickedText}>
-          {capital(longDay(value))}
-          <Text style={styles.distance}>{`  ${dayDistance(value, view.today)}`}</Text>
+          {value ? capital(longDay(value)) : t('Kies de dag', 'Choose the day')}
+          {value ? <Text style={styles.distance}>{`  ${dayDistance(value, view.today)}`}</Text> : null}
         </Text>
         <View style={open ? styles.flipped : null}>
           <ChevronDown size={18} color={COLORS.muted} />

@@ -31,7 +31,7 @@ import { dayKeyOf, todayKey } from '../monthGrid';
 import { addDays } from '../planning/grid';
 import { useApp } from '../state/app';
 import { useTabRouter } from '../navigation';
-import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../theme/tokens';
+import { COLORS, FONTS, HEAD, RADIUS, SPACING, TYPE } from '../theme/tokens';
 import { HeadScroll } from '../components/HeadScroll';
 import { t } from '../i18n';
 
@@ -629,7 +629,7 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.surface,
   },
   squareOff: { backgroundColor: COLORS.wash },
-  squareActive: { backgroundColor: COLORS.selected },
+  squareActive: { backgroundColor: HEAD.selected },
   squareWeekday: {
     fontFamily: FONTS.semibold,
     fontSize: 10,
@@ -638,12 +638,12 @@ const styles = StyleSheet.create({
     color: COLORS.strong,
   },
   squareDay: { fontFamily: FONTS.bold, fontSize: 18, color: COLORS.strong, fontVariant: ['tabular-nums'] },
-  squareTextActive: { color: COLORS.onSelectedAccent },
+  squareTextActive: { color: HEAD.onSelectedAccent },
   // Een stip waar je zelf op een shift staat; anders blijft de plek leeg, zodat
   // alle vierkantjes even hoog zijn.
   squareDot: { position: 'absolute', bottom: 6, width: 6, height: 6, borderRadius: 3 },
   squareDotMine: { backgroundColor: COLORS.strong },
-  squareDotActive: { backgroundColor: COLORS.onSelectedAccent },
+  squareDotActive: { backgroundColor: HEAD.onSelectedAccent },
 
   // Een dag: de datum in de marge, de shiften achter de gele lijn.
   day: { flexDirection: 'row', gap: 14 },

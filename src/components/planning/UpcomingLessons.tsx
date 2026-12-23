@@ -1,4 +1,4 @@
-import { Flag } from 'lucide-react-native';
+import { Check, Flag } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { AppLocale, AppPlanning, AppPlanningSession } from '../../api/contract';
@@ -136,8 +136,8 @@ function Lesson({
         session.course,
         type,
         session.location,
-        session.mandatory ? 'verplicht' : null,
-        session.done ? 'afgevinkt' : null,
+        session.mandatory ? t('verplicht', 'mandatory') : null,
+        session.done ? t('afgevinkt', 'checked off') : null,
       ]
         .filter(Boolean)
         .join(', ')}
@@ -155,7 +155,7 @@ function Lesson({
       </View>
       <View style={[styles.rail, { backgroundColor: RAIL[toneOf(session.type)] }]} />
       <View style={styles.text}>
-        <Text style={[styles.title, session.done && styles.struck]} numberOfLines={2}>
+        <Text style={styles.title} numberOfLines={2}>
           {session.course}
         </Text>
         <View style={styles.metaRow}>
@@ -169,6 +169,8 @@ function Lesson({
           </Text>
         </View>
       </View>
+      {/* Een vinkje en geen streep: doorstreept las een les als afgelast. */}
+      {session.done ? <Check color={COLORS.strong} size={17} /> : null}
       {session.mandatory ? <Flag color={PLANNING.danger} size={15} /> : null}
     </Pressable>
   );
@@ -192,7 +194,6 @@ const styles = StyleSheet.create({
   rail: { width: 4, borderRadius: 2 },
   text: { flex: 1, gap: 4 },
   title: { ...TYPE.cardTitle, fontSize: 15, lineHeight: 20, color: COLORS.ink },
-  struck: { textDecorationLine: 'line-through' },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
   now: { paddingHorizontal: 7, paddingVertical: 2, borderRadius: RADIUS.pill, backgroundColor: COLORS.band },
   nowText: { fontFamily: FONTS.bold, fontSize: 11, color: COLORS.yellow },
