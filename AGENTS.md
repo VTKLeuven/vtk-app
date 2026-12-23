@@ -532,6 +532,7 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
   blokken aan je planning (december 2026). Onder "Waaraan werk je?" staan bovenaan je taken van
   vandaag uit de blokkalender; vink je er een af in een sessie, dan is ze daar ook af (herkend aan
   de naam en het vak). Na een sessie staan je vak en open taken tot het einde van de dag weer klaar.
+  Onder "Taken" staat tijdens een sessie wat je vandaag nog voor dat vak plande (`plannedLeft`), om met één tik toe te voegen.
   Tijdens een sessie kan je een taak toevoegen en de documenten van je vak openen; van vak wisselen
   doe je met de pil onder de klok (de tijd tot dan blijft bij het vorige vak, en een taak van daarvoor
   ook: `src/blokken/sessionTasks.ts`). Taken die nog niet verstuurd raakten, wachten op het toestel en

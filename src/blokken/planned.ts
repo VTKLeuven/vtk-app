@@ -1,4 +1,4 @@
-import type { AppPlanning, AppPlanningTask } from '../api/contract';
+import type { AppPlanning, AppPlanningTask, AppStudyTask } from '../api/contract';
 
 /**
  * De blokkalender en Samen blokken aan elkaar (december 2026): wat je voor vandaag plande,
@@ -30,6 +30,19 @@ export function plannedFor(planning: AppPlanning | null, today: string): Planned
       subject: subjectOf(task),
       task: task.title === task.subjectLabel ? null : task.title.slice(0, TASK_LENGTH),
     }));
+}
+
+/**
+ * Tijdens een sessie: wat je vandaag nog plande voor het vak waar je aan zit en wat er nog niet
+ * bij je taken staat. Een taak van een ander vak hoort daar niet bij: die zou bij het afvinken
+ * niet herkend worden (`plannedMatch`).
+ */
+export function plannedLeft(planning: AppPlanning | null, subject: string | null, tasks: AppStudyTask[], today: string): string[] {
+  const taken = new Set(tasks.map((task) => same(task.text)));
+  const left = plannedFor(planning, today).flatMap((item) =>
+    item.task && (!item.subject || same(item.subject) === same(subject ?? '')) && !taken.has(same(item.task)) ? [item.task] : [],
+  );
+  return [...new Set(left)];
 }
 
 /**

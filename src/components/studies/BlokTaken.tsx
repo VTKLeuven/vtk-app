@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { STUDY_MAX_TASKS, type AppStudyTask } from '../../api/contract';
 import { TASK_LENGTH } from '../../blokken/planned';
 import { t } from '../../i18n';
-import { COLORS, FONTS, RADIUS, SPACING } from '../../theme/tokens';
+import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../../theme/tokens';
 
 /** Voor je begint: hoogstens drie dingen die je wil afwerken. Een leeg veld telt niet. */
 export function TaskInputs({ tasks, onChange }: { tasks: string[]; onChange: (tasks: string[]) => void }) {
@@ -70,7 +70,16 @@ export function TaskList({ tasks, onChange }: { tasks: AppStudyTask[]; onChange:
 }
 
 /** Tijdens de sessie: er schiet je nog iets te binnen. Hoogstens drie, zoals voor je begint. */
-export function TaskAdder({ tasks, onChange }: { tasks: AppStudyTask[]; onChange: (tasks: AppStudyTask[]) => void }) {
+export function TaskAdder({
+  tasks,
+  planned = [],
+  onChange,
+}: {
+  tasks: AppStudyTask[];
+  /** Wat je vandaag voor dit vak plande en er nog niet bij staat: één tik zet het erbij. */
+  planned?: string[];
+  onChange: (tasks: AppStudyTask[]) => void;
+}) {
   const [text, setText] = useState('');
   if (tasks.length >= STUDY_MAX_TASKS) return null;
   const add = () => {
@@ -80,35 +89,66 @@ export function TaskAdder({ tasks, onChange }: { tasks: AppStudyTask[]; onChange
     setText('');
   };
   return (
-    <View style={[styles.field, styles.adder]}>
-      <TextInput
-        value={text}
-        onChangeText={setText}
-        placeholder={t('Taak toevoegen', 'Add a task')}
-        placeholderTextColor={COLORS.muted}
-        accessibilityLabel={t('Taak toevoegen', 'Add a task')}
-        style={styles.input}
-        maxLength={TASK_LENGTH}
-        returnKeyType="done"
-        onSubmitEditing={add}
-      />
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={t('Toevoegen', 'Add')}
-        accessibilityState={{ disabled: !text.trim() }}
-        disabled={!text.trim()}
-        hitSlop={10}
-        onPress={add}
-        style={!text.trim() && styles.pressed}
-      >
-        <Plus color={COLORS.strong} size={20} />
-      </Pressable>
+    <View style={styles.adder}>
+      {planned.length > 0 ? (
+        <View>
+          <Text style={styles.plannedTitle}>{t('Op je planning vandaag', 'On your plan today')}</Text>
+          {planned.map((item) => (
+            <Pressable
+              key={item}
+              accessibilityRole="button"
+              accessibilityLabel={t(`${item} toevoegen aan je taken`, `Add ${item} to your tasks`)}
+              onPress={() => onChange([...tasks, { text: item, done: false }])}
+              style={({ pressed }) => [styles.task, pressed && styles.pressed]}
+            >
+              <View style={styles.plus}>
+                <Plus color={COLORS.strong} size={15} strokeWidth={2.6} />
+              </View>
+              <Text style={styles.plannedText}>{item}</Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
+      <View style={styles.field}>
+        <TextInput
+          value={text}
+          onChangeText={setText}
+          placeholder={t('Taak toevoegen', 'Add a task')}
+          placeholderTextColor={COLORS.muted}
+          accessibilityLabel={t('Taak toevoegen', 'Add a task')}
+          style={styles.input}
+          maxLength={TASK_LENGTH}
+          returnKeyType="done"
+          onSubmitEditing={add}
+        />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('Toevoegen', 'Add')}
+          accessibilityState={{ disabled: !text.trim() }}
+          disabled={!text.trim()}
+          hitSlop={10}
+          onPress={add}
+          style={!text.trim() && styles.pressed}
+        >
+          <Plus color={COLORS.strong} size={20} />
+        </Pressable>
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  adder: { marginTop: 4, marginBottom: SPACING.md },
+  adder: { marginTop: 4, marginBottom: SPACING.md, gap: SPACING.sm },
+  plannedTitle: { ...TYPE.small, color: COLORS.muted },
+  plannedText: { flex: 1, fontFamily: FONTS.medium, fontSize: 15, color: COLORS.ink },
+  plus: {
+    width: 24,
+    height: 24,
+    borderRadius: 8,
+    backgroundColor: COLORS.wash,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   inputs: { gap: SPACING.sm },
   field: {
     flexDirection: 'row',

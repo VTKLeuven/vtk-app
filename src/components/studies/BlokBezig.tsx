@@ -6,6 +6,7 @@ import { STUDY_MAX_TASKS, type AppPlanning, type AppStudyOverview, type AppStudy
 import { buildingName } from '../../blokken/buildings';
 import { countedSince, liveBuild, nextBuilding, type LiveBuild } from '../../blokken/clock';
 import { TOTAL_CLOCK_PREF } from '../../blokken/totalClock';
+import { plannedLeft } from '../../blokken/planned';
 import { skyColor, useDarkness } from '../../blokken/daylight';
 import { themeToday } from '../../blokken/kerst';
 import { lookAt } from '../../blokken/sprites';
@@ -13,6 +14,7 @@ import { CAN_LOCK, missingPermissions, setFocusChoice } from '../../focus';
 import { formatSpan } from '../../format';
 import { t } from '../../i18n';
 import { useHeadFrame } from '../../layout';
+import { todayKey } from '../../monthGrid';
 import { getPref } from '../../storage';
 import { IS_DARK, IS_NAVY } from '../../theme/mode';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../../theme/tokens';
@@ -99,6 +101,8 @@ export function BlokBezig({
   const draftRef = useRef('');
   const subject = session.subject?.trim() ?? '';
   const tasks = session.build?.tasks ?? [];
+  // Wat je vandaag voor dit vak plande en nog niet bij je taken staat.
+  const plannedToday = plannedLeft(planning, session.subject, tasks, todayKey());
   const dusk = useDarkness();
   // Breed is de kop een kaart met lucht errond; de werf eronder is dan even breed.
   const frame = useHeadFrame();
@@ -286,7 +290,9 @@ export function BlokBezig({
                 <Text style={styles.rowValue}>
                   {tasks.length > 0
                     ? t(`${tasks.filter((task) => task.done).length} van ${tasks.length}`, `${tasks.filter((task) => task.done).length} of ${tasks.length}`)
-                    : t('Toevoegen', 'Add')}
+                    : plannedToday.length > 0
+                      ? t(`${plannedToday.length} gepland`, `${plannedToday.length} planned`)
+                      : t('Toevoegen', 'Add')}
                 </Text>
                 <View style={showTasks ? styles.flipped : null}>
                   <ChevronDown color={COLORS.muted} size={18} />
@@ -295,7 +301,13 @@ export function BlokBezig({
               {showTasks ? (
                 <>
                   <TaskList tasks={tasks} onChange={(next) => onTasks(session.build!.id, next)} />
-                  {tasks.length < STUDY_MAX_TASKS ? <TaskAdder tasks={tasks} onChange={(next) => onTasks(session.build!.id, next)} /> : null}
+                  {tasks.length < STUDY_MAX_TASKS ? (
+                    <TaskAdder
+                      tasks={tasks}
+                      planned={plannedToday}
+                      onChange={(next) => onTasks(session.build!.id, next)}
+                    />
+                  ) : null}
                 </>
               ) : null}
             </View>
