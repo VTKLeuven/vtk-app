@@ -55,6 +55,25 @@ export function rearrange(tasks: AppPlanningTask[], days: string[]): { task: App
     .filter(({ task, date }) => task.date !== date);
 }
 
+/** Na hoeveel dagen je iets herhaalt: telkens wat later, want wat je net zag, vergeet je het snelst. */
+const REPEAT_AFTER = [1, 3, 7, 14];
+
+/**
+ * De dagen waarop je iets kan herhalen, geteld vanaf `from`. Een gesloten dag (vrij, of een examen)
+ * schuift door naar de volgende open dag; na `until` (de dag voor je examen) komt er niets meer, en
+ * een dag waarop de herhaling al staat, valt weg.
+ */
+export function repeatDays(from: string, until: string | null, closed: ReadonlySet<string>, planned: ReadonlySet<string>): string[] {
+  const days: string[] = [];
+  for (const gap of REPEAT_AFTER) {
+    let day = addDays(from, gap);
+    for (let tries = 0; tries < 14 && (closed.has(day) || days.includes(day)); tries += 1) day = addDays(day, 1);
+    if (closed.has(day) || days.includes(day) || planned.has(day) || (until !== null && day > until)) continue;
+    days.push(day);
+  }
+  return days;
+}
+
 /** Hoe iemand een hoofdstuk, een les of een oefenzitting schrijft: "H4", "Hoofdstuk 3 - 5", "Les 2". */
 const NUMBERED = {
   chapter: /\b(?:hoofdstuk(?:ken)?|hfst\.?|hst\.?|h|chapters?|ch\.?)\s*(\d{1,2})(?:\s*(?:-|tot|to)\s*(?:h|ch\.?)?\s*(\d{1,2}))?/gi,

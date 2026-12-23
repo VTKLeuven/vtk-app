@@ -17,6 +17,7 @@ import {
   Pencil,
   Play,
   Plus,
+  Repeat,
   Timer,
   Trash2,
 } from 'lucide-react-native';
@@ -51,6 +52,7 @@ import { capital, colourOf, CoursePicker, DayField, longDay, MONTHS_LONG, WEEKDA
 import { CourseSheet } from './CourseSheet';
 import { ExamBar, MonthGrid } from './MonthGrid';
 import { ActionRow, Sheet } from './PlanningSheets';
+import { RepeatPicker } from './RepeatPicker';
 import { SpreadSheet } from './SpreadSheet';
 import { Toggle } from '../Toggle';
 
@@ -985,6 +987,7 @@ function TaskSheet({
 }) {
   const course = view.course(task.subject);
   const [picking, setPicking] = useState(false);
+  const [repeating, setRepeating] = useState(false);
   const tomorrow = addDays(view.today, 1);
   const move = (date: string) => {
     if (date === task.date) return onClose();
@@ -1012,6 +1015,8 @@ function TaskSheet({
         ) : null}
         <ActionRow icon={CalendarDays} label={t('Naar een andere dag', 'Move to another day')} disabled={handle.busy} onPress={() => setPicking(!picking)} />
         {picking ? <DayField view={view} value={task.date} label={t('Dag', 'Day')} startOpen onChange={move} /> : null}
+        <ActionRow icon={Repeat} label={t('Later herhalen', 'Revise later')} disabled={handle.busy && !repeating} onPress={() => setRepeating(!repeating)} />
+        {repeating ? <RepeatPicker task={task} view={view} handle={handle} onDone={onClose} /> : null}
         <ActionRow icon={Pencil} label={t('Wijzigen', 'Edit')} onPress={onEdit} />
         <ActionRow
           icon={Trash2}
