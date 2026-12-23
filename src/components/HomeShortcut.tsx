@@ -20,14 +20,10 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useTabRouter, type TabTarget } from '../navigation';
 import { useApp } from '../state/app';
-import { getPref, setPref } from '../storage';
+import { markHomeShortcutSeen, setHomeShortcut, useHomeShortcut, useHomeShortcutSeen } from '../homeLayout';
 import { COLORS, FONTS, HEAD, RADIUS, SPACING, TYPE } from '../theme/tokens';
 import { Sheet } from './planning/PlanningSheets';
 import { t } from '../i18n';
-
-const KEY = 'home-snelknop';
-/** Gezet zodra je één keer gekozen hebt: dan weet je het, en gaat het potloodje weg. */
-const SEEN_KEY = 'home-snelknop-gezien';
 
 type Choice = {
   key: string;
@@ -75,27 +71,14 @@ const DEFAULT = 'broodjes';
  */
 export function HomeShortcut() {
   const router = useTabRouter();
-  const { bootstrap } = useApp();
-  const [chosen, setChosen] = useState(() => getPref(KEY) ?? DEFAULT);
+  const { current } = useShortcutChoice();
+  const seen = useHomeShortcutSeen();
   const [picking, setPicking] = useState(false);
-  const [seen, setSeen] = useState(() => getPref(SEEN_KEY) === '1');
-
-  const allowed = CHOICES.filter((choice) => !choice.needs || bootstrap?.abilities?.[choice.needs]);
-  const current = allowed.find((choice) => choice.key === chosen) ?? allowed[0];
   const Icon = current.icon;
-
-  const pick = (key: string) => {
-    setPref(KEY, key);
-    setChosen(key);
-    setPicking(false);
-  };
 
   const openPicker = () => {
     setPicking(true);
-    if (!seen) {
-      setPref(SEEN_KEY, '1');
-      setSeen(true);
-    }
+    if (!seen) markHomeShortcutSeen();
   };
 
   return (
@@ -118,31 +101,61 @@ export function HomeShortcut() {
         )}
       </Pressable>
 
-      <Sheet visible={picking} title={t('Wat opent deze knop?', 'What does this button open?')} onClose={() => setPicking(false)}>
-        <Text style={styles.hint}>{t('Kies wat je het vaakst opent. Je kan dit altijd wijzigen door lang op de knop te drukken.', 'Choose what you open most often. You can always change this by long-pressing the button.')}</Text>
-        <View style={styles.list}>
-          {allowed.map((choice, index) => {
-            const ChoiceIcon = choice.icon;
-            const active = choice.key === current.key;
-            return (
-              <Pressable
-                key={choice.key}
-                accessibilityRole="radio"
-                accessibilityState={{ selected: active }}
-                onPress={() => pick(choice.key)}
-                style={({ pressed }) => [styles.row, index > 0 && styles.divider, pressed && styles.rowPressed]}
-              >
-                <View style={[styles.icon, active && styles.iconActive]}>
-                  <ChoiceIcon color={active ? COLORS.yellow : COLORS.strong} size={18} />
-                </View>
-                <Text style={[styles.label, active && styles.labelActive]}>{choice.label}</Text>
-                {active ? <Check color={COLORS.strong} size={18} strokeWidth={2.6} /> : null}
-              </Pressable>
-            );
-          })}
-        </View>
-      </Sheet>
+      <ShortcutSheet visible={picking} onClose={() => setPicking(false)} />
     </>
+  );
+}
+
+/** Wat je mag kiezen, en wat er nu gekozen is. */
+function useShortcutChoice() {
+  const { bootstrap } = useApp();
+  const chosen = useHomeShortcut() ?? DEFAULT;
+  const allowed = CHOICES.filter((choice) => !choice.needs || bootstrap?.abilities?.[choice.needs]);
+  return { allowed, current: allowed.find((choice) => choice.key === chosen) ?? allowed[0] };
+}
+
+/** De naam van wat de knop nu opent, voor Instellingen. */
+export function useShortcutLabel(): string {
+  return useShortcutChoice().current.label;
+}
+
+/** Het blad om te kiezen: vanaf de knop zelf (lang drukken) en vanaf Instellingen. */
+export function ShortcutSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+  const { allowed, current } = useShortcutChoice();
+  const pick = (key: string) => {
+    setHomeShortcut(key);
+    onClose();
+  };
+  return (
+    <Sheet visible={visible} title={t('Wat opent de ronde knop?', 'What does the round button open?')} onClose={onClose}>
+      <Text style={styles.hint}>
+        {t(
+          'De ronde knop bovenaan Home. Kies wat je het vaakst opent; lang op de knop drukken brengt je ook hier.',
+          'The round button at the top of Home. Choose what you open most often; long-pressing the button brings you here too.',
+        )}
+      </Text>
+      <View style={styles.list}>
+        {allowed.map((choice, index) => {
+          const ChoiceIcon = choice.icon;
+          const active = choice.key === current.key;
+          return (
+            <Pressable
+              key={choice.key}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: active }}
+              onPress={() => pick(choice.key)}
+              style={({ pressed }) => [styles.row, index > 0 && styles.divider, pressed && styles.rowPressed]}
+            >
+              <View style={[styles.icon, active && styles.iconActive]}>
+                <ChoiceIcon color={active ? COLORS.yellow : COLORS.strong} size={18} />
+              </View>
+              <Text style={[styles.label, active && styles.labelActive]}>{choice.label}</Text>
+              {active ? <Check color={COLORS.strong} size={18} strokeWidth={2.6} /> : null}
+            </Pressable>
+          );
+        })}
+      </View>
+    </Sheet>
   );
 }
 

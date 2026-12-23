@@ -1,5 +1,5 @@
 import { useScrollToTop } from 'expo-router';
-import { Library, ListChecks, Newspaper, Sandwich, TrainFront } from 'lucide-react-native';
+import { Sandwich } from 'lucide-react-native';
 import * as WebBrowser from 'expo-web-browser';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -25,9 +25,9 @@ import { mediaUrl } from '../api/client';
 import { fetchCalendar, fetchMedia, fetchMyTickets, fetchTheokot, fetchToday } from '../api/endpoints';
 import { messageFor, useResource } from '../api/useResource';
 import { AlmaToday } from '../components/AlmaToday';
-import { ArrangeSheet, type ArrangeItem } from '../components/ArrangeSheet';
 import { CroppedPhoto } from '../components/CroppedPhoto';
 import { ExamLine, examLineOf } from '../components/ExamLine';
+import { ForYouSheet } from '../components/ForYouSheet';
 import { HomeShortcut } from '../components/HomeShortcut';
 import { HomeSection } from '../components/HomeSection';
 import { UpcomingLessonsList, useUpcomingLessons } from '../components/planning/UpcomingLessons';
@@ -43,7 +43,7 @@ import { HERO_SIDE, WEEK_DAYS, WeekHero } from '../components/WeekHero';
 import { QuickLinks } from '../components/QuickLinks';
 import { TrainCard } from '../components/TrainCard';
 import { TicketZoom } from './tab-tickets';
-import { FOR_YOU_KEYS, setForYouShown, useForYouHidden, useForYouOrder, type ForYouKey } from '../homeLayout';
+import { useForYouShown, type ForYouKey } from '../homeLayout';
 import { formatDayShort, formatTime, formatVouchers } from '../format';
 import { dayKeyOf, todayKey } from '../monthGrid';
 import { displayStart, eventDayKeys } from '../moments';
@@ -135,9 +135,7 @@ export default function HomeScreen() {
   );
   const [zoomed, setZoomed] = useState<{ order: AppMyOrder; index: number } | null>(null);
 
-  const forYouOrder = useForYouOrder();
-  const forYouHidden = useForYouHidden();
-  const forYouShown = forYouOrder.filter((key) => !forYouHidden.includes(key));
+  const { shown: forYouShown } = useForYouShown();
   const [arranging, setArranging] = useState(false);
 
   const openMagazine = (item: AppPublication) => {
@@ -341,20 +339,7 @@ export default function HomeScreen() {
               <Fragment key={key}>{forYou[key]}</Fragment>
             ))}
           </View>
-          <ArrangeSheet
-            visible={arranging}
-            title={t('Voor jou', 'For you')}
-            hint={t(
-              'Kies wat er staat en in welke volgorde. Wat er op een dag niet is (geen verkoop, geen treinen), valt gewoon weg.',
-              'Choose what shows and in what order. What is not there on a given day (no sale, no trains) simply drops out.',
-            )}
-            items={forYouShown.map((key) => FOR_YOU_ITEMS[key])}
-            hidden={forYouOrder.filter((key) => forYouHidden.includes(key)).map((key) => FOR_YOU_ITEMS[key])}
-            minimum={0}
-            onChange={setForYouShown}
-            onReset={() => setForYouShown([...FOR_YOU_KEYS])}
-            onClose={() => setArranging(false)}
-          />
+          <ForYouSheet visible={arranging} onClose={() => setArranging(false)} />
         </HomeSection>
 
         {/* De Alma's op campus: open of niet, en wat er warm op het menu staat. */}
@@ -468,15 +453,6 @@ function orderForTask(orders: AppMyOrder[], task: AppTodayTask): AppMyOrder | nu
   const sameTime = orders.filter((order) => Date.parse(order.event.startsAt) === at && order.tickets.length > 0);
   return sameTime.find((order) => order.event.title === task.title) ?? (sameTime.length === 1 ? sameTime[0] : null);
 }
-
-/** Hoe de blokken van "Voor jou" heten in het blad om ze te schikken. */
-const FOR_YOU_ITEMS: Record<ForYouKey, ArrangeItem<ForYouKey>> = {
-  trein: { key: 'trein', label: t('Trein naar huis', 'Train home'), icon: TrainFront },
-  broodjes: { key: 'broodjes', label: t('Broodjes', 'Sandwiches'), icon: Sandwich },
-  taken: { key: 'taken', label: t('Tickets, shiften en andere taken', 'Tickets, shifts and other tasks'), icon: ListChecks },
-  bakske: { key: 'bakske', label: t('Het nieuwste Bakske', 'The latest Bakske'), icon: Newspaper },
-  bib: { key: 'bib', label: t('Je bibliotheek', 'Your library'), icon: Library },
-};
 
 /**
  * "Broodje van de week: ..." van de eerstvolgende verkoopdag die er een heeft en

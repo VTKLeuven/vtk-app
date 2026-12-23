@@ -143,17 +143,25 @@ export function QuickLinks({
         })}
       </View>
 
-      <ArrangeSheet
-        visible={arranging}
-        title={t('Snel naar', 'Quick links')}
-        hint={t('Kies welke tegels er staan en in welke volgorde.', 'Choose which tiles show and in what order.')}
-        items={keys.map(item)}
-        hidden={QUICK_KEYS.filter((key) => !keys.includes(key)).map(item)}
-        onChange={setQuickLinks}
-        onReset={() => setQuickLinks(QUICK_DEFAULT)}
-        onClose={() => setArranging(false)}
-      />
+      <QuickLinksSheet visible={arranging} onClose={() => setArranging(false)} />
     </HomeSection>
+  );
+}
+
+/** Het blad om de tegels te kiezen: vanaf Home en vanaf Instellingen. */
+export function QuickLinksSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+  const keys = useQuickLinks();
+  return (
+    <ArrangeSheet
+      visible={visible}
+      title={t('Snel naar', 'Quick links')}
+      hint={t('Kies welke tegels er staan en in welke volgorde.', 'Choose which tiles show and in what order.')}
+      items={keys.map(item)}
+      hidden={QUICK_KEYS.filter((key) => !keys.includes(key)).map(item)}
+      onChange={setQuickLinks}
+      onReset={() => setQuickLinks(QUICK_DEFAULT)}
+      onClose={onClose}
+    />
   );
 }
 

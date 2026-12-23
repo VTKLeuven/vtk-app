@@ -119,6 +119,10 @@ export const TAB_ROUTES = {
     'ticket-bestellen/[slug]', 'mijn-tickets', 'scannen', 'deur'],
   meer: [
     'zoeken',
+    // Instellingen: alles wat je aan de app zelf kiest (december 2026). `/instellingen` is de servermodal.
+    'voorkeuren',
+    // Je bibliotheek kiezen, vanuit Instellingen.
+    'bib',
     'lokalen',
     'media',
     'albums',

@@ -2,23 +2,23 @@ import { Image } from 'expo-image';
 
 import * as WebBrowser from 'expo-web-browser';
 import { useFocusEffect } from 'expo-router';
-import { Bell, ChevronRight, Coins, Sandwich, TicketCheck, Trash2, Wrench } from 'lucide-react-native';
+import { Coins, Sandwich, Settings2, TicketCheck, Trash2, UserRoundPen, Wrench } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { RefreshControl, StyleSheet, Text, View } from 'react-native';
 
-import { baseUrl, defaultBaseUrl } from '../api/client';
+import { baseUrl } from '../api/client';
 import { fetchProfile } from '../api/endpoints';
 import { useResource } from '../api/useResource';
 import { signOut } from '../auth/session';
 import { AppVersion } from '../components/AppVersion';
 import { PageHead } from '../components/PageHead';
-import { Button, Card, SectionTitle } from '../components/ui';
+import { SettingGroup, SettingRow } from '../components/SettingRow';
+import { Button, Card, CardList, SectionHeading } from '../components/ui';
 import { formatDay, formatTimeRange } from '../format';
 import { refreshPushRegistration } from '../push';
 import { useApp } from '../state/app';
 import { useTabRouter } from '../navigation';
 import { COLORS, RADIUS, SPACING, TYPE } from '../theme/tokens';
-import { CARD_SHADOW } from '../components/HomeSection';
 import { HeadScroll } from '../components/HeadScroll';
 import { t } from '../i18n';
 
@@ -29,6 +29,9 @@ import { t } from '../i18n';
  * keer per jaar en niet een paar keer per dag; die plaats in de onderbalk is
  * beter besteed aan iets wat je wél dagelijks doet.
  *
+ * Wat je aan de app zelf kiest (thema, taal, meldingen, de server) staat sinds
+ * december 2026 onder Instellingen (`voorkeuren.tsx`); hier staat enkel je account.
+ *
  * Wat hier níét in staat is even bewust als wat er wel in staat. Je gegevens
  * wijzigen, je privacygegevens opvragen en je verbonden apps beheren blijven op
  * de site. Dat zijn formulieren met eigen validatie en juridische gevolgen, en
@@ -37,10 +40,7 @@ import { t } from '../i18n';
  */
 export default function ProfielScreen() {
   const router = useTabRouter();
-  const { viewer, gate, refresh, locale, setLocale, bootstrap } = useApp();
-  // De serverinstelling is om te testen: enkel voor wie in het beheer mag, of
-  // voor wie al een andere server instelde (zodat die terug kan naar vtk.be).
-  const showServer = bootstrap?.abilities?.admin === true || baseUrl() !== defaultBaseUrl();
+  const { viewer, gate, refresh, locale } = useApp();
   const [signingOut, setSigningOut] = useState(false);
 
   const profile = useResource('profiel', () => fetchProfile(locale), locale);
@@ -74,11 +74,14 @@ export default function ProfielScreen() {
             </Text>
             <Button label={t('Inloggen', 'Log in')} onPress={() => router.push('/inloggen')} />
           </Card>
-          <Settings
-            locale={locale}
-            setLocale={setLocale}
-            onOpenServer={showServer ? () => router.push('/instellingen') : undefined}
-          />
+          <SettingGroup>
+            <SettingRow
+              icon={Settings2}
+              label={t('Instellingen', 'Settings')}
+              hint={t('Thema, taal, Home en meldingen', 'Theme, language, Home and notifications')}
+              onPress={() => router.push('/voorkeuren')}
+            />
+          </SettingGroup>
           <AppVersion locale={locale} />
         </HeadScroll>
       </>
@@ -132,36 +135,22 @@ export default function ProfielScreen() {
           </Card>
         ) : null}
 
-        <Row
-          icon={<TicketCheck color={COLORS.strong} size={20} />}
-          label={t('Mijn tickets', 'My tickets')}
-          onPress={() => router.push('/tickets?tab=mijne')}
-        />
-        <Row
-          icon={<Sandwich color={COLORS.strong} size={20} />}
-          label={t('Mijn broodjes', 'My sandwiches')}
-          onPress={() => router.push('/broodjes')}
-        />
-        <Row
-          icon={<Coins color={COLORS.strong} size={20} />}
-          label={t('Mijn bonnetjes', 'My vouchers')}
-          onPress={() => router.push('/bonnetjes')}
-        />
-        <Row
-          icon={<Wrench color={COLORS.strong} size={20} />}
-          label={t('Shiften', 'Shifts')}
-          onPress={() => router.push('/shiften')}
-        />
-        <Row
-          icon={<Bell color={COLORS.strong} size={20} />}
-          label={t('Meldingen', 'Notifications')}
-          onPress={() => router.push('/meldingen')}
-        />
+        <SettingGroup>
+          <SettingRow icon={TicketCheck} label={t('Mijn tickets', 'My tickets')} onPress={() => router.push('/tickets?tab=mijne')} />
+          <SettingRow icon={Sandwich} label={t('Mijn broodjes', 'My sandwiches')} onPress={() => router.push('/broodjes')} />
+          <SettingRow icon={Coins} label={t('Mijn bonnetjes', 'My vouchers')} onPress={() => router.push('/bonnetjes')} />
+          <SettingRow
+            icon={Wrench}
+            label={t('Shiften', 'Shifts')}
+            value={data && data.totalShifts > 0 ? t(`${data.totalShifts} gedaan`, `${data.totalShifts} done`) : undefined}
+            onPress={() => router.push('/shiften')}
+          />
+        </SettingGroup>
 
-        {data && data.upcomingShifts.length > 0 ? (
-          <>
-            <SectionTitle>{t('Jouw shiften', 'Your shifts')}</SectionTitle>
-            <Card>
+        {data && (data.upcomingShifts.length > 0 || data.unpaidShiftsThisYear > 0) ? (
+          <View style={styles.group}>
+            <SectionHeading>{t('Jouw shiften', 'Your shifts')}</SectionHeading>
+            <CardList>
               {data.upcomingShifts.map((shift) => (
                 <View key={shift.id} style={styles.shift}>
                   <Text style={styles.shiftName}>{shift.name}</Text>
@@ -171,32 +160,23 @@ export default function ProfielScreen() {
                   <Text style={styles.hint}>{shift.location}</Text>
                 </View>
               ))}
-            </Card>
-          </>
-        ) : null}
-
-        {data && data.totalShifts > 0 ? (
-          <Card>
-            <View style={styles.statRow}>
-              <Text style={styles.body}>{t('Shiften gedaan', 'Shifts done')}</Text>
-              <Text style={styles.title}>{data.totalShifts}</Text>
-            </View>
-            {data.unpaidShiftsThisYear > 0 ? (
-              <View style={styles.statRow}>
-                <Text style={styles.body}>{t('Nog uit te betalen dit jaar', 'Still to be paid out this year')}</Text>
-                <Text style={styles.title}>{data.unpaidShiftsThisYear}</Text>
-              </View>
-            ) : null}
-          </Card>
+              {data.unpaidShiftsThisYear > 0 ? (
+                <View key="unpaid" style={styles.lineRow}>
+                  <Text style={[styles.body, styles.flex]}>{t('Nog uit te betalen dit jaar', 'Still to be paid out this year')}</Text>
+                  <Text style={styles.title}>{data.unpaidShiftsThisYear}</Text>
+                </View>
+              ) : null}
+            </CardList>
+          </View>
         ) : null}
 
         {viewer.groups.length > 0 ? (
-          <>
-            <SectionTitle>{t('Jouw posten en werkgroepen', 'Your positions and working groups')}</SectionTitle>
-            <Card>
+          <View style={styles.group}>
+            <SectionHeading>{t('Jouw posten en werkgroepen', 'Your positions and working groups')}</SectionHeading>
+            <CardList>
               {viewer.groups.map((group) => (
-                <View key={group.id} style={styles.groupRow}>
-                  <Text style={styles.groupName}>{group.name}</Text>
+                <View key={group.id} style={styles.lineRow}>
+                  <Text style={[styles.groupName, styles.flex]}>{group.name}</Text>
                   <Text style={styles.hint}>
                     {group.type === 'PRAESIDIUM'
                       ? t('Post', 'Board position')
@@ -206,56 +186,42 @@ export default function ProfielScreen() {
                   </Text>
                 </View>
               ))}
-            </Card>
-          </>
+            </CardList>
+          </View>
         ) : null}
-
-        <SectionTitle>{t('Op de site', 'On the website')}</SectionTitle>
-        <Card>
-          <Text style={styles.body}>
-            {t('Je gegevens wijzigen, je verbonden apps en je privacygegevens staan op de site. Die formulieren hebben hun eigen regels, en die willen we niet op twee plaatsen hebben.', 'Changing your details, your connected apps and your privacy data are on the website. Those forms have their own rules, and we do not want them in two places.')}
-          </Text>
-          <Button
-            label={t('Mijn account op vtk.be', 'My account on vtk.be')}
-            variant="ghost"
-            onPress={() => void WebBrowser.openBrowserAsync(`${baseUrl()}/account`)}
-          />
-        </Card>
-
-        <Settings
-          locale={locale}
-          setLocale={setLocale}
-          onOpenServer={showServer ? () => router.push('/instellingen') : undefined}
-        />
 
         {/* Apple eist dat je je account vanuit de app kan verwijderen (richtlijn
             5.1.1(v)). Het formulier staat op de site, met zijn eigen bevestiging,
             en opent hier in de app (`web.tsx`) en niet in Safari: de WebView deelt
             de sessie van de app, dus je staat meteen op het formulier. In Safari
             moest je eerst opnieuw inloggen, en daarop keurde Apple 1.7.2 af. */}
-        <SectionTitle>{t('Account', 'Account')}</SectionTitle>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t('Account verwijderen', 'Delete account')}
-          accessibilityHint={t('Opent het formulier om je account en je gegevens te wissen', 'Opens the form to erase your account and your data')}
-          onPress={() => {
-            openedDeletion.current = true;
-            router.push({
-              pathname: '/web',
-              params: { url: `${baseUrl()}/account#privacy`, title: t('Account verwijderen', 'Delete account') },
-            });
-          }}
-          style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
-        >
-          <Trash2 color={COLORS.dangerInk} size={20} />
-          <View style={styles.deleteText}>
-            <Text style={[styles.rowLabel, styles.deleteLabel]}>{t('Account verwijderen', 'Delete account')}</Text>
-            <Text style={styles.hint}>
-              {t('Wist je account, je profiel en wat de app over je bewaart.', 'Erases your account, your profile and what the app keeps about you.')}
-            </Text>
-          </View>
-          <ChevronRight color={COLORS.muted} size={18} />
-        </Pressable>
+        <SettingGroup title="Account">
+          <SettingRow
+            icon={Settings2}
+            label={t('Instellingen', 'Settings')}
+            hint={t('Thema, taal, Home en meldingen', 'Theme, language, Home and notifications')}
+            onPress={() => router.push('/voorkeuren')}
+          />
+          <SettingRow
+            icon={UserRoundPen}
+            label={t('Je gegevens op vtk.be', 'Your details on vtk.be')}
+            hint={t('Gegevens wijzigen, verbonden apps en privacy', 'Change your details, connected apps and privacy')}
+            onPress={() => void WebBrowser.openBrowserAsync(`${baseUrl()}/account`)}
+          />
+          <SettingRow
+            icon={Trash2}
+            danger
+            label={t('Account verwijderen', 'Delete account')}
+            hint={t('Wist je account, je profiel en wat de app over je bewaart', 'Erases your account, your profile and what the app keeps about you')}
+            onPress={() => {
+              openedDeletion.current = true;
+              router.push({
+                pathname: '/web',
+                params: { url: `${baseUrl()}/account#privacy`, title: t('Account verwijderen', 'Delete account') },
+              });
+            }}
+          />
+        </SettingGroup>
 
         <Button
           label={t('Uitloggen', 'Log out')}
@@ -274,66 +240,6 @@ export default function ProfielScreen() {
   );
 }
 
-function Row({
-  icon,
-  label,
-  onPress,
-}: {
-  icon: React.ReactNode;
-  label: string;
-  onPress: () => void;
-}) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      onPress={onPress}
-      style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
-    >
-      {icon}
-      <Text style={styles.rowLabel}>{label}</Text>
-      <ChevronRight color={COLORS.muted} size={18} />
-    </Pressable>
-  );
-}
-
-function Settings({
-  locale,
-  setLocale,
-  onOpenServer,
-}: {
-  locale: 'nl' | 'en';
-  setLocale: (locale: 'nl' | 'en') => void;
-  /** Ontbreekt voor wie de server niet hoort te zien. */
-  onOpenServer?: () => void;
-}) {
-  return (
-    <>
-      <SectionTitle>{t('Instellingen', 'Settings')}</SectionTitle>
-      <Card>
-        <Text style={styles.title}>{t('Taal', 'Language')}</Text>
-        <Text style={styles.body}>
-          {locale === 'nl' ? 'De app staat in het Nederlands.' : 'The app is set to English.'}
-        </Text>
-        <Button
-          label={locale === 'nl' ? 'Switch to English' : 'Zet terug op Nederlands'}
-          variant="ghost"
-          onPress={() => setLocale(locale === 'nl' ? 'en' : 'nl')}
-        />
-      </Card>
-      {onOpenServer ? (
-      <Card>
-        <Text style={styles.title}>Server</Text>
-        <Text style={styles.body}>
-          {t('Standaard praat de app met vtk.be. Wijzig dit enkel om te testen tegen een andere omgeving.', 'By default the app talks to vtk.be. Only change this to test against another environment.')}
-        </Text>
-        <Button label={t('Server instellen', 'Set server')} variant="ghost" onPress={onOpenServer} />
-      </Card>
-      ) : null}
-    </>
-  );
-}
-
 function initialsOf(name: string): string {
   return name
     .split(' ')
@@ -345,7 +251,7 @@ function initialsOf(name: string): string {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: COLORS.paper },
-  content: { padding: SPACING.lg, gap: SPACING.md, paddingBottom: SPACING.xxl },
+  content: { padding: SPACING.lg, gap: SPACING.xl, paddingBottom: SPACING.xxl },
   person: { flexDirection: 'row', alignItems: 'center', gap: SPACING.lg },
   personText: { flex: 1, gap: SPACING.xs },
   avatar: { width: 56, height: 56, borderRadius: RADIUS.pill, backgroundColor: COLORS.paper2 },
@@ -355,30 +261,10 @@ const styles = StyleSheet.create({
   body: { ...TYPE.body, color: COLORS.body },
   hint: { ...TYPE.small, color: COLORS.muted },
 
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.md,
-    backgroundColor: COLORS.surface,
-    borderRadius: 20,
-    padding: SPACING.lg,
-    ...CARD_SHADOW,
-  },
-  rowPressed: { backgroundColor: COLORS.paper2 },
-  rowLabel: { ...TYPE.cardTitle, color: COLORS.ink, flex: 1 },
-  deleteText: { flex: 1, gap: 2 },
-  deleteLabel: { color: COLORS.dangerInk, flex: 0 },
-
-  shift: { paddingVertical: SPACING.sm, gap: 2 },
+  group: { gap: SPACING.sm },
+  flex: { flex: 1 },
+  shift: { paddingVertical: SPACING.md, gap: 2 },
   shiftName: { ...TYPE.body, fontFamily: TYPE.cardTitle.fontFamily, color: COLORS.ink },
-  statRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-
-  groupRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: SPACING.md,
-    paddingVertical: SPACING.xs,
-  },
-  groupName: { ...TYPE.body, color: COLORS.ink, flex: 1 },
+  lineRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, minHeight: 52, paddingVertical: SPACING.sm },
+  groupName: { ...TYPE.body, color: COLORS.ink },
 });

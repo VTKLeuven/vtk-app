@@ -86,6 +86,13 @@ export function useForYouHidden(): ForYouKey[] {
   return useSyncExternalStore(subscribe, readForYouHidden);
 }
 
+/** Wat er onder "Voor jou" staat en wat je er weghaalde, allebei in volgorde. */
+export function useForYouShown(): { shown: ForYouKey[]; hidden: ForYouKey[] } {
+  const order = useForYouOrder();
+  const gone = useForYouHidden();
+  return { shown: order.filter((key) => !gone.includes(key)), hidden: order.filter((key) => gone.includes(key)) };
+}
+
 /**
  * Wat er onder "Voor jou" staat, in volgorde (`shown`); de rest wordt verborgen en
  * schuift achteraan in de volgorde, zodat het daar terugkomt als je het weer toevoegt.
@@ -103,4 +110,29 @@ export function useQuickLinks(): QuickKey[] {
 
 export function setQuickLinks(keys: QuickKey[]): void {
   write(QUICK_PREF, keys);
+}
+
+// ── De ronde knop in de kop ─────────────────────────────────────────────────
+
+const SHORTCUT_PREF = 'home-snelknop';
+/** Gezet zodra je één keer gekozen hebt: dan weet je het, en gaat het potloodje weg. */
+const SHORTCUT_SEEN_PREF = 'home-snelknop-gezien';
+
+/** Wat de ronde knop in de kop van Home opent; `null` zolang je niets koos. */
+export function useHomeShortcut(): string | null {
+  return useSyncExternalStore(subscribe, () => getPref(SHORTCUT_PREF));
+}
+
+export function useHomeShortcutSeen(): boolean {
+  return useSyncExternalStore(subscribe, () => getPref(SHORTCUT_SEEN_PREF) === '1');
+}
+
+export function setHomeShortcut(key: string): void {
+  setPref(SHORTCUT_PREF, key);
+  markHomeShortcutSeen();
+}
+
+export function markHomeShortcutSeen(): void {
+  setPref(SHORTCUT_SEEN_PREF, '1');
+  listeners.forEach((listener) => listener());
 }

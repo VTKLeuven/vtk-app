@@ -70,7 +70,7 @@ Developer-account, en dat is er nog niet.
 
 ### 4. De server instellen
 
-Open in de app **Meer → je naam → Server** en vul je cloudflared-adres in. Zonder dat
+Open in de app **Meer → Instellingen → Server** en vul je cloudflared-adres in. Zonder dat
 praat de app met `https://vtk.be`, en dan test je de productiegegevens in
 plaats van je eigen werk.
 

@@ -121,7 +121,7 @@ een nieuwe build nodig.
 
 De weblogin vraagt HTTPS, dus `http://localhost:3000` werkt niet vanaf een
 toestel. Draai vtk-website-new achter een cloudflared-tunnel en vul die URL in bij
-**Meer -> je naam -> Server**. Dat wisselen gooit de leescache weg, want die hoort
+**Meer -> Instellingen -> Server**. Dat wisselen gooit de leescache weg, want die hoort
 bij één site.
 
 De server leidt zijn absolute URL's af uit de aanvraag zelf en niet uit

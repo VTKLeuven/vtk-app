@@ -2,23 +2,21 @@ import { useScrollToTop } from 'expo-router';
 import { Image } from 'expo-image';
 
 import * as WebBrowser from 'expo-web-browser';
-import { ChevronDown, ChevronRight, ExternalLink, MessageSquare, Palette, Search } from 'lucide-react-native';
+import { ChevronDown, ChevronRight, ExternalLink, MessageSquare, Search, Settings2 } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
 
 import { baseUrl, mediaUrl } from '../api/client';
 import { fetchMedia } from '../api/endpoints';
 import { useResource } from '../api/useResource';
-import type { AppLocale, AppNavTab } from '../api/contract';
+import type { AppNavTab } from '../api/contract';
 import { CARD_SHADOW } from '../components/HomeSection';
-import { Sheet } from '../components/planning/PlanningSheets';
-import { ThemeOption } from '../components/ThemeChoice';
 import { YellowHead } from '../components/YellowHead';
 import { ErrorState, Loading, MarginRegister, SectionHeading, StaleNotice, type RegisterLink } from '../components/ui';
+import { feedbackUrl } from '../feedback';
 import { nativeRouteFor, pageSlugFor } from '../nativeRoute';
 import { useApp } from '../state/app';
 import { useTabRouter } from '../navigation';
-import { applyTheme, THEME, type ThemeMode } from '../theme/mode';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../theme/tokens';
 import { t } from '../i18n';
 import { TabBarSpacer } from '../components/TabBar';
@@ -84,7 +82,7 @@ export default function MeerScreen() {
     { label: 'Piano', onPress: () => router.push('/piano') },
     { label: t('Liederboek', 'Songbook'), onPress: () => router.push('/liederboek') },
     // Elke rit plannen, en onderaan de treinkaart op Home (je station, wanneer ze verschijnt).
-    { label: t('Treinen', 'Trains'), hint: t('Plan een rit, en naar huis op Home', 'Plan a journey, and going home on Home'), onPress: () => router.push('/treinen') },
+    { label: t('Trein en bus', 'Train and bus'), onPress: () => router.push('/treinen') },
     // Wegwijzer (`/wegwijzer`) staat er tijdelijk niet bij: zolang Career het
     // grondplan niet publiek zet, is er niets te zien.
     // Enkel voor wie iets te scannen heeft; de rest heeft hier niets aan.
@@ -135,13 +133,13 @@ export default function MeerScreen() {
                 {viewer?.name ?? t('Niet ingelogd', 'Not logged in')}
               </Text>
               <Text style={styles.meHint} numberOfLines={1}>
-                {viewer ? t('Je profiel en meldingen', 'Your profile and notifications') : t('Log in om te bestellen en tickets te kopen', 'Log in to order and buy tickets')}
+                {viewer ? t('Je account, shiften en groepen', 'Your account, shifts and groups') : t('Log in om te bestellen en tickets te kopen', 'Log in to order and buy tickets')}
               </Text>
             </View>
             <ChevronRight color={COLORS.muted} size={18} />
           </Pressable>
 
-          {/* Twee kolommen: links feedback, rechts het thema. Feedback op de app gaat
+          {/* Twee kolommen: links feedback, rechts de instellingen (tot december 2026 het thema). Feedback op de app gaat
               naar Dopl, het formulier zonder zijn eigen kop, in je taal en met je naam
               en e-mail al ingevuld als je ingelogd bent. */}
           <View style={styles.pair}>
@@ -160,7 +158,20 @@ export default function MeerScreen() {
                 Feedback App
               </Text>
             </Pressable>
-            <ThemePicker />
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t('Instellingen', 'Settings')}
+              accessibilityHint={t('Thema, taal, Home en meldingen', 'Theme, language, Home and notifications')}
+              onPress={() => router.push('/voorkeuren')}
+              style={({ pressed }) => [styles.search, styles.flex, styles.pairItem, pressed && styles.pressedDark]}
+            >
+              <View style={styles.searchIcon}>
+                <Settings2 color={COLORS.yellow} size={15} />
+              </View>
+              <Text style={[styles.feedbackText, styles.flex]} numberOfLines={1}>
+                {t('Instellingen', 'Settings')}
+              </Text>
+            </Pressable>
           </View>
 
           <Pressable
@@ -181,12 +192,6 @@ export default function MeerScreen() {
             <MarginRegister title={t('Doen', 'Do')} links={doen} style={styles.flex} />
             <MarginRegister title={t('Mensen', 'People')} links={mensen} style={styles.flex} />
           </View>
-          {viewer ? (
-            <MarginRegister
-              title={t('Meldingen', 'Notifications')}
-              links={[{ label: t('Wat je wil weten', 'What you want to know'), hint: t('Broodjes, shiften, categorieën', 'Sandwiches, shifts, categories'), onPress: () => router.push('/meldingen') }]}
-            />
-          ) : null}
           {kring.length > 0 ? <MarginRegister title={t('Voor de kring', 'For the association')} links={kring} style={styles.flex} /> : null}
 
           <View style={styles.tiles}>
@@ -349,78 +354,6 @@ function TabTile({
   );
 }
 
-/**
- * Het thema: geel (standaard), navy of donker. Een witte pil naast Feedback App
- * met het thema dat nu geldt; een tik opent een blad met de drie, elk met een
- * voorbeeld in het klein. Tot eind november 2026 stonden licht en donker als
- * twee helften in de pil; drie pasten daar niet leesbaar in.
- *
- * Standaard geel, en bewust niet de instelling van het toestel: de app volgt de
- * site. Wisselen herlaadt de app meteen (zie `src/theme/mode.ts`), zonder het eerst te vragen, zoals de taal.
- */
-function ThemePicker() {
-  const [open, setOpen] = useState(false);
-  const options: { value: ThemeMode; label: string; hint: string }[] = [
-    { value: 'light', label: t('Geel', 'Yellow'), hint: t('Een gele kop, zoals vtk.be', 'A yellow header, like vtk.be') },
-    { value: 'navy', label: 'Navy', hint: t('Een navy kop met geel als accent', 'A navy header with yellow accents') },
-    { value: 'dark', label: t('Donker', 'Dark'), hint: t('Zwart, voor \'s avonds', 'Black, for the evening') },
-  ];
-  const current = options.find((option) => option.value === THEME) ?? options[0];
-
-  const choose = (next: ThemeMode) => {
-    if (next === THEME) {
-      setOpen(false);
-      return;
-    }
-    // Meteen toepassen, zoals de taal: de app herlaadt in een oogwenk, en een
-    // venster dat dat eerst aankondigt was een extra tik voor niets.
-    setOpen(false);
-    void applyTheme(next);
-  };
-
-  return (
-    <>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={t(`Thema: ${current.label}. Wijzigen`, `Theme: ${current.label}. Change`)}
-        onPress={() => setOpen(true)}
-        style={({ pressed }) => [styles.search, styles.flex, styles.pairItem, pressed && styles.pressedDark]}
-      >
-        <View style={styles.searchIcon}>
-          <Palette color={COLORS.yellow} size={15} />
-        </View>
-        <Text style={[styles.feedbackText, styles.flex]} numberOfLines={1}>
-          {current.label}
-        </Text>
-      </Pressable>
-      <Sheet visible={open} title={t('Thema', 'Theme')} onClose={() => setOpen(false)}>
-        <View style={styles.themeList} accessibilityRole="radiogroup">
-          {options.map((option) => (
-            <ThemeOption
-              key={option.value}
-              mode={option.value}
-              label={option.label}
-              hint={option.hint}
-              active={option.value === THEME}
-              onPress={() => choose(option.value)}
-            />
-          ))}
-        </View>
-      </Sheet>
-    </>
-  );
-}
-
-/** Het feedbackformulier van de app op Dopl (`?embed=1` laat zijn eigen kop weg). */
-const FEEDBACK_FORM = 'https://dopl.vtk.be/f/app-app-feedback';
-
-function feedbackUrl(locale: AppLocale, viewer: { name: string; email: string } | null): string {
-  const params = new URLSearchParams({ embed: '1', lang: locale });
-  if (viewer?.email) params.set('email', viewer.email);
-  if (viewer?.name) params.set('name', viewer.name);
-  return `${FEEDBACK_FORM}?${params.toString()}`;
-}
-
 function initialsOf(name: string): string {
   return name
     .split(' ')
@@ -476,9 +409,8 @@ const styles = StyleSheet.create({
   },
   searchText: { ...TYPE.small, fontSize: 14, color: COLORS.muted },
   pair: { flexDirection: 'row', gap: SPACING.sm, marginTop: -SPACING.xs },
-  // Het thema: dezelfde witte pil als de knop ernaast.
+  // Twee even brede witte pillen naast elkaar.
   pairItem: { marginTop: 0 },
-  themeList: { gap: SPACING.md },
   feedbackText: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.ink },
   searchIcon: {
     width: 30,

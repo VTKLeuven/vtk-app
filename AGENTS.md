@@ -57,7 +57,7 @@ npm run spel:check     # Robotdokter: per robot precies één oplossing, elke af
 
 Lokaal testen vraagt HTTPS, want de weblogin doet KU Leuven-SSO. Draai
 vtk-website-new achter een cloudflared-tunnel en vul die URL in bij
-**Meer -> je naam -> Server**. Zie `docs/architecture.md`.
+**Meer -> Instellingen -> Server**. Zie `docs/architecture.md`.
 
 **De camera, de agenda, de fotobibliotheek, locatie en de scanner gaan niet mee met `eas update`.**
 `expo-camera`, `expo-calendar`, `expo-media-library`, `expo-location` (gebruikt
@@ -185,7 +185,7 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
 6. **Geen emoji in de UI**; iconen komen uit `lucide-react-native`.
 7. **Tweetalig: Nederlands en Engels** (eind november 2026). Nederlands is de
    standaard; bij de eerste start kies je (`LanguageChoice`), later onder Meer ›
-   je naam. **Elke tekst die de app zelf toont, staat er in beide talen**, naast
+   Instellingen. **Elke tekst die de app zelf toont, staat er in beide talen**, naast
    elkaar: `t('Terug', 'Back')` uit `src/i18n.ts`. Ook een `accessibilityLabel`,
    een `Alert` en een foutmelding. Wat de server stuurt, komt al in de gekozen
    taal (`?locale=`). De taal ligt vast bij de start, net als het thema;
@@ -231,7 +231,7 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
      titel in navy ("Voor jou", "Ook binnenkort").
    - De statusbalk staat donker, ook op Home.
    - **Er is een donker thema** (eind november 2026, richting D "OLED zwart"),
-     te kiezen bij de eerste start en onder Meer naast Feedback App. **Standaard geel, en het volgt
+     te kiezen bij de eerste start en onder Meer › Instellingen. **Standaard geel, en het volgt
      het toestel niet.** `src/theme/mode.ts` leest de keuze bij de start en
      `tokens.ts` geeft dan `DARK` in plaats van `LIGHT`; wisselen herstart de
      app, omdat elke `StyleSheet.create` zijn kleuren al bij het laden koos. In
@@ -249,8 +249,7 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
      voor wat gekozen is (de pil die open staat, de dag in de strook, de ronde
      knop), en de actieve tab op een navy pil met een geel icoon. Op papier is
      navy gelijk aan geel. Je kiest het thema (alle drie) bij de eerste start,
-     naast de taal (`LanguageChoice`), en later onder Meer (een witte pil naast
-     Feedback App die een blad opent). **Wat op de kop staat, kleurt met `HEAD`
+     naast de taal (`LanguageChoice`), en later onder Meer › Instellingen (`ThemeSheet`). **Wat op de kop staat, kleurt met `HEAD`
      en niet met `COLORS`** (`src/theme/tokens.ts`): `HEAD.ink` voor tekst en
      iconen, `HEAD.wash`, `HEAD.selected`/`onSelected`/`onSelectedAccent`,
      `HEAD.button`/`onButton` voor de ronde knop en de terugknop (dus een icoon in
@@ -816,6 +815,15 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
   meetelt en naar Tickets scannen verwijst. De prefix zegt welke. Sinds eind
   november 2026 staat het niet meer onder Meer en niet meer op Home (het werd
   niet gebruikt); enkel "Uitnodiging scannen" bij Tickets scannen opent het nog.
+- `src/screens/voorkeuren.tsx`, `src/components/SettingRow.tsx` - Meer › Instellingen
+  (december 2026): alles wat je aan de app zelf kiest, in groepen, met rechts wat er nu
+  staat. Thema, taal, wat er op Home staat, de ronde knop, meldingen, je station en bib,
+  feedback en de server. Een nieuwe instelling krijgt hier een rij (`SettingRow` of
+  `SettingSwitch` in een `SettingGroup`), ook als ze daarnaast bij haar onderdeel te vinden
+  is; het blad om te kiezen bestaat maar één keer (`ForYouSheet`, `QuickLinksSheet`,
+  `ShortcutSheet`, `ThemeSheet`, `LanguageSheet`). Het adres is `/voorkeuren`, want
+  `/instellingen` is de servermodal. Alles over je account (uitloggen, verwijderen) staat
+  onder je profiel.
 - `src/components/HomeShortcut.tsx` - de ronde knop in de gele kop van Home:
   iedereen kiest zelf wat hij opent (lang drukken), bewaard op het toestel.
 - `src/scanner/`, `src/components/scanner/`, `src/api/scanner.ts` - de scanner aan
