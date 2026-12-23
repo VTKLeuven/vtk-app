@@ -70,6 +70,11 @@ const TILES: Record<QuickKey, Tile> = {
   spelen: { label: t('Spelen', 'Games'), to: '/spelen', icon: Gamepad2, tile: 'mint' },
 };
 
+/** Wat je onder "Snel naar" koos, als naam, icoon en adres: voor de zijbalk op een breed scherm. */
+export function useQuickItems(): { key: QuickKey; label: string; icon: LucideIcon; to: string }[] {
+  return useQuickLinks().map((key) => ({ key, label: TILES[key].label, icon: TILES[key].icon, to: TILES[key].to }));
+}
+
 const item = (key: QuickKey) => ({ key, label: TILES[key].label, icon: TILES[key].icon });
 
 /** Een korte Desiro, zoals in de samenstelling van een trein. */

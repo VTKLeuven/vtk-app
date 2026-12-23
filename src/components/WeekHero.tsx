@@ -14,7 +14,7 @@ import { COLORS, FONTS, HEAD, RADIUS, SPACING } from '../theme/tokens';
 import { CroppedPhoto } from './CroppedPhoto';
 import { useStatusBar } from './PageHead';
 import { t } from '../i18n';
-import { useScreenSize, useHeadFrame } from '../layout';
+import { TWO_COLUMNS_MIN, useScreenSize, useHeadFrame } from '../layout';
 
 /** Zoveel dagen toont de strook, vandaag inbegrepen. */
 export const WEEK_DAYS = 7;
@@ -31,6 +31,9 @@ const GAP = 10;
 /** Zoveel van de volgende kaart blijft zichtbaar, zodat je ziet dat er te vegen valt. */
 const PEEK = 38;
 const PHOTO_HEIGHT = 206;
+/** Breed: de kolom met de dagen, en de lucht tot het evenement ernaast. */
+const DAYS_WIDTH = 400;
+const SPLIT_GAP = 32;
 
 /**
  * De kop van Home, voorstel G.1 van november 2026: een geel vlak met het logo en
@@ -125,20 +128,27 @@ export function WeekHero({
   const items = day ? (byDay.get(day) ?? []) : [];
   const single = items.length === 1;
   // Breed heeft het gele vlak zelf een marge links en rechts.
-  const inner = width - SIDE * 2 - (frame ? frame.marginHorizontal * 2 : 0);
+  const full = width - SIDE * 2 - (frame ? frame.marginHorizontal * 2 : 0);
+  // Met plaats genoeg staan de dagen links en het evenement ernaast: over de volle breedte
+  // werden de dagen reusachtige vierkanten (23 december 2026).
+  const split = frame !== null && width >= TWO_COLUMNS_MIN;
+  const inner = split ? full - DAYS_WIDTH - SPLIT_GAP : full;
   const cardWidth = single ? inner : inner - PEEK;
 
   return (
     <View style={[styles.hero, { paddingTop: insets.top + SPACING.sm }, frame]}>
       <View style={styles.top}>
         <View style={styles.brand}>
-          <Image
-            source={require('../../assets/vtk-logo.png')}
-            style={styles.logo}
-            contentFit="contain"
-            tintColor={HEAD.title}
-            accessibilityLabel="VTK"
-          />
+          {/* Breed staat het logo al in de zijbalk. */}
+          {frame ? null : (
+            <Image
+              source={require('../../assets/vtk-logo.png')}
+              style={styles.logo}
+              contentFit="contain"
+              tintColor={HEAD.title}
+              accessibilityLabel="VTK"
+            />
+          )}
           <Text style={styles.greeting} numberOfLines={1}>
             {greeting}
           </Text>
@@ -149,82 +159,88 @@ export function WeekHero({
       {bare ? null : firstBusy === null && quiet ? (
         quiet
       ) : (
-        <>
-          <Text accessibilityRole="header" style={styles.title}>
-            {jump ? weekOf(start, locale) : t('Deze week bij VTK', 'This week at VTK')}
-          </Text>
+        <View style={split ? styles.split : styles.stack}>
+          <View style={split ? styles.splitDays : styles.stack}>
+            <Text accessibilityRole="header" style={styles.title}>
+              {jump ? weekOf(start, locale) : t('Deze week bij VTK', 'This week at VTK')}
+            </Text>
 
-          <View style={styles.strip}>
-            {days.map((key) => {
-              const count = byDay.get(key)?.length ?? 0;
-              const active = key === day;
-              return (
-                <Pressable
-                  key={key}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: active }}
-                  accessibilityLabel={`${dayTitle(key, today, locale)}, ${countLabel(count)}`}
-                  onPress={() => setSelected(key)}
-                  style={({ pressed }) => [
-                    styles.day,
-                    count > 0 && styles.dayBusy,
-                    active && styles.dayActive,
-                    pressed && styles.pressed,
-                  ]}
-                >
-                  <Text style={[styles.dayName, count === 0 && styles.dayQuiet, active && styles.dayNameActive]}>
-                    {weekdayShort(key, locale)}
-                  </Text>
-                  <Text style={[styles.dayNumber, count === 0 && styles.dayQuiet, active && styles.dayNumberActive]}>
-                    {Number(key.slice(8))}
-                  </Text>
-                  <View style={styles.dots}>
-                    {Array.from({ length: Math.min(count, 3) }, (_, i) => (
-                      <View key={i} style={[styles.dot, active && styles.dotActive]} />
-                    ))}
-                  </View>
-                </Pressable>
-              );
-            })}
+            <View style={[styles.strip, frame && styles.stripWide]}>
+              {days.map((key) => {
+                const count = byDay.get(key)?.length ?? 0;
+                const active = key === day;
+                return (
+                  <Pressable
+                    key={key}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
+                    accessibilityLabel={`${dayTitle(key, today, locale)}, ${countLabel(count)}`}
+                    onPress={() => setSelected(key)}
+                    style={({ pressed }) => [
+                      styles.day,
+                      count > 0 && styles.dayBusy,
+                      active && styles.dayActive,
+                      pressed && styles.pressed,
+                    ]}
+                  >
+                    <Text style={[styles.dayName, count === 0 && styles.dayQuiet, active && styles.dayNameActive]}>
+                      {weekdayShort(key, locale)}
+                    </Text>
+                    <Text style={[styles.dayNumber, count === 0 && styles.dayQuiet, active && styles.dayNumberActive]}>
+                      {Number(key.slice(8))}
+                    </Text>
+                    <View style={styles.dots}>
+                      {Array.from({ length: Math.min(count, 3) }, (_, i) => (
+                        <View key={i} style={[styles.dot, active && styles.dotActive]} />
+                      ))}
+                    </View>
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            {/* Geen enkel evenement in de komende zeven dagen: dan staat hier niets,
+                ook geen "niets gepland". */}
+            {day ? (
+              <View style={styles.dayHead}>
+                <Text style={styles.dayTitle}>{dayTitle(day, today, locale)}</Text>
+                <Text style={styles.dayCount}>{countLabel(items.length)}</Text>
+              </View>
+            ) : null}
           </View>
-
-          {/* Geen enkel evenement in de komende zeven dagen: dan staat hier niets,
-              ook geen "niets gepland". */}
-          {day ? (
-            <View style={styles.dayHead}>
-              <Text style={styles.dayTitle}>{dayTitle(day, today, locale)}</Text>
-              <Text style={styles.dayCount}>{countLabel(items.length)}</Text>
+          {/* Zonder dag geen leeg vak: dat gaf op een telefoon een streep geel te veel. */}
+          {!day ? null : (
+            <View style={split ? styles.splitCards : null}>
+              {items.length === 0 ? (
+                <View style={styles.empty}>
+                  <Text style={styles.emptyText}>{t('Niets gepland op deze dag.', 'Nothing planned on this day.')}</Text>
+                </View>
+              ) : (
+                <ScrollView
+                  // Een nieuwe dag begint weer bij de eerste kaart.
+                  key={day}
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  snapToInterval={cardWidth + GAP}
+                  decelerationRate="fast"
+                  scrollEnabled={!single}
+                  style={split ? null : styles.pager}
+                  contentContainerStyle={split ? styles.pagerSplit : styles.pagerContent}
+                >
+                  {items.map((item) => (
+                    <EventCard
+                      key={`${item.event.id}-${item.moment?.start ?? ''}`}
+                      item={item}
+                      width={cardWidth}
+                      locale={locale}
+                      onPress={() => onOpen(item.event.id)}
+                    />
+                  ))}
+                </ScrollView>
+              )}
             </View>
-          ) : null}
-
-          {!day ? null : items.length === 0 ? (
-            <View style={styles.empty}>
-              <Text style={styles.emptyText}>{t('Niets gepland op deze dag.', 'Nothing planned on this day.')}</Text>
-            </View>
-          ) : (
-            <ScrollView
-              // Een nieuwe dag begint weer bij de eerste kaart.
-              key={day}
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              snapToInterval={cardWidth + GAP}
-              decelerationRate="fast"
-              scrollEnabled={!single}
-              style={styles.pager}
-              contentContainerStyle={styles.pagerContent}
-            >
-              {items.map((item) => (
-                <EventCard
-                  key={`${item.event.id}-${item.moment?.start ?? ''}`}
-                  item={item}
-                  width={cardWidth}
-                  locale={locale}
-                  onPress={() => onOpen(item.event.id)}
-                />
-              ))}
-            </ScrollView>
           )}
-        </>
+        </View>
       )}
     </View>
   );
@@ -340,7 +356,12 @@ const styles = StyleSheet.create({
   greeting: { flexShrink: 1, fontFamily: FONTS.bold, fontSize: 19, letterSpacing: -0.3, color: HEAD.ink },
   title: { fontFamily: FONTS.bold, fontSize: 34, lineHeight: 38, letterSpacing: -1.3, color: HEAD.title },
 
+  stack: { gap: SPACING.lg },
+  split: { flexDirection: 'row', alignItems: 'center', gap: SPLIT_GAP },
+  splitDays: { width: DAYS_WIDTH, gap: SPACING.lg },
+  splitCards: { flex: 1, minWidth: 0 },
   strip: { flexDirection: 'row', gap: 6 },
+  stripWide: { maxWidth: DAYS_WIDTH },
   day: {
     flex: 1,
     aspectRatio: 1,
@@ -387,6 +408,7 @@ const styles = StyleSheet.create({
 
   // Tot tegen de rand van het scherm, zodat de volgende kaart eronder uit piept.
   pager: { marginHorizontal: -SIDE },
+  pagerSplit: { gap: GAP },
   pagerContent: { paddingHorizontal: SIDE, gap: GAP },
   card: { borderRadius: 20, overflow: 'hidden', backgroundColor: COLORS.surface },
   cardPressed: { opacity: 0.92 },

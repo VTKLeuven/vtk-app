@@ -81,7 +81,8 @@ in de stijl van de app, ook boven een open blad.
 `src/layout.ts`:
 
 - `useWide()`: vanaf `WIDE_MIN` (768) punten breed. Dan staan de tabs als zijbalk
-  links (`SideBar` in `TabBar.tsx`, met tekst vanaf 1100), en is de inhoud een
+  links (`SideBar` in `TabBar.tsx`, een los navy paneel met Zoeken, de tabs, je
+  snelkoppelingen van Home en je profiel; met tekst vanaf 1100), en is de inhoud een
   kolom van hoogstens `CONTENT_MAX` (1120) in het midden (`sceneStyle` in
   `app/(tabs)/_layout.tsx`).
 - **`useScreenSize()` en niet `useWindowDimensions()`** voor alles wat zich naar de
@@ -94,6 +95,9 @@ in de stijl van de app, ook boven een open blad.
   en Escape sluit het.
 - Home heeft vanaf `TWO_COLUMNS_MIN` (880) twee kolommen: links je lessen, Voor jou
   en de aankondiging, rechts de Alma, Spelen en Snel naar.
+  In de gele kop staan de dagen dan links en het evenement rechts.
+- Tabbladen, segmenten en de grote knop van Blokken worden breed hoogstens 480 punten:
+  uitgerekt over de hele kolom lazen ze als banners en niet als knoppen.
 
 ## Uitrollen
 

@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { useScreenSize } from '../../layout';
+import { useScreenSize, useWide } from '../../layout';
 import { COLORS, FONTS, RADIUS, SPACING } from '../../theme/tokens';
 import { CARD_SHADOW } from '../HomeSection';
 import { t } from '../../i18n';
@@ -36,9 +36,10 @@ export function ModeBar({
   children?: React.ReactNode;
 }) {
   const narrow = useScreenSize().width < 350;
+  const wide = useWide();
   return (
     <View style={styles.row}>
-      <View style={styles.tabs} accessibilityRole="tablist" accessibilityLabel={t('Weergave', 'View')}>
+      <View style={[styles.tabs, wide && styles.tabsWide]} accessibilityRole="tablist" accessibilityLabel={t('Weergave', 'View')}>
         {MODES.map((option) => {
           const active = option.value === mode;
           return (
@@ -58,6 +59,7 @@ export function ModeBar({
           );
         })}
       </View>
+      {wide ? <View style={styles.space} /> : null}
       {children}
     </View>
   );
@@ -109,6 +111,9 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.surface,
     ...CARD_SHADOW,
   },
+  // Breed niet uitgerekt over de hele kolom; de knoppen staan rechts.
+  tabsWide: { flexGrow: 0, flexShrink: 1, flexBasis: 480 },
+  space: { flex: 1 },
   tab: { flexGrow: 1, flexShrink: 1, paddingHorizontal: 2, height: 30, alignItems: 'center', justifyContent: 'center', borderRadius: RADIUS.pill },
   tabActive: { backgroundColor: COLORS.selected },
   tabLabel: { fontFamily: FONTS.semibold, fontSize: 12.5, color: COLORS.body },

@@ -3,16 +3,18 @@ import type { GlassView as GlassViewComponent } from 'expo-glass-effect';
 import { BottomTabBarHeightCallbackContext, BottomTabBarHeightContext, type BottomTabBarProps } from 'expo-router/tabs';
 import { useContext, useEffect, useRef, useState } from 'react';
 import { Image } from 'expo-image';
-import { useRouter } from 'expo-router';
-import { Keyboard, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
+import { Search } from 'lucide-react-native';
+import { Keyboard, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions, type LayoutChangeEvent, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { t } from '../i18n';
-import { SIDEBAR_LABELS_MIN, sidebarWidth, useWide } from '../layout';
+import { SIDEBAR_GAP, SIDEBAR_LABELS_MIN, sidebarWidth, useWide } from '../layout';
+import { useTabRouter } from '../navigation';
 import { useApp } from '../state/app';
 import { IS_DARK } from '../theme/mode';
-import { COLORS, FONTS, RADIUS, SPACING, TAB_GLASS } from '../theme/tokens';
+import { COLORS, DARK_GLASS, FONTS, SPACING, TAB_GLASS } from '../theme/tokens';
+import { useQuickItems } from './QuickLinks';
 
 /**
  * De tabbalk: een zwevende capsule van glas (optie A uit de ontwerpronde van
@@ -79,88 +81,143 @@ export function TabBar(props: BottomTabBarProps) {
 
 /**
  * Breed (de webversie, een tablet liggend; zie `src/layout.ts`) staat de navigatie
- * als zijbalk links: het logo, de vijf tabs met hun naam, en onderaan wie je bent.
- * Smaller dan `SIDEBAR_LABELS_MIN` enkel de iconen. Een scherm hoeft er niets voor
- * te doen: onderaan is er dan geen balk en dus ook geen plaats nodig.
+ * als zijbalk links: het logo, zoeken, de vijf tabs met hun naam, wat je onder "Snel
+ * naar" koos, en onderaan wie je bent. Smaller dan `SIDEBAR_LABELS_MIN` enkel de iconen.
+ * Een scherm hoeft er niets voor te doen: onderaan is er dan geen balk en dus ook geen
+ * plaats nodig.
+ *
+ * Het is een los navy paneel met dezelfde hoeken als de gele kop (23 december 2026); tot dan
+ * was het een witte strook over de hele hoogte, en die vond de gebruiker lelijk.
  */
 function SideBar({ state, descriptors, emitter, navigateToTab }: BottomTabBarProps) {
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const labels = width >= SIDEBAR_LABELS_MIN;
-  const router = useRouter();
+  const router = useTabRouter();
   const { viewer } = useApp();
+  const quick = useQuickItems();
+  // Op een laag venster gaan de tabs voor.
+  const showQuick = labels && height >= SIDE_QUICK_MIN;
 
   return (
-    <View
-      style={[
-        side.wrap,
-        { width: sidebarWidth(width), paddingTop: insets.top + SPACING.xl, paddingBottom: insets.bottom + SPACING.lg },
-        labels ? null : side.rail,
-      ]}
-    >
-      <View style={[side.brand, labels ? null : side.brandRail]}>
-        <Image
-          source={require('../../assets/vtk-logo.png')}
-          style={labels ? side.logo : side.logoRail}
-          contentFit="contain"
-          tintColor={COLORS.strong}
-          accessibilityLabel="VTK"
+    <View style={{ width: sidebarWidth(width), paddingLeft: labels ? SIDEBAR_GAP : SPACING.md, paddingTop: insets.top + SIDEBAR_GAP, paddingBottom: insets.bottom + SIDEBAR_GAP }}>
+      <View style={[side.panel, labels ? null : side.panelRail]}>
+        <View style={[side.brand, labels ? null : side.brandRail]}>
+          <Image
+            source={require('../../assets/vtk-logo.png')}
+            style={labels ? side.logo : side.logoRail}
+            contentFit="contain"
+            tintColor={COLORS.yellow}
+            accessibilityLabel="VTK"
+          />
+        </View>
+        <SideRow
+          label={t('Zoeken', 'Search')}
+          labels={labels}
+          icon={<Search color={SIDE_INK.text} size={20} />}
+          style={side.search}
+          onPress={() => router.push('/zoeken')}
+        />
+        <View role="tablist" style={side.list}>
+          {state.routes.map((route, index) => {
+            const { options } = descriptors[route.key];
+            const focused = index === state.index;
+            const label = typeof options.title === 'string' ? options.title : route.name;
+            return (
+              <SideRow
+                key={route.key}
+                tab
+                label={label}
+                accessibilityLabel={options.tabBarAccessibilityLabel}
+                testID={options.tabBarButtonTestID}
+                labels={labels}
+                active={focused}
+                icon={options.tabBarIcon?.({ focused, color: focused ? COLORS.onYellow : SIDE_INK.text, size: 21 })}
+                onPress={() => {
+                  const event = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
+                  if (!focused && !event.defaultPrevented) navigateToTab(route.key);
+                }}
+              />
+            );
+          })}
+        </View>
+        {showQuick && quick.length > 0 ? (
+          <View style={side.quick}>
+            <Text style={side.heading}>{t('Snel naar', 'Quick links')}</Text>
+            {quick.slice(0, SIDE_QUICK_MAX).map(({ key, label, icon: Icon, to }) => (
+              <SideRow key={key} small label={label} labels icon={<Icon color={SIDE_INK.quiet} size={17} />} onPress={() => router.push(to)} />
+            ))}
+          </View>
+        ) : null}
+        <View style={side.flex} />
+        <View style={[side.divider, labels ? null : side.dividerRail]} />
+        <SideRow
+          label={viewer ? viewer.name : t('Inloggen', 'Log in')}
+          accessibilityLabel={viewer ? t('Je profiel', 'Your profile') : t('Inloggen', 'Log in')}
+          labels={labels}
+          icon={
+            <View style={side.avatar}>
+              {viewer?.avatarUrl ? (
+                <Image source={{ uri: viewer.avatarUrl }} style={side.avatarImage} contentFit="cover" />
+              ) : (
+                <Text style={side.avatarText}>{viewer ? initials(viewer.name) : '?'}</Text>
+              )}
+            </View>
+          }
+          onPress={() => router.push(viewer ? '/profiel' : '/inloggen')}
         />
       </View>
-      <View role="tablist" style={side.list}>
-        {state.routes.map((route, index) => {
-          const { options } = descriptors[route.key];
-          const focused = index === state.index;
-          const color = focused ? COLORS.onTabActive : COLORS.body;
-          const label = typeof options.title === 'string' ? options.title : route.name;
-          return (
-            <Pressable
-              key={route.key}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: focused }}
-              accessibilityLabel={options.tabBarAccessibilityLabel ?? label}
-              testID={options.tabBarButtonTestID}
-              onPress={() => {
-                const event = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
-                if (!focused && !event.defaultPrevented) navigateToTab(route.key);
-              }}
-              style={(s) => [
-                side.item,
-                labels ? null : side.itemRail,
-                focused ? side.itemActive : (s as { hovered?: boolean }).hovered ? side.itemHover : null,
-              ]}
-            >
-              {options.tabBarIcon?.({ focused, color, size: 22 })}
-              {labels ? (
-                <Text style={[side.label, { color }, focused ? side.labelActive : null]} numberOfLines={1}>
-                  {label}
-                </Text>
-              ) : null}
-            </Pressable>
-          );
-        })}
-      </View>
-      <View style={side.flex} />
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={viewer ? t('Je profiel', 'Your profile') : t('Inloggen', 'Log in')}
-        onPress={() => router.push(viewer ? '/meer/profiel' : '/inloggen')}
-        style={(s) => [side.item, labels ? null : side.itemRail, (s as { hovered?: boolean }).hovered ? side.itemHover : null]}
-      >
-        <View style={side.avatar}>
-          {viewer?.avatarUrl ? (
-            <Image source={{ uri: viewer.avatarUrl }} style={side.avatarImage} contentFit="cover" />
-          ) : (
-            <Text style={side.avatarText}>{viewer ? initials(viewer.name) : '?'}</Text>
-          )}
-        </View>
-        {labels ? (
-          <Text style={side.label} numberOfLines={1}>
-            {viewer ? viewer.name : t('Inloggen', 'Log in')}
-          </Text>
-        ) : null}
-      </Pressable>
     </View>
+  );
+}
+
+/** Eén rij van de zijbalk; zonder tekst (`labels`) een rond icoon in het midden. */
+function SideRow({
+  label,
+  accessibilityLabel,
+  icon,
+  labels,
+  active = false,
+  tab = false,
+  small = false,
+  testID,
+  style,
+  onPress,
+}: {
+  label: string;
+  accessibilityLabel?: string;
+  icon: React.ReactNode;
+  labels: boolean;
+  active?: boolean;
+  tab?: boolean;
+  small?: boolean;
+  testID?: string;
+  style?: StyleProp<ViewStyle>;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole={tab ? 'tab' : 'button'}
+      accessibilityState={tab ? { selected: active } : undefined}
+      accessibilityLabel={accessibilityLabel ?? label}
+      testID={testID}
+      onPress={onPress}
+      style={(s) => [
+        side.item,
+        small && side.itemSmall,
+        labels ? null : side.itemRail,
+        style,
+        active ? side.itemActive : (s as { hovered?: boolean }).hovered ? side.itemHover : null,
+        s.pressed && side.itemPressed,
+      ]}
+    >
+      {icon}
+      {labels ? (
+        <Text style={[side.label, small && side.labelSmall, active && side.labelActive]} numberOfLines={1}>
+          {label}
+        </Text>
+      ) : null}
+    </Pressable>
   );
 }
 
@@ -298,43 +355,64 @@ const styles = StyleSheet.create({
   },
 });
 
+/** Zo hoog moet het venster zijn voor "Snel naar", en zoveel staan er hoogstens. */
+const SIDE_QUICK_MIN = 720;
+const SIDE_QUICK_MAX = 6;
+
+/** Op het donkere paneel: gewone tekst, en wat er minder toe doet. */
+const SIDE_INK = { text: COLORS.onDark, quiet: COLORS.onDarkMuted } as const;
+
 const side = StyleSheet.create({
-  wrap: {
-    height: '100%',
-    paddingHorizontal: SPACING.md,
-    backgroundColor: COLORS.surface,
-    borderRightWidth: StyleSheet.hairlineWidth,
-    borderRightColor: COLORS.line2,
+  panel: {
+    flex: 1,
+    padding: SPACING.md,
+    borderRadius: 28,
+    backgroundColor: IS_DARK ? COLORS.surface : COLORS.band,
   },
-  rail: { paddingHorizontal: SPACING.sm, alignItems: 'center' },
-  brand: { paddingHorizontal: SPACING.md, paddingBottom: SPACING.xl },
-  brandRail: { paddingHorizontal: 0, alignItems: 'center' },
-  logo: { width: 64, height: 36 },
+  panelRail: { alignItems: 'center', paddingHorizontal: SPACING.sm },
+  brand: { paddingHorizontal: SPACING.md, paddingTop: SPACING.md, paddingBottom: SPACING.lg },
+  brandRail: { paddingHorizontal: 0 },
+  logo: { width: 72, height: 40 },
   logoRail: { width: 44, height: 26 },
-  list: { gap: SPACING.xs },
+  list: { gap: 2 },
+  quick: { marginTop: SPACING.xl, gap: 1 },
+  heading: {
+    paddingHorizontal: SPACING.md,
+    paddingBottom: SPACING.xs,
+    fontFamily: FONTS.semibold,
+    fontSize: 12,
+    color: SIDE_INK.quiet,
+  },
   flex: { flex: 1 },
+  divider: { height: 1, marginHorizontal: SPACING.md, marginBottom: SPACING.sm, backgroundColor: DARK_GLASS.border },
+  dividerRail: { alignSelf: 'stretch', marginHorizontal: SPACING.xs },
   item: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACING.md,
-    height: 46,
+    height: 44,
     paddingHorizontal: SPACING.md,
-    borderRadius: RADIUS.pill,
+    borderRadius: 16,
   },
-  itemRail: { width: 56, paddingHorizontal: 0, justifyContent: 'center' },
-  itemActive: { backgroundColor: COLORS.tabActive },
-  itemHover: { backgroundColor: COLORS.wash },
-  label: { flexShrink: 1, fontFamily: FONTS.medium, fontSize: 15, color: COLORS.body },
-  labelActive: { fontFamily: FONTS.semibold },
+  itemSmall: { height: 34, borderRadius: 12 },
+  itemRail: { width: 48, height: 48, paddingHorizontal: 0, justifyContent: 'center' },
+  itemActive: { backgroundColor: COLORS.yellow },
+  itemHover: { backgroundColor: 'rgba(255, 255, 255, 0.08)' },
+  itemPressed: { opacity: 0.8 },
+  search: { marginBottom: SPACING.md, backgroundColor: DARK_GLASS.background },
+  label: { flexShrink: 1, fontFamily: FONTS.medium, fontSize: 15, color: SIDE_INK.text },
+  labelSmall: { fontSize: 14, color: SIDE_INK.quiet },
+  labelActive: { fontFamily: FONTS.semibold, color: COLORS.onYellow },
   avatar: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    marginLeft: -5,
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: COLORS.band,
+    backgroundColor: COLORS.yellow,
   },
-  avatarImage: { width: 30, height: 30 },
-  avatarText: { fontFamily: FONTS.semibold, fontSize: 12, color: COLORS.yellow },
+  avatarImage: { width: 32, height: 32 },
+  avatarText: { fontFamily: FONTS.semibold, fontSize: 12, color: COLORS.onYellow },
 });

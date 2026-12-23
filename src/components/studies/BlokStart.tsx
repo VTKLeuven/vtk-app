@@ -235,6 +235,7 @@ export function BlokStart({
             { value: 'pomodoro', label: 'Pomodoro' },
           ]}
           onChange={chooseMode}
+          style={styles.column}
         />
         <BreakLine>
         <Text style={styles.modeLine}>
@@ -304,7 +305,7 @@ export function BlokStart({
           else if (choice === 'on' && missingPermissions().length === 0) begin(true);
           else setSheet('start');
         }}
-        style={({ pressed }) => [styles.start, (pressed || busy) && styles.pressed]}
+        style={({ pressed }) => [styles.start, styles.column, (pressed || busy) && styles.pressed]}
       >
         {busy ? (
           <ActivityIndicator color={COLORS.onSelectedAccent} size="small" />
@@ -754,6 +755,8 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.7 },
 
   explain: { ...TYPE.small, fontSize: 14, color: COLORS.body },
+  // Op een breed scherm niet uitgerekt over de hele kolom.
+  column: { width: '100%', maxWidth: 480, alignSelf: 'center' },
   modes: { gap: 6 },
   breakLine: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
   breakText: { fontFamily: FONTS.semibold, fontSize: 14, lineHeight: 19, color: COLORS.strong },

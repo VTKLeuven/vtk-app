@@ -167,7 +167,7 @@ export function YellowHead<T extends string>({
             {title}
           </Text>
           {tabs || right ? (
-            <View style={styles.compactRow}>
+            <View style={[styles.compactRow, frame && styles.compactRowWide]}>
               {tabs && FIT_TRACK ? (
                 <View style={[styles.track, styles.trackFit]} accessibilityRole="tablist">
                   {pills}
@@ -181,7 +181,7 @@ export function YellowHead<T extends string>({
                   // elke veeg over de kop over, en die wisselt van tabblad (`TabPager`).
                   alwaysBounceHorizontal={false}
                   showsHorizontalScrollIndicator={false}
-                  style={styles.track}
+                  style={[styles.track, frame && styles.trackWide]}
                   contentContainerStyle={styles.trackRow}
                   accessibilityRole="tablist"
                 >
@@ -324,6 +324,9 @@ const styles = StyleSheet.create({
   headCompact: { gap: SPACING.md },
   hiddenTitle: { position: 'absolute', width: 1, height: 1, opacity: 0 },
   compactRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, minHeight: 44 },
+  // Breed blijven de tabbladen zo smal als op een telefoon; de knop staat rechts.
+  compactRowWide: { justifyContent: 'space-between' },
+  trackWide: { flexGrow: 0, flexShrink: 1, flexBasis: 480 },
   flex: { flex: 1 },
   track: { flex: 1, height: 44, borderRadius: RADIUS.pill, backgroundColor: HEAD.wash },
   // Minstens de hele balk, en breder wanneer de tekst meer plaats vraagt.
