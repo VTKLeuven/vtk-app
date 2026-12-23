@@ -6,7 +6,7 @@ import { ApiError } from '../../api/client';
 import { STUDY_MAX_SECONDS, type AppPlanning, type AppStudyOverview, type AppStudyPause, type AppStudySitting } from '../../api/contract';
 import { deleteStudySitting, editStudySitting, setStudySittingSubject } from '../../api/endpoints';
 import { cachedResource, messageFor } from '../../api/useResource';
-import { buildingName } from '../../blokken/buildings';
+import { buildingName, buildingSpan } from '../../blokken/buildings';
 import { addDays, brusselsInstant } from '../../brussels';
 import { formatSpan, formatTime } from '../../format';
 import { IS_EN, LANG, t } from '../../i18n';
@@ -202,7 +202,7 @@ export function SittingList({ sittings, onChanged }: { sittings: AppStudySitting
                     {sitting.lockedSeconds > 0 ? (
                       <LockKeyhole color={COLORS.okInk} size={14} accessibilityLabel={t('Met slot', 'Locked')} />
                     ) : null}
-                    <Text style={styles.time}>{formatSpan(sitting.seconds)}</Text>
+                    <Text style={styles.time}>{sitting.building ? buildingSpan(sitting.building, sitting.seconds) : formatSpan(sitting.seconds)}</Text>
                     {sitting.endedAt ? <ChevronRight color={COLORS.muted} size={18} /> : null}
                   </Pressable>
                 );

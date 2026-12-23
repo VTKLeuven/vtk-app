@@ -801,6 +801,7 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
           result={finished}
           stopwatch={finishedStopwatch}
           locked={(overview.lockedBuildings ?? []).map((entry) => entry.key)}
+          secret={overview.secretBuildings}
           theme={themeToday(overview.theme)}
           subjects={overview.subjects}
           planning={planning.data ?? null}

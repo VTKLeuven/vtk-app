@@ -721,8 +721,15 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
   gezicht een vol pixel; zijn naamplaatje staat wel recht, want schuin of plat lazen de letters niet.
   De zestien uit de binnenstad (23 december 2026, van de Janseniustoren en de Grote Spui tot de
   Sint-Geertruikerk en het Provinciehuis) staan in `scripts/blokken/binnenstad.py`, met kleuren
-  `bs...`, `bt...` en `bu...`, en komen als allerlaatste in `sprites.json`. In het contract staan ze
-  op bouwtijd tussen de rest: de site wil de lijst van kort naar lang. `maak.py` vraagt numpy, Pillow, networkx en scipy; een `uv venv` met die
+  `bs...`, `bt...` en `bu...`, en komen na al de rest in `sprites.json`. In het contract staan ze
+  op bouwtijd tussen de rest: de site wil de lijst van kort naar lang.
+  **Er is één verborgen gebouw, het Triflexkot** (23 december 2026, een easter egg; `scripts/blokken/triflexkot.py`,
+  kleuren `tk...`, als allerlaatste in `sprites.json`; voorstel 1 uit https://claude.ai/artifact/2SzzvuQnXguT9FpEJHCZgz).
+  Het staat in `STUDY_SECRET_BUILDINGS` en niet in `STUDY_BUILDINGS`, dus het telt nergens mee. Enkel het huidige
+  praesidium en wie het bestuur aanduidt onder Admin › Website › App › Easter eggs krijgt het in `secretBuildings` van het
+  overzicht; gebruik daarom `studyBuildingsFor(overview.secretBuildings)` waar je een gebouw kiest. Een ander krijgt van de
+  server een gewoon gebouw in de plaats (`veilBuilding` op de site). Zijn duur is altijd in minuten, "67 min" en nooit
+  "1u 07": toon de tijd van een gebouw dus met `buildingSpan` en niet met `formatSpan`. `maak.py` vraagt numpy, Pillow, networkx en scipy; een `uv venv` met die
   vier maakt alles byte voor byte opnieuw. Toen ging elke duur maal 4/3: de Universiteitshal duurt 8 uur en blijft het
   langste, net zo lang als de langste sessie (`STUDY_MAX_SECONDS`). Een gebouw dat voor die dag
   begon, houdt op de site zijn oude duur (`builtMinutes` in het contract, `StudyBuild.minutes`);

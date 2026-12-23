@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { RefreshControl, StyleSheet, Text, View } from 'react-native';
 
-import { STUDY_BUILDINGS, STUDY_VISITORS_PER_DAY, type AppStudyCollection, type AppStudyTier } from '../api/contract';
+import { STUDY_BUILDINGS, STUDY_VISITORS_PER_DAY, studyBuildingsFor, type AppStudyCollection, type AppStudyTier } from '../api/contract';
 import { fetchStudyCollection } from '../api/endpoints';
 import { messageFor, useResource } from '../api/useResource';
 import { AVATARS, EARNED_HOW } from '../blokken/avatars';
-import { ACHIEVEMENT_IN_TIME, ACHIEVEMENT_TEXT, TIER_NAMES, buildingFact, buildingName, landmarkLine, minutesOf } from '../blokken/buildings';
+import { ACHIEVEMENT_IN_TIME, ACHIEVEMENT_TEXT, TIER_NAMES, buildingFact, buildingName, buildingSpan, landmarkLine } from '../blokken/buildings';
 import { VISITORS } from '../blokken/visitors';
 import { HeadScroll } from '../components/HeadScroll';
 import { CARD_SHADOW } from '../components/HomeSection';
@@ -94,7 +94,8 @@ function Buildings({ data }: { data: AppStudyCollection }) {
         </>
       ) : null}
       <View style={styles.grid}>
-        {STUDY_BUILDINGS.map(({ key }) => {
+        {/* Een verborgen gebouw staat enkel in het antwoord voor wie het mag zien, en telt hierboven niet mee. */}
+        {studyBuildingsFor([...counts.keys()]).map(({ key }) => {
           const count = counts.get(key)?.count ?? 0;
           return (
             <View key={key} style={styles.tile}>
@@ -104,7 +105,7 @@ function Buildings({ data }: { data: AppStudyCollection }) {
               <Text style={styles.name}>{buildingName(key)}</Text>
               <Text style={styles.small}>
                 {count === 0
-                  ? t(`Nog niet, ${formatSpan(minutesOf(key) * 60)}`, `Not yet, ${formatSpan(minutesOf(key) * 60)}`)
+                  ? t(`Nog niet, ${buildingSpan(key)}`, `Not yet, ${buildingSpan(key)}`)
                   : t(`${count} keer gebouwd`, `Built ${count} ${count === 1 ? 'time' : 'times'}`)}
               </Text>
               {count > 0 ? <Text style={styles.fact}>{buildingFact(key)}</Text> : null}
