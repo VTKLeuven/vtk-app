@@ -100,6 +100,9 @@ export default function PractiseScreen() {
       if (Platform.OS !== 'web') return;
       const onKey = (event: KeyboardEvent) => {
         if (event.repeat || event.metaKey || event.ctrlKey || event.altKey) return;
+        // Staat de focus op Terug of de tabbalk, dan is Enter of spatie voor die knop.
+        const focused = event.key.startsWith('Arrow') ? null : (event.target as Element | null)?.closest?.('a, button, [role="button"], [role="tab"]');
+        if (focused && !focused.closest(`#${CARD_ID}, #${SHOW_ID}`)) return;
         if (!keys.current(event.key)) return;
         event.preventDefault();
         event.stopPropagation();
@@ -121,6 +124,7 @@ export default function PractiseScreen() {
         <>
           <ProgressBar share={total > 0 ? 1 - left.length / total : 0} />
           <Pressable
+            id={CARD_ID}
             accessibilityRole="button"
             accessibilityLabel={open ? `${now.card.question}. ${now.card.answer}` : now.card.question}
             accessibilityHint={open ? undefined : t('Toont het antwoord', 'Shows the answer')}
@@ -145,7 +149,7 @@ export default function PractiseScreen() {
               <Answer label={t('Wist ik', 'I knew it')} primary onPress={() => answer(true)} />
             </View>
           ) : (
-            <View key="vraag" style={styles.buttons}>
+            <View key="vraag" id={SHOW_ID} style={styles.buttons}>
               <Answer label={t('Toon het antwoord', 'Show the answer')} primary onPress={() => setOpen(true)} />
             </View>
           )}
@@ -174,6 +178,10 @@ export default function PractiseScreen() {
     </HeadScroll>
   );
 }
+
+/** Waar de toetsen van de browser aan zien dat de focus op de kaart zelf staat. */
+const CARD_ID = 'oefenkaart';
+const SHOW_ID = 'oefenkaart-tonen';
 
 function Answer({ label, primary = false, onPress }: { label: string; primary?: boolean; onPress: () => void }) {
   return (

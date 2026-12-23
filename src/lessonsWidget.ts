@@ -173,7 +173,7 @@ function count(items: readonly Dated[]): string {
 
 /** Niets meer deze week: dan zegt de widget wanneer je volgende examen is, als er nog een komt. */
 function nothingLeft(exams: readonly AppPlanningExam[], day: string): string {
-  const next = exams.filter((exam) => exam.date > day).sort((a, b) => a.date.localeCompare(b.date))[0];
+  const next = exams.filter((exam) => exam.date > day || (exam.date === day && !exam.time)).sort((a, b) => a.date.localeCompare(b.date))[0];
   if (!next) return t('Geen lessen meer deze week', 'No more classes this week');
   return t(`Examen ${next.subjectLabel} ${dayDistance(next.date, day)}`, `Exam ${next.subjectLabel} ${dayDistance(next.date, day)}`);
 }

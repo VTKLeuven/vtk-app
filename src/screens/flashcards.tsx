@@ -85,8 +85,11 @@ export default function FlashcardsScreen() {
           subject={vak}
           onClose={() => setAdding(false)}
           onSave={(name, subject) => {
+            const id = createDeck(viewer?.id ?? null, name, subject);
+            // Mislukt bewaren, dan zei `flashcards.ts` het al en blijft staan wat je typte.
+            if (id === null) return;
             setAdding(false);
-            router.push(`/flashcards/${createDeck(viewer?.id ?? null, name, subject)}`);
+            router.push(`/flashcards/${id}`);
           }}
         />
       ) : null}

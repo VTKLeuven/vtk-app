@@ -238,7 +238,13 @@ function firstExamOn(date: string, planning: AppPlanning | undefined): FirstLess
 /** Een dag waarop je naar Leuven komt: een van je lesdagen, of een dag met een examen (ook een zaterdag). */
 function isCommuteDay(prefs: TrainPrefs, date: string): boolean {
   const { days, byLessons } = prefs.commute;
-  return days.includes(weekdayOf(date)) || (byLessons && firstExamOn(date, cachedPlanning()) !== null);
+  return days.includes(weekdayOf(date)) || (byLessons && hasExamOn(date));
+}
+
+/** Ook een examen waarvan je het uur nog niet invulde: dan keert de kaart om op het vaste uur. */
+function hasExamOn(date: string): boolean {
+  const planning = cachedPlanning();
+  return planning?.available === true && (planning.block?.exams ?? []).some((exam) => exam.date === date);
 }
 
 const cachedPlanning = () => readCache<AppPlanning>(`planning:${LANG}`)?.value;

@@ -120,7 +120,7 @@ function publish(next: Deck[]): void {
 
 let warned = false;
 /** Bewaart enkel die ene stapel: na elke kaart alles opnieuw wegschrijven is te traag. `false` als dat niet lukte. */
-function write(deck: Deck): boolean {
+function write(deck: Deck, answering = false): boolean {
   const decks = read();
   const known = decks.some((other) => other.id === deck.id);
   const next = known ? decks.map((other) => (other.id === deck.id ? deck : other)) : [...decks, deck];
@@ -132,8 +132,8 @@ function write(deck: Deck): boolean {
     publish(next);
     return true;
   }
-  // Eén keer zeggen, niet bij elke kaart opnieuw.
-  if (!warned) {
+  // Tijdens het oefenen één keer zeggen, niet bij elke kaart opnieuw; wat je zelf wijzigt of toevoegt altijd.
+  if (!answering || !warned) {
     Alert.alert(
       t('Niet bewaard', 'Not saved'),
       Platform.OS === 'web'
@@ -148,9 +148,9 @@ function write(deck: Deck): boolean {
 let made = 0;
 const newId = () => `${Date.now().toString(36)}${(++made).toString(36)}`;
 
-const update = (id: string, change: (deck: Deck) => Deck): void => {
+const update = (id: string, change: (deck: Deck) => Deck, answering = false): void => {
   const deck = latest().find((other) => other.id === id);
-  if (deck) write(change(deck));
+  if (deck) write(change(deck), answering);
 };
 
 export type CardText = { question: string; answer: string };
@@ -159,11 +159,11 @@ const clean = ({ question, answer }: CardText): CardText => ({
   answer: answer.trim().slice(0, ANSWER_LENGTH),
 });
 
-export function createDeck(owner: string | null, name: string, subject: string): string {
+/** De id van de nieuwe stapel, of `null` als bewaren mislukte. */
+export function createDeck(owner: string | null, name: string, subject: string): string | null {
   const id = newId();
   latest();
-  write({ id, owner, name: name.trim().slice(0, NAME_LENGTH), subject: subject.trim(), cards: [] });
-  return id;
+  return write({ id, owner, name: name.trim().slice(0, NAME_LENGTH), subject: subject.trim(), cards: [] }) ? id : null;
 }
 
 export function editDeck(id: string, name: string, subject: string): void {
@@ -221,12 +221,12 @@ export function afterAnswer(card: Flashcard, knew: boolean, today: string): Flas
 
 export function answerCard(id: string, cardId: string, knew: boolean): void {
   const today = nowInLeuven().date;
-  update(id, (deck) => ({ ...deck, cards: deck.cards.map((card) => (card.id === cardId ? afterAnswer(card, knew, today) : card)) }));
+  update(id, (deck) => ({ ...deck, cards: deck.cards.map((card) => (card.id === cardId ? afterAnswer(card, knew, today) : card)) }), true);
 }
 
 /** Een kaart terugzetten zoals ze was, na een verkeerde tik bij het oefenen. */
 export function restoreCard(id: string, before: Flashcard): void {
-  update(id, (deck) => ({ ...deck, cards: deck.cards.map((card) => (card.id === before.id ? { ...card, step: before.step, due: before.due } : card)) }));
+  update(id, (deck) => ({ ...deck, cards: deck.cards.map((card) => (card.id === before.id ? { ...card, step: before.step, due: before.due } : card)) }), true);
 }
 
 export const dueCards = (deck: Deck, today: string): Flashcard[] => deck.cards.filter((card) => card.due <= today);
@@ -350,9 +350,17 @@ export function parseCards(input: string): { cards: CardText[]; skipped: number;
     const question = start && cut === start.end ? start.value : text.slice(at, cut);
     const after = cut + sign.length;
     const cell = sign === ';' ? quoted(text, after) : null;
-    if (cell && text[cell.end] !== ';' && text[cell.end] !== '\t') {
-      add(manyLines(question), manyLines(cell.value));
-      at = cell.end + 1;
+    if (sign === ';' && (cell || (start && cut === start.end))) {
+      // Een csv: elke cel na de vraag, ook een lege derde kolom, zoals hierboven bij tabs.
+      const cells: string[] = [];
+      for (at = after; ; ) {
+        const next = quoted(text, at);
+        const end = next && text[next.end] !== '\t' ? next.end : Math.min(...[';', '\n'].map((mark) => text.indexOf(mark, at)).map((found) => (found < 0 ? text.length : found)));
+        cells.push(next && end === next.end ? next.value : text.slice(at, end).trim());
+        at = end + 1;
+        if (text[end] !== ';') break;
+      }
+      add(manyLines(question), manyLines(cells.filter(Boolean).join('\n')));
     } else {
       const lineEnd = text.indexOf('\n', after);
       const end = lineEnd < 0 ? text.length : lineEnd;

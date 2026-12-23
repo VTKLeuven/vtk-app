@@ -565,8 +565,8 @@ function orderedSandwich(sessions: AppTheokotSession[], locale: AppLocale): { ti
     .sort((a, b) => a.pickupStart.localeCompare(b.pickupStart))
     .find(({ order, pickupEnd }) => {
       const count = order?.lines.reduce((sum, line) => sum + line.quantity, 0) ?? 0;
-      // Afgehaald of niet opgedaagd is voorbij, en wat je allemaal vrijgaf, is niet meer van jou.
-      return order && order.status !== 'PICKED_UP' && order.status !== 'NO_SHOW' && count > (order.releasedCount ?? 0) && Date.parse(pickupEnd) > now;
+      // Afgehaald of niet opgedaagd is voorbij. Wat je vrijgaf, staat al niet meer in `lines`.
+      return order && order.status !== 'PICKED_UP' && order.status !== 'NO_SHOW' && count > 0 && Date.parse(pickupEnd) > now;
     });
   if (!session?.order) return null;
   const { lines } = session.order;

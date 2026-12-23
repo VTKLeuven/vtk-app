@@ -252,6 +252,10 @@ export const PlanningView = memo(function PlanningView({
   // daarvoor; wie naar Per vak en terug gaat, opent zoals altijd op vandaag.
   const firstDay = useRef<string | null>(null);
   const [resume, setResume] = useState<{ today: string; date: string } | null>(null);
+  // Dan begint de week opnieuw op vandaag, en een nieuw item hoort niet meer bij de dag van daarvoor.
+  useEffect(() => {
+    firstDay.current = null;
+  }, [mode, data?.today]);
 
   // Van Home: naar de week, en de les die je aantikte meteen open (of naar Blok,
   // vanaf de examenlijn). Niet bewaard als voorkeur; wie Blok koos, krijgt Blok
@@ -370,7 +374,7 @@ export const PlanningView = memo(function PlanningView({
         onManage={onOpenFriends}
       />
       <ExportSheet
-        visible={exporting}
+        visible={exporting && data.subscribed}
         handle={handle}
         onPhoneCalendars={() => {
           setExporting(false);
@@ -381,7 +385,7 @@ export const PlanningView = memo(function PlanningView({
       <PhoneEventSheet event={phoneEvent} onClose={() => setPhoneEvent(null)} />
       <PhoneCalendarsSheet visible={choosingCalendars} onClose={() => setChoosingCalendars(false)} />
       <SettingsSheet
-        visible={settings}
+        visible={settings && data.subscribed}
         handle={handle}
         showHidden={showHidden}
         visibleDays={visibleDays}
