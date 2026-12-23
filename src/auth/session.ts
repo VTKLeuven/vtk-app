@@ -1,4 +1,5 @@
 import { clearBlokReminders } from '../blokReminders';
+import { clearLessonReminders } from '../lessonReminders';
 import { endBreak } from '../blokken/breather';
 import { forgetLastStudy } from '../blokken/last';
 import { setNextStudy } from '../blokken/next';
@@ -87,6 +88,7 @@ export async function forgetOwnData(): Promise<void> {
   clearExamNotes();
   endBreak();
   await clearBlokReminders();
+  await clearLessonReminders();
 }
 
 /**
@@ -96,7 +98,10 @@ export async function forgetOwnData(): Promise<void> {
  */
 export async function noteViewer(id: string | null, before: string | null): Promise<void> {
   if (id === null) {
-    if (before !== null) await clearBlokReminders();
+    if (before !== null) {
+      await clearBlokReminders();
+      await clearLessonReminders();
+    }
     return;
   }
   const owner = getPref(OWNER_KEY);

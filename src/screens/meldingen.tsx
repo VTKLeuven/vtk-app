@@ -22,6 +22,7 @@ import { useTabRouter } from '../navigation';
 import { COLORS, RADIUS, SPACING, TYPE } from '../theme/tokens';
 import { CARD_SHADOW } from '../components/HomeSection';
 import { AlmaReminders } from '../components/AlmaReminders';
+import { LessonReminders } from '../components/LessonReminders';
 import { LibraryReminders } from '../components/LibraryReminders';
 import { HeadScroll } from '../components/HeadScroll';
 import { t } from '../i18n';
@@ -317,7 +318,9 @@ function OnDevice({ planning = false }: { planning?: boolean }) {
   if (Platform.OS === 'web') return null;
   return (
     <>
-      {planning ? <BlokReminders /> : null}
+      {planning && inExamPeriod(todayKey()) ? <BlokReminders /> : null}
+      {planning ? <LessonReminders /> : null}
+      {planning && !inExamPeriod(todayKey()) ? <BlokReminders /> : null}
       <View style={styles.group}>
         <SectionHeading>{t('Bibliotheek', 'Library')}</SectionHeading>
         <LibraryReminders />

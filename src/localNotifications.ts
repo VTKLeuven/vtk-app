@@ -65,6 +65,33 @@ export function alertNotificationsDenied(): void {
   );
 }
 
+/**
+ * Eén ronde plannen tegelijk. Wat er ondertussen bijkomt, gaat in één keer mee in een
+ * volgende ronde; anders kon een trage oude ronde iets terugzetten dat je net verplaatste.
+ */
+export function oneAtATime(job: () => Promise<void>): { run: () => void; settled: () => Promise<void> } {
+  let running: Promise<void> | null = null;
+  let again = false;
+  return {
+    run() {
+      if (running) {
+        again = true;
+        return;
+      }
+      running = (async () => {
+        do {
+          again = false;
+          await job();
+        } while (again);
+        running = null;
+      })();
+    },
+    settled: async () => {
+      await running;
+    },
+  };
+}
+
 /** Haalt elke geplande melding weg waarvan de id met `prefix` begint. */
 export async function cancelLocalNotifications(prefix: string): Promise<void> {
   const scheduled = await Notifications.getAllScheduledNotificationsAsync();

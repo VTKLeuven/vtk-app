@@ -6,7 +6,7 @@ import type { AppPlanning, AppPlanningBlock } from './api/contract';
 import { cachedResource } from './api/useResource';
 import { addDays, brusselsInstant } from './brussels';
 import { LANG, t } from './i18n';
-import { cancelLocalNotifications, isGranted, scheduleLocalNotification } from './localNotifications';
+import { cancelLocalNotifications, isGranted, oneAtATime, scheduleLocalNotification } from './localNotifications';
 import { examNoteOf } from './planning/examNotes';
 import { nowInLeuven } from './planning/now';
 import { getPref, setPref } from './storage';
@@ -60,27 +60,12 @@ export function updateBlokReminders(change: Partial<BlokReminderSettings>): void
 }
 
 let lastBlock: AppPlanningBlock | null = null;
-let running: Promise<void> | null = null;
-let again = false;
+const queue = oneAtATime(schedule);
 
-/**
- * Plant de meldingen opnieuw. Mag bij elke wijziging geroepen worden: er loopt er nooit
- * meer dan één, en wat er ondertussen bijkwam, gaat in één keer mee. Anders kon een
- * trage oude ronde een examen terugzetten dat je net verplaatste.
- */
+/** Plant de meldingen opnieuw. Mag bij elke wijziging geroepen worden (`oneAtATime`). */
 export function syncBlokReminders(block?: AppPlanningBlock): void {
   if (block) lastBlock = block;
-  if (running) {
-    again = true;
-    return;
-  }
-  running = (async () => {
-    do {
-      again = false;
-      await schedule();
-    } while (again);
-    running = null;
-  })();
+  queue.run();
 }
 
 /** Bij het uitloggen: de examens van wie weg is, horen niet meer op dit toestel. */
@@ -88,7 +73,7 @@ export async function clearBlokReminders(): Promise<void> {
   lastBlock = null;
   try {
     // Een ronde die nog bezig is, zou anders na het wissen verder plannen.
-    await running;
+    await queue.settled();
     await cancelLocalNotifications(ID_PREFIX);
   } catch {
     // Uitloggen mag hier nooit op vastlopen.

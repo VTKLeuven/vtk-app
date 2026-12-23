@@ -531,6 +531,11 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
   lessenrooster zonder examen staan er gedempt bij, zodat je er geen vergeet. **Het lokaal en een
   notitie bij een examen staan enkel op het toestel** (`src/planning/examNotes.ts`), want
   Burgieclan kent enkel vak, dag en uur; ze gaan mee in de melding van de avond ervoor.
+- `src/lessonReminders.ts`, `src/components/LessonReminders.tsx` - drie lokale meldingen uit je planning, standaard uit
+  (Meldingen › Lessen en deadlines, december 2026): je eerste les van morgen en een deadline van morgen, samen in één
+  melding om 20:00, en een kwartier voor een les (niet als je dan nog in een andere les zit). Opnieuw gepland telkens de
+  planning binnenkomt, zoals `blokReminders.ts`; beide gaan door `oneAtATime` (`localNotifications.ts`). iOS houdt
+  hoogstens 64 meldingen bij: hou de grenzen (`MAX_...`) van alle soorten samen daaronder voor wie ze normaal gebruikt.
 - `src/blokken/planned.ts`, `last.ts`, `breather.ts`, `src/components/studies/BlokKlok.tsx` - Samen
   blokken aan je planning (december 2026). Onder "Waaraan werk je?" staan bovenaan je taken van
   vandaag uit de blokkalender; vink je er een af in een sessie, dan is ze daar ook af (herkend aan

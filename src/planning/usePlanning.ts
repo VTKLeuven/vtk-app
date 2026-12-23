@@ -13,6 +13,7 @@ import {
 import { messageFor, useResource, type Resource } from '../api/useResource';
 import { syncBlokReminders } from '../blokReminders';
 import { t } from '../i18n';
+import { syncLessonReminders } from '../lessonReminders';
 
 export type PlanningHandle = {
   resource: Resource<AppPlanning>;
@@ -49,6 +50,10 @@ export function usePlanning(locale: AppLocale, shared?: Resource<AppPlanning>): 
   useEffect(() => {
     if (block) syncBlokReminders(block);
   }, [block]);
+  // Een verborgen les of een nieuwe deadline: die van je lessen ook.
+  useEffect(() => {
+    if (data) syncLessonReminders(data);
+  }, [data]);
 
   const apply = useCallback(
     async (call: () => Promise<AppPlanning>, optimistic?: AppPlanning): Promise<boolean> => {
