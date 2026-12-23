@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { AppLocale } from '../api/contract';
 import { t } from '../i18n';
-import { applyTheme, THEME, type ThemeMode } from '../theme/mode';
+import { applyTheme, THEME, THEME_MODES, type ThemeMode } from '../theme/mode';
 import { COLORS, FONTS, SPACING, TYPE } from '../theme/tokens';
 import { Sheet } from './planning/PlanningSheets';
 import { ThemeOption } from './ThemeChoice';
@@ -19,6 +19,7 @@ export const THEME_LABEL = (THEMES.find((option) => option.value === THEME) ?? T
 
 /**
  * Het thema: geel (standaard), navy of donker, elk met een voorbeeld in het klein.
+ * Op een computer of tablet enkel navy (daar standaard) en donker (`THEME_MODES`).
  * Standaard geel, en bewust niet de instelling van het toestel: de app volgt de
  * site. Wisselen herlaadt de app meteen (zie `src/theme/mode.ts`), zonder het eerst
  * te vragen, zoals de taal.
@@ -27,7 +28,7 @@ export function ThemeSheet({ visible, onClose }: { visible: boolean; onClose: ()
   return (
     <Sheet visible={visible} title={t('Thema', 'Theme')} onClose={onClose}>
       <View style={styles.themes} accessibilityRole="radiogroup">
-        {THEMES.map((option) => (
+        {THEMES.filter((option) => THEME_MODES.includes(option.value)).map((option) => (
           <ThemeOption
             key={option.value}
             mode={option.value}

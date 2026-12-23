@@ -89,6 +89,8 @@ in de stijl van de app, ook boven een open blad.
   breedte schikt: het geeft de breedte van de kolom, niet die van het venster. Een
   modal over het hele scherm (de fotoviewer, het eiland in het groot) houdt
   `useWindowDimensions`.
+- **De kop is er navy en nooit geel** (`BIG_SCREEN` in `src/theme/mode.ts`): naast de navy
+  zijbalk vloekte geel. Je kiest er tussen navy en donker; op een telefoon blijft geel de standaard.
 - `useHeadFrame()`: breed is de gele kop een afgeronde kaart met wat lucht rond,
   in plaats van een vlak tot tegen de rand.
 - Een blad (`SlideSheet`) is breed een venster in het midden, hoogstens 560 breed,

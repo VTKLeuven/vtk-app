@@ -1,3 +1,5 @@
+import { Dimensions } from 'react-native';
+
 import { restartApp } from '../restart';
 import { getPref, setPref } from '../storage';
 
@@ -13,6 +15,10 @@ import { getPref, setPref } from '../storage';
  * **Standaard licht, en niet de instelling van het toestel.** De app volgt de
  * site, en die is licht; navy en donker zijn een keuze die je zelf maakt.
  *
+ * **Op een computer of tablet bestaat geel niet** (23 december 2026, op vraag van de
+ * gebruiker): naast de navy zijbalk vloekte een gele kop. Wie er geel heeft staan,
+ * krijgt daar navy; de keuze zelf blijft bewaard zoals ze is.
+ *
  * Het thema ligt vast zodra de app start: `tokens.ts` leest het bij het laden,
  * en elke `StyleSheet.create` in de app neemt op dat moment zijn kleuren over.
  * Wisselen kan dus enkel door de app te herladen (`applyTheme`). Dat is een
@@ -23,12 +29,22 @@ export type ThemeMode = 'light' | 'navy' | 'dark';
 
 const KEY = 'theme';
 
+/**
+ * Een computer of tablet: de kortste kant van het scherm zelf, niet van het venster. Zo
+ * wisselt de kleur niet als je het venster versmalt, en blijft een gekantelde telefoon geel.
+ */
+const { width, height } = Dimensions.get('screen');
+export const BIG_SCREEN = Math.min(width, height) >= 600;
+
 function readTheme(): ThemeMode {
   const stored = getPref(KEY);
-  return stored === 'dark' || stored === 'navy' ? stored : 'light';
+  if (stored === 'dark' || stored === 'navy') return stored;
+  return BIG_SCREEN ? 'navy' : 'light';
 }
 
 export const THEME: ThemeMode = readTheme();
+/** De thema's waaruit je op dit toestel kiest. */
+export const THEME_MODES: readonly ThemeMode[] = BIG_SCREEN ? ['navy', 'dark'] : ['light', 'navy', 'dark'];
 export const IS_DARK = THEME === 'dark';
 export const IS_NAVY = THEME === 'navy';
 
