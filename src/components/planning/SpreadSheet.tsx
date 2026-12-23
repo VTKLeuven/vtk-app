@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { t } from '../../i18n';
 import type { BlokView as Blok } from '../../planning/blok';
 import { addDays, shortDay, weekdayOf } from '../../planning/grid';
-import { nextNumber, openDays, spread, type SpreadPart } from '../../planning/spread';
+import { LIST_LINES, listTitles, nextNumber, openDays, spread, type SpreadPart } from '../../planning/spread';
 import type { PlanningHandle } from '../../planning/usePlanning';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../../theme/tokens';
 import { Choices } from '../studies/blokArt';
@@ -19,6 +19,9 @@ const UNITS: { value: Unit; label: string; one: string; many: string }[] = [
   { value: 'exercise', label: t('Oefenzittingen', 'Exercise sessions'), one: t('Oefenzitting', 'Exercise session'), many: t('Oefenzitting', 'Exercise sessions') },
 ];
 
+/** Nummers, of je eigen lijst: dan wordt elke regel een taak. */
+const KINDS: { value: Unit | 'list'; label: string }[] = [...UNITS, { value: 'list', label: t('Eigen lijst', 'Own list') }];
+
 /** `first` is het nummer waar je begint: H1 tot H4 deed je misschien al. */
 function titleOf(part: SpreadPart, unit: Unit, first: number): string {
   if ('repeat' in part) return t('Herhalen', 'Revise');
@@ -31,6 +34,7 @@ function titleOf(part: SpreadPart, unit: Unit, first: number): string {
 /**
  * Leerstof verdelen: een vak, hoeveel hoofdstukken, van wanneer tot wanneer, en je
  * ziet per dag wat dat geeft voor er iets in je kalender komt (`src/planning/spread.ts`).
+ * Met "Eigen lijst" typ of plak je je inhoudstafel, en krijgt elke regel een eigen taak met die naam.
  * Vrije dagen en dagen met een examen slaan we over. Alles wat erin komt, is een
  * gewone taak: verplaatsen, wijzigen of weggooien kan daarna per dag.
  */
@@ -53,7 +57,12 @@ export function SpreadSheet({
   // Het eerste examen waar nog niets voor gepland staat, anders gewoon het eerste.
   const suggested = upcoming.find((course) => course.tasks === 0) ?? upcoming[0] ?? null;
   const [course, setCourse] = useState<Picked | null>(initial ?? (suggested ? { key: suggested.key, label: suggested.label } : null));
-  const [unit, setUnit] = useState<Unit>('chapter');
+  const [kind, setKind] = useState<Unit | 'list'>('chapter');
+  const listed = kind === 'list';
+  const unit: Unit = listed ? 'chapter' : kind;
+  const [list, setList] = useState('');
+  const allLines = listed ? listTitles(list) : [];
+  const lines = allLines.slice(0, LIST_LINES);
   const [count, setCount] = useState(8);
   // Na wat er al gepland staat, tot je zelf een nummer kiest.
   const [chosenFirst, setFirst] = useState<number | null>(null);
@@ -77,11 +86,19 @@ export function SpreadSheet({
     const content = view.day(day);
     if (content.free || content.exams.length > 0 || off.includes(weekdayOf(day))) skip.add(day);
   }
-  const parts = spread(count, openDays(from, until, skip), repeat);
+  const days = openDays(from, until, skip);
+  const parts = spread(listed ? lines.length : count, days, repeat);
 
   // Terwijl het bewaart komen er taken bij; dan mag het voorstel niet meeschuiven.
   const [frozenFirst, setFrozenFirst] = useState<number | null>(null);
   const first = chosenFirst ?? frozenFirst ?? (course ? nextNumber(view.titles(course.key), unit) : 1);
+
+  /** Wat erin komt: per dag één taak met de nummers, of met je eigen lijst elke regel apart. */
+  const rows: { date: string; title: string }[] = parts.flatMap((part) =>
+    listed && !('repeat' in part)
+      ? lines.slice(part.from - 1, part.to).map((title) => ({ date: part.date, title }))
+      : [{ date: part.date, title: titleOf(part, unit, first) }],
+  );
 
   // Blad dicht terwijl het nog bewaart: dan stopt het daar. Wat er al in staat, blijft staan.
   const closed = useRef(false);
@@ -93,27 +110,27 @@ export function SpreadSheet({
   }, []);
 
   const save = async () => {
-    if (!course || parts.length === 0) return;
+    if (!course || rows.length === 0) return;
     setProblem(null);
     setFrozenFirst(first);
-    if (!placed) onStart(course.key, parts.map((part) => ({ date: part.date, title: titleOf(part, unit, first) })));
+    if (!placed) onStart(course.key, rows);
     // Wat er na een mislukte poging al in staat, komt er niet nog eens bij.
-    for (let index = placed ?? 0; index < parts.length; index++) {
+    for (let index = placed ?? 0; index < rows.length; index++) {
       setPlaced(index);
       if (closed.current) return;
-      const ok = await handle.run({ op: 'addTask', task: { date: parts[index].date, subject: course.key, title: titleOf(parts[index], unit, first) } });
+      const ok = await handle.run({ op: 'addTask', task: { date: rows[index].date, subject: course.key, title: rows[index].title } });
       if (!ok) {
         // Er staat nog niets in: het voorstel mag weer mee met het vak dat je kiest.
         if (index === 0) setFrozenFirst(null);
         setProblem(
           index === 0
             ? t('Er staat nog niets in je kalender.', 'Nothing was added to your calendar yet.')
-            : t(`${index} van de ${parts.length} dagen staan er al in. Probeer opnieuw voor de rest.`, `${index} of the ${parts.length} days are in already. Try again for the rest.`),
+            : t(`${index} van de ${rows.length} taken staan er al in. Probeer opnieuw voor de rest.`, `${index} of the ${rows.length} tasks are in already. Try again for the rest.`),
         );
         return;
       }
     }
-    if (!closed.current) onDone(parts[0].date);
+    if (!closed.current) onDone(rows[0].date);
   };
 
   const saving = placed !== null && problem === null;
@@ -127,9 +144,28 @@ export function SpreadSheet({
         <CoursePicker view={view} value={course} onChange={setCourse} placeholder={t('Zoek een vak of typ een naam', 'Search a course or type a name')} />
 
         <Text style={styles.label}>{t('Wat', 'What')}</Text>
-        <Choices value={unit} options={UNITS} onChange={setUnit} />
-        <Stepper label={t('Hoeveel zijn het er?', 'How many are there?')} value={count} min={1} max={60} onChange={setCount} />
-        <Stepper label={t('Vanaf nummer', 'Starting at number')} value={first} min={1} max={60} onChange={setFirst} />
+        <Choices value={kind} options={KINDS} onChange={setKind} />
+        {listed ? (
+          <>
+            <TextInput
+              value={list}
+              onChangeText={setList}
+              multiline
+              placeholder={t('Eén per regel, bijvoorbeeld je inhoudstafel', 'One per line, for example your table of contents')}
+              placeholderTextColor={COLORS.muted}
+              accessibilityLabel={t('Je lijst, één per regel', 'Your list, one per line')}
+              style={styles.list}
+            />
+            {allLines.length > LIST_LINES ? (
+              <Text style={styles.hint}>{t(`De eerste ${LIST_LINES} van de ${allLines.length} regels tellen mee.`, `The first ${LIST_LINES} of the ${allLines.length} lines count.`)}</Text>
+            ) : null}
+          </>
+        ) : (
+          <>
+            <Stepper label={t('Hoeveel zijn het er?', 'How many are there?')} value={count} min={1} max={60} onChange={setCount} />
+            <Stepper label={t('Vanaf nummer', 'Starting at number')} value={first} min={1} max={60} onChange={setFirst} />
+          </>
+        )}
         <Stepper label={t('Dagen om te herhalen op het einde', 'Days to revise at the end')} value={repeat} min={0} max={7} onChange={setRepeat} />
 
         <Text style={styles.label}>{t('Van', 'From')}</Text>
@@ -163,18 +199,22 @@ export function SpreadSheet({
       </View>
 
       <Text style={styles.label}>{t('Dat geeft', 'That gives')}</Text>
-      {parts.length === 0 ? (
+      {listed && lines.length === 0 ? (
+        <Text style={styles.hint}>{t('Typ of plak eerst je lijst.', 'Type or paste your list first.')}</Text>
+      ) : rows.length === 0 ? (
         <Text style={styles.hint}>
           {t('Tussen die dagen is er geen enkele vrij: het zijn vrije dagen of examens.', 'There is no open day in between: they are days off or exams.')}
         </Text>
       ) : (
         <CardList style={styles.preview}>
-          {parts.map((part) => {
-            const others = view.day(part.date).tasks.length;
+          {rows.map((row, index) => {
+            // De dag staat er enkel bij de eerste taak van die dag.
+            const opens = rows[index - 1]?.date !== row.date;
+            const others = opens ? view.day(row.date).tasks.length : 0;
             return (
-              <View key={part.date} style={styles.part}>
-                <Text style={styles.partDay}>{capital(shortDay(part.date))}</Text>
-                <Text style={styles.partTitle}>{titleOf(part, unit, first)}</Text>
+              <View key={`${row.date}-${index}`} style={styles.part}>
+                <Text style={styles.partDay}>{opens ? capital(shortDay(row.date)) : ''}</Text>
+                <Text style={styles.partTitle}>{row.title}</Text>
                 {others > 0 ? <Text style={styles.hint}>{t(`naast ${others} andere`, `next to ${others} other`)}</Text> : null}
               </View>
             );
@@ -188,12 +228,14 @@ export function SpreadSheet({
       <Button
         label={
           saving
-            ? `${(placed ?? 0) + 1} / ${parts.length}`
-            : parts.length === 1
-              ? t('Zet 1 dag in je kalender', 'Add 1 day to your calendar')
-              : t(`Zet ${parts.length} dagen in je kalender`, `Add ${parts.length} days to your calendar`)
+            ? `${(placed ?? 0) + 1} / ${rows.length}`
+            : listed && rows.length > 1
+              ? t(`Zet ${rows.length} taken in je kalender`, `Add ${rows.length} tasks to your calendar`)
+              : parts.length <= 1
+                ? t('Zet 1 dag in je kalender', 'Add 1 day to your calendar')
+                : t(`Zet ${parts.length} dagen in je kalender`, `Add ${parts.length} days to your calendar`)
         }
-        disabled={!course || parts.length === 0 || saving}
+        disabled={!course || rows.length === 0 || saving}
         onPress={() => void save()}
       />
     </Sheet>
@@ -211,6 +253,19 @@ const styles = StyleSheet.create({
   label: { fontFamily: FONTS.semibold, fontSize: 12, letterSpacing: 0.6, textTransform: 'uppercase', color: COLORS.muted, marginTop: SPACING.sm },
   hint: { ...TYPE.small, color: COLORS.muted },
   problem: { ...TYPE.small, color: COLORS.dangerInk },
+  list: {
+    minHeight: 130,
+    maxHeight: 220,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: 10,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.controlBorder,
+    backgroundColor: COLORS.surface,
+    ...TYPE.body,
+    color: COLORS.ink,
+    textAlignVertical: 'top',
+  },
   preview: { backgroundColor: COLORS.wash, shadowOpacity: 0, elevation: 0 },
   part: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, minHeight: 44 },
   partDay: { width: 84, ...TYPE.small, color: COLORS.body, fontVariant: ['tabular-nums'] },

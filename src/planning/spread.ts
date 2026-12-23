@@ -45,6 +45,29 @@ export function spread(count: number, days: string[], repeat: number): SpreadPar
   return parts;
 }
 
+/** Zoveel regels van je eigen lijst worden taken, en zo lang mag een taak zijn op Burgieclan. */
+export const LIST_LINES = 60;
+const LINE_LENGTH = 200;
+
+/**
+ * Een getypte of geplakte inhoudstafel als losse titels: lege regels, opsommingstekens en de puntjes met een
+ * bladzijde achteraan ("2.1 Matrices ........ 34") vallen weg.
+ */
+export function listTitles(input: string): string[] {
+  return input
+    .split(/\r\n?|\n/)
+    .map((line) =>
+      line
+        .replace(/^\s*(?:[-*]\s+|[•‣▪◦]\s*)/, '')
+        .replace(/(?:\s*[.·_]){3,}\s*\d*\s*$|(?:\s*…)+\s*\d*\s*$|\t+\s*\d+\s*$/, '')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, LINE_LENGTH)
+        .trim(),
+    )
+    .filter((line) => /[\p{L}\p{N}]/u.test(line));
+}
+
 /**
  * Bestaande taken opnieuw over de dagen, in dezelfde volgorde en zo gelijk mogelijk. Geeft
  * enkel terug wat van dag verandert.

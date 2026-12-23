@@ -516,7 +516,7 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
   verplaatst, wijzigt of verwijdert ze; de speelknop ernaast opent Samen blokken met het vak
   en de taak al klaar (`src/blokken/next.ts`, enkel in het geheugen). "Leerstof verdelen" is
   een rekenhulp: jij kiest het vak, het aantal en de dagen, je ziet per dag wat dat geeft, en
-  pas dan komen er gewone taken bij. **Er wordt nog altijd niets uit zichzelf voor je gepland.**
+  pas dan komen er gewone taken bij. Met "Eigen lijst" typ of plak je je inhoudstafel (`listTitles`, hoogstens 60 regels), en wordt elke regel een eigen taak. **Er wordt nog altijd niets uit zichzelf voor je gepland.**
   "Later herhalen" bij een taak (`RepeatPicker.tsx`, `repeatDays` in `spread.ts`) stelt dagen voor na 1, 3, 7 en 14
   dagen, voor je examen en niet op een vrije dag; wat je laat aangevinkt, komt er als gewone taken bij.
   Het blad van een vak zegt hoeveel dagen er nog zijn om te studeren (zonder vrije dagen en examendagen) en op hoeveel daarvan nog niets staat.
