@@ -529,12 +529,12 @@ function clockText(session: AppStudySession, live: LiveBuild | null, elapsed: nu
           : t(`Groter wordt het niet`, `It does not get bigger`)),
     };
   }
-  // Ook als je gebouw af is, loopt de pauze van een pomodoro: je tijd staat dan stil, en tot
-  // 23 december 2026 leek de klok vast te hangen onder "Je tijd telt verder".
-  if (live.finished && live.pomodoro?.resting && !session.paused) {
+  // Ook als je gebouw af is, loopt de pauze van een pomodoro (net zoals in `widget.ts`): de apps zijn
+  // dan open en je tijd staat stil. Tot 23 december 2026 leek de klok vast te hangen.
+  if (live.finished && live.pomodoro?.resting && !live.pomodoro.manual && !session.paused) {
     return {
       big: shortClock(live.pomodoro.secondsLeft),
-      line: t('Pauze. Je gebouw is af, daarna telt je tijd verder', 'Break. Your building is finished, your time counts again afterwards'),
+      line: t('Het gebouw is af. Nu pauze, daarna telt je tijd verder', 'The building is finished. Break time, then your time counts again'),
     };
   }
   if (live.finished && !(live.pomodoro?.manual && session.paused)) {

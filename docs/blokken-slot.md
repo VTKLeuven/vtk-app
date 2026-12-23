@@ -84,6 +84,10 @@ geen knop bij die de vraag overslaat.
   terug zodra ze ernaar kijkt (`relockOnIos` in `src/focus.ts`), en telt dat als
   `slot:hersteld`. Enkel voor een slot dat deze run van de app zette. De oorzaak zelf zit in
   `FocusLock.swift` en vraagt een nieuwe iOS-build.
+- **Antwoord je "Nee, laat alles meetellen" op een verlopen sessie (`awaySince`)** (23
+  december 2026), dan meldt `keepAway` eerst eerlijk dat het slot op `closesAt` open ging
+  (zodat de server het stuk zonder slot apart knipt) en zet dit toestel het slot daarna
+  meteen terug aan voor het vervolg, als het het slot zelf beheerde.
 
 ## De widgets op een iPhone
 
