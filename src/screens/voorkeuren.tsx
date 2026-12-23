@@ -12,8 +12,8 @@ import {
   LayoutGrid,
   TrainFront,
 } from 'lucide-react-native';
-import { useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet } from 'react-native';
 
 import { baseUrl, defaultBaseUrl } from '../api/client';
@@ -36,7 +36,11 @@ import { useApp } from '../state/app';
 import { COLORS, SPACING } from '../theme/tokens';
 import { useTrainPrefs } from '../trains';
 
-type Open = 'theme' | 'language' | 'forYou' | 'quick' | 'shortcut' | null;
+const SHEETS = ['theme', 'language', 'forYou', 'quick', 'shortcut'] as const;
+type Open = (typeof SHEETS)[number] | null;
+
+/** Zolang duurt het inschuiven van het scherm; een blad dat vroeger opent, laat iOS vallen. */
+const AFTER_PUSH_MS = 450;
 
 /**
  * Instellingen: alles wat je aan de app zelf kan kiezen, op één plaats (december
@@ -48,12 +52,23 @@ type Open = 'theme' | 'language' | 'forYou' | 'quick' | 'shortcut' | null;
  * Elke rij toont rechts wat er nu staat. Het adres is `/voorkeuren`, want
  * `/instellingen` is de serverinstelling (een modal aan de wortel). Alles over je
  * account (uitloggen, verwijderen) blijft onder je profiel.
+ *
+ * Met `?open=theme` gaat het blad van die instelling meteen open: zo brengt Zoeken je
+ * er rechtstreeks (`src/appIndex.ts`).
  */
 export default function VoorkeurenScreen() {
   const router = useTabRouter();
   const { viewer, locale, setLocale, bootstrap } = useApp();
   const [open, setOpen] = useState<Open>(null);
   const close = () => setOpen(null);
+
+  const params = useLocalSearchParams<{ open?: string }>();
+  useEffect(() => {
+    const wanted = SHEETS.find((sheet) => sheet === params.open);
+    if (!wanted) return;
+    const timer = setTimeout(() => setOpen(wanted), AFTER_PUSH_MS);
+    return () => clearTimeout(timer);
+  }, [params.open]);
 
   // Meldingen zet je op een ander scherm aan of uit; bij het terugkomen opnieuw lezen.
   const [pushOn, setPushOn] = useState(pushIsOn);
@@ -83,7 +98,7 @@ export default function VoorkeurenScreen() {
           <SettingRow
             icon={LayoutList}
             label={t('Voor jou', 'For you')}
-            value={shown.length === 1 ? t('1 blok', '1 block') : t(`${shown.length} blokken`, `${shown.length} blocks`)}
+            value={shown.length === 1 ? t('1 onderdeel', '1 item') : t(`${shown.length} onderdelen`, `${shown.length} items`)}
             onPress={() => setOpen('forYou')}
           />
           <SettingRow

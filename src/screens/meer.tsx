@@ -183,7 +183,7 @@ export default function MeerScreen() {
             <View style={styles.searchIcon}>
               <Search color={COLORS.yellow} size={15} />
             </View>
-            <Text style={styles.searchText}>{t('Zoeken op vtk.be', 'Search vtk.be')}</Text>
+            <Text style={styles.searchText}>{t('Zoeken in de app en op vtk.be', 'Search the app and vtk.be')}</Text>
           </Pressable>
         </YellowHead>
         {stale ? <StaleNotice onRetry={() => void refresh()} /> : null}

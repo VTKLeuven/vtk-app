@@ -123,6 +123,7 @@ export const TAB_ROUTES = {
     'voorkeuren',
     // Je bibliotheek kiezen, vanuit Instellingen.
     'bib',
+    'alma',
     'lokalen',
     'media',
     'albums',

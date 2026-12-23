@@ -836,6 +836,12 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
   `ShortcutSheet`, `ThemeSheet`, `LanguageSheet`). Het adres is `/voorkeuren`, want
   `/instellingen` is de servermodal. Alles over je account (uitloggen, verwijderen) staat
   onder je profiel.
+- `src/screens/zoeken.tsx`, `src/appIndex.ts`, `src/recentSearches.ts` - Zoeken (december 2026)
+  toont bovenaan wat de app zelf heeft (schermen, instellingen, liedjes; op het toestel, met
+  trefwoorden in twee talen) en eronder wat de server op vtk.be vindt. **Komt er een scherm of
+  een instelling bij, zet ze dan ook in `appIndex.ts`**, met waar ze staat; een blad onder
+  Instellingen open je met `/voorkeuren?open=...`. De laatste zoektermen staan op het toestel en
+  gaan weg bij het uitloggen.
 - `src/components/HomeShortcut.tsx` - de ronde knop in de gele kop van Home:
   iedereen kiest zelf wat hij opent (lang drukken), bewaard op het toestel.
 - `src/scanner/`, `src/components/scanner/`, `src/api/scanner.ts` - de scanner aan

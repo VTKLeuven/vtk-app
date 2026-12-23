@@ -1,0 +1,141 @@
+import type { AppBootstrap, AppViewer } from './api/contract';
+import { t } from './i18n';
+import { liederboek, normalize } from './liederboek';
+
+/**
+ * Wat er in de app zelf te vinden is, voor Zoeken (december 2026).
+ *
+ * De server zoekt in de pagina's, evenementen en albums van vtk.be en kent de app
+ * niet: wie "donker", "examen" of "bib" tikte, vond niets terwijl er een scherm voor
+ * bestaat. Deze lijst vult dat aan, op het toestel en zonder netwerk.
+ *
+ * Komt er een scherm of een instelling bij, dan hoort ze hier ook. De trefwoorden
+ * (`words`) staan altijd in de twee talen: een international tikt soms het Nederlandse
+ * woord dat op een bord staat, en omgekeerd.
+ */
+export type AppPlace = {
+  key: string;
+  label: string;
+  /** Waar het in de app staat, zodat je het de volgende keer zelf vindt. */
+  where: string;
+  pathname: string;
+  params?: Record<string, string>;
+};
+
+type Needs = 'viewer' | 'scan' | 'admin' | 'transport';
+type Entry = AppPlace & { words: string; needs?: Needs };
+
+const KALENDER = t('Kalender', 'Calendar');
+const MEER = t('Meer', 'More');
+const INSTELLINGEN = t('Meer › Instellingen', 'More › Settings');
+const BLOKKEN = t('Studies › Blokken', 'Studies › Study together');
+
+const ENTRIES: Entry[] = [
+  // Kalender
+  { key: 'planning', label: t('Planning en lessenrooster', 'Planning and timetable'), where: KALENDER, pathname: '/kalender', params: { tab: 'planning' }, words: 'planning lessen rooster lessenrooster uurrooster vakken week lessons classes timetable schedule courses' },
+  { key: 'blokplanner', label: t('Blokkalender en examens', 'Study period and exams'), where: t('Kalender › Planning › Blok', 'Calendar › Planning › Study period'), pathname: '/kalender', params: { tab: 'planning', blok: '1' }, words: 'blok blokkalender blokplanning examen examens examenrooster taken leerstof verdelen todo exam exams study period tasks planner' },
+  { key: 'evenementen', label: t('Evenementen', 'Events'), where: KALENDER, pathname: '/kalender', params: { tab: 'agenda' }, words: 'evenement evenementen activiteiten agenda feest cantus party events activities' },
+  { key: 'vrienden', label: t('Vrienden en hun lessen', 'Friends and their lessons'), where: KALENDER, pathname: '/vrienden', words: 'vrienden vriend rooster delen qr friends friend share timetable', needs: 'viewer' },
+  { key: 'lokalen', label: t('Lokalen', 'Rooms'), where: 'Home', pathname: '/lokalen', words: 'lokaal lokalen aula auditorium zaal gebouw kaart campus arenberg route rooms room building map' },
+  // Studies
+  { key: 'blokken', label: t('Samen blokken', 'Study together'), where: 'Studies', pathname: '/studies', params: { tab: 'blokken' }, words: 'blokken studeren timer stopwatch pomodoro focus groep studeergroep study studying together group' },
+  { key: 'leuven', label: t('Mijn Leuven', 'My Leuven'), where: BLOKKEN, pathname: '/leuven', words: 'leuven stad eiland pixel doelen bakstenen city island goals bricks', needs: 'viewer' },
+  { key: 'statistieken', label: t('Studietijd en statistieken', 'Study time and statistics'), where: BLOKKEN, pathname: '/blok-statistieken', words: 'statistieken studietijd uren ritme tijdlijn statistics stats hours time', needs: 'viewer' },
+  { key: 'figuur', label: t('Je figuur', 'Your character'), where: BLOKKEN, pathname: '/figuur', words: 'figuur avatar kleren kapsel character clothes hair', needs: 'viewer' },
+  { key: 'cudi', label: t('Cursusdienst', 'Course shop'), where: 'Studies', pathname: '/studies', params: { tab: 'cudi' }, words: 'cudi cursusdienst cursus cursussen boek boeken reserveren course shop books textbooks' },
+  { key: 'tijdsloten', label: t('Tijdslot bij de cursusdienst', 'Course shop time slot'), where: t('Studies › Cursusdienst', 'Studies › Course shop'), pathname: '/cudi-tijdsloten', words: 'cudi tijdslot afhalen ophalen cursusdienst pickup pick up time slot', needs: 'viewer' },
+  { key: 'burgieclan', label: 'Burgieclan', where: 'Studies', pathname: '/studies', params: { tab: 'burgieclan' }, words: 'burgieclan samenvatting samenvattingen oude examens examenvragen documenten vakken summaries past exams documents courses' },
+  // Tickets
+  { key: 'tickets', label: t('Mijn tickets', 'My tickets'), where: 'Tickets', pathname: '/tickets', params: { tab: 'mijne' }, words: 'ticket tickets qr inkom entrance my', needs: 'viewer' },
+  { key: 'kopen', label: t('Tickets kopen', 'Buy tickets'), where: 'Tickets', pathname: '/tickets', params: { tab: 'kopen' }, words: 'ticket tickets kopen verkoop buy sale' },
+  // Eten en onderweg
+  { key: 'alma', label: 'Alma', where: 'Home', pathname: '/alma', words: 'alma eten menu middag lunch resto restaurant soep warme maaltijd food canteen' },
+  { key: 'broodjes', label: t('Broodje bestellen', 'Order a sandwich'), where: 'Theokot', pathname: '/broodjes', words: 'broodje broodjes theokot bestellen smos eten sandwich sandwiches order food' },
+  { key: 'bib', label: t('Bibliotheken', 'Libraries'), where: 'Home', pathname: '/bib', words: 'bib bibliotheek bibliotheken kurt cba plaats reserveren leerplek library libraries seat study spot' },
+  { key: 'treinen', label: t('Trein en bus', 'Train and bus'), where: MEER, pathname: '/treinen', words: 'trein treinen bus bussen nmbs station spoor vertrek de lijn train trains platform' },
+  { key: 'haltes', label: t('Bushaltes in de buurt', 'Bus stops nearby'), where: t('Meer › Trein en bus', 'More › Train and bus'), pathname: '/bushaltes', words: 'bus halte bushalte haltes de lijn stop stops nearby' },
+  // Meer
+  { key: 'bonnetjes', label: t('Bonnetjes', 'Vouchers'), where: MEER, pathname: '/bonnetjes', words: 'bon bonnen bonnetjes drank fakbar voucher vouchers drinks', needs: 'viewer' },
+  { key: 'shiften', label: t('Shiften', 'Shifts'), where: MEER, pathname: '/shiften', words: 'shift shiften helpen vrijwilliger tappen shifts volunteer help' },
+  { key: 'fotos', label: t("Foto's", 'Photos'), where: MEER, pathname: '/albums', words: 'foto fotos album albums photo photos pictures' },
+  { key: 'media', label: t('Media en het Bakske', 'Media and the Bakske'), where: MEER, pathname: '/media', words: 'media bakske ir reëel irreëel magazine video podcast' },
+  { key: 'piano', label: t('Piano reserveren', 'Book the piano'), where: MEER, pathname: '/piano', words: 'piano muziek reserveren music book' },
+  { key: 'liederboek', label: t('Liederboek', 'Songbook'), where: MEER, pathname: '/liederboek', words: 'liederboek codex cantus lied liederen zingen song songs songbook sing' },
+  { key: 'praesidium', label: 'Praesidium', where: MEER, pathname: '/praesidium', words: 'praesidium bestuur mensen contact board people' },
+  { key: 'werkgroepen', label: t('Werkgroepen', 'Working groups'), where: MEER, pathname: '/werkgroepen', words: 'werkgroep werkgroepen working groups' },
+  { key: 'pocs', label: "POC's", where: MEER, pathname: '/pocs', words: 'poc pocs onderwijs vertegenwoordiger programma education representative' },
+  { key: 'peilingen', label: t('Peilingen', 'Polls'), where: MEER, pathname: '/peilingen', words: 'peiling peilingen stemmen poll polls vote', needs: 'viewer' },
+  { key: 'spelen', label: t('Spelen', 'Games'), where: 'Home', pathname: '/spelen', words: 'spel spelen spelletjes games game play' },
+  { key: 'quiz', label: t('Quiz van de dag', 'Quiz of the day'), where: t('Home › Spelen', 'Home › Games'), pathname: '/quiz', words: 'quiz vragen questions daily' },
+  { key: 'almadle', label: 'Almadle', where: t('Home › Spelen', 'Home › Games'), pathname: '/almadle', words: 'almadle wordle alma gerecht raden dish guess' },
+  { key: 'deur', label: t('Tickets scannen', 'Scan tickets'), where: MEER, pathname: '/deur', words: 'scan scannen scanner deur tickets door', needs: 'scan' },
+  { key: 'beheer', label: t('Beheer', 'Admin'), where: MEER, pathname: '/beheer', words: 'beheer admin bestuur', needs: 'admin' },
+  { key: 'vervoer', label: 'Transport', where: MEER, pathname: '/vervoer', words: 'transport logistiek rit ritten auto camionette angela logistics van rides', needs: 'transport' },
+  // Instellingen
+  { key: 'instellingen', label: t('Instellingen', 'Settings'), where: MEER, pathname: '/voorkeuren', words: 'instellingen voorkeuren settings preferences' },
+  { key: 'thema', label: t('Thema', 'Theme'), where: INSTELLINGEN, pathname: '/voorkeuren', params: { open: 'theme' }, words: 'thema donker donkere modus licht geel navy kleur nacht dark mode light yellow theme colour night' },
+  { key: 'taal', label: t('Taal', 'Language'), where: INSTELLINGEN, pathname: '/voorkeuren', params: { open: 'language' }, words: 'taal engels nederlands language english dutch' },
+  { key: 'voorjou', label: t('Wat er op Home staat', "What's on Home"), where: INSTELLINGEN, pathname: '/voorkeuren', params: { open: 'forYou' }, words: 'home voor jou blokken volgorde verbergen aanpassen for you order hide customise' },
+  { key: 'snelnaar', label: t('Tegels onder Snel naar', 'Tiles under Quick links'), where: INSTELLINGEN, pathname: '/voorkeuren', params: { open: 'quick' }, words: 'snel naar tegels snelkoppeling quick links tiles shortcuts' },
+  { key: 'knop', label: t('Ronde knop op Home', 'Round button on Home'), where: INSTELLINGEN, pathname: '/voorkeuren', params: { open: 'shortcut' }, words: 'ronde knop snelkoppeling round button shortcut', needs: 'viewer' },
+  { key: 'meldingen', label: t('Meldingen', 'Notifications'), where: INSTELLINGEN, pathname: '/meldingen', words: 'melding meldingen push herinnering geluid notification notifications reminder alerts' },
+  { key: 'naarhuis', label: t('Je station en je adres', 'Your station and address'), where: INSTELLINGEN, pathname: '/naar-huis', words: 'station thuis huis adres kot trein bus home address station' },
+  { key: 'profiel', label: t('Je account', 'Your account'), where: MEER, pathname: '/profiel', words: 'account profiel gegevens uitloggen verwijderen profile log out logout delete details', needs: 'viewer' },
+  { key: 'inloggen', label: t('Inloggen', 'Log in'), where: MEER, pathname: '/inloggen', words: 'inloggen aanmelden login log in sign' },
+];
+
+/** Hoeveel er hoogstens boven de resultaten van vtk.be staan. */
+const MAX_PLACES = 5;
+const MAX_SONGS = 3;
+
+/** Onder een leeg zoekveld: wat niet in het register van Meer staat, en je dus het langst zoekt. */
+const SUGGESTED = ['blokplanner', 'lokalen', 'burgieclan', 'bib', 'alma', 'thema'];
+
+function visible(entry: Entry, viewer: AppViewer | null, abilities: AppBootstrap['abilities'] | undefined): boolean {
+  if (entry.key === 'inloggen') return !viewer;
+  if (entry.needs === 'viewer') return viewer !== null;
+  if (entry.needs === 'scan') return abilities?.scanTickets === true;
+  if (entry.needs === 'admin') return abilities?.admin === true;
+  if (entry.needs === 'transport') return abilities?.transport === true;
+  return true;
+}
+
+const wordsOf = (text: string) => normalize(text).split(/[^a-z0-9]+/).filter(Boolean);
+
+/**
+ * De schermen en instellingen die bij een zoekterm horen. Elk getikt woord moet het begin
+ * van een trefwoord zijn; wat in de naam zelf staat, komt voor wat enkel een trefwoord is.
+ */
+export function findPlaces(query: string, viewer: AppViewer | null, abilities?: AppBootstrap['abilities']): AppPlace[] {
+  const terms = wordsOf(query);
+  if (terms.length === 0) return [];
+  const starts = (words: string[]) => terms.every((term) => words.some((word) => word.startsWith(term)));
+
+  return ENTRIES.filter((entry) => visible(entry, viewer, abilities))
+    .map((entry) => {
+      const label = wordsOf(entry.label);
+      const score = label[0]?.startsWith(terms[0]) && starts(label) ? 0 : starts(label) ? 1 : starts([...label, ...wordsOf(entry.words)]) ? 2 : 3;
+      return { entry, score };
+    })
+    .filter((hit) => hit.score < 3)
+    .sort((a, b) => a.score - b.score)
+    .slice(0, MAX_PLACES)
+    .map((hit) => hit.entry);
+}
+
+/** Liedjes uit het liederboek op titel, vanaf drie letters (het boek wordt dan pas ingelezen). */
+export function findSongs(query: string): AppPlace[] {
+  const term = normalize(query.trim());
+  if (term.length < 3) return [];
+  return liederboek()
+    .songs.map((song) => ({ song, at: ` ${normalize(song.t)}`.indexOf(` ${term}`) }))
+    .filter((hit) => hit.at >= 0)
+    .sort((a, b) => a.at - b.at)
+    .slice(0, MAX_SONGS)
+    .map(({ song }) => ({ key: `lied-${song.id}`, label: song.t, where: t('Liederboek', 'Songbook'), pathname: `/lied/${song.id}` }));
+}
+
+export function suggestedPlaces(viewer: AppViewer | null): AppPlace[] {
+  return SUGGESTED.map((key) => ENTRIES.find((entry) => entry.key === key))
+    .filter((entry): entry is Entry => entry !== undefined && visible(entry, viewer, undefined));
+}
