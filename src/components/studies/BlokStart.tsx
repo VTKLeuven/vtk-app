@@ -7,7 +7,7 @@ import { fetchStudyOverview, updateStudyShop } from '../../api/endpoints';
 import { buildingName, landmarkLine, minutesOf } from '../../blokken/buildings';
 import { endBreak, useBreakUntil } from '../../blokken/breather';
 import { lastStudy, rememberStudy } from '../../blokken/last';
-import { setNextStudy, useNextStudy, type NextStudy } from '../../blokken/next';
+import { BUILDING_PREF, MODE_PREF, setNextStudy, useNextBuilding, useNextStudy, type NextStudy } from '../../blokken/next';
 import { SUBJECT_LENGTH, TASK_LENGTH } from '../../blokken/planned';
 import { buildingSprite } from '../../blokken/sprites';
 import { TOTAL_CLOCK_PREF } from '../../blokken/totalClock';
@@ -40,8 +40,6 @@ export type StartInput = {
   tasks: AppStudyTask[];
 };
 
-const MODE_PREF = 'blok.mode';
-const BUILDING_PREF = 'blok.building';
 const POMODORO_PREF = 'blok.pomodoro';
 const MANUAL_BREAKS_PREF = 'blok.pomodoro.zelf';
 
@@ -114,6 +112,14 @@ export function BlokStart({
     setApplied(wish);
     setSubject(wish.subject.slice(0, SUBJECT_LENGTH));
     setTasks(wish.task ? [wish.task.slice(0, TASK_LENGTH)] : []);
+  }
+  // Een gebouw dat je in de verzameling aantikte.
+  const wanted = useNextBuilding();
+  const [shownWanted, setShownWanted] = useState(wanted);
+  if (wanted && wanted !== shownWanted) {
+    setShownWanted(wanted);
+    setBuilding(wanted.building);
+    if (mode === 'stopwatch') setMode('timer');
   }
   const [choice, setChoice] = useState(focusChoice);
   const [sheet, setSheet] = useState<Open | null>(null);

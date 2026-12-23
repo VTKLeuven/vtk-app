@@ -1,22 +1,31 @@
 import { useState } from 'react';
-import { RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 
 import { STUDY_BUILDINGS, STUDY_VISITORS_PER_DAY, type AppStudyCollection, type AppStudyTier } from '../api/contract';
 import { fetchStudyCollection } from '../api/endpoints';
 import { messageFor, useResource } from '../api/useResource';
 import { AVATARS, EARNED_HOW } from '../blokken/avatars';
 import { ACHIEVEMENT_IN_TIME, ACHIEVEMENT_TEXT, TIER_NAMES, buildingFact, buildingName, landmarkLine, minutesOf } from '../blokken/buildings';
+import { sessionSeen } from '../blokken/keepAlive';
+import { setNextBuilding } from '../blokken/next';
 import { VISITORS } from '../blokken/visitors';
 import { HeadScroll } from '../components/HeadScroll';
 import { CARD_SHADOW } from '../components/HomeSection';
+import { Sheet } from '../components/planning/PlanningSheets';
 import { YellowHead } from '../components/YellowHead';
 import { VisitorImage } from '../components/studies/BlokBezoeker';
 import { AvatarImage, BuildingImage, LandmarkImage, ProgressBar, Segments } from '../components/studies/blokArt';
-import { Card, ErrorState, Loading, SectionHeading, StaleNotice } from '../components/ui';
+import { Button, Card, ErrorState, Loading, SectionHeading, StaleNotice } from '../components/ui';
 import { formatShortDate, formatSpan } from '../format';
 import { LANG, t } from '../i18n';
 import { COLORS, FONTS, PIXEL, SPACING, TYPE } from '../theme/tokens';
-import { useScreenSize } from '../layout';
+import { useTileGrid } from '../layout';
+import { useTabRouter } from '../navigation';
+import { useApp } from '../state/app';
+
+/** Zo breed is een tegel ongeveer; hoeveel er naast elkaar staan, volgt uit het scherm. */
+const TILE = 200;
+const GRID = { gap: SPACING.lg, side: SPACING.lg };
 
 type Tab = 'gebouwen' | 'figuren' | 'prestaties';
 
@@ -66,8 +75,9 @@ export default function VerzamelingScreen() {
 }
 
 function Buildings({ data }: { data: AppStudyCollection }) {
-  const { width } = useScreenSize();
-  const image = Math.min(150, (width - SPACING.lg * 3) / 2 - SPACING.md * 2);
+  const { tile, tileStyle } = useTileGrid(TILE, GRID);
+  const image = Math.min(150, tile - SPACING.md * 2);
+  const [open, setOpen] = useState<string | null>(null);
   const counts = new Map(data.buildings.map((entry) => [entry.key, entry]));
   const done = STUDY_BUILDINGS.filter((entry) => (counts.get(entry.key)?.count ?? 0) > 0).length;
   return (
@@ -80,7 +90,7 @@ function Buildings({ data }: { data: AppStudyCollection }) {
           <SectionHeading>{t('Grote bouwwerken', 'Landmarks')}</SectionHeading>
           <View style={styles.grid}>
             {data.landmarks.map((landmark) => (
-              <View key={landmark.key} style={styles.tile}>
+              <View key={landmark.key} style={[styles.tile, tileStyle]}>
                 <View style={!landmark.completed && styles.missing}>
                   <LandmarkImage landmark={{ ...landmark, completed: true }} width={image} />
                 </View>
@@ -97,7 +107,15 @@ function Buildings({ data }: { data: AppStudyCollection }) {
         {STUDY_BUILDINGS.map(({ key }) => {
           const count = counts.get(key)?.count ?? 0;
           return (
-            <View key={key} style={styles.tile}>
+            <Pressable
+              key={key}
+              accessibilityRole="button"
+              accessibilityLabel={`${buildingName(key)}, ${formatSpan(minutesOf(key) * 60)}, ${
+                count === 0 ? t('nog niet gebouwd', 'not built yet') : t(`${count} keer gebouwd`, `built ${count} ${count === 1 ? 'time' : 'times'}`)
+              }`}
+              onPress={() => setOpen(key)}
+              style={({ pressed }) => [styles.tile, tileStyle, pressed && styles.pressed]}
+            >
               <View style={count === 0 && styles.missing}>
                 <BuildingImage building={key} width={image} />
               </View>
@@ -108,16 +126,62 @@ function Buildings({ data }: { data: AppStudyCollection }) {
                   : t(`${count} keer gebouwd`, `Built ${count} ${count === 1 ? 'time' : 'times'}`)}
               </Text>
               {count > 0 ? <Text style={styles.fact}>{buildingFact(key)}</Text> : null}
-            </View>
+            </Pressable>
           );
         })}
       </View>
+      {open ? <BuildingSheet building={open} entry={counts.get(open)} onClose={() => setOpen(null)} /> : null}
     </>
+  );
+}
+
+/**
+ * Een gebouw in het groot, en meteen te bouwen: het staat dan klaar in Blokken. Beginnen doe je
+ * daar zelf. Of het nog op slot is, zegt Blokken ook.
+ */
+function BuildingSheet({ building, entry, onClose }: { building: string; entry?: AppStudyCollection['buildings'][number]; onClose: () => void }) {
+  const router = useTabRouter();
+  const { viewer } = useApp();
+  const [running] = useState(() => sessionSeen(viewer?.id ?? ''));
+  const count = entry?.count ?? 0;
+  return (
+    <Sheet visible title={buildingName(building)} onClose={onClose}>
+      <View style={styles.big}>
+        <BuildingImage building={building} width={220} />
+        <Text style={styles.name}>{formatSpan(minutesOf(building) * 60)}</Text>
+        <Text style={styles.small}>
+          {count === 0
+            ? t('Nog niet gebouwd', 'Not built yet')
+            : entry?.firstAt
+              ? t(
+                  `${count} keer gebouwd, de eerste keer op ${formatShortDate(entry.firstAt, LANG, true)}`,
+                  `Built ${count} ${count === 1 ? 'time' : 'times'}, first on ${formatShortDate(entry.firstAt, LANG, true)}`,
+                )
+              : t(`${count} keer gebouwd`, `Built ${count} ${count === 1 ? 'time' : 'times'}`)}
+        </Text>
+        {/* Het weetje blijft iets dat je verdient. */}
+        <Text style={styles.fact}>{count > 0 ? buildingFact(building) : t('Bouw het om het weetje te lezen.', 'Build it to read its story.')}</Text>
+      </View>
+      <Button
+        label={t('Klaarzetten in Blokken', 'Set up in Studying')}
+        onPress={() => {
+          setNextBuilding(building);
+          onClose();
+          router.push({ pathname: '/studies', params: { tab: 'blokken' } });
+        }}
+      />
+      {running ? (
+        <Text style={[styles.small, styles.centered]}>
+          {t('Je bent nu bezig: het staat klaar voor je volgende sessie.', 'You are studying now: it will be ready for your next session.')}
+        </Text>
+      ) : null}
+    </Sheet>
   );
 }
 
 /** Wie je op je eiland aantikte. Van de rest zie je enkel de omtrek. */
 function Characters({ data }: { data: AppStudyCollection }) {
+  const { tileStyle } = useTileGrid(TILE, GRID);
   const known = (data.visitors ?? []).filter((visitor) => VISITORS[visitor.key]);
   const done = known.filter((visitor) => visitor.count > 0).length;
   return (
@@ -131,7 +195,7 @@ function Characters({ data }: { data: AppStudyCollection }) {
       </Text>
       <View style={styles.grid}>
         {known.map(({ key, count }) => (
-          <View key={key} style={styles.tile}>
+          <View key={key} style={[styles.tile, tileStyle]}>
             <VisitorImage visitor={key} size={84} hidden={count === 0} />
             <Text style={styles.name}>{count > 0 ? VISITORS[key].name : t('Nog niet gezien', 'Not seen yet')}</Text>
             {count > 0 ? (
@@ -212,6 +276,7 @@ function Achievements({ data }: { data: AppStudyCollection }) {
 
 /** De avatars die je niet koopt maar verdient. Een verborgen staat er pas als je hem hebt. */
 function Earned({ data }: { data: AppStudyCollection }) {
+  const { tileStyle } = useTileGrid(TILE, GRID);
   const earned = (data.earned ?? []).filter((entry) => AVATARS[entry.key]);
   if (earned.length === 0) return null;
   return (
@@ -225,7 +290,7 @@ function Earned({ data }: { data: AppStudyCollection }) {
       </Text>
       <View style={styles.grid}>
         {earned.map((entry) => (
-          <View key={entry.key} style={styles.tile}>
+          <View key={entry.key} style={[styles.tile, tileStyle]}>
             <View style={!entry.achievedAt && styles.missing}>
               <AvatarImage avatar={entry.key} size={84} />
             </View>
@@ -254,8 +319,6 @@ const styles = StyleSheet.create({
   lead: { fontFamily: FONTS.bold, fontSize: 17, color: COLORS.strong },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.lg },
   tile: {
-    flexBasis: '42%',
-    flexGrow: 1,
     alignItems: 'center',
     justifyContent: 'flex-end',
     gap: 3,
@@ -264,6 +327,9 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.surface,
     ...CARD_SHADOW,
   },
+  pressed: { opacity: 0.7 },
+  big: { alignItems: 'center', gap: SPACING.sm },
+  centered: { textAlign: 'center' },
   missing: { opacity: 0.22 },
   name: { fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.ink, textAlign: 'center' },
   nameLong: { fontSize: 12.5, lineHeight: 19 },

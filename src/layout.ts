@@ -47,6 +47,19 @@ export function useScreenSize(): { width: number; height: number } {
 }
 
 /**
+ * Een raster van gelijke tegels dat meegroeit met de kolom: twee (of `least`) naast elkaar op
+ * een telefoon, meer zodra er plaats is voor tegels van `ideal` punten. Zet `tileStyle` op elke
+ * tegel. De tegel mag iets smaller worden: op een computer neemt de schuifbalk een stukje weg.
+ */
+export function useTileGrid(ideal: number, { gap, side, least = 2 }: { gap: number; side: number; least?: number }) {
+  const { width } = useScreenSize();
+  const room = width - side * 2;
+  const columns = Math.max(least, Math.floor((room + gap) / (ideal + gap)));
+  const tile = Math.floor((room - gap * (columns - 1)) / columns);
+  return { columns, tile, tileStyle: { flexGrow: 1, flexBasis: tile - 8, maxWidth: tile } };
+}
+
+/**
  * De gele kop breed: geen vlak dat tegen de bovenrand plakt, maar een kaart met
  * ronde hoeken en wat lucht, op één lijn met de kaarten eronder (16 opzij).
  */

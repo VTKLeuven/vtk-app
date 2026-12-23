@@ -437,6 +437,8 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
   de andere Mijn Leuven (`leuven`: alles over jou, met doelen, verzameling en winkel).
   Onder "Waaraan werk je?" staan je favorieten (ster, op het toestel) boven de vakken
   per semester, met het lopende open (`src/blokken/subjects.ts`).
+  Een tik op een gebouw in de verzameling toont het groot en zet het klaar in Blokken (`setNextBuilding`); beginnen doe je daar zelf.
+  Een raster van tegels neemt `useTileGrid` uit `src/layout.ts`, zodat er breed meer naast elkaar staan.
   Onder die twee tegels staan Verzameling en Winkel (`ShowcaseTiles`), laag op Blokken
   en groot op Mijn Leuven. Zet op Blokken zelf niets meer bij; de gebruiker vond de
   eerste versie veel te druk. Maar **verstop of schrap op de groep en Mijn Leuven

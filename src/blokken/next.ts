@@ -1,5 +1,11 @@
 import { useSyncExternalStore } from 'react';
 
+import { getPref, setPref } from '../storage';
+
+/** Wat je op Blokken laatst koos, op het toestel. */
+export const MODE_PREF = 'blok.mode';
+export const BUILDING_PREF = 'blok.building';
+
 /**
  * Wat je wil gaan studeren, doorgegeven aan Studies › Blokken (december 2026): een tik
  * op de timer bij een taak in de blokkalender of op Home zet daar het vak en de taak
@@ -22,5 +28,29 @@ export function useNextStudy(): NextStudy | null {
       return () => listeners.delete(listener);
     },
     () => next,
+  );
+}
+
+/**
+ * Een gebouw klaarzetten vanuit de verzameling: Blokken opent er dan mee. Bij een stopwatch
+ * kies je pas achteraf een gebouw, dus dan wordt het een timer.
+ */
+let wanted: { building: string } | null = null;
+
+export function setNextBuilding(building: string): void {
+  setPref(BUILDING_PREF, building);
+  if (getPref(MODE_PREF) === 'stopwatch') setPref(MODE_PREF, 'timer');
+  wanted = { building };
+  listeners.forEach((listener) => listener());
+}
+
+/** Telkens een nieuw object, zodat hetzelfde gebouw een tweede keer kiezen ook telt. */
+export function useNextBuilding(): { building: string } | null {
+  return useSyncExternalStore(
+    (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    () => wanted,
   );
 }

@@ -32,7 +32,7 @@ import { t } from '../i18n';
 import { useTabRouter } from '../navigation';
 import { useApp } from '../state/app';
 import { COLORS, FONTS, HEAD, PIXEL, SPACING, TYPE } from '../theme/tokens';
-import { useScreenSize } from '../layout';
+import { useTileGrid } from '../layout';
 
 type Tab = 'burgie' | 'dieren' | 'verdiend' | 'themas';
 
@@ -67,7 +67,7 @@ function shownDrawing(shop: AppStudyShop): string {
 }
 
 export default function BlokWinkelScreen() {
-  const { width } = useScreenSize();
+  const { tile, tileStyle } = useTileGrid(118, { gap: 10, side: SPACING.lg, least: 4 });
   const router = useTabRouter();
   const [tab, setTab] = useState<Tab>('burgie');
   const [picked, setPicked] = useState<string | null>(null);
@@ -114,7 +114,6 @@ export default function BlokWinkelScreen() {
   const owned = shop.owned.includes(`avatar:${item.key}`);
   const drawnOwned = shop.owned.includes(`avatar:${STUDY_AVATAR_DRAWN}`);
   const wearing = shop.avatar === shown;
-  const tile = Math.floor((Math.min(width, 560) - SPACING.lg * 2 - 10 * 3) / 4);
 
   return (
     <HeadScroll head={head} style={styles.root} contentContainerStyle={styles.content}>
@@ -308,7 +307,7 @@ export default function BlokWinkelScreen() {
                     has ? t('van jou', 'yours') : entry.earned ? t('nog niet verdiend', 'not earned yet') : t(`${entry.price} bakstenen`, `${entry.price} bricks`)
                   }`}
                   onPress={() => setPicked(entry.key)}
-                  style={[styles.tile, { width: tile }, entry.key === item.key && styles.tileOn]}
+                  style={[styles.tile, tileStyle, entry.key === item.key && styles.tileOn]}
                 >
                   <View style={entry.earned && !has && styles.notYet}>
                     <AvatarImage avatar={wornBase === entry.key && shop.avatar ? shop.avatar : entry.key} size={Math.min(60, tile - 18)} />
@@ -331,7 +330,7 @@ export default function BlokWinkelScreen() {
                   drawnOwned ? t('van jou', 'yours') : t(`${STUDY_DRAWING_PRICE} bakstenen`, `${STUDY_DRAWING_PRICE} bricks`)
                 }`}
                 onPress={() => router.push('/tekenen')}
-                style={[styles.tile, { width: tile }]}
+                style={[styles.tile, tileStyle]}
               >
                 <View>
                   <DrawingImage drawing={shownDrawing(shop)} size={Math.min(60, tile - 18)} label={t('Zelf tekenen', 'Draw it yourself')} />

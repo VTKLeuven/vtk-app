@@ -61,6 +61,11 @@ function cacheKey(viewerId: string): string {
   return `studeren:${viewerId}`;
 }
 
+/** Loopt er een sessie, voor zover dit toestel het laatst hoorde? Enkel om iets te zeggen, niet om te beslissen. */
+export function sessionSeen(viewerId: string): boolean {
+  return Boolean(viewerId && readCache<AppStudyOverview>(cacheKey(viewerId))?.value?.session);
+}
+
 /**
  * Houdt de cache van Blokken gelijk met elke nieuwe serverstand (`BlokkenView`, `gamePause`).
  * Zonder dit las `beatIfRunning` bij terugkeer uit een andere app nog `paused: false` na een
