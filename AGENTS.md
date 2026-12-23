@@ -531,6 +531,8 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
   Wat je in één tik deed (inhalen, leerstof verdelen, herverdelen), kan je in één tik ongedaan maken (`BlokStep`, `stepTasks` in
   `spread.ts`). Vervroeg je een examen en vallen er open taken op of na die dag, dan zegt een venster dat en stelt het herverdelen
   voor (`checkAfterExam`); zonder die tik verschuift er niets.
+  Zet je een dag met open taken op vrij, dan stelt de app voor ze op te schuiven (`pushBack` in `spread.ts`): naar de volgende open dag,
+  en wat daar stond schuift mee tot er plaats is, maar nooit tot op of voorbij het examen van dat vak.
   In de Lijst opent een tik op het vak van een taak hetzelfde menu (zonder vak: de drie puntjes).
   In de kop van een voorbije dag (en van vandaag) staat hoelang je toen studeerde, uit de jaarcijfers van Samen blokken; een tik opent de statistieken van die dag (`?dag=`).
   Leerstof verdelen en Punten berekenen staan onder de dag, onder "Je groepen zien je examens".

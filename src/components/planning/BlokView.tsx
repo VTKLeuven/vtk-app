@@ -38,7 +38,7 @@ import { buildBlok, dayDistance, type BlokCourse, type BlokView as Blok } from '
 import { examNoteOf, forgetExamNote, NOTE_LENGTH, ROOM_LENGTH, saveExamNote, useExamNotes } from '../../planning/examNotes';
 import { addDays, EXAM_MINUTES, shortDay, weekdayOf } from '../../planning/grid';
 import { nowInLeuven } from '../../planning/now';
-import { movesBefore, stepTasks, taskOn, type BlokStep } from '../../planning/spread';
+import { movesBefore, pushBack, stepTasks, taskOn, type BlokStep } from '../../planning/spread';
 import type { PlanningHandle } from '../../planning/usePlanning';
 import { getPref, setPref } from '../../storage';
 import { useApp } from '../../state/app';
@@ -147,6 +147,38 @@ export function BlokView({
     }
     setStep(null);
   };
+  const moveAll = async (moves: { task: AppPlanningTask; date: string }[]) => {
+    setStep({ kind: 'moved', moves: moves.map(({ task, date: to }) => ({ id: task.id, from: task.date, to })) });
+    for (const { task, date: to } of moves) {
+      if (!(await handle.run({ op: 'updateTask', id: task.id, task: taskOn(task, to) }))) return;
+    }
+  };
+  /** Een dag met open taken is nu vrij: we stellen voor ze op te schuiven (`pushBack`), en enkel met die tik gebeurt het. */
+  const askPush = (date: string) => {
+    const { moves, stuck } = pushBack(view, date);
+    const open = view.day(date).tasks.filter((task) => !task.done).length;
+    if (date < view.today || open === 0) return;
+    const title = open === 1 ? t('Er staat nog 1 taak op deze dag', 'There is still 1 task on this day') : t(`Er staan nog ${open} taken op deze dag`, `There are still ${open} tasks on this day`);
+    const stay =
+      stuck.length === 0
+        ? ''
+        : stuck.length === 1
+          ? t(' 1 taak blijft staan, want erna is er geen open dag meer voor het examen.', ' 1 task stays, because there is no open day left before the exam.')
+          : t(` ${stuck.length} taken blijven staan, want erna is er geen open dag meer voor het examen.`, ` ${stuck.length} tasks stay, because there is no open day left before the exam.`);
+    if (moves.length === 0) return Alert.alert(title, stay.trim());
+    const along = moves.length - (open - stuck.length);
+    const to = t(`Opschuiven zet ze op ${shortDay(moves[0].date)}.`, `Moving puts ${open - stuck.length === 1 ? 'it' : 'them'} on ${shortDay(moves[0].date)}.`);
+    const more =
+      along === 0
+        ? ''
+        : along === 1
+          ? t(' Wat daar stond, schuift ook een dag op: 1 taak.', ' What was there moves along: 1 task.')
+          : t(` Wat daar en op de dagen erna stond, schuift mee: ${along} taken.`, ` What was there and on the days after moves along: ${along} tasks.`);
+    Alert.alert(title, `${to}${more}${stay}`, [
+      { text: t('Laat zo', 'Leave as is'), style: 'cancel' },
+      { text: t('Opschuiven', 'Move'), onPress: () => void moveAll(moves) },
+    ]);
+  };
   /**
    * Een examen dat vroeger valt: taken die nu op of na die dag staan, helpen niet meer. We zeggen het
    * en stellen herverdelen voor; er verschuift niets zonder die tik.
@@ -169,13 +201,7 @@ export function BlokView({
       { text: t('Laat zo', 'Leave them'), style: 'cancel' },
       {
         text: t('Herverdelen', 'Spread'),
-        onPress: () =>
-          void (async () => {
-            setStep({ kind: 'moved', moves: moves.map(({ task, date: to }) => ({ id: task.id, from: task.date, to })) });
-            for (const { task, date: to } of moves) {
-              if (!(await handle.run({ op: 'updateTask', id: task.id, task: taskOn(task, to) }))) return;
-            }
-          })(),
+        onPress: () => void moveAll(moves),
       },
     ]);
   };
@@ -283,6 +309,7 @@ export function BlokView({
               onAddExam={() => setExamSheet({ date: selected, exam: null, course: null })}
               onEditExam={(exam) => setExamSheet({ date: exam.date, exam, course: null })}
               onStudied={() => router.push({ pathname: '/blok-statistieken', params: { dag: selected } })}
+              onFreed={() => askPush(selected)}
               onToday={selected !== view.today ? () => select(view.today) : undefined}
             />
           </>
@@ -396,7 +423,7 @@ export function BlokView({
 
 const stepText = (step: BlokStep, count: number) => {
   if (step.kind === 'caughtUp') return count === 1 ? t('1 taak staat nu op vandaag.', '1 task is now on today.') : t(`${count} taken staan nu op vandaag.`, `${count} tasks are now on today.`);
-  if (step.kind === 'moved') return count === 1 ? t('1 taak verplaatst.', '1 task moved.') : t(`${count} taken herverdeeld.`, `${count} tasks spread again.`);
+  if (step.kind === 'moved') return count === 1 ? t('1 taak verplaatst.', '1 task moved.') : t(`${count} taken verplaatst.`, `${count} tasks moved.`);
   return count === 1 ? t('1 taak toegevoegd.', '1 task added.') : t(`${count} taken toegevoegd.`, `${count} tasks added.`);
 };
 
@@ -817,6 +844,7 @@ function DayDetails({
   onAddExam,
   onEditExam,
   onStudied,
+  onFreed,
   onToday,
 }: {
   date: string;
@@ -829,6 +857,8 @@ function DayDetails({
   onStart: StartStudy;
   onAddExam: () => void;
   onEditExam: (exam: AppPlanningExam) => void;
+  /** De dag is net op vrij gezet. */
+  onFreed: () => void;
   onToday?: () => void;
 }) {
   const notes = useExamNotes();
@@ -968,7 +998,7 @@ function DayDetails({
           accessibilityRole="switch"
           accessibilityState={{ checked: day.free }}
           disabled={handle.busy}
-          onPress={() => void handle.run({ op: 'freeDay', date, value: !day.free })}
+          onPress={() => void handle.run({ op: 'freeDay', date, value: !day.free }).then((ok) => ok && !day.free && onFreed())}
           style={({ pressed }) => [styles.smallButton, day.free && styles.smallButtonOn, pressed && styles.pressed]}
         >
           {day.free ? <Check size={15} color={COLORS.onSelected} strokeWidth={2.6} /> : <Coffee size={15} color={COLORS.ink} />}

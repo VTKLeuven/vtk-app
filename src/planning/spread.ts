@@ -164,3 +164,31 @@ export function nextNumber(titles: string[], unit: keyof typeof NUMBERED): numbe
 export function taskOn(task: AppPlanningTask, date: string): AppPlanningTaskInput {
   return { date, subject: task.subject, title: task.subject && task.title === task.subjectLabel ? '' : task.title };
 }
+
+/** Zo ver kijken we vooruit naar een open dag. */
+const PUSH_AHEAD = 60;
+
+/**
+ * Een dag valt weg: de open taken van die dag gaan naar de volgende open dag, en wat daar stond schuift mee,
+ * tot er een dag zonder open taken is. Een taak gaat nooit naar of voorbij het examen van haar vak; `stuck` zijn
+ * die van de dag zelf waarvoor er dus geen plaats meer is.
+ */
+export function pushBack(view: BlokView, date: string): { moves: { task: AppPlanningTask; date: string }[]; stuck: AppPlanningTask[] } {
+  const openOn = (day: string) => view.day(day).tasks.filter((task) => !task.done);
+  const closed = new Set(view.closedDays(date, addDays(date, PUSH_AHEAD)));
+  const days = openDays(addDays(date, 1), addDays(date, PUSH_AHEAD), closed);
+  const examOf = (task: AppPlanningTask) => view.exams.filter((exam) => exam.subject === task.subject && exam.date >= task.date).map((exam) => exam.date).sort()[0];
+  const moves: { task: AppPlanningTask; date: string }[] = [];
+  let wave = openOn(date);
+  for (const target of days) {
+    const fits = wave.filter((task) => {
+      const exam = examOf(task);
+      return exam === undefined || target < exam;
+    });
+    moves.push(...fits.map((task) => ({ task, date: target })));
+    wave = fits.length > 0 ? openOn(target) : [];
+    if (wave.length === 0) break;
+  }
+  const moved = new Set(moves.map(({ task }) => task.id));
+  return { moves, stuck: openOn(date).filter((task) => !moved.has(task.id)) };
+}
