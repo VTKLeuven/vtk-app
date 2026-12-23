@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 
+import { IS_EN } from './i18n';
 import { clearPref, getPref, setPref } from './storage';
 
 /**
@@ -110,6 +111,12 @@ export function clearGrades(): void {
 
 export const sameCourse = (a: { id: string; name: string }, b: { id: string; name: string }) =>
   a.id === b.id || a.name.trim().toLowerCase() === b.name.trim().toLowerCase();
+
+/** "13,4" in het Nederlands, "13.4" in het Engels; een rond getal zonder komma. */
+export function gradeText(value: number, digits = 1): string {
+  const text = String(Number(value.toFixed(digits)));
+  return IS_EN ? text : text.replace('.', ',');
+}
 
 // ── Rekenen ─────────────────────────────────────────────────────────────────
 

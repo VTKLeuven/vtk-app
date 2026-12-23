@@ -1,5 +1,6 @@
 import { ChevronRight, ListPlus, Plus, Trash2 } from 'lucide-react-native';
-import { useMemo, useState } from 'react';
+import { useLocalSearchParams } from 'expo-router';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { fetchBurgieclanCourse, fetchPlanning } from '../api/endpoints';
@@ -13,6 +14,7 @@ import { Button, CardList, SectionHeading } from '../components/ui';
 import {
   addCourses,
   finalScore,
+  gradeText,
   MAX_SCORE,
   neededOnExam,
   PASS,
@@ -25,7 +27,7 @@ import {
   useGrades,
   type GradeCourse,
 } from '../grades';
-import { IS_EN, t } from '../i18n';
+import { t } from '../i18n';
 import { buildBlok } from '../planning/blok';
 import { useApp } from '../state/app';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../theme/tokens';
@@ -52,15 +54,33 @@ export default function PuntenScreen() {
     .sort((a, b) => Number(b.id.startsWith('course:')) - Number(a.id.startsWith('course:')))
     .filter((o, index, all) => all.findIndex((other) => sameCourse(other, o)) === index && !grades.courses.some((course) => sameCourse(course, o)));
 
+  // Vanuit een vak in de blokkalender: meteen het blad van dat vak, ook als het hier nog niet staat.
+  // Even wachten, want op iOS kan het geen blad openen terwijl het vorige nog sluit.
+  const { vak, naam } = useLocalSearchParams<{ vak?: string; naam?: string }>();
+  const opened = useRef(false);
+  useEffect(() => {
+    if (!vak || !naam || opened.current) return;
+    let gone = false;
+    const mine = grades.courses.find((course) => sameCourse(course, { id: vak, name: naam }));
+    void Promise.all([
+      mine ?? creditsOf(locale, vak).then((credits): GradeCourse => ({ id: vak, name: naam, credits, during: null, exam: null })),
+      new Promise((resolve) => setTimeout(resolve, 400)),
+    ]).then(([course]) => {
+      if (gone || opened.current) return;
+      opened.current = true;
+      setEditing(course);
+    });
+    return () => {
+      gone = true;
+    };
+  }, [vak, naam, locale, grades.courses]);
+
   const importCourses = async () => {
     setAdding(true);
     try {
       const found = await Promise.all(
         importable.map(async ({ id, name }): Promise<GradeCourse> => {
-          // Enkel een vak uit de catalogus van Burgieclan kent zijn studiepunten.
-          const catalogue = /^course:(.+)$/.exec(id)?.[1];
-          const credits = catalogue ? await fetchBurgieclanCourse(locale, catalogue).then((detail) => detail.course.credits, () => null) : null;
-          return { id, name, credits, during: null, exam: null };
+          return { id, name, credits: await creditsOf(locale, id), during: null, exam: null };
         }),
       );
       addCourses(found);
@@ -82,16 +102,16 @@ export default function PuntenScreen() {
             <View style={styles.flex}>
               <Text style={styles.kicker}>{t('Gemiddelde', 'Average')}</Text>
               <Text style={styles.average}>
-                {summary.average === null ? '-' : number(summary.average, 1)}
+                {summary.average === null ? '-' : gradeText(summary.average, 1)}
                 <Text style={styles.outOf}>/{MAX_SCORE}</Text>
               </Text>
             </View>
-            {summary.average !== null ? <Text style={styles.percent}>{number((summary.average / MAX_SCORE) * 100, 0)}%</Text> : null}
+            {summary.average !== null ? <Text style={styles.percent}>{gradeText((summary.average / MAX_SCORE) * 100, 0)}%</Text> : null}
           </View>
           <Text style={styles.hint}>
             {summary.total === 0
               ? t('Voeg je vakken toe met hun studiepunten. Je gemiddelde weegt daarop.', 'Add your courses with their credits. Your average is weighted by them.')
-              : t(`Op ${number(summary.graded, 1)} van de ${number(summary.total, 1)} studiepunten`, `On ${number(summary.graded, 1)} of ${number(summary.total, 1)} credits`)}
+              : t(`Op ${gradeText(summary.graded, 1)} van de ${gradeText(summary.total, 1)} studiepunten`, `On ${gradeText(summary.graded, 1)} of ${gradeText(summary.total, 1)} credits`)}
           </Text>
           <View style={styles.line} />
           <Stepper label={t('Gemiddelde dat je wil', 'Average you want')} value={grades.goal} min={PASS} max={MAX_SCORE} onChange={setGoal} />
@@ -144,16 +164,16 @@ export default function PuntenScreen() {
   );
 }
 
-const blank = (): GradeCourse => ({ id: `eigen:${Date.now()}`, name: '', credits: null, during: null, exam: null });
-
-/** "13,4" in het Nederlands, "13.4" in het Engels; een rond getal zonder komma. */
-function number(value: number, digits: number): string {
-  const text = String(Number(value.toFixed(digits)));
-  return IS_EN ? text : text.replace('.', ',');
+/** Enkel een vak uit de catalogus van Burgieclan kent zijn studiepunten. */
+async function creditsOf(locale: Parameters<typeof fetchBurgieclanCourse>[0], id: string): Promise<number | null> {
+  const catalogue = /^course:(.+)$/.exec(id)?.[1];
+  return catalogue ? fetchBurgieclanCourse(locale, catalogue).then((detail) => detail.course.credits, () => null) : null;
 }
 
+const blank = (): GradeCourse => ({ id: `eigen:${Date.now()}`, name: '', credits: null, during: null, exam: null });
+
 /** Wat je nodig hebt, naar boven afgerond: "11,2" zou net te weinig zijn als het 11,24 is. */
-const atLeast = (value: number) => number(Math.ceil(value * 10 - 1e-9) / 10, 1);
+const atLeast = (value: number) => gradeText(Math.ceil(value * 10 - 1e-9) / 10, 1);
 
 function goalText(needed: number | null, average: number | null, goal: number): string | null {
   // Nog geen enkel punt: dan is wat je nodig hebt gewoon het gemiddelde dat je koos.
@@ -177,10 +197,10 @@ function examText(during: GradeCourse['during']): string {
 function CourseRow({ course, onPress }: { course: GradeCourse; onPress: () => void }) {
   const score = finalScore(course);
   const facts = [
-    course.credits === null ? t('Studiepunten?', 'Credits?') : t(`${number(course.credits, 1)} sp`, `${number(course.credits, 1)} ECTS`),
+    course.credits === null ? t('Studiepunten?', 'Credits?') : t(`${gradeText(course.credits, 1)} sp`, `${gradeText(course.credits, 1)} ECTS`),
     score === null && course.during ? examText(course.during) : null,
   ].filter(Boolean);
-  const value = score === null ? null : `${number(score, 1)}/${MAX_SCORE}`;
+  const value = score === null ? null : `${gradeText(score, 1)}/${MAX_SCORE}`;
   return (
     <Pressable
       accessibilityRole="button"
@@ -219,7 +239,7 @@ function parse(text: string, min: number, max: number): number | null | undefine
   return value >= min && value <= max ? value : undefined;
 }
 
-const show = (value: number | null | undefined) => (value === null || value === undefined ? '' : number(value, 2));
+const show = (value: number | null | undefined) => (value === null || value === undefined ? '' : gradeText(value, 2));
 
 function CourseSheet({ course, known, onClose }: { course: GradeCourse; known: boolean; onClose: () => void }) {
   const [name, setName] = useState(course.name);
@@ -265,7 +285,7 @@ function CourseSheet({ course, known, onClose }: { course: GradeCourse; known: b
         />
         {total !== null || during ? (
           <Text style={styles.goal}>
-            {total !== null ? t(`Samen ${number(total, 1)}/20 voor dit vak.`, `Together ${number(total, 1)}/20 for this course.`) : `${examText(during)}.`}
+            {total !== null ? t(`Samen ${gradeText(total, 1)}/20 voor dit vak.`, `Together ${gradeText(total, 1)}/20 for this course.`) : `${examText(during)}.`}
           </Text>
         ) : null}
         <Button label={t('Opslaan', 'Save')} onPress={save} disabled={!valid} />

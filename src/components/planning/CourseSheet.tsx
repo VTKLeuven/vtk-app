@@ -4,6 +4,7 @@ import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { AppPlanningExam } from '../../api/contract';
 import { formatSpan } from '../../format';
+import { finalScore, gradeText, MAX_SCORE, sameCourse, useGrades } from '../../grades';
 import { t } from '../../i18n';
 import { dayDistance, type BlokView as Blok } from '../../planning/blok';
 import { examNoteOf, useExamNotes } from '../../planning/examNotes';
@@ -53,6 +54,8 @@ export function CourseSheet({
 }) {
   const notes = useExamNotes();
   const course = view.course(subject);
+  const graded = useGrades().courses.find((item) => sameCourse(item, { id: subject, name: label }));
+  const score = graded ? finalScore(graded) : null;
   const exam = course?.exam ?? null;
   const past = exam !== null && exam.date < view.today;
   const note = exam ? examNoteOf(exam, view.exams, notes) : null;
@@ -162,7 +165,11 @@ export function CourseSheet({
           }}
         />
         {past ? (
-          <ActionRow icon={Calculator} label={t('Je punt invullen', 'Enter your grade')} onPress={() => onOpen({ kind: 'grades' })} />
+          <ActionRow icon={Calculator} label={
+              score === null
+                ? t('Je punt invullen', 'Enter your grade')
+                : t(`Je punt: ${gradeText(score)}/${MAX_SCORE}`, `Your grade: ${gradeText(score)}/${MAX_SCORE}`)
+            } onPress={() => onOpen({ kind: 'grades' })} />
         ) : (
           <ActionRow icon={CalendarRange} label={t('Leerstof verdelen over dagen', 'Spread material over days')} onPress={onSpread} />
         )}

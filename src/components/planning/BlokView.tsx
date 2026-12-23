@@ -276,7 +276,7 @@ export function BlokView({
             setCourseSheet(null);
             if (target.kind === 'room') router.push({ pathname: '/lokalen', params: { waar: target.room } });
             else if (target.kind === 'documents') router.push(`/vak/${target.id}`);
-            else router.push('/punten');
+            else router.push({ pathname: '/punten', params: { vak: courseSheet.key, naam: courseSheet.label } });
           }}
         />
       ) : null}

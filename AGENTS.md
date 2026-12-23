@@ -531,6 +531,8 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
 - `src/screens/punten.tsx`, `src/grades.ts` - Punten berekenen (december 2026, vanuit Kalender ›
   Planning › Blok en Zoeken): gemiddelde gewogen op studiepunten, wat je op een examen nog
   moet halen na een project of toets, en wat de rest moet zijn voor het gemiddelde dat je wil.
+  Na een examen opent "Je punt invullen" in het blad van dat vak (`CourseSheet`) hier meteen het juiste vak
+  (`?vak=&naam=`), en daarna staat je punt in dat blad.
   **Enkel op het toestel**, weg bij het uitloggen, en het blijft een rekenmachine: zeg er niets
   over slagen, tolereren of een graad, want dat beslist KU Leuven per opleiding.
 - `src/campus/` - geografie, positiebepaling (`expo-location`) en wandelroutes
