@@ -11,7 +11,7 @@ import { CARD_SHADOW } from '../components/HomeSection';
 import { PageHead } from '../components/PageHead';
 import { Sheet } from '../components/planning/PlanningSheets';
 import { loadMaps } from '../components/StopMap';
-import { useMinuteTick } from '../components/TrainCard';
+import { useMinuteTick } from '../useMinuteTick';
 import { formatTime } from '../format';
 import { alertHereDenied, askHere, useHere } from '../here';
 import { LANG, t } from '../i18n';

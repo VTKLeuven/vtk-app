@@ -468,7 +468,9 @@ export function updateStudySession(input: {
   at?: string;
   build?: string;
 } & AllowedApps): Promise<AppStudyOverview> {
-  return apiFetch(appApi('/studeren/sessie'), { method: 'PATCH', body: input });
+  // Een levensteken zegt enkel dat je er nog bent; met een vak erbij wijzigt er wel iets.
+  const quiet = input.action === 'heartbeat' && input.subject === undefined;
+  return apiFetch(appApi('/studeren/sessie'), { method: 'PATCH', body: input, quiet });
 }
 
 /** `at` en `build`: wanneer je stopte en aan welk gebouw, als het zonder netwerk was (`src/blokken/offline.ts`). */

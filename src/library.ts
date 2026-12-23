@@ -189,9 +189,12 @@ export function fillOf(library: AppLibrary): number | null {
 /** Ouder dan dit zegt een bezetting niets meer: dan toont de app ze niet, ook niet even. */
 const OCCUPANCY_MAX_AGE_MS = 10 * 60_000;
 
-/** De bibs, zonder bezetting als die te oud is, en zonder de dagen die voorbij zijn. */
-export function currentLibraries(libraries: AppLibrary[], savedAt: number | null, today: string): AppLibrary[] {
-  const recent = savedAt !== null && Date.now() - savedAt < OCCUPANCY_MAX_AGE_MS;
+export function occupancyIsRecent(savedAt: number | null): boolean {
+  return savedAt !== null && Date.now() - savedAt < OCCUPANCY_MAX_AGE_MS;
+}
+
+/** De bibs, zonder bezetting als die niet recent is, en zonder de dagen die voorbij zijn. */
+export function currentLibraries(libraries: AppLibrary[], recent: boolean, today: string): AppLibrary[] {
   return libraries.map((library) => ({
     ...library,
     occupancy: recent ? library.occupancy : null,

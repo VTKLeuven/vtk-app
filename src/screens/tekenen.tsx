@@ -5,6 +5,7 @@ import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { STUDY_AVATAR_DRAWN, STUDY_DRAWING_PRICE, STUDY_DRAWING_SLOTS, type AppStudyShop } from '../api/contract';
 import { fetchStudyShop, updateStudyShop } from '../api/endpoints';
 import { messageFor, useResource } from '../api/useResource';
+import { keepDrafts, keptDrafts } from '../avatar/drafts';
 import { EMPTY } from '../avatar/drawing';
 import { HeadScroll } from '../components/HeadScroll';
 import { CARD_SHADOW } from '../components/HomeSection';
@@ -17,6 +18,7 @@ import { Button, ErrorState, Loading } from '../components/ui';
 import { t } from '../i18n';
 import { COLORS, FONTS, HEAD, SPACING, TYPE } from '../theme/tokens';
 import { useScreenSize } from '../layout';
+import { useApp } from '../state/app';
 
 const KEY = `avatar:${STUDY_AVATAR_DRAWN}`;
 
@@ -28,16 +30,17 @@ const KEY = `avatar:${STUDY_AVATAR_DRAWN}`;
  */
 export default function TekenenScreen() {
   const { width } = useScreenSize();
+  const owner = useApp().viewer?.id ?? '';
   const resource = useResource('studeren-winkel', fetchStudyShop);
   const [fresh, setFresh] = useState<AppStudyShop | null>(null);
   const shop = fresh ?? resource.data;
   const [slot, setSlot] = useState<number | null>(null);
-  const [drafts, setDrafts] = useState<(string | null)[]>(() => Array.from({ length: STUDY_DRAWING_SLOTS }, () => null));
+  const [drafts, setDrafts] = useState(() => keptDrafts(owner));
   // De voorbeelden (tegels en ranglijst) wachten tot de streek klaar is, zodat elke pixelbeweging geen nieuwe PNG codeert.
-  const [previewDrafts, setPreviewDrafts] = useState<(string | null)[]>(() => Array.from({ length: STUDY_DRAWING_SLOTS }, () => null));
+  const [previewDrafts, setPreviewDrafts] = useState(() => keptDrafts(owner));
   const [drawingNow, setDrawingNow] = useState(false);
   const drawingNowRef = useRef(false);
-  const latestDraftsRef = useRef<(string | null)[]>(Array.from({ length: STUDY_DRAWING_SLOTS }, () => null));
+  const latestDraftsRef = useRef(drafts);
   const [busy, setBusy] = useState(false);
   // Een ander blad (of terugzetten) begint het ongedaan maken opnieuw.
   const [sheet, setSheet] = useState(0);
@@ -80,6 +83,7 @@ export default function TekenenScreen() {
     const updated = latestDraftsRef.current.map((value, index) => (index === current ? nextValue : value));
     latestDraftsRef.current = updated;
     setDrafts(updated);
+    keepDrafts(owner, updated);
     if (!drawingNowRef.current) setPreviewDrafts(updated);
   };
   const handleActive = (active: boolean) => {

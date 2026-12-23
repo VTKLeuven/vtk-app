@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
 
 import type { AppCalendarEvent } from '../api/contract';
-import { fetchCalendar, setEventInterest } from '../api/endpoints';
+import { fetchCalendar } from '../api/endpoints';
 import { messageFor, useResource } from '../api/useResource';
 import { AGENDA_WEEKS, AgendaGrid } from '../components/AgendaGrid';
 import { EventRow, MyEventCard } from '../components/EventRow';
@@ -27,7 +27,7 @@ import { useTrackView } from '../usage';
 import { t } from '../i18n';
 import { TabBarSpacer } from '../components/TabBar';
 import { useKeepFresh } from '../useKeepFresh';
-import { interestFailed } from '../interest';
+import { saveInterest } from '../interest';
 
 /** De tabbladen in de kop. */
 type Tab = 'planning' | 'agenda' | 'mijn';
@@ -243,19 +243,13 @@ function EventsPage({
    * betekenen dat een tik op een trage verbinding een seconde lang niets lijkt te
    * doen, en dan tikt iedereen twee keer.
    */
-  const toggleInterest = (id: string, next: boolean) => {
-    const before = resource.data;
-    if (before) {
-      resource.replace({ ...before, events: before.events.map((event) => (event.id === id ? { ...event, interested: next } : event)) }, false);
-    }
-    setEventInterest(id, next)
-      .then(() => resource.reload())
-      .catch((error: unknown) => {
-        if (before) resource.replace(before, false);
-        interestFailed(error);
-      });
-  };
-  const interest = (event: AppCalendarEvent) => (viewer ? (next: boolean) => toggleInterest(event.id, next) : undefined);
+  const toggleInterest = (event: AppCalendarEvent, next: boolean) =>
+    saveInterest(event, next, {
+      show: (interested) =>
+        resource.update((data) => ({ ...data, events: data.events.map((item) => (item.id === event.id ? { ...item, interested } : item)) })),
+      reload: resource.reload,
+    });
+  const interest = (event: AppCalendarEvent) => (viewer ? (next: boolean) => toggleInterest(event, next) : undefined);
   const open = (event: AppCalendarEvent) => router.push(`/evenement/${event.id}`);
 
   // Een reeks die al loopt, staat op haar eerstvolgende moment; de server sorteert

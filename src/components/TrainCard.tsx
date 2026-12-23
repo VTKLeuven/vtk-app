@@ -1,7 +1,6 @@
-import { useFocusEffect } from 'expo-router';
 import { BedDouble, Check, ChevronRight, Clock, MapPin, Repeat, Settings, TrainFront } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { AppBusLineColor } from '../api/contract';
 import { formatTime } from '../format';
@@ -60,30 +59,10 @@ import { CARD_SHADOW } from './HomeSection';
 import { Sheet } from './planning/PlanningSheets';
 import { SearchField } from './SearchField';
 import { t } from '../i18n';
+import { useMinuteTick } from '../useMinuteTick';
 
-/** Zo vaak vernieuwen de treinen zolang Home open staat: de vertragingen veranderen. */
-const REFRESH_MS = 60_000;
 /** Meer dan er getoond worden (`SHOWN` in `BusTripCard`): een trein waarvoor je de bus al mist, valt weg. */
 const COUNT = 8;
-
-/** Een tik per minuut, en meteen een wanneer de app terug vooraan komt. */
-export function useMinuteTick(): number {
-  const [tick, setTick] = useState(0);
-  useFocusEffect(
-    useCallback(() => {
-      setTick((n) => n + 1);
-      const timer = setInterval(() => setTick((n) => n + 1), REFRESH_MS);
-      const sub = AppState.addEventListener('change', (state) => {
-        if (state === 'active') setTick((n) => n + 1);
-      });
-      return () => {
-        clearInterval(timer);
-        sub.remove();
-      };
-    }, []),
-  );
-  return tick;
-}
 
 type TrainsState = {
   key: string;

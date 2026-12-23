@@ -375,7 +375,7 @@ const at = (iso: string) => Date.parse(iso);
 
 /**
  * Het uur waarop de kaart rekent. Ze tekent opnieuw bij elke tik van de minuut
- * (`useMinuteTick` in `TrainCard.tsx`), en dan hoort ook "over 11 min" mee te lopen.
+ * (`src/useMinuteTick.ts`), en dan hoort ook "over 11 min" mee te lopen.
  */
 export function currentTime(): number {
   return Date.now();

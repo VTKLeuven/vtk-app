@@ -24,7 +24,8 @@ import {
 import { BusList } from '../components/BusList';
 import { HeadScroll } from '../components/HeadScroll';
 import { CARD_SHADOW } from '../components/HomeSection';
-import { lessonFor, LessonLine, TrainHeader, TrainRow, useMinuteTick, useStationResults } from '../components/TrainCard';
+import { lessonFor, LessonLine, TrainHeader, TrainRow, useStationResults } from '../components/TrainCard';
+import { useMinuteTick } from '../useMinuteTick';
 import { JourneySheet } from '../components/JourneySheet';
 import { Wheel } from '../components/Wheel';
 import { RoundToggle } from '../components/RoundToggle';

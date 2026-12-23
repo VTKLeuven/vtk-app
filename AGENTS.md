@@ -393,6 +393,8 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
     ervoor komt, hoort een knop niet te weten.
   - Een tabscherm openen (`/studies`, `/tickets`) gaat met `push` van `useTabRouter` altijd naar het
     scherm dat er al ligt: die ruimt eerst op wat er op die stapel stond. Voordien kwam er een tweede bij.
+    Een pad uit een melding gaat door `useOpenPath` (`app/_layout.tsx`), dat hetzelfde doet. Wat iemand op
+    een opgeruimd scherm niet mag kwijtraken, bewaar je dus buiten dat scherm (`src/avatar/drafts.ts`).
   - Een nieuw scherm: bestand in `src/screens/`, regel bij in `TAB_ROUTES`,
     `npm run routes`. **In élke tab van waaruit je het kan openen**, niet enkel in
     de meest voor de hand liggende: een snelkoppeling op Home naar een scherm dat
@@ -1032,6 +1034,10 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
   opengaat (december 2026): meteen op een nieuwe dag, na een wijziging ergens in de app of na het inloggen,
   anders hoogstens één keer per minuut. **Geef een nieuw tabscherm of een scherm met gegevens die elders
   wijzigen deze hook**; tot dan zag wie 's morgens de app opende op Home nog gisteren.
+  Een wijziging die niets aan een scherm verandert (een levensteken), krijgt `quiet` in `apiFetch`.
+- `src/interest.ts` - de ster bij een evenement: meteen op het scherm, en mislukt ze, dan komt enkel die ster
+  terug (`saveInterest`). Zet voor zoiets nooit een bewaarde kopie van de hele lijst terug, maar gebruik `update`
+  van `useResource`: anders draai je ook terug wat er intussen bij kwam.
 - `src/addToCalendar.ts` - "In agenda" voor een reis, je eigen shift en je uren aan de piano: de VTK-planning
   of de agenda van de telefoon, enkel op een tik. Het blijft een kopie.
 - `src/format.ts` - datums, uren en geld, altijd in `Europe/Brussels`.

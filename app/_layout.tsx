@@ -8,7 +8,7 @@ import {
 import { InstrumentSerif_400Regular_Italic } from '@expo-google-fonts/instrument-serif';
 import * as Notifications from 'expo-notifications';
 import * as WebBrowser from 'expo-web-browser';
-import { Stack, useRouter } from 'expo-router';
+import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect, useState } from 'react';
@@ -20,6 +20,7 @@ import { languageChosen } from '../src/i18n';
 import { libraryReminderTarget } from '../src/libraryReminders';
 import { AppProvider, useApp } from '../src/state/app';
 import { trackEvent, UsageTracker } from '../src/usage';
+import { useOpenPath } from '../src/navigation';
 import { useAppUpdates } from '../src/updates';
 import { COLORS, HEAD, SCANNER } from '../src/theme/tokens';
 import { WebRoot } from '../src/web/root';
@@ -41,7 +42,7 @@ export const unstable_settings = { anchor: '(tabs)' };
  * te zien welke schermen er zijn.
  */
 export default function RootLayout() {
-  const router = useRouter();
+  const openPath = useOpenPath();
   // Bij de eerste start eerst de taal; daarna nooit meer (zie src/i18n.ts).
   const [askLanguage, setAskLanguage] = useState(() => !languageChosen());
   const [fontsLoaded] = useFonts({
@@ -80,12 +81,11 @@ export default function RootLayout() {
       }
       const path = data?.path;
       if (typeof path === 'string' && path.startsWith('/')) {
-        // Met het tabscherm eronder, zodat terug niet uit de tab valt.
-        router.push(path as never, { withAnchor: true });
+        openPath(path);
       }
     });
     return () => subscription.remove();
-  }, [router]);
+  }, [openPath]);
 
   if (!fontsLoaded) return null;
 

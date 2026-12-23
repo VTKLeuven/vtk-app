@@ -15,6 +15,7 @@ import {
   kurtLinkFor,
   libraryPhoto,
   libraryStatusLine,
+  occupancyIsRecent,
   occupancyLine,
   useFavoriteLibrary,
   useFavoriteZone,
@@ -27,6 +28,11 @@ import { CARD_SHADOW } from './HomeSection';
 import { LinkCard, PHOTO_WIDTH } from './TaskCard';
 import { t } from '../i18n';
 import { todayKey } from '../monthGrid';
+import { useKeepFresh } from '../useKeepFresh';
+import { useMinuteTick } from '../useMinuteTick';
+
+/** Zo vaak vraagt een open scherm de bezetting opnieuw. */
+const RELOAD_MS = 5 * 60_000;
 
 /**
  * De bibliotheken, één keer per scherm opgehaald. Home en het scherm
@@ -34,21 +40,27 @@ import { todayKey } from '../monthGrid';
  *
  * Een bezetting van een uur geleden is erger dan geen: lukt de verversing niet
  * (`stale`), dan geeft dit `null` en tekent de kaart enkel de link naar KURT.
- * Bij terugkomen naar het scherm wordt ze stil opnieuw gevraagd.
+ * Bij terugkomen naar het scherm of de app wordt ze stil opnieuw gevraagd, en om de vijf
+ * minuten zolang het scherm open staat.
  */
 export function useLibraries() {
   const { locale } = useApp();
   const resource = useResource('bib', () => fetchLibraries(locale), locale);
   const { reload } = resource;
+  useKeepFresh(reload);
   useFocusEffect(
     useCallback(() => {
-      void reload();
+      const timer = setInterval(() => void reload(), RELOAD_MS);
+      return () => clearInterval(timer);
     }, [reload]),
   );
+  // Telt mee met de klok: wat bij het tekenen nog recent was, is dat na een uur niet meer.
+  useMinuteTick();
   // Uit de leescache kan het van gisteren zijn: dan geen bezetting, ook niet tot het antwoord er is.
   const today = todayKey();
   const { data, savedAt } = resource;
-  const libraries = useMemo(() => data && { ...data, libraries: currentLibraries(data.libraries, savedAt, today) }, [data, savedAt, today]);
+  const recent = occupancyIsRecent(savedAt);
+  const libraries = useMemo(() => data && { ...data, libraries: currentLibraries(data.libraries, recent, today) }, [data, recent, today]);
   return { ...resource, data: libraries };
 }
 

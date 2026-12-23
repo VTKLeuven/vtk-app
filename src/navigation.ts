@@ -1,6 +1,6 @@
 import { useNavigationContainerRef, useRouter } from 'expo-router';
 import { Platform } from 'react-native';
-import { createContext, createElement, useContext, useMemo, type ReactNode } from 'react';
+import { createContext, createElement, useCallback, useContext, useMemo, type ReactNode } from 'react';
 
 /**
  * Navigeren binnen de tab waar je staat.
@@ -278,6 +278,33 @@ function stackOf(state: unknown, tab: string): string | null {
     if (deeper) return deeper;
   }
   return null;
+}
+
+/**
+ * Een adres openen dat van buiten de schermen komt: een tik op een melding. Een tabscherm opent
+ * het scherm dat er al ligt; een gewone push legde er een tweede bovenop, met twee keer Blokken.
+ */
+export function useOpenPath(): (path: string) => void {
+  const router = useRouter();
+  const container = useNavigationContainerRef();
+  return useCallback(
+    (path: string) => {
+      const options = { withAnchor: true } as const;
+      const [pathname, query = ''] = path.split('?');
+      const home = pathname === '/';
+      if (!home && !isTabRootPath(pathname)) {
+        // Met het tabscherm eronder, zodat terug niet uit de tab valt.
+        router.push(path as never, options);
+        return;
+      }
+      const stack = stackOf(container.getRootState(), home ? '(home)' : pathname.slice(1));
+      if (stack) container.dispatch({ type: 'POP_TO_TOP', target: stack });
+      // Een volgnummer, zodat dezelfde melding een tweede keer ook van tabblad wisselt (`useTabParam`).
+      const again = /(^|&)tab=/.test(query) && !/(^|&)n=/.test(query) ? `&n=${Date.now()}` : '';
+      router.navigate(`${path}${again}` as never, options);
+    },
+    [router, container],
+  );
 }
 
 /** De tab waarin het scherm staat dat dit aanroept. */

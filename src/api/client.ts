@@ -173,6 +173,8 @@ type RequestOptions = {
   /** Milliseconden voor de aanvraag opgegeven wordt. */
   timeout?: number;
   signal?: AbortSignal;
+  /** Verandert niets aan wat een scherm toont (een levensteken): dan hoeft er niets opnieuw opgehaald. */
+  quiet?: boolean;
 };
 
 /**
@@ -248,9 +250,35 @@ async function liveApiFetch<T>(path: string, options: RequestOptions = {}): Prom
  * de melding van de server.
  */
 export async function apiFetch<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const answer = await sessionFetch<T>(path, options);
-  if (options.method && options.method !== 'GET' && !QUIET.test(path)) markChanged();
-  return answer;
+  const changes = options.method && options.method !== 'GET' && !options.quiet && !QUIET.test(path);
+  if (!changes) return sessionFetch<T>(path, options);
+  changing += 1;
+  try {
+    const answer = await sessionFetch<T>(path, options);
+    markChanged();
+    return answer;
+  } finally {
+    changing -= 1;
+    if (changing === 0) {
+      const waiting = [...afterwards];
+      afterwards.clear();
+      waiting.forEach((run) => run());
+    }
+  }
+}
+
+/** Hoeveel wijzigingen er nog onderweg zijn, en wie daarop wacht. */
+let changing = 0;
+const afterwards = new Set<() => void>();
+
+/**
+ * Eén keer `run` zodra wat nu nog onderweg is, een antwoord heeft; is er niets onderweg, dan nooit.
+ * Voor wie terugkomt voor zijn wijziging bij de server was. Geeft terug hoe je het afzegt.
+ */
+export function afterChanges(run: () => void): () => void {
+  if (changing === 0) return () => undefined;
+  afterwards.add(run);
+  return () => void afterwards.delete(run);
 }
 
 /** Wat naar de server gaat zonder dat er voor jou iets verandert: het gebruik van de app, en de pushsleutel. */

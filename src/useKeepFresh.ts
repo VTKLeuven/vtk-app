@@ -2,7 +2,7 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef } from 'react';
 import { AppState } from 'react-native';
 
-import { changedSince } from './api/client';
+import { afterChanges, changedSince } from './api/client';
 import { todayKey } from './monthGrid';
 import { useApp } from './state/app';
 
@@ -17,7 +17,8 @@ const FRESH_MS = 60_000;
  *
  * Meteen opnieuw als het intussen een andere dag is, als er ergens in de app iets gewijzigd
  * werd (`changedSince`) of als er iemand anders ingelogd is; anders hoogstens één keer per
- * minuut, zodat wisselen tussen tabs geen aanvragen kost. De eerste keer niet: dan haalt
+ * minuut, zodat wisselen tussen tabs geen aanvragen kost. Is een wijziging nog onderweg, dan
+ * kijkt het nog eens zodra ze er is. De eerste keer niet: dan haalt
  * `useResource` zelf al op.
  */
 export function useKeepFresh(...reloads: (() => Promise<void>)[]): void {
@@ -45,11 +46,20 @@ export function useKeepFresh(...reloads: (() => Promise<void>)[]): void {
         last.current = now;
         if (previous) for (const reload of latest.current) void reload();
       };
-      check();
+      let forget = () => {};
+      const arrive = () => {
+        check();
+        forget();
+        forget = afterChanges(check);
+      };
+      arrive();
       const subscription = AppState.addEventListener('change', (state) => {
-        if (state === 'active') check();
+        if (state === 'active') arrive();
       });
-      return () => subscription.remove();
+      return () => {
+        subscription.remove();
+        forget();
+      };
     }, [viewerId]),
   );
 }

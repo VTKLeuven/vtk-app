@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { Alert, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { baseUrl } from '../../api/client';
-import { fetchCalendarEvent, fetchTicketEvent, setEventInterest } from '../../api/endpoints';
+import { fetchCalendarEvent, fetchTicketEvent } from '../../api/endpoints';
 import { useResource } from '../../api/useResource';
 import { Prose } from '../../components/Prose';
 import { DatePin } from '../../components/DatePin';
@@ -28,7 +28,7 @@ import { CARD_SHADOW } from '../../components/HomeSection';
 import { t } from '../../i18n';
 import { TabBarSpacer } from '../../components/TabBar';
 import { useKeepFresh } from '../../useKeepFresh';
-import { interestFailed } from '../../interest';
+import { saveInterest } from '../../interest';
 
 /** In de browser (app.vtk.be) wordt "In agenda" een .ics-bestand (`deviceCalendar.web.ts`). */
 const WEB = Platform.OS === 'web';
@@ -126,16 +126,11 @@ export function EventView({ id }: { id: string }) {
   const shownMoments = allDays ? upcomingMoments : upcomingMoments.slice(0, MOMENTS_VISIBLE);
   const next = leadMoment(event, now);
 
-  const toggleInterest = () => {
-    const next = !event.interested;
-    resource.replace({ ...event, interested: next }, false);
-    setEventInterest(event.id, next)
-      .then(() => resource.reload())
-      .catch((error: unknown) => {
-        resource.replace(event, false);
-        interestFailed(error);
-      });
-  };
+  const toggleInterest = () =>
+    saveInterest(event, !event.interested, {
+      show: (interested) => resource.update((data) => ({ ...data, interested })),
+      reload: resource.reload,
+    });
 
   const addToCalendar = async () => {
     setAddingToCalendar(true);

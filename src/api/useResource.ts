@@ -43,6 +43,12 @@ export type Resource<T> = {
    * wijziging en zou ze weer van het scherm halen. `keep` bewaart het ook in de cache.
    */
   replace: (value: T, keep: boolean) => void;
+  /**
+   * Zoals `replace` zonder bewaren, maar vertrekkend van wat er op dat moment staat. Voor een
+   * wijziging die je later misschien terugdraait: een bewaarde kopie van ervoor zou ook
+   * terugdraaien wat er intussen bij kwam.
+   */
+  update: (change: (value: T) => T) => void;
 };
 
 type ResourceState<T> = {
@@ -189,6 +195,19 @@ export function useResource<T>(
     [key, enabled],
   );
 
+  const update = useCallback(
+    (change: (value: T) => T) => {
+      if (!enabled) return;
+      seqRef.current += 1;
+      setState((prev) =>
+        prev.key === key && prev.enabled && prev.data !== null
+          ? { ...prev, data: change(prev.data), loading: false, refreshing: false }
+          : prev,
+      );
+    },
+    [key, enabled],
+  );
+
   return {
     data: current.data,
     loading: current.loading,
@@ -199,6 +218,7 @@ export function useResource<T>(
     refresh,
     reload,
     replace,
+    update,
   };
 }
 

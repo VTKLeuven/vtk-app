@@ -46,6 +46,7 @@ const ENTRIES: Entry[] = [
   { key: 'figuur', label: t('Je figuur', 'Your character'), where: BLOKKEN, pathname: '/figuur', words: 'figuur avatar kleren kapsel character clothes hair', needs: 'viewer' },
   { key: 'cudi', label: t('Cursusdienst', 'Course shop'), where: 'Studies', pathname: '/studies', params: { tab: 'cudi' }, words: 'cudi cursusdienst cursus cursussen boek boeken reserveren course shop books textbooks' },
   { key: 'tijdsloten', label: t('Tijdslot bij de cursusdienst', 'Course shop time slot'), where: t('Studies › Cursusdienst', 'Studies › Course shop'), pathname: '/cudi-tijdsloten', words: 'cudi tijdslot afhalen ophalen cursusdienst pickup pick up time slot', needs: 'viewer' },
+  { key: 'cudi-bestellingen', label: t('Bestellingen bij de cursusdienst', 'Course shop orders'), where: t('Studies › Cursusdienst', 'Studies › Course shop'), pathname: '/cudi-bestellingen', words: 'cudi bestelling bestellingen reservatie reservaties cursussen betalen annuleren vroeger order orders reservations pay cancel past', needs: 'viewer' },
   { key: 'burgieclan', label: 'Burgieclan', where: 'Studies', pathname: '/studies', params: { tab: 'burgieclan' }, words: 'burgieclan samenvatting samenvattingen oude examens examenvragen documenten vakken summaries past exams documents courses' },
   // Tickets
   { key: 'tickets', label: t('Mijn tickets', 'My tickets'), where: 'Tickets', pathname: '/tickets', params: { tab: 'mijne' }, words: 'ticket tickets qr inkom entrance my', needs: 'viewer' },
