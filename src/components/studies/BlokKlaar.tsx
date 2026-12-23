@@ -460,8 +460,10 @@ function BuildingChoice({
             onPress={() => onPick(key)}
             style={({ pressed }) => [styles.chooseTile, active && styles.chooseTileOn, pressed && styles.pressed]}
           >
-            <BuildingImage building={key} width={72} look={{ theme, night: false }} />
-            <Text style={styles.chooseName} numberOfLines={1}>
+            <View style={styles.chooseImage}>
+              <BuildingImage building={key} width={72} look={{ theme, night: false }} />
+            </View>
+            <Text style={styles.chooseName} numberOfLines={2}>
               {buildingName(key)}
             </Text>
             <Text style={styles.small}>{formatSpan(minutesOf(key) * 60)}</Text>
@@ -482,7 +484,8 @@ function BuildingChoice({
 const styles = StyleSheet.create({
   // Het enige volle gele scherm van de app; in het donkere thema zwart, zoals de kop.
   root: { flex: 1, backgroundColor: IS_DARK ? COLORS.paper : COLORS.yellow },
-  content: { paddingHorizontal: SPACING.lg, gap: SPACING.lg, flexGrow: 1 },
+  // Op een breed scherm een kolom in het midden, geen knoppen van een meter.
+  content: { paddingHorizontal: SPACING.lg, gap: SPACING.lg, flexGrow: 1, width: '100%', maxWidth: 560, alignSelf: 'center' },
   head: { gap: 4 },
   title: {
     fontFamily: FONTS.bold,
@@ -515,9 +518,12 @@ const styles = StyleSheet.create({
   buttons: { gap: SPACING.sm, marginTop: 'auto' },
   choose: { gap: SPACING.sm },
   chooseTitle: { ...TYPE.cardTitle, textAlign: 'center', color: IS_DARK ? COLORS.ink : COLORS.onYellow },
-  chooseRow: { gap: SPACING.sm, paddingHorizontal: 2 },
+  // Zijn het er maar een paar, dan staan ze in het midden, zoals de rest van het scherm.
+  chooseRow: { gap: SPACING.sm, paddingHorizontal: 2, flexGrow: 1, justifyContent: 'center' },
+  // Elk gebouw is anders hoog: het staat onderaan, zodat de namen op één lijn blijven.
+  chooseImage: { flex: 1, justifyContent: 'flex-end' },
   chooseTile: {
-    width: 104,
+    width: 120,
     alignItems: 'center',
     gap: 2,
     padding: SPACING.sm,
@@ -527,7 +533,7 @@ const styles = StyleSheet.create({
     borderColor: 'transparent',
   },
   chooseTileOn: { borderColor: COLORS.strong },
-  chooseName: { fontFamily: FONTS.semibold, fontSize: 13, color: COLORS.ink },
+  chooseName: { fontFamily: FONTS.semibold, fontSize: 13, textAlign: 'center', color: COLORS.ink },
   subjectPill: {
     flexDirection: 'row',
     alignItems: 'center',

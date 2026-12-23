@@ -296,8 +296,9 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
   }, [session, manualBreak, focused, onBlokken, appActive]);
 
   // Wacht de sessie op de vraag of je je timer vergat, dan telt er niets bij tot het antwoord.
+  // Nooit onder nul, ook niet als de klok van het toestel intussen achteruit ging.
   const elapsed =
-    session && !session.paused && !session.awaySince && anchor.current ? Math.floor((Date.now() - anchor.current) / 1000) : 0;
+    session && !session.paused && !session.awaySince && anchor.current ? Math.max(0, Math.floor((Date.now() - anchor.current) / 1000)) : 0;
 
   // De vakken van je lessenrooster, zodat je ze hier niet opnieuw moet intikken. Wie
   // er geen koppelde, krijgt een lege lijst.
