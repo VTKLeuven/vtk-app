@@ -1082,7 +1082,8 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
   plaatsen naast elkaar, als laatste tegel van Burgie in de winkel. Tekenen en bewaren is gratis, zodat je al tekent terwijl je spaart;
   een ervan dragen (`avatar: "tekening"` met `slot`) vraagt het tekenblad van 500 bakstenen.
   De server bewaart enkel kleurnummers, de app maakt er een PNG van (`DrawingImage`).
-- `src/lessonsWidget.ts` - de widget met je lessen (december 2026): je volgende drie
+- `src/lessonsWidget.ts` - de widget met je lessen (december 2026), en je examens met een uur ertussen; zijn er
+  geen lessen meer, dan staat er wanneer je volgende examen is: je volgende drie
   lessen als lijst, je dag als strook, en op een iPhone ook op het vergrendelscherm. De app
   zet een week aan fasen klaar uit de planning van Home; de widget beslist niets. Native in
   `targets/StudyWidget/LessonsWidget.swift` en `modules/vtk-focus/android`

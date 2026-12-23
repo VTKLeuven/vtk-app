@@ -1,9 +1,11 @@
 import { useEffect } from 'react';
 
-import type { AppPlanning, AppPlanningSession } from './api/contract';
+import type { AppPlanning, AppPlanningExam, AppPlanningSession } from './api/contract';
 import { lessonsWidgetBridge } from './focus';
 import { IS_EN, t } from './i18n';
-import { addDays, lessonsOf, toneOf, weekdayOf } from './planning/grid';
+import { dayDistance } from './planning/blok';
+import { examNoteOf } from './planning/examNotes';
+import { addDays, EXAM_MINUTES, lessonsOf, toneOf, weekdayOf } from './planning/grid';
 import { nowInLeuven } from './planning/now';
 
 /**
@@ -19,7 +21,8 @@ import { nowInLeuven } from './planning/now';
  *
  * Dezelfde lessen als op Home (`lessonsOf`): je rooster zonder wat je verborg, plus een les van
  * een vriend die je in je planning zette. De widget haalt zelf niets op; verschuift een les, dan
- * ziet hij dat pas wanneer de app de planning weer ophaalt.
+ * ziet hij dat pas wanneer de app de planning weer ophaalt. Sinds eind december 2026 staan ook je
+ * examens met een uur ertussen, met het lokaal dat je erbij schreef: in de blok was de widget leeg.
  */
 
 /** Gelijk aan `LessonsData.Lesson` in `targets/StudyWidget/LessonsWidget.swift` en `LessonsStore.kt`. */
@@ -117,7 +120,32 @@ function toWidget(session: AppPlanningSession): WidgetLesson & { date: string } 
   };
 }
 
-function withoutDate(lesson: WidgetLesson & { date: string }): WidgetLesson {
+type Dated = WidgetLesson & { date: string; exam?: boolean };
+
+const clock = (minutes: number) => `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+
+/** Een examen als blok op de widget; zonder uur staat het er niet op, want alles hangt aan het begin en het einde. */
+function examToWidget(exam: AppPlanningExam, exams: readonly AppPlanningExam[]): Dated | null {
+  if (!exam.time) return null;
+  const [hour, minute] = exam.time.split(':').map(Number);
+  const startMin = hour * 60 + minute;
+  const endMin = Math.min(24 * 60 - 1, startMin + (exam.duration ?? EXAM_MINUTES));
+  return {
+    date: exam.date,
+    course: t(`Examen ${exam.subjectLabel}`, `Exam ${exam.subjectLabel}`),
+    place: examNoteOf(exam, exams)?.room ?? '',
+    start: clock(startMin),
+    end: clock(endMin),
+    startMin,
+    endMin,
+    from: leuvenSeconds(exam.date, startMin),
+    until: leuvenSeconds(exam.date, endMin),
+    tone: 'other',
+    exam: true,
+  };
+}
+
+function withoutDate(lesson: Dated): WidgetLesson {
   const { course, place, start, end, startMin, endMin, from, until, tone } = lesson;
   return { course, place, start, end, startMin, endMin, from, until, tone };
 }
@@ -129,14 +157,36 @@ function dayTitle(date: string, day: string): string {
   return capital(WEEKDAYS_LONG[weekdayOf(date)]);
 }
 
-const count = (n: number) => (n === 1 ? t('1 les', '1 class') : t(`${n} lessen`, `${n} classes`));
+/** Een vaknaam blijft wat ze is; "Examen" krijgt midden in een zin een kleine letter. */
+const midSentence = (item: Dated) => (item.exam ? item.course.charAt(0).toLowerCase() + item.course.slice(1) : item.course);
+
+const countLessons = (n: number) => (n === 1 ? t('1 les', '1 class') : t(`${n} lessen`, `${n} classes`));
+const countExams = (n: number) => (n === 1 ? t('1 examen', '1 exam') : t(`${n} examens`, `${n} exams`));
+
+/** "2 lessen", "1 examen" of "1 les en 1 examen". */
+function count(items: readonly Dated[]): string {
+  const exams = items.filter((item) => item.exam).length;
+  const lessons = items.length - exams;
+  if (exams === 0) return countLessons(lessons);
+  return lessons === 0 ? countExams(exams) : t(`${countLessons(lessons)} en ${countExams(exams)}`, `${countLessons(lessons)} and ${countExams(exams)}`);
+}
+
+/** Niets meer deze week: dan zegt de widget wanneer je volgende examen is, als er nog een komt. */
+function nothingLeft(exams: readonly AppPlanningExam[], day: string): string {
+  const next = exams.filter((exam) => exam.date > day).sort((a, b) => a.date.localeCompare(b.date))[0];
+  if (!next) return t('Geen lessen meer deze week', 'No more classes this week');
+  return t(`Examen ${next.subjectLabel} ${dayDistance(next.date, day)}`, `Exam ${next.subjectLabel} ${dayDistance(next.date, day)}`);
+}
 
 /** De tijdlijn van de widget, vanaf middernacht vandaag tot `DAYS` dagen verder. */
 export function lessonsWidgetState(planning: AppPlanning, today: string): LessonsWidgetState {
   const last = addDays(today, DAYS);
-  const all = lessonsOf(planning)
-    .filter((session) => session.date >= today && session.date < last && session.endMin > session.startMin)
-    .map(toWidget)
+  const exams = planning.block?.exams ?? [];
+  const all: Dated[] = [
+    ...(planning.subscribed ? lessonsOf(planning) : []).filter((session) => session.endMin > session.startMin).map(toWidget),
+    ...exams.flatMap((exam) => examToWidget(exam, exams) ?? []),
+  ]
+    .filter((lesson) => lesson.date >= today && lesson.date < last)
     .sort((a, b) => a.from - b.from);
 
   const moments = new Set<number>();
@@ -154,13 +204,13 @@ export function lessonsWidgetState(planning: AppPlanning, today: string): Lesson
       if (remaining.length === 0) {
         return {
           from: moment, title: t('Vandaag', 'Today'), date: longDate(day), today: true, lessons: [], next: 0, busy: false,
-          line: t('Geen lessen meer deze week', 'No more classes this week'), rest: '', after: null, free: null,
+          line: nothingLeft(exams, day), rest: '', after: null, free: null,
         };
       }
       const shown = remaining[0].date;
       const lessons = all.filter((lesson) => lesson.date === shown);
       const next = lessons.findIndex((lesson) => lesson.until > moment);
-      const left = lessons.length - next;
+      const left = lessons.slice(next);
       const free = lessons[lessons.length - 1].end;
       const first = lessons[next];
       const title = dayTitle(shown, day);
@@ -175,16 +225,16 @@ export function lessonsWidgetState(planning: AppPlanning, today: string): Lesson
         busy: first.from <= moment,
         line:
           shown === day
-            ? t(`Nog ${count(left)}, vrij om ${free}`, `${capital(count(left))} left, free at ${free}`)
+            ? t(`Nog ${count(left)}, vrij om ${free}`, `${count(left)} left, free at ${free}`)
             : t(`${title} om ${first.start}: ${first.course}`, `${title} at ${first.start}: ${first.course}`),
         rest:
-          left > 1
-            ? t(`Daarna nog ${count(left - 1)}, tot ${free}`, `Then ${count(left - 1)} more, until ${free}`)
+          left.length > 1
+            ? t(`Daarna nog ${count(left.slice(1))}, tot ${free}`, `Then ${count(left.slice(1))} more, until ${free}`)
             : t('Daarna ben je vrij', 'Then you are free'),
         after: following
           ? t(
-              `${dayTitle(following.date, day)} begin je om ${following.start} met ${following.course}.`,
-              `${dayTitle(following.date, day)} you start at ${following.start} with ${following.course}.`,
+              `${dayTitle(following.date, day)} begin je om ${following.start} met ${midSentence(following)}.`,
+              `${dayTitle(following.date, day)} you start at ${following.start} with ${midSentence(following)}.`,
             )
           : null,
         free: t(`vrij vanaf ${free}`, `free from ${free}`),
@@ -225,7 +275,7 @@ export function useLessonsWidget(planning: AppPlanning | null | undefined, enabl
     const bridge = lessonsWidgetBridge();
     if (!bridge) return;
     let json = '';
-    if (enabled && planning?.available && planning.subscribed) json = JSON.stringify(lessonsWidgetState(planning, today));
+    if (enabled && planning?.available && (planning.subscribed || (planning.block?.exams.length ?? 0) > 0)) json = JSON.stringify(lessonsWidgetState(planning, today));
     else if (enabled && !planning) return; // nog aan het laden: laat staan wat er stond
     if (json === lastSent) return;
     lastSent = json;
