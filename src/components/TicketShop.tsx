@@ -5,6 +5,7 @@ import type { AppTicketEventDetail } from '../api/contract';
 import { formatDayShort, formatEuro, formatTime } from '../format';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../theme/tokens';
 import { Stepper } from './Stepper';
+import { barMargin, useTabBarSpace } from './TabBar';
 import { Button, Card, CardList, Empty } from './ui';
 import { LANG, t } from '../i18n';
 import { maxForLine, ticketLineName, ticketLines, type TicketLine } from '../ticketOrder';
@@ -224,9 +225,11 @@ export function TicketTypes({
  */
 export function TicketOrderBar({ selection, onOrder }: { selection: TicketSelection; onOrder: () => void }) {
   const { totals, belowMinimum } = selection;
+  const tabSpace = useTabBarSpace();
   if (totals.count === 0) return null;
   return (
-    <View style={styles.bar}>
+    // Boven de zwevende tabbalk: zonder die marge lag ze eronder, en kon je op een telefoon niet bestellen.
+    <View style={[styles.bar, { marginBottom: barMargin(tabSpace) }]}>
       <View style={styles.flex}>
         <Text style={styles.barTotal}>
           {totals.count} {totals.count === 1 ? 'ticket' : 'tickets'}, {totals.cents === 0 ? t('gratis', 'free') : formatEuro(totals.cents)}
@@ -276,7 +279,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: SPACING.md,
     marginHorizontal: SPACING.md,
-    marginBottom: SPACING.sm,
     paddingLeft: SPACING.lg,
     paddingRight: SPACING.md,
     paddingVertical: SPACING.md,

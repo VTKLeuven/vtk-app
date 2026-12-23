@@ -46,7 +46,7 @@ export function Stepper({
         <Minus color={canRemove ? COLORS.ink : COLORS.muted} size={18} />
       </Pressable>
 
-      <Text style={styles.value} accessibilityLabel={`${value} maal ${label}`}>
+      <Text style={styles.value} accessibilityLabel={t(`${value} keer ${label}`, `${value} times ${label}`)}>
         {value}
       </Text>
 

@@ -191,7 +191,9 @@ function Order({
     : !seats.length
       ? t('Kies eerst je tickets', 'Choose your tickets first')
       : missing
-        ? t('Vul alle namen en verplichte vragen in', 'Fill in all names and required questions')
+        ? attendeeName(missing.key).trim()
+          ? t('Beantwoord de verplichte vragen', 'Answer the required questions')
+          : t('Vul een naam in op elk ticket', 'Put a name on every ticket')
         : !buyerOk
           ? t('Vul je naam en e-mail in', 'Fill in your name and email')
           : !terms
@@ -336,7 +338,21 @@ function Order({
               <Text style={styles.kicker}>
                 Ticket {index + 1}, {ticketLineName(line)}
               </Text>
-              <Text style={styles.label}>{t('Naam op het ticket', 'Name on the ticket')}</Text>
+              <View style={styles.nameRow}>
+                <Text style={styles.label}>{t('Naam op het ticket', 'Name on the ticket')}</Text>
+                {/* Je kent je eigen naam al; op een ticket voor een ander tik je gewoon. */}
+                {viewerName && !pending && !attendeeName(key) && !Object.values(attendees).includes(viewerName) ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={t(`Ticket ${index + 1}, ${ticketLineName(line)}, op mijn naam`, `Ticket ${index + 1}, ${ticketLineName(line)}, in my name`)}
+                    hitSlop={10}
+                    onPress={() => setAttendees((current) => ({ ...current, [key]: viewerName }))}
+                    style={({ pressed }) => [pressed && styles.pressed]}
+                  >
+                    <Text style={styles.link}>{t('Op mijn naam', 'In my name')}</Text>
+                  </Pressable>
+                ) : null}
+              </View>
               <TextInput
                 value={attendeeName(key)}
                 onChangeText={(next) => setAttendees((current) => ({ ...current, [key]: next }))}
@@ -552,6 +568,7 @@ const styles = StyleSheet.create({
   kicker: { fontFamily: FONTS.semibold, fontSize: 13, color: COLORS.muted },
   label: { ...TYPE.body, fontFamily: TYPE.cardTitle.fontFamily, color: COLORS.ink },
   link: { ...TYPE.small, color: COLORS.ink, textDecorationLine: 'underline', alignSelf: 'flex-start' },
+  nameRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.md },
   input: {
     ...TYPE.body,
     color: COLORS.ink,
