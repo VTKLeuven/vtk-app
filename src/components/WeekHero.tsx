@@ -267,9 +267,7 @@ function EventCard({
       style={({ pressed }) => [styles.card, { width }, pressed && styles.cardPressed]}
     >
       <View style={styles.photo}>
-        {imageUrl ? (
-          <CroppedPhoto source={{ uri: imageUrl }} crop={imageCrop} kind="hero" transition={150} />
-        ) : null}
+        <CroppedPhoto source={imageUrl ? { uri: imageUrl } : null} crop={imageCrop} kind="hero" transition={150} />
       </View>
       <View style={styles.cardBody}>
         <View style={styles.cardText}>

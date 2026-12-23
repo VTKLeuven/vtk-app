@@ -68,9 +68,7 @@ export function EventRow({
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
     >
       <View style={styles.photo}>
-        {moment.imageUrl ? (
-          <CroppedPhoto source={{ uri: moment.imageUrl }} crop={moment.imageCrop} kind="focus" transition={120} />
-        ) : null}
+        <CroppedPhoto source={moment.imageUrl ? { uri: moment.imageUrl } : null} crop={moment.imageCrop} kind="focus" transition={120} />
       </View>
       <View style={styles.text}>
         <Text style={styles.when}>{when}</Text>
@@ -165,9 +163,7 @@ export function MyEventCard({
       style={({ pressed }) => [styles.card, pressed && styles.pressed]}
     >
       <View style={styles.cardPhoto}>
-        {moment.imageUrl ? (
-          <CroppedPhoto source={{ uri: moment.imageUrl }} crop={moment.imageCrop} kind="hero" transition={150} />
-        ) : null}
+        <CroppedPhoto source={moment.imageUrl ? { uri: moment.imageUrl } : null} crop={moment.imageCrop} kind="hero" transition={150} />
         <View style={[styles.badge, soon && styles.badgeSoon]}>
           <Text style={[styles.badgeText, soon && styles.badgeTextSoon]}>{badge.toUpperCase()}</Text>
         </View>

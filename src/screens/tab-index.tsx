@@ -581,9 +581,7 @@ function LaterCard({
       style={({ pressed }) => [styles.later, pressed && styles.pressed]}
     >
       <View style={styles.laterPhoto}>
-        {event.imageUrl ? (
-          <CroppedPhoto source={{ uri: event.imageUrl }} crop={event.imageCrop} kind="focus" transition={120} />
-        ) : null}
+        <CroppedPhoto source={event.imageUrl ? { uri: event.imageUrl } : null} crop={event.imageCrop} kind="focus" transition={120} />
         <View style={styles.laterBadge}>
           <Text style={styles.laterBadgeText}>{badge}</Text>
         </View>

@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 
 import type { AppImageCrop } from '../api/contract';
+import { COLORS } from '../theme/tokens';
 
 /**
  * Een eventfoto die het kader vult, bijgesneden zoals de redactie het in het
@@ -19,22 +20,30 @@ import type { AppImageCrop } from '../api/contract';
  * vervaagde kopie wat de foto bij uitzoomen leeg laat.
  */
 export function CroppedPhoto({
-  source,
+  source: given,
   crop,
   kind,
   transition = 150,
 }: {
-  source: ImageSource | number;
+  /** `null`: er is geen foto; dan staat het logo er flauw, en geen leeg vlak. */
+  source: ImageSource | number | null;
   crop?: AppImageCrop | null;
   kind: 'hero' | 'focus';
   transition?: number;
 }) {
+  // Zonder netwerk en niet in de cache: ook dan het logo.
+  const [failed, setFailed] = useState<ImageSource | number | null>(null);
   const [frame, setFrame] = useState<{ width: number; height: number } | null>(null);
   const hero = kind === 'hero' ? crop?.hero : null;
   const point = (kind === 'hero' ? crop?.hero : crop?.focus) ?? { x: 0.5, y: 0.5 };
   const ratio = hero?.ratio ?? null;
   const zoom = hero && ratio ? hero.zoom : 1;
-  const transitionMs = typeof source === 'number' ? 0 : transition;
+  const transitionMs = typeof given === 'number' ? 0 : transition;
+
+  const onError = () => setFailed(given);
+
+  if (given === null || sameSource(failed, given)) return <NoPhoto />;
+  const source = given;
 
   if (zoom === 1 || !ratio) {
     return (
@@ -45,6 +54,7 @@ export function CroppedPhoto({
         contentPosition={{ left: percent(point.x), top: percent(point.y) }}
         transition={transitionMs}
         cachePolicy="memory-disk"
+        onError={onError}
       />
     );
   }
@@ -81,9 +91,25 @@ export function CroppedPhoto({
             contentFit="fill"
             transition={transitionMs}
             cachePolicy="memory-disk"
+            onError={onError}
           />
         </>
       ) : null}
+    </View>
+  );
+}
+
+/** `source` is bij elke render een nieuw object; enkel het adres telt. */
+function sameSource(a: ImageSource | number | null, b: ImageSource | number): boolean {
+  if (a === null || typeof a === 'number' || typeof b === 'number') return a === b;
+  return a.uri === b.uri;
+}
+
+/** In de plaats van een foto die er niet is: het logo, flauw en in het midden. */
+function NoPhoto() {
+  return (
+    <View style={styles.none} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <Image source={require('../../assets/vtk-logo.png')} tintColor={COLORS.strong} contentFit="contain" style={styles.logo} />
     </View>
   );
 }
@@ -109,6 +135,8 @@ export function cropBox(
 }
 
 const styles = StyleSheet.create({
+  none: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
+  logo: { width: '42%', maxWidth: 120, aspectRatio: 2, opacity: 0.14 },
   frame: { ...StyleSheet.absoluteFill, overflow: 'hidden' },
   // Een vervaagde rand is lichter dan het midden; iets groter verbergt dat.
   fill: { transform: [{ scale: 1.15 }] },

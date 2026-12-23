@@ -277,13 +277,18 @@ function EventsPage({
     for (const event of events) for (const key of eventDayKeys(event)) map.set(key, (map.get(key) ?? 0) + 1);
     return map;
   }, [events]);
-  const dayEvents = events
-    .filter((event) => eventDayKeys(event).includes(day))
-    .map((event) => ({
-      event,
-      // Bij een reeks het moment van die dag, niet het eerstvolgende.
-      at: event.moments?.find((moment) => dayKeyOf(moment.start) === day)?.start,
-    }));
+  const eventsOn = (key: string) =>
+    events
+      .filter((event) => eventDayKeys(event).includes(key))
+      .map((event) => ({
+        event,
+        // Bij een reeks het moment van die dag, niet het eerstvolgende.
+        at: event.moments?.find((moment) => dayKeyOf(moment.start) === key)?.start,
+      }));
+  const dayEvents = eventsOn(day);
+  // Een lege dag: wat er daarna komt, zodat je niet elke dag moet aantikken.
+  const nextDay = dayEvents.length === 0 ? [...counts.keys()].filter((key) => key > day && inAgenda(key)).sort()[0] : undefined;
+  const upcoming = nextDay ? { day: nextDay, events: eventsOn(nextDay) } : null;
 
   const switcher = (
     <YellowSegmented
@@ -346,7 +351,17 @@ function EventsPage({
       <>
         <DayTitle day={day} today={today} locale={locale} count={dayEvents.length} />
         {dayEvents.length === 0 ? (
-          <Text style={styles.hint}>{t('Niets gepland op deze dag.', 'Nothing planned on this day.')}</Text>
+          <>
+            <Text style={styles.hint}>{t('Niets gepland op deze dag.', 'Nothing planned on this day.')}</Text>
+            {upcoming ? (
+              <View style={styles.group}>
+                <DayTitle day={upcoming.day} today={today} locale={locale} />
+                {upcoming.events.map(({ event, at }) => (
+                  <EventRow key={event.id} event={event} at={at} locale={locale} onPress={() => open(event)} onToggleInterest={interest(event)} />
+                ))}
+              </View>
+            ) : null}
+          </>
         ) : (
           dayEvents.map(({ event, at }) => (
             <EventRow
