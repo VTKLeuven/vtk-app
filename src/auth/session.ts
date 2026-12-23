@@ -10,6 +10,8 @@ import { clearGrades } from '../grades';
 import { IS_EN } from '../i18n';
 import { clearExamNotes } from '../planning/examNotes';
 import { clearManifests } from '../scanner/storage';
+import { clearDocumentFiles } from '../documentFiles';
+import { clearRecentDocuments } from '../recentDocuments';
 import { clearSearches } from '../recentSearches';
 import { clearCache, clearPref, getPref, setPref } from '../storage';
 import type { AppViewer } from '../api/contract';
@@ -76,12 +78,14 @@ function pathOf(url: string): string {
 const OWNER_KEY = 'own-data-user';
 
 /**
- * Wat je zelf op dit toestel zette en over jou gaat: je punten, je zoektermen en de
- * meldingen over je examens. Weg bij het uitloggen en na het verwijderen van je account.
+ * Wat je zelf op dit toestel zette en over jou gaat: je punten, je zoektermen, de documenten
+ * die je opende en de meldingen over je examens. Weg bij het uitloggen en na het verwijderen van je account.
  */
 export async function forgetOwnData(): Promise<void> {
   clearPref(OWNER_KEY);
   clearSearches();
+  clearRecentDocuments();
+  clearDocumentFiles();
   clearGrades();
   forgetLastStudy();
   setNextStudy(null);

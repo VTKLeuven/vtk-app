@@ -1,5 +1,5 @@
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { Check, Trash2, UserPlus, X } from 'lucide-react-native';
+import { CalendarDays, Check, Trash2, UserPlus, X } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, Share, StyleSheet, Text, View } from 'react-native';
 
@@ -245,6 +245,13 @@ export default function VriendenScreen() {
       ],
     );
 
+  /** Je week in de planning, met zijn lessen erbij. */
+  const openTimetable = (friend: AppFriend) =>
+    router.push({
+      pathname: '/kalender',
+      params: { tab: 'planning', week: '1', les: '', deadline: '', vriend: friend.id, n: `vriend-${Date.now()}` },
+    });
+
   if (!viewer) {
     return (
       <HeadScroll head={<PageHead title={t('Vrienden', 'Friends')} />} style={styles.root} contentContainerStyle={styles.content}>
@@ -293,6 +300,40 @@ export default function VriendenScreen() {
         </>
       ) : null}
 
+      {/* Heb je er al, dan staan ze bovenaan: daarvoor kom je terug, en iemand toevoegen doe je zelden. */}
+      {friends.length > 0 ? (
+        <>
+          <SectionHeading>{t('Je vrienden', 'Your friends')}</SectionHeading>
+          <CardList>
+            {friends.map((friend) => (
+              <View key={friend.id} style={styles.friend}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={t(`Lessen van ${friend.name} naast de jouwe zien`, `See ${friend.name}'s classes next to yours`)}
+                  onPress={() => openTimetable(friend)}
+                  style={({ pressed }) => [styles.friendMain, pressed && styles.pressed]}
+                >
+                  <FriendBadge name={friend.name} />
+                  <Text style={styles.name}>{friend.name}</Text>
+                  <CalendarDays size={18} color={COLORS.muted} />
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={t(`Verwijderen: ${friend.name}`, `Remove: ${friend.name}`)}
+                  onPress={() => remove(friend)}
+                  hitSlop={6}
+                  style={({ pressed }) => [styles.remove, pressed && styles.pressed]}
+                >
+                  <Trash2 size={18} color={COLORS.muted} />
+                </Pressable>
+              </View>
+            ))}
+          </CardList>
+        </>
+      ) : resource.error && !resource.data ? (
+        <Text style={styles.hint}>{messageFor(resource.error)}</Text>
+      ) : null}
+
       <FriendSearch onChange={accept} onAdded={welcome} />
       <FriendLinkCard />
       <SectionHeading>{t('Of met een QR-code', 'Or with a QR code')}</SectionHeading>
@@ -312,31 +353,6 @@ export default function VriendenScreen() {
       <Text style={styles.hint}>
         {t('Vrienden zien je lessen met uur en lokaal, behalve wat je verborg. Wat je afvinkt, je deadlines en je eigen items zien ze niet.', 'Friends see your classes with time and room, except the ones you hid. They do not see what you check off, your deadlines or your own items.')}
       </Text>
-
-      {friends.length > 0 ? (
-        <>
-          <SectionHeading>{t('Je vrienden', 'Your friends')}</SectionHeading>
-          <CardList>
-            {friends.map((friend) => (
-              <View key={friend.id} style={styles.friend}>
-                <FriendBadge name={friend.name} />
-                <Text style={styles.name}>{friend.name}</Text>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={t(`Verwijderen: ${friend.name}`, `Remove: ${friend.name}`)}
-                  onPress={() => remove(friend)}
-                  hitSlop={6}
-                  style={({ pressed }) => [styles.remove, pressed && styles.pressed]}
-                >
-                  <Trash2 size={18} color={COLORS.muted} />
-                </Pressable>
-              </View>
-            ))}
-          </CardList>
-        </>
-      ) : resource.error && !resource.data ? (
-        <Text style={styles.hint}>{messageFor(resource.error)}</Text>
-      ) : null}
 
       {outgoing.length > 0 ? (
         <>
@@ -661,6 +677,7 @@ const styles = StyleSheet.create({
   caption: { ...TYPE.body, color: COLORS.body, textAlign: 'center' },
   hint: { ...TYPE.small, color: COLORS.muted },
   friend: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, paddingVertical: 10 },
+  friendMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: SPACING.md, minHeight: 44 },
   name: { ...TYPE.cardTitle, color: COLORS.ink, flex: 1 },
   flex: { flex: 1 },
   search: { gap: SPACING.md },

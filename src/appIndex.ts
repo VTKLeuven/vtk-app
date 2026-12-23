@@ -1,4 +1,5 @@
-import type { AppBootstrap, AppViewer } from './api/contract';
+import type { AppBootstrap, AppBurgieclanCourses, AppViewer } from './api/contract';
+import { cachedResource } from './api/useResource';
 import { feedbackUrl } from './feedback';
 import { LANG, t } from './i18n';
 import { liederboek, normalize } from './liederboek';
@@ -44,7 +45,7 @@ const ENTRIES: Entry[] = [
   { key: 'leuven', label: t('Mijn Leuven', 'My Leuven'), where: BLOKKEN, pathname: '/leuven', words: 'leuven stad eiland pixel doelen bakstenen city island goals bricks', needs: 'viewer' },
   { key: 'statistieken', label: t('Studietijd en statistieken', 'Study time and statistics'), where: BLOKKEN, pathname: '/blok-statistieken', words: 'statistieken studietijd uren ritme tijdlijn statistics stats hours time', needs: 'viewer' },
   { key: 'figuur', label: t('Je figuur', 'Your character'), where: BLOKKEN, pathname: '/figuur', words: 'figuur avatar kleren kapsel character clothes hair', needs: 'viewer' },
-  { key: 'cudi', label: t('Cursusdienst', 'Course shop'), where: 'Studies', pathname: '/studies', params: { tab: 'cudi' }, words: 'cudi cursusdienst cursus cursussen boek boeken reserveren course shop books textbooks' },
+  { key: 'cudi', label: t('Cursusdienst', 'Course shop'), where: 'Studies', pathname: '/studies', params: { tab: 'cudi' }, words: 'cudi cursusdienst cursus cursussen boek boeken reserveren openingsuren uren open course shop books textbooks opening hours' },
   { key: 'tijdsloten', label: t('Tijdslot bij de cursusdienst', 'Course shop time slot'), where: t('Studies › Cursusdienst', 'Studies › Course shop'), pathname: '/cudi-tijdsloten', words: 'cudi tijdslot afhalen ophalen cursusdienst pickup pick up time slot', needs: 'viewer' },
   { key: 'cudi-bestellingen', label: t('Bestellingen bij de cursusdienst', 'Course shop orders'), where: t('Studies › Cursusdienst', 'Studies › Course shop'), pathname: '/cudi-bestellingen', words: 'cudi bestelling bestellingen reservatie reservaties cursussen betalen annuleren vroeger order orders reservations pay cancel past', needs: 'viewer' },
   { key: 'burgieclan', label: 'Burgieclan', where: 'Studies', pathname: '/studies', params: { tab: 'burgieclan' }, words: 'burgieclan samenvatting samenvattingen oude examens examenvragen documenten vakken summaries past exams documents courses' },
@@ -52,9 +53,9 @@ const ENTRIES: Entry[] = [
   { key: 'tickets', label: t('Mijn tickets', 'My tickets'), where: 'Tickets', pathname: '/tickets', params: { tab: 'mijne' }, words: 'ticket tickets qr inkom entrance my', needs: 'viewer' },
   { key: 'kopen', label: t('Tickets kopen', 'Buy tickets'), where: 'Tickets', pathname: '/tickets', params: { tab: 'kopen' }, words: 'ticket tickets kopen verkoop buy sale' },
   // Eten en onderweg
-  { key: 'alma', label: 'Alma', where: 'Home', pathname: '/alma', words: 'alma eten menu middag lunch resto restaurant soep warme maaltijd food canteen' },
-  { key: 'broodjes', label: t('Broodje bestellen', 'Order a sandwich'), where: 'Theokot', pathname: '/broodjes', words: 'broodje broodjes theokot bestellen smos eten sandwich sandwiches order food' },
-  { key: 'bib', label: t('Bibliotheken', 'Libraries'), where: t('Meer › Doen', 'More › Do'), pathname: '/bib', words: 'favoriete favourite bib bibliotheek bibliotheken kurt cba plaats reserveren leerplek library libraries seat study spot' },
+  { key: 'alma', label: 'Alma', where: 'Home', pathname: '/alma', words: 'alma eten menu middag lunch resto restaurant soep warme maaltijd openingsuren uren open food canteen opening hours' },
+  { key: 'broodjes', label: t('Broodje bestellen', 'Order a sandwich'), where: 'Theokot', pathname: '/broodjes', words: 'broodje broodjes theokot bestellen smos eten openingsuren uren open sandwich sandwiches order food opening hours' },
+  { key: 'bib', label: t('Bibliotheken', 'Libraries'), where: t('Meer › Doen', 'More › Do'), pathname: '/bib', words: 'favoriete favourite bib bibliotheek bibliotheken kurt cba plaats reserveren leerplek openingsuren uren open library libraries seat study spot opening hours' },
   { key: 'treinen', label: t('Trein en bus', 'Train and bus'), where: MEER, pathname: '/treinen', words: 'trein treinen bus bussen nmbs station spoor vertrek de lijn train trains platform' },
   { key: 'haltes', label: t('Bushaltes in de buurt', 'Bus stops nearby'), where: t('Meer › Trein en bus', 'More › Train and bus'), pathname: '/bushaltes', words: 'bus halte bushalte haltes de lijn stop stops nearby' },
   // Meer
@@ -95,6 +96,7 @@ const ENTRIES: Entry[] = [
 /** Hoeveel er hoogstens boven de resultaten van vtk.be staan. */
 const MAX_PLACES = 5;
 const MAX_SONGS = 3;
+const MAX_COURSES = 3;
 
 /** Onder een leeg zoekveld: wat niet in het register van Meer staat, en je dus het langst zoekt. */
 const SUGGESTED = ['blokplanner', 'lokalen', 'burgieclan', 'bib', 'alma', 'thema'];
@@ -137,6 +139,29 @@ export function findPlaces(query: string, viewer: AppViewer | null, abilities?: 
     .map(({ entry }) =>
       entry.key === 'feedback' ? { ...entry, params: { url: feedbackUrl(LANG, viewer), title: 'Feedback App' } } : entry,
     );
+}
+
+/**
+ * Je vakken van Burgieclan, op naam of code. Uit de cache van Studies › Burgieclan: er wordt niets
+ * opgehaald, dus enkel wat daar bij "Jouw vakken" stond toen je er het laatst was.
+ */
+export function findCourses(query: string, viewer: AppViewer | null): AppPlace[] {
+  const terms = wordsOf(query).filter((term) => !FILLER.has(term));
+  if (!viewer || terms.length === 0) return [];
+  const courses = cachedResource<AppBurgieclanCourses>('burgieclan-vakken', `${LANG}:${viewer.id}`)?.courses ?? [];
+  return courses
+    .filter((course) => {
+      const words = [...wordsOf(course.name), ...wordsOf(course.code)];
+      return terms.every((term) => words.some((word) => word.startsWith(term)));
+    })
+    .slice(0, MAX_COURSES)
+    .map((course) => ({
+      key: `vak-${course.id}`,
+      label: course.name,
+      where: 'Studies › Burgieclan',
+      pathname: `/vak/${course.id}`,
+      params: { naam: course.name },
+    }));
 }
 
 /** Liedjes uit het liederboek op titel, vanaf drie letters (het boek wordt dan pas ingelezen). */

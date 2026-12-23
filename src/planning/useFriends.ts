@@ -15,6 +15,8 @@ export type FriendsHandle = {
   mode: FriendViewMode;
   setMode: (mode: FriendViewMode) => void;
   toggle: (id: string) => void;
+  /** Enkel deze vriend, naast je eigen rooster (een tik op een naam in Vrienden). */
+  show: (id: string) => void;
   clear: () => void;
   /** `null` zolang er geen vriend gekozen is: dan staat enkel je eigen rooster er. */
   view: FriendView | null;
@@ -71,6 +73,13 @@ export function useFriends(enabled: boolean): FriendsHandle {
     setIds((current) => (current.includes(id) ? current.filter((known) => known !== id) : [...current, id]));
   }, []);
 
+  const show = useCallback((id: string) => {
+    const cached = readCache<AppFriendTimetable>(timetableKey(id))?.value;
+    if (cached) setTimetables((current) => (current[id] ? current : { ...current, [id]: cached }));
+    setMode('overlay');
+    setIds([id]);
+  }, []);
+
   const view = useMemo<FriendView | null>(
     () =>
       selected.length === 0
@@ -90,6 +99,7 @@ export function useFriends(enabled: boolean): FriendsHandle {
     mode,
     setMode,
     toggle,
+    show,
     clear: useCallback(() => setIds([]), []),
     view,
     empty: selected.filter((friend) => timetables[friend.id]?.subscribed === false),

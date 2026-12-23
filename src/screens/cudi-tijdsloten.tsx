@@ -1,10 +1,11 @@
-import { CalendarClock } from 'lucide-react-native';
+import { CalendarClock, CalendarPlus } from 'lucide-react-native';
 import { useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import type { AppCudiTimeslot, AppCudiTimeslots } from '../api/contract';
+import type { AppCudiTimeslot } from '../api/contract';
 import { fetchCudiTimeslots, releaseCudiTimeslot, reserveCudiTimeslot } from '../api/endpoints';
 import { messageFor, useResource } from '../api/useResource';
+import { chooseCalendar } from '../addToCalendar';
 import { YellowHead } from '../components/YellowHead';
 import { Button, Card, CardList, Empty, ErrorState, Loading, StaleNotice } from '../components/ui';
 import { formatDay, formatTime } from '../format';
@@ -32,17 +33,16 @@ import { TabBarSpacer } from '../components/TabBar';
  */
 export default function CudiTijdslotenScreen() {
   const router = useTabRouter();
-  const { locale, viewer } = useApp();
+  const { bootstrap, locale, viewer } = useApp();
   const resource = useResource(
     'cudi-tijdsloten',
     () => fetchCudiTimeslots(locale),
     `${locale}:${viewer?.id ?? 'anon'}`,
     Boolean(viewer),
   );
-  const [state, setState] = useState<AppCudiTimeslots | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
 
-  const data = state ?? resource.data;
+  const data = resource.data;
   const head = (extra?: React.ReactNode) => (
     <YellowHead title={t('Tijdslot', 'Time slot')} subtitle={t('Je cursussen afhalen bij de cursusdienst', 'Collect your course books at the course shop')} back>
       {extra}
@@ -96,10 +96,11 @@ export default function CudiTijdslotenScreen() {
     setBusy(slot.id);
     try {
       const result = await reserveCudiTimeslot(locale, slot.id);
-      if (result.ok) setState(result);
+      // Ook in de cache: Home en Studies tonen hetzelfde tijdslot.
+      if (result.ok) resource.replace(result, true);
       else {
         Alert.alert(t('Niet gereserveerd', 'Not booked'), timeslotError(result.code, result.message));
-        void resource.reload().then(() => setState(null));
+        void resource.reload();
       }
     } catch (error) {
       Alert.alert(t('Niet gereserveerd', 'Not booked'), messageFor(error instanceof Error ? error : null));
@@ -113,7 +114,7 @@ export default function CudiTijdslotenScreen() {
     setBusy(registrationId);
     try {
       const result = await releaseCudiTimeslot(locale, registrationId);
-      if (result.ok) setState(result);
+      if (result.ok) resource.replace(result, true);
       else Alert.alert(t('Niet verwijderd', 'Not removed'), timeslotError(result.code, result.message));
     } catch (error) {
       Alert.alert(t('Niet verwijderd', 'Not removed'), messageFor(error instanceof Error ? error : null));
@@ -136,6 +137,27 @@ export default function CudiTijdslotenScreen() {
         {data.mine.map((mine) => (
           <View key={mine.registrationId} style={styles.mineRow}>
             <Text style={[styles.body, styles.flex]}>{slotLabel(mine.start, mine.end)}</Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t(`${slotLabel(mine.start, mine.end)} in je agenda zetten`, `Add ${slotLabel(mine.start, mine.end)} to your calendar`)}
+              hitSlop={4}
+              onPress={() =>
+                chooseCalendar(
+                  {
+                    title: t('Cursussen afhalen', 'Collect course books'),
+                    start: mine.start,
+                    end: mine.end,
+                    location: t('Cursusdienst VTK', 'VTK course shop'),
+                    notes: t('Verwijder je dit tijdslot, haal dit dan zelf weg.', 'If you remove this time slot, remove this yourself.'),
+                  },
+                  locale,
+                  bootstrap?.abilities?.planning === true,
+                )
+              }
+              style={({ pressed }) => [styles.calendar, pressed && styles.pressed]}
+            >
+              <CalendarPlus size={17} color={COLORS.strong} />
+            </Pressable>
             {mine.cancelable ? (
               <Pressable
                 accessibilityRole="button"
@@ -175,7 +197,7 @@ export default function CudiTijdslotenScreen() {
           <RefreshControl
             refreshing={resource.refreshing}
             tintColor={COLORS.strong}
-            onRefresh={() => void resource.refresh().then(() => setState(null))}
+            onRefresh={() => void resource.refresh()}
           />
         }
       >
@@ -307,6 +329,7 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: COLORS.line2,
   },
+  calendar: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: RADIUS.pill, backgroundColor: COLORS.paper },
   release: {
     minHeight: 40,
     minWidth: 92,

@@ -122,6 +122,9 @@ export const TAB_ROUTES = {
     'ticket-bestellen/[slug]', 'mijn-tickets', 'scannen', 'deur'],
   meer: [
     'zoeken',
+    // Zoeken vindt ook je vakken van Burgieclan, en daar opent een document.
+    'vak/[id]',
+    'pdf',
     // Instellingen: alles wat je aan de app zelf kiest (december 2026). `/instellingen` is de servermodal.
     'voorkeuren',
     'punten',

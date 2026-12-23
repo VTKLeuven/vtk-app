@@ -80,15 +80,17 @@ export default function KalenderScreen() {
   // `week=1` (van Home): de planning in de week, en met `les` meteen die les open (`deadline`: die deadline).
   // `blok=1` (de examenlijn op Home): de planning in Blok, waar je examens invult, en met `vak`
   // (de sleutel uit de planning) meteen het blad van dat vak.
-  const params = useLocalSearchParams<{ tab?: string; n?: string; week?: string; les?: string; deadline?: string; blok?: string; vak?: string }>();
+  const params = useLocalSearchParams<{ tab?: string; n?: string; week?: string; les?: string; deadline?: string; blok?: string; vak?: string; vriend?: string }>();
+  // Een tik op een naam in Vrienden (`vriend`). Het adres houdt een parameter vast, dus enkel bij de opdracht die ze meegaf.
+  const friend = params.n?.startsWith('vriend-') ? params.vriend : undefined;
   const focus = useMemo(
     () =>
       params.blok === '1' && params.n
         ? { nonce: params.n, mode: 'blok' as const, course: params.vak }
         : params.week === '1' && params.n
-          ? { session: params.les, item: params.deadline, nonce: params.n }
+          ? { session: params.les, item: params.deadline, friend, nonce: params.n }
           : null,
-    [params.week, params.blok, params.n, params.les, params.deadline, params.vak],
+    [params.week, params.blok, params.n, params.les, params.deadline, params.vak, friend],
   );
   const [chosen, setChosen] = useState<Tab | null>(() =>
     params.tab === 'planning' || params.tab === 'agenda' || params.tab === 'mijn' ? params.tab : null,

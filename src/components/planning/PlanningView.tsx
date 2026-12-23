@@ -170,7 +170,7 @@ export const PlanningView = memo(function PlanningView({
    * opdrachten, en `item` is een deadline in plaats van een les. Met `mode: 'blok'` (de examenlijn op Home) opent Blok in de
    * plaats van de week, met `course` meteen het blad van dat vak.
    */
-  focus?: { session?: string; item?: string; nonce: string; mode?: 'blok'; course?: string } | null;
+  focus?: { session?: string; item?: string; nonce: string; mode?: 'blok'; course?: string; friend?: string } | null;
   /**
    * De gele kop van Kalender, met wat deze weergave erin zet: de dagen die je ziet
    * in de week, de voortgang per vak. De planning tekent hem zelf, omdat de week
@@ -249,6 +249,8 @@ export const PlanningView = memo(function PlanningView({
   const focusItem = focus?.item;
   const focusMode = focus?.mode;
   const focusCourse = focus?.course;
+  const focusFriend = focus?.friend;
+  const showFriend = friends.show;
   useEffect(() => {
     // Eén keer per opdracht: het adres houdt ze vast, en wie daarna naar
     // Evenementen en terug gaat, wil die les niet opnieuw open zien springen.
@@ -258,7 +260,8 @@ export const PlanningView = memo(function PlanningView({
     setChosenMode(focusMode ?? 'week');
     setResume(null);
     setSelection(focusItem ? { kind: 'item', id: focusItem } : focusSession ? { kind: 'session', id: focusSession } : null);
-  }, [focusNonce, focusSession, focusItem, focusMode, focusCourse]);
+    if (focusFriend) showFriend(focusFriend);
+  }, [focusNonce, focusSession, focusItem, focusMode, focusCourse, focusFriend, showFriend]);
 
   // Terug op dit scherm (na een evenement in je planning gezet te hebben): opnieuw.
   const reload = resource.reload;

@@ -1,4 +1,4 @@
-import { Directory, File, Paths } from 'expo-file-system';
+import type { File } from 'expo-file-system';
 import { useLocalSearchParams } from 'expo-router';
 import * as Sharing from 'expo-sharing';
 import { Share } from 'lucide-react-native';
@@ -11,6 +11,7 @@ import { messageFor } from '../api/useResource';
 import { HeadButton, PageHead } from '../components/PageHead';
 import { Empty } from '../components/ui';
 import { useTabBarSpace } from '../components/TabBar';
+import { cachedDocument, downloadDocument } from '../documentFiles';
 import { COLORS } from '../theme/tokens';
 import { t } from '../i18n';
 import { WEBVIEW_DECELERATION } from '../webView';
@@ -21,7 +22,8 @@ import { WEBVIEW_DECELERATION } from '../webView';
  *
  * Het bestand wordt eerst naar de cache van de app gehaald: de link van
  * Burgieclan is maar tien minuten geldig, en met het bestand lokaal kan je het
- * ook delen of bewaren (de knop rechtsboven).
+ * ook delen of bewaren (de knop rechtsboven). Het blijft daar staan (`src/documentFiles.ts`),
+ * dus een document dat je al opende, staat er de volgende keer meteen.
  *
  * **Enkel de id van het document komt mee (`?id=`), en dit scherm haalt de link
  * zelf op** (december 2026). Tot dan kwam de ondertekende link als parameter mee,
@@ -73,6 +75,12 @@ export default function PdfScreen() {
     let cancelled = false;
     sentRef.current = false;
     const load = async () => {
+      // Al eens geopend: meteen van het toestel, ook als het netwerk traag is.
+      const kept = cachedDocument(documentId);
+      if (kept) {
+        setFile(kept);
+        return;
+      }
       let url: string;
       try {
         url = (await fetchBurgieclanFile(documentId)).url;
@@ -83,16 +91,7 @@ export default function PdfScreen() {
       }
       try {
         if (!/^https:\/\//i.test(url)) throw new Error('geen https');
-        const dir = new Directory(Paths.cache, 'pdf');
-        if (!dir.exists) dir.create({ intermediates: true });
-        const base =
-          (title ?? 'document')
-            .replace(/\.pdf$/i, '')
-            .replace(/[^\w.-]+/g, '_')
-            .replace(/^\.+/, '')
-            .slice(0, 80) || 'document';
-        const target = new File(dir, `${base}.pdf`);
-        await File.downloadFileAsync(url, target, { idempotent: true });
+        const target = await downloadDocument(documentId, title ?? 'document', url);
         if (!cancelled) setFile(target);
       } catch {
         if (!cancelled) setError(failed);

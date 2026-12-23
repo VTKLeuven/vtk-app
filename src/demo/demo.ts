@@ -14,6 +14,7 @@ import {
   type AppBurgieclanCourses,
   type AppCalendar,
   type AppCalendarEvent,
+  type AppCalendarEventDetail,
   type AppCudiCatalog,
   type AppCudiOrder,
   type AppCudiOrderInput,
@@ -394,7 +395,8 @@ function demoEvents(locale: AppLocale): AppCalendarEvent[] {
       categories: [socialCategory],
       interested: state.starredEventIds.has('demo-evt-cantus'),
       interestedCount: 48,
-      ticketSlug: null,
+      // Hetzelfde evenement als het ticket in `buildMyTickets`.
+      ticketSlug: 'vtk-ingenieurscantus',
     },
     {
       id: 'demo-evt-lezing',
@@ -412,6 +414,25 @@ function demoEvents(locale: AppLocale): AppCalendarEvent[] {
       ticketSlug: null,
     },
   ];
+}
+
+/** De pagina van een demo-evenement. Tot eind december 2026 vroeg de app die aan vtk.be, dat ze niet kent. */
+function demoEventDetail(locale: AppLocale, id: string): AppCalendarEventDetail | undefined {
+  const event = demoEvents(locale).find((item) => item.id === id);
+  if (!event) return undefined;
+  const description =
+    id === 'demo-evt-cantus'
+      ? pick(
+          locale,
+          'Een avond zingen uit de codex, met de hele faculteit aan lange tafels. Breng je codex mee; de liedjes staan ook in de app, onder Meer › Liederboek.',
+          'An evening of singing from the codex, with the whole faculty at long tables. Bring your codex; the songs are also in the app, under More › Songbook.',
+        )
+      : pick(
+          locale,
+          'Een ingenieur uit de praktijk vertelt over windparken op zee: van het ontwerp van de fundering tot de aansluiting op het net. Achteraf is er een receptie.',
+          'A practising engineer talks about offshore wind farms: from designing the foundation to connecting them to the grid. A reception follows.',
+        );
+  return { ...event, description, url: null, urlLabel: null, formSlug: null, isAlumniEvent: false, attendees: [] };
 }
 
 function buildTheokot(locale: AppLocale): AppTheokot {
@@ -1853,6 +1874,9 @@ export async function handleDemoRequest(
     if (method === 'DELETE') state.starredEventIds.delete(id);
     return { interested: state.starredEventIds.has(id) };
   }
+
+  const eventMatch = /^\/api\/app\/v1\/kalender\/(demo-[^/]+)$/.exec(pathname);
+  if (eventMatch && method === 'GET') return demoEventDetail(locale, decodeURIComponent(eventMatch[1]));
 
   // Profiel, tickets, bonnetjes, meldingen
   if (pathname === '/api/app/v1/mijn/profiel' && method === 'GET') return buildProfile(locale);

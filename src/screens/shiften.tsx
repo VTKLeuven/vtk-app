@@ -28,6 +28,7 @@ import { YellowHead } from '../components/YellowHead';
 import { formatDay, formatTime } from '../format';
 import { dayKeyOf, todayKey } from '../monthGrid';
 import { addDays } from '../planning/grid';
+import { cachedLessons, lessonDuring } from '../planning/overlap';
 import { useApp } from '../state/app';
 import { useTabRouter } from '../navigation';
 import { COLORS, FONTS, HEAD, RADIUS, SPACING, TYPE } from '../theme/tokens';
@@ -75,6 +76,18 @@ export default function ShiftenScreen() {
       a.start.localeCompare(b.start),
     );
     return groupByDay(all);
+  }, [resource.data]);
+
+  // Een les op hetzelfde uur, om het te zien voor je je inschrijft. Enkel een woordje uitleg: inschrijven mag gewoon.
+  const clashes = useMemo(() => {
+    const lessons = cachedLessons();
+    const found = new Map<string, string>();
+    if (lessons.length === 0) return found;
+    for (const shift of [...(resource.data?.mine ?? []), ...(resource.data?.available ?? [])]) {
+      const lesson = lessonDuring(lessons, shift.start, shift.end);
+      if (lesson) found.set(shift.id, `${lesson.course} (${lesson.start})`);
+    }
+    return found;
   }, [resource.data]);
 
   const scroller = useRef<ScrollViewInstance>(null);
@@ -199,6 +212,7 @@ export default function ShiftenScreen() {
                   shift={shift}
                   first={index === 0}
                   locale={locale}
+                  clash={clashes.get(shift.id) ?? null}
                   onChanged={() => void resource.reload()}
                 />
               ))}
@@ -337,11 +351,14 @@ function ShiftRow({
   shift,
   first,
   locale,
+  clash,
   onChanged,
 }: {
   shift: AppShift;
   first: boolean;
   locale: 'nl' | 'en';
+  /** De les die op hetzelfde uur valt, of `null`. */
+  clash: string | null;
   onChanged: () => void;
 }) {
   const planning = useApp().bootstrap?.abilities?.planning === true;
@@ -434,8 +451,8 @@ function ShiftRow({
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
         accessibilityLabel={t(
-          `${shift.name}, ${formatTime(shift.start, locale)} tot ${formatTime(shift.end, locale)}, ${shift.location}`,
-          `${shift.name}, ${formatTime(shift.start, locale)} to ${formatTime(shift.end, locale)}, ${shift.location}`,
+          `${shift.name}, ${formatTime(shift.start, locale)} tot ${formatTime(shift.end, locale)}, ${shift.location}${clash ? `, valt samen met ${clash}` : ''}`,
+          `${shift.name}, ${formatTime(shift.start, locale)} to ${formatTime(shift.end, locale)}, ${shift.location}${clash ? `, overlaps with ${clash}` : ''}`,
         )}
         onPress={() => setOpen(!open)}
         style={({ pressed }) => [styles.shiftRow, pressed && styles.pressed]}
@@ -459,6 +476,11 @@ function ShiftRow({
               />
             ) : null}
           </View>
+          {clash ? (
+            <Text style={[styles.hint, styles.clash]} numberOfLines={2}>
+              {t(`Valt samen met ${clash}`, `Overlaps with ${clash}`)}
+            </Text>
+          ) : null}
         </View>
         {shift.registered ? (
           <View style={styles.mineTag}>
@@ -705,6 +727,7 @@ const styles = StyleSheet.create({
   shiftName: { fontFamily: FONTS.semibold, fontSize: 16, lineHeight: 21, color: COLORS.ink, marginTop: 1 },
   shiftNameMine: { fontFamily: FONTS.bold, color: COLORS.strong },
   meta: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, marginTop: 2 },
+  clash: { color: COLORS.lowInk, marginTop: 2 },
   metaText: { flexShrink: 1 },
   pips: { flexDirection: 'row', gap: 3 },
   pip: { width: 8, height: 8, borderRadius: 4, borderWidth: 1.5, borderColor: COLORS.strong },

@@ -40,6 +40,7 @@ import { SpelHome } from '../components/spel/SpelHome';
 import { LibraryCard } from '../components/LibraryCard';
 import { ExamsCard } from '../components/ExamsCard';
 import { MagazineReader } from '../components/MagazineReader';
+import { CudiPickupCard } from '../components/CudiPickupCard';
 import { LinkCard, TaskCard, THEOKOT_CARD_PHOTO, THEOKOT_CARD_POSITION } from '../components/TaskCard';
 import { ScreenState } from '../components/ScreenState';
 import { Button, Card, Loading, StaleNotice } from '../components/ui';
@@ -261,25 +262,29 @@ export default function HomeScreen() {
           onPress={() => router.push('/broodjes')}
         />
       ) : null,
-    taken: today.tasks
-      .filter((task) => task.kind !== 'theokot-order' && task.kind !== 'theokot-pickup')
-      // Eén kaart per evenement, ook met meerdere tickets: een oudere site stuurde er een per ticket.
-      .filter(
-        (task, index, all) =>
-          task.kind !== 'ticket' ||
-          all.findIndex((other) => other.kind === 'ticket' && other.title === task.title && other.at === task.at) === index,
-      )
-      .map((task, index) => {
-        // "Toon ticket" zet de QR meteen over het hele scherm, als de tickets er al zijn.
-        const order = task.kind === 'ticket' ? orderForTask(myTickets.data ?? [], task) : null;
-        return (
-          <TaskCard
-            key={`${task.kind}-${task.at ?? index}`}
-            task={task}
-            onPress={order ? () => setZoomed({ order, index: 0 }) : undefined}
-          />
-        );
-      }),
+    taken: [
+      // Je afhaaluur bij de cursusdienst, de dag ervoor en de dag zelf.
+      viewer ? <CudiPickupCard key="cudi" /> : null,
+      ...today.tasks
+        .filter((task) => task.kind !== 'theokot-order' && task.kind !== 'theokot-pickup')
+        // Eén kaart per evenement, ook met meerdere tickets: een oudere site stuurde er een per ticket.
+        .filter(
+          (task, index, all) =>
+            task.kind !== 'ticket' ||
+            all.findIndex((other) => other.kind === 'ticket' && other.title === task.title && other.at === task.at) === index,
+        )
+        .map((task, index) => {
+          // "Toon ticket" zet de QR meteen over het hele scherm, als de tickets er al zijn.
+          const order = task.kind === 'ticket' ? orderForTask(myTickets.data ?? [], task) : null;
+          return (
+            <TaskCard
+              key={`${task.kind}-${task.at ?? index}`}
+              task={task}
+              onPress={order ? () => setZoomed({ order, index: 0 }) : undefined}
+            />
+          );
+        }),
+    ],
     bakske:
       bakske && isRecent(bakske.publishedAt) ? (
         <LinkCard

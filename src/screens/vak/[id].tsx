@@ -15,6 +15,7 @@ import { Empty, ErrorState, Loading, MarginRegister, StaleNotice } from '../../c
 import { formatShortDate } from '../../format';
 import { useApp } from '../../state/app';
 import { useTabRouter } from '../../navigation';
+import { rememberDocument } from '../../recentDocuments';
 import { COLORS, FONTS, HEAD, RADIUS, SPACING, TYPE } from '../../theme/tokens';
 import { CARD_SHADOW } from '../../components/HomeSection';
 import { t } from '../../i18n';
@@ -89,6 +90,7 @@ export default function VakScreen() {
   // met spaties en aanhalingstekens erin; Android weigerde zo'n adres en geen enkel
   // document opende er nog (december 2026).
   const open = (document: AppBurgieclanDocument) => {
+    rememberDocument({ id: document.id, name: document.name, course: course.name });
     router.push({ pathname: '/pdf', params: { id: String(document.id), title: document.name } });
   };
 

@@ -1,6 +1,6 @@
 import * as WebBrowser from 'expo-web-browser';
 import { useFocusEffect, useScrollToTop } from 'expo-router';
-import { ChevronRight, Star } from 'lucide-react-native';
+import { ChevronRight, FileText, Star } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
 
@@ -12,6 +12,7 @@ import {
 } from '../../api/endpoints';
 import { messageFor, useResource } from '../../api/useResource';
 import { useTabRouter } from '../../navigation';
+import { RECENT_SHOWN, rememberDocument, useRecentDocuments } from '../../recentDocuments';
 import { useApp } from '../../state/app';
 import { COLORS, FONTS, SPACING, TYPE } from '../../theme/tokens';
 import { YellowHead } from '../YellowHead';
@@ -51,6 +52,7 @@ export function BurgieclanView({ tabs, linked }: { tabs: StudiesTabs; linked: bo
     Boolean(viewer) && linked,
   );
 
+  const recent = useRecentDocuments().slice(0, RECENT_SHOWN);
   const [query, setQuery] = useState('');
   const search = useCourseSearch(query);
   const [pending, setPending] = useState<number | null>(null);
@@ -162,7 +164,40 @@ export function BurgieclanView({ tabs, linked }: { tabs: StudiesTabs; linked: bo
           <ErrorState message={messageFor(resource.error)} onRetry={() => void resource.refresh()} />
         ) : (
           <View style={styles.block}>
-            <Text accessibilityRole="header" style={styles.heading}>{t('Jouw vakken', 'Your courses')}</Text>
+            {/* Waar je mee bezig was: in de blok is dat telkens dezelfde samenvatting. */}
+            {recent.length > 0 ? (
+              <>
+                <Text accessibilityRole="header" style={styles.heading}>{t('Laatst geopend', 'Recently opened')}</Text>
+                <CardList>
+                  {recent.map((document) => (
+                    <Pressable
+                      key={document.id}
+                      accessibilityRole="button"
+                      accessibilityLabel={t(`${document.name} openen, ${document.course}`, `Open ${document.name}, ${document.course}`)}
+                      onPress={() => {
+                        rememberDocument(document);
+                        router.push({ pathname: '/pdf', params: { id: String(document.id), title: document.name } });
+                      }}
+                      style={({ pressed }) => [styles.rowMain, styles.document, pressed && styles.pressed]}
+                    >
+                      <FileText size={18} color={COLORS.strong} />
+                      <View style={styles.flex}>
+                        <Text style={[styles.name, styles.documentName]} numberOfLines={1}>
+                          {document.name}
+                        </Text>
+                        <Text style={styles.meta} numberOfLines={1}>
+                          {document.course}
+                        </Text>
+                      </View>
+                      <ChevronRight color={COLORS.muted} size={18} />
+                    </Pressable>
+                  ))}
+                </CardList>
+              </>
+            ) : null}
+            <Text accessibilityRole="header" style={[styles.heading, recent.length > 0 && styles.headingBelow]}>
+              {t('Jouw vakken', 'Your courses')}
+            </Text>
             {favourites.length === 0 ? (
               <Text style={styles.hint}>
                 {t('Zoek je vakken hierboven en tik op de ster. Ze staan dan hier, en op Burgieclan bij Mijn vakken.', 'Search your courses above and tap the star. They then show up here, and on Burgieclan under My courses.')}
@@ -318,6 +353,9 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.head,
   },
   heading: { fontFamily: FONTS.bold, fontSize: 22, letterSpacing: -0.5, color: COLORS.strong },
+  headingBelow: { marginTop: SPACING.md },
+  document: { flex: undefined },
+  documentName: { marginTop: 0 },
   flex: { flex: 1 },
   block: { gap: SPACING.md },
   pressed: { opacity: 0.6 },

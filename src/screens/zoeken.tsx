@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { baseUrl } from '../api/client';
-import { findPlaces, findSongs, suggestedPlaces, type AppPlace } from '../appIndex';
+import { findCourses, findPlaces, findSongs, suggestedPlaces, type AppPlace } from '../appIndex';
 import { search } from '../api/endpoints';
 import { nativeRouteFor } from '../nativeRoute';
 import type { AppSearchResult } from '../api/contract';
@@ -27,7 +27,7 @@ const DEBOUNCE_MS = 350;
  * Zoeken in de app en op de site.
  *
  * Bovenaan staat meteen, zonder netwerk, wat de app zelf heeft: een scherm, een
- * instelling, een liedje (`src/appIndex.ts`, december 2026). Eronder wat de server vindt
+ * instelling, een van je vakken, een liedje (`src/appIndex.ts`, december 2026). Eronder wat de server vindt
  * op vtk.be. Zonder zoekterm staan er je laatste zoektermen en enkele schermen die je
  * anders niet snel tegenkomt.
  *
@@ -50,7 +50,7 @@ export default function ZoekenScreen() {
 
   const term = query.trim();
   const typing = term.length >= 2;
-  const places = typing ? [...findPlaces(term, viewer, bootstrap?.abilities), ...findSongs(term)] : [];
+  const places = typing ? [...findPlaces(term, viewer, bootstrap?.abilities), ...findCourses(term, viewer), ...findSongs(term)] : [];
 
   useEffect(() => {
     if (term.length < 2) {

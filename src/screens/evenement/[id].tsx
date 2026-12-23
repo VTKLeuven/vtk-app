@@ -1,12 +1,12 @@
 import { useLocalSearchParams } from 'expo-router';
 
 import * as WebBrowser from 'expo-web-browser';
-import { CalendarCheck, CalendarPlus, Info, Smartphone, Star } from 'lucide-react-native';
+import { CalendarCheck, CalendarPlus, Info, QrCode, Smartphone, Star } from 'lucide-react-native';
 import { useState } from 'react';
 import { Alert, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { baseUrl } from '../../api/client';
-import { fetchCalendarEvent, fetchTicketEvent } from '../../api/endpoints';
+import { fetchCalendarEvent, fetchMyTickets, fetchTicketEvent } from '../../api/endpoints';
 import { useResource } from '../../api/useResource';
 import { Prose } from '../../components/Prose';
 import { DatePin } from '../../components/DatePin';
@@ -29,6 +29,7 @@ import { t } from '../../i18n';
 import { TabBarSpacer } from '../../components/TabBar';
 import { useKeepFresh } from '../../useKeepFresh';
 import { saveInterest } from '../../interest';
+import { TicketZoom, type Enlarged } from '../tab-tickets';
 
 /** In de browser (app.vtk.be) wordt "In agenda" een .ics-bestand (`deviceCalendar.web.ts`). */
 const WEB = Platform.OS === 'web';
@@ -109,7 +110,15 @@ export function EventView({ id }: { id: string }) {
     ticketSlug !== null,
   );
   const selection = useTicketSelection(ticket.data);
-  useKeepFresh(resource.reload, ticket.reload);
+  // Heb je al een ticket, dan staat dat voor de verkoop: dezelfde cache als Tickets, dus ook aan de deur zonder netwerk.
+  const mine = useResource(
+    'mijn-tickets',
+    () => fetchMyTickets(locale),
+    `${locale}:${viewer?.id ?? 'anon'}`,
+    viewer !== null && ticketSlug !== null,
+  );
+  const [zoomed, setZoomed] = useState<Enlarged>(null);
+  useKeepFresh(resource.reload, ticket.reload, mine.reload);
 
   if (resource.loading) return <ScreenState title={t('Evenement', 'Event')} resource={resource} />;
   if (!resource.data) {
@@ -163,6 +172,8 @@ export function EventView({ id }: { id: string }) {
   const inPlanning = planning.data?.vtkEvents.some((item) => item.id === event.id) ?? false;
   const togglePlanning = () =>
     void planning.run({ op: inPlanning ? 'removeVtkEvent' : 'addVtkEvent', vtkEventId: event.id });
+
+  const ownOrders = (mine.data ?? []).filter((order) => order.event.slug === event.ticketSlug && order.tickets.length > 0);
 
   const themes = event.categories.map((category) => category.name).join(', ');
 
@@ -244,10 +255,27 @@ export function EventView({ id }: { id: string }) {
             ) : null}
           </CardList>
 
+          {ownOrders.map((order) => (
+            <View key={order.id} style={styles.owned}>
+              <View style={styles.ownedIcon}>
+                <QrCode color={COLORS.onYellow} size={20} />
+              </View>
+              <Text style={styles.ownedText}>
+                {order.tickets.length === 1
+                  ? t('Je hebt 1 ticket', 'You have 1 ticket')
+                  : t(`Je hebt ${order.tickets.length} tickets`, `You have ${order.tickets.length} tickets`)}
+              </Text>
+              <Button
+                label={order.tickets.length === 1 ? t('Toon ticket', 'Show ticket') : t('Toon tickets', 'Show tickets')}
+                onPress={() => setZoomed({ order, index: 0 })}
+              />
+            </View>
+          ))}
+
           {ticket.data ? (
             <TicketTypes event={ticket.data} selection={selection} onNeedsLogin={() => router.push('/inloggen')} />
-          ) : event.ticketSlug && !ticket.loading ? (
-            // De verkoop kon niet geladen worden: dan toch de weg naar de ticketpagina.
+          ) : event.ticketSlug && !ticket.loading && ownOrders.length === 0 ? (
+            // De verkoop kon niet geladen worden: dan toch de weg naar de ticketpagina, tenzij je er al een hebt.
             <Button label="Tickets" onPress={() => router.push(`/ticket/${event.ticketSlug}`)} />
           ) : null}
           {event.formSlug ? (
@@ -445,6 +473,7 @@ export function EventView({ id }: { id: string }) {
           }
         />
       ) : null}
+      <TicketZoom enlarged={zoomed} locale={locale} onClose={() => setZoomed(null)} />
     </View>
   );
 }
@@ -514,6 +543,17 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.paper,
   },
   body: { paddingHorizontal: SPACING.xl - 4, paddingTop: SPACING.lg, gap: SPACING.md },
+  owned: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.md,
+    padding: SPACING.md,
+    borderRadius: 20,
+    backgroundColor: COLORS.surface,
+    ...CARD_SHADOW,
+  },
+  ownedIcon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.yellow },
+  ownedText: { flex: 1, fontFamily: FONTS.semibold, fontSize: 16, color: COLORS.ink },
 
 
   fact: {
