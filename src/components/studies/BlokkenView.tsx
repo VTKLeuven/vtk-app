@@ -4,7 +4,7 @@ import { ChevronRight, Settings2, Users } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, AppState, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
 
-import { STUDY_POMODOROS, type AppPlanning, type AppStudyGroup, type AppStudyOverview, type AppStudyStopResult, type AppStudyTask } from '../../api/contract';
+import { STUDY_MAX_TASKS, STUDY_POMODOROS, type AppPlanning, type AppStudyGroup, type AppStudyOverview, type AppStudyStopResult, type AppStudyTask } from '../../api/contract';
 import {
   fetchPlanning,
   fetchStudyCity,
@@ -21,10 +21,12 @@ import {
 import { messageFor, useResource } from '../../api/useResource';
 import { noteStudying } from '../../blokReminders';
 import { buildingName, landmarkLine } from '../../blokken/buildings';
+import { endBreak } from '../../blokken/breather';
 import { focusWindows, windowsFrom } from '../../blokken/clock';
 import { cacheStudyOverview, markBeat, sendBeat, sinceBeat } from '../../blokken/keepAlive';
 import { themeToday } from '../../blokken/kerst';
 import { rememberStudy } from '../../blokken/last';
+import { setNextStudy, useNextStudy, type NextStudy } from '../../blokken/next';
 import {
   keepTaskSubjects,
   queueTasks,
@@ -46,7 +48,7 @@ import {
   type PendingStep,
   type StepAction,
 } from '../../blokken/offline';
-import { burgieclanCourseOf, plannedMatch } from '../../blokken/planned';
+import { burgieclanCourseOf, plannedMatch, planningKeyOf, SUBJECT_LENGTH, TASK_LENGTH } from '../../blokken/planned';
 import { widgetCity, widgetOverview } from '../../blokken/widget';
 import { YellowHead, YellowHeadButton } from '../../components/YellowHead';
 import { Button, Card, ErrorState, Loading, StaleNotice } from '../../components/ui';
@@ -67,7 +69,9 @@ import { formatSpan } from '../../format';
 import { useDevMode } from '../../devMode';
 import { t } from '../../i18n';
 import { AFTER_PUSH_MS, useTabRouter } from '../../navigation';
+import { addDays } from '../../planning/grid';
 import { nowInLeuven } from '../../planning/now';
+import { taskOn } from '../../planning/spread';
 import { useApp } from '../../state/app';
 import { COLORS, FONTS, HEAD, SPACING, TYPE } from '../../theme/tokens';
 import { CARD_SHADOW } from '../HomeSection';
@@ -97,6 +101,12 @@ function withTasks(overview: AppStudyOverview, userId: string): AppStudyOverview
 /** Zet je vak en je open taken klaar voor straks; een taak van het vak ervoor hoort daar niet bij. */
 function rememberOwn(build: string | null, subject: string | null, tasks: AppStudyTask[]): void {
   rememberStudy(subject, build ? tasks.filter((task) => taskSubject(build, task.text, subject) === subject) : tasks);
+}
+
+/** De taak erbij, of dezelfde lijst als ze er al staat of er geen plaats meer is. */
+function addedTask(tasks: AppStudyTask[], text: string): AppStudyTask[] {
+  if (tasks.length >= STUDY_MAX_TASKS || tasks.some((task) => task.text === text)) return tasks;
+  return [...tasks, { text, done: false }];
 }
 
 /** Waarom het slot niet aan kon, met de code erbij: die vraagt de gebruiker in Feedback App mee te sturen. */
@@ -509,6 +519,8 @@ export function BlokkenView({
       await act({ kind: 'update', input: { action: 'pause', ...report } });
       return;
     }
+    // Terug aan het werk: het seintje van je pauze hoeft niet meer.
+    endBreak();
     // Enkel wie het slot had, houdt het; een tweede toestel neemt het niet over.
     if (!session.locked || !ownsLock(session)) {
       await act({ kind: 'update', input: { action: 'resume' } });
@@ -529,20 +541,43 @@ export function BlokkenView({
 
   const skipBreak = () => call(() => updateStudySession({ action: 'skipBreak', ...lockReport(session) }));
 
-  /** Van vak wisselen zonder te stoppen: de server knipt de sessie, het gebouw loopt door. */
-  const switchSubject = (subject: string) =>
+  /**
+   * Van vak wisselen zonder te stoppen: de server knipt de sessie, het gebouw loopt door. Met
+   * `task` komt die taak erbij, zodra het nieuwe vak er staat.
+   */
+  const switchSubject = (subject: string, task: string | null = null) =>
     call(async () => {
       await flush();
       const build = session?.build;
       const answer = await updateStudySession({ action: 'heartbeat', subject, ...lockReport(session) });
       if (build) keepTaskSubjects(build.id, build.tasks ?? [], session.subject);
-      if (answer.session) rememberOwn(build?.id ?? null, answer.session.subject, build?.tasks ?? []);
+      const tasks = build && task ? addedTask(build.tasks ?? [], task) : (build?.tasks ?? []);
+      if (build && task && tasks !== build.tasks) {
+        shownTasks.current = { id: build.id, tasks };
+        queueTasks(viewerId, { id: build.id, tasks });
+      }
+      if (answer.session) rememberOwn(build?.id ?? null, answer.session.subject, tasks);
       return answer;
-    });
+    }).then(() => sendTasks());
+
+  /** De timer bij een taak of vak, terwijl er al een teller loopt: wisselen, en de taak erbij. */
+  const wish = useNextStudy();
+  const takeWish = (wanted: NextStudy) => {
+    setNextStudy(null);
+    const build = session?.build;
+    const subject = wanted.subject.slice(0, SUBJECT_LENGTH).trim();
+    const task = wanted.task?.slice(0, TASK_LENGTH).trim() || null;
+    if (subject.toLowerCase() !== (session?.subject ?? '').trim().toLowerCase()) void switchSubject(subject, task);
+    else if (build && task) {
+      const next = addedTask(build.tasks ?? [], task);
+      if (next !== build.tasks) saveTasks(build.id, next);
+    }
+  };
 
   /** Het slot gaat er meteen af, ook zonder netwerk: niemand blijft opgesloten. */
   const stop = async () => {
     if (!viewerId || !session) return;
+    endBreak();
     const report = lockReport(session);
     if (ownsLock(session)) unlockApps();
     // Viel het slot al eerder weg, dan zegt de server eerst tot wanneer het er stond.
@@ -579,6 +614,33 @@ export function BlokkenView({
     }
   };
 
+  /**
+   * Wat na het stoppen nog open staat, naar morgen in je blokkalender: ze verschuift als ze
+   * gepland stond, en komt er anders bij. Enkel op een tik, dus er wordt niets voor je gepland.
+   */
+  const toTomorrow = async (buildId: string, text: string): Promise<boolean> => {
+    const known = latestPlanning.current;
+    if (!known) return false;
+    const today = nowInLeuven().date;
+    const subject = taskSubject(buildId, text, finished?.build?.subject ?? null);
+    const planned = plannedMatch(known, subject, text, today, true);
+    const date = addDays(today, 1);
+    try {
+      const answer = await planningOperation(
+        locale,
+        planned && !planned.done
+          ? { op: 'updateTask', id: planned.id, task: taskOn(planned, date) }
+          : { op: 'addTask', task: { date, subject: planningKeyOf(known, subject), title: text } },
+      );
+      latestPlanning.current = answer;
+      planning.replace(answer, true);
+      return true;
+    } catch (error) {
+      Alert.alert(t('Dat lukte niet', 'That did not work'), messageFor(error instanceof Error ? error : null));
+      return false;
+    }
+  };
+
   /** Het vak op Burgieclan, voor de documenten tijdens je sessie. */
   const course = burgieclanCourseOf(planning.data, session?.subject ?? null);
 
@@ -592,6 +654,7 @@ export function BlokkenView({
    */
   const stopAt = async (at: number) => {
     if (!session) return;
+    endBreak();
     const when = new Date(at).toISOString();
     const build = session.build?.id;
     const report = lockReport(session);
@@ -793,6 +856,9 @@ export function BlokkenView({
           onTasks={saveTasks}
           planning={planning.data ?? null}
           onSubject={(subject) => void switchSubject(subject)}
+          wish={wish}
+          onWish={takeWish}
+          onNoWish={() => setNextStudy(null)}
           onDocuments={course ? () => router.push(`/vak/${course}`) : undefined}
           away={
             session.awaySince ? (
@@ -927,6 +993,7 @@ export function BlokkenView({
           planning={planning.data ?? null}
           onTasks={saveTasks}
           onSubject={lateSubject}
+          onTomorrow={planning.data?.available && planning.data.block ? toTomorrow : undefined}
           onCity={() => {
             setFinished(null);
             router.push('/leuven');

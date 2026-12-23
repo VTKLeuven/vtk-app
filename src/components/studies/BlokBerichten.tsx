@@ -45,6 +45,19 @@ const NOBODY = t(
  * aanduiden; `onOpen` toont wie (`pauze/[id]`, december 2026).
  */
 export async function askForBreak(group: AppStudyGroup, onOpen?: (pauseId: string) => void): Promise<void> {
+  // De knop staat naast Porren, en een mistik stoorde iedereen die zit te studeren.
+  const sure = await new Promise<boolean>((resolve) =>
+    Alert.alert(
+      t('Pauze vragen?', 'Suggest a break?'),
+      t(`Iedereen in ${group.name} krijgt een melding dat je pauze wil nemen.`, `Everyone in ${group.name} gets a notification that you want to take a break.`),
+      [
+        { text: t('Annuleren', 'Cancel'), style: 'cancel', onPress: () => resolve(false) },
+        { text: t('Vragen', 'Ask'), onPress: () => resolve(true) },
+      ],
+      { cancelable: true, onDismiss: () => resolve(false) },
+    ),
+  );
+  if (!sure) return;
   try {
     const { sent, pauseId } = await sendStudyNudge(group.id, { kind: 'pause' });
     const message = sent > 0

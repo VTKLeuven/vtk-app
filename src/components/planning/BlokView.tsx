@@ -132,6 +132,21 @@ export function BlokView({
     router.push({ pathname: '/studies', params: { tab: 'blokken' } });
   };
 
+  // Waar de gemiste taken stonden voor je ze op vandaag zette, om dat terug te draaien.
+  const [caughtUp, setCaughtUp] = useState<AppPlanningTask[]>([]);
+  const catchUp = async () => {
+    const before = view.missed;
+    if (!(await handle.run({ op: 'catchUp', date: view.today }))) return;
+    setCaughtUp(before);
+    select(view.today);
+  };
+  const undoCatchUp = async () => {
+    for (const task of caughtUp) {
+      if (!(await handle.run({ op: 'updateTask', id: task.id, task: taskOn(task, task.date) }))) return;
+      setCaughtUp((current) => current.filter((item) => item.id !== task.id));
+    }
+  };
+
   const select = (date: string) => {
     setSelected(date);
     setMonth(date.slice(0, 7));
@@ -164,11 +179,32 @@ export function BlokView({
             <Pressable
               accessibilityRole="button"
               disabled={handle.busy}
-              onPress={() => void handle.run({ op: 'catchUp', date: view.today }).then((ok) => ok && select(view.today))}
+              onPress={() => void catchUp()}
               style={({ pressed }) => [styles.catchupButton, pressed && styles.pressed]}
             >
               <ArrowRight size={15} color={PLANNING.catchupBg} />
-              <Text style={styles.catchupButtonText}>{t('Naar vandaag', 'Move to today')}</Text>
+              <Text style={styles.catchupButtonText}>
+                {view.missed.length === 1
+                  ? t('Zet ze op vandaag', 'Move it to today')
+                  : t(`Zet ${view.missed.length} taken op vandaag`, `Move ${view.missed.length} tasks to today`)}
+              </Text>
+            </Pressable>
+          </View>
+        ) : caughtUp.length > 0 ? (
+          <View style={styles.undo}>
+            <Text style={styles.undoText}>
+              {caughtUp.length === 1
+                ? t('1 taak staat nu op vandaag.', '1 task is now on today.')
+                : t(`${caughtUp.length} taken staan nu op vandaag.`, `${caughtUp.length} tasks are now on today.`)}
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              disabled={handle.busy}
+              hitSlop={8}
+              onPress={() => void undoCatchUp()}
+              style={({ pressed }) => (pressed || handle.busy) && styles.pressed}
+            >
+              <Text style={styles.undoAction}>{t('Ongedaan maken', 'Undo')}</Text>
             </Pressable>
           </View>
         ) : null}
@@ -1406,6 +1442,9 @@ const styles = StyleSheet.create({
   card: { backgroundColor: COLORS.surface, borderRadius: 20, ...CARD_SHADOW },
 
 
+  undo: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, paddingHorizontal: SPACING.xs },
+  undoText: { ...TYPE.body, flex: 1, color: COLORS.body },
+  undoAction: { fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.strong, textDecorationLine: 'underline' },
   catchup: {
     gap: SPACING.sm,
     padding: SPACING.md,

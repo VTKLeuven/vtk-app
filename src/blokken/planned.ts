@@ -23,15 +23,29 @@ export type Planned = {
   task: string | null;
 };
 
+const plannedOf = (task: AppPlanningTask): Planned => ({
+  id: task.id,
+  subject: subjectOf(task),
+  task: task.title === task.subjectLabel ? null : task.title.slice(0, TASK_LENGTH),
+});
+
 /** Wat er vandaag nog open staat. */
 export function plannedFor(planning: AppPlanning | null, today: string): Planned[] {
   return (planning?.block?.tasks ?? [])
     .filter((task) => task.date === today && !task.done)
-    .map((task) => ({
-      id: task.id,
-      subject: subjectOf(task),
-      task: task.title === task.subjectLabel ? null : task.title.slice(0, TASK_LENGTH),
-    }));
+    .map(plannedOf);
+}
+
+/** Hoogstens zoveel gemiste taken bij "Waaraan werk je?"; de rest staat in de blokkalender. */
+const MAX_OVERDUE = 4;
+
+/** Wat je eerder plande en nog moet inhalen, het recentste eerst. */
+export function overdueFor(planning: AppPlanning | null, today: string): (Planned & { date: string })[] {
+  return (planning?.block?.tasks ?? [])
+    .filter((task) => task.date < today && !task.done)
+    .sort((a, b) => b.date.localeCompare(a.date))
+    .slice(0, MAX_OVERDUE)
+    .map((task) => ({ ...plannedOf(task), date: task.date }));
 }
 
 /** Zoveel dagen vooruit staat een deadline bij "Waaraan werk je?", en hoogstens zoveel. */
@@ -84,6 +98,20 @@ export function plannedMatch(
   );
   const best = (list: AppPlanningTask[]) => list.find((task) => task.date === today) ?? list.at(-1);
   return best(matches.filter((task) => task.done !== done)) ?? best(matches) ?? null;
+}
+
+/**
+ * De sleutel van een vak in je planning, op zijn naam; `null` als het daar niet staat. Je examens
+ * eerst: het lessenrooster kent hetzelfde vak soms onder een andere sleutel, en dan stond een
+ * nieuwe taak in de blokkalender in een andere kleur.
+ */
+export function planningKeyOf(planning: AppPlanning, subject: string | null): string | null {
+  if (!subject) return null;
+  const known = [
+    ...[...(planning.block?.exams ?? []), ...(planning.block?.tasks ?? [])].map((entry) => ({ key: entry.subject ?? '', label: entry.subjectLabel ?? '' })),
+    ...planning.subjects.map((entry) => ({ key: entry.key, label: entry.label })),
+  ];
+  return known.find((entry) => entry.key !== '' && same(entry.label.slice(0, SUBJECT_LENGTH)) === same(subject))?.key ?? null;
 }
 
 /** Het vak op Burgieclan waar je nu aan zit, voor zijn documenten; `null` als het geen vak van daar is. */

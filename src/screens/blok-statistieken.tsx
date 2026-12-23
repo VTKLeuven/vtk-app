@@ -191,6 +191,8 @@ function Details({ stats, onChanged }: { stats: AppStudyStats; onChanged: () => 
 
   return (
     <>
+      <RowsCard title={t('Per vak', 'Per course')} rows={courseRows(stats, exams, today)} />
+
       <Card>
         <View style={styles.groups}>
           <FactGroup title={t('Hoeveel', 'How much')}>
@@ -230,8 +232,6 @@ function Details({ stats, onChanged }: { stats: AppStudyStats; onChanged: () => 
           ) : null}
         </View>
       </Card>
-
-      <RowsCard title={t('Per vak', 'Per course')} rows={courseRows(stats, exams, today)} />
 
       {stats.sittings && (oneDay || stats.period === 'week') ? (
         <Timeline title={t('Wanneer je studeerde', 'When you studied')} days={stats.days.map((day) => day.date)} sittings={stats.sittings} />

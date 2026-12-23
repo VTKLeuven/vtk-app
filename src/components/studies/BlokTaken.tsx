@@ -46,24 +46,47 @@ export function TaskInputs({ tasks, onChange }: { tasks: string[]; onChange: (ta
   );
 }
 
-/** Tijdens en na de sessie: afvinken. */
-export function TaskList({ tasks, onChange }: { tasks: AppStudyTask[]; onChange: (tasks: AppStudyTask[]) => void }) {
+/** Tijdens en na de sessie: afvinken. Tijdens de sessie (`removable`) haal je er ook een weg. */
+export function TaskList({
+  tasks,
+  onChange,
+  removable = false,
+  right,
+}: {
+  tasks: AppStudyTask[];
+  onChange: (tasks: AppStudyTask[]) => void;
+  removable?: boolean;
+  /** Wat er rechts bij een taak staat, na de sessie: "Naar morgen". */
+  right?: (task: AppStudyTask) => React.ReactNode;
+}) {
   return (
     <View>
       {tasks.map((task, index) => (
-        <Pressable
-          key={index}
-          accessibilityRole="checkbox"
-          accessibilityState={{ checked: task.done }}
-          accessibilityLabel={task.text}
-          onPress={() => onChange(tasks.map((item, at) => (at === index ? { ...item, done: !item.done } : item)))}
-          style={({ pressed }) => [styles.task, pressed && styles.pressed]}
-        >
-          <View style={[styles.box, task.done && styles.boxOn]}>
-            {task.done ? <Check color={COLORS.onSelectedAccent} size={15} strokeWidth={3} /> : null}
-          </View>
-          <Text style={[styles.taskText, task.done && styles.taskDone]}>{task.text}</Text>
-        </Pressable>
+        <View key={index} style={styles.taskRow}>
+          <Pressable
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: task.done }}
+            accessibilityLabel={task.text}
+            onPress={() => onChange(tasks.map((item, at) => (at === index ? { ...item, done: !item.done } : item)))}
+            style={({ pressed }) => [styles.task, styles.taskMain, pressed && styles.pressed]}
+          >
+            <View style={[styles.box, task.done && styles.boxOn]}>
+              {task.done ? <Check color={COLORS.onSelectedAccent} size={15} strokeWidth={3} /> : null}
+            </View>
+            <Text style={[styles.taskText, task.done && styles.taskDone]}>{task.text}</Text>
+          </Pressable>
+          {right?.(task)}
+          {removable ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t(`${task.text} weghalen`, `Remove ${task.text}`)}
+              onPress={() => onChange(tasks.filter((_, at) => at !== index))}
+              style={({ pressed }) => [styles.remove, pressed && styles.pressed]}
+            >
+              <X color={COLORS.muted} size={17} />
+            </Pressable>
+          ) : null}
+        </View>
       ))}
     </View>
   );
@@ -81,7 +104,14 @@ export function TaskAdder({
   onChange: (tasks: AppStudyTask[]) => void;
 }) {
   const [text, setText] = useState('');
-  if (tasks.length >= STUDY_MAX_TASKS) return null;
+  // Tot 23 december 2026 verdween het veld hier zonder uitleg, en zat je de rest van je sessie vast.
+  if (tasks.length >= STUDY_MAX_TASKS) {
+    return (
+      <Text style={styles.full}>
+        {t(`Hoogstens ${STUDY_MAX_TASKS} taken. Haal er een weg voor een nieuwe.`, `At most ${STUDY_MAX_TASKS} tasks. Remove one to add another.`)}
+      </Text>
+    );
+  }
   const add = () => {
     const clean = text.trim();
     if (!clean) return;
@@ -162,6 +192,10 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.surface,
   },
   input: { flex: 1, fontFamily: FONTS.regular, fontSize: 15, color: COLORS.ink, paddingVertical: 10 },
+  full: { ...TYPE.small, color: COLORS.muted, marginTop: 4, marginBottom: SPACING.md },
+  taskRow: { flexDirection: 'row', alignItems: 'center' },
+  taskMain: { flex: 1, minWidth: 0 },
+  remove: { width: 44, height: 44, marginRight: -SPACING.md, alignItems: 'center', justifyContent: 'center' },
   task: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, minHeight: 44 },
   pressed: { opacity: 0.6 },
   box: {

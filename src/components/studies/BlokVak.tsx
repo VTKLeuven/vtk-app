@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { STUDY_MAX_TASKS, type AppPlanning } from '../../api/contract';
-import { deadlinesFor, plannedFor, type Planned } from '../../blokken/planned';
+import { deadlinesFor, overdueFor, plannedFor, type Planned } from '../../blokken/planned';
 import { subjectSections, type SubjectSection } from '../../blokken/subjects';
 import { t } from '../../i18n';
 import { dayDistance } from '../../planning/blok';
@@ -38,13 +38,15 @@ const SECTION_TITLES: Record<SubjectSection['key'], string> = {
  * taken voor deze sessie. Alles telt meteen; een vak aantikken sluit het blad, Klaar ook.
  *
  * Staat er vandaag iets op je blokkalender, dan staat dat helemaal bovenaan: een tik zet het
- * vak en de taak klaar (`src/blokken/planned.ts`). Daaronder de deadlines van de komende twee weken.
+ * vak en de taak klaar (`src/blokken/planned.ts`). Daaronder wat je nog moet inhalen en de deadlines
+ * van de komende twee weken.
  *
  * Daarna komt het vrije veld, dan je favorieten (de ster, bewaard op dit toestel), en daaronder de
  * rest per semester, met het lopende open (`subjectSections`).
  *
- * Zonder `tasks` is het enkel het vak: zo wissel je tijdens het bouwen van vak (`BlokBezig`),
- * en daar staan je taken al onder de klok.
+ * Zonder `onTasks` is het enkel het vak: zo wissel je tijdens het bouwen van vak (`BlokBezig`),
+ * en daar staan je taken al onder de klok. Met `onPlanned` staat je planning er wel bij: een tik
+ * wisselt dan van vak en zet de taak erbij.
  */
 export function SubjectPicker({
   value,
@@ -53,6 +55,7 @@ export function SubjectPicker({
   planning,
   tasks = [],
   onTasks,
+  onPlanned,
   onManage,
   onDone,
 }: {
@@ -64,6 +67,7 @@ export function SubjectPicker({
   planning: AppPlanning | null;
   tasks?: string[];
   onTasks?: (tasks: string[]) => void;
+  onPlanned?: (item: Planned) => void;
   onManage?: () => void;
   onDone: () => void;
 }) {
@@ -83,10 +87,13 @@ export function SubjectPicker({
     setPref(FAVORITES_PREF, JSON.stringify(next));
   };
 
-  const planned = onTasks ? plannedFor(planning, today) : [];
-  const deadlines = onTasks ? deadlinesFor(planning, today) : [];
+  const withPlan = Boolean(onTasks ?? onPlanned);
+  const planned = withPlan ? plannedFor(planning, today) : [];
+  const overdue = withPlan ? overdueFor(planning, today) : [];
+  const deadlines = withPlan ? deadlinesFor(planning, today) : [];
   const isPicked = (item: Planned) => (item.task ? tasks.includes(item.task) : value !== '' && same(value) === same(item.subject));
   const pickPlanned = (item: Planned) => {
+    if (onPlanned) return onPlanned(item);
     if (item.task && tasks.includes(item.task)) return onTasks?.(tasks.filter((task) => task !== item.task));
     // Een ander vak: wat je voor het vorige koos, hoort er niet meer bij.
     const kept = item.subject && value && same(value) !== same(item.subject) ? [] : tasks.filter((task) => task.trim());
@@ -163,13 +170,21 @@ export function SubjectPicker({
           <CardList>{planned.map((item) => plannedRow(item, item.task ? item.subject : ''))}</CardList>
         </>
       ) : null}
+      {overdue.length > 0 ? (
+        <>
+          <Text style={styles.heading}>{t('Nog in te halen', 'Still to catch up')}</Text>
+          <CardList>
+            {overdue.map((item) => plannedRow(item, [item.task ? item.subject : '', dayDistance(item.date, today)].filter(Boolean).join(', ')))}
+          </CardList>
+        </>
+      ) : null}
       {deadlines.length > 0 ? (
         <>
           <Text style={styles.heading}>{t('Deadlines die eraan komen', 'Upcoming deadlines')}</Text>
           <CardList>{deadlines.map((item) => plannedRow(item, `${item.subject}, ${dayDistance(item.date, today)}`))}</CardList>
         </>
       ) : null}
-      {planned.length + deadlines.length > 0 ? <Text style={styles.heading}>{t('Of kies zelf', 'Or choose yourself')}</Text> : null}
+      {planned.length + overdue.length + deadlines.length > 0 ? <Text style={styles.heading}>{t('Of kies zelf', 'Or choose yourself')}</Text> : null}
       <TextInput
         value={typed}
         onChangeText={(text) => {

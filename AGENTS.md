@@ -550,6 +550,9 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
   de naam en het vak). Daaronder staan de deadlines van de komende twee weken (`deadlinesFor`); die vink je enkel in je
   planning zelf af, want eraan gewerkt is niet ingediend. Na een sessie staan je vak en open taken tot het einde van de dag weer klaar.
   Onder "Taken" staat tijdens een sessie wat je vandaag nog voor dat vak plande (`plannedLeft`), om met één tik toe te voegen.
+  Sinds 23 december 2026 staat er ook wat je nog moet inhalen (`overdueFor`), ook bij het wisselen van vak. Tik je ergens op
+  de timer terwijl er al een teller loopt, dan vraagt de werf om over te schakelen (`SwitchCard`, `takeWish`). Een open taak zet je na
+  het stoppen met "Naar morgen" in je blokkalender (`toTomorrow`), en een gewone pauze zegt sinds wanneer ze loopt en kan een seintje geven.
   Tijdens een sessie kan je een taak toevoegen en de documenten van je vak openen; van vak wisselen
   doe je met de pil onder de klok (de tijd tot dan blijft bij het vorige vak, en een taak van daarvoor
   ook: `src/blokken/sessionTasks.ts`). Taken die nog niet verstuurd raakten, wachten op het toestel en

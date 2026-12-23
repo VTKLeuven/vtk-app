@@ -41,6 +41,7 @@ export function BlokKlaar({
   planning,
   onTasks,
   onSubject,
+  onTomorrow,
   onCity,
   onClose,
 }: {
@@ -56,6 +57,8 @@ export function BlokKlaar({
   onTasks: (buildId: string, tasks: AppStudyTask[]) => void;
   /** Je koos hier pas je vak, of het bewaren mislukte en het staat weer zoals het was. */
   onSubject: (buildId: string, subject: string) => void;
+  /** Een open taak op morgen zetten in je blokkalender; ontbreekt zonder blokkalender. */
+  onTomorrow?: (buildId: string, text: string) => Promise<boolean>;
   onCity: () => void;
   onClose: () => void;
 }) {
@@ -69,6 +72,8 @@ export function BlokKlaar({
   const [askSubject] = useState(() => !result.build?.subject?.trim());
   const [subject, setSubject] = useState(result.build?.subject?.trim() ?? '');
   const [picking, setPicking] = useState(false);
+  // Per taak: onderweg naar morgen, of al daar.
+  const [moved, setMoved] = useState<Record<string, 'busy' | 'done'>>({});
   const subjectRef = useRef(subject);
   const savedSubject = useRef(subject);
   // Hoe vaak je elk gebouw al had, zodat je bij een keuze ziet wat nieuw is (16 december 2026: een
@@ -376,6 +381,27 @@ export function BlokKlaar({
                 setTasks(next);
                 onTasks(build.id, next);
               }}
+              right={(task) => {
+                if (!onTomorrow || task.done) return null;
+                if (moved[task.text] === 'done') return <Text style={styles.small}>{t('Staat op morgen', 'Set for tomorrow')}</Text>;
+                return (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={t(`${task.text} naar morgen`, `Move ${task.text} to tomorrow`)}
+                    disabled={moved[task.text] === 'busy'}
+                    hitSlop={6}
+                    onPress={() => {
+                      setMoved((current) => ({ ...current, [task.text]: 'busy' }));
+                      void onTomorrow(build.id, task.text).then((ok) =>
+                        setMoved(({ [task.text]: _, ...rest }) => (ok ? { ...rest, [task.text]: 'done' } : rest)),
+                      );
+                    }}
+                    style={({ pressed }) => [styles.tomorrow, (pressed || moved[task.text] === 'busy') && styles.pressed]}
+                  >
+                    <Text style={styles.tomorrowText}>{t('Naar morgen', 'To tomorrow')}</Text>
+                  </Pressable>
+                );
+              }}
             />
           </Card>
         ) : null}
@@ -551,5 +577,7 @@ const styles = StyleSheet.create({
   ownedNew: { backgroundColor: COLORS.selected },
   ownedText: { fontFamily: FONTS.semibold, fontSize: 11, color: COLORS.muted },
   ownedNewText: { color: COLORS.onSelectedAccent },
+  tomorrow: { minHeight: 34, justifyContent: 'center', paddingHorizontal: 12, borderRadius: RADIUS.pill, backgroundColor: COLORS.wash },
+  tomorrowText: { fontFamily: FONTS.semibold, fontSize: 13, color: COLORS.strong },
   pressed: { opacity: 0.6 },
 });

@@ -1,27 +1,31 @@
 import { ChevronDown, FileText, Lock, LockOpen, Maximize2, Pause, Play, SkipForward, Square } from 'lucide-react-native';
 import { useRef, useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { STUDY_MAX_TASKS, type AppPlanning, type AppStudyOverview, type AppStudySession, type AppStudyTask } from '../../api/contract';
+import { STUDY_MAX_TASKS, type AppLocale, type AppPlanning, type AppStudyOverview, type AppStudySession, type AppStudyTask } from '../../api/contract';
+import { BREAK_MINUTES, endBreak, startBreak, useBreakUntil } from '../../blokken/breather';
 import { buildingName } from '../../blokken/buildings';
 import { countedSince, liveBuild, nextBuilding, type LiveBuild } from '../../blokken/clock';
 import { TOTAL_CLOCK_PREF } from '../../blokken/totalClock';
+import type { NextStudy } from '../../blokken/next';
 import { plannedLeft } from '../../blokken/planned';
 import { skyColor, useDarkness } from '../../blokken/daylight';
 import { themeToday } from '../../blokken/kerst';
 import { lookAt } from '../../blokken/sprites';
 import { CAN_LOCK, missingPermissions, setFocusChoice } from '../../focus';
-import { formatSpan } from '../../format';
+import { formatSpan, formatTime } from '../../format';
 import { t } from '../../i18n';
 import { useHeadFrame } from '../../layout';
+import { alertNotificationsDenied } from '../../localNotifications';
 import { todayKey } from '../../monthGrid';
+import { useApp } from '../../state/app';
 import { getPref } from '../../storage';
 import { IS_DARK, IS_NAVY } from '../../theme/mode';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../../theme/tokens';
 import { CARD_SHADOW } from '../HomeSection';
 import { Sheet } from '../planning/PlanningSheets';
-import { CardList } from '../ui';
-import { BuildingImage } from './blokArt';
+import { Button, Card, CardList } from '../ui';
+import { BuildingImage, Choices } from './blokArt';
 import { BlokKlok } from './BlokKlok';
 import { CANNOT_LOCK, LockLine, lockRequired } from './BlokSlot';
 import { TaskAdder, TaskList } from './BlokTaken';
@@ -57,6 +61,9 @@ export function BlokBezig({
   planning,
   onSubject,
   onDocuments,
+  wish,
+  onWish,
+  onNoWish,
   footer,
   away,
 }: {
@@ -82,6 +89,10 @@ export function BlokBezig({
   onSubject: (subject: string) => void;
   /** De documenten van je vak op Burgieclan; ontbreekt als het geen vak van daar is. */
   onDocuments?: () => void;
+  /** Een taak of vak waarvan je de timer aantikte terwijl deze teller al liep (`src/blokken/next.ts`). */
+  wish: NextStudy | null;
+  onWish: (wish: NextStudy) => void;
+  onNoWish: () => void;
   /** Je groep, als rij onder je taken. */
   footer?: React.ReactNode;
   /**
@@ -116,7 +127,10 @@ export function BlokBezig({
   // In het navy thema is het vlak altijd navy, zodat het één geheel is met de kop. Anders volgt
   // het de zon: geel overdag, een gloed en paars bij zonsondergang, en navy 's nachts.
   const site = IS_DARK || IS_NAVY ? COLORS.band : skyColor(COLORS.yellow, COLORS.band, dusk);
-  const { big, line } = clockText(session, live, elapsed);
+  const { locale } = useApp();
+  const { big, line } = clockText(session, live, elapsed, locale);
+  // Een gewone pauze heeft geen lengte; een pomodoro telt de hare zelf af.
+  const openBreak = session.paused && !live?.pomodoro?.manual;
   // Intake #48 (21 december 2026): hoeveel je vandaag in totaal al studeerde, als je dat aanzette.
   // `todaySeconds` telt de lopende sessie mee tot het antwoord van de server; de rest telt hier.
   const today = getPref(TOTAL_CLOCK_PREF) === '1' ? overview.todaySeconds + countedSince(session, elapsed) : null;
@@ -187,6 +201,7 @@ export function BlokBezig({
       ) : null}
 
       <View style={styles.body}>
+        {away || !wish ? null : <SwitchCard wish={wish} subject={subject} tasks={tasks} busy={busy} onYes={() => onWish(wish)} onNo={onNoWish} />}
         {away ?? (
           <>
             <View style={styles.time}>
@@ -266,6 +281,8 @@ export function BlokBezig({
               <Control label={t('Stoppen', 'Stop')} icon={Square} primary disabled={busy} onPress={stop} />
             </View>
 
+            {openBreak ? <BreakLength subject={session.subject} /> : null}
+
             {fragile ? (
               <Text style={styles.warn}>
                 {t(
@@ -300,14 +317,8 @@ export function BlokBezig({
               </Pressable>
               {showTasks ? (
                 <>
-                  <TaskList tasks={tasks} onChange={(next) => onTasks(session.build!.id, next)} />
-                  {tasks.length < STUDY_MAX_TASKS ? (
-                    <TaskAdder
-                      tasks={tasks}
-                      planned={plannedToday}
-                      onChange={(next) => onTasks(session.build!.id, next)}
-                    />
-                  ) : null}
+                  <TaskList tasks={tasks} removable onChange={(next) => onTasks(session.build!.id, next)} />
+                  <TaskAdder tasks={tasks} planned={plannedToday} onChange={(next) => onTasks(session.build!.id, next)} />
                 </>
               ) : null}
             </View>
@@ -355,6 +366,11 @@ export function BlokBezig({
             onChange={chooseDraft}
             subjects={overview.subjects}
             planning={planning}
+            tasks={tasks.map((task) => task.text)}
+            onPlanned={(item) => {
+              setSubjectSheet(false);
+              onWish({ subject: item.subject || subject, task: item.task });
+            }}
             onDone={closeSubjects}
           />
         </Sheet>
@@ -374,13 +390,107 @@ export function BlokBezig({
   );
 }
 
+/**
+ * Je tikte op de timer bij een taak of een vak terwijl deze teller al liep. Tot 23 december 2026
+ * gebeurde er dan niets, en gingen je uren naar het vak waar je al mee bezig was.
+ */
+function SwitchCard({
+  wish,
+  subject,
+  tasks,
+  busy,
+  onYes,
+  onNo,
+}: {
+  wish: NextStudy;
+  subject: string;
+  tasks: AppStudyTask[];
+  busy: boolean;
+  onYes: () => void;
+  onNo: () => void;
+}) {
+  const other = sameSubject(wish.subject, subject) ? null : wish.subject;
+  const known = tasks.some((task) => task.text === wish.task);
+  const full = !known && tasks.length >= STUDY_MAX_TASKS;
+  // Hetzelfde vak en niets nieuws om erbij te zetten: dan valt er niets te vragen.
+  if (!other && (!wish.task || known)) return null;
+  return (
+    <Card style={styles.switch}>
+      <Text style={styles.switchTitle}>
+        {other ? t(`Overschakelen naar ${other}?`, `Switch to ${other}?`) : t('Deze taak erbij?', 'Add this task?')}
+      </Text>
+      <Text style={styles.switchText}>
+        {[
+          wish.task && !known
+            ? full
+              ? t(`"${wish.task}" past er niet meer bij: je hebt al ${STUDY_MAX_TASKS} taken.`, `"${wish.task}" does not fit: you already have ${STUDY_MAX_TASKS} tasks.`)
+              : other
+                ? t(`"${wish.task}" komt bij je taken.`, `"${wish.task}" is added to your tasks.`)
+                : wish.task
+            : null,
+          other ? t('Je gebouw bouwt verder.', 'Your building keeps growing.') : null,
+          other && subject ? t(`De tijd tot nu blijft bij ${subject}.`, `The time so far stays with ${subject}.`) : null,
+        ]
+          .filter(Boolean)
+          .join(' ')}
+      </Text>
+      {other || !full ? (
+        <Button label={other ? t('Overschakelen', 'Switch') : t('Toevoegen', 'Add')} busy={busy} onPress={onYes} />
+      ) : null}
+      <Button
+        label={other ? (subject ? t(`Verder met ${subject}`, `Continue with ${subject}`) : t('Nee', 'No')) : full ? t('Oké', 'OK') : t('Nee', 'No')}
+        variant="ghost"
+        onPress={onNo}
+      />
+    </Card>
+  );
+}
+
+const sameSubject = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+/** Een seintje na je pauze, zoals na een sessie (`BlokKlaar`). Je teller hervat je zelf. */
+function BreakLength({ subject }: { subject: string | null }) {
+  const { locale } = useApp();
+  const until = useBreakUntil();
+  const [minutes, setMinutes] = useState<number | null>(null);
+  // Op het web bestaat er geen melding, en dan zou de keuze niets doen.
+  if (Platform.OS === 'web') return null;
+  const choose = (next: number | null) => {
+    if (next === null || next === minutes) {
+      setMinutes(null);
+      endBreak();
+      return;
+    }
+    setMinutes(next);
+    void startBreak(next, subject).then((allowed) => {
+      if (!allowed) alertNotificationsDenied();
+    });
+  };
+  return (
+    <View style={styles.break}>
+      <Text style={styles.hint}>
+        {until > 0
+          ? t(`Je krijgt een melding om ${formatTime(new Date(until).toISOString(), locale)}.`, `You get a notification at ${formatTime(new Date(until).toISOString(), locale)}.`)
+          : t('Een melding als je pauze om is?', 'A notification when your break is over?')}
+      </Text>
+      <Choices
+        value={until > 0 ? minutes : null}
+        options={BREAK_MINUTES.map((value) => ({ value: value as number | null, label: `${value} min` }))}
+        onChange={choose}
+      />
+    </View>
+  );
+}
+
 /** Het vak staat niet in de regel: dat is de pil eronder, waarmee je wisselt. */
-function clockText(session: AppStudySession, live: LiveBuild | null, elapsed: number): { big: string; line: string } {
+function clockText(session: AppStudySession, live: LiveBuild | null, elapsed: number, locale: AppLocale): { big: string; line: string } {
   if (!live || !session.build) {
     return { big: shortClock(session.seconds + (session.paused ? 0 : elapsed)), line: t('Bezig', 'Busy') };
   }
   const target = session.build.targetSeconds;
-  const paused = session.paused ? t('Gepauzeerd. ', 'Paused. ') : '';
+  // Sinds wanneer, want tien minuten worden er snel vijftig.
+  const since = session.paused && session.pausedAt ? formatTime(session.pausedAt, locale) : null;
+  const paused = session.paused ? (since ? t(`Gepauzeerd sinds ${since}. `, `Paused since ${since}. `) : t('Gepauzeerd. ', 'Paused. ')) : '';
 
   if (target === null) {
     const next = nextBuilding(live.seconds);
@@ -394,10 +504,20 @@ function clockText(session: AppStudySession, live: LiveBuild | null, elapsed: nu
           : t(`Groter wordt het niet`, `It does not get bigger`)),
     };
   }
-  if (live.finished) {
+  // Ook als je gebouw af is, loopt de pauze van een pomodoro: je tijd staat dan stil, en tot
+  // 23 december 2026 leek de klok vast te hangen onder "Je tijd telt verder".
+  if (live.finished && live.pomodoro?.resting && !session.paused) {
+    return {
+      big: shortClock(live.pomodoro.secondsLeft),
+      line: t('Pauze. Je gebouw is af, daarna telt je tijd verder', 'Break. Your building is finished, your time counts again afterwards'),
+    };
+  }
+  if (live.finished && !(live.pomodoro?.manual && session.paused)) {
     return {
       big: shortClock(live.seconds),
-      line: paused + t(`Het gebouw is af. Je tijd telt verder tot je stopt`, `The building is finished. Your time counts until you stop`),
+      line: session.paused
+        ? paused + t('Het gebouw is af', 'The building is finished')
+        : t(`Het gebouw is af. Je tijd telt verder tot je stopt`, `The building is finished. Your time counts until you stop`),
     };
   }
   // Zelf pauze nemen (intake #43): aftellen tot je pauze, daarna optellen hoelang je langer
@@ -408,17 +528,19 @@ function clockText(session: AppStudySession, live: LiveBuild | null, elapsed: nu
     // Intake #49: ook hoeveel werkblokken dat nog zijn, zoals "Ronde 2 van 4" bij een gewone pomodoro.
     const remaining = target - live.seconds;
     const blocks = Math.max(1, Math.ceil(remaining / session.build.pomodoro.focusSeconds));
-    const rest = t(
-      `Nog ${blocks} ${blocks === 1 ? 'blok' : 'blokken'} (${formatSpan(remaining)}) voor je gebouw`,
-      `${blocks} ${blocks === 1 ? 'block' : 'blocks'} (${formatSpan(remaining)}) left for your building`,
-    );
+    const rest = live.finished
+      ? t('Je gebouw is af', 'Your building is finished')
+      : t(
+          `Nog ${blocks} ${blocks === 1 ? 'blok' : 'blokken'} (${formatSpan(remaining)}) voor je gebouw`,
+          `${blocks} ${blocks === 1 ? 'block' : 'blocks'} (${formatSpan(remaining)}) left for your building`,
+        );
     if (session.paused) {
-      const since = session.pausedAt ? (Date.now() - new Date(session.pausedAt).getTime()) / 1000 : 0;
-      const left = session.build.pomodoro.restSeconds - since;
+      const pausedFor = session.pausedAt ? (Date.now() - new Date(session.pausedAt).getTime()) / 1000 : 0;
+      const left = session.build.pomodoro.restSeconds - pausedFor;
       return left > 0
         ? { big: shortClock(left), line: t('Pauze. Daarna hervat je zelf. ', 'Break. You resume yourself afterwards. ') + rest }
         : {
-            big: shortClock(target - live.seconds),
+            big: shortClock(live.finished ? live.seconds : target - live.seconds),
             line: t('Je pauze is om. Hervat wanneer je klaar bent. ', 'Your break is over. Resume when you are ready. ') + rest,
           };
     }
@@ -444,7 +566,7 @@ function clockText(session: AppStudySession, live: LiveBuild | null, elapsed: nu
   return {
     big: shortClock(target - live.seconds),
     line: session.paused
-      ? t(`Gepauzeerd, nog te gaan van ${formatSpan(target)}`, `Paused, to go of ${formatSpan(target)}`)
+      ? paused + t(`Nog te gaan van ${formatSpan(target)}`, `To go of ${formatSpan(target)}`)
       : t(`nog te gaan van ${formatSpan(target)}`, `to go of ${formatSpan(target)}`),
   };
 }
@@ -517,6 +639,10 @@ const styles = StyleSheet.create({
   rowValue: { ...TYPE.body, color: COLORS.body },
   flipped: { transform: [{ rotate: '180deg' }] },
   hint: { ...TYPE.small, color: COLORS.muted, textAlign: 'center' },
+  switch: { gap: SPACING.sm },
+  switchTitle: { ...TYPE.cardTitle, color: COLORS.ink },
+  switchText: { ...TYPE.body, color: COLORS.body },
+  break: { gap: SPACING.sm },
   warn: { ...TYPE.small, color: COLORS.body, textAlign: 'center', paddingHorizontal: SPACING.md },
   pill: {
     flexDirection: 'row',
