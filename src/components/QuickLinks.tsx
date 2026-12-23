@@ -14,7 +14,7 @@ import {
   type LucideIcon,
 } from 'lucide-react-native';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { PixelRatio, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { QUICK_DEFAULT, QUICK_KEYS, setQuickLinks, useQuickLinks, type QuickKey } from '../homeLayout';
 import { PixelSprite } from '../pixel/PixelSprite';
@@ -165,6 +165,9 @@ export function QuickLinksSheet({ visible, onClose }: { visible: boolean; onClos
   );
 }
 
+/** De regelhoogte van de naam op een tegel, voor de vaste hoogte van de regel eronder. */
+const LABEL_LINE = 18;
+
 const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.md },
   tile: {
@@ -181,9 +184,16 @@ const styles = StyleSheet.create({
   rail: { alignSelf: 'stretch', height: 2, backgroundColor: PIXEL.slate, opacity: 0.5 },
   body: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'flex-end',
+    alignContent: 'flex-start',
     justifyContent: 'space-between',
-    gap: SPACING.sm,
+    columnGap: SPACING.sm,
+    // Past "Ontdek" niet naast een lange naam, dan schuift het naar een tweede regel die
+    // buiten de vaste hoogte valt: de naam blijft heel en elke tegel even hoog.
+    rowGap: 40,
+    height: 10 + Math.ceil(LABEL_LINE * PixelRatio.getFontScale()) + 8 + SPACING.md,
+    overflow: 'hidden',
     paddingHorizontal: SPACING.md,
     paddingTop: 10,
     paddingBottom: SPACING.md,
@@ -194,6 +204,6 @@ const styles = StyleSheet.create({
     borderBottomWidth: 3,
     borderBottomColor: COLORS.yellow,
   },
-  label: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.ink },
+  label: { fontFamily: FONTS.semibold, fontSize: 14, lineHeight: LABEL_LINE, color: COLORS.ink },
   ontdek: { ...TYPE.small, fontSize: 12, color: COLORS.muted },
 });

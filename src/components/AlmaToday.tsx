@@ -149,7 +149,7 @@ function Row({
   // Staat die dag er (nog) niet, dan blijft het gerecht van vandaag staan.
   const highlights = (later ? almaHighlights(later) : null) ?? almaHighlights(restaurant);
   const dishes = highlights?.dishes.map((dish) => dish.name).join(' · ') ?? null;
-  const line = highlights?.kind === 'soep' ? `Soep: ${dishes}` : dishes;
+  const line = highlights?.kind === 'soep' ? t(`Soep: ${dishes}`, `Soup: ${dishes}`) : dishes;
   const photoDish = (later ? photoOf(later) : null) ?? photoOf(restaurant);
   const photo = photoDish?.imageUrl ?? null;
 
@@ -207,8 +207,9 @@ const styles = StyleSheet.create({
   divider: { borderBottomWidth: 1, borderBottomColor: COLORS.line },
   pressed: { backgroundColor: COLORS.paper2 },
   text: { flex: 1, gap: 4 },
-  head: { flexDirection: 'row', alignItems: 'baseline', gap: SPACING.sm },
-  name: { ...TYPE.cardTitle, fontSize: 15, lineHeight: 20, color: COLORS.ink, flexShrink: 0 },
+  // Past het uur niet meer naast de naam ("Alma Quadrivium" op een smal toestel), dan komt het eronder.
+  head: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: SPACING.sm },
+  name: { ...TYPE.cardTitle, fontSize: 15, lineHeight: 20, color: COLORS.ink, flexShrink: 1 },
   status: { flexShrink: 1, fontFamily: FONTS.medium, fontSize: 12.5, color: COLORS.muted },
   statusOpen: { fontFamily: FONTS.semibold, color: COLORS.okInk },
   // Het gerecht van de dag, links: zonder foto zag een rij er levenloos uit.

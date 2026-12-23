@@ -161,7 +161,7 @@ function Lesson({
               <Text style={styles.nowText}>{t('NU', 'NOW')}</Text>
             </View>
           ) : null}
-          <Text style={styles.detail} numberOfLines={1}>
+          <Text style={styles.detail} numberOfLines={2}>
             {[day, type, session.location].filter(Boolean).join(', ')}
           </Text>
         </View>

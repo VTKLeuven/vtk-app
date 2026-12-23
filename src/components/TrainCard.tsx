@@ -233,7 +233,7 @@ function TrainSearchRow({ prefs, needsSetup, onPress }: { prefs: TrainPrefs; nee
       </View>
       <View style={styles.headText}>
         <Text style={styles.title}>{needsSetup ? t('Naar huis met de trein?', 'Going home by train?') : t('Waar wil je naartoe?', 'Where to?')}</Text>
-        <Text style={styles.sub} numberOfLines={1}>
+        <Text style={styles.sub} numberOfLines={2}>
           {hint}
         </Text>
       </View>

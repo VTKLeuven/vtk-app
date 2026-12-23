@@ -12,6 +12,7 @@ import { lookAt } from '../../blokken/sprites';
 import { CAN_LOCK, missingPermissions, setFocusChoice } from '../../focus';
 import { formatSpan } from '../../format';
 import { t } from '../../i18n';
+import { useHeadFrame } from '../../layout';
 import { getPref } from '../../storage';
 import { IS_DARK, IS_NAVY } from '../../theme/mode';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../../theme/tokens';
@@ -99,6 +100,8 @@ export function BlokBezig({
   const subject = session.subject?.trim() ?? '';
   const tasks = session.build?.tasks ?? [];
   const dusk = useDarkness();
+  // Breed is de kop een kaart met lucht errond; de werf eronder is dan even breed.
+  const frame = useHeadFrame();
   const live = liveBuild(session, elapsed);
   const required = lockRequired(overview);
   const resting = Boolean(live?.pomodoro?.resting) && !session.paused;
@@ -151,7 +154,7 @@ export function BlokBezig({
   return (
     <View>
       {live ? (
-        <View style={[styles.site, { backgroundColor: site }]}>
+        <View style={[styles.site, frame && { marginHorizontal: frame.marginHorizontal }, { backgroundColor: site }]}>
           <BuildingImage
             building={live.building}
             progress={live.progress}
@@ -428,7 +431,9 @@ function clockText(session: AppStudySession, live: LiveBuild | null, elapsed: nu
   }
   return {
     big: shortClock(target - live.seconds),
-    line: paused + t(`nog te gaan van ${formatSpan(target)}`, `to go of ${formatSpan(target)}`),
+    line: session.paused
+      ? t(`Gepauzeerd, nog te gaan van ${formatSpan(target)}`, `Paused, to go of ${formatSpan(target)}`)
+      : t(`nog te gaan van ${formatSpan(target)}`, `to go of ${formatSpan(target)}`),
   };
 }
 

@@ -550,7 +550,7 @@ function Builds({ city, theme, all, onToggle }: { city: AppStudyCity; theme: str
                 {buildingName(build.building)}
                 {build.completed ? '' : t(', ingestort', ', collapsed')}
               </Text>
-              <Text style={styles.hint} numberOfLines={1}>
+              <Text style={styles.hint} numberOfLines={2}>
                 {WHEN.format(new Date(build.startedAt))}
                 {build.subject ? `, ${build.subject}` : ''}
               </Text>

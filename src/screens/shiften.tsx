@@ -448,7 +448,7 @@ function ShiftRow({
             {shift.name}
           </Text>
           <View style={styles.meta}>
-            <Text style={[styles.hint, styles.metaText]} numberOfLines={1}>
+            <Text style={[styles.hint, styles.metaText]} numberOfLines={3}>
               {[shift.location, shift.openToInternationals ? 'English ok' : null].filter(Boolean).join(' · ')}
             </Text>
             {shift.reward > 0 ? (
