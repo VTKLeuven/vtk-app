@@ -457,6 +457,11 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
   als er iets gepland of in te halen is, of vanaf vijf weken voor een examen; je volgende
   examen staat er bewust niet bij, dat toont de kop al. Twee lokale meldingen, standaard uit
   (Meldingen › Blokkalender): de avond voor een examen en 's ochtends wat je die dag plande.
+- `src/screens/punten.tsx`, `src/grades.ts` - Punten berekenen (december 2026, vanuit Kalender ›
+  Planning › Blok en Zoeken): gemiddelde gewogen op studiepunten, wat je op een examen nog
+  moet halen na een project of toets, en wat de rest moet zijn voor het gemiddelde dat je wil.
+  **Enkel op het toestel**, weg bij het uitloggen, en het blijft een rekenmachine: zeg er niets
+  over slagen, tolereren of een graad, want dat beslist KU Leuven per opleiding.
 - `src/campus/` - geografie, positiebepaling (`expo-location`) en wandelroutes
   op campus Arenberg voor de lokalenzoeker (`src/screens/lokalen.tsx`).
 - `src/alma.ts`, `src/screens/alma.tsx`, `src/components/AlmaToday.tsx` - de

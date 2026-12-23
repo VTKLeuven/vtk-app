@@ -121,6 +121,7 @@ export const TAB_ROUTES = {
     'zoeken',
     // Instellingen: alles wat je aan de app zelf kiest (december 2026). `/instellingen` is de servermodal.
     'voorkeuren',
+    'punten',
     // Je bibliotheek kiezen, vanuit Instellingen.
     'bib',
     'alma',

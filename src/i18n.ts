@@ -5,7 +5,7 @@ import { restartApp } from './restart';
  * De taal van de app: Nederlands of Engels.
  *
  * **Standaard Nederlands.** Bij de eerste start kies je (`LanguageChoice` in
- * `app/_layout.tsx`); later kan het onder Meer › je naam. De keuze stuurt twee
+ * `app/_layout.tsx`); later kan het onder Meer › Instellingen. De keuze stuurt twee
  * dingen: welke inhoud de server geeft (`?locale=`, via `useApp().locale`) en
  * welke tekst de app zelf toont (`t`).
  *

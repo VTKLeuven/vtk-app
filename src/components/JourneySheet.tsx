@@ -1,6 +1,6 @@
 import { Bell, BellRing, CalendarPlus, Check, ChevronLeft, ChevronRight, Footprints, House, MapPin, Pin, TrainFront } from 'lucide-react-native';
 import { useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { AppBusRide, AppPoint } from '../api/contract';
 import {
@@ -22,6 +22,7 @@ import {
 } from '../bus';
 import { formatTime } from '../format';
 import { t } from '../i18n';
+import { alertNotificationsOff } from '../notificationsOff';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../theme/tokens';
 import type { Train, Trip } from '../trains';
 import { chooseTripCalendar } from '../tripCalendar';
@@ -513,12 +514,7 @@ export function AlarmButton({ plan, active, now, locale, wide = true }: { plan: 
     setBusy(true);
     const ok = await setBusAlarm(active ? null : plan);
     setBusy(false);
-    if (!ok) {
-      Alert.alert(
-        t('Meldingen staan uit', 'Notifications are off'),
-        t('Zet meldingen voor VTK aan in de instellingen van je toestel om een melding te krijgen.', 'Turn on notifications for VTK in your device settings to get a notification.'),
-      );
-    }
+    if (!ok) alertNotificationsOff();
   };
   // Kort, want de knop staat naast "Ik neem deze" en de agenda; dat ze aan staat, zegt het belletje.
   const label = t(`Melding om ${clockOf(when, locale)}`, `Notify at ${clockOf(when, locale)}`);

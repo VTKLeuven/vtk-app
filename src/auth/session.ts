@@ -2,6 +2,7 @@ import { clearBlokReminders } from '../blokReminders';
 import { apiFetch, ApiError, baseUrl } from '../api/client';
 import { endDemoSession, isDemoSession } from '../demo/demo';
 import { resetFocus } from '../focus';
+import { clearGrades } from '../grades';
 import { IS_EN } from '../i18n';
 import { clearManifests } from '../scanner/storage';
 import { clearSearches } from '../recentSearches';
@@ -69,12 +70,14 @@ function pathOf(url: string): string {
  * Uitloggen op de server; het cookie verdwijnt daarmee ook uit de WebView. De
  * leescache gaat mee weg, want die hoort bij het account dat net vertrok, en de
  * manifesten van de scanner ook: dat zijn namenlijsten die bij zijn scanrechten
- * hoorden, de meldingen over zijn examens (`src/blokReminders.ts`) en wat er laatst gezocht is.
+ * hoorden, de meldingen over zijn examens (`src/blokReminders.ts`) wat er laatst
+ * gezocht is en de ingevulde punten (`src/grades.ts`).
  * Het slot op de andere apps gaat eraf (`src/focus.ts`). De wachtrij van de scanner blijft staan (zie `scanner/storage.ts`).
  */
 export async function signOut(): Promise<void> {
   await clearBlokReminders();
   clearSearches();
+  clearGrades();
   if (isDemoSession()) {
     endDemoSession();
     clearManifests();

@@ -2,6 +2,7 @@ import * as WebBrowser from 'expo-web-browser';
 import {
   ArrowRight,
   BookOpen,
+  Calculator,
   CalendarCheck,
   CalendarDays,
   CalendarRange,
@@ -27,6 +28,7 @@ import { setNextStudy } from '../../blokken/next';
 import { formatSpan } from '../../format';
 import { t } from '../../i18n';
 import { kurtLinkFor, useFavoriteLibrary } from '../../library';
+import { useTabRouter } from '../../navigation';
 import { buildBlok, dayDistance, monthWeeks, shiftMonth, type BlokCourse, type BlokView as Blok } from '../../planning/blok';
 import { addDays, shortDay } from '../../planning/grid';
 import { taskOn } from '../../planning/spread';
@@ -61,6 +63,7 @@ export function BlokView({
   header: React.ReactNode;
   onOpenStudies: () => void;
 }) {
+  const router = useTabRouter();
   const data = handle.data!;
   const view = useMemo(() => buildBlok(data), [data]);
   const [selected, setSelected] = useState(view.today);
@@ -178,6 +181,17 @@ export function BlokView({
             >
               <CalendarRange size={18} color={COLORS.strong} />
               <Text style={styles.actionText}>{t('Leerstof verdelen over dagen', 'Spread material over days')}</Text>
+              <ChevronRight size={18} color={COLORS.muted} />
+            </Pressable>
+            <Pressable
+              key="punten"
+              accessibilityRole="button"
+              accessibilityHint={t('Je gemiddelde, en wat je nog moet halen', 'Your average, and what you still need')}
+              onPress={() => router.push('/punten')}
+              style={({ pressed }) => [styles.action, pressed && styles.pressed]}
+            >
+              <Calculator size={18} color={COLORS.strong} />
+              <Text style={styles.actionText}>{t('Punten berekenen', 'Grade calculator')}</Text>
               <ChevronRight size={18} color={COLORS.muted} />
             </Pressable>
           </CardList>

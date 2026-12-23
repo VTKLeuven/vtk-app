@@ -21,7 +21,8 @@ import {
 import { messageFor, useResource } from '../../api/useResource';
 import { HeadButton, PageHead } from '../../components/PageHead';
 import { shareGroupCode } from '../../components/studies/BlokGroep';
-import { Button, Card, ErrorState, Loading, SectionHeading } from '../../components/ui';
+import { ScreenState } from '../../components/ScreenState';
+import { Button, Card, ErrorState, SectionHeading } from '../../components/ui';
 import { formatSpan } from '../../format';
 import { useTabRouter } from '../../navigation';
 import { COLORS, RADIUS, SPACING, TYPE } from '../../theme/tokens';
@@ -153,7 +154,7 @@ export default function StudiegroepInstellingenScreen() {
     );
   };
 
-  if (resource.loading && !resource.data) return <Loading label={t('Groep ophalen', 'Loading group')} />;
+  if (resource.loading && !resource.data) return <ScreenState title={t('Blokgroep', 'Study group')} resource={resource} label={t('Groep ophalen', 'Loading group')} />;
   if (!group) {
     return (
       <>
