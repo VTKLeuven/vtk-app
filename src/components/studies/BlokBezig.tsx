@@ -323,6 +323,17 @@ function clockText(session: AppStudySession, live: LiveBuild | null, elapsed: nu
     };
   }
   if (live.finished) {
+    // Ook nadat het gebouw af is, loopt een automatische pomodoro met pauzes door (net zoals in
+    // `widget.ts`): tijdens zo'n pauze zijn de apps open en telt de klok niet, dus toon de pauze.
+    if (!session.paused && live.pomodoro && !live.pomodoro.manual && live.pomodoro.resting) {
+      return {
+        big: shortClock(live.pomodoro.secondsLeft),
+        line: t(
+          'Het gebouw is af. Nu pauze, daarna telt je tijd verder',
+          'The building is finished. Break time, then your time counts again',
+        ),
+      };
+    }
     return {
       big: shortClock(live.seconds),
       line: paused + t(`Het gebouw is af. Je tijd telt verder tot je stopt`, `The building is finished. Your time counts until you stop`),

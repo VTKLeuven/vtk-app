@@ -453,8 +453,46 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
     await act({ kind: 'stop', stopwatch: session.build?.mode === 'stopwatch' });
   };
 
-  /** "Nee, laat alles meetellen" (intake #44): de tijd zonder de app telt, en de teller loopt door. */
-  const keepAway = () => call(() => updateStudySession({ action: 'countAway', ...lockReport(session) }));
+  /**
+   * "Nee, laat alles meetellen" (intake #44): de tijd zonder de app telt, en de teller loopt
+   * door. Stond het slot op dit toestel aan voor het bij `awaySince` open ging, dan zetten we
+   * het voor de rest van de sessie weer aan (de server knipt het stuk zonder slot ertussen
+   * netjes apart op `lockLostAt`).
+   */
+  const keepAway = async () => {
+    if (!session || busy) return;
+    const owned = Boolean(session.locked && ownsLock(session));
+    const report = lockReport(session);
+    setBusy(true);
+    setProblem(null);
+    try {
+      let nextOverview = await updateStudySession({ action: 'countAway', ...report });
+      let claim = false;
+      const next = nextOverview.session;
+      if (owned && next && !next.paused && !next.awaySince && (!next.locked || !isLockedHere(next))) {
+        const locked = await lockApps(next.closesAt, (until) => focusWindows(next, Date.now(), until));
+        if (locked) {
+          claim = true;
+          if (!next.locked) {
+            try {
+              nextOverview = await updateStudySession({ action: 'heartbeat', locked: true, ...(await allowedAppsReport()) });
+            } catch (error) {
+              unlockApps();
+              claim = false;
+              setProblem(messageFor(error instanceof Error ? error : null));
+            }
+          }
+        } else if (lockError()) {
+          setProblem(lockFailed());
+        }
+      }
+      applyOverview(nextOverview, claim);
+    } catch (error) {
+      setProblem(messageFor(error instanceof Error ? error : null));
+    } finally {
+      setBusy(false);
+    }
+  };
 
   /**
    * "Ja": stoppen op het moment dat je koos. Eerst telt de server tot daar (`countAway` met
