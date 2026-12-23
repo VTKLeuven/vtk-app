@@ -1,4 +1,6 @@
 import type { AppPlanning, AppPlanningTask, AppStudyTask } from '../api/contract';
+import { openItems } from '../planning/blok';
+import { daysBetween } from '../planning/grid';
 
 /**
  * De blokkalender en Samen blokken aan elkaar (december 2026): wat je voor vandaag plande,
@@ -30,6 +32,22 @@ export function plannedFor(planning: AppPlanning | null, today: string): Planned
       subject: subjectOf(task),
       task: task.title === task.subjectLabel ? null : task.title.slice(0, TASK_LENGTH),
     }));
+}
+
+/** Zoveel dagen vooruit staat een deadline bij "Waaraan werk je?", en hoogstens zoveel. */
+const DEADLINE_DAYS = 14;
+const MAX_DEADLINES = 4;
+
+/**
+ * De deadlines waar je nu aan kan werken: binnen twee weken, of net gemist. Vink je er zo een af
+ * in een sessie, dan blijft ze in je planning open staan: eraan gewerkt is niet ingediend.
+ */
+export function deadlinesFor(planning: AppPlanning | null, today: string): (Planned & { date: string })[] {
+  if (!planning) return [];
+  return openItems(planning)
+    .filter((item) => item.kind === 'deadline' && daysBetween(today, item.date) <= DEADLINE_DAYS && daysBetween(item.date, today) <= DEADLINE_DAYS)
+    .slice(0, MAX_DEADLINES)
+    .map((item) => ({ id: item.id, subject: item.subjectLabel.slice(0, SUBJECT_LENGTH), task: item.title.slice(0, TASK_LENGTH), date: item.date }));
 }
 
 /**

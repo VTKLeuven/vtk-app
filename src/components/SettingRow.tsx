@@ -52,7 +52,7 @@ export function SettingRow({
         {hint ? <Text style={styles.hint}>{hint}</Text> : null}
       </View>
       {value ? (
-        <Text style={[styles.value, value.length <= SHORT && styles.fixed]} numberOfLines={1}>
+        <Text style={[styles.value, value.length <= SHORT && styles.fixed]} numberOfLines={2}>
           {value}
         </Text>
       ) : null}

@@ -134,7 +134,7 @@ function SongRow({
         pressed && styles.pressed,
       ]}
     >
-      <Text style={styles.title} numberOfLines={2}>
+      <Text style={styles.title}>
         {song.t}
       </Text>
       <View style={styles.pages}>

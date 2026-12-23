@@ -3,9 +3,10 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { STUDY_MAX_TASKS, type AppPlanning } from '../../api/contract';
-import { plannedFor, type Planned } from '../../blokken/planned';
+import { deadlinesFor, plannedFor, type Planned } from '../../blokken/planned';
 import { subjectSections, type SubjectSection } from '../../blokken/subjects';
 import { t } from '../../i18n';
+import { dayDistance } from '../../planning/blok';
 import { nowInLeuven } from '../../planning/now';
 import { getPref, setPref } from '../../storage';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../../theme/tokens';
@@ -37,7 +38,7 @@ const SECTION_TITLES: Record<SubjectSection['key'], string> = {
  * taken voor deze sessie. Alles telt meteen; een vak aantikken sluit het blad, Klaar ook.
  *
  * Staat er vandaag iets op je blokkalender, dan staat dat helemaal bovenaan: een tik zet het
- * vak en de taak klaar (`src/blokken/planned.ts`).
+ * vak en de taak klaar (`src/blokken/planned.ts`). Daaronder de deadlines van de komende twee weken.
  *
  * Daarna komt het vrije veld, dan je favorieten (de ster, bewaard op dit toestel), en daaronder de
  * rest per semester, met het lopende open (`subjectSections`).
@@ -83,6 +84,7 @@ export function SubjectPicker({
   };
 
   const planned = onTasks ? plannedFor(planning, today) : [];
+  const deadlines = onTasks ? deadlinesFor(planning, today) : [];
   const isPicked = (item: Planned) => (item.task ? tasks.includes(item.task) : value !== '' && same(value) === same(item.subject));
   const pickPlanned = (item: Planned) => {
     if (item.task && tasks.includes(item.task)) return onTasks?.(tasks.filter((task) => task !== item.task));
@@ -95,6 +97,25 @@ export function SubjectPicker({
     if (item.task) onTasks?.([...kept, item.task].slice(-STUDY_MAX_TASKS));
     else if (kept.length !== tasks.length) onTasks?.(kept);
   };
+
+  const plannedRow = (item: Planned, detail: string) => (
+    <Pressable
+      key={item.id}
+      accessibilityRole="checkbox"
+      accessibilityState={{ checked: isPicked(item) }}
+      accessibilityLabel={[item.task ?? item.subject, detail].filter(Boolean).join(', ')}
+      onPress={() => pickPlanned(item)}
+      style={({ pressed }) => [styles.option, styles.planned, pressed && styles.disabled]}
+    >
+      <View style={styles.plannedText}>
+        <Text style={styles.optionText} numberOfLines={2}>
+          {item.task ?? item.subject}
+        </Text>
+        {detail ? <Text style={styles.plannedSubject}>{detail}</Text> : null}
+      </View>
+      {isPicked(item) ? <Check color={COLORS.strong} size={19} /> : <Plus color={COLORS.muted} size={19} />}
+    </Pressable>
+  );
 
   const row = (item: string) => {
     const active = value === item;
@@ -139,29 +160,16 @@ export function SubjectPicker({
       {planned.length > 0 ? (
         <>
           <Text style={styles.heading}>{t('Op je planning vandaag', 'On your plan today')}</Text>
-          <CardList>
-            {planned.map((item) => (
-              <Pressable
-                key={item.id}
-                accessibilityRole="checkbox"
-                accessibilityState={{ checked: isPicked(item) }}
-                accessibilityLabel={[item.subject, item.task].filter(Boolean).join(': ')}
-                onPress={() => pickPlanned(item)}
-                style={({ pressed }) => [styles.option, styles.planned, pressed && styles.disabled]}
-              >
-                <View style={styles.plannedText}>
-                  <Text style={styles.optionText} numberOfLines={2}>
-                    {item.task ?? item.subject}
-                  </Text>
-                  {item.task && item.subject ? <Text style={styles.plannedSubject}>{item.subject}</Text> : null}
-                </View>
-                {isPicked(item) ? <Check color={COLORS.strong} size={19} /> : <Plus color={COLORS.muted} size={19} />}
-              </Pressable>
-            ))}
-          </CardList>
-          <Text style={styles.heading}>{t('Of kies zelf', 'Or choose yourself')}</Text>
+          <CardList>{planned.map((item) => plannedRow(item, item.task ? item.subject : ''))}</CardList>
         </>
       ) : null}
+      {deadlines.length > 0 ? (
+        <>
+          <Text style={styles.heading}>{t('Deadlines die eraan komen', 'Upcoming deadlines')}</Text>
+          <CardList>{deadlines.map((item) => plannedRow(item, `${item.subject}, ${dayDistance(item.date, today)}`))}</CardList>
+        </>
+      ) : null}
+      {planned.length + deadlines.length > 0 ? <Text style={styles.heading}>{t('Of kies zelf', 'Or choose yourself')}</Text> : null}
       <TextInput
         value={typed}
         onChangeText={(text) => {
