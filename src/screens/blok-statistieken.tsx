@@ -193,6 +193,8 @@ function Details({ stats, onChanged }: { stats: AppStudyStats; onChanged: () => 
   const planning = useResource('planning', () => fetchPlanning(locale), locale, viewer !== null && bootstrap?.abilities?.planning === true);
   const exams = planning.data?.block?.exams ?? [];
   const { date: today } = nowInLeuven();
+  // Wat je in je blokkalender voor deze dagen plande; wat nog moet komen, telt nog niet mee.
+  const planned = (planning.data?.block?.tasks ?? []).filter((task) => task.date >= stats.from && task.date <= stats.to && (task.date <= today || task.done));
   const studied = stats.days.filter((day) => day.seconds > 0);
   const best = studied.reduce((top, day) => (day.seconds > top.seconds ? day : top), studied[0]);
   const goals = stats.days.filter((day) => day.goalMet).length;
@@ -216,6 +218,9 @@ function Details({ stats, onChanged }: { stats: AppStudyStats; onChanged: () => 
                 {best ? <Fact label={t(`Beste dag, ${shortDay(best.date)}`, `Best day, ${shortDay(best.date)}`)} value={formatSpan(best.seconds)} /> : null}
               </>
             )}
+            {planned.length > 0 ? (
+              <Fact label={t('Geplande taken af', 'Planned tasks done')} value={t(`${planned.filter((task) => task.done).length} van ${planned.length}`, `${planned.filter((task) => task.done).length} of ${planned.length}`)} />
+            ) : null}
           </FactGroup>
           <FactGroup title={t('Hoe je studeert', 'How you study')}>
             <Fact label={t('Gaan zitten', 'Sat down')} value={t(`${stats.sessions} keer`, count(stats.sessions, 'time', 'times'))} />
