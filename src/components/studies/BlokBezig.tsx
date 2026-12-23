@@ -1,8 +1,8 @@
-import { ChevronDown, Lock, LockOpen, Pause, Play, SkipForward, Square } from 'lucide-react-native';
+import { ChevronDown, ChevronRight, FileText, Lock, LockOpen, Maximize2, Pause, Play, SkipForward, Square } from 'lucide-react-native';
 import { useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import type { AppStudyOverview, AppStudySession, AppStudyTask } from '../../api/contract';
+import { STUDY_MAX_TASKS, type AppStudyOverview, type AppStudySession, type AppStudyTask } from '../../api/contract';
 import { buildingName } from '../../blokken/buildings';
 import { liveBuild, nextBuilding, type LiveBuild } from '../../blokken/clock';
 import { isNight } from '../../blokken/daylight';
@@ -15,8 +15,9 @@ import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../../theme/tokens';
 import { CARD_SHADOW } from '../HomeSection';
 import { CardList } from '../ui';
 import { BuildingImage } from './blokArt';
+import { BlokKlok } from './BlokKlok';
 import { CANNOT_LOCK, LockLine, lockRequired } from './BlokSlot';
-import { TaskList } from './BlokTaken';
+import { TaskAdder, TaskList } from './BlokTaken';
 import { FocusSheet } from './FocusSheet';
 
 /** "54:12", en "1:04:12" boven het uur. */
@@ -42,6 +43,8 @@ export function BlokBezig({
   onSkipBreak,
   onStop,
   onTasks,
+  onSubject,
+  onDocuments,
   footer,
 }: {
   overview: AppStudyOverview;
@@ -54,11 +57,16 @@ export function BlokBezig({
   onSkipBreak: () => void;
   onStop: () => void;
   onTasks: (buildId: string, tasks: AppStudyTask[]) => void;
+  /** Een ander vak kiezen; de hele sessie telt dan daarvoor. */
+  onSubject: () => void;
+  /** De documenten van je vak op Burgieclan; ontbreekt als het geen vak van daar is. */
+  onDocuments?: () => void;
   /** Je groep, als rij onder je taken. */
   footer?: React.ReactNode;
 }) {
   const [focusSheet, setFocusSheet] = useState(false);
   const [showTasks, setShowTasks] = useState(false);
+  const [bigClock, setBigClock] = useState(false);
   const tasks = session.build?.tasks ?? [];
   const night = isNight();
   const live = liveBuild(session, elapsed);
@@ -100,6 +108,15 @@ export function BlokBezig({
                 : buildingName(live.building)
             }
           />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('Grote klok, het scherm blijft aan', 'Large clock, the screen stays on')}
+            hitSlop={6}
+            onPress={() => setBigClock(true)}
+            style={({ pressed }) => [styles.expand, pressed && styles.pressed]}
+          >
+            <Maximize2 color={COLORS.strong} size={17} />
+          </Pressable>
         </View>
       ) : null}
 
@@ -149,8 +166,21 @@ export function BlokBezig({
         </View>
 
         <CardList>
-          {tasks.length > 0 ? (
-            <View>
+          <Pressable
+            key="vak"
+            accessibilityRole="button"
+            accessibilityHint={t('Tik om je vak te wijzigen', 'Tap to change your course')}
+            disabled={busy}
+            onPress={onSubject}
+            style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+          >
+            <Text style={styles.rowTitle} numberOfLines={1}>
+              {session.subject ?? t('Vak kiezen', 'Choose a course')}
+            </Text>
+            <ChevronRight color={COLORS.muted} size={18} />
+          </Pressable>
+          {session.build ? (
+            <View key="taken">
               <Pressable
                 accessibilityRole="button"
                 accessibilityState={{ expanded: showTasks }}
@@ -159,19 +189,46 @@ export function BlokBezig({
               >
                 <Text style={styles.rowTitle}>{t('Taken', 'Tasks')}</Text>
                 <Text style={styles.rowValue}>
-                  {t(`${tasks.filter((task) => task.done).length} van ${tasks.length}`, `${tasks.filter((task) => task.done).length} of ${tasks.length}`)}
+                  {tasks.length > 0
+                    ? t(`${tasks.filter((task) => task.done).length} van ${tasks.length}`, `${tasks.filter((task) => task.done).length} of ${tasks.length}`)
+                    : t('Toevoegen', 'Add')}
                 </Text>
                 <View style={showTasks ? styles.flipped : null}>
                   <ChevronDown color={COLORS.muted} size={18} />
                 </View>
               </Pressable>
-              {showTasks ? <TaskList tasks={tasks} onChange={(next) => onTasks(session.build!.id, next)} /> : null}
+              {showTasks ? (
+                <>
+                  <TaskList tasks={tasks} onChange={(next) => onTasks(session.build!.id, next)} />
+                  {tasks.length < STUDY_MAX_TASKS ? <TaskAdder tasks={tasks} onChange={(next) => onTasks(session.build!.id, next)} /> : null}
+                </>
+              ) : null}
             </View>
+          ) : null}
+          {onDocuments ? (
+            <Pressable key="documenten" accessibilityRole="button" onPress={onDocuments} style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
+              <Text style={styles.rowTitle} numberOfLines={1}>
+                {t('Documenten op Burgieclan', 'Documents on Burgieclan')}
+              </Text>
+              <FileText color={COLORS.muted} size={18} />
+            </Pressable>
           ) : null}
           {footer}
         </CardList>
       </View>
 
+      {bigClock ? (
+        <BlokKlok
+          time={big}
+          line={[line, session.subject].filter(Boolean).join('\n')}
+          progress={live?.progress ?? 0}
+          paused={session.paused}
+          resting={resting}
+          busy={busy}
+          onPause={onPause}
+          onClose={() => setBigClock(false)}
+        />
+      ) : null}
       {focusSheet ? (
         <FocusSheet
           onClose={() => setFocusSheet(false)}
@@ -187,9 +244,8 @@ export function BlokBezig({
 }
 
 function clockText(session: AppStudySession, live: LiveBuild | null, elapsed: number): { big: string; line: string } {
-  const at = session.subject ? t(`, aan ${session.subject}`, `, on ${session.subject}`) : '';
   if (!live || !session.build) {
-    return { big: shortClock(session.seconds + (session.paused ? 0 : elapsed)), line: session.subject ?? t('Bezig', 'Busy') };
+    return { big: shortClock(session.seconds + (session.paused ? 0 : elapsed)), line: t('Bezig', 'Busy') };
   }
   const target = session.build.targetSeconds;
   const paused = session.paused ? t('Gepauzeerd. ', 'Paused. ') : '';
@@ -202,14 +258,14 @@ function clockText(session: AppStudySession, live: LiveBuild | null, elapsed: nu
       line:
         paused +
         (next
-          ? t(`Nog ${left} min tot je ${live.finished ? 'volgende' : 'eerste'} gebouw${at}`, `${left} min to your ${live.finished ? 'next' : 'first'} building${at}`)
-          : t(`Groter wordt het niet${at}`, `It does not get bigger${at}`)),
+          ? t(`Nog ${left} min tot je ${live.finished ? 'volgende' : 'eerste'} gebouw`, `${left} min to your ${live.finished ? 'next' : 'first'} building`)
+          : t(`Groter wordt het niet`, `It does not get bigger`)),
     };
   }
   if (live.finished) {
     return {
       big: shortClock(live.seconds),
-      line: paused + t(`Het gebouw is af. Je tijd telt verder tot je stopt${at}`, `The building is finished. Your time counts until you stop${at}`),
+      line: paused + t(`Het gebouw is af. Je tijd telt verder tot je stopt`, `The building is finished. Your time counts until you stop`),
     };
   }
   if (live.pomodoro) {
@@ -220,12 +276,12 @@ function clockText(session: AppStudySession, live: LiveBuild | null, elapsed: nu
         paused +
         (resting
           ? t(`Pauze, daarna ronde ${round + 1} van ${rounds}`, `Break, then round ${round + 1} of ${rounds}`)
-          : t(`Ronde ${round} van ${rounds}${at}`, `Round ${round} of ${rounds}${at}`)),
+          : t(`Ronde ${round} van ${rounds}`, `Round ${round} of ${rounds}`)),
     };
   }
   return {
     big: shortClock(target - live.seconds),
-    line: paused + t(`nog te gaan van ${formatSpan(target)}${at}`, `to go of ${formatSpan(target)}${at}`),
+    line: paused + t(`nog te gaan van ${formatSpan(target)}`, `to go of ${formatSpan(target)}`),
   };
 }
 
@@ -268,6 +324,17 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.yellow,
     borderBottomLeftRadius: 32,
     borderBottomRightRadius: 32,
+  },
+  expand: {
+    position: 'absolute',
+    right: SPACING.lg,
+    bottom: SPACING.lg,
+    width: 40,
+    height: 40,
+    borderRadius: RADIUS.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: COLORS.raised,
   },
   siteDark: { backgroundColor: COLORS.band },
   body: { padding: SPACING.lg, gap: SPACING.md },

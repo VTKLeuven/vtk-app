@@ -1986,6 +1986,9 @@ export async function handleDemoRequest(
       advanceDemoStudySession(nowMs);
       const finished = state.studySession ? Math.max(60, state.studySession.seconds) : 0;
       const subject = state.studySession?.subject ?? null;
+      const built = state.studySession?.build ?? null;
+      const completed = Boolean(built && (built.targetSeconds === null || finished >= built.targetSeconds));
+      const time = state.studySession?.locked ? Math.floor(finished / 60) : 0;
       state.studyTodaySeconds += finished;
       state.studySession = null;
       state.studySessionTickAt = null;
@@ -1993,8 +1996,13 @@ export async function handleDemoRequest(
         finishedSeconds: finished,
         subject,
         overview: buildStudyOverview(),
-        build: null,
-        reward: null,
+        // Zoals op de site: onder de vijf minuten blijft er niets staan.
+        build:
+          built && finished >= 300
+            ? { id: built.id, building: built.building, startedAt: built.startedAt, seconds: finished, completed, subject, coins: time + (completed ? 10 : 0) }
+            : null,
+        tasks: built?.tasks ?? [],
+        reward: { time, finished: completed ? 10 : 0, streak: 0, total: time + (completed ? 10 : 0), capped: false },
       };
       return result;
     }

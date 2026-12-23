@@ -7,13 +7,16 @@ import { chooseStopwatchBuilding } from '../../api/endpoints';
 import { messageFor } from '../../api/useResource';
 import { AVATARS, EARNED_HOW } from '../../blokken/avatars';
 import { ACHIEVEMENT_IN_TIME, ACHIEVEMENT_TEXT, TIER_NAMES, buildingFact, buildingName, landmarkLine, landmarkProgress, minutesOf } from '../../blokken/buildings';
+import { BREAK_MINUTES, endBreak, startBreak, useBreakUntil } from '../../blokken/breather';
 import { isNight } from '../../blokken/daylight';
-import { formatSpan } from '../../format';
+import { formatSpan, formatTime } from '../../format';
 import { t } from '../../i18n';
+import { alertNotificationsOff } from '../../notificationsOff';
+import { useApp } from '../../state/app';
 import { IS_DARK } from '../../theme/mode';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../../theme/tokens';
 import { Button, Card } from '../ui';
-import { AvatarImage, BuildingImage, Coins, LandmarkImage, ProgressBar } from './blokArt';
+import { AvatarImage, BuildingImage, Choices, Coins, LandmarkImage, ProgressBar } from './blokArt';
 import { Instorting } from './BlokInstorting';
 import { TaskList } from './BlokTaken';
 
@@ -252,12 +255,48 @@ export function BlokKlaar({
           </Card>
         ) : null}
 
+        <BreakCard subject={build.subject} />
+
         <View style={styles.buttons}>
           <Button label={t('Bekijk mijn Leuven', 'See my Leuven')} onPress={onCity} />
           <Button label={t('Sluiten', 'Close')} variant="ghost" onPress={onClose} />
         </View>
       </ScrollView>
     </Modal>
+  );
+}
+
+/** Even pauze, met een melding als ze voorbij is. Nog eens tikken op je keuze stopt ze. */
+function BreakCard({ subject }: { subject: string | null }) {
+  const { locale } = useApp();
+  const until = useBreakUntil();
+  const [minutes, setMinutes] = useState<number | null>(null);
+  const choose = (next: number | null) => {
+    if (next === null || next === minutes) {
+      setMinutes(null);
+      endBreak();
+      return;
+    }
+    setMinutes(next);
+    void startBreak(next, subject).then((allowed) => {
+      if (!allowed) alertNotificationsOff();
+    });
+  };
+  const time = formatTime(new Date(until).toISOString(), locale);
+  return (
+    <Card style={styles.card}>
+      <Text style={styles.cardTitle}>{t('Even pauze?', 'Take a break?')}</Text>
+      <Choices
+        value={minutes}
+        options={BREAK_MINUTES.map((value) => ({ value: value as number | null, label: `${value} min` }))}
+        onChange={choose}
+      />
+      <Text style={styles.small}>
+        {minutes === null
+          ? t('Je krijgt een melding als ze voorbij is.', 'You get a notification when it is over.')
+          : t(`Tot ${time}. Je vak staat straks weer klaar.`, `Until ${time}. Your course will be ready when you return.`)}
+      </Text>
+    </Card>
   );
 }
 

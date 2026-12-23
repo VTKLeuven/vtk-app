@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronRight, Lock } from 'lucide-react-native';
+import { ChevronDown, ChevronRight, Coffee, Lock, X } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -16,10 +16,14 @@ import {
 import { STUDY_BUILDINGS, STUDY_POMODOROS, type AppPlanning, type AppStudyMode, type AppStudyOverview, type AppStudyTask } from '../../api/contract';
 import { fetchStudyOverview, updateStudyShop } from '../../api/endpoints';
 import { buildingName, landmarkLine, minutesOf } from '../../blokken/buildings';
+import { endBreak, useBreakUntil } from '../../blokken/breather';
+import { lastStudy, rememberStudy } from '../../blokken/last';
 import { setNextStudy, useNextStudy, type NextStudy } from '../../blokken/next';
+import { SUBJECT_LENGTH, TASK_LENGTH } from '../../blokken/planned';
 import { CAN_LOCK, allowedCount, focusChoice, missingPermissions, setFocusChoice } from '../../focus';
-import { formatSpan } from '../../format';
+import { formatSpan, formatTime } from '../../format';
 import { t } from '../../i18n';
+import { useApp } from '../../state/app';
 import { getPref, setPref } from '../../storage';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../../theme/tokens';
 import { usePagerLock } from '../TabPager';
@@ -101,16 +105,17 @@ export function BlokStart({
   const [mode, setMode] = useState<AppStudyMode>(savedMode);
   const [building, setBuilding] = useState(savedBuilding);
   const [pomodoro, setPomodoro] = useState(() => (getPref(POMODORO_PREF) === '1' ? 1 : 0));
-  const [subject, setSubject] = useState('');
-  const [tasks, setTasks] = useState<string[]>([]);
+  // Na een sessie staat klaar waar je mee bezig was, tot morgen (`src/blokken/last.ts`).
+  const [last] = useState(lastStudy);
+  const [subject, setSubject] = useState(last?.subject ?? '');
+  const [tasks, setTasks] = useState<string[]>(last?.tasks ?? []);
   // Een taak uit je blokkalender waarvan je de timer aantikte: vak en taak staan al klaar.
   const wish = useNextStudy();
   const [applied, setApplied] = useState<NextStudy | null>(null);
   if (wish && wish !== applied) {
     setApplied(wish);
-    setSubject(wish.subject.slice(0, 60));
-    // Zo lang als een taak hier mag zijn (`BlokTaken`).
-    setTasks(wish.task ? [wish.task.slice(0, 80)] : []);
+    setSubject(wish.subject.slice(0, SUBJECT_LENGTH));
+    setTasks(wish.task ? [wish.task.slice(0, TASK_LENGTH)] : []);
   }
   const [choice, setChoice] = useState(focusChoice);
   const [sheet, setSheet] = useState<Open | null>(null);
@@ -164,13 +169,16 @@ export function BlokStart({
   const begin = (locked: boolean) => {
     if (price !== undefined) return unlock(price);
     setNextStudy(null);
+    endBreak();
+    const chosen = tasks.map((text) => ({ text: text.trim(), done: false })).filter((task) => task.text);
+    rememberStudy(subject.trim(), chosen);
     onStart(
       {
         subject: subject.trim() || undefined,
         mode,
         ...(mode === 'stopwatch' ? {} : { building }),
         ...(mode === 'pomodoro' ? { pomodoro } : {}),
-        tasks: tasks.map((text) => ({ text: text.trim(), done: false })).filter((task) => task.text),
+        tasks: chosen,
       },
       locked,
     );
@@ -215,6 +223,7 @@ export function BlokStart({
           ]}
           onChange={chooseMode}
         />
+        <BreakLine>
         <Text style={styles.modeLine}>
           {mode === 'stopwatch'
             ? t('Zolang je wil. Op het einde kies je zelf het gebouw.', 'As long as you like. At the end you choose the building.')
@@ -222,6 +231,7 @@ export function BlokStart({
               ? t(`Rondes van ${cycle.focus} min met ${cycle.rest} min pauze.`, `Rounds of ${cycle.focus} min with ${cycle.rest} min breaks.`)
               : t('Het gebouw bepaalt de tijd. Veeg voor een ander.', 'The building sets the time. Swipe for another.')}
         </Text>
+        </BreakLine>
       </View>
       {mode === 'stopwatch' ? (
         <View style={[styles.growing, { height: image * 1.12 }]}>
@@ -405,6 +415,36 @@ export function BlokStart({
         </Sheet>
       ) : null}
     </View>
+  );
+}
+
+/**
+ * Zolang je pauze tussen twee sessies loopt, staat hier tot wanneer, in de plaats van de
+ * uitleg bij de timer: er komt niets bij op dit scherm.
+ */
+function BreakLine({ children }: { children: React.ReactNode }) {
+  const { locale } = useApp();
+  const until = useBreakUntil();
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const left = until - Date.now();
+    if (left <= 0) return;
+    const timer = setTimeout(() => setNow(Date.now()), left + 100);
+    return () => clearTimeout(timer);
+  }, [until]);
+  if (until <= now) return children;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityHint={t('Stopt je pauze', 'Ends your break')}
+      onPress={endBreak}
+      hitSlop={10}
+      style={({ pressed }) => [styles.breakLine, pressed && styles.pressed]}
+    >
+      <Coffee color={COLORS.strong} size={15} />
+      <Text style={styles.breakText}>{t(`Pauze tot ${formatTime(new Date(until).toISOString(), locale)}`, `Break until ${formatTime(new Date(until).toISOString(), locale)}`)}</Text>
+      <X color={COLORS.muted} size={15} />
+    </Pressable>
   );
 }
 
@@ -635,6 +675,8 @@ const styles = StyleSheet.create({
 
   explain: { ...TYPE.small, fontSize: 14, color: COLORS.body },
   modes: { gap: 6 },
+  breakLine: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+  breakText: { fontFamily: FONTS.semibold, fontSize: 14, lineHeight: 19, color: COLORS.strong },
   modeLine: { ...TYPE.small, color: COLORS.muted, textAlign: 'center' },
   landmarkLine: {
     flexDirection: 'row',

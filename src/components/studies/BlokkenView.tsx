@@ -10,6 +10,7 @@ import {
   fetchStudyCity,
   fetchStudyCollection,
   fetchStudyOverview,
+  planningOperation,
   rejoinPraesidiumGroup,
   setStudySubjects,
   setStudyTasks,
@@ -20,6 +21,7 @@ import { messageFor, useResource } from '../../api/useResource';
 import { buildingName, landmarkLine } from '../../blokken/buildings';
 import { focusWindows, windowsFrom } from '../../blokken/clock';
 import { themeToday } from '../../blokken/kerst';
+import { rememberStudy } from '../../blokken/last';
 import {
   flushPending,
   isOffline,
@@ -33,6 +35,7 @@ import {
   type PendingStep,
   type StepAction,
 } from '../../blokken/offline';
+import { burgieclanCourseOf, plannedMatch } from '../../blokken/planned';
 import { widgetCity, widgetOverview } from '../../blokken/widget';
 import { YellowHead, YellowHeadButton } from '../../components/YellowHead';
 import { Button, Card, ErrorState, Loading, StaleNotice } from '../../components/ui';
@@ -40,9 +43,11 @@ import { allowedAppsReport, lockApps, lockReport, ownsLock, syncFocus, unlockApp
 import { formatSpan } from '../../format';
 import { t } from '../../i18n';
 import { useTabRouter } from '../../navigation';
+import { nowInLeuven } from '../../planning/now';
 import { useApp } from '../../state/app';
 import { COLORS, FONTS, HEAD, SPACING, TYPE } from '../../theme/tokens';
 import { CARD_SHADOW } from '../HomeSection';
+import { Sheet } from '../planning/PlanningSheets';
 import { TabBarSpacer } from '../TabBar';
 import { LandmarkImage, plotsOf } from './blokArt';
 import { Island } from './BlokEiland';
@@ -52,6 +57,7 @@ import { AvatarStack, currentGroup, GroupSheet, liveLine, presentMembers } from 
 import { BlokKlaar } from './BlokKlaar';
 import { BlokStart, LandmarkPill, type StartInput } from './BlokStart';
 import { ShowcaseTiles } from './BlokTegels';
+import { SubjectPicker } from './BlokVak';
 import type { StudiesTabs } from './tabs';
 
 /**
@@ -116,6 +122,8 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
   const [finished, setFinished] = useState<AppStudyStopResult | null>(null);
   /** Of wat er net stopte een stopwatch was: dan kies je daarna zelf het gebouw. */
   const [finishedStopwatch, setFinishedStopwatch] = useState(false);
+  /** Het blad om tijdens de sessie een ander vak te kiezen; `null` is dicht. */
+  const [subjectDraft, setSubjectDraft] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -331,8 +339,54 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
     await act({ kind: 'stop', stopwatch: session.build?.mode === 'stopwatch' });
   };
 
+  /** Wat er nu bij welk gebouw staat, om te weten wat er net veranderde. */
+  const shownTasks = useRef<{ id: string; tasks: AppStudyTask[] } | null>(null);
+
+  /** Stond de taak ook in je blokkalender, dan is ze daar ook af (`src/blokken/planned.ts`). */
+  const tickPlanned = async (about: string | null, before: AppStudyTask[], after: AppStudyTask[]) => {
+    const today = nowInLeuven().date;
+    for (const task of after) {
+      if (task.done === (before.find((item) => item.text === task.text)?.done ?? false)) continue;
+      const planned = plannedMatch(planning.data, about, task.text, today);
+      if (!planned || planned.done === task.done) continue;
+      try {
+        planning.replace(await planningOperation(locale, { op: 'taskDone', id: planned.id, value: task.done }), true);
+      } catch {
+        // Je sessie gaat voor; in de blokkalender vink je ze dan zelf af.
+      }
+    }
+  };
+
+  /** Een ander vak tijdens de sessie: de server hangt de hele sessie eraan. */
+  const changeSubject = (next: string) => {
+    if (!session || next.trim() === (session.subject ?? '')) return;
+    void call(async () => {
+      await flush();
+      const answer = await updateStudySession({ action: 'heartbeat', subject: next.trim(), ...lockReport(session) });
+      if (answer.session) rememberStudy(answer.session.subject, answer.session.build?.tasks ?? []);
+      return answer;
+    });
+  };
+  // Een tik op een vak kiest en sluit in één keer: de staat is dan nog die van ervoor.
+  const pickedSubject = useRef('');
+  const openSubject = () => {
+    pickedSubject.current = session?.subject ?? '';
+    setSubjectDraft(pickedSubject.current);
+  };
+  const closeSubject = () => {
+    changeSubject(pickedSubject.current);
+    setSubjectDraft(null);
+  };
+  const course = burgieclanCourseOf(planning.data, session?.subject ?? null);
+
   /** Afvinken staat er meteen; lukt het bewaren niet, dan zet de server het terug. */
   const saveTasks = (buildId: string, tasks: AppStudyTask[]) => {
+    const running = session?.build?.id === buildId ? session : null;
+    const before = shownTasks.current?.id === buildId ? shownTasks.current.tasks : (running?.build?.tasks ?? finished?.tasks ?? []);
+    const about = running ? running.subject : (finished?.build?.subject ?? null);
+    shownTasks.current = { id: buildId, tasks };
+    rememberStudy(about, tasks);
+    void tickPlanned(about, before, tasks);
     setOverview((current) =>
       current?.session?.build?.id === buildId
         ? { ...current, session: { ...current.session, build: { ...current.session.build, tasks } } }
@@ -478,6 +532,8 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
           onSkipBreak={() => void skipBreak()}
           onStop={() => void stop()}
           onTasks={saveTasks}
+          onSubject={openSubject}
+          onDocuments={course ? () => router.push(`/vak/${course}`) : undefined}
           footer={
             group ? (
               <Pressable
@@ -502,6 +558,8 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
 
         {session ? null : (
           <BlokStart
+            // Vink je na het stoppen nog iets af, dan begint het startscherm daarna daarmee.
+            key={finished ? 'klaar' : 'start'}
             overview={overview}
             planning={planning.data ?? null}
             busy={busy}
@@ -543,7 +601,8 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
               title={t('Mijn Leuven', 'My Leuven')}
               line={
                 landmark
-                  ? `${buildingName(landmark.key)}, ${landmarkLine(landmark)}`
+                  ? // De naam staat al in de pil eronder (`LandmarkPill`) en paste hier niet.
+                    landmarkLine(landmark)
                   : canChooseLandmark(overview)
                     ? t('Kies een groot bouwwerk', 'Choose a landmark')
                     : t(`${formatSpan(overview.weekSeconds)} deze week`, `${formatSpan(overview.weekSeconds)} this week`)
@@ -575,6 +634,25 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
           }}
           onClose={() => setPickingGroup(false)}
         />
+      ) : null}
+      {subjectDraft !== null && session ? (
+        <Sheet
+          visible
+          title={t('Waaraan werk je?', 'What are you working on?')}
+          onClose={closeSubject}
+        >
+          <Text style={styles.sheetNote}>{t('Je hele sessie telt voor het vak dat je kiest.', 'Your whole session counts for the course you choose.')}</Text>
+          <SubjectPicker
+            value={subjectDraft}
+            onChange={(next) => {
+              pickedSubject.current = next;
+              setSubjectDraft(next);
+            }}
+            subjects={overview.subjects}
+            planning={planning.data}
+            onDone={closeSubject}
+          />
+        </Sheet>
       ) : null}
       {finished ? (
         <BlokKlaar
@@ -633,6 +711,7 @@ const styles = StyleSheet.create({
   lead: { ...TYPE.small, fontSize: 14, color: COLORS.body, paddingHorizontal: SPACING.xs },
   cardTitle: { ...TYPE.cardTitle, color: COLORS.ink },
   body: { ...TYPE.body, color: COLORS.body },
+  sheetNote: { ...TYPE.small, color: COLORS.muted },
   problem: { ...TYPE.small, color: COLORS.ink, textAlign: 'center' },
   pressed: { opacity: 0.6 },
   doors: { flexDirection: 'row', gap: SPACING.md },

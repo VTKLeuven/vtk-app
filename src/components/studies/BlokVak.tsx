@@ -2,7 +2,8 @@ import { Check, ChevronDown, Plus, Star, Trash2 } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import type { AppPlanning } from '../../api/contract';
+import { STUDY_MAX_TASKS, type AppPlanning } from '../../api/contract';
+import { plannedFor, type Planned } from '../../blokken/planned';
 import { subjectSections, type SubjectSection } from '../../blokken/subjects';
 import { t } from '../../i18n';
 import { nowInLeuven } from '../../planning/now';
@@ -35,7 +36,10 @@ const SECTION_TITLES: Record<SubjectSection['key'], string> = {
  * Waaraan je werkt: een vrij veld voor wat er niet tussen staat, je vakken, en je
  * taken voor deze sessie. Alles telt meteen; een vak aantikken sluit het blad, Klaar ook.
  *
- * Bovenaan staat het vrije veld, dan je favorieten (de ster, bewaard op dit toestel), en daaronder de
+ * Staat er vandaag iets op je blokkalender, dan staat dat helemaal bovenaan: een tik zet het
+ * vak en de taak klaar (`src/blokken/planned.ts`).
+ *
+ * Daarna komt het vrije veld, dan je favorieten (de ster, bewaard op dit toestel), en daaronder de
  * rest per semester, met het lopende open (`subjectSections`).
  */
 export function SubjectPicker({
@@ -43,7 +47,7 @@ export function SubjectPicker({
   onChange,
   subjects,
   planning,
-  tasks,
+  tasks = [],
   onTasks,
   onManage,
   onDone,
@@ -54,12 +58,14 @@ export function SubjectPicker({
   subjects: string[];
   /** Je lessenrooster, zodat je niets hoeft over te typen; null zonder. */
   planning: AppPlanning | null;
-  tasks: string[];
-  onTasks: (tasks: string[]) => void;
-  onManage: () => void;
+  /** Zonder `onTasks` kies je enkel het vak: tijdens een sessie staan de taken op het scherm zelf. */
+  tasks?: string[];
+  onTasks?: (tasks: string[]) => void;
+  onManage?: () => void;
   onDone: () => void;
 }) {
-  const sections = subjectSections(planning, subjects, nowInLeuven().date);
+  const today = nowInLeuven().date;
+  const sections = subjectSections(planning, subjects, today);
   const all = sections.flatMap((section) => section.subjects);
   const [favorites, setFavorites] = useState(savedFavorites);
   // Enkel wat je zelf open- of dichtklapte; de rest volgt het semester.
@@ -72,6 +78,20 @@ export function SubjectPicker({
     const next = isFavorite(item) ? favorites.filter((other) => other !== same(item)) : [...favorites, same(item)];
     setFavorites(next);
     setPref(FAVORITES_PREF, JSON.stringify(next));
+  };
+
+  const planned = onTasks ? plannedFor(planning, today) : [];
+  const isPicked = (item: Planned) => (item.task ? tasks.includes(item.task) : value !== '' && same(value) === same(item.subject));
+  const pickPlanned = (item: Planned) => {
+    if (item.task && tasks.includes(item.task)) return onTasks?.(tasks.filter((task) => task !== item.task));
+    // Een ander vak: wat je voor het vorige koos, hoort er niet meer bij.
+    const kept = item.subject && value && same(value) !== same(item.subject) ? [] : tasks.filter((task) => task.trim());
+    if (item.subject) {
+      setTyped('');
+      onChange(item.subject);
+    }
+    if (item.task) onTasks?.([...kept, item.task].slice(-STUDY_MAX_TASKS));
+    else if (kept.length !== tasks.length) onTasks?.(kept);
   };
 
   const row = (item: string) => {
@@ -114,6 +134,32 @@ export function SubjectPicker({
 
   return (
     <>
+      {planned.length > 0 ? (
+        <>
+          <Text style={styles.heading}>{t('Op je planning vandaag', 'On your plan today')}</Text>
+          <CardList>
+            {planned.map((item) => (
+              <Pressable
+                key={item.id}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: isPicked(item) }}
+                accessibilityLabel={[item.subject, item.task].filter(Boolean).join(': ')}
+                onPress={() => pickPlanned(item)}
+                style={({ pressed }) => [styles.option, styles.planned, pressed && styles.disabled]}
+              >
+                <View style={styles.plannedText}>
+                  <Text style={styles.optionText} numberOfLines={2}>
+                    {item.task ?? item.subject}
+                  </Text>
+                  {item.task && item.subject ? <Text style={styles.plannedSubject}>{item.subject}</Text> : null}
+                </View>
+                {isPicked(item) ? <Check color={COLORS.strong} size={19} /> : <Plus color={COLORS.muted} size={19} />}
+              </Pressable>
+            ))}
+          </CardList>
+          <Text style={styles.heading}>{t('Of kies zelf', 'Or choose yourself')}</Text>
+        </>
+      ) : null}
       <TextInput
         value={typed}
         onChangeText={(text) => {
@@ -153,10 +199,14 @@ export function SubjectPicker({
           </CardList>
         );
       })}
-      <Text style={styles.heading}>{t('Wat wil je afwerken?', 'What do you want to finish?')}</Text>
-      <TaskInputs tasks={tasks} onChange={onTasks} />
+      {onTasks ? (
+        <>
+          <Text style={styles.heading}>{t('Wat wil je afwerken?', 'What do you want to finish?')}</Text>
+          <TaskInputs tasks={tasks} onChange={onTasks} />
+        </>
+      ) : null}
       <Button label={t('Klaar', 'Done')} onPress={onDone} />
-      <Button label={t('Vakken beheren', 'Manage courses')} variant="ghost" onPress={onManage} />
+      {onManage ? <Button label={t('Vakken beheren', 'Manage courses')} variant="ghost" onPress={onManage} /> : null}
     </>
   );
 }
@@ -250,12 +300,15 @@ export function SubjectsEditor({
 const styles = StyleSheet.create({
   option: { flexDirection: 'row', alignItems: 'center', minHeight: 50 },
   optionMain: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: SPACING.md, minHeight: 50 },
+  planned: { gap: SPACING.md, paddingVertical: SPACING.sm },
+  plannedText: { flex: 1, gap: 2 },
+  plannedSubject: { ...TYPE.small, color: COLORS.muted },
   star: { width: 44, height: 50, marginRight: -SPACING.md, alignItems: 'center', justifyContent: 'center' },
   sectionHead: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, minHeight: 50 },
   sectionTitle: { flex: 1, fontFamily: FONTS.bold, fontSize: 15, color: COLORS.strong },
   sectionCount: { ...TYPE.small, color: COLORS.muted },
   flipped: { transform: [{ rotate: '180deg' }] },
-  optionText: { flex: 1, fontFamily: FONTS.semibold, fontSize: 16, color: COLORS.ink },
+  optionText: { flexGrow: 1, flexShrink: 1, fontFamily: FONTS.semibold, fontSize: 16, color: COLORS.ink },
   optionNone: { color: COLORS.body },
   heading: { fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.strong, marginTop: SPACING.xs },
   subjectInput: {

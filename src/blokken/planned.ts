@@ -1,0 +1,59 @@
+import type { AppPlanning, AppPlanningTask } from '../api/contract';
+
+/**
+ * De blokkalender en Samen blokken aan elkaar (december 2026): wat je voor vandaag plande,
+ * kies je in één tik als taak van je sessie, en vink je ze daar af, dan is ze ook in je
+ * blokkalender af. Een taak in een sessie heeft geen id van de kalender, enkel haar tekst;
+ * daarom herkennen we ze aan de naam en het vak.
+ */
+
+/** Zo lang mag een taak van een sessie zijn (`BlokTaken`), en zo lang een vak. */
+export const TASK_LENGTH = 80;
+export const SUBJECT_LENGTH = 60;
+
+const same = (text: string) => text.trim().toLowerCase();
+const subjectOf = (task: AppPlanningTask) => (task.subjectLabel ?? '').slice(0, SUBJECT_LENGTH);
+
+export type Planned = {
+  id: string;
+  subject: string;
+  /** `null`: enkel het vak staat op je planning, zonder wat precies. */
+  task: string | null;
+};
+
+/** Wat er vandaag nog open staat. */
+export function plannedFor(planning: AppPlanning | null, today: string): Planned[] {
+  return (planning?.block?.tasks ?? [])
+    .filter((task) => task.date === today && !task.done)
+    .map((task) => ({
+      id: task.id,
+      subject: subjectOf(task),
+      task: task.title === task.subjectLabel ? null : task.title.slice(0, TASK_LENGTH),
+    }));
+}
+
+/**
+ * De taak in de blokkalender die bij deze taak van de sessie hoort: van vandaag, of een
+ * eerdere die je nog moest inhalen. Een taak van volgende week blijft staan, ook als ze
+ * toevallig hetzelfde heet.
+ */
+export function plannedMatch(planning: AppPlanning | null, subject: string | null, text: string, today: string): AppPlanningTask | null {
+  const matches = (planning?.block?.tasks ?? []).filter(
+    (task) =>
+      task.date <= today &&
+      same(task.title.slice(0, TASK_LENGTH)) === same(text) &&
+      (!task.subjectLabel || same(subjectOf(task)) === same(subject ?? '')),
+  );
+  return matches.find((task) => task.date === today) ?? matches.at(-1) ?? null;
+}
+
+/** Het vak op Burgieclan waar je nu aan zit, voor zijn documenten; `null` als het geen vak van daar is. */
+export function burgieclanCourseOf(planning: AppPlanning | null, subject: string | null): string | null {
+  if (!planning || !subject) return null;
+  const known = [
+    ...planning.subjects.map((entry) => ({ key: entry.key, label: entry.label })),
+    ...[...(planning.block?.exams ?? []), ...(planning.block?.tasks ?? [])].map((entry) => ({ key: entry.subject ?? '', label: entry.subjectLabel ?? '' })),
+  ];
+  const hit = known.find((entry) => entry.key.startsWith('course:') && same(entry.label.slice(0, SUBJECT_LENGTH)) === same(subject));
+  return hit ? hit.key.slice('course:'.length) : null;
+}

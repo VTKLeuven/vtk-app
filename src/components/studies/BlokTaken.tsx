@@ -1,7 +1,9 @@
-import { Check, X } from 'lucide-react-native';
+import { Check, Plus, X } from 'lucide-react-native';
+import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { STUDY_MAX_TASKS, type AppStudyTask } from '../../api/contract';
+import { TASK_LENGTH } from '../../blokken/planned';
 import { t } from '../../i18n';
 import { COLORS, FONTS, RADIUS, SPACING } from '../../theme/tokens';
 
@@ -25,7 +27,7 @@ export function TaskInputs({ tasks, onChange }: { tasks: string[]; onChange: (ta
             placeholderTextColor={COLORS.muted}
             accessibilityLabel={t(`Taak ${index + 1}`, `Task ${index + 1}`)}
             style={styles.input}
-            maxLength={80}
+            maxLength={TASK_LENGTH}
             returnKeyType="done"
           />
           {index < tasks.length ? (
@@ -67,7 +69,46 @@ export function TaskList({ tasks, onChange }: { tasks: AppStudyTask[]; onChange:
   );
 }
 
+/** Tijdens de sessie: er schiet je nog iets te binnen. Hoogstens drie, zoals voor je begint. */
+export function TaskAdder({ tasks, onChange }: { tasks: AppStudyTask[]; onChange: (tasks: AppStudyTask[]) => void }) {
+  const [text, setText] = useState('');
+  if (tasks.length >= STUDY_MAX_TASKS) return null;
+  const add = () => {
+    const clean = text.trim();
+    if (!clean) return;
+    onChange([...tasks, { text: clean, done: false }]);
+    setText('');
+  };
+  return (
+    <View style={[styles.field, styles.adder]}>
+      <TextInput
+        value={text}
+        onChangeText={setText}
+        placeholder={t('Taak toevoegen', 'Add a task')}
+        placeholderTextColor={COLORS.muted}
+        accessibilityLabel={t('Taak toevoegen', 'Add a task')}
+        style={styles.input}
+        maxLength={TASK_LENGTH}
+        returnKeyType="done"
+        onSubmitEditing={add}
+      />
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={t('Toevoegen', 'Add')}
+        accessibilityState={{ disabled: !text.trim() }}
+        disabled={!text.trim()}
+        hitSlop={10}
+        onPress={add}
+        style={!text.trim() && styles.pressed}
+      >
+        <Plus color={COLORS.strong} size={20} />
+      </Pressable>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  adder: { marginTop: 4, marginBottom: SPACING.md },
   inputs: { gap: SPACING.sm },
   field: {
     flexDirection: 'row',
