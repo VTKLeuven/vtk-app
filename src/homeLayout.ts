@@ -8,8 +8,8 @@ import { getPref, setPref } from './storage';
  * snelknop in de kop.
  */
 
-/** De blokken van "Voor jou". `taken` is alles wat de server als taak stuurt (tickets, shiften, ...). */
-export const FOR_YOU_KEYS = ['trein', 'broodjes', 'taken', 'bakske', 'bib'] as const;
+/** De blokken van "Voor jou". `blok` is je dag uit de blokkalender (enkel in de blok), `taken` alles wat de server als taak stuurt (tickets, shiften, ...). */
+export const FOR_YOU_KEYS = ['blok', 'trein', 'broodjes', 'taken', 'bakske', 'bib'] as const;
 export type ForYouKey = (typeof FOR_YOU_KEYS)[number];
 
 /** De tegels die onder "Snel naar" kunnen staan; de eerste zes staan er standaard. */

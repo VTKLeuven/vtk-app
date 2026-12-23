@@ -1,7 +1,7 @@
 
 import { Bell } from 'lucide-react-native';
 import { useState } from 'react';
-import { Alert, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { AppNotificationSettings, AppNotificationTopic } from '../api/contract';
 import {
@@ -12,7 +12,10 @@ import {
 import { useResource } from '../api/useResource';
 import { PageHead } from '../components/PageHead';
 import { ScreenState } from '../components/ScreenState';
-import { Button, Card } from '../components/ui';
+import { BlokReminders } from '../components/BlokReminders';
+import { SettingGroup, SettingSwitch } from '../components/SettingRow';
+import { Button, Card, SectionHeading } from '../components/ui';
+import { alertNotificationsOff } from '../notificationsOff';
 import { disablePush, enablePush, hasBeenAsked, pushIsOn } from '../push';
 import { useApp } from '../state/app';
 import { useTabRouter } from '../navigation';
@@ -103,7 +106,7 @@ const isStudy = (topic: AppNotificationTopic) => topic.startsWith('study.');
 
 export default function MeldingenScreen() {
   const router = useTabRouter();
-  const { locale, viewer } = useApp();
+  const { locale, viewer, bootstrap } = useApp();
   const resource = useResource(
     'meldingen',
     () =>
@@ -125,11 +128,8 @@ export default function MeldingenScreen() {
             <Text style={styles.body}>{t('Meldingen hangen aan je account en aan je toestel.', 'Notifications are linked to your account and your device.')}</Text>
             <Button label={t('Inloggen', 'Log in')} onPress={() => router.push('/inloggen')} />
           </Card>
-          {/* De bib- en Alma-meldingen staan op het toestel en vragen geen account. */}
-          <Text style={styles.sectionTitle}>{t('Bibliotheek', 'Library')}</Text>
-          <LibraryReminders />
-          <Text style={styles.sectionTitle}>Alma</Text>
-          <AlmaReminders />
+          {/* Deze staan op het toestel en vragen geen account. */}
+          <OnDevice />
         </HeadScroll>
       </>
     );
@@ -177,41 +177,28 @@ export default function MeldingenScreen() {
       const ok = await enablePush();
       setPushOn(ok);
       if (!ok) {
-        Alert.alert(
-          t('Pushberichten staan uit', 'Push notifications are off'),
-          hasBeenAsked()
-            ? t('Je toestel laat geen berichten toe voor deze app. Dat kan je aanzetten in de instellingen van je telefoon.', 'Your device does not allow notifications for this app. You can turn that on in your phone settings.')
-            : t('Er kon geen toestemming opgehaald worden.', 'Permission could not be obtained.'),
-        );
+        if (hasBeenAsked()) alertNotificationsOff();
+        else Alert.alert(t('Pushberichten staan uit', 'Push notifications are off'), t('Er kon geen toestemming opgehaald worden.', 'Permission could not be obtained.'));
       }
     } finally {
       setBusy(false);
     }
   };
 
-  const topicList = (entries: AppNotificationSettings['topics']) => (
-    <View style={styles.list}>
-      {entries.map((entry) => {
-        const copy = TOPICS[entry.topic];
-        if (!copy) return null;
-        return (
-          <View key={entry.topic} style={styles.switchRow}>
-            <View style={styles.switchText}>
-              <Text style={styles.rowLabel}>{copy.label}</Text>
-              <Text style={styles.hint}>{copy.hint}</Text>
-            </View>
-            <Switch
-              accessibilityLabel={copy.label}
-              value={enabledFor(entry.topic)}
-              onValueChange={(next) => toggleTopic(entry.topic, next)}
-              trackColor={{ true: COLORS.yellow, false: COLORS.line2 }}
-              thumbColor={COLORS.plate}
-            />
-          </View>
-        );
-      })}
-    </View>
-  );
+  const topicList = (entries: AppNotificationSettings['topics']) =>
+    entries.map((entry) => {
+      const copy = TOPICS[entry.topic];
+      if (!copy) return null;
+      return (
+        <SettingSwitch
+          key={entry.topic}
+          label={copy.label}
+          hint={copy.hint}
+          value={enabledFor(entry.topic)}
+          onChange={(next) => toggleTopic(entry.topic, next)}
+        />
+      );
+    });
 
   return (
     <>
@@ -224,7 +211,7 @@ export default function MeldingenScreen() {
           <Text style={styles.body}>
             {pushOn
               ? t('Dit toestel staat aangemeld. Hieronder kies je welke berichten je wil.', 'This device is registered. Choose below which notifications you want.')
-              : t('Zonder dit komt er niets binnen, hoe je het hieronder ook instelt.', 'Without this nothing comes in, no matter how you set it up below.')}
+              : t('Zonder dit komt er niets binnen van VTK of van je blokgroepen, hoe je het hieronder ook instelt.', 'Without this nothing comes in from VTK or your study groups, no matter how you set it up below.')}
           </Text>
           <Button
             label={pushOn ? t('Uitzetten op dit toestel', 'Turn off on this device') : t('Aanzetten', 'Turn on')}
@@ -234,28 +221,23 @@ export default function MeldingenScreen() {
           />
         </Card>
 
-        <Text style={styles.sectionTitle}>{t('Soorten bericht', 'Kinds of notification')}</Text>
-        {topicList(settings.topics.filter((entry) => !isStudy(entry.topic)))}
+        {/* Eerst wat van vtk.be komt (en de pushberichten hierboven nodig heeft), dan wat je
+            telefoon zelf plant. */}
+        <SettingGroup title={t('Van VTK', 'From VTK')}>
+          {topicList(settings.topics.filter((entry) => !isStudy(entry.topic)))}
+        </SettingGroup>
 
         {settings.topics.some((entry) => isStudy(entry.topic)) ? (
-          <>
-            <Text style={styles.sectionTitle}>{t('Samen blokken', 'Studying together')}</Text>
-            <Text style={styles.hint}>
-              {t('Berichten van mensen uit je blokgroepen.', 'Messages from people in your study groups.')}
-            </Text>
+          <SettingGroup title={t('Uit je blokgroepen', 'From your study groups')}>
             {topicList(settings.topics.filter((entry) => isStudy(entry.topic)))}
-          </>
+          </SettingGroup>
         ) : null}
 
-        <Text style={styles.sectionTitle}>{t('Bibliotheek', 'Library')}</Text>
-        <LibraryReminders />
+        <OnDevice planning={bootstrap?.abilities?.planning === true} />
 
-        <Text style={styles.sectionTitle}>Alma</Text>
-        <AlmaReminders />
-
-        <Text style={styles.sectionTitle}>{t('Categorieën volgen', 'Follow categories')}</Text>
+        <SectionHeading>{t('Categorieën volgen', 'Follow categories')}</SectionHeading>
         <Text style={styles.hint}>
-          {t('Krijg een bericht wanneer er een evenement bijkomt in een categorie die je volgt. Tik om aan of uit te zetten.', 'Get a notification when an event is added to a category you follow. Tap to turn it on or off.')}
+          {t('Een bericht wanneer er een evenement bijkomt in een categorie die je volgt. Tik om aan of uit te zetten.', 'A notification when an event is added to a category you follow. Tap to turn it on or off.')}
         </Text>
         <View style={styles.chips}>
           {settings.categories.map((category) => {
@@ -287,29 +269,28 @@ export default function MeldingenScreen() {
   );
 }
 
+/** De meldingen die je telefoon zelf plant: ze werken ook zonder pushberichten. De blokkalender vraagt een login. */
+function OnDevice({ planning = false }: { planning?: boolean }) {
+  return (
+    <>
+      {planning ? <BlokReminders /> : null}
+      <View style={styles.group}>
+        <SectionHeading>{t('Bibliotheek', 'Library')}</SectionHeading>
+        <LibraryReminders />
+      </View>
+      <View style={styles.group}>
+        <SectionHeading>Alma</SectionHeading>
+        <AlmaReminders />
+      </View>
+    </>
+  );
+}
+
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: COLORS.paper },
-  content: { padding: SPACING.lg, gap: SPACING.md, paddingBottom: SPACING.xxl },
+  content: { padding: SPACING.lg, gap: SPACING.lg, paddingBottom: SPACING.xxl },
   headRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
-  sectionTitle: { ...TYPE.sectionTitle, color: COLORS.ink, marginTop: SPACING.md },
-
-  list: {
-    backgroundColor: COLORS.surface,
-    borderRadius: 20,
-    overflow: 'hidden',
-    ...CARD_SHADOW,
-  },
-  switchRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.md,
-    paddingHorizontal: SPACING.lg,
-    paddingVertical: SPACING.md,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: COLORS.line,
-  },
-  switchText: { flex: 1, gap: 2 },
-  rowLabel: { ...TYPE.body, fontFamily: TYPE.cardTitle.fontFamily, color: COLORS.ink },
+  group: { gap: SPACING.sm },
 
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },
   chip: {

@@ -25,6 +25,7 @@ import { mediaUrl } from '../api/client';
 import { fetchCalendar, fetchMedia, fetchMyTickets, fetchTheokot, fetchToday } from '../api/endpoints';
 import { messageFor, useResource } from '../api/useResource';
 import { AlmaToday } from '../components/AlmaToday';
+import { BlokToday } from '../components/BlokToday';
 import { CroppedPhoto } from '../components/CroppedPhoto';
 import { ExamLine, examLineOf } from '../components/ExamLine';
 import { ForYouSheet } from '../components/ForYouSheet';
@@ -211,6 +212,8 @@ export default function HomeScreen() {
   const theokotTask = today.tasks.some((task) => task.kind === 'theokot-order' || task.kind === 'theokot-pickup');
   const theokotOpen = (theokot.data?.sessions ?? []).some((session) => session.window === 'OPEN');
   const forYou: Record<ForYouKey, React.ReactNode> = {
+    // In de blok: wat je vandaag wou doen, en hoe ver je zit met je dagdoel.
+    blok: planningOn && viewer ? <BlokToday locale={locale} resource={upcoming.resource} userId={viewer.id} /> : null,
     // Op vrijdag naar huis en in het weekend terug: de volgende vier treinen.
     trein: <TrainCard />,
     broodjes:

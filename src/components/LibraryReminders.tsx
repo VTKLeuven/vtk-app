@@ -1,6 +1,6 @@
 import { ChevronRight, Minus, Plus } from 'lucide-react-native';
 import { useState } from 'react';
-import { Alert, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 
 import type { AppLibrary } from '../api/contract';
 import { LIBRARY_ZONES } from '../library';
@@ -18,6 +18,7 @@ import { CARD_SHADOW } from './HomeSection';
 import { useLibraries } from './LibraryCard';
 import { Sheet } from './planning/PlanningSheets';
 import { t } from '../i18n';
+import { alertNotificationsOff } from '../notificationsOff';
 
 /** Het uur van je reservatie gaat per halfuur. */
 const STEP = 30;
@@ -38,13 +39,7 @@ export function LibraryReminders() {
 
   const toggle = async (key: 'reserve' | 'checkIn', next: boolean) => {
     if (next && !(await allowLibraryReminders())) {
-      Alert.alert(
-        t('Meldingen staan uit', 'Notifications are off'),
-        t(
-          'Je toestel laat geen meldingen toe voor deze app. Dat kan je aanzetten in de instellingen van je telefoon.',
-          'Your device does not allow notifications for this app. You can turn that on in your phone settings.',
-        ),
-      );
+      alertNotificationsOff();
       return;
     }
     updateLibraryReminders({ [key]: next });

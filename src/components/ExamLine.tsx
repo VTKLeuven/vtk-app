@@ -42,7 +42,7 @@ const PERIODS: [string, string][] = [
   ['08-10', '09-15'],
 ];
 
-function inExamPeriod(today: string): boolean {
+export function inExamPeriod(today: string): boolean {
   const md = today.slice(5);
   return PERIODS.some(([from, to]) => (from <= to ? md >= from && md <= to : md >= from || md <= to));
 }

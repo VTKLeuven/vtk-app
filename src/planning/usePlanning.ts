@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Alert } from 'react-native';
 
 import type { AppLocale, AppPlanning, AppPlanningOperation } from '../api/contract';
@@ -11,6 +11,7 @@ import {
   unsubscribePlanning,
 } from '../api/endpoints';
 import { messageFor, useResource, type Resource } from '../api/useResource';
+import { syncBlokReminders } from '../blokReminders';
 import { writeCache } from '../storage';
 import { t } from '../i18n';
 
@@ -40,14 +41,21 @@ export type PlanningHandle = {
  * rest wacht op het antwoord: verbergen of een regel maken verandert wat er op
  * het scherm staat, en dat hoort te kloppen met wat Burgieclan bewaarde.
  */
-export function usePlanning(locale: AppLocale): PlanningHandle {
-  const resource = useResource('planning', () => fetchPlanning(locale), locale);
+export function usePlanning(locale: AppLocale, shared?: Resource<AppPlanning>): PlanningHandle {
+  // Home haalde de planning al op voor je lessen; de kaart eronder vraagt ze niet nog eens.
+  const own = useResource('planning', () => fetchPlanning(locale), locale, !shared);
+  const resource = shared ?? own;
   // Het antwoord op een wijziging, samen met de ophaling waarop het volgde. Komt
   // er een verse ophaling (pull-to-refresh, terug naar het scherm), dan wint die.
   const [override, setOverrideState] = useState<{ base: AppPlanning | null; value: AppPlanning | null } | null>(null);
   const [busy, setBusy] = useState(false);
 
   const data = override && override.base === resource.data ? override.value : resource.data;
+  // Een verplaatst examen of een nieuwe taak: de meldingen van je blokkalender verhuizen mee.
+  const block = data?.block;
+  useEffect(() => {
+    if (block) syncBlokReminders(block);
+  }, [block]);
   const setOverride = useCallback(
     (value: AppPlanning | null) => setOverrideState({ base: resource.data, value }),
     [resource.data],

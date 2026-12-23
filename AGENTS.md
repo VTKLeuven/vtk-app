@@ -271,7 +271,7 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
    je lessen, "Voor jou", Alma, "Ook binnenkort" (de evenementen vanaf morgen als
    schuiflijst), "Spelen" (het weetje, de quiz van de dag, Almadle en de spelletjes) en
    "Snel naar". **Broodjes en shiften staan nooit tussen je
-   lessen.** Binnen "Voor jou" kies je zelf de volgorde (trein, broodjes, taken, Bakske,
+   lessen.** Binnen "Voor jou" kies je zelf de volgorde (vandaag blokken, trein, broodjes, taken, Bakske,
    bib) en wat je verbergt (een blok dat er later bijkomt, staat standaard aan), en onder "Snel naar" welke tegels en in welke volgorde (standaard zes, met het
    Theokot en Trein en bus), allebei op het toestel (`src/homeLayout.ts`, het blad
    `ArrangeSheet`, 10 december 2026). "Bestel een broodje" staat er enkel bij een open
@@ -445,6 +445,18 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
   bewust niet bewaard. Een les van een vriend kan je één keer of elke week in je
   eigen planning zetten (`friendLessons`); ze staat dan ook bij je lessen op Home,
   maar niet op Burgieclan, niet in de export en niet in Per vak of Semester.
+- `src/components/planning/BlokView.tsx`, `BlokForms.tsx`, `SpreadSheet.tsx`,
+  `src/planning/spread.ts`, `src/components/BlokToday.tsx`, `src/blokReminders.ts` - de
+  blokkalender (Kalender › Planning › Blok) als planner, december 2026. Een tik op een taak
+  verplaatst, wijzigt of verwijdert ze; de speelknop ernaast opent Samen blokken met het vak
+  en de taak al klaar (`src/blokken/next.ts`, enkel in het geheugen). "Leerstof verdelen" is
+  een rekenhulp: jij kiest het vak, het aantal en de dagen, je ziet per dag wat dat geeft, en
+  pas dan komen er gewone taken bij. **Er wordt nog altijd niets uit zichzelf voor je gepland.**
+  Per vak staat er hoeveel taken af zijn en hoelang je er dit academiejaar aan zat (uit Samen
+  blokken, op de naam van het vak). "Vandaag blokken" onder "Voor jou" op Home staat er enkel
+  als er iets gepland of in te halen is, of vanaf vijf weken voor een examen; je volgende
+  examen staat er bewust niet bij, dat toont de kop al. Twee lokale meldingen, standaard uit
+  (Meldingen › Blokkalender): de avond voor een examen en 's ochtends wat je die dag plande.
 - `src/campus/` - geografie, positiebepaling (`expo-location`) en wandelroutes
   op campus Arenberg voor de lokalenzoeker (`src/screens/lokalen.tsx`).
 - `src/alma.ts`, `src/screens/alma.tsx`, `src/components/AlmaToday.tsx` - de
