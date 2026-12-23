@@ -51,21 +51,38 @@ const LINE_LENGTH = 200;
 
 /**
  * Een getypte of geplakte inhoudstafel als losse titels: lege regels, opsommingstekens en de puntjes met een
- * bladzijde achteraan ("2.1 Matrices ........ 34") vallen weg.
+ * bladzijde achteraan ("2.1 Matrices ........ 34") vallen weg. Een getal na een tab is meestal ook de bladzijde,
+ * tenzij de regels zonder dat getal hetzelfde heten ("Les" en "1", geplakt uit twee kolommen).
  */
 export function listTitles(input: string): string[] {
-  return input
-    .split(/\r\n?|\n/)
+  const pageAfterTab = /\t+\s*\d+\s*$/;
+  const raw = input.split(/\r\n?|\n/).map((line) => line.replace(/^\s*(?:[-*]\s+|[•‣▪◦]\s*)/, ''));
+  const tabbed = raw.filter((line) => pageAfterTab.test(line)).map((line) => line.replace(pageAfterTab, '').trim());
+  const pages = new Set(tabbed).size === tabbed.length;
+  return raw
     .map((line) =>
-      line
-        .replace(/^\s*(?:[-*]\s+|[•‣▪◦]\s*)/, '')
-        .replace(/(?:\s*[.·_]){3,}\s*\d*\s*$|(?:\s*…)+\s*\d*\s*$|\t+\s*\d+\s*$/, '')
+      (pages ? line.replace(pageAfterTab, '') : line)
+        .replace(/(?:\s*[.·_]){3,}\s*\d*\s*$|(?:\s*…)+\s*\d*\s*$/, '')
         .replace(/\s+/g, ' ')
         .trim()
         .slice(0, LINE_LENGTH)
         .trim(),
     )
     .filter((line) => /[\p{L}\p{N}]/u.test(line));
+}
+
+/**
+ * Wat er van een reeks nieuwe taken nog niet in je kalender staat. Na een weggevallen verbinding weet je niet of
+ * de laatste toch aankwam; twee gelijke regels tellen als twee.
+ */
+export function missingRows<T extends { date: string; title: string }>(rows: T[], subject: string, tasks: AppPlanningTask[], known: ReadonlySet<string>): T[] {
+  const left = tasks.filter((task) => !known.has(task.id) && task.subject === subject);
+  return rows.filter((row) => {
+    const at = left.findIndex((task) => task.date === row.date && task.title === row.title);
+    if (at < 0) return true;
+    left.splice(at, 1);
+    return false;
+  });
 }
 
 /**

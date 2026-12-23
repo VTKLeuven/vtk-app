@@ -201,7 +201,7 @@ export default function PractiseScreen() {
           initial={editing.card}
           onClose={() => setEditing(null)}
           onSave={(card) => {
-            editCard(editing.deck, editing.card.id, card);
+            if (!editCard(editing.deck, editing.card.id, card)) return '';
             setEditing(null);
           }}
         />

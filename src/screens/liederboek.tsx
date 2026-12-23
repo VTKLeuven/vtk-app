@@ -171,8 +171,9 @@ const styles = StyleSheet.create({
   rowLast: { borderBottomLeftRadius: 20, borderBottomRightRadius: 20 },
   divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: COLORS.line2 },
   pressed: { backgroundColor: COLORS.paper2 },
-  title: { flex: 1, fontFamily: FONTS.semibold, fontSize: 15.5, lineHeight: 21, color: COLORS.ink },
-  pages: { flexDirection: 'row', gap: 6 },
+  title: { flex: 1, minWidth: 0, fontFamily: FONTS.semibold, fontSize: 15.5, lineHeight: 21, color: COLORS.ink },
+  // Lange paginanummers ("155, 156") gaan onder elkaar in plaats van buiten de kaart.
+  pages: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 6, maxWidth: '55%' },
   page: {
     flexDirection: 'row',
     alignItems: 'baseline',

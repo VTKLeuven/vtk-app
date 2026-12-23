@@ -194,7 +194,7 @@ export default function FlashcardDeckScreen() {
           initial={editing}
           onClose={() => setEditing(null)}
           onSave={(card) => {
-            editCard(deck.id, editing.id, card);
+            if (!editCard(deck.id, editing.id, card)) return '';
             setEditing(null);
           }}
         >

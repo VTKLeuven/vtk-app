@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import { t } from '../../i18n';
+import type { AppPlanning } from '../../api/contract';
+import { cachedResource } from '../../api/useResource';
+import { LANG, t } from '../../i18n';
 import type { BlokView as Blok } from '../../planning/blok';
 import { addDays, shortDay, weekdayOf } from '../../planning/grid';
-import { LIST_LINES, listTitles, nextNumber, openDays, spread, type SpreadPart } from '../../planning/spread';
+import { LIST_LINES, listTitles, missingRows, nextNumber, openDays, spread, type SpreadPart } from '../../planning/spread';
 import type { PlanningHandle } from '../../planning/usePlanning';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../../theme/tokens';
 import { Choices } from '../studies/blokArt';
@@ -21,6 +23,10 @@ const UNITS: { value: Unit; label: string; one: string; many: string }[] = [
 
 /** Nummers, of je eigen lijst: dan wordt elke regel een taak. */
 const KINDS: { value: Unit | 'list'; label: string }[] = [...UNITS, { value: 'list', label: t('Eigen lijst', 'Own list') }];
+
+type Row = { date: string; title: string };
+/** Waar het bewaren aan bezig is; `known` zijn de taken van ervoor. */
+type Plan = { input: string; first: number; subject: string; rows: Row[]; known: ReadonlySet<string> };
 
 /** `first` is het nummer waar je begint: H1 tot H4 deed je misschien al. */
 function titleOf(part: SpreadPart, unit: Unit, first: number): string {
@@ -89,16 +95,23 @@ export function SpreadSheet({
   const days = openDays(from, until, skip);
   const parts = spread(listed ? lines.length : count, days, repeat);
 
+  /** Alles wat je koos: verander je iets na een mislukte eerste poging, dan geldt het nieuwe voorstel. */
+  const input = JSON.stringify([course?.key, kind, list, count, chosenFirst, off, repeat, chosenFrom, chosenUntil]);
+  const saving = placed !== null && problem === null;
+  // Eens er iets in staat, ligt de verdeling vast tot de rest er ook in zit.
+  const locked = placed !== null && placed > 0;
   // Terwijl het bewaart komen er taken bij; dan mag het voorstel niet meeschuiven.
-  const [frozenFirst, setFrozenFirst] = useState<number | null>(null);
-  const first = chosenFirst ?? frozenFirst ?? (course ? nextNumber(view.titles(course.key), unit) : 1);
+  const [plan, setPlan] = useState<Plan | null>(null);
+  const active = plan && (saving || locked || plan.input === input) ? plan : null;
+  const first = chosenFirst ?? active?.first ?? (course ? nextNumber(view.titles(course.key), unit) : 1);
 
   /** Wat erin komt: per dag één taak met de nummers, of met je eigen lijst elke regel apart. */
-  const rows: { date: string; title: string }[] = parts.flatMap((part) =>
+  const proposal: Row[] = parts.flatMap((part) =>
     listed && !('repeat' in part)
       ? lines.slice(part.from - 1, part.to).map((title) => ({ date: part.date, title }))
       : [{ date: part.date, title: titleOf(part, unit, first) }],
   );
+  const rows = active?.rows ?? proposal;
 
   // Blad dicht terwijl het nog bewaart: dan stopt het daar. Wat er al in staat, blijft staan.
   const closed = useRef(false);
@@ -112,30 +125,32 @@ export function SpreadSheet({
   const save = async () => {
     if (!course || rows.length === 0) return;
     setProblem(null);
-    setFrozenFirst(first);
-    if (!placed) onStart(course.key, rows);
-    // Wat er na een mislukte poging al in staat, komt er niet nog eens bij.
-    for (let index = placed ?? 0; index < rows.length; index++) {
-      setPlaced(index);
+    setPlaced(placed ?? 0);
+    const now = active ?? { input, first, subject: course.key, rows, known: new Set((handle.data?.block?.tasks ?? []).map((task) => task.id)) };
+    let todo = now.rows;
+    if (active) {
+      // Een nieuwe poging: kijk eerst wat er al staat, want misschien viel enkel het antwoord weg.
+      await handle.resource.reload();
       if (closed.current) return;
-      const ok = await handle.run({ op: 'addTask', task: { date: rows[index].date, subject: course.key, title: rows[index].title } });
-      if (!ok) {
-        // Er staat nog niets in: het voorstel mag weer mee met het vak dat je kiest.
-        if (index === 0) setFrozenFirst(null);
-        setProblem(
-          index === 0
-            ? t('Er staat nog niets in je kalender.', 'Nothing was added to your calendar yet.')
-            : t(`${index} van de ${rows.length} taken staan er al in. Probeer opnieuw voor de rest.`, `${index} of the ${rows.length} tasks are in already. Try again for the rest.`),
-        );
-        return;
-      }
+      todo = missingRows(now.rows, now.subject, cachedResource<AppPlanning>('planning', LANG)?.block?.tasks ?? [], now.known);
+    } else {
+      setPlan(now);
+      onStart(now.subject, now.rows);
     }
-    if (!closed.current) onDone(rows[0].date);
+    for (const [index, row] of todo.entries()) {
+      const done = now.rows.length - todo.length + index;
+      setPlaced(done);
+      if (closed.current) return;
+      if (await handle.run({ op: 'addTask', task: { date: row.date, subject: now.subject, title: row.title } })) continue;
+      setProblem(
+        done === 0
+          ? t('Probeer opnieuw. Wat er toch al in staat, komt er niet dubbel bij.', 'Try again. Anything that did get in is not added twice.')
+          : t(`${done} van de ${now.rows.length} taken staan er al in. Probeer opnieuw voor de rest.`, `${done} of the ${now.rows.length} tasks are in already. Try again for the rest.`),
+      );
+      return;
+    }
+    if (!closed.current) onDone(now.rows[0].date);
   };
-
-  const saving = placed !== null && problem === null;
-  // Eens er iets in staat, ligt de verdeling vast tot de rest er ook in zit.
-  const locked = placed !== null && placed > 0;
 
   return (
     <Sheet visible title={t('Leerstof verdelen', 'Spread your material')} onClose={() => onDone(null)}>
@@ -151,6 +166,7 @@ export function SpreadSheet({
               value={list}
               onChangeText={setList}
               multiline
+              editable={!saving && !locked}
               placeholder={t('Eén per regel, bijvoorbeeld je inhoudstafel', 'One per line, for example your table of contents')}
               placeholderTextColor={COLORS.muted}
               accessibilityLabel={t('Je lijst, één per regel', 'Your list, one per line')}
@@ -210,7 +226,7 @@ export function SpreadSheet({
           {rows.map((row, index) => {
             // De dag staat er enkel bij de eerste taak van die dag.
             const opens = rows[index - 1]?.date !== row.date;
-            const others = opens ? view.day(row.date).tasks.length : 0;
+            const others = opens && !active ? view.day(row.date).tasks.length : 0;
             return (
               <View key={`${row.date}-${index}`} style={styles.part}>
                 <Text style={styles.partDay}>{opens ? capital(shortDay(row.date)) : ''}</Text>
@@ -229,11 +245,13 @@ export function SpreadSheet({
         label={
           saving
             ? `${(placed ?? 0) + 1} / ${rows.length}`
-            : listed && rows.length > 1
-              ? t(`Zet ${rows.length} taken in je kalender`, `Add ${rows.length} tasks to your calendar`)
-              : parts.length <= 1
-                ? t('Zet 1 dag in je kalender', 'Add 1 day to your calendar')
-                : t(`Zet ${parts.length} dagen in je kalender`, `Add ${parts.length} days to your calendar`)
+            : locked
+              ? t('Zet de rest in je kalender', 'Add the rest to your calendar')
+              : listed && rows.length > 1
+                ? t(`Zet ${rows.length} taken in je kalender`, `Add ${rows.length} tasks to your calendar`)
+                : parts.length <= 1
+                  ? t('Zet 1 dag in je kalender', 'Add 1 day to your calendar')
+                  : t(`Zet ${parts.length} dagen in je kalender`, `Add ${parts.length} days to your calendar`)
         }
         disabled={!course || rows.length === 0 || saving}
         onPress={() => void save()}

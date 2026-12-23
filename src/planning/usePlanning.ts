@@ -10,6 +10,7 @@ import {
   syncPlanning,
   unsubscribePlanning,
 } from '../api/endpoints';
+import { NetworkError } from '../api/client';
 import { messageFor, useResource, type Resource } from '../api/useResource';
 import { syncBlokReminders } from '../blokReminders';
 import { t } from '../i18n';
@@ -66,6 +67,9 @@ export function usePlanning(locale: AppLocale, shared?: Resource<AppPlanning>): 
         if (optimistic) {
           // Terug naar wat er stond, en vraag meteen wat Burgieclan echt bewaarde.
           if (data) replace(data, false);
+          void reload();
+        } else if (error instanceof NetworkError) {
+          // Misschien viel enkel het antwoord weg en staat het er wel al: zonder dit zette je het nog eens toe.
           void reload();
         }
         Alert.alert(t('Dat lukte niet', 'That did not work'), messageFor(error instanceof Error ? error : null));

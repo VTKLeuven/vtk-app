@@ -151,9 +151,10 @@ function write(deck: Deck, answering = false): boolean {
 let made = 0;
 const newId = () => `${Date.now().toString(36)}${(++made).toString(36)}`;
 
-const update = (id: string, change: (deck: Deck) => Deck, answering = false): void => {
+/** `false` enkel als bewaren mislukte. */
+const update = (id: string, change: (deck: Deck) => Deck, answering = false): boolean => {
   const deck = latest().find((other) => other.id === id);
-  if (deck) write(change(deck), answering);
+  return deck ? write(change(deck), answering) : true;
 };
 
 export type CardText = { question: string; answer: string };
@@ -207,8 +208,9 @@ export function addCards(id: string, cards: CardText[]): number | null {
   return added.length;
 }
 
-export function editCard(id: string, cardId: string, text: CardText): void {
-  update(id, (deck) => ({ ...deck, cards: deck.cards.map((card) => (card.id === cardId ? { ...card, ...clean(text) } : card)) }));
+/** `false` als bewaren mislukte: laat het blad dan open, met wat er getypt staat. */
+export function editCard(id: string, cardId: string, text: CardText): boolean {
+  return update(id, (deck) => ({ ...deck, cards: deck.cards.map((card) => (card.id === cardId ? { ...card, ...clean(text) } : card)) }));
 }
 
 export function deleteCard(id: string, cardId: string): void {
