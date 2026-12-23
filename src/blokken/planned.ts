@@ -48,16 +48,24 @@ export function plannedLeft(planning: AppPlanning | null, subject: string | null
 /**
  * De taak in de blokkalender die bij deze taak van de sessie hoort: van vandaag, of een
  * eerdere die je nog moest inhalen. Een taak van volgende week blijft staan, ook als ze
- * toevallig hetzelfde heet.
+ * toevallig hetzelfde heet. Staan er twee met dezelfde naam, dan eerst die waar het vinkje
+ * (`done`) nog iets aan verandert: anders bleef de tweede altijd open.
  */
-export function plannedMatch(planning: AppPlanning | null, subject: string | null, text: string, today: string): AppPlanningTask | null {
+export function plannedMatch(
+  planning: AppPlanning | null,
+  subject: string | null,
+  text: string,
+  today: string,
+  done: boolean,
+): AppPlanningTask | null {
   const matches = (planning?.block?.tasks ?? []).filter(
     (task) =>
       task.date <= today &&
       same(task.title.slice(0, TASK_LENGTH)) === same(text) &&
       (!task.subjectLabel || same(subjectOf(task)) === same(subject ?? '')),
   );
-  return matches.find((task) => task.date === today) ?? matches.at(-1) ?? null;
+  const best = (list: AppPlanningTask[]) => list.find((task) => task.date === today) ?? list.at(-1);
+  return best(matches.filter((task) => task.done !== done)) ?? best(matches) ?? null;
 }
 
 /** Het vak op Burgieclan waar je nu aan zit, voor zijn documenten; `null` als het geen vak van daar is. */

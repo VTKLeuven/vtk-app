@@ -546,7 +546,7 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
     const today = nowInLeuven().date;
     for (const task of after) {
       if (task.done === (before.find((item) => item.text === task.text)?.done ?? false)) continue;
-      const planned = plannedMatch(latestPlanning.current, about(task.text), task.text, today);
+      const planned = plannedMatch(latestPlanning.current, about(task.text), task.text, today, task.done);
       if (!planned || planned.done === task.done) continue;
       try {
         const answer = await planningOperation(locale, { op: 'taskDone', id: planned.id, value: task.done });

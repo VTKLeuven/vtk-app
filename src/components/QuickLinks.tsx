@@ -14,7 +14,7 @@ import {
   type LucideIcon,
 } from 'lucide-react-native';
 import { useState } from 'react';
-import { PixelRatio, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { QUICK_DEFAULT, QUICK_KEYS, setQuickLinks, useQuickLinks, type QuickKey } from '../homeLayout';
 import { PixelSprite } from '../pixel/PixelSprite';
@@ -86,6 +86,7 @@ export function QuickLinks({
 }) {
   const keys = useQuickLinks();
   const [arranging, setArranging] = useState(false);
+  const { fontScale } = useWindowDimensions();
 
   return (
     <HomeSection
@@ -130,7 +131,7 @@ export function QuickLinks({
                   <Icon color={PIXEL.ink} size={34} />
                 </View>
               )}
-              <View style={styles.body}>
+              <View style={[styles.body, { height: 10 + Math.ceil(LABEL_LINE * fontScale) + 8 + SPACING.md }]}>
                 <View style={styles.title}>
                   <Text style={styles.label} numberOfLines={1}>
                     {tile.label}
@@ -192,7 +193,6 @@ const styles = StyleSheet.create({
     // Past "Ontdek" niet naast een lange naam, dan schuift het naar een tweede regel die
     // buiten de vaste hoogte valt: de naam blijft heel en elke tegel even hoog.
     rowGap: 40,
-    height: 10 + Math.ceil(LABEL_LINE * PixelRatio.getFontScale()) + 8 + SPACING.md,
     overflow: 'hidden',
     paddingHorizontal: SPACING.md,
     paddingTop: 10,

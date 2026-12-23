@@ -4,7 +4,7 @@ import type { AppStudyOverview, AppStudySession } from '../api/contract';
 import { updateStudySession } from '../api/endpoints';
 import { isFocusTransitioning, lockReport, syncFocus } from '../focus';
 import { readCache, writeCache } from '../storage';
-import { pendingSteps } from './offline';
+import { pendingSteps, withPending } from './offline';
 
 /**
  * Het levensteken van een lopende sessie, ook buiten Blokken (17 december 2026).
@@ -63,7 +63,9 @@ function cacheKey(viewerId: string): string {
 
 /** Loopt er een sessie, voor zover dit toestel het laatst hoorde? Enkel om iets te zeggen, niet om te beslissen. */
 export function sessionSeen(viewerId: string): boolean {
-  return Boolean(viewerId && readCache<AppStudyOverview>(cacheKey(viewerId))?.value?.session);
+  const cached = viewerId ? readCache<AppStudyOverview>(cacheKey(viewerId))?.value : null;
+  // Een stop zonder netwerk staat nog in de wachtrij; de cache weet daar niets van.
+  return Boolean(cached && withPending(cached, viewerId).session);
 }
 
 /**
