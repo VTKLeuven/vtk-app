@@ -48,7 +48,7 @@ import type { StudiesTabs } from './tabs';
 import { CARD_SHADOW } from '../HomeSection';
 import { HeadScroll } from '../HeadScroll';
 import { IS_EN, t } from '../../i18n';
-import { TabBarSpacer } from '../TabBar';
+import { barMargin, TabBarSpacer, useTabBarSpace } from '../TabBar';
 
 /**
  * Wanneer een oudere cudi geen maximum meestuurt: één. Strenger dan cudi kan nooit
@@ -79,6 +79,7 @@ type Placed = Extract<AppCudiOrderResult, { ok: true }>;
 export function CudiView({ tabs, linked }: { tabs: StudiesTabs; linked: boolean }) {
   const router = useTabRouter();
   const insets = useSafeAreaInsets();
+  const tabSpace = useTabBarSpace();
   const { locale, viewer } = useApp();
   const enabled = Boolean(viewer) && linked;
   const scroll = useRef<ScrollViewInstance>(null);
@@ -505,11 +506,12 @@ export function CudiView({ tabs, linked }: { tabs: StudiesTabs; linked: boolean 
           }))}
         />
         </View>
-        <TabBarSpacer />
+        {count > 0 ? <View style={styles.barSpace} /> : <TabBarSpacer />}
       </ScrollView>
 
+      {/* Boven de zwevende tabbalk: eronder was Reserveren op een telefoon niet te raken. */}
       {count > 0 ? (
-        <View style={styles.bar}>
+        <View style={[styles.bar, { marginBottom: barMargin(tabSpace) }]}>
           <View style={styles.flex}>
             <Text style={styles.barTotal}>
               {articleCount(count)}, {euro(total)}
@@ -1073,16 +1075,24 @@ const styles = StyleSheet.create({
   hoursDay: { ...TYPE.body, fontSize: 14, color: COLORS.body },
   hoursValue: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.ink, fontVariant: ['tabular-nums'] },
 
+  // Het totaal en de knop, zwevend boven de tabbalk zoals bij de broodjes.
   bar: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACING.md,
-    paddingHorizontal: SPACING.xl - 4,
+    marginHorizontal: SPACING.md,
+    paddingLeft: SPACING.lg,
+    paddingRight: SPACING.md,
     paddingVertical: SPACING.md,
+    borderRadius: 22,
     backgroundColor: COLORS.surface,
-    borderTopWidth: 1,
-    borderTopColor: COLORS.line2,
+    shadowColor: COLORS.navy,
+    shadowOpacity: 0.18,
+    shadowRadius: 18,
+    shadowOffset: { width: 0, height: 10 },
+    elevation: 6,
   },
+  barSpace: { height: SPACING.lg },
   barTotal: { fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.ink, fontVariant: ['tabular-nums'] },
   barLink: { ...TYPE.small, color: COLORS.strong, textDecorationLine: 'underline' },
   barButton: { minWidth: 132 },
