@@ -486,11 +486,11 @@ function Order({
             {seats.length} {seats.length === 1 ? 'ticket' : 'tickets'}, {free ? t('gratis', 'free') : formatEuro(totalCents)}
           </Text>
           {todo ? (
-            <Text style={styles.hint} numberOfLines={1}>
+            <Text style={styles.hint} numberOfLines={2}>
               {todo}
             </Text>
           ) : !free && method ? (
-            <Text style={styles.hint} numberOfLines={1}>
+            <Text style={styles.hint} numberOfLines={2}>
               {t('Je betaalt in de app, met', 'You pay in the app, with')} {METHOD_LABEL[method].title}
             </Text>
           ) : null}

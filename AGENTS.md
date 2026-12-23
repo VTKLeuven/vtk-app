@@ -346,7 +346,8 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
    dekkend vlak. **Elk scherm laat onderaan
    zelf plaats**: `HeadScroll` doet dat vanzelf, een andere scroll of lijst
    krijgt een `TabBarSpacer` (als `ListFooterComponent` bij een `FlatList`), en
-   een vaste balk onderaan (bestellen) staat er met `barMargin` boven. Vergeet je
+   een vaste balk onderaan (bestellen) staat er met `barMargin` boven. De balk van de
+     ticketkeuze miste die marge tot 23 december 2026: "Bestellen" lag toen onder de tabbalk. Vergeet je
    dat, dan verdwijnt het laatste stuk van het scherm achter de balk. **De transportplanning (`vervoer.tsx`) volgt de app, maar
    haar agenda is exact die van logistiek.vtk.be** (drie dagen naast elkaar, de
    hele dag in beeld, dezelfde kleuren, arceringen en randen); verander daar
