@@ -36,6 +36,7 @@ import { mondayOf, shortDay, toneOf, TYPE_LABELS, type Ref, type Tone } from '..
 import type { BlokView } from '../../planning/blok';
 import { setCourseColour, TONE_LOOK, useCourseColours } from '../../planning/courseColors';
 import type { PlanningHandle } from '../../planning/usePlanning';
+import { useWide } from '../../layout';
 import { COLORS, FONTS, LESSON_COLORS, ON_COURSE, PLANNING, RADIUS, SPACING, TYPE } from '../../theme/tokens';
 import { Button } from '../ui';
 import { CARD_SHADOW } from '../HomeSection';
@@ -816,6 +817,7 @@ export function SettingsSheet({
   onClose: () => void;
 }) {
   const planning = handle.data;
+  const wide = useWide();
   return (
     <Sheet visible={visible} title="Planning" onClose={onClose}>
       <View style={styles.actions}>
@@ -876,7 +878,7 @@ export function SettingsSheet({
           <ActionRow
             icon={ExternalLink}
             label={t('Open op Burgieclan', 'Open on Burgieclan')}
-            hint={t('Dezelfde planning, op een groter scherm.', 'The same planning, on a bigger screen.')}
+            hint={wide ? t('Dezelfde planning, op de website.', 'The same planning, on the website.') : t('Dezelfde planning, op een groter scherm.', 'The same planning, on a bigger screen.')}
             onPress={() => void WebBrowser.openBrowserAsync(planning.burgieclanUrl)}
           />
         ) : null}

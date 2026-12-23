@@ -18,6 +18,7 @@ import { dayKeyOf, todayKey } from '../monthGrid';
 import { useApp } from '../state/app';
 import { IS_DARK } from '../theme/mode';
 import { COLORS, FONTS, RADIUS, SPACING, TRANSPORT, TYPE } from '../theme/tokens';
+import { useWebScrollRest } from '../webScroll';
 import { CARD_SHADOW } from '../components/HomeSection';
 import { t } from '../i18n';
 import { useScreenSize } from '../layout';
@@ -186,6 +187,13 @@ export default function VervoerScreen() {
     if (index + VISIBLE_DAYS > days.length - 7) load(shiftKey(weekKeys[weekKeys.length - 1], 7));
   };
 
+  // In de browser klikt de dag niet vast: dan zetten we ze zelf recht.
+  const onRest = useWebScrollRest(({ x }) => {
+    settle(x);
+    const at = Math.max(0, Math.min(days.length - VISIBLE_DAYS, Math.round(x / column))) * column;
+    if (Math.abs(x - at) > 1) horizontal.current?.scrollTo({ x: at, animated: true });
+  });
+
   // Inzoomen houdt het midden van wat je ziet op zijn plek.
   const zoomTo = useCallback(
     (next: number) => {
@@ -335,6 +343,7 @@ export default function VervoerScreen() {
                     scrollEventThrottle={16}
                     onScroll={Animated.event([{ nativeEvent: { contentOffset: { x: scrollX } } }], {
                       useNativeDriver: true,
+                      listener: onRest,
                     })}
                     onMomentumScrollEnd={(event) => settle(event.nativeEvent.contentOffset.x)}
                   >

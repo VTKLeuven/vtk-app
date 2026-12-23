@@ -69,6 +69,10 @@ het web).
 | `src/components/WebFlow.web.tsx` | betalen en de poorten in een nieuw tabblad |
 | `src/screens/web.web.tsx`, `pdf.web.tsx` | een adminpagina in een nieuw tabblad, een document van Burgieclan in een `<iframe>` |
 
+**Het einde van een veeg komt in de browser niet**: `onMomentumScrollEnd` en
+`onScrollBeginDrag` zwijgen daar. Kiest een rij iets door te vegen, geef dan ook
+`useWebScrollRest` (`src/webScroll.ts`) mee aan `onScroll`.
+
 **`Alert.alert` gewoon blijven gebruiken**: op het web wordt het vanzelf een venster
 in de stijl van de app, ook boven een open blad.
 

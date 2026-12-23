@@ -20,6 +20,7 @@ import { PhotoViewer, type ViewerPhoto } from '../components/PhotoViewer';
 import { CardList, Empty, ErrorState, Loading, MarginRegister, StaleNotice } from '../components/ui';
 import { useApp } from '../state/app';
 import { ALMA_KIND, COLORS, FONTS, HEAD, RADIUS, SPACING, TYPE } from '../theme/tokens';
+import { useWebScrollRest } from '../webScroll';
 import { t } from '../i18n';
 import { TabBarSpacer } from '../components/TabBar';
 import { useScreenSize } from '../layout';
@@ -104,6 +105,8 @@ export default function AlmaScreen() {
     }),
   );
 
+  const onRest = useWebScrollRest(({ x }) => setIndex(Math.round(x / width)));
+
   const head = (
     <View {...backSwipe.panHandlers}>
       <YellowHead
@@ -186,6 +189,7 @@ export default function AlmaScreen() {
         initialScrollIndex={requestedIndex}
         initialNumToRender={2}
         windowSize={3}
+        onScroll={onRest}
         onMomentumScrollEnd={(event) => setIndex(Math.round(event.nativeEvent.contentOffset.x / width))}
         renderItem={({ item }) => (
           <DayPage

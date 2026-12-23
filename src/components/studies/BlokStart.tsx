@@ -1,6 +1,6 @@
 import { ChevronDown, ChevronRight, Coffee, Lock, X } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
+import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
 
 import { STUDY_BUILDINGS, STUDY_POMODOROS, type AppPlanning, type AppStudyMode, type AppStudyOverview, type AppStudyTask } from '../../api/contract';
 import { fetchStudyOverview, updateStudyShop } from '../../api/endpoints';
@@ -17,6 +17,7 @@ import { t } from '../../i18n';
 import { useApp } from '../../state/app';
 import { getPref, setPref } from '../../storage';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../../theme/tokens';
+import { useWebScrollRest } from '../../webScroll';
 import { usePagerLock } from '../TabPager';
 import { nowInLeuven } from '../../planning/now';
 import { Sheet, SHEET_SIDE } from '../planning/PlanningSheets';
@@ -544,6 +545,13 @@ function BuildingPager({
     shown.current = next;
     onChange(STUDY_BUILDINGS[next].key);
   };
+  // In de browser is er geen begin van een veeg. `goTo` zet `shown` vooraf, dus een ander
+  // gebouw waar de rij stilvalt, heb jij gekozen; en vastklikken doet ze daar niet vanzelf.
+  const onRest = useWebScrollRest(({ x }) => {
+    dragging.current = true;
+    settle(x);
+    goTo(shown.current, true);
+  });
   const goTo = (next: number, animated: boolean) => {
     dragging.current = false;
     shown.current = next;
@@ -573,7 +581,7 @@ function BuildingPager({
         dragging.current = true;
         lock.onScrollBeginDrag();
       }}
-      onScroll={(event) => settle(event.nativeEvent.contentOffset.x)}
+      onScroll={onRest ?? ((event) => settle(event.nativeEvent.contentOffset.x))}
       scrollEventThrottle={32}
       style={styles.pager}
       contentContainerStyle={{ paddingHorizontal: (width - STEP) / 2, height: image * 1.12, alignItems: 'flex-end' }}
@@ -583,6 +591,8 @@ function BuildingPager({
         return (
           <Pressable
             key={entry.key}
+            // Met Tab enkel het gekozen gebouw en zijn buren, niet alle gebouwen voor je bij Beginnen bent.
+            tabIndex={Platform.OS === 'web' ? (Math.abs(at - index) <= 1 ? 0 : -1) : undefined}
             accessibilityRole="button"
             accessibilityState={{ selected: active }}
             accessibilityLabel={`${buildingName(entry.key)}, ${formatSpan(entry.minutes * 60)}${

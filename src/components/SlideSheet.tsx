@@ -53,6 +53,23 @@ function subscribeLeaving(listener: () => void) {
 }
 const leavingNow = () => leaving > 0;
 
+/** Waar het toetsenbord nu staat, in de browser; elders en bovenaan de pagina `null`. */
+function focusedNow(): HTMLElement | null {
+  if (Platform.OS !== 'web') return null;
+  const active = document.activeElement;
+  return active instanceof HTMLElement && active !== document.body ? active : null;
+}
+/**
+ * Geeft de focus terug aan de knop die het blad opende. De modal van react-native-web doet dat
+ * zelf, maar onthoudt bij een veld met `autoFocus` dat veld, en dat is dan weg.
+ */
+function giveBackFocus(opener: HTMLElement | null) {
+  if (!opener) return;
+  setTimeout(() => {
+    if (document.activeElement === document.body && document.contains(opener)) opener.focus({ preventScroll: true });
+  }, 0);
+}
+
 /**
  * Een blad dat van onder opkomt, met een donkere waas over de rest.
  *
@@ -94,6 +111,13 @@ export function SlideSheet({
   const othersLeaving = useSyncExternalStore(subscribeLeaving, leavingNow, leavingNow);
   // Blijft staan tot het sluiten afgespeeld is.
   const [mounted, setMounted] = useState(() => visible && !leavingNow());
+  // De knop die dit blad opende, gelezen voor het eerste veld de focus krijgt.
+  const [firstOpener] = useState(focusedNow);
+  const opener = useRef(firstOpener);
+  useEffect(() => {
+    if (!mounted) return;
+    return () => giveBackFocus(opener.current);
+  }, [mounted]);
   /** Of dit blad meetelt in `leaving`: van het begin van het dichtgaan tot de modal weg is. */
   const counted = useRef(false);
   const release = () => {
@@ -156,7 +180,9 @@ export function SlideSheet({
   useEffect(() => {
     if (!visible || mounted || othersLeaving) return;
     const frame = requestAnimationFrame(() => {
-      if (!leavingNow()) setMounted(true);
+      if (leavingNow()) return;
+      opener.current = focusedNow();
+      setMounted(true);
     });
     return () => cancelAnimationFrame(frame);
   }, [visible, mounted, othersLeaving]);

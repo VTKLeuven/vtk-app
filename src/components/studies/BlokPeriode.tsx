@@ -8,6 +8,7 @@ import Animated, { Easing, runOnJS, useAnimatedStyle, useSharedValue, withTiming
 import type { AppStudyCityPeriod } from '../../api/contract';
 import { IS_EN, t } from '../../i18n';
 import { COLORS, FONTS, SPACING, TYPE } from '../../theme/tokens';
+import { useWebScrollRest } from '../../webScroll';
 import { YellowRoundButton } from '../YellowHead';
 import { useScreenSize } from '../../layout';
 
@@ -319,6 +320,14 @@ export const PeriodPager = memo(function PeriodPager({
     onBack(next);
   };
 
+  // In de browser is er geen begin van een veeg. Een `scrollTo` van hierboven eindigt op `back` zelf,
+  // dus staat de pager op een andere pagina stil, dan heb jij geveegd.
+  const onRest = useWebScrollRest(({ x }) => {
+    if (width === 0 || Date.now() < animatingUntil.current) return;
+    dragging.current = true;
+    settle(x);
+  });
+
   const height = heights[back];
   return (
     <View
@@ -356,6 +365,7 @@ export const PeriodPager = memo(function PeriodPager({
             if (dragging.current && !gliding.current) settle(x);
           }, 120);
         }}
+        onScroll={onRest}
         onMomentumScrollEnd={(event: NativeSyntheticEvent<NativeScrollEvent>) => settle(event.nativeEvent.contentOffset.x)}
         onContentSizeChange={align}
         onLayout={align}

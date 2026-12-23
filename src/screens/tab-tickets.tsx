@@ -5,7 +5,7 @@ import { Image } from 'expo-image';
 import { useKeepAwake } from 'expo-keep-awake';
 import { ChevronDown, CircleCheck, Clock, FileText, History, MapPin, Maximize2, ScanLine, Ticket, Wallet, X } from 'lucide-react-native';
 import { useRef, useState } from 'react';
-import { Modal, Platform, Pressable, RefreshControl, ScrollView, type ScrollViewInstance, StyleSheet, Text, View } from 'react-native';
+import { Modal, Platform, Pressable, RefreshControl, ScrollView, type ScrollViewInstance, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { AppMyOrder, AppMyTicket, AppTicketEvent } from '../api/contract';
@@ -22,11 +22,11 @@ import { useApp } from '../state/app';
 import { addToAppleWallet, addToGoogleWallet } from '../wallet';
 import { useTabRouter } from '../navigation';
 import { COLORS, FONTS, HEAD, RADIUS, SPACING, TYPE } from '../theme/tokens';
+import { useWebScrollRest } from '../webScroll';
 import { useTabParam } from '../useTabParam';
 import { useTrackView } from '../usage';
 import { t } from '../i18n';
 import { TabBarSpacer } from '../components/TabBar';
-import { useScreenSize } from '../layout';
 import { useKeepFresh } from '../useKeepFresh';
 
 type Tab = 'kopen' | 'mijne';
@@ -615,9 +615,11 @@ function TicketZoomBody({
   onClose: () => void;
 }) {
   useKeepAwake();
-  const { width, height } = useScreenSize();
+  // Een venster over het hele scherm: de maat van het venster, niet die van de kolom.
+  const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const [current, setCurrent] = useState(index);
+  const onRest = useWebScrollRest(({ x }) => setCurrent(Math.round(x / width)));
   const pager = useRef<ScrollViewInstance>(null);
   const size = Math.min(width - SPACING.xl * 2, height * 0.45);
   const count = order.tickets.length;
@@ -663,6 +665,7 @@ function TicketZoomBody({
           onLayout={() => {
             if (index > 0) pager.current?.scrollTo({ x: index * width, animated: false });
           }}
+          onScroll={onRest}
           onMomentumScrollEnd={(event) => setCurrent(Math.round(event.nativeEvent.contentOffset.x / width))}
           style={styles.zoomPager}
         >
