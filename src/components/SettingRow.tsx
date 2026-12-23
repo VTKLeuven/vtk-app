@@ -1,6 +1,8 @@
-import { ChevronRight, type LucideIcon } from 'lucide-react-native';
+import { ChevronRight, Minus, Plus, type LucideIcon } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { clockOf } from '../format';
+import { t } from '../i18n';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../theme/tokens';
 import { CardList, SectionHeading } from './ui';
 import { Toggle } from './Toggle';
@@ -92,6 +94,51 @@ export function SettingSwitch({
   );
 }
 
+/** Eén instelling met een uur, per halfuur vroeger of later. Minuten na middernacht. */
+export function SettingTime({ label, value, min, max, onChange }: { label: string; value: number; min: number; max: number; onChange: (next: number) => void }) {
+  return (
+    <View style={styles.row}>
+      <Text style={[styles.label, styles.text]}>{label}</Text>
+      <TimeStepper value={value} min={min} max={max} onChange={onChange} />
+    </View>
+  );
+}
+
+const STEP = 30;
+
+export function TimeStepper({ value, min, max, onChange }: { value: number; min: number; max: number; onChange: (next: number) => void }) {
+  const shift = (delta: number) => onChange(Math.min(max, Math.max(min, value + delta)));
+  return (
+    <View style={styles.stepper}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={t('Een halfuur vroeger', 'Half an hour earlier')}
+        accessibilityState={{ disabled: value <= min }}
+        disabled={value <= min}
+        hitSlop={6}
+        onPress={() => shift(-STEP)}
+        style={[styles.step, value <= min && styles.stepOff]}
+      >
+        <Minus color={COLORS.strong} size={16} />
+      </Pressable>
+      <Text style={styles.clock} accessibilityLiveRegion="polite">
+        {clockOf(value)}
+      </Text>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={t('Een halfuur later', 'Half an hour later')}
+        accessibilityState={{ disabled: value >= max }}
+        disabled={value >= max}
+        hitSlop={6}
+        onPress={() => shift(STEP)}
+        style={[styles.step, value >= max && styles.stepOff]}
+      >
+        <Plus color={COLORS.strong} size={16} />
+      </Pressable>
+    </View>
+  );
+}
+
 function RowIcon({ icon: Icon, danger = false }: { icon: LucideIcon; danger?: boolean }) {
   return (
     <View style={styles.icon}>
@@ -123,6 +170,10 @@ const styles = StyleSheet.create({
   text: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto', gap: 2 },
   label: { fontFamily: FONTS.semibold, fontSize: 16, lineHeight: 21, color: COLORS.ink },
   fixed: { flexShrink: 0 },
+  stepper: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
+  step: { width: 34, height: 34, borderRadius: RADIUS.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.wash },
+  stepOff: { opacity: 0.35 },
+  clock: { fontFamily: FONTS.bold, fontSize: 17, color: COLORS.ink, minWidth: 52, textAlign: 'center', fontVariant: ['tabular-nums'] },
   danger: { color: COLORS.dangerInk },
   hint: { ...TYPE.small, color: COLORS.muted },
   value: { ...TYPE.small, fontSize: 14, color: COLORS.muted, flexShrink: 4, maxWidth: '50%', textAlign: 'right' },

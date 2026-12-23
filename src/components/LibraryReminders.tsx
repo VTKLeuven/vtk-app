@@ -1,4 +1,4 @@
-import { ChevronRight, Minus, Plus } from 'lucide-react-native';
+import { ChevronRight } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -9,7 +9,6 @@ import {
   allowLibraryReminders,
   CHECKIN_MAX,
   CHECKIN_MIN,
-  clockOf,
   updateLibraryReminders,
   useLibraryReminders,
   type ReminderPlace,
@@ -19,10 +18,8 @@ import { CARD_SHADOW } from './HomeSection';
 import { useLibraries } from './LibraryCard';
 import { Sheet } from './planning/PlanningSheets';
 import { t } from '../i18n';
+import { TimeStepper } from './SettingRow';
 import { Toggle } from './Toggle';
-
-/** Het uur van je reservatie gaat per halfuur. */
-const STEP = 30;
 
 /**
  * De twee bibmeldingen onder Meldingen: om 18:00 reserveren, en inchecken 25
@@ -44,11 +41,6 @@ export function LibraryReminders() {
       return;
     }
     updateLibraryReminders({ [key]: next });
-  };
-
-  const shift = (delta: number) => {
-    const next = Math.min(CHECKIN_MAX, Math.max(CHECKIN_MIN, settings.checkInAt + delta));
-    updateLibraryReminders({ checkInAt: next });
   };
 
   return (
@@ -101,31 +93,7 @@ export function LibraryReminders() {
       {settings.checkIn ? (
         <View style={styles.row}>
           <Text style={[styles.label, styles.text]}>{t('Je reservatie begint normaal om', 'Your booking usually starts at')}</Text>
-          <View style={styles.stepper}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t('Een halfuur vroeger', 'Half an hour earlier')}
-              disabled={settings.checkInAt <= CHECKIN_MIN}
-              hitSlop={6}
-              onPress={() => shift(-STEP)}
-              style={[styles.step, settings.checkInAt <= CHECKIN_MIN && styles.stepOff]}
-            >
-              <Minus color={COLORS.strong} size={16} />
-            </Pressable>
-            <Text style={styles.clock} accessibilityLiveRegion="polite">
-              {clockOf(settings.checkInAt)}
-            </Text>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t('Een halfuur later', 'Half an hour later')}
-              disabled={settings.checkInAt >= CHECKIN_MAX}
-              hitSlop={6}
-              onPress={() => shift(STEP)}
-              style={[styles.step, settings.checkInAt >= CHECKIN_MAX && styles.stepOff]}
-            >
-              <Plus color={COLORS.strong} size={16} />
-            </Pressable>
-          </View>
+          <TimeStepper value={settings.checkInAt} min={CHECKIN_MIN} max={CHECKIN_MAX} onChange={(next) => updateLibraryReminders({ checkInAt: next })} />
         </View>
       ) : null}
 
@@ -208,16 +176,6 @@ const styles = StyleSheet.create({
   text: { flex: 1, gap: 2 },
   label: { ...TYPE.body, fontFamily: TYPE.cardTitle.fontFamily, color: COLORS.ink },
   hint: { ...TYPE.small, color: COLORS.muted },
-  stepper: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
-  step: {
-    width: 34,
-    height: 34,
-    borderRadius: RADIUS.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: COLORS.wash,
-  },
-  stepOff: { opacity: 0.35 },
   pickGroup: { gap: SPACING.sm, marginBottom: SPACING.md },
   pickTitle: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.ink },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
@@ -232,5 +190,4 @@ const styles = StyleSheet.create({
   pressedChip: { opacity: 0.6 },
   chipLabel: { fontFamily: FONTS.medium, fontSize: 13, color: COLORS.body },
   chipLabelActive: { fontFamily: FONTS.semibold, color: COLORS.onSelected },
-  clock: { fontFamily: FONTS.bold, fontSize: 17, color: COLORS.ink, minWidth: 52, textAlign: 'center', fontVariant: ['tabular-nums'] },
 });

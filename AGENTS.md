@@ -523,6 +523,8 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
   examen staat er enkel bij in een week met VTK-evenementen, want anders toont de kop het al
   (`showExam`). Twee lokale meldingen, standaard uit
   (Meldingen › Blokkalender): de avond voor een examen en 's ochtends wat je die dag plande.
+  Het uur van die laatste kies je zelf, en met "Ook zonder planning" komt ze in de vijf weken voor een examen ook op een dag
+  zonder taken ("Tijd om te beginnen", `dayMessages`), niet op een vrije dag en niet als er die dag al een sessie liep.
   In de Lijst opent een tik op het vak van een taak hetzelfde menu (zonder vak: de drie puntjes).
   In de kop van een voorbije dag (en van vandaag) staat hoelang je toen studeerde, uit de jaarcijfers van Samen blokken.
   Leerstof verdelen en Punten berekenen staan onder de dag, onder "Je groepen zien je examens".

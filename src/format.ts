@@ -175,3 +175,8 @@ export function formatSpan(seconds: number): string {
   const h = t('u', 'h');
   return rest === 0 ? `${hours}${h}` : `${hours}${h} ${String(rest).padStart(2, '0')}`;
 }
+
+/** Minuten na middernacht als "11:00". */
+export function clockOf(minutes: number): string {
+  return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+}

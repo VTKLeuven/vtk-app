@@ -9,7 +9,7 @@ import { shortTime } from '../exams';
 import { formatSpan } from '../format';
 import { t } from '../i18n';
 import { useTabRouter } from '../navigation';
-import { buildBlok, dayDistance, type BlokCourse } from '../planning/blok';
+import { buildBlok, dayDistance, EXAM_NEAR, type BlokCourse } from '../planning/blok';
 import { daysBetween, shortDay } from '../planning/grid';
 import { nowInLeuven } from '../planning/now';
 import { usePlanning } from '../planning/usePlanning';
@@ -20,8 +20,6 @@ import { useKeepFresh } from '../useKeepFresh';
 
 /** Zoveel taken staan er op de kaart; de rest staat in de blokkalender. */
 const MAX_TASKS = 4;
-/** Zoveel dagen voor je volgende examen verschijnt de kaart, ook zonder taken. */
-const EXAM_NEAR = 35;
 
 /**
  * Of de kaart vandaag iets te zeggen heeft: er staat iets op je planning, er is iets in

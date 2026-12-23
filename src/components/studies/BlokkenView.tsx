@@ -19,6 +19,7 @@ import {
   updateStudySession,
 } from '../../api/endpoints';
 import { messageFor, useResource } from '../../api/useResource';
+import { noteStudying } from '../../blokReminders';
 import { buildingName, landmarkLine } from '../../blokken/buildings';
 import { focusWindows, windowsFrom } from '../../blokken/clock';
 import { cacheStudyOverview, markBeat, sendBeat, sinceBeat } from '../../blokken/keepAlive';
@@ -249,6 +250,11 @@ export function BlokkenView({
   }, [resource.data, applyOverview]);
 
   const session = overview?.session ?? null;
+  // Je bent begonnen: de ochtendmelding "Tijd om te beginnen" hoeft vandaag niet meer.
+  const studying = session !== null;
+  useEffect(() => {
+    if (studying) noteStudying();
+  }, [studying]);
   // Zonder lopende teller alles; met een teller enkel de werf, behalve in developer mode.
   const showAll = !session || dev;
   // Tijdens een sessie valt er niets in te stellen; anders sprong het blad open zodra je stopt.

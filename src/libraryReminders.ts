@@ -2,6 +2,7 @@ import * as Notifications from 'expo-notifications';
 import { useSyncExternalStore } from 'react';
 
 import type { AppLibrary } from './api/contract';
+import { clockOf } from './format';
 import { IS_EN, t } from './i18n';
 import { favoriteLibrary, favoriteZone, KURT_URL, kurtPlaceUrl, LIBRARY_ZONES, onLibraryPrefsChange } from './library';
 import { addDays, brusselsInstant } from './brussels';
@@ -111,11 +112,6 @@ export function updateLibraryReminders(next: Partial<LibraryReminderSettings>): 
 
 /** Vraagt toestemming voor meldingen; zie `localNotifications.ts`. */
 export const allowLibraryReminders = allowLocalNotifications;
-
-/** "11:00" */
-export function clockOf(minutes: number): string {
-  return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
-}
 
 /** De bibs zoals de site ze laatst gaf, om de uren te kennen bij het plannen. */
 let lastLibraries: AppLibrary[] | null = null;

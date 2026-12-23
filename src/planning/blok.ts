@@ -10,6 +10,9 @@ import { t } from '../i18n';
  * het zelf in.
  */
 
+/** Zoveel dagen voor een examen begint de blok: de kaart op Home en de ochtendmelding. */
+export const EXAM_NEAR = 35;
+
 export type BlokCourse = {
   /** "course:<id>" of "name:<naam>". */
   key: string;
