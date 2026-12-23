@@ -4,12 +4,13 @@ import { Pressable, RefreshControl, SectionList, StyleSheet, Text, View } from '
 
 import type { AppAlbum } from '../api/contract';
 import { fetchMedia } from '../api/endpoints';
-import { messageFor, useResource } from '../api/useResource';
+import { useResource } from '../api/useResource';
 import { AlbumFeature, AlbumTile } from '../components/AlbumCard';
 import { CARD_SHADOW } from '../components/HomeSection';
 import { PageHead } from '../components/PageHead';
 import { SearchField } from '../components/SearchField';
-import { Empty, ErrorState, Loading, StaleNotice } from '../components/ui';
+import { ScreenState } from '../components/ScreenState';
+import { Empty, StaleNotice } from '../components/ui';
 import { useApp } from '../state/app';
 import { COLORS, FONTS, SPACING, TYPE } from '../theme/tokens';
 import { t } from '../i18n';
@@ -87,11 +88,9 @@ export default function AlbumsScreen() {
     return groups;
   }, [albums, term, year]);
 
-  if (resource.loading) return <Loading label={t('Albums ophalen', 'Loading albums')} />;
+  if (resource.loading) return <ScreenState title={t("Foto's", 'Photos')} resource={resource} label={t('Albums ophalen', 'Loading albums')} />;
   if (!resource.data) {
-    return (
-      <ErrorState message={messageFor(resource.error)} onRetry={() => void resource.refresh()} />
-    );
+    return <ScreenState title={t("Foto's", 'Photos')} resource={resource} />;
   }
 
   const found = sections.reduce(

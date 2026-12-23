@@ -5,10 +5,11 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import type { AppGroups } from '../api/contract';
 import { fetchWerkgroepen } from '../api/endpoints';
-import { messageFor, useResource } from '../api/useResource';
+import { useResource } from '../api/useResource';
 import { PageHead } from '../components/PageHead';
 import { Prose } from '../components/Prose';
-import { Card, Empty, ErrorState, Loading } from '../components/ui';
+import { ScreenState } from '../components/ScreenState';
+import { Card, Empty } from '../components/ui';
 import { useApp } from '../state/app';
 import { COLORS, RADIUS, SPACING, TYPE } from '../theme/tokens';
 import { CARD_SHADOW } from '../components/HomeSection';
@@ -37,11 +38,9 @@ export default function WerkgroepenScreen() {
     `${locale}:${year ?? ''}`,
   );
 
-  if (resource.loading) return <Loading label={t('Werkgroepen ophalen', 'Loading working groups')} />;
+  if (resource.loading) return <ScreenState title={t('Werkgroepen', 'Working groups')} resource={resource} label={t('Werkgroepen ophalen', 'Loading working groups')} />;
   if (!resource.data) {
-    return (
-      <ErrorState message={messageFor(resource.error)} onRetry={() => void resource.refresh()} />
-    );
+    return <ScreenState title={t('Werkgroepen', 'Working groups')} resource={resource} />;
   }
 
   const data = resource.data;

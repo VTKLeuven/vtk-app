@@ -1,10 +1,10 @@
 import { RefreshControl, StyleSheet, Text, View } from 'react-native';
 
-import { messageFor } from '../api/useResource';
 import { HeadScroll } from '../components/HeadScroll';
 import { PageHead } from '../components/PageHead';
 import { AlmadleCard, DuelRow, FactCard, GameTile, QuizCard } from '../components/spel/SpelCards';
-import { Button, CardList, ErrorState, Loading, SectionHeading, StaleNotice } from '../components/ui';
+import { ScreenState } from '../components/ScreenState';
+import { Button, CardList, SectionHeading, StaleNotice } from '../components/ui';
 import { t } from '../i18n';
 import { useTabRouter } from '../navigation';
 import { formatDay } from '../format';
@@ -26,9 +26,9 @@ export default function SpelenScreen() {
   const { viewer, locale } = useApp();
   const resource = useSpel();
 
-  if (resource.loading) return <Loading label={t('Spelen ophalen', 'Loading games')} />;
+  if (resource.loading) return <ScreenState title={t('Spelen', 'Games')} resource={resource} label={t('Spelen ophalen', 'Loading games')} />;
   if (!resource.data) {
-    return <ErrorState message={messageFor(resource.error)} onRetry={() => void resource.refresh()} />;
+    return <ScreenState title={t('Spelen', 'Games')} resource={resource} />;
   }
   const spel = resource.data;
   const summaries = new Map(spel.games.map((game) => [game.game, game]));

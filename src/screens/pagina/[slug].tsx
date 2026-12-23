@@ -5,10 +5,11 @@ import { Download } from 'lucide-react-native';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { fetchPage } from '../../api/endpoints';
-import { messageFor, useResource } from '../../api/useResource';
+import { useResource } from '../../api/useResource';
 import { PageHead } from '../../components/PageHead';
 import { Prose } from '../../components/Prose';
-import { Button, Card, ErrorState, Loading } from '../../components/ui';
+import { ScreenState } from '../../components/ScreenState';
+import { Button, Card } from '../../components/ui';
 import { useApp } from '../../state/app';
 import { COLORS, SPACING, TYPE } from '../../theme/tokens';
 import { CARD_SHADOW } from '../../components/HomeSection';
@@ -28,11 +29,9 @@ export default function PaginaScreen() {
   const { slug } = useLocalSearchParams<{ slug: string }>();
   const resource = useResource(`pagina:${slug}`, () => fetchPage(locale, slug), `${locale}:${slug}`);
 
-  if (resource.loading) return <Loading />;
+  if (resource.loading) return <ScreenState title={t('Pagina', 'Page')} resource={resource} />;
   if (!resource.data) {
-    return (
-      <ErrorState message={messageFor(resource.error)} onRetry={() => void resource.refresh()} />
-    );
+    return <ScreenState title={t('Pagina', 'Page')} resource={resource} />;
   }
 
   const page = resource.data;

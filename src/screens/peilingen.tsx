@@ -12,9 +12,10 @@ import {
 import { ApiError } from '../api/client';
 import type { AppPoll, AppPollQuestion } from '../api/contract';
 import { answerPoll, fetchPolls } from '../api/endpoints';
-import { messageFor, useResource } from '../api/useResource';
+import { useResource } from '../api/useResource';
 import { PageHead } from '../components/PageHead';
-import { Button, Card, Empty, ErrorState, Loading, StaleNotice } from '../components/ui';
+import { ScreenState } from '../components/ScreenState';
+import { Button, Card, Empty, StaleNotice } from '../components/ui';
 import { useApp } from '../state/app';
 import { useTabRouter } from '../navigation';
 import { COLORS, RADIUS, SPACING, TYPE } from '../theme/tokens';
@@ -54,11 +55,9 @@ export default function PeilingenScreen() {
     );
   }
 
-  if (resource.loading) return <Loading label={t('Peilingen ophalen', 'Loading polls')} />;
+  if (resource.loading) return <ScreenState title={t('Peilingen', 'Polls')} resource={resource} label={t('Peilingen ophalen', 'Loading polls')} />;
   if (!resource.data) {
-    return (
-      <ErrorState message={messageFor(resource.error)} onRetry={() => void resource.refresh()} />
-    );
+    return <ScreenState title={t('Peilingen', 'Polls')} resource={resource} />;
   }
 
   const { polls, missingProgramme } = resource.data;

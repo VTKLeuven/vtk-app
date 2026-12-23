@@ -9,7 +9,8 @@ import { messageFor, useResource } from '../api/useResource';
 import { HeadScroll } from '../components/HeadScroll';
 import { PageHead } from '../components/PageHead';
 import { Board } from '../components/spel/SpelCards';
-import { Button, Card, ErrorState, InlineError, Loading, SectionHeading } from '../components/ui';
+import { ScreenState } from '../components/ScreenState';
+import { Button, Card, InlineError, SectionHeading } from '../components/ui';
 import { IS_EN, t } from '../i18n';
 import { useTabRouter } from '../navigation';
 import { PixelSprite, PixelTileView } from '../pixel/PixelSprite';
@@ -49,8 +50,8 @@ export default function QuizScreen() {
       </HeadScroll>
     );
   }
-  if (resource.loading && !current) return <Loading label={t('Quiz ophalen', 'Loading quiz')} />;
-  if (!current) return <ErrorState message={messageFor(resource.error)} onRetry={() => void resource.refresh()} />;
+  if (resource.loading && !current) return <ScreenState title={t('Quiz van de dag', 'Daily quiz')} resource={resource} label={t('Quiz ophalen', 'Loading quiz')} />;
+  if (!current) return <ScreenState title={t('Quiz van de dag', 'Daily quiz')} resource={resource} />;
 
   const begin = async () => {
     setBusy(true);

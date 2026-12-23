@@ -4,12 +4,13 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import type { AppTicketEventDetail } from '../../api/contract';
 import { fetchCalendar, fetchTicketEvent } from '../../api/endpoints';
-import { messageFor, useResource } from '../../api/useResource';
+import { useResource } from '../../api/useResource';
 import { DatePin } from '../../components/DatePin';
 import { PageHead, PhotoHead } from '../../components/PageHead';
 import { Prose } from '../../components/Prose';
 import { ShopHeading, TicketOrderBar, TicketTypes, useTicketSelection } from '../../components/TicketShop';
-import { Card, CardList, ErrorState, Loading } from '../../components/ui';
+import { ScreenState } from '../../components/ScreenState';
+import { Card, CardList } from '../../components/ui';
 import { formatEventWhen } from '../../format';
 import { dayKeyOf } from '../../monthGrid';
 import { addDays } from '../../planning/grid';
@@ -53,9 +54,9 @@ export default function TicketShopScreen() {
     day !== '',
   );
 
-  if (resource.loading || (linked.loading && !linked.data)) return <Loading />;
+  if (resource.loading || (linked.loading && !linked.data)) return <ScreenState title={t('Tickets', 'Tickets')} resource={resource} loading />;
   if (!resource.data) {
-    return <ErrorState message={messageFor(resource.error)} onRetry={() => void resource.refresh()} />;
+    return <ScreenState title={t('Tickets', 'Tickets')} resource={resource} />;
   }
   if (linked.data?.id) return <EventView id={linked.data.id} />;
 

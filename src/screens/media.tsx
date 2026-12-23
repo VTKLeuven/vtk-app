@@ -15,10 +15,11 @@ import {
 import type { AppLocale, AppPublication } from '../api/contract';
 import { mediaUrl } from '../api/client';
 import { fetchMedia } from '../api/endpoints';
-import { messageFor, useResource } from '../api/useResource';
+import { useResource } from '../api/useResource';
 import { PageHead } from '../components/PageHead';
 import { MagazineReader } from '../components/MagazineReader';
-import { Empty, ErrorState, Loading, StaleNotice } from '../components/ui';
+import { ScreenState } from '../components/ScreenState';
+import { Empty, StaleNotice } from '../components/ui';
 import { formatDate } from '../format';
 import { useApp } from '../state/app';
 import { COLORS, FONTS, SPACING, TYPE } from '../theme/tokens';
@@ -49,11 +50,9 @@ export default function MediaScreen() {
   const resource = useResource('media', () => fetchMedia(locale), locale);
   const [reading, setReading] = useState<{ publication: AppPublication; page: number } | null>(null);
 
-  if (resource.loading) return <Loading label={t('Media ophalen', 'Loading media')} />;
+  if (resource.loading) return <ScreenState title="Media" resource={resource} label={t('Media ophalen', 'Loading media')} />;
   if (!resource.data) {
-    return (
-      <ErrorState message={messageFor(resource.error)} onRetry={() => void resource.refresh()} />
-    );
+    return <ScreenState title="Media" resource={resource} />;
   }
 
   const { publications } = resource.data;

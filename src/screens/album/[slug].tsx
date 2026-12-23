@@ -11,12 +11,13 @@ import {
 } from 'react-native';
 
 import { fetchAlbum } from '../../api/endpoints';
-import { messageFor, useResource } from '../../api/useResource';
+import { useResource } from '../../api/useResource';
 import { photoCount } from '../../components/AlbumCard';
 import { PageHead } from '../../components/PageHead';
 import { PhotoMosaic } from '../../components/PhotoMosaic';
 import { PhotoViewer } from '../../components/PhotoViewer';
-import { Empty, ErrorState, Loading } from '../../components/ui';
+import { ScreenState } from '../../components/ScreenState';
+import { Empty } from '../../components/ui';
 import { formatLongDate } from '../../format';
 import { savePhotoToLibrary, sharePhoto, type SaveOutcome } from '../../savePhoto';
 import { useApp } from '../../state/app';
@@ -56,11 +57,9 @@ export default function AlbumScreen() {
     setJustSaved(false);
   }, []);
 
-  if (resource.loading) return <Loading label={t('Album ophalen', 'Loading album')} />;
+  if (resource.loading) return <ScreenState title={t('Album', 'Album')} resource={resource} label={t('Album ophalen', 'Loading album')} />;
   if (!resource.data) {
-    return (
-      <ErrorState message={messageFor(resource.error)} onRetry={() => void resource.refresh()} />
-    );
+    return <ScreenState title={t('Album', 'Album')} resource={resource} />;
   }
 
   const album = resource.data;

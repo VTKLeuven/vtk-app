@@ -3,9 +3,10 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { fetchPraesidium } from '../api/endpoints';
-import { messageFor, useResource } from '../api/useResource';
+import { useResource } from '../api/useResource';
 import { PageHead } from '../components/PageHead';
-import { Card, Empty, ErrorState, Loading } from '../components/ui';
+import { ScreenState } from '../components/ScreenState';
+import { Card, Empty } from '../components/ui';
 import { useApp } from '../state/app';
 import { COLORS, RADIUS, SPACING, TYPE } from '../theme/tokens';
 import { CARD_SHADOW } from '../components/HomeSection';
@@ -34,11 +35,9 @@ export default function PraesidiumScreen() {
     `${locale}:${year ?? ''}`,
   );
 
-  if (resource.loading) return <Loading label={t('Praesidium ophalen', 'Loading praesidium')} />;
+  if (resource.loading) return <ScreenState title="Praesidium" resource={resource} label={t('Praesidium ophalen', 'Loading praesidium')} />;
   if (!resource.data) {
-    return (
-      <ErrorState message={messageFor(resource.error)} onRetry={() => void resource.refresh()} />
-    );
+    return <ScreenState title="Praesidium" resource={resource} />;
   }
 
   const data = resource.data;

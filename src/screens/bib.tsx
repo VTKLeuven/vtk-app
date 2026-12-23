@@ -15,11 +15,11 @@ import {
 } from 'react-native';
 
 import type { AppLibrary } from '../api/contract';
-import { messageFor } from '../api/useResource';
 import { HeadScroll } from '../components/HeadScroll';
 import { OccupancyBar, useLibraries } from '../components/LibraryCard';
 import { PageHead } from '../components/PageHead';
-import { CardList, ErrorState, Loading, StaleNotice } from '../components/ui';
+import { ScreenState } from '../components/ScreenState';
+import { CardList, StaleNotice } from '../components/ui';
 import { formatDayShort, formatShortDate } from '../format';
 import {
   kurtLinkFor,
@@ -50,9 +50,9 @@ export default function BibScreen() {
   const resource = useLibraries();
   const favorite = useFavoriteLibrary();
 
-  if (resource.loading) return <Loading label={t('Bibliotheken ophalen', 'Loading libraries')} />;
+  if (resource.loading) return <ScreenState title={t('Bibliotheken', 'Libraries')} resource={resource} label={t('Bibliotheken ophalen', 'Loading libraries')} />;
   if (!resource.data) {
-    return <ErrorState message={messageFor(resource.error)} onRetry={() => void resource.refresh()} />;
+    return <ScreenState title={t('Bibliotheken', 'Libraries')} resource={resource} />;
   }
 
   const libraries = [...resource.data.libraries].sort(

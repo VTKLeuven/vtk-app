@@ -15,11 +15,12 @@ import {
   takeOverTheokotSandwich,
   updateTheokotOrder,
 } from '../api/endpoints';
-import { messageFor, useResource } from '../api/useResource';
+import { useResource } from '../api/useResource';
 import { CARD_SHADOW } from '../components/HomeSection';
 import { YellowHead } from '../components/YellowHead';
 import { Stepper } from '../components/Stepper';
-import { Button, Card, CardList, Empty, ErrorState, Loading, StaleNotice } from '../components/ui';
+import { ScreenState } from '../components/ScreenState';
+import { Button, Card, CardList, Empty, StaleNotice } from '../components/ui';
 import { formatDate, formatDay, formatDayShort, formatEuro, formatTime, formatTimeRange } from '../format';
 import { enablePush, pushIsOn } from '../push';
 import { useApp } from '../state/app';
@@ -98,11 +99,9 @@ export default function BroodjesScreen() {
     );
   }
 
-  if (resource.loading) return <Loading label={t('Aanbod ophalen', 'Loading the menu')} />;
+  if (resource.loading) return <ScreenState title={t('Broodjes', 'Sandwiches')} resource={resource} label={t('Aanbod ophalen', 'Loading the menu')} />;
   if (!resource.data) {
-    return (
-      <ErrorState message={messageFor(resource.error)} onRetry={() => void resource.refresh()} />
-    );
+    return <ScreenState title={t('Broodjes', 'Sandwiches')} resource={resource} />;
   }
 
   return (

@@ -7,12 +7,13 @@ import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 
 import { baseUrl } from '../../api/client';
 import { fetchCalendarEvent, fetchTicketEvent, setEventInterest } from '../../api/endpoints';
-import { messageFor, useResource } from '../../api/useResource';
+import { useResource } from '../../api/useResource';
 import { Prose } from '../../components/Prose';
 import { DatePin } from '../../components/DatePin';
 import { HeadButton, PageHead, PhotoHead } from '../../components/PageHead';
 import { TicketOrderBar, TicketTypes, useTicketSelection } from '../../components/TicketShop';
-import { Button, CardList, ErrorState, Loading, SectionHeading } from '../../components/ui';
+import { ScreenState } from '../../components/ScreenState';
+import { Button, CardList, SectionHeading } from '../../components/ui';
 import { addEventToDeviceCalendar, addResultMessage } from '../../deviceCalendar';
 import { formatDayShort, formatEventWhen, formatTimeRange } from '../../format';
 import { markdownToPlainText } from '../../markdown';
@@ -104,11 +105,9 @@ export function EventView({ id }: { id: string }) {
   );
   const selection = useTicketSelection(ticket.data);
 
-  if (resource.loading) return <Loading />;
+  if (resource.loading) return <ScreenState title={t('Evenement', 'Event')} resource={resource} />;
   if (!resource.data) {
-    return (
-      <ErrorState message={messageFor(resource.error)} onRetry={() => void resource.refresh()} />
-    );
+    return <ScreenState title={t('Evenement', 'Event')} resource={resource} />;
   }
 
   const event = resource.data;

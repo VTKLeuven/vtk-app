@@ -100,6 +100,10 @@ for (const entry of readdirSync(join(root, 'app/(tabs)'), { withFileTypes: true 
 }
 rmSync(join(root, 'app/(oud)'), { recursive: true, force: true });
 
+/** Eén routebestand: het scherm, met het vangnet eromheen (`src/components/ScreenCrash.tsx`). */
+const route = (up, screen) =>
+  `${GENERATED}export { ScreenCrash as ErrorBoundary } from '${up}src/components/ScreenCrash';\nexport { default } from '${up}src/screens/${screen}';\n`;
+
 const write = (file, body) => {
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, body);
@@ -109,10 +113,10 @@ for (const [tab, screens] of Object.entries(TAB_ROUTES)) {
   const dir = join(root, 'app/(tabs)', tab);
   const up = (n) => '../'.repeat(n);
   write(join(dir, '_layout.tsx'), layout(tab, up(3)));
-  write(join(dir, 'index.tsx'), `${GENERATED}export { default } from '${up(3)}src/screens/${TAB_INDEX_SCREENS[tab]}';\n`);
+  write(join(dir, 'index.tsx'), route(up(3), TAB_INDEX_SCREENS[tab]));
   for (const screen of screens) {
     const depth = 3 + screen.split('/').length - 1;
-    write(join(dir, `${screen}.tsx`), `${GENERATED}export { default } from '${up(depth)}src/screens/${screen}';\n`);
+    write(join(dir, `${screen}.tsx`), route(up(depth), screen));
   }
 }
 

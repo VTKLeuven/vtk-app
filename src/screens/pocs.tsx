@@ -2,9 +2,10 @@ import { Image } from 'expo-image';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { fetchPocs } from '../api/endpoints';
-import { messageFor, useResource } from '../api/useResource';
+import { useResource } from '../api/useResource';
 import { PageHead } from '../components/PageHead';
-import { Card, Empty, ErrorState, Loading } from '../components/ui';
+import { ScreenState } from '../components/ScreenState';
+import { Card, Empty } from '../components/ui';
 import { useApp } from '../state/app';
 import { COLORS, RADIUS, SPACING, TYPE } from '../theme/tokens';
 import { HeadScroll } from '../components/HeadScroll';
@@ -22,11 +23,9 @@ export default function PocsScreen() {
   const { locale } = useApp();
   const resource = useResource('pocs', () => fetchPocs(locale), locale);
 
-  if (resource.loading) return <Loading label={t("POC's ophalen", 'Loading POCs')} />;
+  if (resource.loading) return <ScreenState title={t("POC's", 'POCs')} resource={resource} label={t("POC's ophalen", 'Loading POCs')} />;
   if (!resource.data) {
-    return (
-      <ErrorState message={messageFor(resource.error)} onRetry={() => void resource.refresh()} />
-    );
+    return <ScreenState title={t("POC's", 'POCs')} resource={resource} />;
   }
 
   return (

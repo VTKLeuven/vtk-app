@@ -9,9 +9,10 @@ import {
   setCategoryFollow,
   setNotificationTopic,
 } from '../api/endpoints';
-import { messageFor, useResource } from '../api/useResource';
+import { useResource } from '../api/useResource';
 import { PageHead } from '../components/PageHead';
-import { Button, Card, ErrorState, Loading } from '../components/ui';
+import { ScreenState } from '../components/ScreenState';
+import { Button, Card } from '../components/ui';
 import { disablePush, enablePush, hasBeenAsked, pushIsOn } from '../push';
 import { useApp } from '../state/app';
 import { useTabRouter } from '../navigation';
@@ -134,11 +135,9 @@ export default function MeldingenScreen() {
     );
   }
 
-  if (resource.loading) return <Loading label={t('Instellingen ophalen', 'Loading settings')} />;
+  if (resource.loading) return <ScreenState title={t('Meldingen', 'Notifications')} resource={resource} label={t('Instellingen ophalen', 'Loading settings')} />;
   if (!resource.data) {
-    return (
-      <ErrorState message={messageFor(resource.error)} onRetry={() => void resource.refresh()} />
-    );
+    return <ScreenState title={t('Meldingen', 'Notifications')} resource={resource} />;
   }
 
   const settings = resource.data;

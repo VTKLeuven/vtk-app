@@ -4,13 +4,14 @@ import { ChefHat, ChevronDown, ChevronUp, Euro, Leaf, TriangleAlert, Wheat } fro
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { messageFor, useResource } from '../api/useResource';
+import { useResource } from '../api/useResource';
 import { usePauseWhilePlaying } from '../blokken/gamePause';
 import { HeadScroll } from '../components/HeadScroll';
 import { PageHead } from '../components/PageHead';
 import { SearchField } from '../components/SearchField';
 import { CARD_SHADOW } from '../components/HomeSection';
-import { Card, ErrorState, Loading } from '../components/ui';
+import { ScreenState } from '../components/ScreenState';
+import { Card } from '../components/ui';
 import { t } from '../i18n';
 import { PixelSprite } from '../pixel/PixelSprite';
 import { TROPHY } from '../pixel/sprites';
@@ -64,8 +65,8 @@ export default function AlmadleScreen() {
     return [...starts, ...contains].slice(0, 6);
   }, [day, query, guessIds]);
 
-  if (resource.loading && !day) return <Loading label={t('Almadle ophalen', 'Loading Almadle')} />;
-  if (!day || !target) return <ErrorState message={messageFor(resource.error)} onRetry={() => void resource.refresh()} />;
+  if (resource.loading && !day) return <ScreenState title="Almadle" resource={resource} label={t('Almadle ophalen', 'Loading Almadle')} />;
+  if (!day || !target) return <ScreenState title="Almadle" resource={resource} />;
 
   const max = day.maxAttempts;
   const won = rows.some((row) => row.dish.id === target.id);

@@ -7,12 +7,13 @@ import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View 
 import { ApiError, baseUrl } from '../../api/client';
 import type { AppPaymentMethod, AppTicketEventDetail } from '../../api/contract';
 import { fetchOrderStatus, fetchTicketEvent, startOrderPayment, startTicketCheckout } from '../../api/endpoints';
-import { messageFor, useResource } from '../../api/useResource';
+import { useResource } from '../../api/useResource';
 import { CARD_SHADOW } from '../../components/HomeSection';
 import { WebFlow } from '../../components/WebFlow';
 import { YellowHead } from '../../components/YellowHead';
 import { QuestionField, type AnswerValue } from '../../components/QuestionField';
-import { Button, Card, CardList, ErrorState, Loading } from '../../components/ui';
+import { ScreenState } from '../../components/ScreenState';
+import { Button, Card, CardList } from '../../components/ui';
 import { formatEuro } from '../../format';
 import { useApp } from '../../state/app';
 import { useTabRouter } from '../../navigation';
@@ -66,9 +67,9 @@ export default function TicketOrderScreen() {
 
   const resource = useResource(`ticket:${slug}`, () => fetchTicketEvent(locale, slug), `${locale}:${slug}`);
 
-  if (resource.loading) return <Loading />;
+  if (resource.loading) return <ScreenState title={t('Bestellen', 'Order')} resource={resource} />;
   if (!resource.data) {
-    return <ErrorState message={messageFor(resource.error)} onRetry={() => void resource.refresh()} />;
+    return <ScreenState title={t('Bestellen', 'Order')} resource={resource} />;
   }
 
   return (

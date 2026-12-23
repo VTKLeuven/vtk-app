@@ -3,11 +3,12 @@ import { RefreshControl, StyleSheet, Text, View } from 'react-native';
 
 import type { AppShiftYear, AppVoucherEntry } from '../api/contract';
 import { fetchVouchers } from '../api/endpoints';
-import { messageFor, useResource } from '../api/useResource';
+import { useResource } from '../api/useResource';
 import { PageHead } from '../components/PageHead';
 import { PassCode } from '../components/PassCode';
 import { RewardCoins } from '../components/RewardCoins';
-import { Button, Card, CardList, ErrorState, Loading, SectionHeading, StaleNotice } from '../components/ui';
+import { ScreenState } from '../components/ScreenState';
+import { Button, Card, CardList, SectionHeading, StaleNotice } from '../components/ui';
 import { formatShortDate, formatVouchers } from '../format';
 import { useApp } from '../state/app';
 import { useTabRouter } from '../navigation';
@@ -60,11 +61,9 @@ export default function BonnetjesScreen() {
     );
   }
 
-  if (resource.loading) return <Loading label={t('Bonnetjes ophalen', 'Loading vouchers')} />;
+  if (resource.loading) return <ScreenState title={t('Bonnetjes', 'Vouchers')} resource={resource} label={t('Bonnetjes ophalen', 'Loading vouchers')} />;
   if (!resource.data) {
-    return (
-      <ErrorState message={messageFor(resource.error)} onRetry={() => void resource.refresh()} />
-    );
+    return <ScreenState title={t('Bonnetjes', 'Vouchers')} resource={resource} />;
   }
 
   const { balance, earned, used, shiftYear, history } = resource.data;
