@@ -46,19 +46,16 @@ export function Sneeuwval({
   count,
   color,
   opacity = 0.9,
-  offset = 0,
 }: {
   width: number;
   height: number;
   count: number;
   color: string;
   opacity?: number;
-  /** Toont de sneeuw vanaf hier: zo valt ze door van het ene vlak op het volgende. `height` is dan die van het hele veld. */
-  offset?: number;
 }) {
   if (width <= 0 || height <= 0) return null;
   return (
-    <View pointerEvents="none" style={[styles.fall, { top: -offset, width, height, opacity }]}>
+    <View pointerEvents="none" style={[styles.fall, { width, height, opacity }]}>
       <Laag width={width} height={height} count={Math.ceil(count * 0.6)} color={color} size={3} seconds={height / 26} seed={3} />
       <Laag width={width} height={height} count={Math.floor(count * 0.4)} color={color} size={5} seconds={height / 40} seed={71} />
     </View>
@@ -205,20 +202,6 @@ export function Lint({ index }: { index: number }) {
   );
 }
 
-const MUTS = require('../../assets/kerst/muts.png');
-
-/** Een kerstmutsje op een avatar van `size`, een beetje scheef. */
-export function Kerstmuts({ size }: { size: number }) {
-  const width = size * 0.6;
-  return (
-    <Image
-      source={MUTS}
-      accessible={false}
-      style={[styles.hat, { width, height: (width * 7) / 12, top: -size * 0.2, left: size * 0.22 }]}
-    />
-  );
-}
-
 /** Zo hoog hangt het touw van de slinger onder de bovenrand van haar tekening. */
 export const TOUW = 14;
 const SLINGER_HEIGHT = 54;
@@ -288,18 +271,15 @@ export function Kerstbal({
   index,
   big = false,
   done = false,
-  colors = KERST,
 }: {
   x: number;
   sway: SharedValue<number>;
   index: number;
   big?: boolean;
   done?: boolean;
-  /** Andere kleuren voor een bal op een vlak dat donker is terwijl het thema licht is (`KERST.night`). */
-  colors?: { ball: string; ballShade: string; string: string };
 }) {
   const r = big ? 15 : 11;
-  const [fill, shade] = big ? [KERST.red, KERST.redShade] : [colors.ball, colors.ballShade];
+  const [fill, shade] = big ? [KERST.red, KERST.redShade] : [KERST.ball, KERST.ballShade];
   const turn = index % 2 ? -2.6 : 2.6;
   const style = useAnimatedStyle(() => ({ transform: [{ rotate: `${sway.get() * turn}deg` }] }));
   const c = BAL_WIDTH / 2;
@@ -307,8 +287,8 @@ export function Kerstbal({
   return (
     <Animated.View style={[styles.ball, { left: x - c }, style]}>
       <Svg width={BAL_WIDTH} height={BAL_HEIGHT}>
-        <Path d={`M${c} 0V${top}`} stroke={colors.string} strokeWidth={1.4} />
-        <Rect x={c - 3.5} y={top - 4} width={7} height={5} rx={1.5} fill={colors.string} />
+        <Path d={`M${c} 0V${top}`} stroke={KERST.string} strokeWidth={1.4} />
+        <Rect x={c - 3.5} y={top - 4} width={7} height={5} rx={1.5} fill={KERST.string} />
         <Circle cx={c} cy={BAL_MIDDEN} r={r} fill={fill} />
         <Path d={`M${c} ${top}a${r} ${r} 0 0 1 0 ${2 * r}a${r * 1.25} ${r * 1.25} 0 0 0 0 ${-2 * r}Z`} fill={shade} />
         <Path
@@ -383,6 +363,5 @@ const styles = StyleSheet.create({
   ball: { position: 'absolute', top: TOUW - 2, width: BAL_WIDTH, height: BAL_HEIGHT, transformOrigin: 'top' },
   done: { position: 'absolute', left: 0, right: 0, top: BAL_MIDDEN - 5, alignItems: 'center' },
   string: { position: 'absolute', top: TOUW, width: 1.4, backgroundColor: KERST.string },
-  hat: { position: 'absolute' },
   tag: { position: 'absolute', left: -40, top: 0 },
 });

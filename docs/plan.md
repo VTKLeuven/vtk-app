@@ -1325,3 +1325,13 @@ Voorstel op https://claude.ai/artifact/77kazfM3GYs8jGoqCzYDG1 (voor en na, elk s
 - **Waar**: `BlokStart` met `kerst`, en `keuzeLucht` en `KerstSparren` in `BlokWerfKerst.tsx`.
 - **Getest** in een browser met de echte schermen (react-native-web): overdag, bij zonsondergang en
   's nachts, in de drie thema's, op 320 tot 1000 breed, en in februari (dan verandert er niets).
+
+## 24 december 2026: Blokken met kerst, maar rustiger
+
+- **Wat**: "Witte winter", voorstel 2 uit https://claude.ai/artifact/W8EVuxWpUJrugZ2La1o9eZ, op de werf
+  en bij het kiezen van je gebouw. Weg zijn het inpakpapier in de kop, de slinger, de sparren, de
+  pakjes aan de kraan, de mutsjes en de lucht die de zon volgde; de vallende sneeuw bleef.
+- **Het hele jaar**: de regel onder Timer, Stopwatch en Pomodoro ("Het gebouw bepaalt de tijd") is weg.
+- **Waar**: `BlokWerfKerst.tsx`, de kleuren in `KERST.winter`.
+- **Getest** in een browser met de echte schermen (react-native-web): kiezen en bezig, in de drie
+  thema's, van 375 tot 1180 breed, en in februari (dan is er niets van kerst). Op een toestel nog niet gezien.

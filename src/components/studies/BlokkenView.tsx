@@ -57,7 +57,7 @@ import { t } from '../../i18n';
 import { isKerst } from '../../kerst';
 import { useTabRouter } from '../../navigation';
 import { useApp } from '../../state/app';
-import { COLORS, FONTS, HEAD, SPACING, TYPE } from '../../theme/tokens';
+import { COLORS, FONTS, HEAD, KERST, SPACING, TYPE } from '../../theme/tokens';
 import { CARD_SHADOW } from '../HomeSection';
 import { TabBarSpacer } from '../TabBar';
 import { LandmarkImage, plotsOf } from './blokArt';
@@ -68,7 +68,6 @@ import { AvatarStack, currentGroup, GroupSheet, liveLine, presentMembers } from 
 import { BlokKlaar } from './BlokKlaar';
 import { BlokStart, LandmarkPill, type StartInput } from './BlokStart';
 import { BlokVergeten } from './BlokVergeten';
-import { KerstBackdrop } from './BlokWerfKerst';
 import { ShowcaseTiles } from './BlokTegels';
 import { NextExamCard } from './BlokExamens';
 import { todayKey } from '../../monthGrid';
@@ -210,7 +209,6 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
   const session = overview?.session ?? null;
   // In de kerstperiode staan de werf en het kiezen van je gebouw in de sneeuw (`BlokWerfKerst`).
   const kerst = isKerst(todayKey());
-  const [headHeight, setHeadHeight] = useState(0);
   // Zonder lopende teller alles; met een teller enkel de werf, behalve in developer mode.
   const showAll = !session || dev;
   const [lockCheck, setLockCheck] = useState(0);
@@ -662,13 +660,12 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
       onSaveSubjects={(subjects) => call(() => setStudySubjects(subjects))}
       onOverview={applyOverview}
       kerst={kerstStart}
-      headHeight={headHeight}
     />
   );
   return (
     <ScrollView
       ref={topRef}
-      style={styles.root}
+      style={[styles.root, kerst && styles.winter]}
       refreshControl={
         <RefreshControl refreshing={resource.refreshing} tintColor={COLORS.strong} onRefresh={() => void resource.refresh()} />
       }
@@ -679,7 +676,6 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
         <YellowHead
           title="Studies"
           tabs={tabs}
-          backdrop={kerst ? <KerstBackdrop onHeight={setHeadHeight} /> : undefined}
           right={
             // Tijdens het bouwen valt er niets in te stellen; de plaats blijft vrij (`keepRight`).
             // In developer mode wel (`src/devMode.ts`).
@@ -707,7 +703,6 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
           planning={planning.data ?? null}
           onSubject={(subject) => void switchSubject(subject)}
           kerst={kerst}
-          headHeight={headHeight}
           away={
             session.awaySince ? (
               <BlokVergeten session={session} busy={busy} onKeep={() => void keepAway()} onStopAt={(at) => void stopAt(at)} />
@@ -724,7 +719,7 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
                 <Text style={styles.groupRowTitle} numberOfLines={1}>
                   {group.name}
                 </Text>
-                <AvatarStack members={present} size={28} hats={kerst} />
+                <AvatarStack members={present} size={28} />
                 <ChevronRight color={COLORS.muted} size={18} />
               </Pressable>
             ) : null
@@ -753,7 +748,7 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
           <View style={styles.doors}>
             <Door
               picture={
-                group && present.length > 0 ? <AvatarStack members={present} hats={kerst} /> : <Users color={COLORS.strong} size={26} />
+                group && present.length > 0 ? <AvatarStack members={present} /> : <Users color={COLORS.strong} size={26} />
               }
               title={group?.name ?? t('Blok samen', 'Study together')}
               line={group ? liveLine(group) : t('Maak een groep', 'Create a group')}
@@ -858,6 +853,8 @@ function Door({ picture, title, line, onPress }: { picture: React.ReactNode; tit
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: COLORS.paper },
+  // De heuvel van `BlokWerfKerst` loopt door in de pagina.
+  winter: { backgroundColor: KERST.winter.ground },
   content: { padding: SPACING.lg, paddingTop: SPACING.md, paddingBottom: SPACING.sm, gap: SPACING.md },
   // Trekt de gele kop door wanneer je op iOS omlaag trekt.
   overscroll: {

@@ -291,10 +291,11 @@ const KERST_BASE = {
     ['#1F7A52', '#155A3C', '#4DA87F'],
     ['#24407F', '#172C5C', '#5574BC'],
   ],
-  /** Op de werf van Blokken volgt de kerstkop de zon: dit is ze 's nachts, op `band`. */
-  night: { paper: '#22315C', paperTree: '#1C2A50', haze: 0.17, dune: '#DDE7F6', ball: '#FFD23F', ballShade: '#DDA91C', string: '#DDA91C' },
-  /** De balk met Timer, Stopwatch en Pomodoro op de lucht van het kiesscherm: in de paarse schemer, en 's nachts. */
-  track: { dusk: 'rgba(14, 26, 54, 0.34)', night: 'rgba(255, 255, 255, 0.14)' },
+  /**
+   * De winter van Blokken: de lucht, de dennen, de heuvel (en dus de pagina eronder), en hoe
+   * zichtbaar de sneeuw is.
+   */
+  winter: { sky: '#D3DFF0', trees: '#BCCCE4', ground: '#F7FAFD', flakes: 1 },
 };
 
 const KERST_LIGHT = {
@@ -302,8 +303,6 @@ const KERST_LIGHT = {
   paper: '#FFF6D6',
   paperTree: '#EDB91B',
   duneBack: '#FFE58F',
-  /** De achterste heuvel op de werf van Blokken: hoe wit het waas over de lucht is. */
-  haze: 0.42,
   dune: '#FFFFFF',
   flakePaper: '#CBD8EB',
   snow: '#FFFFFF',
@@ -319,7 +318,6 @@ const KERST_NAVY: typeof KERST_LIGHT = {
   paper: '#22315C',
   paperTree: '#1C2A50',
   duneBack: '#2A3C6C',
-  haze: 0.17,
   ball: '#FFD23F',
   ballShade: '#DDA91C',
   string: '#DDA91C',
@@ -330,11 +328,11 @@ const KERST_DARK: typeof KERST_LIGHT = {
   thread: '#E4505F',
   // Het donkerblauwe lint verdwijnt op zwart, dus daar is het lichter.
   ribbons: [KERST_BASE.ribbons[0], KERST_BASE.ribbons[1], ['#3F66B8', '#2A4788', '#7F9FE0']],
-  night: { ...KERST_BASE.night, paper: '#2C2C32', paperTree: '#26262B', haze: 0.05, dune: '#2C2C31' },
+  // Op zwart is de heuvel de pagina zelf, tegen een iets lichtere lucht.
+  winter: { sky: '#1C1C1F', trees: '#2C2C31', ground: DARK.paper, flakes: 0.6 },
   paper: '#2A2A2F',
   paperTree: '#1F1F23',
   duneBack: '#1C1C1F',
-  haze: 0.05,
   dune: '#2C2C31',
   flakePaper: '#5A5A63',
   snow: '#E6E8EE',

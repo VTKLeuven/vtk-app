@@ -34,7 +34,6 @@ export function BuildingImage({
   crane = false,
   ruin = false,
   working,
-  gift,
   label,
 }: {
   building: string;
@@ -44,14 +43,12 @@ export function BuildingImage({
   crane?: boolean;
   ruin?: boolean;
   working?: boolean;
-  /** Met `working`: een cadeautje als lading (`CraneSite`). */
-  gift?: number;
   label?: string;
 }) {
   const work = crane && !ruin && working !== undefined ? craneWorkAt(building, progress) : null;
   if (work) {
     const sprite = buildingSprite(building, progress, look);
-    return <CraneSite building={sprite} z={work.z} stop={work.stop} look={look} width={width} working={Boolean(working)} gift={gift} label={label} />;
+    return <CraneSite building={sprite} z={work.z} stop={work.stop} look={look} width={width} working={Boolean(working)} label={label} />;
   }
   if (ruin) return <Picture sprite={ruinSprite(building, progress, look)} under={null} progress={progress} width={width} label={label} />;
   return <Picture sprite={buildingSprite(building, progress, look)} under={crane ? craneSprite(look) : null} progress={progress} width={width} label={label} />;
@@ -198,17 +195,14 @@ export function Segments<T extends string>({
   options,
   onChange,
   style,
-  tone,
 }: {
   value: T;
   options: { value: T; label: string }[];
   onChange: (next: T) => void;
   style?: StyleProp<ViewStyle>;
-  /** Andere kleuren, voor een balk die niet op papier staat. */
-  tone?: { track: string; ink: string; on: string; onInk: string };
 }) {
   return (
-    <View style={[styles.segments, tone && { backgroundColor: tone.track }, style]} accessibilityRole="tablist">
+    <View style={[styles.segments, style]} accessibilityRole="tablist">
       {options.map((option) => {
         const active = option.value === value;
         return (
@@ -217,9 +211,9 @@ export function Segments<T extends string>({
             accessibilityRole="tab"
             accessibilityState={{ selected: active }}
             onPress={() => onChange(option.value)}
-            style={[styles.segment, active && styles.segmentOn, active && tone && { backgroundColor: tone.on }]}
+            style={[styles.segment, active && styles.segmentOn]}
           >
-            <Text style={[styles.segmentText, active && styles.segmentTextOn, tone && { color: active ? tone.onInk : tone.ink }]} numberOfLines={1}>
+            <Text style={[styles.segmentText, active && styles.segmentTextOn]} numberOfLines={1}>
               {option.label}
             </Text>
           </Pressable>

@@ -21,7 +21,7 @@ import { BuildingImage } from './blokArt';
 import { CANNOT_LOCK, LockLine, lockRequired } from './BlokSlot';
 import { TaskList } from './BlokTaken';
 import { SubjectPicker } from './BlokVak';
-import { KerstHeuvel, KerstLucht, SLINGER_ROOM } from './BlokWerfKerst';
+import { DENNEN_WERF, KerstHeuvel, KerstLucht, KERST_LOOK } from './BlokWerfKerst';
 import { FocusSheet } from './FocusSheet';
 
 /** "54:12", en "1:04:12" boven het uur. Met `inMinutes` lopen de minuten door: "64:12". */
@@ -53,7 +53,6 @@ export function BlokBezig({
   footer,
   away,
   kerst = false,
-  headHeight = 0,
 }: {
   overview: AppStudyOverview;
   session: AppStudySession;
@@ -80,8 +79,6 @@ export function BlokBezig({
   away?: React.ReactNode;
   /** De kerstperiode (`src/kerst.ts`): de werf in de sneeuw, met de klok erin (`BlokWerfKerst`). */
   kerst?: boolean;
-  /** Hoe hoog de kop erboven is; enkel nodig met `kerst`. */
-  headHeight?: number;
 }) {
   const [focusSheet, setFocusSheet] = useState(false);
   const [showTasks, setShowTasks] = useState(false);
@@ -169,16 +166,15 @@ export function BlokBezig({
     <View>
       {live ? (
         <View style={[styles.site, kerst ? styles.siteKerst : { backgroundColor: site }]}>
-          {kerst ? <KerstLucht sky={site} dusk={dusk} head={headHeight} /> : null}
+          {kerst ? <KerstLucht /> : null}
           <View style={styles.building}>
             <BuildingImage
               building={live.building}
               progress={live.progress}
-              look={lookAt(kerst ? 'winter' : themeToday(overview.theme), dusk)}
+              look={kerst ? KERST_LOOK : lookAt(themeToday(overview.theme), dusk)}
               width={220}
               crane
               working={!session.paused && !resting}
-              gift={kerst ? session.id.charCodeAt(session.id.length - 1) % 3 : undefined}
               label={
                 live.progress < 1
                   ? t(`${buildingName(live.building)} in aanbouw`, `${buildingName(live.building)} under construction`)
@@ -188,7 +184,7 @@ export function BlokBezig({
           </View>
           {kerst ? (
             <View style={styles.snow}>
-              <KerstHeuvel dusk={dusk} />
+              <KerstHeuvel dennen={DENNEN_WERF} rise={120} />
               {away ? null : clock}
             </View>
           ) : null}
@@ -452,9 +448,9 @@ const styles = StyleSheet.create({
     borderBottomRightRadius: 32,
   },
   // De lucht en de heuvel tekenen hier zelf het vlak (`BlokWerfKerst`).
-  siteKerst: { paddingTop: 32 + SLINGER_ROOM, paddingBottom: 0, gap: 0 },
+  siteKerst: { paddingTop: 32 + SPACING.xl, paddingBottom: 0, gap: 0 },
   building: { zIndex: 1 },
-  snow: { alignSelf: 'stretch', alignItems: 'center', minHeight: 44, paddingTop: SPACING.xs, paddingHorizontal: SPACING.lg, paddingBottom: SPACING.xl },
+  snow: { alignSelf: 'stretch', alignItems: 'center', minHeight: 44, paddingTop: SPACING.xs, paddingHorizontal: SPACING.lg },
   body: { padding: SPACING.lg, gap: SPACING.md },
   time: { alignItems: 'center' },
   clock: {

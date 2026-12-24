@@ -1,3 +1,4 @@
+import { Image } from 'expo-image';
 import { ChevronDown, ChevronRight, Lock } from 'lucide-react-native';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Switch, Text, View, type ScrollViewInstance } from 'react-native';
@@ -5,13 +6,12 @@ import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Switch, Te
 import { STUDY_POMODOROS, studyBuildingsFor, type AppPlanning, type AppStudyMode, type AppStudyOverview, type AppStudyTask } from '../../api/contract';
 import { fetchStudyOverview, updateStudyShop } from '../../api/endpoints';
 import { buildingName, buildingSpan, landmarkLine, minutesOf } from '../../blokken/buildings';
-import { useDarkness } from '../../blokken/daylight';
-import { buildingSprite, lookAt, type Look } from '../../blokken/sprites';
+import { buildingSprite, type Look } from '../../blokken/sprites';
 import { TOTAL_CLOCK_PREF } from '../../blokken/totalClock';
 import { CAN_LOCK, allowedCount, focusChoice, missingPermissions, setFocusChoice } from '../../focus';
 import { t } from '../../i18n';
 import { getPref, setPref } from '../../storage';
-import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../../theme/tokens';
+import { COLORS, FONTS, KERST, RADIUS, SPACING, TYPE } from '../../theme/tokens';
 import { usePagerLock } from '../TabPager';
 import { Sheet, SHEET_SIDE } from '../planning/PlanningSheets';
 import { Button, CardList } from '../ui';
@@ -20,7 +20,7 @@ import { shopErrorText } from './BlokDoelen';
 import { LANDMARK_TITLE, LandmarkPicker, canChooseLandmark, currentLandmark } from './BlokGroot';
 import { CANNOT_LOCK, LockLine, lockRequired } from './BlokSlot';
 import { SubjectPicker, SubjectsEditor } from './BlokVak';
-import { KerstHeuvel, KerstLucht, KerstSparren, keuzeLucht } from './BlokWerfKerst';
+import { DENNEN_KEUZE, KerstHeuvel, KerstLucht, KERST_LOOK } from './BlokWerfKerst';
 import { FocusContent, FOCUS_TITLE } from './FocusSheet';
 import { useScreenSize } from '../../layout';
 
@@ -42,9 +42,6 @@ const MANUAL_BREAKS_PREF = 'blok.pomodoro.zelf';
 
 /** De breedte van één gebouw in de rij; wat ernaast ligt, steekt er half uit. */
 const STEP = 220;
-
-/** Zoveel lager dan de voet van je gebouw begint de heuvel, zodat het erop staat. */
-const HILL_DROP = 36;
 
 function savedMode(): AppStudyMode {
   const mode = getPref(MODE_PREF);
@@ -77,7 +74,6 @@ export function BlokStart({
   onSaveSubjects,
   onOverview,
   kerst = false,
-  headHeight = 0,
 }: {
   overview: AppStudyOverview;
   planning: AppPlanning | null;
@@ -93,8 +89,6 @@ export function BlokStart({
   onOverview: (next: AppStudyOverview) => void;
   /** In de kerstperiode (`src/kerst.ts`): dan loopt dit van rand tot rand en schuift het onder de kop. */
   kerst?: boolean;
-  /** Hoe hoog die kop is, voor het papier en de sneeuw eronder. */
-  headHeight?: number;
 }) {
   const { height } = useScreenSize();
   const [mode, setMode] = useState<AppStudyMode>(savedMode);
@@ -116,10 +110,8 @@ export function BlokStart({
 
   // Op een klein toestel een kleiner gebouw, zodat de knop in beeld blijft.
   const image = height < 740 ? 140 : height < 900 ? 172 : 200;
-  const dusk = useDarkness();
-  // In de kerstperiode staan de gebouwen in het beeld van Winter, en worden ze mee donker met de lucht.
-  const look = useMemo(() => (kerst ? lookAt('winter', dusk) : DAY_LOOK), [kerst, dusk]);
-  const air = kerst ? keuzeLucht(dusk) : null;
+  // In de kerstperiode staan de gebouwen in het beeld van Winter.
+  const look = kerst ? KERST_LOOK : DAY_LOOK;
   const minutes = minutesOf(building);
   const cycle = STUDY_POMODOROS[pomodoro];
   const withLock = CAN_LOCK && choice !== 'off';
@@ -203,30 +195,15 @@ export function BlokStart({
 
   /* Drie manieren van studeren, zichtbaar en niet weggestopt in Instellingen (december 2026). */
   const modes = (
-    <View style={styles.modes}>
-      <Segments
-        value={mode}
-        options={[
-          { value: 'timer', label: 'Timer' },
-          { value: 'stopwatch', label: 'Stopwatch' },
-          { value: 'pomodoro', label: 'Pomodoro' },
-        ]}
-        onChange={chooseMode}
-        tone={air?.tone}
-      />
-      <Text style={[styles.modeLine, air && { color: air.line }]}>
-        {mode === 'stopwatch'
-          ? t('Zolang je wil. Op het einde kies je zelf het gebouw.', 'As long as you like. At the end you choose the building.')
-          : mode === 'pomodoro'
-            ? manualBreaks
-              ? t(
-                  `Rondes van ${cycle.focus} min. De pauze van ${cycle.rest} min neem je zelf.`,
-                  `Rounds of ${cycle.focus} min. You take the ${cycle.rest} min break yourself.`,
-                )
-              : t(`Rondes van ${cycle.focus} min met ${cycle.rest} min pauze.`, `Rounds of ${cycle.focus} min with ${cycle.rest} min breaks.`)
-            : t('Het gebouw bepaalt de tijd. Veeg voor een ander.', 'The building sets the time. Swipe for another.')}
-      </Text>
-    </View>
+    <Segments
+      value={mode}
+      options={[
+        { value: 'timer', label: 'Timer' },
+        { value: 'stopwatch', label: 'Stopwatch' },
+        { value: 'pomodoro', label: 'Pomodoro' },
+      ]}
+      onChange={chooseMode}
+    />
   );
   const art =
     mode === 'stopwatch' ? (
@@ -247,7 +224,7 @@ export function BlokStart({
     );
   const time = (
     <View style={styles.time}>
-      <Text style={[styles.big, kerst && mode === 'pomodoro' && styles.bigKerst]} numberOfLines={1} adjustsFontSizeToFit>
+      <Text style={styles.big} numberOfLines={1} adjustsFontSizeToFit>
         {mode === 'stopwatch'
           ? '0:00'
           : mode === 'timer'
@@ -473,22 +450,19 @@ export function BlokStart({
   ) : null;
 
   // In de kerstperiode staat de keuze op de besneeuwde heuvel van de werf (`BlokWerfKerst`), van rand tot rand onder de kop.
-  if (air) {
-    const hill = { top: image * 1.12 + HILL_DROP };
+  if (kerst) {
     return (
       <View>
         <View style={styles.site}>
-          <KerstLucht sky={air.sky} dusk={dusk} head={headHeight} strip={96} />
-          <View style={styles.modesKerst}>{modes}</View>
+          <KerstLucht />
+          <View style={styles.modesKerst}>
+            <View style={styles.solid}>{modes}</View>
+          </View>
           <View>
-            <View style={[styles.hill, hill]}>
-              <KerstHeuvel dusk={dusk} bare />
+            <View style={[styles.hill, { top: image * 1.12 }]}>
+              <KerstHeuvel dennen={DENNEN_KEUZE} rise={Math.round(image * 0.42)} />
             </View>
             {art}
-            {/* Voor de buren in de rij, maar achter de tijd. */}
-            <View pointerEvents="none" style={[styles.hill, hill]}>
-              <KerstSparren dusk={dusk} />
-            </View>
             <View style={styles.snow}>
               {time}
               {course}
@@ -605,9 +579,18 @@ function BuildingPager({
               goTo(at, true);
               onChange(entry.key);
             }}
-            style={[styles.page, !active && styles.neighbour]}
+            style={styles.page}
           >
-            <View style={locked.has(entry.key) && styles.closed}>
+            {/* De buren zijn vaag. Op de heuvel met een vol vlak eronder, zodat de rand van de sneeuw er niet door schijnt. */}
+            {edge && !active && Math.abs(at - index) <= 2 ? (
+              <Image
+                source={{ uri: buildingSprite(entry.key, 1, look).uri }}
+                tintColor={KERST.winter.ground}
+                contentFit="fill"
+                style={[styles.under, spriteSize(entry.key, image, look)]}
+              />
+            ) : null}
+            <View style={[!active && styles.neighbour, locked.has(entry.key) && styles.closed]}>
               <BuildingImage building={entry.key} look={look} width={fitWidth(entry.key, image, look)} />
             </View>
             {locked.has(entry.key) ? <LockBadge price={locked.get(entry.key) ?? 0} /> : null}
@@ -625,6 +608,13 @@ function BuildingPager({
 function fitWidth(key: string, image: number, look: Look): number {
   const sprite = buildingSprite(key, 1, look);
   return Math.min(image, Math.floor((image * 1.12 * sprite.w) / sprite.h));
+}
+
+/** Hoe groot dat gebouw in de rij staat. */
+function spriteSize(key: string, image: number, look: Look) {
+  const sprite = buildingSprite(key, 1, look);
+  const width = fitWidth(key, image, look);
+  return { width, height: (sprite.h * width) / sprite.w };
 }
 
 /** Op een gebouw dat nog dicht is: een slotje en wat ontgrendelen kost. */
@@ -712,15 +702,16 @@ const styles = StyleSheet.create({
   pager: { marginHorizontal: -SPACING.lg, flexGrow: 0 },
   pagerEdge: { flexGrow: 0 },
   // Schuift onder de ronde hoeken van de kop door.
-  site: { marginTop: -32, paddingTop: 32 + SPACING.md, gap: SPACING.xs },
+  site: { marginTop: -32, paddingTop: 32 + SPACING.md, gap: SPACING.lg },
   modesKerst: { paddingHorizontal: SPACING.lg },
+  // De balk is doorschijnend; zo valt er geen sneeuw achter de tekst.
+  solid: { borderRadius: RADIUS.pill, backgroundColor: KERST.winter.sky },
   hill: { position: 'absolute', left: 0, right: 0, bottom: 0 },
-  snow: { gap: SPACING.sm, paddingTop: SPACING.xs, paddingHorizontal: SPACING.lg, paddingBottom: SPACING.xl },
-  // Een pomodoro ("4 x 50 min") is breed; kleiner blijft hij tussen de sparren.
-  bigKerst: { fontSize: 42 },
+  snow: { gap: SPACING.sm, paddingTop: SPACING.xs, paddingHorizontal: SPACING.lg, paddingBottom: SPACING.sm },
   actions: { gap: SPACING.md + 2, paddingHorizontal: SPACING.lg, paddingTop: SPACING.md },
   page: { width: STEP, alignItems: 'center', justifyContent: 'flex-end' },
   neighbour: { opacity: 0.35 },
+  under: { position: 'absolute', bottom: 0 },
   growing: { alignItems: 'center', justifyContent: 'flex-end' },
   time: { alignItems: 'center' },
   big: { fontFamily: FONTS.bold, fontSize: 52, lineHeight: 58, letterSpacing: -2, color: COLORS.strong, fontVariant: ['tabular-nums'] },
@@ -764,8 +755,6 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.7 },
 
   explain: { ...TYPE.small, fontSize: 14, color: COLORS.body },
-  modes: { gap: 6 },
-  modeLine: { ...TYPE.small, color: COLORS.muted, textAlign: 'center' },
   landmarkLine: {
     flexDirection: 'row',
     alignItems: 'center',

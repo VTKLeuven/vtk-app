@@ -361,15 +361,6 @@ export function presentSprite(index: number, look: Look): StreetSprite {
   return onStreet(`cadeau:${at}`, street.cadeaus[at], look);
 }
 
-/**
- * Een cadeautje als lading van de kraan, in de kerstperiode (`src/kerst.ts`): hetzelfde pakje, met
- * het ankerblokje van een stuk van de kraan. Het is vijf op vijf blokjes, een meer dan een pallet.
- */
-export function craneGift(index: number, look: Look): CranePart {
-  const { uri, w, h } = presentSprite(index, look);
-  return { uri, w, h, ax: 5, ay: 4 };
-}
-
 /** De haan, de uil, een bloem, een briefje of een tekening; kijkt naar `x+`. */
 export function figureSprite(key: FigureKey, look: Look): StreetSprite {
   return onStreet(`figuur:${key}`, street.bezoek[key], look);

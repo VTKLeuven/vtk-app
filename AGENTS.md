@@ -300,17 +300,19 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
      de navy kop leest niet: dat is daar de fout die je het makkelijkst maakt. Een
      witte kaart of zoekveld op de kop mag gewoon `COLORS` houden.
    - **In de kerstperiode zijn Home en Blokken versierd** (24 december 2026,
-     Home 1 + 2 + 4 en Blokken 11b uit https://claude.ai/artifact/5AWESnyRrjAjfuckXCmn5h):
+     Home 1 + 2 + 4 uit https://claude.ai/artifact/5AWESnyRrjAjfuckXCmn5h):
      `isKerst` in `src/kerst.ts` zet het aan van 1 december tot en met 6 januari, elk jaar en
      vanzelf. De bouwstenen (inpakpapier, sneeuw, slinger, kerstbal, lint) staan in
      `src/components/Kerst.tsx`, de werf in `src/components/studies/BlokWerfKerst.tsx`, de kleuren
      in `KERST` in de tokens. Op Home zijn je examens ballen aan een slinger, is het volgende
      examen een cadeaukaartje, en hebben de openingsuren een lint met een strik en geen sneeuw.
-     Op de werf staat de klok in de sneeuw, tilt de kraan pakjes, en is het gebouw in het beeld
-     van Winter, ook zonder dat thema. **Ook het kiezen van je gebouw** (`BlokStart` met `kerst`, voorstel 2
-     uit https://claude.ai/artifact/6nW67zw9mGpDzZCXzDaP6z) staat op die heuvel, maar zonder slinger:
-     die vond de gebruiker daar te druk. De lucht volgt daar ook de zon en blijft niet altijd paars, en `keuzeLucht` kiest per stand
-     kleuren die erop lezen. **Geen sneeuw op de tabbalk**, en geen kaart rond de klok:
+     **Blokken is "Witte winter"** (24 december 2026, voorstel 2 uit
+     https://claude.ai/artifact/W8EVuxWpUJrugZ2La1o9eZ), op de werf en bij het kiezen van je gebouw
+     (`BlokStart` met `kerst`): een lichtblauwe lucht met vallende sneeuw, een rij dennen aan de
+     horizon, en een heuvel in de kleur van de pagina, met de gebouwen in het beeld van Winter. De
+     vorige versie (inpakpapier in de kop, een slinger met ballen, pakjes aan de kraan, mutsjes, een
+     lucht die de zon volgde) vond de gebruiker te druk: zet er dus niets bij, en laat de lucht dag en
+     nacht gelijk (enkel het donkere thema is nacht). **Geen sneeuw op de tabbalk**, en geen kaart rond de klok:
      dat wilde de gebruiker uitdrukkelijk niet. Buiten die periode verandert er niets, en alles
      staat stil voor wie minder beweging vraagt.
    **Home is de uitzondering op "geel enkel als accent"** (voorstel G.1, november
