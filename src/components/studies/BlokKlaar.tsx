@@ -3,11 +3,11 @@ import { ChevronDown } from 'lucide-react-native';
 import { Alert, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { STUDY_BUILDINGS, STUDY_RUIN_CLEAR_PRICE, type AppPlanning, type AppStudyStopResult, type AppStudyTask } from '../../api/contract';
+import { STUDY_RUIN_CLEAR_PRICE, studyBuildingsFor, type AppPlanning, type AppStudyStopResult, type AppStudyTask } from '../../api/contract';
 import { chooseOvertimeBuilding, chooseStopwatchBuilding, fetchStudyCollection, setStudySittingSubject } from '../../api/endpoints';
 import { messageFor } from '../../api/useResource';
 import { AVATARS, EARNED_HOW } from '../../blokken/avatars';
-import { ACHIEVEMENT_IN_TIME, ACHIEVEMENT_TEXT, TIER_NAMES, buildingFact, buildingName, landmarkLine, landmarkProgress, minutesOf } from '../../blokken/buildings';
+import { ACHIEVEMENT_IN_TIME, ACHIEVEMENT_TEXT, TIER_NAMES, buildingFact, buildingName, buildingSpan, landmarkLine, landmarkProgress, minutesOf } from '../../blokken/buildings';
 import { BREAK_MINUTES, endBreak, startBreak, useBreakUntil } from '../../blokken/breather';
 import { LEFT_OFF_LENGTH, leftOffOf, saveLeftOff, useLeftOff } from '../../blokken/leftOff';
 import { darkness } from '../../blokken/daylight';
@@ -42,6 +42,7 @@ export function BlokKlaar({
   result,
   stopwatch = false,
   locked = [],
+  secret,
   theme,
   subjects,
   planning,
@@ -57,6 +58,8 @@ export function BlokKlaar({
   stopwatch?: boolean;
   /** Gebouwen die het bestuur dichtzette: die kan je ook hier niet kiezen. */
   locked?: string[];
+  /** De verborgen gebouwen die jij mag bouwen (`secretBuildings` van het overzicht). */
+  secret?: string[];
   theme: string;
   /** Je vakken en je rooster, om achteraf nog een vak te kiezen als je het vergat. */
   subjects: string[];
@@ -122,7 +125,7 @@ export function BlokKlaar({
   const build = chosen ? { ...result.build, building: chosen, completed: true } : result.build;
   // Na een stopwatch: alles wat niet langer duurt dan je zat, het grootste eerst.
   const reachable = stopwatch
-    ? STUDY_BUILDINGS.filter((entry) => entry.minutes * 60 <= build.seconds + 10 && !locked.includes(entry.key))
+    ? studyBuildingsFor(secret).filter((entry) => entry.minutes * 60 <= build.seconds + 10 && !locked.includes(entry.key))
         .map((entry) => entry.key)
         .reverse()
     : [];
@@ -130,7 +133,7 @@ export function BlokKlaar({
   const overtime = !stopwatch && build.completed ? build.seconds - minutesOf(build.building) * 60 : 0;
   const spare =
     overtime > 0
-      ? STUDY_BUILDINGS.filter((entry) => entry.minutes * 60 <= overtime + 10 && !locked.includes(entry.key))
+      ? studyBuildingsFor(secret).filter((entry) => entry.minutes * 60 <= overtime + 10 && !locked.includes(entry.key))
           .map((entry) => entry.key)
           .reverse()
       : [];
@@ -208,7 +211,7 @@ export function BlokKlaar({
   const landmark = result.landmark;
   const rows: [string, number][] = reward
     ? [
-        [t(`${formatSpan(build.seconds)} gebouwd met je apps op slot`, `${formatSpan(build.seconds)} built with your apps locked`), reward.time],
+        [t(`${buildingSpan(build.building, build.seconds)} gebouwd met je apps op slot`, `${buildingSpan(build.building, build.seconds)} built with your apps locked`), reward.time],
         [t('Tot het einde gebleven', 'Stayed until the end'), reward.finished],
         [t('Dagdoel gehaald op je reeks', 'Daily goal reached on your streak'), reward.streak],
       ]
@@ -232,13 +235,13 @@ export function BlokKlaar({
           </Text>
           <Text style={styles.sub}>
             {build.completed
-              ? `${formatSpan(build.seconds)}${
+              ? `${buildingSpan(build.building, build.seconds)}${
                   // Wisselde je onderweg van vak, dan is niet alles van het laatste.
                   subject ? (switchedSubject(build.id) ? t(`, het laatst aan ${subject}`, `, last on ${subject}`) : t(` aan ${subject}`, ` on ${subject}`)) : ''
                 }`
               : t(
-                  `${name}, ${formatSpan(build.seconds)} van ${formatSpan(minutesOf(build.building) * 60)}`,
-                  `${name}, ${formatSpan(build.seconds)} of ${formatSpan(minutesOf(build.building) * 60)}`,
+                  `${name}, ${buildingSpan(build.building, build.seconds)} van ${buildingSpan(build.building)}`,
+                  `${name}, ${buildingSpan(build.building, build.seconds)} of ${buildingSpan(build.building)}`,
                 )}
           </Text>
         </View>
@@ -555,7 +558,7 @@ function BuildingChoice({
             key={key}
             accessibilityRole="radio"
             accessibilityState={{ checked: active, disabled: saving }}
-            accessibilityLabel={[buildingName(key), formatSpan(minutesOf(key) * 60), owned].filter(Boolean).join(', ')}
+            accessibilityLabel={[buildingName(key), buildingSpan(key), owned].filter(Boolean).join(', ')}
             onPress={() => onPick(key)}
             style={({ pressed }) => [styles.chooseTile, active && styles.chooseTileOn, pressed && styles.pressed]}
           >
@@ -565,7 +568,7 @@ function BuildingChoice({
             <Text style={styles.chooseName} numberOfLines={2}>
               {buildingName(key)}
             </Text>
-            <Text style={styles.small}>{formatSpan(minutesOf(key) * 60)}</Text>
+            <Text style={styles.small}>{buildingSpan(key)}</Text>
             {owned ? (
               <View style={[styles.owned, count === 0 && styles.ownedNew]}>
                 <Text style={[styles.ownedText, count === 0 && styles.ownedNewText]} numberOfLines={1}>

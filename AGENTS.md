@@ -816,7 +816,7 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
   (`lib/app-api/studyRewards.ts`); wat bestaat, staat in het contract. **De
   tekeningen worden gemaakt, niet getekend**: `python3 scripts/blokken/maak.py`
   schrijft `src/blokken/sprites.json`, `src/blokken/plans.json` en `assets/blokken/`.
-  **Er zijn 55 gebouwen** (21 december 2026): de 25 uit het canvas
+  **Er zijn 71 gebouwen** (23 december 2026): de 25 uit het canvas
   https://claude.ai/artifact/TQVPq7Kgc3N9Sqjj5D4foK (Lerkeveld tot De Waaiberg) en Thomas Morus
   (https://claude.ai/artifact/Df4TJAqGMnaQCGLYH1XeGY, 2u30) staan in
   `scripts/blokken/stad.py` en komen als laatste in `sprites.json`, zodat elk ouder beeld zijn
@@ -826,14 +826,17 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
   `nl...`, want `C` is gedeeld en een bestaande naam overschrijven kleurt een ander gebouw anders. Hij
   staat schuin in het raster (zijn voorkant op de diagonaal), want enkel zo wordt elk blokje van zijn
   gezicht een vol pixel; zijn naamplaatje staat wel recht, want schuin of plat lazen de letters niet.
-  **Zestien gebouwen uit de binnenstad staan klaar maar zijn nog niet te bouwen** (23 december 2026,
-  `scripts/blokken/binnenstad.py`, kleuren `bs...`, `bt...` en `bu...`): Janseniustoren, Tweebronnen, Tafelrond, M Leuven,
-  Abdij van Vlierbeek, Sint-Geertruikerk, Grote Spui, Anatomisch Theater, Wijsbegeerte, Stadsschouwburg,
-  Sint-Kwintenskerk, Sint-Jacobskerk, STUK, Sint-Donatustoren, Iers College en Provinciehuis. Hun tekening, ruïne, naam en weetje zitten al in `sprites.json`
-  en `buildings.ts`, maar de app toont enkel wat in `STUDY_BUILDINGS` staat. Zet daarvoor in het contract op
-  de site, achteraan, `jansenius` 25, `tweebronnen` 120, `tafelrond` 130, `museumm` 165, `vlierbeek` 215,
-  `geertrui` 290, `spui` 30, `anatomie` 40, `wijsbegeerte` 50, `schouwburg` 95, `kwinten` 155, `jacob` 205,
-  `stuk` 175, `donatus` 25, `iers` 115 en `provincie` 195 minuten, en draai dan `contract:sync` hier en `blokken:sync` in burgieclan. `maak.py` vraagt numpy, Pillow, networkx en scipy; een `uv venv` met die
+  De zestien uit de binnenstad (23 december 2026, van de Janseniustoren en de Grote Spui tot de
+  Sint-Geertruikerk en het Provinciehuis) staan in `scripts/blokken/binnenstad.py`, met kleuren
+  `bs...`, `bt...` en `bu...`, en komen na al de rest in `sprites.json`. In het contract staan ze
+  op bouwtijd tussen de rest: de site wil de lijst van kort naar lang.
+  **Er is één verborgen gebouw, het Triflexkot** (23 december 2026, een easter egg; `scripts/blokken/triflexkot.py`,
+  kleuren `tk...`, als allerlaatste in `sprites.json`; voorstel 1 uit https://claude.ai/artifact/2SzzvuQnXguT9FpEJHCZgz).
+  Het staat in `STUDY_SECRET_BUILDINGS` en niet in `STUDY_BUILDINGS`, dus het telt nergens mee. Enkel het huidige
+  praesidium en wie het bestuur aanduidt onder Admin › Website › App › Easter eggs krijgt het in `secretBuildings` van het
+  overzicht; gebruik daarom `studyBuildingsFor(overview.secretBuildings)` waar je een gebouw kiest. Een ander krijgt van de
+  server een gewoon gebouw in de plaats (`veilBuilding` op de site). Zijn duur is altijd in minuten, "67 min" en nooit
+  "1u 07": toon de tijd van een gebouw dus met `buildingSpan` en niet met `formatSpan`. `maak.py` vraagt numpy, Pillow, networkx en scipy; een `uv venv` met die
   vier maakt alles byte voor byte opnieuw. Toen ging elke duur maal 4/3: de Universiteitshal duurt 8 uur en blijft het
   langste, net zo lang als de langste sessie (`STUDY_MAX_SECONDS`). Een gebouw dat voor die dag
   begon, houdt op de site zijn oude duur (`builtMinutes` in het contract, `StudyBuild.minutes`);
@@ -847,8 +850,11 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
   `awaitsAnswer` op de site), en Blokken vraagt "Vergeten je timer af te zetten?"
   (`BlokVergeten.tsx`). Nee telt alles tot nu en de teller loopt door (`countAway`), ja stopt op
   het moment dat je kiest (`countAway` met `at`, dan stoppen met datzelfde `at`). Een levensteken
-  doet tot dan niets, en komt er geen antwoord voor de sessie aan acht uur zou zitten, dan sluit
-  ze zoals vroeger op de grens. Op dat moment komt de melding "Studeer je nog?"; een pauze van
+  doet tot dan niets, en komt er geen antwoord voor er acht uur bij zou komen (`STUDY_ASK_SECONDS`), dan sluit
+  ze zoals vroeger op de grens. **Eén keer telt hoogstens twaalf uur netto** (`STUDY_MAX_SECONDS` in
+  het contract, 23 december 2026; tot dan acht, en wie de hele dag dezelfde teller liet lopen, zag
+  hem zonder uitleg stoppen). Daar stopt hij echt, met een melding (`capped` in `alarms.ts`). Haal die
+  grens niet weg: een vergeten tabblad van Burgieclan stuurt de hele nacht levenstekens. Na drie uur komt de melding "Studeer je nog?"; een pauze van
   drie uur stort wel meteen in, zoals voordien. Elk gebouw op een eiland met `completed: false` staat er
   daarom ingestort (`ruinSprite`, `Plot.ruin`), getekend door `scripts/blokken/ruine.py` op twee
   hoogtes; de werf die nu gebouwd wordt, blijft een werf met kraan. Na het stoppen gaat de

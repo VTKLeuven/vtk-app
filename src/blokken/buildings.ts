@@ -1,4 +1,4 @@
-import { studyBuildingMinutes, studyLandmarkSeconds, type AppStudyAchievementKey, type AppStudyLandmark, type AppStudyThemeKey, type AppStudyTier } from '../api/contract';
+import { isSecretStudyBuilding, studyBuildingMinutes, studyLandmarkSeconds, type AppStudyAchievementKey, type AppStudyLandmark, type AppStudyThemeKey, type AppStudyTier } from '../api/contract';
 import { formatSpan } from '../format';
 import { t } from '../i18n';
 
@@ -392,7 +392,7 @@ const INFO: Record<string, Info> = {
     name: 'De Nijl',
     fact: t('Fathi, de eigenaar van de beste kebabzaak in Leuven.', 'Fathi, the owner of the best kebab shop in Leuven.'),
   },
-  // De twaalf uit `scripts/blokken/binnenstad.py`: getekend, maar pas te bouwen zodra het contract van de site ze kent.
+  // De zestien uit `scripts/blokken/binnenstad.py`.
   jansenius: {
     name: t('Janseniustoren', 'Jansenius Tower'),
     fact: t(
@@ -493,6 +493,11 @@ const INFO: Record<string, Info> = {
       'Designed by the Portuguese architect Gonçalo Byrne, chosen in an international competition.',
     ),
   },
+  // Het verborgen gebouw: enkel het praesidium en wie het bestuur aanduidt, ziet het.
+  triflexkot: {
+    name: 'Triflexkot',
+    fact: t('Het Triflexkot staat in de Minderbroedersstraat, op nummer 27.', 'The Triflexkot is at number 27 of the Minderbroedersstraat.'),
+  },
 };
 
 /** Een gebouw dat deze app nog niet kent, komt van een nieuwere server. */
@@ -507,6 +512,14 @@ export function buildingFact(key: string): string | null {
 /** Hoelang je aan dit gebouw bouwt. */
 export function minutesOf(key: string): number {
   return studyBuildingMinutes(key) ?? 10;
+}
+
+/**
+ * Hoelang je aan dit gebouw bouwt, of `seconds` die eraan besteed zijn, als tekst. Een verborgen
+ * gebouw (`STUDY_SECRET_BUILDINGS`) telt altijd in minuten: het Triflexkot duurt 67 min, en niet 1u 07.
+ */
+export function buildingSpan(key: string, seconds = minutesOf(key) * 60): string {
+  return isSecretStudyBuilding(key) ? `${Math.max(0, Math.round(seconds / 60))} min` : formatSpan(seconds);
 }
 
 /** Hoever een groot bouwwerk staat, van 0 tot 1; pas op 1 is het af. */

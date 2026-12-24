@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 
-import { STUDY_BUILDINGS, STUDY_VISITORS_PER_DAY, type AppStudyCollection, type AppStudyTier } from '../api/contract';
+import { STUDY_BUILDINGS, STUDY_VISITORS_PER_DAY, studyBuildingsFor, type AppStudyCollection, type AppStudyTier } from '../api/contract';
 import { fetchStudyCollection } from '../api/endpoints';
 import { messageFor, useResource } from '../api/useResource';
 import { AVATARS, EARNED_HOW } from '../blokken/avatars';
-import { ACHIEVEMENT_IN_TIME, ACHIEVEMENT_TEXT, TIER_NAMES, buildingFact, buildingName, landmarkLine, minutesOf } from '../blokken/buildings';
+import { ACHIEVEMENT_IN_TIME, ACHIEVEMENT_TEXT, TIER_NAMES, buildingFact, buildingName, buildingSpan, landmarkLine, minutesOf } from '../blokken/buildings';
 import { sessionSeen } from '../blokken/keepAlive';
 import { setNextBuilding } from '../blokken/next';
 import { VISITORS } from '../blokken/visitors';
@@ -104,13 +104,14 @@ function Buildings({ data }: { data: AppStudyCollection }) {
         </>
       ) : null}
       <View style={styles.grid}>
-        {STUDY_BUILDINGS.map(({ key }) => {
+        {/* Een verborgen gebouw staat enkel in het antwoord voor wie het mag zien, en telt hierboven niet mee. */}
+        {studyBuildingsFor([...counts.keys()]).map(({ key }) => {
           const count = counts.get(key)?.count ?? 0;
           return (
             <Pressable
               key={key}
               accessibilityRole="button"
-              accessibilityLabel={`${buildingName(key)}, ${formatSpan(minutesOf(key) * 60)}, ${
+              accessibilityLabel={`${buildingName(key)}, ${buildingSpan(key)}, ${
                 count === 0 ? t('nog niet gebouwd', 'not built yet') : t(`${count} keer gebouwd`, `built ${count} ${count === 1 ? 'time' : 'times'}`)
               }`}
               onPress={() => setOpen(key)}
@@ -122,7 +123,7 @@ function Buildings({ data }: { data: AppStudyCollection }) {
               <TileName name={buildingName(key)} />
               <Text style={styles.small}>
                 {count === 0
-                  ? t(`Nog niet, ${formatSpan(minutesOf(key) * 60)}`, `Not yet, ${formatSpan(minutesOf(key) * 60)}`)
+                  ? t(`Nog niet, ${buildingSpan(key)}`, `Not yet, ${buildingSpan(key)}`)
                   : t(`${count} keer gebouwd`, `Built ${count} ${count === 1 ? 'time' : 'times'}`)}
               </Text>
               {count > 0 ? <Text style={styles.fact}>{buildingFact(key)}</Text> : null}

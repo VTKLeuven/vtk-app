@@ -1,7 +1,7 @@
 """Maakt de tekeningen van Samen blokken: `python3 scripts/blokken/maak.py`.
 
 De gebouwen zijn blokjesmodellen (`vox.py`, `arenberg.py`, `leuven.py`, en
-`campus.py`, `stad.py`, `binnenstad.py`, `groot.py` voor de grote bouwwerken en `straat.py` voor wie op straat loopt, `kaart.py` voor de stadsplannen en `kraan.py` voor de kraan die op de werf bouwt),
+`campus.py`, `stad.py`, `binnenstad.py`, `triflexkot.py`, `groot.py` voor de grote bouwwerken en `straat.py` voor wie op straat loopt, `kaart.py` voor de stadsplannen en `kraan.py` voor de kraan die op de werf bouwt),
 hier isometrisch getekend. Een werf die niet af raakte, wordt een ruïne (`ruine.py`). Elke tekening is een PNG met een palet. `src/blokken/sprites.json`
 bewaart het beeld een keer, met per kleur een nummer in een gedeelde tabel; de app
 (`src/blokken/sprites.ts`) zet er het palet van het thema en van dag of nacht in. Zo
@@ -19,7 +19,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 from groot import *
 from groot import bol
 from straat import *
-import maten, kaart, campus, angela, kerst, bezoek, ruine, stad, nijl, binnenstad
+import maten, kaart, campus, angela, kerst, bezoek, ruine, stad, nijl, binnenstad, triflexkot
 import kraan as kraanwerk                                                 # niet `kraan`: zo heet hieronder de vaste kraan
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
@@ -73,7 +73,9 @@ def werf(v,q):
     for y in range(Y):
       if occ[x,y] and cut-1>=G and (x%6==0 or y%6==0): w.p(x,y,cut,'#E0A957')
   if occ.any():
-    yf=min(Y-1,max(y for y in range(Y) if occ[:,y].any())+1); xs=[x for x in range(X) if occ[x].any()]
+    gevel=getattr(v,'gevel',None)                                          # waar de gevel eindigt, als er lager op het perceel nog iets staat (`triflexkot.py`)
+    if gevel: occ=occ[:,:gevel]
+    yf=gevel or min(Y-1,max(y for y in range(Y) if occ[:,y].any())+1); xs=[x for x in range(X) if occ[x].any()]
     for x in xs[::8]: w.box(x,yf,G,x+1,yf+1,cut+2,'#C98F3E')
     for z in range(G+7,cut+2,8): w.box(xs[0],yf,z,xs[-1],yf+1,z+1,'#E0A957')
   return w
@@ -151,6 +153,7 @@ ROOF|={n(c) for c in('wtkbeton','wtkbeton2')}                              # sne
 ROOF|={n(c) for c in('#4B5468','#3F4759')}                                  # en op de leien daken van de Oude Markt
 ROOF|={n(c) for c in('tmdak','tmdak2','tmrand','tmrand2')}                 # en op de platte daken van Thomas Morus
 ROOF|={n(c) for c in('bslei','bslei2','bsdak','bsdak2','bsbeton','bsbeton2','btlei','btlei2','buzink','buzink2','bugrijs','bugrijs2','buzij2')}      # en op de daken van `binnenstad.py`
+ROOF|={n(c) for c in('tkpan','tkpan2','tkpand','tkpand2','tklei','tklei2')}   # en op het pannendak van het Triflexkot
 BLAD,BLAD2=n('#4F8E49'),n('#3F7A3C')                                       # de geschoren boompjes van de Oude Markt
 def themed(theme,c,s):
   m={}
@@ -248,6 +251,10 @@ if __name__=='__main__':
     v=f(); bouw=[werf(v,q) for q in STAGES]; sprites[name]=[encode(iso_index(w)) for w in bouw]+[encode(iso_index(v))]
     daken[name]=[dak(w) for w in bouw]+[dak(v)]; werk['gebouwen'][name]=dict(z=K.hoogte(bouw),stops=[K.landing(w) for w in bouw])
     ws=[ruine.ruine(v,q,name,LIT) for q in ruine.RUINE_STAGES]; ruines[name]=[encode(iso_index(w)) for w in ws]; ruinedaken[name]=[dak(w) for w in ws]
+  # Het Triflexkot (`triflexkot.py`), het verborgen gebouw, na de binnenstad.
+  v=triflexkot.triflexkot(); bouw=[werf(v,q) for q in STAGES]; sprites['triflexkot']=[encode(iso_index(w)) for w in bouw]+[encode(iso_index(v))]
+  daken['triflexkot']=[dak(w) for w in bouw]+[dak(v)]; werk['gebouwen']['triflexkot']=dict(z=K.hoogte(bouw),stops=[K.landing(w) for w in bouw])
+  ws=[ruine.ruine(v,q,'triflexkot',LIT) for q in ruine.RUINE_STAGES]; ruines['triflexkot']=[encode(iso_index(w)) for w in ws]; ruinedaken['triflexkot']=[dak(w) for w in ws]
   palettes={f'{t}-{"nacht" if k else "dag"}':''.join('%02x%02x%02x'%color(t,k,c,s) for c,s in KEYS) for t in('gewoon','herfst','lente','winter') for k in(0,1)}
   out=os.path.join(ROOT,'src','blokken','sprites.json'); os.makedirs(os.path.dirname(out),exist_ok=True)
   json.dump(dict(stages=STAGES,bigStages=GROOT_STAGES,palettes=palettes,crane=crane,bigCrane=big,buildings=sprites,landmarks=groot,street=straat,roofs=daken,ruinStages=ruine.RUINE_STAGES,ruins=ruines,ruinRoofs=ruinedaken,craneWork=werk),open(out,'w'),separators=(',',':'))

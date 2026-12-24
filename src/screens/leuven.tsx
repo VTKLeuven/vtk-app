@@ -8,7 +8,7 @@ import { STUDY_RUIN_CLEAR_PRICE, STUDY_VISITORS, type AppStudyBuild, type AppStu
 import { clearStudyRuin, fetchStudyCity, fetchStudyCollection, fetchStudyOverview, findStudyVisitor, removeStudyNote } from '../api/endpoints';
 import { ApiError } from '../api/client';
 import { messageFor, useKeptData, useResource } from '../api/useResource';
-import { buildingName, landmarkLine, landmarkProgress } from '../blokken/buildings';
+import { buildingName, buildingSpan, landmarkLine, landmarkProgress } from '../blokken/buildings';
 import { skyColor, useDarkness } from '../blokken/daylight';
 import { isChristmas, themeToday } from '../blokken/kerst';
 import { lookAt } from '../blokken/sprites';
@@ -507,7 +507,7 @@ function PlotCard({
             </Text>
             <Text style={styles.hint}>{WHEN.format(new Date(build.startedAt))}</Text>
             <Text style={styles.plotLine}>
-              {build.subject ? t(`${formatSpan(build.seconds)} aan ${build.subject}`, `${formatSpan(build.seconds)} on ${build.subject}`) : formatSpan(build.seconds)}
+              {build.subject ? t(`${buildingSpan(build.building, build.seconds)} aan ${build.subject}`, `${buildingSpan(build.building, build.seconds)} on ${build.subject}`) : buildingSpan(build.building, build.seconds)}
             </Text>
             {build.coins > 0 ? <Coins amount={build.coins} prefix="+" color={COLORS.body} size={22} /> : null}
             {build.completed ? null : (
@@ -556,7 +556,7 @@ function Builds({ city, theme, all, onToggle }: { city: AppStudyCity; theme: str
               </Text>
             </View>
             <View style={styles.right}>
-              <Text style={styles.buildTime}>{formatSpan(build.seconds)}</Text>
+              <Text style={styles.buildTime}>{buildingSpan(build.building, build.seconds)}</Text>
               {build.coins > 0 ? <Coins amount={build.coins} prefix="+" color={COLORS.body} /> : null}
             </View>
           </View>

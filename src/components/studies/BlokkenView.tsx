@@ -20,7 +20,7 @@ import {
 } from '../../api/endpoints';
 import { messageFor, useResource } from '../../api/useResource';
 import { noteStudying, syncBlokReminders } from '../../blokReminders';
-import { buildingName, landmarkLine } from '../../blokken/buildings';
+import { landmarkLine } from '../../blokken/buildings';
 import { endBreak } from '../../blokken/breather';
 import { focusWindows, windowsFrom } from '../../blokken/clock';
 import { cacheStudyOverview, markBeat, sendBeat, sinceBeat } from '../../blokken/keepAlive';
@@ -1051,6 +1051,7 @@ export function BlokkenView({
           result={finished}
           stopwatch={finishedStopwatch}
           locked={(overview.lockedBuildings ?? []).map((entry) => entry.key)}
+          secret={overview.secretBuildings}
           theme={themeToday(overview.theme)}
           subjects={overview.subjects}
           planning={planning.data ?? null}

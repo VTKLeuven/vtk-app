@@ -1,10 +1,10 @@
 import { ChevronDown, ChevronRight, Coffee, Lock, X } from 'lucide-react-native';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
 
-import { STUDY_BUILDINGS, STUDY_POMODOROS, type AppPlanning, type AppStudyMode, type AppStudyOverview, type AppStudyTask } from '../../api/contract';
+import { STUDY_POMODOROS, studyBuildingsFor, type AppPlanning, type AppStudyMode, type AppStudyOverview, type AppStudyTask } from '../../api/contract';
 import { fetchStudyOverview, updateStudyShop } from '../../api/endpoints';
-import { buildingName, landmarkLine, minutesOf } from '../../blokken/buildings';
+import { buildingName, buildingSpan, landmarkLine, minutesOf } from '../../blokken/buildings';
 import { endBreak, useBreakUntil } from '../../blokken/breather';
 import { lastStudy, rememberStudy } from '../../blokken/last';
 import { BUILDING_PREF, MODE_PREF, setNextStudy, useNextBuilding, useNextStudy, type NextStudy } from '../../blokken/next';
@@ -12,7 +12,7 @@ import { SUBJECT_LENGTH, TASK_LENGTH, tasksAfterSwitch } from '../../blokken/pla
 import { buildingSprite } from '../../blokken/sprites';
 import { TOTAL_CLOCK_PREF } from '../../blokken/totalClock';
 import { CAN_LOCK, allowedCount, focusChoice, missingPermissions, setFocusChoice } from '../../focus';
-import { formatSpan, formatTime } from '../../format';
+import { formatTime } from '../../format';
 import { t } from '../../i18n';
 import { useApp } from '../../state/app';
 import { getPref, setPref } from '../../storage';
@@ -53,12 +53,7 @@ function savedMode(): AppStudyMode {
   return mode === 'stopwatch' || mode === 'pomodoro' ? mode : 'timer';
 }
 
-function savedBuilding(): string {
-  const key = getPref(BUILDING_PREF);
-  return STUDY_BUILDINGS.some((entry) => entry.key === key) ? key! : 'cba';
-}
-
-const indexOf = (key: string) => Math.max(0, STUDY_BUILDINGS.findIndex((entry) => entry.key === key));
+type Choice = ReturnType<typeof studyBuildingsFor>;
 
 /** Welk blad open staat. Er is er altijd maar één: een blad boven een blad loopt op iOS vast. */
 type Open = 'settings' | 'focus' | 'start' | 'subject' | 'subjects' | 'buildings' | 'landmark';
@@ -99,7 +94,11 @@ export function BlokStart({
 }) {
   const { height } = useScreenSize();
   const [mode, setMode] = useState<AppStudyMode>(savedMode);
-  const [building, setBuilding] = useState(savedBuilding);
+  const [picked, setBuilding] = useState(() => getPref(BUILDING_PREF));
+  // Met de verborgen gebouwen die jij mag bouwen; wat je koos en niet meer mag, valt terug op de CBA.
+  const secret = overview.secretBuildings?.join(' ') ?? '';
+  const buildings = useMemo(() => studyBuildingsFor(secret.split(' ')), [secret]);
+  const building: string = buildings.find((entry) => entry.key === picked)?.key ?? 'cba';
   const [pomodoro, setPomodoro] = useState(() => (getPref(POMODORO_PREF) === '1' ? 1 : 0));
   const [manualBreaks, setManualBreaks] = useState(() => getPref(MANUAL_BREAKS_PREF) === '1');
   const [totalClock, setTotalClock] = useState(() => getPref(TOTAL_CLOCK_PREF) === '1');
@@ -257,7 +256,7 @@ export function BlokStart({
           <BuildingImage building="bos" progress={0} width={image} />
         </View>
       ) : (
-        <BuildingPager value={building} image={image} locked={lockedBuildings} onChange={pickBuilding} onOpen={() => setSheet('buildings')} />
+        <BuildingPager buildings={buildings} value={building} image={image} locked={lockedBuildings} onChange={pickBuilding} onOpen={() => setSheet('buildings')} />
       )}
 
       <View style={styles.time}>
@@ -265,7 +264,7 @@ export function BlokStart({
           {mode === 'stopwatch'
             ? '0:00'
             : mode === 'timer'
-              ? formatSpan(minutes * 60)
+              ? buildingSpan(building)
               : `${Math.ceil(minutes / cycle.focus)} x ${cycle.focus} min`}
         </Text>
         <Text style={styles.sub}>
@@ -466,6 +465,7 @@ export function BlokStart({
                 </Pressable>
               ) : null}
               <BuildingGrid
+                buildings={buildings}
                 value={building}
                 locked={lockedBuildings}
                 onPick={(key) => {
@@ -516,12 +516,14 @@ function BreakLine({ children }: { children: React.ReactNode }) {
  * buur schuift ernaartoe, en een tik op het gekozen gebouw opent ze allemaal.
  */
 function BuildingPager({
+  buildings,
   value,
   image,
   locked,
   onChange,
   onOpen,
 }: {
+  buildings: Choice;
   value: string;
   image: number;
   locked: ReadonlyMap<string, number>;
@@ -535,16 +537,16 @@ function BuildingPager({
   // Enkel een veeg van jou kiest. Het schuiven naar de beginstand, en dat naar een
   // keuze uit de lijst, mag onderweg geen ander gebouw bewaren.
   const dragging = useRef(false);
-  const index = indexOf(value);
+  const index = Math.max(0, buildings.findIndex((entry) => entry.key === value));
   const shown = useRef(index);
   // Eén keer vast: een nieuwe `contentOffset` tijdens het vegen doet iOS verspringen.
   const [initial] = useState({ x: index * STEP, y: 0 });
 
   const settle = (x: number) => {
-    const next = Math.max(0, Math.min(STUDY_BUILDINGS.length - 1, Math.round(x / STEP)));
+    const next = Math.max(0, Math.min(buildings.length - 1, Math.round(x / STEP)));
     if (!dragging.current || next === shown.current) return;
     shown.current = next;
-    onChange(STUDY_BUILDINGS[next].key);
+    onChange(buildings[next].key);
   };
   // In de browser is er geen begin van een veeg. `goTo` zet `shown` vooraf, dus een ander
   // gebouw waar de rij stilvalt, heb jij gekozen; en vastklikken doet ze daar niet vanzelf.
@@ -587,7 +589,7 @@ function BuildingPager({
       style={styles.pager}
       contentContainerStyle={{ paddingHorizontal: (width - STEP) / 2, height: image * 1.12, alignItems: 'flex-end' }}
     >
-      {STUDY_BUILDINGS.map((entry, at) => {
+      {buildings.map((entry, at) => {
         const active = entry.key === value;
         return (
           <Pressable
@@ -596,7 +598,7 @@ function BuildingPager({
             tabIndex={Platform.OS === 'web' ? (Math.abs(at - index) <= 1 ? 0 : -1) : undefined}
             accessibilityRole="button"
             accessibilityState={{ selected: active }}
-            accessibilityLabel={`${buildingName(entry.key)}, ${formatSpan(entry.minutes * 60)}${
+            accessibilityLabel={`${buildingName(entry.key)}, ${buildingSpan(entry.key)}${
               locked.has(entry.key) ? t(`, dicht, ${locked.get(entry.key)} bakstenen`, `, locked, ${locked.get(entry.key)} bricks`) : ''
             }`}
             accessibilityHint={active ? t('Toont alle gebouwen', 'Shows all buildings') : undefined}
@@ -637,13 +639,13 @@ function LockBadge({ price }: { price: number }) {
   );
 }
 
-function BuildingGrid({ value, locked, onPick }: { value: string; locked: ReadonlyMap<string, number>; onPick: (key: string) => void }) {
+function BuildingGrid({ buildings, value, locked, onPick }: { buildings: Choice; value: string; locked: ReadonlyMap<string, number>; onPick: (key: string) => void }) {
   const { width } = useScreenSize();
   const tile = Math.floor((Math.min(width, 560) - SHEET_SIDE * 2 - SPACING.sm * 2) / 3);
   return (
     <View style={styles.grid}>
-      {STUDY_BUILDINGS.map(({ key, minutes }) => {
-        const time = formatSpan(minutes * 60);
+      {buildings.map(({ key }) => {
+        const time = buildingSpan(key);
         const active = key === value;
         return (
           <Pressable

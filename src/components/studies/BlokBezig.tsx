@@ -2,9 +2,9 @@ import { ChevronDown, FileText, GalleryHorizontalEnd, Lock, LockOpen, Maximize2,
 import { useRef, useState } from 'react';
 import { Alert, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { STUDY_MAX_TASKS, type AppLocale, type AppPlanning, type AppStudyOverview, type AppStudySession, type AppStudyTask } from '../../api/contract';
+import { isSecretStudyBuilding, STUDY_MAX_TASKS, type AppLocale, type AppPlanning, type AppStudyOverview, type AppStudySession, type AppStudyTask } from '../../api/contract';
 import { BREAK_MINUTES, endBreak, startBreak, useBreakUntil } from '../../blokken/breather';
-import { buildingName } from '../../blokken/buildings';
+import { buildingName, buildingSpan } from '../../blokken/buildings';
 import { countedSince, liveBuild, nextBuilding, type LiveBuild } from '../../blokken/clock';
 import { useLeftOff } from '../../blokken/leftOff';
 import { TOTAL_CLOCK_PREF } from '../../blokken/totalClock';
@@ -16,7 +16,7 @@ import { themeToday } from '../../blokken/kerst';
 import { lookAt } from '../../blokken/sprites';
 import { CAN_LOCK, missingPermissions, setFocusChoice } from '../../focus';
 import { decksFor, dueCards, useDecks } from '../../flashcards';
-import { formatSpan, formatTime } from '../../format';
+import { formatTime } from '../../format';
 import { t } from '../../i18n';
 import { useHeadFrame } from '../../layout';
 import { alertNotificationsDenied } from '../../localNotifications';
@@ -35,12 +35,12 @@ import { TaskAdder, TaskList } from './BlokTaken';
 import { SubjectPicker } from './BlokVak';
 import { FocusSheet } from './FocusSheet';
 
-/** "54:12", en "1:04:12" boven het uur. */
-export function shortClock(seconds: number): string {
+/** "54:12", en "1:04:12" boven het uur. Met `inMinutes` lopen de minuten door: "64:12". */
+export function shortClock(seconds: number, inMinutes = false): string {
   const safe = Math.max(0, Math.floor(seconds));
   const pad = (value: number) => String(value).padStart(2, '0');
-  const hours = Math.floor(safe / 3600);
-  const minutes = Math.floor(safe / 60) % 60;
+  const hours = inMinutes ? 0 : Math.floor(safe / 3600);
+  const minutes = Math.floor(safe / 60) - hours * 60;
   return hours > 0 ? `${hours}:${pad(minutes)}:${pad(safe % 60)}` : `${minutes}:${pad(safe % 60)}`;
 }
 
@@ -521,6 +521,9 @@ function clockText(session: AppStudySession, live: LiveBuild | null, elapsed: nu
   // Sinds wanneer, want tien minuten worden er snel vijftig.
   const since = session.paused && session.pausedAt ? formatTime(session.pausedAt, locale) : null;
   const paused = session.paused ? (since ? t(`Gepauzeerd sinds ${since}. `, `Paused since ${since}. `) : t('Gepauzeerd. ', 'Paused. ')) : '';
+  const building = session.build.building;
+  // Het Triflexkot telt in minuten, ook op de klok (`buildingSpan`).
+  const inMinutes = target !== null && isSecretStudyBuilding(building);
 
   if (target === null) {
     const next = nextBuilding(live.seconds);
@@ -544,7 +547,7 @@ function clockText(session: AppStudySession, live: LiveBuild | null, elapsed: nu
   }
   if (live.finished && !(live.pomodoro?.manual && session.paused)) {
     return {
-      big: shortClock(live.seconds),
+      big: shortClock(live.seconds, inMinutes),
       line: session.paused
         ? paused + t('Het gebouw is af', 'The building is finished')
         : t(`Het gebouw is af. Je tijd telt verder tot je stopt`, `The building is finished. Your time counts until you stop`),
@@ -561,8 +564,8 @@ function clockText(session: AppStudySession, live: LiveBuild | null, elapsed: nu
     const rest = live.finished
       ? t('Je gebouw is af', 'Your building is finished')
       : t(
-          `Nog ${blocks} ${blocks === 1 ? 'blok' : 'blokken'} (${formatSpan(remaining)}) voor je gebouw`,
-          `${blocks} ${blocks === 1 ? 'block' : 'blocks'} (${formatSpan(remaining)}) left for your building`,
+          `Nog ${blocks} ${blocks === 1 ? 'blok' : 'blokken'} (${buildingSpan(building, remaining)}) voor je gebouw`,
+          `${blocks} ${blocks === 1 ? 'block' : 'blocks'} (${buildingSpan(building, remaining)}) left for your building`,
         );
     if (session.paused) {
       const pausedFor = session.pausedAt ? (Date.now() - new Date(session.pausedAt).getTime()) / 1000 : 0;
@@ -570,7 +573,7 @@ function clockText(session: AppStudySession, live: LiveBuild | null, elapsed: nu
       return left > 0
         ? { big: shortClock(left), line: t('Pauze. Daarna hervat je zelf. ', 'Break. You resume yourself afterwards. ') + rest }
         : {
-            big: shortClock(live.finished ? live.seconds : target - live.seconds),
+            big: shortClock(live.finished ? live.seconds : target - live.seconds, inMinutes),
             line: t('Je pauze is om. Hervat wanneer je klaar bent. ', 'Your break is over. Resume when you are ready. ') + rest,
           };
     }
@@ -594,10 +597,10 @@ function clockText(session: AppStudySession, live: LiveBuild | null, elapsed: nu
     };
   }
   return {
-    big: shortClock(target - live.seconds),
+    big: shortClock(target - live.seconds, inMinutes),
     line: session.paused
-      ? paused + t(`Nog te gaan van ${formatSpan(target)}`, `To go of ${formatSpan(target)}`)
-      : t(`nog te gaan van ${formatSpan(target)}`, `to go of ${formatSpan(target)}`),
+      ? paused + t(`Nog te gaan van ${buildingSpan(building, target)}`, `To go of ${buildingSpan(building, target)}`)
+      : t(`nog te gaan van ${buildingSpan(building, target)}`, `to go of ${buildingSpan(building, target)}`),
   };
 }
 
