@@ -1,16 +1,16 @@
-import { GalleryHorizontalEnd, PencilLine, Timer } from 'lucide-react-native';
+import { PencilLine, Timer } from 'lucide-react-native';
 
 import type { AppBurgieclanCourse } from '../../api/contract';
 import { fetchPlanning, fetchStudyStats } from '../../api/endpoints';
 import { useResource } from '../../api/useResource';
 import { setNextStudy } from '../../blokken/next';
 import { shortTime } from '../../exams';
-import { decksFor, dueCards, useDecks } from '../../flashcards';
 import { formatSpan } from '../../format';
 import { t } from '../../i18n';
 import { useTabRouter } from '../../navigation';
 import { buildBlok, dayDistance } from '../../planning/blok';
 import { shortDay } from '../../planning/grid';
+import { useExamParts } from '../../planning/examParts';
 import { nowInLeuven } from '../../planning/now';
 import { useApp } from '../../state/app';
 import { SettingRow } from '../SettingRow';
@@ -30,17 +30,17 @@ export function CourseStudy({ course }: { course: AppBurgieclanCourse }) {
   const router = useTabRouter();
   const { locale, viewer, bootstrap } = useApp();
   const planned = viewer !== null && bootstrap?.abilities?.planning === true;
+  const examParts = useExamParts();
   const planningResource = useResource('planning', () => fetchPlanning(locale), locale, planned);
   const statsResource = useResource('studeren-statistieken', () => fetchStudyStats('jaar', 0), 'jaar:0', viewer !== null);
   // Terug van de blokkalender of van een sessie: je examen, je taken of je tijd kunnen anders zijn.
   useKeepFresh(planningResource.reload, statsResource.reload);
   const planning = planningResource.data;
   const stats = statsResource.data;
-  const { decks } = useDecks();
   if (!viewer) return null;
 
   const { date: today } = nowInLeuven();
-  const view = planning?.block ? buildBlok({ ...planning, today }) : null;
+  const view = planning?.block ? buildBlok({ ...planning, today }, examParts) : null;
   // Op naam enkel wat je zelf intikte: twee vakken in de catalogus kunnen hetzelfde heten.
   const mine =
     view?.course(`course:${course.id}`) ??
@@ -49,11 +49,12 @@ export function CourseStudy({ course }: { course: AppBurgieclanCourse }) {
   const exam = mine?.exam && mine.exam.date >= today ? mine.exam : null;
   const open = mine ? mine.tasks - mine.done : 0;
 
-  // De naam uit je planning, want die koos je ook in Samen blokken.
-  const label = mine?.label ?? course.name;
-  const cards = decksFor(decks, label).reduce((sum, deck) => sum + dueCards(deck, today).length, 0);
+  // Zit dit vak met andere in één examen, dan heet dat examen anders dan dit vak.
+  const whole = mine ? (view?.examCourse(mine.key) ?? null) : null;
+  const wholeName = whole && nameOf(whole.label) !== nameOf(mine?.label ?? '') ? ` ${whole.label}` : '';
 
-  const names = new Set([nameOf(course.name), ...(mine ? [nameOf(mine.label)] : [])]);
+  // Van een examen met meerdere vakken alles samen, van een deel enkel dat deel.
+  const names = new Set([course.name, ...(mine ? [mine.label, ...mine.parts.map((part) => part.label)] : [])].map(nameOf));
   const seconds = (stats?.subjects ?? []).reduce((sum, entry) => (entry.name && names.has(nameOf(entry.name)) ? sum + entry.seconds : sum), 0);
 
   return (
@@ -74,7 +75,7 @@ export function CourseStudy({ course }: { course: AppBurgieclanCourse }) {
           icon={PencilLine}
           label={
             exam
-              ? t(`Examen ${shortDay(exam.date)}${exam.time ? ` om ${shortTime(exam.time)}` : ''}`, `Exam ${shortDay(exam.date)}${exam.time ? ` at ${shortTime(exam.time)}` : ''}`)
+              ? t(`Examen${wholeName} ${shortDay(exam.date)}${exam.time ? ` om ${shortTime(exam.time)}` : ''}`, `Exam${wholeName} ${shortDay(exam.date)}${exam.time ? ` at ${shortTime(exam.time)}` : ''}`)
               : t('In je blokkalender', 'In your exam calendar')
           }
           hint={[
@@ -86,13 +87,6 @@ export function CourseStudy({ course }: { course: AppBurgieclanCourse }) {
           onPress={() => router.push({ pathname: '/kalender', params: { tab: 'planning', blok: '1', vak: mine.key, n: String(Date.now()) } })}
         />
       ) : null}
-      <SettingRow
-        key="flashcards"
-        icon={GalleryHorizontalEnd}
-        label="Flashcards"
-        hint={cards > 0 ? t(`${cards} voor vandaag`, `${cards} for today`) : undefined}
-        onPress={() => router.push({ pathname: '/flashcards', params: { vak: label } })}
-      />
     </CardList>
   );
 }

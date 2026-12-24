@@ -8,7 +8,7 @@ import { messageFor, useResource } from '../api/useResource';
 import { SUBJECT_LENGTH } from '../blokken/planned';
 import { HeadScroll } from '../components/HeadScroll';
 import { YellowHead } from '../components/YellowHead';
-import { BarCard, RowsCard, YearCard, type Bar } from '../components/studies/BlokGrafiek';
+import { BarCard, RowsCard, YearCard, type Bar, type CourseRow } from '../components/studies/BlokGrafiek';
 import { PERIODS, PeriodPager, PeriodStepper, rangeText, useOlderMap } from '../components/studies/BlokPeriode';
 import { Segments } from '../components/studies/blokArt';
 import { SittingList, Timeline, clockText } from '../components/studies/BlokSessies';
@@ -17,6 +17,7 @@ import { formatSpan } from '../format';
 import { IS_EN, t } from '../i18n';
 import { useWide } from '../layout';
 import { dayDistance, EXAM_NEAR } from '../planning/blok';
+import { activeParts, useExamParts, type ExamParts } from '../planning/examParts';
 import { daysBetween, shortDay } from '../planning/grid';
 import { nowInLeuven } from '../planning/now';
 import { useApp } from '../state/app';
@@ -164,21 +165,37 @@ const lengthLabel = (index: number) => {
 /**
  * Je tijd per vak, met erbij wanneer je examen is. In de lopende periode staan ook de vakken met
  * een examen binnen vijf weken waar je nog niets voor deed: een vak dat ontbreekt, valt niet op.
+ * Vakken die samen één examen hebben (`examParts.ts`), staan samen op één rij, met hun tijd apart eronder.
  */
-function courseRows(stats: AppStudyStats, exams: AppPlanningExam[], today: string) {
+function courseRows(stats: AppStudyStats, exams: AppPlanningExam[], today: string, groups: ExamParts): CourseRow[] {
   const same = (name: string) => name.slice(0, SUBJECT_LENGTH).trim().toLowerCase();
   const coming = exams.filter((exam) => exam.date >= today).sort((a, b) => a.date.localeCompare(b.date));
   const detail = (exam: AppPlanningExam | undefined) => (exam ? t(`Examen ${dayDistance(exam.date, today)}`, `Exam ${dayDistance(exam.date, today)}`) : undefined);
-  const rows = stats.subjects.map((subject) => {
-    const name = subject.name;
-    return {
-      label: name ?? t('Zonder vak', 'No course'),
-      seconds: subject.seconds,
-      detail: stats.back === 0 && name ? detail(coming.find((exam) => same(exam.subjectLabel) === same(name))) : undefined,
-    };
-  });
+  const homeOf = new Map<string, string>();
+  for (const [key, group] of Object.entries(activeParts(groups, exams))) {
+    const label = exams.find((exam) => exam.subject === key)?.subjectLabel ?? group.label;
+    for (const name of [label, ...group.parts.map((part) => part.label)]) homeOf.set(same(name), label);
+  }
+  const rows: CourseRow[] = [];
+  for (const { name, seconds } of stats.subjects) {
+    const home = name ? homeOf.get(same(name)) : undefined;
+    const known = home ? rows.find((row) => row.label === home) : undefined;
+    if (known && name) {
+      known.seconds += seconds;
+      known.parts?.push({ label: name, seconds });
+      continue;
+    }
+    const label = home ?? name;
+    rows.push({
+      label: label ?? t('Zonder vak', 'No course'),
+      seconds,
+      detail: stats.back === 0 && label ? detail(coming.find((exam) => same(exam.subjectLabel) === same(label))) : undefined,
+      parts: home && name ? [{ label: name, seconds }] : undefined,
+    });
+  }
+  rows.sort((a, b) => b.seconds - a.seconds);
   if (stats.back !== 0 || stats.period === 'dag') return rows;
-  const seen = new Set(stats.subjects.map((subject) => same(subject.name ?? '')));
+  const seen = new Set([...stats.subjects.map((subject) => same(subject.name ?? '')), ...rows.map((row) => same(row.label))]);
   for (const exam of coming) {
     if (daysBetween(today, exam.date) > EXAM_NEAR || seen.has(same(exam.subjectLabel))) continue;
     seen.add(same(exam.subjectLabel));
@@ -192,6 +209,7 @@ function Details({ stats, onChanged }: { stats: AppStudyStats; onChanged: () => 
   // Dezelfde planning als Home en Kalender, dus meestal al op het toestel.
   const planning = useResource('planning', () => fetchPlanning(locale), locale, viewer !== null && bootstrap?.abilities?.planning === true);
   const exams = planning.data?.block?.exams ?? [];
+  const groups = useExamParts();
   const { date: today } = nowInLeuven();
   // Wat je in je blokkalender voor deze dagen plande; wat nog moet komen, telt nog niet mee.
   const planned = (planning.data?.block?.tasks ?? []).filter((task) => task.date >= stats.from && task.date <= stats.to && (task.date <= today || task.done));
@@ -202,7 +220,7 @@ function Details({ stats, onChanged }: { stats: AppStudyStats; onChanged: () => 
 
   return (
     <>
-      <RowsCard title={t('Per vak', 'Per course')} rows={courseRows(stats, exams, today)} />
+      <RowsCard title={t('Per vak', 'Per course')} rows={courseRows(stats, exams, today, groups)} />
 
       <Card>
         <View style={styles.groups}>

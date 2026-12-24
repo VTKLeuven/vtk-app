@@ -1,6 +1,5 @@
 
 import { Bell } from 'lucide-react-native';
-import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -23,7 +22,6 @@ import { useTabRouter } from '../navigation';
 import { COLORS, RADIUS, SPACING, TYPE } from '../theme/tokens';
 import { CARD_SHADOW } from '../components/HomeSection';
 import { AlmaReminders } from '../components/AlmaReminders';
-import { LessonReminders } from '../components/LessonReminders';
 import { LibraryReminders } from '../components/LibraryReminders';
 import { HeadScroll } from '../components/HeadScroll';
 import { t } from '../i18n';
@@ -127,8 +125,6 @@ const isStudy = (topic: AppNotificationTopic) => topic.startsWith('study.');
 export default function MeldingenScreen() {
   const router = useTabRouter();
   const { locale, viewer, bootstrap } = useApp();
-  // `deel=lessen`: de bel boven je planning.
-  const { deel } = useLocalSearchParams<{ deel?: string }>();
   const resource = useResource(
     'meldingen',
     () =>
@@ -204,10 +200,10 @@ export default function MeldingenScreen() {
     }
   };
 
-  const deviceFirst = !pushOn || deel === 'lessen' || inExamPeriod(todayKey());
+  const deviceFirst = !pushOn || inExamPeriod(todayKey());
   // In een browser gelden de keuzes voor je telefoon, dus daar staat niets gedimd.
   const asleep = !pushOn && Platform.OS !== 'web';
-  const onDevice = <OnDevice planning={bootstrap?.abilities?.planning === true} lessons={deel === 'lessen'} />;
+  const onDevice = <OnDevice planning={bootstrap?.abilities?.planning === true} />;
 
   const topicList = (entries: AppNotificationSettings['topics']) =>
     entries.map((entry) => {
@@ -316,15 +312,12 @@ export default function MeldingenScreen() {
 }
 
 /** De meldingen die je telefoon zelf plant: ze werken ook zonder pushberichten. De blokkalender vraagt een login. */
-function OnDevice({ planning = false, lessons = false }: { planning?: boolean; lessons?: boolean }) {
+function OnDevice({ planning = false }: { planning?: boolean }) {
   // Een browser (app.vtk.be) kan ze niet plannen.
   if (Platform.OS === 'web') return null;
-  const examsFirst = !lessons && inExamPeriod(todayKey());
   return (
     <>
-      {planning && examsFirst ? <BlokReminders /> : null}
-      {planning ? <LessonReminders /> : null}
-      {planning && !examsFirst ? <BlokReminders /> : null}
+      {planning ? <BlokReminders /> : null}
       <View style={styles.group}>
         <SectionHeading>{t('Bibliotheek', 'Library')}</SectionHeading>
         <LibraryReminders />

@@ -21,12 +21,11 @@ import {
 import { messageFor, useResource } from '../../api/useResource';
 import { noteStudying, syncBlokReminders } from '../../blokReminders';
 import { landmarkLine } from '../../blokken/buildings';
-import { endBreak } from '../../blokken/breather';
 import { focusWindows, windowsFrom } from '../../blokken/clock';
 import { cacheStudyOverview, markBeat, sendBeat, sinceBeat } from '../../blokken/keepAlive';
 import { themeToday } from '../../blokken/kerst';
 import { rememberStudy } from '../../blokken/last';
-import { asksSwitch, sameSubject, setNextStudy, useNextStudy, type NextStudy } from '../../blokken/next';
+import { switchesTo, sameSubject, setNextStudy, useNextStudy, type NextStudy } from '../../blokken/next';
 import {
   keepTaskSubjects,
   queueTasks,
@@ -74,7 +73,7 @@ import { t } from '../../i18n';
 import { AFTER_PUSH_MS, useTabRouter } from '../../navigation';
 import { nextWorkday } from '../../planning/blok';
 import { nowInLeuven } from '../../planning/now';
-import { taskOn } from '../../planning/spread';
+import { taskOn } from '../../planning/moves';
 import { useApp } from '../../state/app';
 import { COLORS, FONTS, HEAD, SPACING, TYPE } from '../../theme/tokens';
 import { CARD_SHADOW } from '../HomeSection';
@@ -527,8 +526,6 @@ export function BlokkenView({
       await act({ kind: 'update', input: { action: 'pause', ...report } });
       return;
     }
-    // Terug aan het werk: het seintje van je pauze hoeft niet meer.
-    endBreak();
     // Enkel wie het slot had, houdt het; een tweede toestel neemt het niet over.
     if (!session.locked || !ownsLock(session)) {
       await act({ kind: 'update', input: { action: 'resume' } });
@@ -570,24 +567,22 @@ export function BlokkenView({
       return answer;
     }).then(() => sendTasks());
 
-  /** De timer bij een taak of vak, terwijl er al een teller loopt: wisselen, en de taak erbij. */
+  /**
+   * De timer bij een ander vak, terwijl er al een teller loopt: wisselen, met de taak waar je op
+   * tikte. Bij je eigen vak gebeurt er niets: tijdens een sessie komen er geen taken bij (24
+   * december 2026, op vraag van de gebruiker).
+   */
   const wish = useNextStudy();
   const takeWish = (wanted: NextStudy) => {
     setNextStudy(null);
-    const build = session?.build;
     const subject = wanted.subject.slice(0, SUBJECT_LENGTH).trim();
     const task = wanted.task?.slice(0, TASK_LENGTH).trim() || null;
-    // Een taak zonder vak komt er gewoon bij: je sessie houdt haar vak.
     if (subject && !sameSubject(subject, session?.subject ?? '')) void switchSubject(subject, task);
-    else if (build && task) {
-      const next = addedTask(build.id, build.tasks ?? [], task, session?.subject ?? null);
-      if (next !== build.tasks) saveTasks(build.id, next);
-    }
   };
 
-  // Hetzelfde vak, en de taak staat er al: dan valt er niets te vragen, en mag de wens niet blijven
-  // hangen. Anders stond ze na het stoppen opnieuw klaar, in plaats van je open taken.
-  const settled = Boolean(session && wish && !asksSwitch(wish, session.subject ?? '', session.build ? tasksOfSubject(session.build.id, session.build.tasks ?? [], session.subject) : []));
+  // Hetzelfde vak: dan valt er niets te vragen, en mag de wens niet blijven hangen. Anders stond ze
+  // na het stoppen opnieuw klaar, in plaats van je open taken.
+  const settled = Boolean(session && wish && switchesTo(wish, session.subject ?? '') === null);
   useEffect(() => {
     if (settled) setNextStudy(null);
   }, [settled]);
@@ -595,7 +590,6 @@ export function BlokkenView({
   /** Het slot gaat er meteen af, ook zonder netwerk: niemand blijft opgesloten. */
   const stop = async () => {
     if (!viewerId || !session) return;
-    endBreak();
     const report = lockReport(session);
     if (ownsLock(session)) unlockApps();
     // Viel het slot al eerder weg, dan zegt de server eerst tot wanneer het er stond.
@@ -716,7 +710,6 @@ export function BlokkenView({
    */
   const stopAt = async (at: number) => {
     if (!session) return;
-    endBreak();
     const when = new Date(at).toISOString();
     const build = session.build?.id;
     const report = lockReport(session);
@@ -877,7 +870,6 @@ export function BlokkenView({
     <ScrollView
       ref={topRef}
       style={styles.root}
-      // Voor "Taak toevoegen" tijdens een sessie: de knop werkt meteen, en het veld blijft boven het klavier.
       keyboardShouldPersistTaps="handled"
       automaticallyAdjustKeyboardInsets
       refreshControl={
@@ -922,7 +914,6 @@ export function BlokkenView({
           onWish={takeWish}
           onNoWish={() => setNextStudy(null)}
           onDocuments={course ? () => router.push(`/vak/${course}`) : undefined}
-          onCards={() => router.push({ pathname: '/flashcards', params: { vak: session.subject ?? '' } })}
           away={
             session.awaySince ? (
               <BlokVergeten session={session} busy={busy} onKeep={() => void keepAway()} onStopAt={(at) => void stopAt(at)} />

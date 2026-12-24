@@ -1,6 +1,8 @@
 import type { AppPlanning, AppPlanningExam, AppPlanningItem, AppPlanningTask } from '../api/contract';
 import { addDays, daysBetween, mondayOf } from './grid';
 import { t } from '../i18n';
+import { activeParts, courseName, type Course, type ExamParts } from './examParts';
+import { laterCourses } from './semester';
 
 /**
  * De blokkalender, zoals het tabblad Blok in de planner van Burgieclan
@@ -25,6 +27,8 @@ export type BlokCourse = {
   done: number;
   /** Voorbij en niet afgevinkt, zolang het examen nog moet komen. */
   missed: number;
+  /** De vakken uit je lessenrooster die in dit examen zitten (`examParts.ts`); meestal geen. */
+  parts: Course[];
 };
 
 export type BlokDay = { date: string; exams: AppPlanningExam[]; tasks: AppPlanningTask[]; free: boolean };
@@ -33,19 +37,24 @@ export type BlokView = {
   today: string;
   /** Vakken met een examen of een taak; die met een examen eerst, op datum. */
   courses: BlokCourse[];
+  /** Van een deelvak: zijn eigen naam, met de kleur en het examen van het geheel. */
   course: (key: string | null) => BlokCourse | null;
+  /** Het vak van het examen waar dit bij hoort: van een deelvak het geheel, anders het vak zelf. */
+  examCourse: (key: string | null) => BlokCourse | null;
+  /** Zoals `course`, op naam: Samen blokken kent geen sleutels. */
+  courseNamed: (label: string) => BlokCourse | null;
   /** Wat je kan kiezen bij een vak: eerst de eigen vakken, dan die uit het lessenrooster. */
-  options: { key: string; label: string }[];
+  options: Course[];
   day: (date: string) => BlokDay;
   exams: AppPlanningExam[];
-  /** Wat er voor een vak nog open staat, op datum; ook wat je nog moet inhalen. */
+  /** Wat er voor een vak en zijn deelvakken nog open staat, op datum; ook wat je nog moet inhalen. */
   openTasks: (key: string) => AppPlanningTask[];
-  /** Hoe alle taken van een vak heten, ook wat af is. */
-  titles: (key: string) => string[];
   /** De vrije dagen en de dagen met een examen in een periode: daar plannen we niets op. */
   closedDays: (from: string, until: string) => string[];
-  /** De vakken uit je lessenrooster waar nog geen examen en geen taak bij staat. */
-  unplanned: { key: string; label: string }[];
+  /** De vakken van dit semester uit je lessenrooster waar nog geen examen en geen taak bij staat. */
+  unplanned: Course[];
+  /** Al je vakken van dit semester uit je lessenrooster, ook met een examen. */
+  timetable: Course[];
   /** Voorbij en niet afgevinkt, en het examen moet nog komen. */
   isMissed: (task: AppPlanningTask) => boolean;
   /** Morgen, of de eerste dag daarna die je niet vrij zette. */
@@ -75,18 +84,34 @@ export function nextWorkday(freeDays: readonly string[], today: string): string 
 
 const EMPTY_BLOCK = { exams: [], tasks: [], freeDays: [] };
 
-export function buildBlok(planning: AppPlanning): BlokView {
+export function buildBlok(planning: AppPlanning, groups: ExamParts): BlokView {
   const { exams, tasks, freeDays } = planning.block ?? EMPTY_BLOCK;
   const today = planning.today;
 
+  const merged = activeParts(groups, exams);
+  // Op sleutel en op naam: een taak op een ingetikte naam is hetzelfde vak als dat uit het lessenrooster.
+  const wholeOf = new Map<string, string>();
+  for (const [key, group] of Object.entries(merged)) {
+    for (const part of group.parts) {
+      wholeOf.set(part.key, key);
+      wholeOf.set(`naam ${courseName(part.label)}`, key);
+    }
+  }
+  const examSubjects = new Set(exams.map((exam) => exam.subject));
+  /** Waar een taak bij telt: het examen waar haar vak een deel van is, en anders haar vak. */
+  const homeOf = (task: AppPlanningTask) =>
+    !task.subject || examSubjects.has(task.subject)
+      ? task.subject
+      : (wholeOf.get(task.subject) ?? wholeOf.get(`naam ${courseName(task.subjectLabel ?? '')}`) ?? task.subject);
+
   const over = examsOver(exams, today);
-  const isMissed = (task: AppPlanningTask) => !task.done && task.date < today && !over(task.subject);
+  const isMissed = (task: AppPlanningTask) => !task.done && task.date < today && !over(homeOf(task));
 
   const byKey = new Map<string, BlokCourse>();
   const add = (key: string, label: string) => {
     let course = byKey.get(key);
     if (!course) {
-      course = { key, label, colour: 0, exam: null, tasks: 0, done: 0, missed: 0 };
+      course = { key, label, colour: 0, exam: null, tasks: 0, done: 0, missed: 0, parts: merged[key]?.parts ?? [] };
       byKey.set(key, course);
     }
     return course;
@@ -96,8 +121,9 @@ export function buildBlok(planning: AppPlanning): BlokView {
     if (!c.exam || (c.exam.date < today && exam.date >= today)) c.exam = exam;
   }
   for (const task of tasks) {
-    if (!task.subject) continue;
-    const c = add(task.subject, task.subjectLabel ?? task.subject);
+    const home = homeOf(task);
+    if (!home || !task.subject) continue;
+    const c = add(home, task.subjectLabel ?? task.subject);
     c.tasks++;
     if (task.done) c.done++;
     else if (isMissed(task)) c.missed++;
@@ -109,13 +135,29 @@ export function buildBlok(planning: AppPlanning): BlokView {
   });
   courses.forEach((c, i) => (c.colour = i));
 
+  // Een deelvak houdt zijn naam, met de kleur en het examen van het geheel.
+  const partCourses = new Map<string, BlokCourse>();
+  for (const c of courses) for (const part of c.parts) partCourses.set(part.key, { ...c, ...part, parts: [] });
+  for (const task of tasks) {
+    const home = homeOf(task);
+    if (!task.subject || !home || home === task.subject || partCourses.has(task.subject)) continue;
+    wholeOf.set(task.subject, home);
+    partCourses.set(task.subject, { ...byKey.get(home)!, key: task.subject, label: task.subjectLabel ?? task.subject, parts: [] });
+  }
+
   // Een examen op een ingetikte naam is hetzelfde vak als dat uit het lessenrooster.
-  const names = new Set(courses.map((c) => c.label.trim().toLowerCase()));
-  const unplanned = planning.subjects
-    .filter((s) => !byKey.has(s.key) && !names.has(s.label.trim().toLowerCase()))
-    .map((s) => ({ key: s.key, label: s.label }));
-  // Ook in de keuzelijst: stond het er twee keer, dan koos je soms het vak zonder examen.
-  const options = [...courses.map((c) => ({ key: c.key, label: c.label })), ...unplanned];
+  const names = new Set([...courses, ...partCourses.values()].map((c) => courseName(c.label)));
+  const later = laterCourses(planning, today);
+  const timetable = planning.subjects.filter((s) => !later.has(s.key)).map((s) => ({ key: s.key, label: s.label }));
+  const loose = (s: Course) => !byKey.has(s.key) && !partCourses.has(s.key) && !names.has(courseName(s.label));
+  const unplanned = timetable.filter(loose);
+  // Ook in de keuzelijst: stond het er twee keer, dan koos je soms het vak zonder examen. Het andere semester achteraan.
+  const options: Course[] = [
+    ...courses.flatMap((c) => [{ key: c.key, label: c.label }, ...c.parts]),
+    ...unplanned,
+    ...planning.subjects.filter((s) => later.has(s.key) && loose(s)).map((s) => ({ key: s.key, label: s.label })),
+  ];
+  const all = [...courses, ...partCourses.values()];
 
   const free = new Set(freeDays);
   const group = <T extends { date: string }>(list: T[]) => {
@@ -130,14 +172,16 @@ export function buildBlok(planning: AppPlanning): BlokView {
   return {
     today,
     courses,
-    course: (key) => (key ? (byKey.get(key) ?? null) : null),
+    course: (key) => (key ? (byKey.get(key) ?? partCourses.get(key) ?? null) : null),
+    examCourse: (key) => (key ? (byKey.get(key) ?? byKey.get(wholeOf.get(key) ?? '') ?? null) : null),
+    courseNamed: (label) => all.find((c) => courseName(c.label) === courseName(label)) ?? null,
     options,
     day: (date) => ({ date, exams: examsOn.get(date) ?? [], tasks: tasksOn.get(date) ?? [], free: free.has(date) }),
     exams,
-    openTasks: (key) => tasks.filter((task) => task.subject === key && !task.done).sort((a, b) => a.date.localeCompare(b.date)),
-    titles: (key) => tasks.filter((task) => task.subject === key).map((task) => task.title),
+    openTasks: (key) => tasks.filter((task) => homeOf(task) === key && !task.done).sort((a, b) => a.date.localeCompare(b.date)),
     closedDays: (from, until) => [...new Set([...freeDays, ...exams.map((exam) => exam.date)])].filter((date) => date >= from && date <= until),
     unplanned,
+    timetable,
     isMissed,
     nextWorkday: nextWorkday(freeDays, today),
     missed: tasks.filter(isMissed).sort((a, b) => a.date.localeCompare(b.date)),

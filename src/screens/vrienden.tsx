@@ -300,7 +300,26 @@ export default function VriendenScreen() {
         </>
       ) : null}
 
-      {/* Heb je er al, dan staan ze bovenaan: daarvoor kom je terug, en iemand toevoegen doe je zelden. */}
+      <FriendSearch onChange={accept} onAdded={welcome} />
+      <FriendLinkCard />
+      <SectionHeading>{t('Of met een QR-code', 'Or with a QR code')}</SectionHeading>
+      {scanning ? (
+        <View style={styles.camera}>
+          <QrScanner onScan={(value) => void scan(value)} paused={busy} hint={t('Richt op de code van je vriend', "Point at your friend's code")} />
+        </View>
+      ) : (
+        <Card>
+          <FriendCode />
+        </Card>
+      )}
+      <Button
+        label={scanning ? t('Mijn code tonen', 'Show my code') : t('Code van een vriend scannen', "Scan a friend's code")}
+        onPress={() => setScanning(!scanning)}
+      />
+      <Text style={styles.hint}>
+        {t('Vrienden zien je lessen met uur en lokaal, behalve wat je verborg. Wat je afvinkt, je deadlines en je eigen items zien ze niet.', 'Friends see your classes with time and room, except the ones you hid. They do not see what you check off, your deadlines or your own items.')}
+      </Text>
+
       {friends.length > 0 ? (
         <>
           <SectionHeading>{t('Je vrienden', 'Your friends')}</SectionHeading>
@@ -333,26 +352,6 @@ export default function VriendenScreen() {
       ) : resource.error && !resource.data ? (
         <Text style={styles.hint}>{messageFor(resource.error)}</Text>
       ) : null}
-
-      <FriendSearch onChange={accept} onAdded={welcome} />
-      <FriendLinkCard />
-      <SectionHeading>{t('Of met een QR-code', 'Or with a QR code')}</SectionHeading>
-      {scanning ? (
-        <View style={styles.camera}>
-          <QrScanner onScan={(value) => void scan(value)} paused={busy} hint={t('Richt op de code van je vriend', "Point at your friend's code")} />
-        </View>
-      ) : (
-        <Card>
-          <FriendCode />
-        </Card>
-      )}
-      <Button
-        label={scanning ? t('Mijn code tonen', 'Show my code') : t('Code van een vriend scannen', "Scan a friend's code")}
-        onPress={() => setScanning(!scanning)}
-      />
-      <Text style={styles.hint}>
-        {t('Vrienden zien je lessen met uur en lokaal, behalve wat je verborg. Wat je afvinkt, je deadlines en je eigen items zien ze niet.', 'Friends see your classes with time and room, except the ones you hid. They do not see what you check off, your deadlines or your own items.')}
-      </Text>
 
       {outgoing.length > 0 ? (
         <>

@@ -1,17 +1,12 @@
 import { useState } from 'react';
-import { Alert, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import type { AppPlanningItem } from '../../api/contract';
 import { t } from '../../i18n';
-import { EVENING_AT, updateLessonReminders, useLessonReminders } from '../../lessonReminders';
-import { alertNotificationsDenied, allowLocalNotifications } from '../../localNotifications';
 import type { BlokView as Blok } from '../../planning/blok';
-import { addDays } from '../../planning/grid';
-import { nowInLeuven } from '../../planning/now';
 import type { PlanningHandle } from '../../planning/usePlanning';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../../theme/tokens';
 import { Segments } from '../studies/blokArt';
-import { Toggle } from '../Toggle';
 import { Button } from '../ui';
 import { DayField, typedTime } from './BlokForms';
 
@@ -68,9 +63,7 @@ export function DeadlineForm({
   const [typedEnd, setEnd] = useState<string | null>(item?.end ?? null);
   const [ownNote, setOwnNote] = useState(item?.note ?? '');
   const { title, note, onTitle, onNote } = text ?? { title: ownTitle, note: ownNote, onTitle: setOwnTitle, onNote: setOwnNote };
-  const [remind, setRemind] = useState(false);
   const [saving, setSaving] = useState(false);
-  const reminders = useLessonReminders();
 
   const chosenKind = kind ?? ownKind;
   const mandatory = chosenKind === 'mandatory';
@@ -81,11 +74,6 @@ export function DeadlineForm({
   // Een einde zonder begin, of ervoor: dat weigert Burgieclan.
   const badEnd = until.value !== null && (from.value === null || until.value <= from.value);
   const ready = subject !== null && title.trim() !== '' && day !== null && !from.invalid && !until.invalid && !badEnd;
-
-  // De avond ervoor moet nog komen, anders belooft de schakelaar iets dat niet gebeurt.
-  const clock = nowInLeuven();
-  const eve = day ? addDays(day, -1) : null;
-  const inTime = eve === null || eve > clock.date || (eve === clock.date && clock.minutes < EVENING_AT);
 
   const save = async () => {
     if (!ready || !subject || !day || saving) return;
@@ -102,10 +90,6 @@ export function DeadlineForm({
     }
     setSaving(false);
     if (!ok) return;
-    if (remind && inTime) {
-      if (await allowLocalNotifications()) updateLessonReminders({ deadline: true });
-      else alertNotificationsDenied();
-    }
     onDone();
   };
 
@@ -194,12 +178,6 @@ export function DeadlineForm({
         accessibilityLabel={t('Notitie', 'Note')}
       />
       {/* De melding staat standaard uit; hier is het moment dat je ze wil. */}
-      {reminders.deadline || !inTime || Platform.OS === 'web' ? null : (
-        <View style={styles.remind}>
-          <Text style={styles.remindText}>{t('Herinner me de avond voor elke deadline', 'Remind me the evening before every deadline')}</Text>
-          <Toggle value={remind} onValueChange={setRemind} accessibilityLabel={t('Herinner me de avond voor elke deadline', 'Remind me the evening before every deadline')} />
-        </View>
-      )}
       <Button label={item ? t('Bewaren', 'Save') : t('Toevoegen', 'Add')} busy={saving} disabled={!ready} onPress={() => void save()} />
     </>
   );
@@ -240,6 +218,4 @@ const styles = StyleSheet.create({
   invalid: { borderColor: COLORS.dangerLine },
   times: { flexDirection: 'row', gap: SPACING.sm },
   note: { minHeight: 70, paddingTop: 11, textAlignVertical: 'top' },
-  remind: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.md },
-  remindText: { ...TYPE.body, color: COLORS.body, flex: 1 },
 });

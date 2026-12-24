@@ -5,7 +5,6 @@ import type { AppShiftYear, AppVoucherEntry } from '../api/contract';
 import { fetchVouchers } from '../api/endpoints';
 import { useResource } from '../api/useResource';
 import { PageHead } from '../components/PageHead';
-import { PassCode } from '../components/PassCode';
 import { RewardCoins } from '../components/RewardCoins';
 import { ScreenState } from '../components/ScreenState';
 import { Button, Card, CardList, SectionHeading, StaleNotice } from '../components/ui';
@@ -22,9 +21,8 @@ import { t } from '../i18n';
  *
  * De vorm komt van /shift/history op de site: je titel met de ladder van 3 tot 50
  * shiften en waar jij staat, je saldo met wat er ooit verdiend en al gebruikt is, en
- * wat er recent afging. Heb je bonnetjes, dan staan je saldo en de pas om mee te
- * betalen bovenaan (december 2026): daarvoor open je dit scherm aan een toog, en
- * onder de ladder viel de QR buiten beeld.
+ * wat er recent afging. Er staat geen QR-code om mee te betalen (24 december 2026, op vraag
+ * van de gebruiker).
  *
  * **Eén bonnetje per begonnen uur shift**, en dat is een kringregel die op de
  * server leeft (`lib/shift/rewards.ts`), net als de titels en de telling
@@ -86,8 +84,7 @@ export default function BonnetjesScreen() {
       >
         {resource.stale ? <StaleNotice onRetry={() => void resource.refresh()} /> : null}
 
-        {/* Met bonnetjes eerst je saldo en de pas: aan een toog moet je daar niet voor scrollen. */}
-        {balance > 0 ? null : ladder}
+        {ladder}
 
         <View style={[styles.pad, styles.section]}>
           <SectionHeading>{t('Je bonnetjes', 'Your vouchers')}</SectionHeading>
@@ -109,25 +106,16 @@ export default function BonnetjesScreen() {
           </View>
         </View>
 
-        <View style={styles.pad}>
-          {balance > 0 ? (
-            <View style={styles.passBlock}>
-              <PassCode caption={t('Laat dit scannen om ermee te betalen.', 'Have this scanned to pay with them.')} />
-              <Text style={styles.hint}>
-                {t('Aan de toog en aan de afhaalbalie van het Theokot. Wie aanvaardt, ziet eerst je naam en je saldo en tikt dan pas een aantal in.', 'At the bar and at the Theokot pickup desk. The person accepting first sees your name and balance and only then enters an amount.')}
-              </Text>
-            </View>
-          ) : (
+        {balance > 0 ? null : (
+          <View style={styles.pad}>
             <Card>
               <Text style={styles.body}>
                 {t('Je hebt geen openstaande bonnetjes. Ze komen er vanzelf bij zodra een shift waarop je stond, voorbij is.', 'You have no vouchers available. They are added automatically once a shift you were on is over.')}
               </Text>
               <Button label={t('Shiften bekijken', 'View shifts')} variant="ghost" onPress={() => router.push('/shiften')} />
             </Card>
-          )}
-        </View>
-
-        {balance > 0 ? ladder : null}
+          </View>
+        )}
 
         {spent.length > 0 ? (
           <Register title={t('Recent gebruikt', 'Recently used')} entries={spent} locale={locale} />
@@ -393,7 +381,6 @@ const styles = StyleSheet.create({
   sumLabel: { ...TYPE.small, color: COLORS.muted },
   sumValue: { fontFamily: FONTS.semibold, fontSize: 17, color: COLORS.ink, fontVariant: ['tabular-nums'] },
 
-  passBlock: { gap: SPACING.md },
 
 
   entry: {

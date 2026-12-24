@@ -1,16 +1,13 @@
 import { clearBlokReminders } from '../blokReminders';
-import { clearLessonReminders } from '../lessonReminders';
-import { endBreak } from '../blokken/breather';
 import { forgetLastStudy } from '../blokken/last';
 import { setNextStudy } from '../blokken/next';
 import { apiFetch, ApiError, baseUrl } from '../api/client';
 import { endDemoSession, isDemoSession } from '../demo/demo';
 import { resetFocus } from '../focus';
-import { clearGrades } from '../grades';
-import { clearMocks } from '../mockExam';
 import { IS_EN } from '../i18n';
 import { clearLeftOff } from '../blokken/leftOff';
 import { clearExamNotes } from '../planning/examNotes';
+import { clearExamParts } from '../planning/examParts';
 import { clearManifests } from '../scanner/storage';
 import { clearDocumentFiles } from '../documentFiles';
 import { clearRecentDocuments } from '../recentDocuments';
@@ -80,7 +77,7 @@ function pathOf(url: string): string {
 const OWNER_KEY = 'own-data-user';
 
 /**
- * Wat je zelf op dit toestel zette en over jou gaat: je punten, je zoektermen, de documenten
+ * Wat je zelf op dit toestel zette en over jou gaat: je notities bij examens, je zoektermen, de documenten
  * die je opende en de meldingen over je examens. Weg bij het uitloggen en na het verwijderen van je account.
  */
 export async function forgetOwnData(): Promise<void> {
@@ -88,15 +85,12 @@ export async function forgetOwnData(): Promise<void> {
   clearSearches();
   clearRecentDocuments();
   clearDocumentFiles();
-  clearGrades();
-  clearMocks();
   forgetLastStudy();
   setNextStudy(null);
   clearExamNotes();
+  clearExamParts();
   clearLeftOff();
-  endBreak();
   await clearBlokReminders();
-  await clearLessonReminders();
 }
 
 /** Dezelfde schoonmaak met de leescache en de lijsten van de scanner erbij: na het verwijderen van je account, of als er iemand anders inlogt. */
@@ -109,15 +103,12 @@ export async function forgetAccount(): Promise<void> {
 
 /**
  * Wie er nu ingelogd is, telkens de app dat opnieuw vroeg. Verliep de sessie vanzelf, dan
- * gaan enkel de meldingen weg: je punten blijven staan tot je weer inlogt. Logt er iemand
+ * gaan enkel de meldingen weg: je notities blijven staan tot je weer inlogt. Logt er iemand
  * anders in, dan is alles van de vorige weg.
  */
 export async function noteViewer(id: string | null, before: string | null): Promise<void> {
   if (id === null) {
-    if (before !== null) {
-      await clearBlokReminders();
-      await clearLessonReminders();
-    }
+    if (before !== null) await clearBlokReminders();
     return;
   }
   const owner = getPref(OWNER_KEY);
@@ -130,12 +121,12 @@ export async function noteViewer(id: string | null, before: string | null): Prom
  * Uitloggen op de server; het cookie verdwijnt daarmee ook uit de WebView. De
  * leescache gaat mee weg, want die hoort bij het account dat net vertrok, en de
  * manifesten van de scanner ook: dat zijn namenlijsten die bij zijn scanrechten
- * hoorden, de meldingen over zijn examens (`src/blokReminders.ts`) wat er laatst
- * gezocht is en de ingevulde punten (`src/grades.ts`).
+ * hoorden, de meldingen over zijn examens (`src/blokReminders.ts`) en wat er laatst
+ * gezocht is.
  * Het slot op de andere apps gaat eraf (`src/focus.ts`). De wachtrij van de scanner blijft staan (zie `scanner/storage.ts`).
  *
  * **Eerst de server, dan pas het toestel.** Zonder netwerk blijft je sessie bestaan, en dan gooit dit de fout
- * door en blijft alles staan. Tot 23 december 2026 waren je punten en notities dan weg, terwijl je nog ingelogd was.
+ * door en blijft alles staan. Tot 23 december 2026 waren je notities dan weg, terwijl je nog ingelogd was.
  */
 export async function signOut(): Promise<void> {
   if (isDemoSession()) {

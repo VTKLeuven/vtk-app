@@ -1,18 +1,18 @@
-import { Check, ChevronDown, Plus, Star, Trash2 } from 'lucide-react-native';
+import { Check, ChevronDown, Pencil, Plus, Search, Star, Trash2 } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { STUDY_MAX_TASKS, type AppPlanning } from '../../api/contract';
-import { deadlinesFor, overdueFor, plannedFor, type Planned } from '../../blokken/planned';
+import { SUBJECT_LENGTH, TASK_LENGTH, tasksAfterSwitch, workFor } from '../../blokken/planned';
 import { useLeftOff } from '../../blokken/leftOff';
-import { subjectSections, type SubjectSection } from '../../blokken/subjects';
+import { examLineOf, subjectChoices, type SubjectChoice } from '../../blokken/subjects';
 import { t } from '../../i18n';
-import { dayDistance } from '../../planning/blok';
+import { buildBlok } from '../../planning/blok';
+import { useExamParts } from '../../planning/examParts';
 import { nowInLeuven } from '../../planning/now';
 import { getPref, setPref } from '../../storage';
-import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../../theme/tokens';
+import { COLORS, COURSE_COLORS, FONTS, PLANNING, RADIUS, SPACING, TYPE } from '../../theme/tokens';
 import { Button, CardList } from '../ui';
-import { TaskInputs } from './BlokTaken';
 
 const FAVORITES_PREF = 'blok.favoriete-vakken';
 
@@ -27,36 +27,24 @@ function savedFavorites(): string[] {
   }
 }
 
-const SECTION_TITLES: Record<SubjectSection['key'], string> = {
-  sem1: t('1ste semester', '1st semester'),
-  sem2: t('2de semester', '2nd semester'),
-  other: t('Andere vakken', 'Other courses'),
-  older: t('Vorige jaren', 'Previous years'),
-};
+const dotColour = (colour: number | null) => (colour === null ? COLORS.line2 : COURSE_COLORS[colour % COURSE_COLORS.length]);
 
 /**
- * Waaraan je werkt: een vrij veld voor wat er niet tussen staat, je vakken, en je
- * taken voor deze sessie. Alles telt meteen; een vak aantikken sluit het blad, Klaar ook.
+ * Waaraan je werkt, één vraag tegelijk (24 december 2026: de gebruiker vond het vorige blad, met je
+ * planning, een vrij veld, je favorieten, elk semester en je taken onder elkaar, heel onoverzichtelijk).
  *
- * Staat er vandaag iets op je blokkalender, dan staat dat helemaal bovenaan: een tik zet het
- * vak en de taak klaar (`src/blokken/planned.ts`). Daaronder wat je nog moet inhalen en de deadlines
- * van de komende twee weken.
- *
- * Daarna komt het vrije veld, dan je favorieten (de ster, bewaard op dit toestel), en daaronder de
- * rest per semester, met het lopende open (`subjectSections`).
- *
- * Zonder `onTasks` is het enkel het vak: zo wissel je tijdens het bouwen van vak (`BlokBezig`),
- * en daar staan je taken al onder de klok. Met `onPlanned` staat je planning er wel bij: een tik
- * wisselt dan van vak en zet de taak erbij.
+ * Eerst het vak: één lijst met de vakken van dit semester en een zoekveld, en de rest achter "Andere
+ * vakken" (`subjectChoices`). Daarna enkel wat er voor dat vak op je planning staat, om aan te vinken
+ * (`workFor`). Zonder `onTasks` is er enkel de eerste vraag en sluit een tik meteen: zo wissel je
+ * tijdens het bouwen van vak (`BlokBezig`) of zet je achteraf het juiste vak.
  */
 export function SubjectPicker({
   value,
   onChange,
   subjects,
   planning,
-  tasks = [],
+  tasks,
   onTasks,
-  onPlanned,
   onManage,
   onDone,
 }: {
@@ -68,194 +56,309 @@ export function SubjectPicker({
   planning: AppPlanning | null;
   tasks?: string[];
   onTasks?: (tasks: string[]) => void;
-  onPlanned?: (item: Planned) => void;
   onManage?: () => void;
   onDone: () => void;
 }) {
   const today = nowInLeuven().date;
-  const leftOff = useLeftOff();
-  const sections = subjectSections(planning, subjects, today);
-  const all = sections.flatMap((section) => section.subjects);
   const [favorites, setFavorites] = useState(savedFavorites);
-  // Enkel wat je zelf open- of dichtklapte; de rest volgt het semester.
-  const [toggled, setToggled] = useState<Partial<Record<SubjectSection['key'], boolean>>>({});
-  // Apart van `value`: wie "Analyse 2" intikt, komt onderweg voorbij een vak dat in de lijst staat.
-  const [typed, setTyped] = useState(all.includes(value) ? '' : value);
-
   const isFavorite = (item: string) => favorites.includes(same(item));
   const toggleFavorite = (item: string) => {
     const next = isFavorite(item) ? favorites.filter((other) => other !== same(item)) : [...favorites, same(item)];
     setFavorites(next);
     setPref(FAVORITES_PREF, JSON.stringify(next));
   };
+  const [choosing, setChoosing] = useState(!onTasks || !value.trim());
 
-  const withPlan = Boolean(onTasks ?? onPlanned);
-  const planned = withPlan ? plannedFor(planning, today) : [];
-  const overdue = withPlan ? overdueFor(planning, today) : [];
-  const deadlines = withPlan ? deadlinesFor(planning, today) : [];
-  const isPicked = (item: Planned) => (item.task ? tasks.includes(item.task) : value !== '' && same(value) === same(item.subject));
-  const chosen = tasks.filter((task) => task.trim()).length;
-  const pickPlanned = (item: Planned) => {
-    if (onPlanned) return onPlanned(item);
-    if (item.task && tasks.includes(item.task)) return onTasks?.(tasks.filter((task) => task !== item.task));
-    // Een ander vak: wat je voor het vorige koos, hoort er niet meer bij.
-    const kept = item.subject && value && same(value) !== same(item.subject) ? [] : tasks.filter((task) => task.trim());
-    if (item.subject) {
-      setTyped('');
-      onChange(item.subject);
-    }
-    if (item.task) onTasks?.([...kept, item.task].slice(-STUDY_MAX_TASKS));
-    else if (kept.length !== tasks.length) onTasks?.(kept);
-  };
-
-  const plannedRow = (item: Planned, detail: string) => (
-    <Pressable
-      key={item.id}
-      accessibilityRole="checkbox"
-      accessibilityState={{ checked: isPicked(item) }}
-      accessibilityLabel={[item.task ?? item.subject, detail].filter(Boolean).join(', ')}
-      onPress={() => pickPlanned(item)}
-      style={({ pressed }) => [styles.option, styles.planned, pressed && styles.disabled]}
-    >
-      <View style={styles.plannedText}>
-        <Text style={styles.optionText} numberOfLines={2}>
-          {item.task ?? item.subject}
-        </Text>
-        {detail ? <Text style={styles.plannedSubject}>{detail}</Text> : null}
-      </View>
-      {isPicked(item) ? <Check color={COLORS.strong} size={19} /> : <Plus color={COLORS.muted} size={19} />}
-    </Pressable>
-  );
-
-  const row = (item: string) => {
-    const active = value === item;
-    const favorite = isFavorite(item);
-    const left = item ? leftOff(item) : null;
+  if (!choosing && onTasks) {
     return (
-      <View key={`vak-${item}`} style={styles.option}>
-        <Pressable
-          accessibilityRole="radio"
-          accessibilityState={{ checked: active }}
-          onPress={() => {
-            setTyped('');
-            onChange(item);
-            // Een vak kiezen is meestal alles; de taken vul je eerst in, of later.
-            onDone();
-          }}
-          style={({ pressed }) => [styles.optionMain, pressed && styles.disabled]}
-        >
-          <View style={styles.optionWords}>
-            <Text style={[styles.optionText, !item && styles.optionNone]} numberOfLines={1}>
-              {item || t('Geen vak', 'No course')}
+      <SessionTasks
+        subject={value}
+        planning={planning}
+        today={today}
+        tasks={tasks ?? []}
+        onTasks={onTasks}
+        favorite={isFavorite(value)}
+        onFavorite={() => toggleFavorite(value)}
+        onChoose={() => setChoosing(true)}
+        onDone={onDone}
+      />
+    );
+  }
+  return (
+    <CourseList
+      value={value}
+      subjects={subjects}
+      planning={planning}
+      today={today}
+      isFavorite={isFavorite}
+      onManage={onManage}
+      onPick={(next) => {
+        const subject = next.trim().slice(0, SUBJECT_LENGTH);
+        // De taken van het vorige vak vallen weg; wat bij allebei hoort, blijft.
+        if (onTasks && tasks) onTasks(tasksAfterSwitch(planning, today, tasks, subject, { subject: value, tasks }));
+        onChange(subject);
+        if (onTasks) setChoosing(false);
+        else onDone();
+      }}
+    />
+  );
+}
+
+function CourseList({
+  value,
+  subjects,
+  planning,
+  today,
+  isFavorite,
+  onManage,
+  onPick,
+}: {
+  value: string;
+  subjects: string[];
+  planning: AppPlanning | null;
+  today: string;
+  isFavorite: (label: string) => boolean;
+  onManage?: () => void;
+  onPick: (subject: string) => void;
+}) {
+  const groups = useExamParts();
+  const [query, setQuery] = useState('');
+  const [showLater, setShowLater] = useState(false);
+  const { now, later } = subjectChoices(planning, subjects, today, groups, isFavorite);
+  const needle = same(query);
+  const every = [...now, ...later];
+  const found = needle ? every.filter((choice) => same(choice.label).includes(needle)) : now;
+  const exact = every.some((choice) => same(choice.label) === needle);
+  // Een vak dat je ooit zelf intikte, staat in geen enkele lijst; het blijft wel wat je koos.
+  const typed = value.trim() && !every.some((choice) => same(choice.label) === same(value)) ? value.trim() : null;
+
+  const row = (choice: SubjectChoice) => {
+    const active = same(choice.label) === same(value);
+    const detail = [
+      choice.today > 0 ? (choice.today === 1 ? t('1 taak vandaag', '1 task today') : t(`${choice.today} taken vandaag`, `${choice.today} tasks today`)) : null,
+      choice.today > 0 && choice.exam ? choice.exam.charAt(0).toLowerCase() + choice.exam.slice(1) : choice.exam,
+    ].filter(Boolean);
+    return (
+      <Pressable
+        key={`vak-${choice.label}`}
+        accessibilityRole="radio"
+        accessibilityState={{ checked: active }}
+        accessibilityLabel={[choice.label, isFavorite(choice.label) ? t('favoriet', 'favourite') : null, ...detail].filter(Boolean).join(', ')}
+        onPress={() => onPick(choice.label)}
+        style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+      >
+        <View style={[styles.dot, { backgroundColor: dotColour(choice.colour) }]} />
+        <View style={styles.words}>
+          <Text style={styles.name} numberOfLines={2}>
+            {choice.label}
+          </Text>
+          {detail.length > 0 ? (
+            <Text style={styles.detail} numberOfLines={1}>
+              {detail.join(', ')}
             </Text>
-            {left ? (
-              <Text style={styles.plannedSubject} numberOfLines={1}>
-                {t(`Gebleven bij ${left}`, `Left off at ${left}`)}
-              </Text>
-            ) : null}
-          </View>
-          {active ? <Check color={COLORS.strong} size={19} /> : null}
-        </Pressable>
-        {item ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityState={{ selected: favorite }}
-            accessibilityLabel={
-              favorite ? t(`${item} uit je favorieten`, `Remove ${item} from favourites`) : t(`${item} als favoriet`, `Add ${item} to favourites`)
-            }
-            onPress={() => toggleFavorite(item)}
-            style={({ pressed }) => [styles.star, pressed && styles.disabled]}
-          >
-            <Star size={20} color={favorite ? COLORS.yellowDeep : COLORS.muted} fill={favorite ? COLORS.yellow : 'transparent'} />
-          </Pressable>
-        ) : null}
-      </View>
+          ) : null}
+        </View>
+        {isFavorite(choice.label) ? <Star size={15} color={COLORS.yellowDeep} fill={COLORS.yellow} /> : null}
+        {active ? <Check color={COLORS.strong} size={19} /> : null}
+      </Pressable>
     );
   };
 
   return (
     <>
-      {planned.length > 0 ? (
-        <>
-          <Text style={styles.heading}>{t('Op je planning vandaag', 'On your plan today')}</Text>
-          <CardList>{planned.map((item) => plannedRow(item, item.task ? item.subject : ''))}</CardList>
-        </>
-      ) : null}
-      {overdue.length > 0 ? (
-        <>
-          <Text style={styles.heading}>{t('Nog in te halen', 'Still to catch up')}</Text>
-          <CardList>
-            {overdue.map((item) => plannedRow(item, [item.task ? item.subject : '', dayDistance(item.date, today)].filter(Boolean).join(', ')))}
-          </CardList>
-        </>
-      ) : null}
-      {deadlines.length > 0 ? (
-        <>
-          <Text style={styles.heading}>{t('Deadlines die eraan komen', 'Upcoming deadlines')}</Text>
-          <CardList>{deadlines.map((item) => plannedRow(item, `${item.subject}, ${dayDistance(item.date, today)}`))}</CardList>
-        </>
-      ) : null}
-      {/* Je kan er meer dan een kiezen, dus het blad blijft open; Klaar stond onder al je vakken, buiten beeld. */}
-      {onTasks && [...planned, ...overdue, ...deadlines].some(isPicked) ? (
-        <Button
-          label={
-            chosen === 0
-              ? t('Klaar', 'Done')
-              : chosen === 1
-                ? t('Klaar, 1 taak gekozen', 'Done, 1 task chosen')
-                : t(`Klaar, ${chosen} taken gekozen`, `Done, ${chosen} tasks chosen`)
-          }
-          onPress={onDone}
+      <View style={styles.search}>
+        <Search size={17} color={COLORS.muted} />
+        <TextInput
+          value={query}
+          onChangeText={setQuery}
+          placeholder={t('Zoek of typ een vak', 'Search or type a course')}
+          placeholderTextColor={COLORS.muted}
+          accessibilityLabel={t('Zoek of typ een vak', 'Search or type a course')}
+          style={styles.searchInput}
+          maxLength={SUBJECT_LENGTH}
+          autoCorrect={false}
+          returnKeyType="done"
+          onSubmitEditing={() => {
+            if (needle) onPick(found.length === 1 ? found[0].label : query);
+          }}
         />
-      ) : null}
-      {planned.length + overdue.length + deadlines.length > 0 ? <Text style={styles.heading}>{t('Of kies zelf', 'Or choose yourself')}</Text> : null}
-      <TextInput
-        value={typed}
-        onChangeText={(text) => {
-          setTyped(text);
-          onChange(text);
-        }}
-        placeholder={t('Iets anders', 'Something else')}
-        placeholderTextColor={COLORS.muted}
-        accessibilityLabel={t('Iets anders', 'Something else')}
-        style={styles.subjectInput}
-        maxLength={60}
-        returnKeyType="done"
-        onSubmitEditing={() => {
-          if (typed.trim()) onDone();
-        }}
-      />
-      <CardList>{[...all.filter(isFavorite), ''].map(row)}</CardList>
-      {sections.map((section) => {
-        const rest = section.subjects.filter((item) => !isFavorite(item));
-        if (rest.length === 0) return null;
-        const open = toggled[section.key] ?? section.open;
-        return (
-          <CardList key={section.key}>
+      </View>
+      <CardList>
+        {needle ? null : typed ? row({ label: typed, colour: null, exam: null, today: 0 }) : null}
+        {found.map(row)}
+        {needle && !exact ? (
+          <Pressable key="eigen" accessibilityRole="button" onPress={() => onPick(query)} style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
+            <Plus size={18} color={COLORS.strong} />
+            <View style={styles.words}>
+              <Text style={styles.name} numberOfLines={2}>
+                {t(`"${query.trim()}" gebruiken`, `Use "${query.trim()}"`)}
+              </Text>
+            </View>
+          </Pressable>
+        ) : null}
+        {needle ? null : (
+          <Pressable
+            key="geen"
+            accessibilityRole="radio"
+            accessibilityState={{ checked: value.trim() === '' }}
+            onPress={() => onPick('')}
+            style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+          >
+            <View style={[styles.dot, styles.dotNone]} />
+            <View style={styles.words}>
+              <Text style={[styles.name, styles.quiet]}>{t('Geen vak', 'No course')}</Text>
+            </View>
+          </Pressable>
+        )}
+        {!needle && later.length > 0 ? (
+          <Pressable
+            key="later"
+            accessibilityRole="button"
+            accessibilityState={{ expanded: showLater }}
+            onPress={() => setShowLater(!showLater)}
+            style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+          >
+            <View style={styles.words}>
+              <Text style={[styles.name, styles.quiet]}>{t('Andere vakken', 'Other courses')}</Text>
+            </View>
+            <Text style={styles.detail}>{later.length}</Text>
+            <ChevronDown color={COLORS.muted} size={18} style={showLater ? styles.flipped : undefined} />
+          </Pressable>
+        ) : null}
+        {!needle && showLater ? later.map(row) : null}
+      </CardList>
+      {onManage ? <Button label={t('Vakken beheren', 'Manage courses')} variant="ghost" onPress={onManage} /> : null}
+    </>
+  );
+}
+
+/** Het vak ligt vast: wat er voor dat vak op je planning staat, en plaats voor iets dat er niet op staat. */
+function SessionTasks({
+  subject,
+  planning,
+  today,
+  tasks,
+  onTasks,
+  favorite,
+  onFavorite,
+  onChoose,
+  onDone,
+}: {
+  subject: string;
+  planning: AppPlanning | null;
+  today: string;
+  tasks: string[];
+  onTasks: (tasks: string[]) => void;
+  favorite: boolean;
+  onFavorite: () => void;
+  onChoose: () => void;
+  onDone: () => void;
+}) {
+  const groups = useExamParts();
+  const left = useLeftOff()(subject);
+  const view = planning ? buildBlok({ ...planning, today }, groups) : null;
+  const work = workFor(planning, today, subject);
+  // Wat je aan het typen bent, telt meteen mee: wie het blad wegveegt, is het niet kwijt.
+  const [draft, setDraft] = useState('');
+  const chosen = tasks.filter((task) => task.trim());
+  const isOn = (task: string) => chosen.some((other) => same(other) === same(task));
+  const own = chosen.filter((task) => task !== draft && !work.some((item) => same(item.task) === same(task)));
+  const full = chosen.length >= STUDY_MAX_TASKS;
+  const remove = (task: string) => onTasks(chosen.filter((other) => same(other) !== same(task)));
+  const type = (text: string) => {
+    const others = draft.trim() ? chosen.filter((task) => task !== draft) : chosen;
+    setDraft(text);
+    onTasks(text.trim() ? [...others, text] : others);
+  };
+
+  const row = (key: string, task: string, when: string, late: boolean) => {
+    const on = isOn(task);
+    return (
+      <Pressable
+        key={key}
+        accessibilityRole="checkbox"
+        accessibilityState={{ checked: on, disabled: full && !on }}
+        accessibilityLabel={[task, when].filter(Boolean).join(', ')}
+        disabled={full && !on}
+        onPress={() => (on ? remove(task) : onTasks([...chosen, task]))}
+        style={({ pressed }) => [styles.row, pressed && styles.pressed, full && !on && styles.disabled]}
+      >
+        <View style={[styles.check, on && styles.checkOn]}>{on ? <Check size={14} color={COLORS.onSelectedAccent} strokeWidth={3} /> : null}</View>
+        <View style={styles.words}>
+          <Text style={styles.name} numberOfLines={2}>
+            {task}
+          </Text>
+        </View>
+        {when ? <Text style={[styles.detail, late && styles.late]}>{when}</Text> : null}
+      </Pressable>
+    );
+  };
+
+  const line = left ? t(`Gebleven bij ${left}`, `Left off at ${left}`) : view && subject ? examLineOf(view, subject) : null;
+  return (
+    <>
+      <CardList>
+        <View key="vak" style={styles.row}>
+          {subject ? <View style={[styles.dot, { backgroundColor: dotColour(view?.courseNamed(subject)?.colour ?? null) }]} /> : null}
+          <View style={styles.words}>
+            <Text style={[styles.name, styles.nameChosen]} numberOfLines={2}>
+              {subject || t('Geen vak', 'No course')}
+            </Text>
+            {line ? (
+              <Text style={styles.detail} numberOfLines={2}>
+                {line}
+              </Text>
+            ) : null}
+          </View>
+          {subject ? (
             <Pressable
               accessibilityRole="button"
-              accessibilityState={{ expanded: open }}
-              onPress={() => setToggled({ ...toggled, [section.key]: !open })}
-              style={({ pressed }) => [styles.sectionHead, pressed && styles.disabled]}
+              accessibilityState={{ selected: favorite }}
+              accessibilityLabel={favorite ? t(`${subject} uit je favorieten`, `Remove ${subject} from favourites`) : t(`${subject} als favoriet, bovenaan de lijst`, `Add ${subject} to favourites, at the top of the list`)}
+              hitSlop={4}
+              onPress={onFavorite}
+              style={({ pressed }) => [styles.star, pressed && styles.pressed]}
             >
-              <Text style={styles.sectionTitle}>{SECTION_TITLES[section.key]}</Text>
-              <Text style={styles.sectionCount}>{rest.length}</Text>
-              <View style={open ? styles.flipped : null}>
-                <ChevronDown color={COLORS.muted} size={18} />
-              </View>
+              <Star size={20} color={favorite ? COLORS.yellowDeep : COLORS.muted} fill={favorite ? COLORS.yellow : 'transparent'} />
             </Pressable>
-            {open ? rest.map(row) : null}
-          </CardList>
-        );
-      })}
-      {tasks && onTasks ? (
-        <>
-          <Text style={styles.heading}>{t('Wat wil je afwerken?', 'What do you want to finish?')}</Text>
-          <TaskInputs tasks={tasks} onChange={onTasks} />
-        </>
-      ) : null}
+          ) : null}
+          <Pressable accessibilityRole="button" accessibilityLabel={t('Ander vak kiezen', 'Choose another course')} hitSlop={6} onPress={onChoose} style={({ pressed }) => [styles.change, pressed && styles.pressed]}>
+            <Text style={styles.changeText}>{t('Wijzig', 'Change')}</Text>
+          </Pressable>
+        </View>
+      </CardList>
+
+      <View style={styles.heading}>
+        <Text style={styles.headingText}>{t('Wat wil je afwerken?', 'What do you want to finish?')}</Text>
+        <Text style={styles.detail}>
+          {full ? t(`Meer dan ${STUDY_MAX_TASKS} per keer kan niet`, `No more than ${STUDY_MAX_TASKS} at a time`) : t('Mag leeg blijven', 'Optional')}
+        </Text>
+      </View>
+      <CardList>
+        {work.map((item) => row(item.id, item.task, item.when, item.late))}
+        {own.map((task) => row(`eigen-${task}`, task, '', false))}
+        {full && !draft ? null : (
+          <View key="typen" style={styles.row}>
+            <View style={styles.inputIcon}>
+              <Pencil size={16} color={COLORS.muted} />
+            </View>
+            <TextInput
+              value={draft}
+              onChangeText={type}
+              // Klaar met typen: dan staat het als aangevinkte taak in de lijst. Niet bij het verliezen van
+              // de focus: de lijst groeit dan net onder de vinger van wie ergens anders tikt.
+              onSubmitEditing={() => setDraft('')}
+              placeholder={work.length + own.length > 0 ? t('Iets anders', 'Something else') : t('Bv. H4, oefeningen 1 tot 10', 'E.g. Ch. 4, exercises 1 to 10')}
+              placeholderTextColor={COLORS.muted}
+              accessibilityLabel={t('Eigen taak', 'Your own task')}
+              style={styles.input}
+              maxLength={TASK_LENGTH}
+              returnKeyType="done"
+            />
+          </View>
+        )}
+      </CardList>
       <Button label={t('Klaar', 'Done')} onPress={onDone} />
-      {onManage ? <Button label={t('Vakken beheren', 'Manage courses')} variant="ghost" onPress={onManage} /> : null}
     </>
   );
 }
@@ -347,30 +450,39 @@ export function SubjectsEditor({
 }
 
 const styles = StyleSheet.create({
-  option: { flexDirection: 'row', alignItems: 'center', minHeight: 50 },
-  optionMain: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: SPACING.md, minHeight: 50 },
-  optionWords: { flex: 1, minWidth: 0 },
-  planned: { gap: SPACING.md, paddingVertical: SPACING.sm },
-  plannedText: { flex: 1, gap: 2 },
-  plannedSubject: { ...TYPE.small, color: COLORS.muted },
-  star: { width: 44, height: 50, marginRight: -SPACING.md, alignItems: 'center', justifyContent: 'center' },
-  sectionHead: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, minHeight: 50 },
-  sectionTitle: { flex: 1, fontFamily: FONTS.bold, fontSize: 15, color: COLORS.strong },
-  sectionCount: { ...TYPE.small, color: COLORS.muted },
-  flipped: { transform: [{ rotate: '180deg' }] },
-  optionText: { flexGrow: 1, flexShrink: 1, fontFamily: FONTS.semibold, fontSize: 16, color: COLORS.ink },
-  optionNone: { color: COLORS.body },
-  heading: { fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.strong, marginTop: SPACING.xs },
-  subjectInput: {
-    ...TYPE.body,
-    color: COLORS.ink,
-    backgroundColor: COLORS.surface,
+  // De tekst staat in een eigen vak in het midden: op iOS plakte een losse regel anders bovenaan zijn rij.
+  row: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, minHeight: 54, paddingVertical: 9 },
+  words: { flex: 1, minWidth: 0, justifyContent: 'center', gap: 1 },
+  name: { fontFamily: FONTS.medium, fontSize: 16, lineHeight: 21, color: COLORS.ink },
+  nameChosen: { fontFamily: FONTS.semibold },
+  quiet: { color: COLORS.body },
+  detail: { ...TYPE.small, color: COLORS.muted },
+  late: { color: PLANNING.catchupText },
+  dot: { width: 12, height: 12, borderRadius: 6 },
+  dotNone: { borderWidth: 1.5, borderColor: COLORS.line2 },
+  star: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
+  change: { minHeight: 34, justifyContent: 'center', paddingHorizontal: SPACING.md, borderRadius: RADIUS.pill, backgroundColor: COLORS.wash },
+  changeText: { fontFamily: FONTS.semibold, fontSize: 13.5, lineHeight: 18, color: COLORS.strong },
+  check: { width: 24, height: 24, borderRadius: 8, borderWidth: 1.5, borderColor: COLORS.controlBorder, alignItems: 'center', justifyContent: 'center' },
+  checkOn: { backgroundColor: COLORS.selected, borderColor: COLORS.selected },
+  heading: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: SPACING.md, marginTop: SPACING.sm },
+  headingText: { fontFamily: FONTS.semibold, fontSize: 16, lineHeight: 21, color: COLORS.strong },
+  inputIcon: { width: 24, alignItems: 'center' },
+  input: { flex: 1, minWidth: 0, fontFamily: FONTS.regular, fontSize: 16, color: COLORS.ink, paddingVertical: 6 },
+  search: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.sm,
+    minHeight: 46,
+    paddingHorizontal: SPACING.md,
+    borderRadius: RADIUS.md,
     borderWidth: 1,
     borderColor: COLORS.controlBorder,
-    borderRadius: RADIUS.md,
-    paddingHorizontal: SPACING.md,
-    minHeight: 46,
+    backgroundColor: COLORS.surface,
   },
+  searchInput: { flex: 1, minWidth: 0, fontFamily: FONTS.regular, fontSize: 16, color: COLORS.ink, paddingVertical: 10 },
+  flipped: { transform: [{ rotate: '180deg' }] },
+  pressed: { opacity: 0.6 },
   sheetHint: { ...TYPE.small, color: COLORS.muted },
   sheetRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
   sheetInput: {

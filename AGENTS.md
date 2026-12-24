@@ -437,8 +437,10 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
   vak en taken achter de pil. De ene tegel is je groep
   (`studiegroep/[id]`, met `studiegroep-instellingen/[id]` voor de code en de leden),
   de andere Mijn Leuven (`leuven`: alles over jou, met doelen, verzameling en winkel).
-  Onder "Waaraan werk je?" staan je favorieten (ster, op het toestel) boven de vakken
-  per semester, met het lopende open (`src/blokken/subjects.ts`).
+  **"Waaraan werk je?" stelt één vraag tegelijk** (`BlokVak.tsx`, 24 december 2026; de gebruiker vond het vorige
+  blad heel onoverzichtelijk): eerst je vak, in één lijst van dit semester met een zoekveld (favorieten eerst, dan wat
+  vandaag gepland is, dan het vroegste examen; `src/blokken/subjects.ts`) en de rest achter "Andere vakken", en daarna
+  enkel wat er voor dat vak op je planning staat, om aan te vinken. Zet daar geen lijst of kop meer bij.
   Een tik op een gebouw in de verzameling toont het groot en zet het klaar in Blokken (`setNextBuilding`); beginnen doe je daar zelf.
   Een raster van tegels neemt `useTileGrid` uit `src/layout.ts`, zodat er breed meer naast elkaar staan.
   Onder die twee tegels staan Verzameling en Winkel (`ShowcaseTiles`), laag op Blokken
@@ -511,69 +513,64 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
   bewust niet bewaard. Een les van een vriend kan je één keer of elke week in je
   eigen planning zetten (`friendLessons`); ze staat dan ook bij je lessen op Home,
   maar niet op Burgieclan, niet in de export en niet in Per vak of Semester.
-- `src/components/planning/BlokView.tsx`, `BlokForms.tsx`, `SpreadSheet.tsx`,
-  `src/planning/spread.ts`, `src/components/BlokToday.tsx`, `src/blokReminders.ts` - de
+- `src/components/planning/BlokView.tsx`, `BlokForms.tsx`, `CourseSheet.tsx`, `src/planning/moves.ts`,
+  `src/components/BlokToday.tsx`, `src/blokReminders.ts` - de
   blokkalender (Kalender › Planning › Blok) als planner, december 2026. Een tik op een taak
   verplaatst, wijzigt of verwijdert ze; de speelknop ernaast opent Samen blokken met het vak
-  en de taak al klaar (`src/blokken/next.ts`, enkel in het geheugen). "Leerstof verdelen" is
-  een rekenhulp: jij kiest het vak, het aantal en de dagen, je ziet per dag wat dat geeft, en
-  pas dan komen er gewone taken bij. Met "Eigen lijst" typ of plak je je inhoudstafel (`listTitles`, hoogstens 60 regels), en wordt elke regel een eigen taak. Valt de verbinding weg, dan kijkt een nieuwe poging eerst wat er al staat (`missingRows`), want soms viel enkel het antwoord weg. **Er wordt nog altijd niets uit zichzelf voor je gepland.**
-  "Later herhalen" bij een taak (`RepeatPicker.tsx`, `repeatDays` in `spread.ts`) stelt dagen voor na 1, 3, 7 en 14
+  en de taak al klaar (`src/blokken/next.ts`, enkel in het geheugen). **Er wordt niets uit zichzelf voor je gepland.**
+  "Later herhalen" bij een taak (`RepeatPicker.tsx`, `repeatDays`) stelt dagen voor na 1, 3, 7 en 14
   dagen, voor je examen en niet op een vrije dag; wat je laat aangevinkt, komt er als gewone taken bij.
-  Het blad van een vak zegt hoeveel dagen er nog zijn om te studeren (zonder vrije dagen en examendagen) en op hoeveel daarvan nog niets staat.
-  Per vak staat er hoeveel taken af zijn en hoelang je er dit academiejaar aan zat (uit Samen
-  blokken, op de naam van het vak). "Vandaag blokken" onder "Voor jou" op Home staat er enkel
+  Een tik op een vak in "Je examens" (`CourseTimeline`) opent `CourseSheet.tsx`: je examen met wijzigen en verwijderen,
+  hoeveel dagen er nog zijn om te studeren (zonder vrije dagen en examendagen), wat er open staat, hoelang je er dit
+  academiejaar aan zat (uit Samen blokken, op de naam van het vak), de timer en de documenten. Vakken uit het lessenrooster zonder examen staan er gedempt bij, zodat
+  je er geen vergeet, maar enkel die van dit semester (`src/planning/semester.ts`: het semester volgt uit de datums van de lessen).
+  Een examen weghalen kan op de dag, in dat blad en in het examenblad, altijd met `confirmDeleteExam` (`examActions.ts`).
+  **Meerdere vakken in één examen** (24 december 2026, `src/planning/examParts.ts`, `ExamPartsField.tsx`): Mechanical Drive
+  Systems heeft één examen, maar in je lessenrooster staan enkel Combustion Engines en Pneumatics. In het examenblad vink je de
+  vakken aan die erin zitten, of je koppelt een vak zonder examen aan een examen dat er al staat. Zo'n deelvak heeft de kleur en
+  het examen van het geheel (`view.course` geeft het deel, `view.examCourse` het geheel), je plant en studeert het nog altijd
+  apart, en je studietijd staat er per vak en samen (`courseTime`), ook in de statistieken. Burgieclan kent enkel een examen met één
+  vak, dus dit staat **op het toestel** en gaat weg bij het uitloggen. Vergelijk je een taak met het vak van een sessie, gebruik dan `belongTogether`.
+  "Vandaag blokken" onder "Voor jou" op Home staat er enkel
   als er iets gepland of in te halen is, of vanaf vijf weken voor een examen; je volgende
   examen staat er enkel bij in een week met VTK-evenementen, want anders toont de kop het al
-  (`showExam`). Twee lokale meldingen, standaard uit
-  (Meldingen › Blokkalender): de avond voor een examen en 's ochtends wat je die dag plande.
-  Het uur van die laatste kies je zelf, en met "Ook zonder planning" komt ze in de vijf weken voor een examen ook op een dag
+  (`showExam`). Eén lokale melding, standaard uit (Meldingen › Blokkalender): 's ochtends wat je die dag plande.
+  Het uur kies je zelf, en met "Ook zonder planning" komt ze in de vijf weken voor een examen ook op een dag
   zonder taken ("Tijd om te beginnen", `dayMessages`), niet op een vrije dag en niet als er die dag al een sessie liep.
-  Wat je in één tik deed (inhalen, leerstof verdelen, herverdelen), kan je in één tik ongedaan maken (`BlokStep`, `stepTasks` in
-  `spread.ts`). Vervroeg je een examen en vallen er open taken op of na die dag, dan zegt een venster dat en stelt het herverdelen
-  voor (`checkAfterExam`); zonder die tik verschuift er niets.
-  Zet je een dag met open taken op vrij, dan stelt de app voor ze op te schuiven (`pushBack` in `spread.ts`): naar de volgende open dag,
+  Wat je in één tik deed (inhalen, opschuiven), kan je in één tik ongedaan maken (`BlokStep`, `stepTasks` in `moves.ts`).
+  Zet je een dag met open taken op vrij, dan stelt de app voor ze op te schuiven (`pushBack`): naar de volgende open dag,
   en wat daar stond schuift mee tot er plaats is, maar nooit tot op of voorbij het examen van dat vak.
   In de Lijst opent een tik op het vak van een taak hetzelfde menu (zonder vak: de drie puntjes).
   In de kop van een voorbije dag (en van vandaag) staat hoelang je toen studeerde, uit de jaarcijfers van Samen blokken; een tik opent de statistieken van die dag (`?dag=`).
-  Leerstof verdelen en Punten berekenen staan onder de dag, onder "Je groepen zien je examens".
-  Een tik op een vak in "Je examens" (`CourseTimeline`) opent `CourseSheet.tsx`: je examen, wat er open staat, de timer,
-  de documenten, leerstof verdelen en open taken herverdelen (`rearrange`). Vakken uit het
-  lessenrooster zonder examen staan er gedempt bij, zodat je er geen vergeet. **Het lokaal en een
-  notitie bij een examen staan enkel op het toestel** (`src/planning/examNotes.ts`), want
-  Burgieclan kent enkel vak, dag en uur; ze gaan mee in de melding van de avond ervoor. Op de dag van je examen en de dag
+  **Het lokaal en een notitie bij een examen staan enkel op het toestel** (`src/planning/examNotes.ts`), want
+  Burgieclan kent enkel vak, dag en uur. Op de dag van je examen en de dag
   ervoor staan ze ook bovenaan "Vandaag blokken" op Home, met de weg naar het lokaal (`src/components/ExamDay.tsx`), en in
   het blad van het vak zet je je examen met één tik in de agenda van je gsm.
+  **Bewust weggehaald op 24 december 2026**, op vraag van de gebruiker: leerstof verdelen en open taken herverdelen, punten
+  berekenen, een proefexamen onder tijd, flashcards, "Even pauze?", taken toevoegen tijdens een sessie, en de meldingen voor
+  lessen, deadlines en de avond voor een examen. Bouw ze niet opnieuw zonder dat het gevraagd wordt.
 - `src/components/planning/DeadlineForm.tsx`, `DeadlineList.tsx` - deadlines en verplichte sessies in de app (december 2026).
   Bovenaan Per vak staat wat over al je vakken heen nog open is, met "Toevoegen"; in de week kan het ook door lang te
   drukken ("Nieuw item" › Deadline of Verplicht). Het is de lijst van Burgieclan (`addItem`, `itemDone`, `deleteItem`), en
   enkel vakken uit je lessenrooster mogen. De site kent geen wijzigen (`updateItem` staat niet in het contract): "Wijzigen"
   voegt een nieuwe toe en haalt pas daarna de oude weg. Onder je lessen op Home staat in dezelfde
   kaart de eerste die binnen de week valt (`DeadlineRow`); een tik opent ze (`deadline=<id>` naast `week=1` bij Kalender). Komt die operatie er in vtk-website-new bij, gebruik ze dan hier.
-- `src/lessonReminders.ts`, `src/components/LessonReminders.tsx` - drie lokale meldingen uit je planning, standaard uit
-  (Meldingen › Lessen en deadlines, december 2026): je eerste les van morgen en een deadline van morgen, samen in één
-  melding om 20:00, en een kwartier voor een les (niet als je dan nog in een andere les zit). Opnieuw gepland telkens de
-  planning binnenkomt, zoals `blokReminders.ts`; beide gaan door `oneAtATime` (`localNotifications.ts`). iOS houdt
-  hoogstens 64 meldingen bij: hou de grenzen (`MAX_...`) van alle soorten samen daaronder voor wie ze normaal gebruikt.
-- `src/blokken/planned.ts`, `last.ts`, `breather.ts`, `src/components/studies/BlokKlok.tsx` - Samen
-  blokken aan je planning (december 2026). Onder "Waaraan werk je?" staan bovenaan je taken van
-  vandaag uit de blokkalender; vink je er een af in een sessie, dan is ze daar ook af (herkend aan
-  de naam en het vak). Daaronder staan de deadlines van de komende twee weken (`deadlinesFor`); die vink je enkel in je
+- `src/blokken/planned.ts`, `last.ts`, `src/components/studies/BlokKlok.tsx` - Samen
+  blokken aan je planning (december 2026). Heb je een vak gekozen, dan staat onder "Wat wil je afwerken?" wat je er vandaag voor
+  plande, wat je nog moet inhalen en de deadlines van de komende twee weken (`workFor`); vink je een taak af in een sessie, dan is ze
+  in je blokkalender ook af (herkend aan de naam en het vak). Een deadline vink je enkel in je
   planning zelf af, want eraan gewerkt is niet ingediend. Na een sessie staan je vak en open taken tot het einde van de dag weer klaar.
-  Kies je voor je begint een ander vak, dan vallen de taken van het vorige weg (`tasksAfterSwitch`); wat je zelf intikte, blijft.
-  Onder "Taken" staat tijdens een sessie wat je vandaag nog voor dat vak plande (`plannedLeft`), om met één tik toe te voegen.
-  Sinds 23 december 2026 staat er ook wat je nog moet inhalen (`overdueFor`), ook bij het wisselen van vak. Tik je ergens op
-  de timer terwijl er al een teller loopt, dan vraagt de werf om over te schakelen (`SwitchCard`, `takeWish`). Een open taak zet je na
-  het stoppen met "Naar morgen" in je blokkalender (`toTomorrow`), en een gewone pauze zegt sinds wanneer ze loopt en kan een seintje geven.
+  Kies je voor je begint een ander vak, dan vallen de taken van het vorige weg (`tasksAfterSwitch`). Tik je ergens op
+  de timer van een ander vak terwijl er al een teller loopt, dan vraagt de werf om over te schakelen (`SwitchCard`, `takeWish`). Een open taak zet je na
+  het stoppen met "Naar morgen" in je blokkalender (`toTomorrow`), en een pauze zegt sinds wanneer ze loopt.
   Na een sessie met een vak vraagt `BlokKlaar` in één regel waar je gebleven bent (`src/blokken/leftOff.ts`, enkel op het
-  toestel, per vak op de naam): ze staat er weer onder het vak zodra je er opnieuw aan bezig bent, in het blad met je vakken
+  toestel, per vak op de naam): ze staat er weer onder het vak zodra je er opnieuw aan bezig bent, als je het kiest
   en in het blad van dat vak in de blokkalender. Niet op het startscherm van Blokken: daar komt niets bij.
-  Tijdens een sessie kan je een taak toevoegen en de documenten van je vak openen; van vak wisselen
+  Tijdens een sessie kan je de documenten van je vak openen; van vak wisselen
   doe je met de pil onder de klok (de tijd tot dan blijft bij het vorige vak, en een taak van daarvoor
   ook: `src/blokken/sessionTasks.ts`). Taken die nog niet verstuurd raakten, wachten op het toestel en
   vertrekken altijd na de wachtrij van `offline.ts`. De grote klok gaat enkel open als je erom vraagt,
-  want ze houdt het scherm aan. "Even pauze?" staat in `BlokKlaar`; op het startscherm vervangt
-  "Pauze tot 14:35" de uitleg bij de timer, er komt daar niets bij.
+  want ze houdt het scherm aan.
 - `src/components/studies/CourseStudy.tsx` - bovenaan een vak van Burgieclan (`vak/[id]`, december 2026):
   "Blokken aan dit vak" (de timer met het vak al klaar, en hoelang je er dit academiejaar aan zat) en je
   examen met je open taken. Een tik daarop opent het blad van dat vak in de blokkalender
@@ -585,29 +582,6 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
 - `src/components/CudiPickupCard.tsx` - je tijdslot bij de cursusdienst onder "Voor jou" op Home, vanaf een dag ervoor
   tot het voorbij is. Dezelfde cache als het scherm Tijdslot, dat het slot ook in je agenda zet en het naar een ander uur
   van die dag verplaatst (vrijgeven, het nieuwe nemen, en lukt dat niet, het oude terug).
-- `src/planning/overlap.ts` - de les die met een shift samenvalt, uit de planning in de leescache. Op Shiften is dat
-  een regel tekst; ze houdt je inschrijving nooit tegen.
-- `src/screens/punten.tsx`, `src/grades.ts` - Punten berekenen (december 2026, vanuit Kalender ›
-  Planning › Blok en Zoeken): gemiddelde gewogen op studiepunten, wat je op een examen nog
-  moet halen na een project of toets, en wat de rest moet zijn voor het gemiddelde dat je wil.
-  Na een examen opent "Je punt invullen" in het blad van dat vak (`CourseSheet`) hier meteen het juiste vak
-  (`?vak=&naam=`), en daarna staat je punt in dat blad.
-  **Enkel op het toestel**, weg bij het uitloggen, en het blijft een rekenmachine: zeg er niets
-  over slagen, tolereren of een graad, want dat beslist KU Leuven per opleiding.
-- `src/mockExam.ts`, `src/screens/proefexamen.tsx` - Proefexamen (december 2026, vanuit het blad van een vak in de
-  blokkalender, Meer en Zoeken): een oud examen onder tijd, met aan welke vraag je best zit en een melding halverwege, een kwartier
-  voor het einde en op het einde (`proefexamen-`, met geluid). Daarna zet je er zelf een score bij. Het loopt door als je de app
-  verlaat, staat los van Samen blokken (een rij opent daar de timer met het vak al klaar), en staat enkel op het toestel, weg bij het uitloggen.
-- `src/flashcards.ts`, `src/screens/flashcards.tsx`, `src/screens/flashcards/`, `src/components/FlashcardForms.tsx` -
-  Flashcards (december 2026): stapels kaarten per vak om jezelf te overhoren. Wat je weet, komt terug na 1, 3, 7 en 14 dagen,
-  wat je niet weet, enkele kaarten later en morgen opnieuw. Een lijst plak je in uit Quizlet, Anki of Excel (`parseCards`, ook
-  cellen met een nieuwe regel, csv en de kolommen en opmaak van Anki), en een stapel deel je als tekst die een ander weer inplakt.
-  Lukt bewaren niet (de opslag van de browser is vol), dan zegt de app dat: `addCards` geeft dan `null`. Op het web leest elke
-  wijziging eerst wat er nu staat, want een ander tabblad kan intussen kaarten toegevoegd hebben (`watchPrefs` in `storage.web.ts`). **Enkel op het toestel.** Uitloggen wist ze niet, anders dan je punten: het
-  is werk dat nergens anders staat, dus een stapel draagt haar eigenaar en is verborgen tot die weer inlogt (enkel het
-  verwijderen van je account wist ze). Te openen vanuit het blad van een vak in de blokkalender, een vak van Burgieclan, een
-  lopende sessie (enkel als je voor dat vak kaarten hebt), "Vandaag blokken" op Home (enkel als er vandaag terugkomen), Meer en
-  Zoeken; nooit vanaf het startscherm van Blokken. In de browser gaat oefenen met de spatiebalk en de pijltjes. Een stapel kan omgekeerd (`reverse`), je kan enkel oefenen wat je nog niet kent (`unknownCards`), vanaf twaalf kaarten staat er een zoekveld, en tijdens het oefenen verbeter je een kaart met "Kaart wijzigen".
 - `src/campus/` - geografie, positiebepaling (`expo-location`) en wandelroutes
   op campus Arenberg voor de lokalenzoeker (`src/screens/lokalen.tsx`).
 - `src/alma.ts`, `src/screens/alma.tsx`, `src/components/AlmaToday.tsx` - de

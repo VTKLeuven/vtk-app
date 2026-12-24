@@ -16,7 +16,6 @@ import { SettingGroup, SettingRow } from '../components/SettingRow';
 import { Button, Card, CardList, SectionHeading } from '../components/ui';
 import { formatDay, formatTimeRange } from '../format';
 import { refreshPushRegistration } from '../push';
-import { deleteDecksOf } from '../flashcards';
 import { useApp } from '../state/app';
 import { useTabRouter } from '../navigation';
 import { COLORS, RADIUS, SPACING, TYPE } from '../theme/tokens';
@@ -60,8 +59,8 @@ export default function ProfielScreen() {
   const lookAgain = useCallback(async () => {
     checkDeletion.current = true;
     await refresh();
-    // Nog ingelogd: je verwijderde niets. Zonder dit gold de volgende keer uitloggen als verwijderen, en gingen je
-    // flashcards mee weg. Even later, want is je account wel weg, dan ziet het effect hieronder dat eerst.
+    // Nog ingelogd: je verwijderde niets. Zonder dit gold de volgende keer uitloggen als verwijderen, en ging
+    // alles van je account mee weg. Even later, want is je account wel weg, dan ziet het effect hieronder dat eerst.
     setTimeout(() => {
       checkDeletion.current = false;
     }, 1000);
@@ -83,16 +82,8 @@ export default function ProfielScreen() {
   }, [lookAgain]);
   // Weg is weg: ook wat er van jou enkel op dit toestel stond.
   const gone = viewer === null;
-  const account = useRef<string | null>(null);
   useEffect(() => {
-    if (viewer) account.current = viewer.id;
-  }, [viewer]);
-  useEffect(() => {
-    if (gone && checkDeletion.current) {
-      void forgetAccount();
-      // Je flashcards blijven bij gewoon uitloggen staan; hier niet.
-      if (account.current) deleteDecksOf(account.current);
-    }
+    if (gone && checkDeletion.current) void forgetAccount();
     checkDeletion.current = false;
   }, [gone]);
 

@@ -69,7 +69,7 @@ export function Sheet({
     <SlideSheet
       visible={visible}
       onClose={onClose}
-      style={[styles.sheet, { paddingBottom: (keyboard > 0 ? keyboard : insets.bottom) + SPACING.lg }]}
+      style={[styles.sheet, { paddingBottom: keyboard }]}
     >
       <View style={styles.header}>
         <Text style={styles.title} numberOfLines={3}>
@@ -81,7 +81,8 @@ export function Sheet({
       </View>
       <ScrollView
         ref={scrollRef}
-        contentContainerStyle={styles.body}
+        // De marge onderaan hoort bij wat scrolt: onder de scroll bleef er een lege strook staan waar de lijst afbrak.
+        contentContainerStyle={[styles.body, { paddingBottom: (keyboard > 0 ? 0 : insets.bottom) + SPACING.lg }]}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         onLayout={onScrollLayout}

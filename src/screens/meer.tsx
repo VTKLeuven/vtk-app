@@ -69,12 +69,9 @@ export default function MeerScreen() {
   const doen: Link[] = [
     ...(viewer ? [{ label: t('Bonnetjes', 'Vouchers'), onPress: () => router.push('/bonnetjes') }] : []),
     { label: t('Shiften', 'Shifts'), onPress: () => router.push('/shiften') },
-    // Drie die je in de blok zoekt en die nergens anders vast op het scherm stonden.
+    // Twee die je in de blok zoekt en die nergens anders vast op het scherm stonden.
     { label: t('Lokalen', 'Rooms'), onPress: () => router.push('/lokalen') },
     { label: t('Bibliotheken', 'Libraries'), onPress: () => router.push('/bib') },
-    { label: t('Punten berekenen', 'Grade calculator'), onPress: () => router.push('/punten') },
-    { label: t('Proefexamen', 'Practice exam'), onPress: () => router.push('/proefexamen') },
-    { label: 'Flashcards', onPress: () => router.push('/flashcards') },
     { label: t("Foto's", 'Photos'), onPress: () => router.push('/albums') },
     { label: 'Media', onPress: () => router.push('/media') },
     { label: 'Piano', onPress: () => router.push('/piano') },

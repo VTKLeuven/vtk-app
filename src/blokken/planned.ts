@@ -1,5 +1,7 @@
-import type { AppPlanning, AppPlanningTask, AppStudyTask } from '../api/contract';
-import { examsOver, openItems } from '../planning/blok';
+import type { AppPlanning, AppPlanningTask } from '../api/contract';
+import { t } from '../i18n';
+import { buildBlok, dayDistance, openItems } from '../planning/blok';
+import { activeParts, belongTogether, readExamParts } from '../planning/examParts';
 import { daysBetween } from '../planning/grid';
 
 /**
@@ -18,10 +20,19 @@ const subjectOf = (task: AppPlanningTask) => (task.subjectLabel ?? '').slice(0, 
 
 /**
  * De naam van een taak in een sessie waar er al een zo heet van een ander vak: "Hoofdstuk 1" van
- * twee vakken, want zo noemt Leerstof verdelen ze. Zonder het vak erbij ging je vinkje naar het
+ * twee vakken. Zonder het vak erbij ging je vinkje naar het
  * vak waar je eerst aan zat.
  */
 export const taskOfSubject = (subject: string, text: string) => `${subject}: ${text}`.slice(0, TASK_LENGTH);
+
+/**
+ * Of een taak van dit vak bij het vak van je sessie hoort. Zit je vak met andere in één examen
+ * (`examParts.ts`), dan hoort een taak van dat examen er ook bij.
+ */
+function fitsIn(planning: AppPlanning | null): (task: string, session: string) => boolean {
+  const groups = activeParts(readExamParts(), planning?.block?.exams ?? []);
+  return (task, session) => belongTogether(groups, task, session);
+}
 
 export type Planned = {
   id: string;
@@ -58,57 +69,60 @@ export function tasksAfterSwitch(
 ): string[] {
   const switched = before.subject.trim() !== '' && same(before.subject) !== same(subject);
   const items = [...plannedFor(planning, today), ...overdueFor(planning, today), ...deadlinesFor(planning, today)];
+  const fits = fitsIn(planning);
   const kept = tasks.filter((text) => {
     if (switched && before.tasks.includes(text) && text.trim() !== '') {
-      return items.some((item) => item.subject !== '' && item.task === text && same(item.subject) === same(subject));
+      return items.some((item) => item.subject !== '' && item.task === text && fits(item.subject, subject));
     }
     const owners = items.filter((item) => item.task === text);
-    return owners.length === 0 || owners.some((item) => item.subject === '' || same(item.subject) === same(subject));
+    return owners.length === 0 || owners.some((item) => item.subject === '' || fits(item.subject, subject));
   });
   return kept.length === tasks.length ? tasks : kept;
 }
 
-/** Hoogstens zoveel gemiste taken bij "Waaraan werk je?"; de rest staat in de blokkalender. */
-const MAX_OVERDUE = 4;
-
 /** Wat je eerder plande en nog moet inhalen, het recentste eerst. */
-export function overdueFor(planning: AppPlanning | null, today: string): (Planned & { date: string })[] {
-  const over = examsOver(planning?.block?.exams ?? [], today);
-  return (planning?.block?.tasks ?? [])
-    .filter((task) => task.date < today && !task.done && !over(task.subject))
-    .sort((a, b) => b.date.localeCompare(a.date))
-    .slice(0, MAX_OVERDUE)
-    .map((task) => ({ ...plannedOf(task), date: task.date }));
+function overdueFor(planning: AppPlanning | null, today: string): (Planned & { date: string })[] {
+  if (!planning) return [];
+  return buildBlok({ ...planning, today }, readExamParts())
+    .missed.map((task) => ({ ...plannedOf(task), date: task.date }))
+    .reverse();
 }
 
-/** Zoveel dagen vooruit staat een deadline bij "Waaraan werk je?", en hoogstens zoveel. */
+/** Zoveel dagen vooruit staat een deadline bij "Waaraan werk je?". */
 const DEADLINE_DAYS = 14;
-const MAX_DEADLINES = 4;
 
 /**
  * De deadlines waar je nu aan kan werken: binnen twee weken, of net gemist. Vink je er zo een af
  * in een sessie, dan blijft ze in je planning open staan: eraan gewerkt is niet ingediend.
  */
-export function deadlinesFor(planning: AppPlanning | null, today: string): (Planned & { date: string })[] {
+function deadlinesFor(planning: AppPlanning | null, today: string): (Planned & { date: string })[] {
   if (!planning) return [];
   return openItems(planning)
     .filter((item) => item.kind === 'deadline' && daysBetween(today, item.date) <= DEADLINE_DAYS && daysBetween(item.date, today) <= DEADLINE_DAYS)
-    .slice(0, MAX_DEADLINES)
     .map((item) => ({ id: item.id, subject: item.subjectLabel.slice(0, SUBJECT_LENGTH), task: item.title.slice(0, TASK_LENGTH), date: item.date }));
 }
 
+/** Iets dat je in een sessie kan afwerken, met waar het vandaan komt. */
+export type Work = { id: string; task: string; when: string; late: boolean };
+
+/** Hoogstens zoveel gemiste taken en zoveel deadlines bij een vak; de rest staat in je planning. */
+const MAX_EACH = 4;
+
 /**
- * Tijdens een sessie: wat je vandaag nog plande voor het vak waar je aan zit en wat er nog niet
- * bij je taken staat. Een taak van een ander vak hoort daar niet bij: die zou bij het afvinken
- * niet herkend worden (`plannedMatch`).
+ * Wat er voor dit vak op je planning staat: vandaag, wat je nog moet inhalen, en de deadlines van de
+ * komende twee weken. Zonder vak enkel wat je zonder vak plande. Dezelfde naam staat er één keer.
  */
-export function plannedLeft(planning: AppPlanning | null, subject: string | null, tasks: AppStudyTask[], today: string): string[] {
-  const taken = new Set(tasks.map((task) => same(task.text)));
-  const left = plannedFor(planning, today).flatMap((item) =>
-    item.task && (!item.subject || same(item.subject) === same(subject ?? '')) && !taken.has(same(item.task)) && !taken.has(same(taskOfSubject(subject ?? '', item.task)))
-      ? [item.task] : [],
-  );
-  return [...new Set(left)];
+export function workFor(planning: AppPlanning | null, today: string, subject: string): Work[] {
+  const fits = fitsIn(planning);
+  const mine = (item: Planned) => (subject.trim() && item.subject ? fits(item.subject, subject) : !item.subject);
+  const pick = <T extends Planned>(items: T[], describe: (item: T) => { when: string; late: boolean }): Work[] =>
+    items.flatMap((item) => (item.task && mine(item) ? [{ id: item.id, task: item.task, ...describe(item) }] : []));
+  const seen = new Set<string>();
+  return [
+    ...pick(plannedFor(planning, today), () => ({ when: t('vandaag', 'today'), late: false })),
+    ...pick(overdueFor(planning, today), (item) => ({ when: dayDistance(item.date, today), late: true })).slice(0, MAX_EACH),
+    ...pick(deadlinesFor(planning, today), (item) => ({ when: t(`deadline ${dayDistance(item.date, today)}`, `deadline ${dayDistance(item.date, today)}`), late: item.date < today })).slice(0, MAX_EACH),
+  ].filter((item) => !seen.has(same(item.task)) && seen.add(same(item.task)));
 }
 
 /**
@@ -126,11 +140,12 @@ export function plannedMatch(
 ): AppPlanningTask | null {
   const named = (title: string) =>
     same(title.slice(0, TASK_LENGTH)) === same(text) || (subject !== null && same(taskOfSubject(subject, title)) === same(text));
+  const fits = fitsIn(planning);
   const matches = (planning?.block?.tasks ?? []).filter(
     (task) =>
       task.date <= today &&
       named(task.title) &&
-      (!task.subjectLabel || same(subjectOf(task)) === same(subject ?? '')),
+      (!task.subjectLabel || fits(subjectOf(task), subject ?? '')),
   );
   const best = (list: AppPlanningTask[]) => list.find((task) => task.date === today) ?? list.at(-1);
   return best(matches.filter((task) => task.done !== done)) ?? best(matches) ?? null;

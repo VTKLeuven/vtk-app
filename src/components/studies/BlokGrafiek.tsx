@@ -72,7 +72,16 @@ export function BarCard({
 }
 
 /** Liggende balken met de naam erbij, voor de vakken. */
-export function RowsCard({ title, rows }: { title: string; rows: { label: string; seconds: number; /** Een regel onder de naam. */ detail?: string }[] }) {
+export type CourseRow = {
+  label: string;
+  seconds: number;
+  /** Een regel onder de naam. */
+  detail?: string;
+  /** Een examen met meerdere vakken: hoelang je aan elk zat. */
+  parts?: { label: string; seconds: number }[];
+};
+
+export function RowsCard({ title, rows }: { title: string; rows: CourseRow[] }) {
   const best = Math.max(1, ...rows.map((row) => row.seconds));
   const total = Math.max(
     1,
@@ -83,7 +92,7 @@ export function RowsCard({ title, rows }: { title: string; rows: { label: string
     <Card>
       <Text style={styles.title}>{title}</Text>
       {rows.map((row) => (
-        <View key={row.label} style={styles.row} accessible accessibilityLabel={[row.label, formatSpan(row.seconds), row.detail].filter(Boolean).join(', ')}>
+        <View key={row.label} style={styles.row} accessible accessibilityLabel={[row.label, formatSpan(row.seconds), row.detail, ...(row.parts ?? []).map((part) => `${part.label} ${formatSpan(part.seconds)}`)].filter(Boolean).join(', ')}>
           <View style={styles.rowHead}>
             <Text style={styles.rowName} numberOfLines={1}>
               {row.label}
@@ -97,6 +106,14 @@ export function RowsCard({ title, rows }: { title: string; rows: { label: string
           <View style={styles.track}>
             <View style={[styles.fill, { width: row.seconds === 0 ? 0 : `${Math.max(1, (row.seconds / best) * 100)}%` }]} />
           </View>
+          {(row.parts ?? []).map((part) => (
+            <View key={part.label} style={styles.part}>
+              <Text style={[styles.detail, styles.partName]} numberOfLines={1}>
+                {part.label}
+              </Text>
+              <Text style={styles.detail}>{formatSpan(part.seconds)}</Text>
+            </View>
+          ))}
         </View>
       ))}
     </Card>
@@ -149,6 +166,8 @@ export function YearCard({ days, monthName, today }: { days: { date: string; sec
 const CHART = 120;
 
 const styles = StyleSheet.create({
+  part: { flexDirection: 'row', gap: SPACING.md, paddingLeft: SPACING.md },
+  partName: { flex: 1 },
   head: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: SPACING.md, marginBottom: SPACING.md },
   title: { ...TYPE.cardTitle, color: COLORS.ink },
   value: { ...TYPE.small, flexShrink: 1, color: COLORS.muted, fontVariant: ['tabular-nums'] },

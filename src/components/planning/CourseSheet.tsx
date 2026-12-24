@@ -1,6 +1,5 @@
-import { ArrowRight, CalendarDays, CalendarPlus, CalendarRange, Calculator, FileText, GalleryHorizontalEnd, GraduationCap, Hourglass, MapPin, Pencil, Shuffle, Timer } from 'lucide-react-native';
-import { useEffect, useRef, useState } from 'react';
-import { Alert, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ArrowRight, CalendarPlus, FileText, GraduationCap, MapPin, Pencil, Play, Timer, Trash2 } from 'lucide-react-native';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { addToDevice } from '../../addToCalendar';
 import type { AppPlanningExam } from '../../api/contract';
@@ -8,19 +7,18 @@ import { useLeftOff } from '../../blokken/leftOff';
 import { brusselsInstant } from '../../brussels';
 import { shortTime } from '../../exams';
 import { formatSpan } from '../../format';
-import { decksFor, dueCards, useDecks } from '../../flashcards';
-import { finalScore, gradeText, MAX_SCORE, sameCourse, useGrades } from '../../grades';
 import { t } from '../../i18n';
-import { mocksFor, useMockExams } from '../../mockExam';
 import { dayDistance, type BlokView as Blok } from '../../planning/blok';
 import { examNoteOf, useExamNotes } from '../../planning/examNotes';
+import type { Course, CourseTime } from '../../planning/examParts';
 import { addDays, EXAM_MINUTES, shortDay } from '../../planning/grid';
-import { movesBefore, openDays, taskOn } from '../../planning/spread';
+import { openDays } from '../../planning/moves';
 import type { PlanningHandle } from '../../planning/usePlanning';
 import { COLORS, FONTS, PLANNING, SPACING, TYPE } from '../../theme/tokens';
 import { ProgressBar } from '../studies/blokArt';
 import { CardList } from '../ui';
 import { capital } from './BlokForms';
+import { confirmDeleteExam } from './examActions';
 import { ActionRow, Sheet } from './PlanningSheets';
 
 /** Zoveel open taken staan er in het blad; de rest zie je op de dagen zelf. */
@@ -31,76 +29,52 @@ const EXAM_ALARM = 90;
 /**
  * Alles over één vak in de blok (december 2026): je examen met het lokaal en je notitie,
  * wat er nog open staat, hoelang je er al aan zat, en van daaruit verder. Voordien sprong
- * een tik op een vak enkel naar de dag van het examen.
+ * een tik op een vak enkel naar de dag van het examen. Zitten er meerdere vakken in het examen
+ * (`examParts.ts`), dan staat je studietijd er per vak en samen, en start je de timer voor elk apart.
  */
 export function CourseSheet({
-  subject,
-  label,
-  seconds,
+  course: { key: subject, label },
+  time,
   view,
   handle,
   onClose,
   onDay,
   onExam,
-  onSpread,
   onStart,
   onOpen,
-  onMove,
 }: {
-  subject: string;
-  label: string;
+  /** Het vak van het examen, niet een deel ervan. */
+  course: Course;
   /** Hoelang je er dit academiejaar aan zat, uit Samen blokken. */
-  seconds: number;
+  time: CourseTime;
   view: Blok;
   handle: PlanningHandle;
   onClose: () => void;
   onDay: (date: string) => void;
   onExam: (exam: AppPlanningExam | null) => void;
-  onSpread: () => void;
   onStart: (subject: string, task: string | null) => void;
-  /** Een scherm in de app: het lokaal, de documenten, je flashcards of je punten. */
-  onOpen: (target: { kind: 'room'; room: string } | { kind: 'documents'; id: string } | { kind: 'grades' } | { kind: 'cards' } | { kind: 'mock' }) => void;
-  /** Je verdeelt je open taken opnieuw: wat er verhuist, voor "Ongedaan maken". */
-  onMove: (moves: { id: string; from: string; to: string }[]) => void;
+  /** Een scherm in de app: het lokaal of de documenten. */
+  onOpen: (target: { kind: 'room'; room: string } | { kind: 'documents'; id: string }) => void;
 }) {
   const notes = useExamNotes();
   const left = useLeftOff()(label);
-  const cards = decksFor(useDecks().decks, label).reduce((sum, deck) => sum + dueCards(deck, view.today).length, 0);
-  const course = view.course(subject);
-  const graded = useGrades().courses.find((item) => sameCourse(item, { id: subject, name: label }));
-  const score = graded ? finalScore(graded) : null;
+  const course = view.examCourse(subject);
+  const parts = course?.parts ?? [];
   const exam = course?.exam ?? null;
-  const mocks = useMockExams();
-  const lastMock = mocksFor(mocks.done, label).find((item) => item.score !== null);
-  const mockLabel = mocks.running
-    ? t('Je proefexamen is bezig', 'Your practice exam is running')
-    : lastMock
-      ? t(`Proefexamen op tijd, laatst ${lastMock.score}/${MAX_SCORE}`, `Timed practice exam, last ${lastMock.score}/${MAX_SCORE}`)
-      : t('Proefexamen op tijd', 'Timed practice exam');
   const past = exam !== null && exam.date < view.today;
   const note = exam ? examNoteOf(exam, view.exams, notes) : null;
-  const catalogue = /^course:(.+)$/.exec(subject)?.[1] ?? null;
+  // Elk vak in het examen dat Burgieclan kent; het geheel is vaak een naam die je zelf intikte.
+  const documents = [{ key: subject, label }, ...parts].flatMap((item) => (item.key.startsWith('course:') ? [{ id: item.key.slice('course:'.length), label: item.label }] : []));
   const open = view.openTasks(subject);
   const last = exam && !past ? addDays(exam.date, -1) : null;
 
-  // Achterop, of alles op één dag: wat er nog open staat gelijk over de dagen die er nog zijn.
   const days = last && last >= view.today
     ? openDays(view.today, last, new Set(view.closedDays(view.today, last)))
     : [];
-  const moves = exam ? movesBefore(view, subject, exam.date) : [];
   // Je examen werd vervroegd, of je plande te ver: dat zie je anders enkel op die dagen zelf.
   const after = exam && !past ? open.filter((task) => task.date > exam.date).length : 0;
   // Hoeveel dagen er echt nog zijn, en op hoeveel daarvan nog niets staat (voor welk vak ook).
   const idle = days.filter((date) => view.day(date).tasks.length === 0).length;
-  /** Hoever het herverdelen staat. Blad dicht: dan stopt het daar, en wat verplaatst is, blijft zo. */
-  const [moving, setMoving] = useState<{ at: number; of: number } | null>(null);
-  const closed = useRef(false);
-  useEffect(() => {
-    closed.current = false;
-    return () => {
-      closed.current = true;
-    };
-  }, []);
   /** Je examen in de agenda van je gsm, met het lokaal en je notitie erbij. */
   const toPhone = () => {
     if (!exam?.time) return;
@@ -115,36 +89,6 @@ export function CourseSheet({
         notes: note?.note || null,
       },
       EXAM_ALARM,
-    );
-  };
-  const redistribute = () => {
-    if (!exam) return;
-    Alert.alert(
-      t('Open taken herverdelen?', 'Spread open tasks again?'),
-      t(
-        `Je ${open.length} open taken komen gelijk verdeeld tussen vandaag en je examen op ${shortDay(exam.date)}, in dezelfde volgorde.`,
-        `Your ${open.length} open tasks will be spread evenly between today and your exam on ${shortDay(exam.date)}, in the same order.`,
-      ),
-      [
-        { text: t('Annuleren', 'Cancel'), style: 'cancel' },
-        {
-          text: t('Herverdelen', 'Spread'),
-          onPress: () =>
-            void (async () => {
-              onMove(moves.map(({ task, date }) => ({ id: task.id, from: task.date, to: date })));
-              for (const [index, { task, date }] of moves.entries()) {
-                if (closed.current) return;
-                setMoving({ at: index + 1, of: moves.length });
-                // Lukt er een niet, dan stopt het daar; `run` zegt al wat er misging.
-                if (!(await handle.run({ op: 'updateTask', id: task.id, task: taskOn(task, date) }))) {
-                  setMoving(null);
-                  return;
-                }
-              }
-              if (!closed.current) onClose();
-            })(),
-        },
-      ],
     );
   };
 
@@ -173,9 +117,29 @@ export function CourseSheet({
         ) : null}
         {note?.room ? <Text style={styles.fact}>{note.room}</Text> : null}
         {note?.note ? <Text style={styles.fact}>{note.note}</Text> : null}
-        {seconds >= 60 ? <Text style={styles.fact}>{t(`${formatSpan(seconds)} gestudeerd dit academiejaar`, `${formatSpan(seconds)} studied this academic year`)}</Text> : null}
+        {time.total >= 60 ? <Text style={styles.fact}>{t(`${formatSpan(time.total)} gestudeerd dit academiejaar`, `${formatSpan(time.total)} studied this academic year`)}</Text> : null}
         {left ? <Text style={styles.fact}>{t(`Gebleven bij ${left}`, `Left off at ${left}`)}</Text> : null}
       </View>
+
+      {parts.length > 0 ? (
+        <CardList inset={0}>
+          {parts.map((part) => (
+            <Pressable
+              key={part.key}
+              accessibilityRole="button"
+              accessibilityHint={t('Start de studietimer voor dit vak', 'Starts the study timer for this course')}
+              onPress={() => onStart(part.label, null)}
+              style={({ pressed }) => [styles.task, pressed && styles.pressed]}
+            >
+              <Text style={styles.taskTitle} numberOfLines={2}>
+                {part.label}
+              </Text>
+              <Text style={styles.taskDay}>{partTime(time, part.label)}</Text>
+              <Play size={15} color={COLORS.strong} fill={COLORS.strong} />
+            </Pressable>
+          ))}
+        </CardList>
+      ) : null}
 
       {course && course.tasks > 0 ? (
         <View style={styles.progress}>
@@ -195,7 +159,7 @@ export function CourseSheet({
               style={({ pressed }) => [styles.task, pressed && styles.pressed]}
             >
               <Text style={styles.taskTitle} numberOfLines={2}>
-                {task.title}
+                {task.subject !== subject && task.subjectLabel && task.title !== task.subjectLabel ? `${task.subjectLabel}: ${task.title}` : task.title}
               </Text>
               <Text style={[styles.taskDay, task.date < view.today && styles.late]}>
                 {task.date < view.today ? t('in te halen', 'to catch up') : task.date === view.today ? t('vandaag', 'today') : shortDay(task.date)}
@@ -213,35 +177,20 @@ export function CourseSheet({
       <View>
         <ActionRow
           icon={Timer}
-          label={t('Studietimer starten', 'Start study timer')}
+          label={parts.length > 0 ? t('Studietimer voor alles samen', 'Study timer for everything together') : t('Studietimer starten', 'Start study timer')}
           onPress={() => {
-            const next = open.find((task) => task.date <= view.today);
+            const next = open.find((task) => task.date <= view.today && (parts.length === 0 || task.subject === subject));
             onStart(label, next && next.title !== label ? next.title : null);
           }}
         />
-        {past ? (
-          <ActionRow icon={Calculator} label={
-              score === null
-                ? t('Je punt invullen', 'Enter your grade')
-                : t(`Je punt: ${gradeText(score)}/${MAX_SCORE}`, `Your grade: ${gradeText(score)}/${MAX_SCORE}`)
-            } onPress={() => onOpen({ kind: 'grades' })} />
-        ) : (
-          <ActionRow icon={CalendarRange} label={t('Leerstof verdelen over dagen', 'Spread material over days')} onPress={onSpread} />
-        )}
-        {moving ? (
-          <ActionRow icon={Shuffle} label={t(`Verplaatsen, ${moving.at} van ${moving.of}`, `Moving, ${moving.at} of ${moving.of}`)} disabled onPress={redistribute} />
-        ) : open.length > 1 && moves.length > 0 ? (
-          <ActionRow icon={Shuffle} label={t('Open taken herverdelen tot je examen', 'Spread open tasks until your exam')} disabled={handle.busy} onPress={redistribute} />
-        ) : null}
-        {catalogue ? (
-          <ActionRow icon={FileText} label={t('Documenten op Burgieclan', 'Documents on Burgieclan')} onPress={() => onOpen({ kind: 'documents', id: catalogue })} />
-        ) : null}
-        <ActionRow
-          icon={GalleryHorizontalEnd}
-          label={cards > 0 ? t(`Flashcards, ${cards} voor vandaag`, `Flashcards, ${cards} for today`) : 'Flashcards'}
-          onPress={() => onOpen({ kind: 'cards' })}
-        />
-        {!past ? <ActionRow icon={Hourglass} label={mockLabel} onPress={() => onOpen({ kind: 'mock' })} /> : null}
+        {documents.map((item) => (
+          <ActionRow
+            key={item.id}
+            icon={FileText}
+            label={parts.length > 0 ? t(`Documenten ${item.label}`, `Documents ${item.label}`) : t('Documenten op Burgieclan', 'Documents on Burgieclan')}
+            onPress={() => onOpen({ kind: 'documents', id: item.id })}
+          />
+        ))}
         {exam && !past && note?.room ? (
           <ActionRow icon={MapPin} label={t('Toon de weg naar het lokaal', 'Show the way to the room')} onPress={() => onOpen({ kind: 'room', room: note.room })} />
         ) : null}
@@ -252,15 +201,22 @@ export function CourseSheet({
             onPress={toPhone}
           />
         ) : null}
-        {exam ? <ActionRow icon={CalendarDays} label={t('Naar de dag van je examen', 'Go to your exam day')} onPress={() => onDay(exam.date)} /> : null}
         {exam ? <ActionRow icon={Pencil} label={t('Examen wijzigen', 'Edit exam')} onPress={() => onExam(exam)} /> : null}
         {!exam || past ? (
           <ActionRow icon={past ? ArrowRight : GraduationCap} label={past ? t('Nog een examen toevoegen', 'Add another exam') : t('Examen toevoegen', 'Add exam')} onPress={() => onExam(null)} />
+        ) : null}
+        {exam ? (
+          <ActionRow icon={Trash2} label={t('Examen verwijderen', 'Remove exam')} destructive disabled={handle.busy} onPress={() => confirmDeleteExam(exam, view, handle, onClose)} />
         ) : null}
       </View>
     </Sheet>
   );
 }
+
+const partTime = (time: CourseTime, label: string) => {
+  const seconds = time.parts.find((part) => part.label === label)?.seconds ?? 0;
+  return seconds >= 60 ? formatSpan(seconds) : t('nog niets', 'nothing yet');
+};
 
 const styles = StyleSheet.create({
   facts: { gap: 2 },

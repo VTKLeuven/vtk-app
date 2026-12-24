@@ -1,76 +1,78 @@
 import type { AppPlanning } from '../api/contract';
+import { buildBlok, dayDistance, type BlokView } from '../planning/blok';
+import { courseName, type ExamParts } from '../planning/examParts';
+import { laterCourses } from '../planning/semester';
+import { t } from '../i18n';
+import { plannedFor } from './planned';
 
-/**
- * De vakken onder "Waaraan werk je?", per semester (december 2026). De planning
- * zegt niet in welk semester een vak valt, maar wel wanneer elke les is, en
- * Burgieclan bewaart ook de lessen die voorbij zijn.
- *
- * Deze grenzen zijn gevraagd en niet die van `semesterKey` in
- * `src/planning/overview.ts`: 20 september tot 5 februari is het eerste semester,
- * 5 februari tot 5 juli het tweede, en daartussen is het zomer. De blok van januari
- * hoort zo volledig bij het eerste.
- */
-export type Semester = 1 | 2;
+/** Een vak onder "Waaraan werk je?". */
+export type SubjectChoice = {
+  label: string;
+  /** Index in `COURSE_COLORS`, zoals in je blokkalender; `null` als het daar niet in staat. */
+  colour: number | null;
+  /** Wanneer het examen is, en van welk vak als dit er een deel van is. */
+  exam: string | null;
+  /** Hoeveel er vandaag voor op je planning staat. */
+  today: number;
+};
 
-/** Null in de zomer. `date` is "YYYY-MM-DD", en de dag van de grens hoort bij wat begint. */
-export function semesterOf(date: string): Semester | null {
-  const day = date.slice(5, 10);
-  if (day >= '09-20' || day < '02-05') return 1;
-  return day < '07-05' ? 2 : null;
+export type SubjectChoices = {
+  /** Dit semester, met je examens die nog komen en wat je zelf toevoegde. */
+  now: SubjectChoice[];
+  /** Het andere semester en vorige jaren: achter één regel. */
+  later: SubjectChoice[];
+};
+
+/** Wanneer het examen van een vak is, en van welk vak als het maar een deel is. */
+export function examLineOf(view: BlokView, label: string): string | null {
+  const course = view.courseNamed(label);
+  if (!course?.exam || course.exam.date < view.today) return null;
+  const when = dayDistance(course.exam.date, view.today);
+  const whole = view.examCourse(course.key);
+  return whole && courseName(whole.label) !== courseName(label)
+    ? t(`Examen ${when}, ${whole.label}`, `Exam ${when}, ${whole.label}`)
+    : t(`Examen ${when}`, `Exam ${when}`);
 }
 
-/** Het jaar waarin het academiejaar begon. */
-function academicYear(date: string): number {
-  const year = Number(date.slice(0, 4));
-  return date.slice(5, 10) >= '09-20' ? year : year - 1;
-}
-
-export type SubjectSection = { key: 'sem1' | 'sem2' | 'other' | 'older'; subjects: string[]; open: boolean };
-
-/** Zo'n deel van de lessen moet in een semester vallen: een feedbackmoment in maart maakt van een vak geen jaarvak. */
-const MIN_SHARE = 0.25;
-
-const same = (name: string) => name.trim().toLowerCase();
-
 /**
- * De lijst in stukken. Het lopende semester staat open, het andere dicht, en in de
- * zomer allebei dicht. Een jaarvak staat één keer, bij het lopende semester. Wat je
- * zelf toevoegde en niet in je rooster staat, is `other`; een vak zonder lessen dit
- * academiejaar is `older`.
+ * De vakken om uit te kiezen (24 december 2026, de gebruiker vond de vorige lijst heel
+ * onoverzichtelijk): enkel dit semester vooraan, je favorieten eerst, dan wat vandaag op je planning
+ * staat, dan het vroegste examen. De rest staat achter "Andere vakken".
  */
-export function subjectSections(planning: AppPlanning | null, own: string[], today: string): SubjectSection[] {
-  const now = semesterOf(today);
-  const year = academicYear(today);
-  const counts = new Map<string, { 1: number; 2: number }>();
-  for (const session of planning?.sessions ?? []) {
-    const semester = semesterOf(session.date);
-    if (!semester || academicYear(session.date) < year) continue;
-    const count = counts.get(session.subject) ?? { 1: 0, 2: 0 };
-    count[semester] += 1;
-    counts.set(session.subject, count);
-  }
-
-  const lists: Record<SubjectSection['key'], string[]> = { sem1: [], sem2: [], other: [], older: [] };
+export function subjectChoices(planning: AppPlanning | null, own: string[], today: string, groups: ExamParts, isFavorite: (label: string) => boolean): SubjectChoices {
+  const view = planning ? buildBlok({ ...planning, today }, groups) : null;
+  const hidden = planning ? laterCourses(planning, today) : new Set<string>();
+  const planned = plannedFor(planning, today);
   const known = new Set<string>();
-  const add = (key: SubjectSection['key'], label: string) => {
-    if (!label.trim() || known.has(same(label))) return;
-    known.add(same(label));
-    lists[key].push(label);
+  const now: (SubjectChoice & { date: string })[] = [];
+  const later: SubjectChoice[] = [];
+  const add = (label: string, isLater: boolean) => {
+    const short = label.trim().slice(0, 60);
+    if (!short || known.has(courseName(short))) return;
+    known.add(courseName(short));
+    const course = view?.courseNamed(short) ?? null;
+    const coming = course?.exam && course.exam.date >= today ? course.exam.date : null;
+    const choice = {
+      label: short,
+      colour: course?.colour ?? null,
+      exam: view ? examLineOf(view, short) : null,
+      today: planned.filter((item) => item.subject !== '' && courseName(item.subject) === courseName(short)).length,
+    };
+    // Een examen dat nog komt of een favoriet staat altijd vooraan, uit welk semester het ook is.
+    if (isLater && !coming && !isFavorite(short) && choice.today === 0) later.push(choice);
+    else now.push({ ...choice, date: coming ?? (course?.exam ? '9999-99' : '9999') });
   };
-  for (const subject of planning?.subjects ?? []) {
-    const label = subject.label.slice(0, 60);
-    const count = counts.get(subject.key);
-    if (!count) {
-      add('older', label);
-      continue;
-    }
-    const total = count[1] + count[2];
-    const inNow = now !== null && count[now] / total >= MIN_SHARE;
-    add((inNow ? now : count[1] >= count[2] ? 1 : 2) === 1 ? 'sem1' : 'sem2', label);
-  }
-  for (const label of own) add('other', label);
+  for (const subject of planning?.subjects ?? []) add(subject.label, hidden.has(subject.key));
+  for (const course of view?.courses ?? []) if (course.exam && course.exam.date >= today) add(course.label, false);
+  for (const label of own) add(label, false);
 
-  const order: SubjectSection['key'][] = now === 2 ? ['sem2', 'sem1', 'other', 'older'] : ['sem1', 'sem2', 'other', 'older'];
-  const open = { sem1: now === 1, sem2: now === 2, other: true, older: false };
-  return order.filter((key) => lists[key].length > 0).map((key) => ({ key, subjects: lists[key], open: open[key] }));
+  now.sort(
+    (a, b) =>
+      Number(isFavorite(b.label)) - Number(isFavorite(a.label)) ||
+      Number(b.today > 0) - Number(a.today > 0) ||
+      a.date.localeCompare(b.date) ||
+      a.label.localeCompare(b.label),
+  );
+  later.sort((a, b) => a.label.localeCompare(b.label));
+  return { now, later };
 }

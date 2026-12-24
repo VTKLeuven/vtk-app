@@ -1,25 +1,21 @@
-import { ChevronDown, ChevronRight, Coffee, Lock, X } from 'lucide-react-native';
+import { ChevronDown, ChevronRight, Lock } from 'lucide-react-native';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
 
 import { STUDY_POMODOROS, studyBuildingsFor, type AppPlanning, type AppStudyMode, type AppStudyOverview, type AppStudyTask } from '../../api/contract';
 import { fetchStudyOverview, updateStudyShop } from '../../api/endpoints';
 import { buildingName, buildingSpan, landmarkLine, minutesOf } from '../../blokken/buildings';
-import { endBreak, useBreakUntil } from '../../blokken/breather';
 import { lastStudy, rememberStudy } from '../../blokken/last';
 import { BUILDING_PREF, MODE_PREF, setNextStudy, useNextBuilding, useNextStudy, type NextStudy } from '../../blokken/next';
-import { SUBJECT_LENGTH, TASK_LENGTH, tasksAfterSwitch } from '../../blokken/planned';
+import { SUBJECT_LENGTH, TASK_LENGTH } from '../../blokken/planned';
 import { buildingSprite } from '../../blokken/sprites';
 import { TOTAL_CLOCK_PREF } from '../../blokken/totalClock';
 import { CAN_LOCK, allowedCount, focusChoice, missingPermissions, setFocusChoice } from '../../focus';
-import { formatTime } from '../../format';
 import { t } from '../../i18n';
-import { useApp } from '../../state/app';
 import { getPref, setPref } from '../../storage';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../../theme/tokens';
 import { useWebScrollRest } from '../../webScroll';
 import { usePagerLock } from '../TabPager';
-import { nowInLeuven } from '../../planning/now';
 import { Sheet, SHEET_SIDE } from '../planning/PlanningSheets';
 import { Button, CardList } from '../ui';
 import { BuildingImage, Choices, Coins, DAY_LOOK, LandmarkImage, Segments } from './blokArt';
@@ -125,13 +121,6 @@ export function BlokStart({
   const [choice, setChoice] = useState(focusChoice);
   const [sheet, setSheet] = useState<Open | null>(null);
   const open: Open | null = sheet ?? (settingsOpen ? 'settings' : landmarkOpen ? 'landmark' : null);
-  // Waaraan je werkte toen je "Waaraan werk je?" opende. Is dat blad dicht en koos je een ander vak,
-  // dan vallen de taken van het vorige weg, hoe je het ook sloot.
-  const [opened, setOpened] = useState<{ subject: string; tasks: string[] } | null>(null);
-  if (opened && open !== 'subject' && open !== 'subjects') {
-    setOpened(null);
-    setTasks(tasksAfterSwitch(planning, nowInLeuven().date, tasks, subject, opened));
-  }
   const required = lockRequired(overview);
   const landmark = currentLandmark(overview);
 
@@ -181,7 +170,6 @@ export function BlokStart({
   const begin = (locked: boolean) => {
     if (price !== undefined) return unlock(price);
     setNextStudy(null);
-    endBreak();
     const chosen = tasks.map((text) => ({ text: text.trim(), done: false })).filter((task) => task.text);
     rememberStudy(subject.trim(), chosen);
     onStart(
@@ -236,7 +224,6 @@ export function BlokStart({
           onChange={chooseMode}
           style={styles.column}
         />
-        <BreakLine>
         <Text style={styles.modeLine}>
           {mode === 'stopwatch'
             ? t('Zolang je wil. Op het einde kies je zelf het gebouw.', 'As long as you like. At the end you choose the building.')
@@ -249,7 +236,6 @@ export function BlokStart({
                 : t(`Rondes van ${cycle.focus} min met ${cycle.rest} min pauze.`, `Rounds of ${cycle.focus} min with ${cycle.rest} min breaks.`)
               : t('Het gebouw bepaalt de tijd. Veeg voor een ander.', 'The building sets the time. Swipe for another.')}
         </Text>
-        </BreakLine>
       </View>
       {mode === 'stopwatch' ? (
         <View style={[styles.growing, { height: image * 1.12 }]}>
@@ -279,10 +265,7 @@ export function BlokStart({
             ? t(`Vak: ${subject.trim()}. Tik om te wijzigen`, `Course: ${subject.trim()}. Tap to change`)
             : t('Vak kiezen', 'Choose a course')
         }
-        onPress={() => {
-          setOpened({ subject, tasks });
-          setSheet('subject');
-        }}
+        onPress={() => setSheet('subject')}
         style={({ pressed }) => [styles.pill, pressed && styles.pressed]}
       >
         <Text style={styles.pillText} numberOfLines={1}>
@@ -478,36 +461,6 @@ export function BlokStart({
         </Sheet>
       ) : null}
     </View>
-  );
-}
-
-/**
- * Zolang je pauze tussen twee sessies loopt, staat hier tot wanneer, in de plaats van de
- * uitleg bij de timer: er komt niets bij op dit scherm.
- */
-function BreakLine({ children }: { children: React.ReactNode }) {
-  const { locale } = useApp();
-  const until = useBreakUntil();
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const left = until - Date.now();
-    if (left <= 0) return;
-    const timer = setTimeout(() => setNow(Date.now()), left + 100);
-    return () => clearTimeout(timer);
-  }, [until]);
-  if (until <= now) return children;
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityHint={t('Stopt je pauze', 'Ends your break')}
-      onPress={endBreak}
-      hitSlop={10}
-      style={({ pressed }) => [styles.breakLine, pressed && styles.pressed]}
-    >
-      <Coffee color={COLORS.strong} size={15} />
-      <Text style={styles.breakText}>{t(`Pauze tot ${formatTime(new Date(until).toISOString(), locale)}`, `Break until ${formatTime(new Date(until).toISOString(), locale)}`)}</Text>
-      <X color={COLORS.muted} size={15} />
-    </Pressable>
   );
 }
 
@@ -760,8 +713,6 @@ const styles = StyleSheet.create({
   // Op een breed scherm niet uitgerekt over de hele kolom.
   column: { width: '100%', maxWidth: 480, alignSelf: 'center' },
   modes: { gap: 6 },
-  breakLine: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
-  breakText: { fontFamily: FONTS.semibold, fontSize: 14, lineHeight: 19, color: COLORS.strong },
   modeLine: { ...TYPE.small, color: COLORS.muted, textAlign: 'center' },
   landmarkLine: {
     flexDirection: 'row',

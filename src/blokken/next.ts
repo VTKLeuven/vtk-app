@@ -19,10 +19,6 @@ export const sameSubject = (a: string, b: string) => a.trim().toLowerCase() === 
 export const switchesTo = (wish: NextStudy, subject: string): string | null =>
   !wish.subject.trim() || sameSubject(wish.subject, subject) ? null : wish.subject;
 
-/** Valt er bij een lopende teller iets te vragen? Niet voor hetzelfde vak met een taak die er al staat. */
-export const asksSwitch = (wish: NextStudy, subject: string, tasks: { text: string }[]): boolean =>
-  switchesTo(wish, subject) !== null || (Boolean(wish.task) && !tasks.some((task) => task.text === wish.task));
-
 let next: NextStudy | null = null;
 const listeners = new Set<() => void>();
 

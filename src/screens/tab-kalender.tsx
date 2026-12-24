@@ -114,17 +114,15 @@ export default function KalenderScreen() {
   };
   // De tabbladen liggen naast elkaar, in de volgorde van de pillen; zie `TabPager`.
   const tabOrder = tabs.options.map((option) => option.value);
-  // Vanaf je planning meteen bij de meldingen over je lessen, niet bovenaan bij de broodjes.
-  const bellTo = (part?: 'lessen') =>
+  const bell =
     viewer ? (
       <YellowHeadButton
         label={t('Meldingen instellen', 'Notification settings')}
-        onPress={() => router.push(part ? { pathname: '/meldingen', params: { deel: part } } : '/meldingen')}
+        onPress={() => router.push('/meldingen')}
       >
         <Bell color={HEAD.onButton} size={19} />
       </YellowHeadButton>
     ) : undefined;
-  const bell = bellTo();
 
   // De planning heeft haar eigen verticale scroll (de uren van de dag) en tekent
   // de kop zelf.
@@ -134,7 +132,7 @@ export default function KalenderScreen() {
         locale={locale}
         focus={focus}
         renderHead={(extra) => (
-          <YellowHead title={t('Kalender', 'Calendar')} tabs={tabs} right={bellTo('lessen')}>
+          <YellowHead title={t('Kalender', 'Calendar')} tabs={tabs} right={bell}>
             {extra}
           </YellowHead>
         )}

@@ -1,26 +1,20 @@
-import { ChevronDown, FileText, GalleryHorizontalEnd, Lock, LockOpen, Maximize2, Pause, Play, SkipForward, Square } from 'lucide-react-native';
+import { ChevronDown, FileText, Lock, LockOpen, Maximize2, Pause, Play, SkipForward, Square } from 'lucide-react-native';
 import { useRef, useState } from 'react';
-import { Alert, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { isSecretStudyBuilding, STUDY_MAX_TASKS, type AppLocale, type AppPlanning, type AppStudyOverview, type AppStudySession, type AppStudyTask } from '../../api/contract';
-import { BREAK_MINUTES, endBreak, startBreak, useBreakUntil } from '../../blokken/breather';
+import { isSecretStudyBuilding, type AppLocale, type AppPlanning, type AppStudyOverview, type AppStudySession, type AppStudyTask } from '../../api/contract';
 import { buildingName, buildingSpan } from '../../blokken/buildings';
 import { countedSince, liveBuild, nextBuilding, type LiveBuild } from '../../blokken/clock';
 import { useLeftOff } from '../../blokken/leftOff';
 import { TOTAL_CLOCK_PREF } from '../../blokken/totalClock';
-import { asksSwitch, switchesTo, type NextStudy } from '../../blokken/next';
-import { plannedLeft } from '../../blokken/planned';
-import { tasksOfSubject } from '../../blokken/sessionTasks';
+import { switchesTo, type NextStudy } from '../../blokken/next';
 import { skyColor, useDarkness } from '../../blokken/daylight';
 import { themeToday } from '../../blokken/kerst';
 import { lookAt } from '../../blokken/sprites';
 import { CAN_LOCK, missingPermissions, setFocusChoice } from '../../focus';
-import { decksFor, dueCards, useDecks } from '../../flashcards';
 import { formatTime } from '../../format';
 import { t } from '../../i18n';
 import { useHeadFrame } from '../../layout';
-import { alertNotificationsDenied } from '../../localNotifications';
-import { todayKey } from '../../monthGrid';
 import { useApp } from '../../state/app';
 import { getPref } from '../../storage';
 import { IS_DARK, IS_NAVY } from '../../theme/mode';
@@ -28,10 +22,10 @@ import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../../theme/tokens';
 import { CARD_SHADOW } from '../HomeSection';
 import { Sheet } from '../planning/PlanningSheets';
 import { Button, Card, CardList } from '../ui';
-import { BuildingImage, Choices } from './blokArt';
+import { BuildingImage } from './blokArt';
 import { BlokKlok } from './BlokKlok';
 import { CANNOT_LOCK, LockLine, lockRequired } from './BlokSlot';
-import { TaskAdder, TaskList } from './BlokTaken';
+import { TaskList } from './BlokTaken';
 import { SubjectPicker } from './BlokVak';
 import { FocusSheet } from './FocusSheet';
 
@@ -64,7 +58,6 @@ export function BlokBezig({
   planning,
   onSubject,
   onDocuments,
-  onCards,
   wish,
   onWish,
   onNoWish,
@@ -93,9 +86,7 @@ export function BlokBezig({
   onSubject: (subject: string) => void;
   /** De documenten van je vak op Burgieclan; ontbreekt als het geen vak van daar is. */
   onDocuments?: () => void;
-  /** De flashcards van je vak; enkel te zien als je er hebt. */
-  onCards: () => void;
-  /** Een taak of vak waarvan je de timer aantikte terwijl deze teller al liep (`src/blokken/next.ts`). */
+  /** Een ander vak (met misschien een taak) waarvan je de timer aantikte terwijl deze teller al liep (`src/blokken/next.ts`). */
   wish: NextStudy | null;
   onWish: (wish: NextStudy) => void;
   onNoWish: () => void;
@@ -118,12 +109,8 @@ export function BlokBezig({
   const draftRef = useRef('');
   const subject = session.subject?.trim() ?? '';
   const left = useLeftOff()(subject);
-  const decks = decksFor(useDecks().decks, subject).filter((deck) => deck.cards.length > 0);
-  const cards = decks.reduce((sum, deck) => sum + dueCards(deck, todayKey()).length, 0);
   const tasks = session.build?.tasks ?? [];
   const firstOpen = tasks.findIndex((task) => !task.done);
-  // Wat je vandaag voor dit vak plande en nog niet bij je taken staat.
-  const plannedToday = plannedLeft(planning, session.subject, tasks, todayKey());
   const dusk = useDarkness();
   // Breed is de kop een kaart met lucht errond; de werf eronder is dan even breed.
   const frame = useHeadFrame();
@@ -139,8 +126,6 @@ export function BlokBezig({
   const site = IS_DARK || IS_NAVY ? COLORS.band : skyColor(COLORS.yellow, COLORS.band, dusk);
   const { locale } = useApp();
   const { big, line } = clockText(session, live, elapsed, locale);
-  // Een gewone pauze heeft geen lengte; een pomodoro telt de hare zelf af.
-  const openBreak = session.paused && !live?.pomodoro?.manual;
   // Intake #48 (21 december 2026): hoeveel je vandaag in totaal al studeerde, als je dat aanzette.
   // `todaySeconds` telt de lopende sessie mee tot het antwoord van de server; de rest telt hier.
   const today = getPref(TOTAL_CLOCK_PREF) === '1' ? overview.todaySeconds + countedSince(session, elapsed) : null;
@@ -211,7 +196,7 @@ export function BlokBezig({
       ) : null}
 
       <View style={styles.body}>
-        {away || !wish ? null : <SwitchCard build={session.build?.id ?? ''} wish={wish} subject={subject} tasks={tasks} busy={busy} onYes={() => onWish(wish)} onNo={onNoWish} />}
+        {away || !wish ? null : <SwitchCard wish={wish} subject={subject} busy={busy} onYes={() => onWish(wish)} onNo={onNoWish} />}
         {away ?? (
           <>
             <View style={styles.time}>
@@ -292,8 +277,6 @@ export function BlokBezig({
               <Control label={t('Stoppen', 'Stop')} icon={Square} primary disabled={busy} onPress={stop} />
             </View>
 
-            {openBreak ? <BreakLength subject={session.subject} /> : null}
-
             {fragile ? (
               <Text style={styles.warn}>
                 {t(
@@ -306,7 +289,7 @@ export function BlokBezig({
         )}
 
         <CardList>
-          {session.build ? (
+          {session.build && tasks.length > 0 ? (
             <View key="taken">
               <Pressable
                 accessibilityRole="button"
@@ -316,21 +299,14 @@ export function BlokBezig({
               >
                 <Text style={styles.rowTitle}>{t('Taken', 'Tasks')}</Text>
                 <Text style={styles.rowValue}>
-                  {tasks.length > 0
-                    ? t(`${tasks.filter((task) => task.done).length} van ${tasks.length}`, `${tasks.filter((task) => task.done).length} of ${tasks.length}`)
-                    : plannedToday.length > 0
-                      ? t(`${plannedToday.length} gepland`, `${plannedToday.length} planned`)
-                      : t('Toevoegen', 'Add')}
+                  {t(`${tasks.filter((task) => task.done).length} van ${tasks.length}`, `${tasks.filter((task) => task.done).length} of ${tasks.length}`)}
                 </Text>
                 <View style={showTasks ? styles.flipped : null}>
                   <ChevronDown color={COLORS.muted} size={18} />
                 </View>
               </Pressable>
               {showTasks ? (
-                <>
-                  <TaskList tasks={tasks} removable onChange={(next) => onTasks(session.build!.id, next)} />
-                  <TaskAdder tasks={tasks} planned={plannedToday} onChange={(next) => onTasks(session.build!.id, next)} />
-                </>
+                <TaskList tasks={tasks} onChange={(next) => onTasks(session.build!.id, next)} />
               ) : firstOpen >= 0 ? (
                 // Dicht zie je toch waar je mee bezig bent, en vink je het meteen af.
                 <TaskList
@@ -346,13 +322,6 @@ export function BlokBezig({
                 {t('Documenten op Burgieclan', 'Documents on Burgieclan')}
               </Text>
               <FileText color={COLORS.muted} size={18} />
-            </Pressable>
-          ) : null}
-          {decks.length > 0 ? (
-            <Pressable key="flashcards" accessibilityRole="button" onPress={onCards} style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
-              <Text style={styles.rowTitle}>Flashcards</Text>
-              {cards > 0 ? <Text style={styles.rowValue}>{t(`${cards} voor vandaag`, `${cards} for today`)}</Text> : null}
-              <GalleryHorizontalEnd color={COLORS.muted} size={18} />
             </Pressable>
           ) : null}
           {footer}
@@ -390,11 +359,6 @@ export function BlokBezig({
             onChange={chooseDraft}
             subjects={overview.subjects}
             planning={planning}
-            tasks={tasks.map((task) => task.text)}
-            onPlanned={(item) => {
-              setSubjectSheet(false);
-              onWish({ subject: item.subject || subject, task: item.task });
-            }}
             onDone={closeSubjects}
           />
         </Sheet>
@@ -419,96 +383,34 @@ export function BlokBezig({
  * gebeurde er dan niets, en gingen je uren naar het vak waar je al mee bezig was.
  */
 function SwitchCard({
-  build,
   wish,
   subject,
-  tasks,
   busy,
   onYes,
   onNo,
 }: {
-  build: string;
   wish: NextStudy;
   subject: string;
-  tasks: AppStudyTask[];
   busy: boolean;
   onYes: () => void;
   onNo: () => void;
 }) {
   const other = switchesTo(wish, subject);
-  // "Hoofdstuk 1" van een ander vak is niet deze taak.
-  const own = tasksOfSubject(build, tasks, subject, other ?? subject);
-  const known = own.some((task) => task.text === wish.task);
-  const full = !known && tasks.length >= STUDY_MAX_TASKS;
-  if (!asksSwitch(wish, subject, own)) return null;
+  if (!other) return null;
   return (
     <Card style={styles.switch}>
-      <Text style={styles.switchTitle}>
-        {other ? t(`Overschakelen naar ${other}?`, `Switch to ${other}?`) : t('Deze taak erbij?', 'Add this task?')}
-      </Text>
+      <Text style={styles.switchTitle}>{t(`Overschakelen naar ${other}?`, `Switch to ${other}?`)}</Text>
       <Text style={styles.switchText}>
         {[
-          wish.task && !known
-            ? full
-              ? t(`"${wish.task}" past er niet meer bij: je hebt al ${STUDY_MAX_TASKS} taken.`, `"${wish.task}" does not fit: you already have ${STUDY_MAX_TASKS} tasks.`)
-              : other
-                ? t(`"${wish.task}" komt bij je taken.`, `"${wish.task}" is added to your tasks.`)
-                : wish.task
-            : null,
-          other ? t('Je gebouw bouwt verder.', 'Your building keeps growing.') : null,
-          other && subject ? t(`De tijd tot nu blijft bij ${subject}.`, `The time so far stays with ${subject}.`) : null,
+          t('Je gebouw bouwt verder.', 'Your building keeps growing.'),
+          subject ? t(`De tijd tot nu blijft bij ${subject}.`, `The time so far stays with ${subject}.`) : null,
         ]
           .filter(Boolean)
           .join(' ')}
       </Text>
-      {other || !full ? (
-        <Button label={other ? t('Overschakelen', 'Switch') : t('Toevoegen', 'Add')} busy={busy} onPress={onYes} />
-      ) : null}
-      <Button
-        label={other ? (subject ? t(`Verder met ${subject}`, `Continue with ${subject}`) : t('Nee', 'No')) : full ? t('Oké', 'OK') : t('Nee', 'No')}
-        variant="ghost"
-        onPress={onNo}
-      />
+      <Button label={t('Overschakelen', 'Switch')} busy={busy} onPress={onYes} />
+      <Button label={subject ? t(`Verder met ${subject}`, `Continue with ${subject}`) : t('Nee', 'No')} variant="ghost" onPress={onNo} />
     </Card>
-  );
-}
-
-/** Een seintje na je pauze, zoals na een sessie (`BlokKlaar`). Je teller hervat je zelf. */
-function BreakLength({ subject }: { subject: string | null }) {
-  const { locale } = useApp();
-  const until = useBreakUntil();
-  const [minutes, setMinutes] = useState<number | null>(null);
-  // Op het web bestaat er geen melding, en dan zou de keuze niets doen.
-  if (Platform.OS === 'web') return null;
-  const choose = (next: number | null) => {
-    if (next === null || next === minutes) {
-      setMinutes(null);
-      endBreak();
-      return;
-    }
-    setMinutes(next);
-    void startBreak(next, subject).then((allowed) => {
-      if (allowed) return;
-      // Zonder melding is de keuze hier niets waard: je pauze loopt op de teller zelf.
-      endBreak();
-      alertNotificationsDenied();
-    });
-  };
-  return (
-    <View style={styles.break}>
-      <Text style={styles.hint}>
-        {until > 0 && until <= Date.now()
-          ? t('Je pauze is voorbij.', 'Your break is over.')
-          : until > 0
-          ? t(`Je krijgt een melding om ${formatTime(new Date(until).toISOString(), locale)}.`, `You get a notification at ${formatTime(new Date(until).toISOString(), locale)}.`)
-          : t('Een melding als je pauze om is?', 'A notification when your break is over?')}
-      </Text>
-      <Choices
-        value={until > 0 ? minutes : null}
-        options={BREAK_MINUTES.map((value) => ({ value: value as number | null, label: `${value} min` }))}
-        onChange={choose}
-      />
-    </View>
   );
 }
 

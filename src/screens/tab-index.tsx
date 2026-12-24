@@ -25,7 +25,6 @@ import { fetchCalendar, fetchMedia, fetchMyTickets, fetchTheokot, fetchToday } f
 import { messageFor, useResource } from '../api/useResource';
 import { AlmaToday } from '../components/AlmaToday';
 import { syncBlokReminders } from '../blokReminders';
-import { syncLessonReminders } from '../lessonReminders';
 import { BlokToday } from '../components/BlokToday';
 import { CroppedPhoto } from '../components/CroppedPhoto';
 import { ExamLine, examLineOf, useExamPromptDeclined } from '../components/ExamLine';
@@ -189,9 +188,6 @@ export default function HomeScreen() {
   useEffect(() => {
     if (block) syncBlokReminders(block);
   }, [block]);
-  useEffect(() => {
-    if (planning) syncLessonReminders(planning);
-  }, [planning]);
   // "Nee bedankt" onder de vraag om je examens: dan deze examenperiode niet meer vragen.
   const [examPromptDeclined, declineExamPrompt] = useExamPromptDeclined(day);
   const examLine = useMemo(() => {

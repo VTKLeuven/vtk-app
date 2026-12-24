@@ -3,21 +3,15 @@ import { t } from '../i18n';
 import { alertNotificationsDenied, allowLocalNotifications } from '../localNotifications';
 import { SettingGroup, SettingSwitch, SettingTime } from './SettingRow';
 
-/** De twee meldingen uit je blokkalender, onder Meldingen (`src/blokReminders.ts`). */
+/** De melding uit je blokkalender, onder Meldingen (`src/blokReminders.ts`). */
 export function BlokReminders() {
   const settings = useBlokReminders();
-  const toggle = async (key: 'exam' | 'day' | 'always', next: boolean) => {
+  const toggle = async (key: 'day' | 'always', next: boolean) => {
     if (next && !(await allowLocalNotifications())) return alertNotificationsDenied();
     updateBlokReminders({ [key]: next });
   };
   return (
     <SettingGroup title={t('Blokkalender', 'Exam calendar')}>
-      <SettingSwitch
-        label={t('Morgen examen', 'Exam tomorrow')}
-        hint={t('De avond voor een examen, om 20:00.', 'The evening before an exam, at 20:00.')}
-        value={settings.exam}
-        onChange={(next) => void toggle('exam', next)}
-      />
       <SettingSwitch
         label={t('Wat je vandaag wil doen', 'What you want to do today')}
         hint={t("'s Ochtends, op een dag waarvoor je iets plande.", 'In the morning, on a day you planned something for.')}

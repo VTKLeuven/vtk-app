@@ -6,7 +6,7 @@ import type { AppPlanningTask } from '../../api/contract';
 import { t } from '../../i18n';
 import { dayDistance, type BlokView as Blok } from '../../planning/blok';
 import { addDays, shortDay } from '../../planning/grid';
-import { repeatDays } from '../../planning/spread';
+import { repeatDays } from '../../planning/moves';
 import type { PlanningHandle } from '../../planning/usePlanning';
 import { COLORS, FONTS, SPACING, TYPE } from '../../theme/tokens';
 import { Button } from '../ui';

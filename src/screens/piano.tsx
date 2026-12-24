@@ -1,4 +1,4 @@
-import { CalendarPlus, ChevronDown, Music } from 'lucide-react-native';
+import { ChevronDown, Music } from 'lucide-react-native';
 import { useState } from 'react';
 import { Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 
@@ -18,7 +18,6 @@ import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../theme/tokens';
 import { t } from '../i18n';
 import { TabBarSpacer } from '../components/TabBar';
 import { useKeepFresh } from '../useKeepFresh';
-import { chooseCalendar } from '../addToCalendar';
 
 /**
  * De piano in het kasteel reserveren.
@@ -35,7 +34,7 @@ import { chooseCalendar } from '../addToCalendar';
  */
 export default function PianoScreen() {
   const router = useTabRouter();
-  const { locale, viewer, bootstrap } = useApp();
+  const { locale, viewer } = useApp();
   const resource = useResource('piano', () => fetchPiano(locale), locale, viewer !== null);
   useKeepFresh(resource.reload);
   const [busy, setBusy] = useState<string | null>(null);
@@ -164,30 +163,6 @@ export default function PianoScreen() {
                       {formatTime(slot.startsAt, locale)} {t('tot', 'to')} {formatTime(slot.endsAt, locale)}
                     </Text>
                   </View>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={t(
-                      `${formatDay(slot.startsAt, locale)} om ${formatTime(slot.startsAt, locale)} in je agenda zetten`,
-                      `Add ${formatDay(slot.startsAt, locale)} at ${formatTime(slot.startsAt, locale)} to your calendar`,
-                    )}
-                    hitSlop={6}
-                    onPress={() =>
-                      chooseCalendar(
-                        {
-                          title: 'Piano',
-                          start: slot.startsAt,
-                          end: slot.endsAt,
-                          location: t('Pianolokaal, Kasteel van Arenberg', 'Piano room, Arenberg Castle'),
-                          notes: t('Laat je dit uur los, haal dit dan zelf weg.', 'If you release this slot, remove this yourself.'),
-                        },
-                        locale,
-                        bootstrap?.abilities?.planning === true,
-                      )
-                    }
-                    style={({ pressed }) => [styles.calendar, pressed && styles.calendarPressed]}
-                  >
-                    <CalendarPlus size={17} color={COLORS.strong} />
-                  </Pressable>
                   <SlotAction
                     label={t('Loslaten', 'Release')}
                     kind="quiet"
@@ -511,8 +486,6 @@ const styles = StyleSheet.create({
   divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: COLORS.line2 },
   rowTitle: { fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.ink },
   rowDetail: { ...TYPE.small, color: COLORS.muted, fontVariant: ['tabular-nums'] },
-  calendar: { width: 36, height: 36, borderRadius: 18, backgroundColor: COLORS.paper2, alignItems: 'center', justifyContent: 'center' },
-  calendarPressed: { opacity: 0.6 },
   mineMark: {
     width: 34,
     height: 34,

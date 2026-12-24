@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Keyboard, Platform } from 'react-native';
+import { Dimensions, Keyboard, Platform } from 'react-native';
 
 /**
  * Hoeveel het klavier onderaan het scherm inneemt, nul wanneer het weg is.
@@ -23,7 +23,10 @@ export function useKeyboardInset() {
     const ios = Platform.OS === 'ios';
     const show = Keyboard.addListener(
       ios ? 'keyboardWillChangeFrame' : 'keyboardDidShow',
-      (event) => setInset(event.endCoordinates.height),
+      ({ endCoordinates: end }) =>
+        // Op iOS komt dit event ook als het klavier weggaat, met zijn volle hoogte maar onder het scherm:
+        // enkel wat er echt van te zien is, telt. Anders bleef er onderaan een blad een lege strook staan.
+        setInset(ios ? Math.max(0, Math.min(end.height, Dimensions.get('screen').height - end.screenY)) : end.height),
     );
     const hide = Keyboard.addListener(ios ? 'keyboardWillHide' : 'keyboardDidHide', () =>
       setInset(0),

@@ -39,6 +39,7 @@ import {
   type Ref,
 } from '../../planning/grid';
 import { buildBlok } from '../../planning/blok';
+import { useExamParts } from '../../planning/examParts';
 import { nowInLeuven } from '../../planning/now';
 import { buildSemester, defaultSemester, semesterKeys, semesterName, type Totals } from '../../planning/overview';
 import { firstName, type FriendLesson } from '../../planning/friends';
@@ -310,7 +311,8 @@ export const PlanningView = memo(function PlanningView({
   const friendView = friends.view;
   // Vandaag van de klok, zoals in Blok: anders kon een vak na middernacht in de twee een andere kleur hebben.
   const { date: clockToday } = nowInLeuven();
-  const blok = useMemo(() => (data ? buildBlok({ ...data, today: clockToday }) : null), [data, clockToday]);
+  const examParts = useExamParts();
+  const blok = useMemo(() => (data ? buildBlok({ ...data, today: clockToday }, examParts) : null), [data, clockToday, examParts]);
   const phoneEvents = phone.events;
   const content = useMemo(
     () => (data ? contentByDay(data, showHidden, friendView, blok, phoneEvents) : new Map<string, DayContent>()),

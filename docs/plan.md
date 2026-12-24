@@ -1310,15 +1310,17 @@ wijziging aan het contract, geen nieuwe route op de server.
   staat, de ronde knop, meldingen, je station en bib. Profiel gaat enkel nog over je account.
   Meldingen heeft dezelfde vorm.
 - **De blokkalender als planner**: taken en examens verplaatsen, de studietimer starten vanuit een
-  taak, leerstof verdelen over dagen, en per vak hoever je staat en hoelang je eraan zat.
+  taak, en per vak hoever je staat en hoelang je eraan zat.
 - **Per vak alles op één blad** in de blokkalender: examen met lokaal en notitie (enkel op het toestel),
-  open taken, timer, documenten, leerstof verdelen en open taken herverdelen.
+  open taken, timer en documenten.
+- **Meerdere vakken in één examen** (24 december): vakken die apart in je lessenrooster staan, koppel je aan
+  hetzelfde examen, en je studietijd zie je per vak en samen. Enkel op het toestel.
 - **Samen blokken hangt aan je planning**: taken van vandaag kies je in één tik en vink je op beide
-  plaatsen af. Je vak en open taken blijven staan tussen twee sessies, je kan tijdens een sessie
-  een taak toevoegen, er is een grote klok, en een pauze met een melding erna.
-- **Vandaag blokken** op Home, en twee lokale meldingen (de avond voor een examen, en 's ochtends je
-  dag), standaard uit.
-- **Punten berekenen**: gemiddelde op studiepunten, en wat je nog nodig hebt. Enkel op het toestel.
+  plaatsen af. Je vak en open taken blijven staan tussen twee sessies, en er is een grote klok.
+- **Vandaag blokken** op Home, en een lokale melding met je dag, standaard uit.
+- **Weer weggehaald na feedback** (24 december): leerstof verdelen en herverdelen, punten berekenen, proefexamen,
+  flashcards, het pauzevoorstel, taken toevoegen tijdens een sessie, en de meldingen voor lessen, deadlines en
+  de avond voor een examen.
 - **Zoeken** vindt ook schermen, instellingen en liedjes, en onthoudt je laatste zoektermen.
 - **Geen scherm zonder terugknop meer**: laden en een fout houden de kop (`ScreenState`), en een
   scherm dat crasht toont een melding in plaats van de hele app mee te nemen (`ScreenCrash`).
