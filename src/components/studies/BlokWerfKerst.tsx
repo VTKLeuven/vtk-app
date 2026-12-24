@@ -16,7 +16,8 @@ import { Kerstbal, Slinger, Sneeuwval, useWieg } from '../Kerst';
  * slinger onder de tabbladen, en een besneeuwde heuvel waar de klok in staat. De lucht volgt de
  * zon, zoals anders; `src/kerst.ts` zegt wanneer dit alles er staat.
  *
- * Het scherm waar je je gebouw kiest (`BlokStart`) heeft dezelfde slinger en heuvel (voorstel 2 uit
+ * Het scherm waar je je gebouw kiest (`BlokStart`) heeft dezelfde heuvel, zonder slinger: die vond de
+ * gebruiker daar te druk (voorstel 2 uit
  * https://claude.ai/artifact/6nW67zw9mGpDzZCXzDaP6z). Ook daar volgt de lucht de zon: het paars
  * van het voorstel is die van de schemer.
  */
@@ -85,8 +86,8 @@ export const KerstBackdrop = memo(function KerstBackdrop({ onHeight }: { onHeigh
 /**
  * De lucht achter de werf, met de slinger. `sky` is haar kleur nu en `dusk` hoe donker het is;
  * `head` hoe hoog de kop is, zodat het papier en de sneeuw onder zijn ronde hoeken doorlopen.
- * `strip`: zoveel blijft er onder de slinger over de hele breedte vrij van figuurtjes, voor tekst
- * boven je gebouw.
+ * `strip`: zoveel blijft er bovenaan over de hele breedte vrij van figuurtjes, voor tekst boven je
+ * gebouw; dan hangt er ook geen slinger.
  */
 export const KerstLucht = memo(function KerstLucht({
   sky,
@@ -105,7 +106,7 @@ export const KerstLucht = memo(function KerstLucht({
   const from = Math.max(0, head - UNDER);
   const middle = width / 2;
   const paper = useMemo(() => {
-    const top = SLINGER_ROOM + UNDER + 6;
+    const top = strip > 0 ? UNDER : SLINGER_ROOM + UNDER + 6;
     const clear = [{ x: middle - 104, y: top + strip, width: 208, height: 260 }];
     if (strip > 0) clear.push({ x: 0, y: top, width, height: strip });
     return inpakpapier(width, height, clear, from);
@@ -139,11 +140,13 @@ export const KerstLucht = memo(function KerstLucht({
           {layer(KERST.paper, KERST.paperTree, Math.max(0, 1 - 2 * night))}
           {layer(KERST.night.paper, KERST.night.paperTree, Math.max(0, 2 * night - 1))}
           <Sneeuwval width={width} height={FIELD} count={46} color={KERST.flake} opacity={0.85} offset={from} />
-          <View style={[styles.garland, { width }]}>
-            <Slinger width={width} anchors={anchors} />
-            <Kerstbal x={middle - 139} sway={sway} index={0} colors={balls} />
-            <Kerstbal x={middle + 157} sway={sway} index={1} big colors={balls} />
-          </View>
+          {strip > 0 ? null : (
+            <View style={[styles.garland, { width }]}>
+              <Slinger width={width} anchors={anchors} />
+              <Kerstbal x={middle - 139} sway={sway} index={0} colors={balls} />
+              <Kerstbal x={middle + 157} sway={sway} index={1} big colors={balls} />
+            </View>
+          )}
         </>
       ) : null}
     </View>

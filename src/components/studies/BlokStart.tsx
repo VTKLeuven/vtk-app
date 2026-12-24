@@ -478,7 +478,7 @@ export function BlokStart({
     return (
       <View>
         <View style={styles.site}>
-          <KerstLucht sky={air.sky} dusk={dusk} head={headHeight} strip={92} />
+          <KerstLucht sky={air.sky} dusk={dusk} head={headHeight} strip={96} />
           <View style={styles.modesKerst}>{modes}</View>
           <View>
             <View style={[styles.hill, hill]}>
@@ -711,8 +711,8 @@ const styles = StyleSheet.create({
   // Tot tegen de rand van het scherm, zodat de buren eruit steken.
   pager: { marginHorizontal: -SPACING.lg, flexGrow: 0 },
   pagerEdge: { flexGrow: 0 },
-  // Schuift onder de ronde hoeken van de kop door; de slinger met haar ballen hangt boven de keuze.
-  site: { marginTop: -32, paddingTop: 32 + 64, gap: SPACING.xs },
+  // Schuift onder de ronde hoeken van de kop door.
+  site: { marginTop: -32, paddingTop: 32 + SPACING.md, gap: SPACING.xs },
   modesKerst: { paddingHorizontal: SPACING.lg },
   hill: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   snow: { gap: SPACING.sm, paddingTop: SPACING.xs, paddingHorizontal: SPACING.lg, paddingBottom: SPACING.xl },

@@ -308,8 +308,8 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
      examen een cadeaukaartje, en hebben de openingsuren een lint met een strik en geen sneeuw.
      Op de werf staat de klok in de sneeuw, tilt de kraan pakjes, en is het gebouw in het beeld
      van Winter, ook zonder dat thema. **Ook het kiezen van je gebouw** (`BlokStart` met `kerst`, voorstel 2
-     uit https://claude.ai/artifact/6nW67zw9mGpDzZCXzDaP6z) staat op die heuvel, met de slinger onder
-     de kop; de lucht volgt daar ook de zon en blijft niet altijd paars, en `keuzeLucht` kiest per stand
+     uit https://claude.ai/artifact/6nW67zw9mGpDzZCXzDaP6z) staat op die heuvel, maar zonder slinger:
+     die vond de gebruiker daar te druk. De lucht volgt daar ook de zon en blijft niet altijd paars, en `keuzeLucht` kiest per stand
      kleuren die erop lezen. **Geen sneeuw op de tabbalk**, en geen kaart rond de klok:
      dat wilde de gebruiker uitdrukkelijk niet. Buiten die periode verandert er niets, en alles
      staat stil voor wie minder beweging vraagt.
