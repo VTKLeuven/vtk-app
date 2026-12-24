@@ -1,12 +1,16 @@
 import * as Haptics from 'expo-haptics';
-import { ArrowDown, ArrowUp } from 'lucide-react-native';
+import { ArrowDown, ArrowUp, Atom, Building2, CalendarDays, Gauge, Globe, Mountain, Thermometer, Waves, Weight, Zap } from 'lucide-react-native';
 import { useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { t } from '../../../i18n';
+import { useScreenSize } from '../../../layout';
 import { fmt } from '../../../spel/rounds';
 import { makeRng } from '../../../spel/random';
-import { COLORS, FONTS, PIXEL, SPACING } from '../../../theme/tokens';
+import { FONTS, PLAY, WORLDS } from '../../../theme/tokens';
+import { Hud, HudScore } from '../wereld/Hud';
+import { Key } from '../wereld/Key';
+import { Stage } from '../wereld/Stage';
 import type { GameProps } from './types';
 
 type Item = [string, string, number];
@@ -363,67 +367,100 @@ export function Schatten({ seed, onDone }: GameProps) {
   const name = (item: Item) => t(item[0], item[1]);
   const higherLabel = pair.group.higher ? t(...pair.group.higher) : t('Hoger', 'Higher');
   const lowerLabel = pair.group.lower ? t(...pair.group.lower) : t('Lager', 'Lower');
-  return (
-    <View style={styles.root}>
-      <View style={styles.head}>
-        <Text style={styles.streak}>{t(`${streak} op rij`, `${streak} in a row`)}</Text>
-        <Text style={styles.kind}>{t(...pair.group.label)}</Text>
-      </View>
-      <View style={[styles.card, styles.cardKnown]}>
-        <Text style={styles.name}>{name(pair.a)}</Text>
-        <Text style={styles.value}>{valueText(pair.group, pair.a[2])}</Text>
-      </View>
-      <Text style={styles.versus}>{t('en dan...', 'and then...')}</Text>
-      <View style={[styles.card, reveal === true && styles.cardGood, reveal === false && styles.cardBad]}>
-        <Text style={styles.name}>{name(pair.b)}</Text>
-        <Text style={styles.value}>{reveal === null ? '?' : valueText(pair.group, pair.b[2])}</Text>
-      </View>
-      <View style={styles.buttons}>
-        <Pressable accessibilityRole="button" onPress={() => guess(true)} style={({ pressed }) => [styles.button, pressed && styles.pressed]}>
-          <ArrowUp size={22} color={COLORS.onSelected} />
-          <Text style={styles.buttonText}>{higherLabel}</Text>
-        </Pressable>
-        <Pressable accessibilityRole="button" onPress={() => guess(false)} style={({ pressed }) => [styles.button, pressed && styles.pressed]}>
-          <ArrowDown size={22} color={COLORS.onSelected} />
-          <Text style={styles.buttonText}>{lowerLabel}</Text>
-        </Pressable>
-      </View>
+  const { tint, Icon } = LOOKS[pair.group.label[0]] ?? LOOKS.Hoogte;
+  const { height } = useScreenSize();
+  const keyHeight = height < 720 ? 84 : 112;
+  const panel = (item: Item, value: string, style: object | null) => (
+    <View style={[styles.side, style]}>
+      <Text style={[styles.name, name(item).length > 40 && styles.nameLong]}>{name(item)}</Text>
+      <Text style={[styles.value, height < 720 && styles.valueSmall]} adjustsFontSizeToFit numberOfLines={1}>
+        {value}
+      </Text>
     </View>
+  );
+  return (
+    <Stage
+      world={{ ...WORLDS.schatten, bg: tint }}
+      hud={
+        <Hud>
+          <View style={styles.kind}>
+            <Icon size={19} color={PLAY.accent} strokeWidth={2.4} />
+            <Text style={styles.kindText} numberOfLines={2}>
+              {t(...pair.group.label)}
+            </Text>
+          </View>
+          <HudScore value={streak} unit={t('op rij', 'in a row')} />
+        </Hud>
+      }
+      panel={
+        <View style={styles.buttons}>
+          {([true, false] as const).map((up) => {
+            const Arrow = up ? ArrowUp : ArrowDown;
+            const label = up ? higherLabel : lowerLabel;
+            return (
+              <Key key={label} label={label} tone={up ? UP : DOWN} height={keyHeight} onPress={() => guess(up)} style={styles.button}>
+                <Arrow size={keyHeight * 0.32} color="#0E1A36" strokeWidth={3} />
+                <Text style={styles.buttonText}>{label}</Text>
+              </Key>
+            );
+          })}
+        </View>
+      }
+    >
+      <View style={styles.pair}>
+        <View style={styles.motif} pointerEvents="none">
+          <Icon size={250} color="#FFFFFF" strokeWidth={1.4} opacity={0.1} />
+        </View>
+        {panel(pair.a, valueText(pair.group, pair.a[2]), null)}
+        <View style={styles.middle}>
+          <View style={styles.line} />
+          <Text style={styles.versus}>{t('en dan', 'and then')}</Text>
+          <View style={styles.line} />
+        </View>
+        {panel(
+          pair.b,
+          reveal === null ? '?' : valueText(pair.group, pair.b[2]),
+          reveal === true ? styles.good : reveal === false ? styles.bad : styles.asked,
+        )}
+      </View>
+    </Stage>
   );
 }
 
+const UP = { key: '#FFD23F', keyInk: '#0E1A36', keyEdge: '#C9981A' };
+const DOWN = { key: '#8FD3F4', keyInk: '#0E1A36', keyEdge: '#5DA3C6' };
+
+/** De kleur en het teken van een soort. Enkel sfeer: uit niets hier valt het antwoord af te leiden. */
+const LOOKS: Record<string, { tint: string; Icon: typeof ArrowUp }> = {
+  Hoogte: { tint: '#A4471F', Icon: Building2 },
+  'Hoogte boven de zeespiegel': { tint: '#1F6690', Icon: Mountain },
+  Snelheid: { tint: '#A8312B', Icon: Gauge },
+  Temperatuur: { tint: '#9A3D55', Icon: Thermometer },
+  Jaartal: { tint: '#5B3FA6', Icon: CalendarDays },
+  Dichtheid: { tint: '#3B5877', Icon: Weight },
+  Diameter: { tint: '#2F3F9E', Icon: Globe },
+  'Lengte van de rivier': { tint: '#14706E', Icon: Waves },
+  Atoomnummer: { tint: '#7E3770', Icon: Atom },
+  Spanning: { tint: '#7A5600', Icon: Zap },
+};
+
 const styles = StyleSheet.create({
-  root: { gap: SPACING.md },
-  head: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
-  streak: { fontFamily: FONTS.bold, fontSize: 22, color: COLORS.strong },
-  kind: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.muted },
-  card: {
-    borderRadius: 22,
-    padding: SPACING.lg,
-    minHeight: 120,
-    backgroundColor: PIXEL.tiles.fog,
-    justifyContent: 'center',
-    gap: 6,
-    borderWidth: 3,
-    borderColor: 'transparent',
-  },
-  cardKnown: { backgroundColor: PIXEL.tiles.yellow },
-  cardGood: { borderColor: PIXEL.green },
-  cardBad: { borderColor: PIXEL.red },
-  name: { fontFamily: FONTS.semibold, fontSize: 18, color: PIXEL.ink },
-  value: { fontFamily: FONTS.bold, fontSize: 30, color: PIXEL.ink },
-  versus: { fontFamily: FONTS.medium, fontSize: 14, color: COLORS.muted, textAlign: 'center' },
-  buttons: { flexDirection: 'row', gap: SPACING.sm },
-  button: {
-    flex: 1,
-    height: 60,
-    borderRadius: 999,
-    backgroundColor: COLORS.selected,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: SPACING.sm,
-  },
-  pressed: { opacity: 0.8 },
-  buttonText: { fontFamily: FONTS.semibold, fontSize: 17, color: COLORS.onSelected },
+  kind: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  kindText: { flex: 1, fontFamily: FONTS.semibold, fontSize: 14, lineHeight: 17, color: PLAY.hudInk },
+  pair: { flex: 1, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 12, width: '100%', maxWidth: 560, alignSelf: 'center' },
+  motif: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'flex-start' },
+  side: { flex: 1, borderRadius: 28, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 18, gap: 6 },
+  asked: { backgroundColor: 'rgba(8, 14, 32, 0.42)' },
+  good: { backgroundColor: '#1C8A57' },
+  bad: { backgroundColor: '#C22B22' },
+  name: { fontFamily: FONTS.bold, fontSize: 24, lineHeight: 30, color: '#FFFFFF', textAlign: 'center' },
+  nameLong: { fontSize: 20, lineHeight: 25 },
+  value: { fontFamily: FONTS.bold, fontSize: 52, lineHeight: 62, color: '#FFD23F', textAlign: 'center', fontVariant: ['tabular-nums'] },
+  valueSmall: { fontSize: 40, lineHeight: 47 },
+  middle: { flexDirection: 'row', alignItems: 'center', gap: 12, marginVertical: 8 },
+  line: { flex: 1, height: 2, backgroundColor: 'rgba(255, 255, 255, 0.35)' },
+  versus: { fontFamily: FONTS.semibold, fontSize: 15, color: '#FFFFFF' },
+  buttons: { flexDirection: 'row', gap: 12 },
+  button: { flex: 1 },
+  buttonText: { fontFamily: FONTS.bold, fontSize: 22, color: '#0E1A36' },
 });

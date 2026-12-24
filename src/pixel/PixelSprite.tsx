@@ -2,7 +2,6 @@ import { memo, useMemo } from 'react';
 import { View, type StyleProp, type ViewStyle } from 'react-native';
 import Svg, { Rect } from 'react-native-svg';
 
-import { PIXEL, type PixelTile } from '../theme/tokens';
 
 /**
  * Een sprite: rijen tekens, elk teken één pixel. `.` is leeg; de andere tekens
@@ -64,37 +63,3 @@ export const PixelSprite = memo(function PixelSprite({
     </View>
   );
 });
-
-/** Een sprite op haar pastel tegel, zoals de avatars. */
-export function PixelTileView({
-  sprite,
-  tile,
-  size,
-  radius,
-  style,
-}: {
-  sprite: Sprite;
-  tile: PixelTile;
-  size: number;
-  radius?: number;
-  style?: StyleProp<ViewStyle>;
-}) {
-  return (
-    <View
-      style={[
-        {
-          width: size,
-          height: size,
-          borderRadius: radius ?? size * 0.26,
-          backgroundColor: PIXEL.tiles[tile],
-          alignItems: 'center',
-          justifyContent: 'center',
-          overflow: 'hidden',
-        },
-        style,
-      ]}
-    >
-      <PixelSprite sprite={sprite} size={size * 0.72} />
-    </View>
-  );
-}

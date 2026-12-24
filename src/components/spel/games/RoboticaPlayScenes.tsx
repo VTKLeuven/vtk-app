@@ -27,7 +27,7 @@ import {
 } from '../../../spel/roboticaReach';
 import { FONTS, PIXEL } from '../../../theme/tokens';
 import { CART, CartBody, cartJoints } from './RoboticaMachines';
-import { clamp, deg, Grid, INK, SCENE_H, SCENE_W, Spark } from './RoboticaParts';
+import { clamp, deg, Grid, INK, SCENE_H, SCENE_W, Spark, STRIP_H } from './RoboticaParts';
 
 /**
  * De drie doe-rondes van Robotdokter (december 2026), zonder React Native: de
@@ -39,7 +39,6 @@ import { clamp, deg, Grid, INK, SCENE_H, SCENE_W, Spark } from './RoboticaParts'
  * - Wees zelf de regelaar (`roboticaBalance.ts`): een slinger op een kar, met de hand.
  */
 
-export const STRIP_H = 58;
 const ease = (f: number) => (f <= 0 ? 0 : f >= 1 ? 1 : f * f * (3 - 2 * f));
 const lerp = (a: number[], b: number[], f: number) => a.map((value, index) => value + (b[index] - value) * f);
 const decimal = (value: number, digits = 1) => (IS_EN ? value.toFixed(digits) : value.toFixed(digits).replace('.', ','));
@@ -162,7 +161,7 @@ function MiniRobot({ x, y, opacity, solid = false }: { x: number; y: number; opa
     <G opacity={opacity}>
       <Line x1={x} y1={y - 16} x2={x} y2={y - 21} stroke={INK} strokeWidth={1.5} />
       <Circle cx={x} cy={y - 22} r={2} fill={solid ? PIXEL.red : PIXEL.orange} />
-      <Rect x={x - 7.5} y={y - 16} width={15} height={13} rx={3.5} fill={solid ? PIXEL.yellow : PIXEL.white} stroke={INK} strokeWidth={1.5} />
+      <Rect x={x - 7.5} y={y - 16} width={15} height={13} rx={3.5} fill={solid ? PIXEL.yellow : PIXEL.white} />
       <Rect x={x - 5} y={y - 13} width={10} height={4.5} rx={1.5} fill={PIXEL.navy} />
       <Circle cx={x - 2.2} cy={y - 10.8} r={1} fill={PIXEL.yellow} />
       <Circle cx={x + 2.2} cy={y - 10.8} r={1} fill={PIXEL.yellow} />
@@ -176,7 +175,7 @@ function MiniRobot({ x, y, opacity, solid = false }: { x: number; y: number; opa
 function SeenIcon({ x, y, door, match, opacity }: { x: number; y: number; door: boolean; match: boolean; opacity: number }) {
   return (
     <G opacity={opacity}>
-      <Circle cx={x} cy={y} r={8} fill={match ? PIXEL.green : PIXEL.red} stroke={INK} strokeWidth={1.2} />
+      <Circle cx={x} cy={y} r={8} fill={match ? PIXEL.green : PIXEL.red} />
       {door ? (
         <G>
           <Rect x={x - 3} y={y - 5} width={6} height={10} rx={1} fill={PIXEL.wood} stroke={PIXEL.white} strokeWidth={1} />
@@ -232,7 +231,7 @@ export function LocalizeScene({
       {doors.map((door, cell) =>
         door ? (
           <G key={cell}>
-            <Rect x={cellX(cell) - 9} y={68} width={18} height={floor - 68} rx={2} fill={PIXEL.wood} stroke={INK} strokeWidth={1.5} />
+            <Rect x={cellX(cell) - 9} y={68} width={18} height={floor - 68} rx={2} fill={PIXEL.wood} />
             <Rect x={cellX(cell) - 6} y={73} width={12} height={20} rx={1} fill="none" stroke={INK} strokeWidth={0.8} opacity={0.5} />
             <Rect x={cellX(cell) - 6} y={98} width={12} height={24} rx={1} fill="none" stroke={INK} strokeWidth={0.8} opacity={0.5} />
             <Circle cx={cellX(cell) + 5} cy={97} r={1.6} fill={PIXEL.gold} />
@@ -242,7 +241,7 @@ export function LocalizeScene({
       {selected !== null ? (
         <G>
           <Rect x={CELL_X0 + selected * CELL_W + 1} y={floor} width={CELL_W - 2} height={SCENE_H - floor} fill={PIXEL.yellow} opacity={0.55} />
-          <Path d={`M${cellX(selected) - 7},48 l14,0 l-7,10 z`} fill={PIXEL.yellow} stroke={INK} strokeWidth={1.5} />
+          <Path d={`M${cellX(selected) - 7},48 l14,0 l-7,10 z`} fill={PIXEL.yellow} />
         </G>
       ) : null}
       {/* Wat de robot gelooft: een schim per vak, zo vol als hij er zeker van is. */}
@@ -262,7 +261,7 @@ export function LocalizeScene({
             correct ? (
               <G>
                 <Spark x={cellX(truth)} y={112} size={10 + 4 * Math.sin(revealT * 8)} color={PIXEL.yellow} />
-                <Circle cx={cellX(truth)} cy={112} r={10} fill={PIXEL.green} stroke={INK} strokeWidth={1.5} />
+                <Circle cx={cellX(truth)} cy={112} r={10} fill={PIXEL.green} />
                 <Path d={`M${cellX(truth) - 5},112 l3.5,3.5 l6.5,-7`} stroke={PIXEL.white} strokeWidth={2.5} fill="none" strokeLinecap="round" strokeLinejoin="round" />
               </G>
             ) : (
@@ -270,7 +269,7 @@ export function LocalizeScene({
                 <Circle cx={cellX(truth)} cy={140} r={16} fill="none" stroke={PIXEL.green} strokeWidth={2.5} />
                 {selected !== null ? (
                   <G>
-                    <Circle cx={cellX(selected)} cy={112} r={10} fill={PIXEL.red} stroke={INK} strokeWidth={1.5} />
+                    <Circle cx={cellX(selected)} cy={112} r={10} fill={PIXEL.red} />
                     <Path d={`M${cellX(selected) - 4},108 l8,8 M${cellX(selected) + 4},108 l-8,8`} stroke={PIXEL.white} strokeWidth={2.5} strokeLinecap="round" />
                   </G>
                 ) : null}
@@ -281,7 +280,7 @@ export function LocalizeScene({
       ) : null}
       {/* Wat de sensor nu ziet. */}
       <G>
-        <Rect x={hudX} y={8} width={312 - hudX} height={24} rx={12} fill={PIXEL.navy} stroke={INK} strokeWidth={1.5} />
+        <Rect x={hudX} y={8} width={312 - hudX} height={24} rx={12} fill={PIXEL.navy} />
         <SeenIcon x={hudX + 14} y={20} door={reading} match opacity={1} />
         <SvgText x={hudX + 27} y={24} fontSize={10} fontFamily={FONTS.bold} fill={PIXEL.yellow}>
           {seen}
@@ -293,29 +292,29 @@ export function LocalizeScene({
 }
 
 /** Onder de gang: het geloof als staafjes, zoals een histogram in een echte robot. */
-export function BeliefStrip({ shown, selected, truth, revealed, width }: { shown: number[]; selected: number | null; truth: number; revealed: boolean; width: number }) {
+export function BeliefStrip({ shown, selected, truth, revealed, width, height = STRIP_H }: { shown: number[]; selected: number | null; truth: number; revealed: boolean; width: number; height?: number }) {
   const pad = (CELL_X0 / SCENE_W) * width;
   const cell = (CELL_W / SCENE_W) * width;
   const top = Math.max(...shown);
   const best = shown.indexOf(top);
-  const height = STRIP_H - 18;
+  const room = height - 18;
   return (
-    <Svg width={width} height={STRIP_H}>
-      <Rect x={0} y={0} width={width} height={STRIP_H} fill={PIXEL.navy} />
-      <SvgText x={8} y={11} fontSize={8.5} fontFamily={FONTS.semibold} fill={PIXEL.white2}>
+    <Svg width={width} height={height}>
+      <Rect x={0} y={0} width={width} height={height} fill={PIXEL.navy} />
+      <SvgText x={8} y={13} fontSize={10} fontFamily={FONTS.semibold} fill={PIXEL.white2}>
         {t('wat de robot gelooft', 'what the robot believes')}
       </SvgText>
-      <SvgText x={width - 8} y={11} fontSize={8.5} fontFamily={FONTS.bold} fill={PIXEL.yellow} textAnchor="end">
+      <SvgText x={width - 8} y={13} fontSize={10} fontFamily={FONTS.bold} fill={PIXEL.yellow} textAnchor="end">
         {`${Math.round(top * 100)}%`}
       </SvgText>
       {shown.map((p, index) => {
-        const h = Math.max(1.5, (p / top) * height * (top > 0.999 ? 1 : 0.92));
+        const h = Math.max(1.5, (p / top) * room * (top > 0.999 ? 1 : 0.92));
         const x = pad + index * cell + 2;
         const highlight = revealed ? index === truth : index === selected;
         return (
           <G key={index}>
-            <Rect x={x} y={STRIP_H - 4 - h} width={cell - 4} height={h} rx={2} fill={revealed && index === truth ? PIXEL.green : PIXEL.yellow} opacity={index === best ? 1 : 0.75} />
-            {highlight ? <Rect x={x - 1} y={14} width={cell - 2} height={STRIP_H - 17} rx={3} fill="none" stroke={PIXEL.white} strokeWidth={1.5} /> : null}
+            <Rect x={x} y={height - 4 - h} width={cell - 4} height={h} rx={2} fill={revealed && index === truth ? PIXEL.green : PIXEL.yellow} opacity={index === best ? 1 : 0.75} />
+            {highlight ? <Rect x={x - 1} y={14} width={cell - 2} height={height - 17} rx={3} fill="none" stroke={PIXEL.white} strokeWidth={1.5} /> : null}
           </G>
         );
       })}
@@ -570,16 +569,16 @@ function Arm({ pose, grip, carrying, ghost = false, blocked = false }: { pose: P
   };
   return (
     <G>
-      <Line x1={base.x} y1={base.y} x2={elbow.x} y2={elbow.y} stroke={INK} strokeWidth={12} strokeLinecap="round" />
+      <Line x1={base.x} y1={base.y} x2={elbow.x} y2={elbow.y} stroke="#8E3F20" strokeWidth={12} strokeLinecap="round" />
       <Line x1={base.x} y1={base.y} x2={elbow.x} y2={elbow.y} stroke={PIXEL.orange} strokeWidth={8} strokeLinecap="round" />
       <Line x1={base.x} y1={base.y} x2={elbow.x} y2={elbow.y} stroke={PIXEL.yellow} strokeWidth={2} strokeLinecap="round" opacity={0.8} />
-      <Line x1={elbow.x} y1={elbow.y} x2={tip.x - ux * 2} y2={tip.y - uy * 2} stroke={INK} strokeWidth={10} strokeLinecap="round" />
+      <Line x1={elbow.x} y1={elbow.y} x2={tip.x - ux * 2} y2={tip.y - uy * 2} stroke="#8E3F20" strokeWidth={10} strokeLinecap="round" />
       <Line x1={elbow.x} y1={elbow.y} x2={tip.x - ux * 2} y2={tip.y - uy * 2} stroke={PIXEL.orange} strokeWidth={6} strokeLinecap="round" />
       <Line x1={tip.x - ux * 2 - nx * 10} y1={tip.y - uy * 2 - ny * 10} x2={tip.x - ux * 2 + nx * 10} y2={tip.y - uy * 2 + ny * 10} stroke={INK} strokeWidth={4} strokeLinecap="round" />
       {finger(1)}
       {finger(-1)}
-      <Circle cx={elbow.x} cy={elbow.y} r={6} fill={PIXEL.steel} stroke={INK} strokeWidth={2} />
-      <Circle cx={base.x} cy={base.y} r={8} fill={PIXEL.slate} stroke={INK} strokeWidth={2} />
+      <Circle cx={elbow.x} cy={elbow.y} r={6} fill={PIXEL.steel} />
+      <Circle cx={base.x} cy={base.y} r={8} fill={PIXEL.slate} />
       <Circle cx={base.x} cy={base.y} r={3} fill={PIXEL.yellow} />
     </G>
   );
@@ -589,7 +588,7 @@ function Block({ x, y }: { x: number; y: number }) {
   const s = ARM.block;
   return (
     <G>
-      <Rect x={x} y={y} width={s} height={s} rx={2} fill={PIXEL.yellow} stroke={INK} strokeWidth={1.5} />
+      <Rect x={x} y={y} width={s} height={s} rx={2} fill={PIXEL.yellow} />
       <Rect x={x + 3} y={y + 3} width={s - 6} height={3} rx={1} fill={PIXEL.gold} />
       <Circle cx={x + s / 2} cy={y + s - 4.5} r={1.8} fill={INK} />
     </G>
@@ -642,12 +641,12 @@ export function ReachScene({
       <Grid step={20} color={PIXEL.white} opacity={0.55} />
       {/* Hoe ver de grijper kan. */}
       <Circle cx={ARM.base.x} cy={ARM.base.y} r={REACH.max} fill="none" stroke={PIXEL.white} strokeWidth={1.5} strokeDasharray="3 5" opacity={0.9} />
-      <Rect x={ARM.base.x - 7} y={ARM.base.y + 6} width={14} height={ARM.table - ARM.base.y - 6} fill={PIXEL.steel2} stroke={INK} strokeWidth={1.5} />
+      <Rect x={ARM.base.x - 7} y={ARM.base.y + 6} width={14} height={ARM.table - ARM.base.y - 6} fill={PIXEL.steel2} />
       <Rect x={0} y={ARM.table} width={SCENE_W} height={SCENE_H - ARM.table} fill={PIXEL.wood} />
       <Line x1={0} y1={ARM.table} x2={SCENE_W} y2={ARM.table} stroke={INK} strokeWidth={2} />
       {/* De krat. */}
       <G>
-        <Rect x={crate.x} y={crate.y} width={crate.w} height={crate.h} rx={2} fill={PIXEL.copper} stroke={INK} strokeWidth={1.5} />
+        <Rect x={crate.x} y={crate.y} width={crate.w} height={crate.h} rx={2} fill={PIXEL.copper} />
         <Line x1={crate.x + 3} y1={crate.y + 3} x2={crate.x + crate.w - 3} y2={crate.y + crate.h - 3} stroke={PIXEL.wood} strokeWidth={3} />
         <Line x1={crate.x + crate.w - 3} y1={crate.y + 3} x2={crate.x + 3} y2={crate.y + crate.h - 3} stroke={PIXEL.wood} strokeWidth={3} />
         <Rect x={crate.x} y={crate.y} width={crate.w} height={crate.h} rx={2} fill="none" stroke={INK} strokeWidth={1.5} />
@@ -655,7 +654,7 @@ export function ReachScene({
       </G>
       {/* De muur. */}
       <G>
-        <Rect x={wall.x} y={wall.y} width={wall.w} height={wall.h} fill={PIXEL.brick} stroke={INK} strokeWidth={1.5} />
+        <Rect x={wall.x} y={wall.y} width={wall.w} height={wall.h} fill={PIXEL.brick} />
         {Array.from({ length: Math.floor(wall.h / 7) }, (_, row) => (
           <Line key={row} x1={wall.x} y1={wall.y + 7 * (row + 1)} x2={wall.x + wall.w} y2={wall.y + 7 * (row + 1)} stroke={PIXEL.brick2} strokeWidth={1} />
         ))}
@@ -664,9 +663,9 @@ export function ReachScene({
       {/* De bak: wat erin moet, licht op als je het blok draagt. */}
       <G>
         <Rect x={bin.x} y={bin.rim} width={bin.w} height={ARM.table - bin.rim} fill={carrying ? PIXEL.tiles.mint : PIXEL.white2} opacity={0.9} />
-        <Rect x={bin.x} y={bin.rim} width={3} height={ARM.table - bin.rim} fill={PIXEL.slate} stroke={INK} strokeWidth={1} />
-        <Rect x={bin.x + bin.w - 3} y={bin.rim} width={3} height={ARM.table - bin.rim} fill={PIXEL.slate} stroke={INK} strokeWidth={1} />
-        {carrying ? <Path d={`M${bin.x + bin.w / 2 - 6},${bin.rim - 18 + 3 * Math.sin(time * 6)} l12,0 l-6,8 z`} fill={PIXEL.green} stroke={INK} strokeWidth={1.2} /> : null}
+        <Rect x={bin.x} y={bin.rim} width={3} height={ARM.table - bin.rim} fill={PIXEL.slate} />
+        <Rect x={bin.x + bin.w - 3} y={bin.rim} width={3} height={ARM.table - bin.rim} fill={PIXEL.slate} />
+        {carrying ? <Path d={`M${bin.x + bin.w / 2 - 6},${bin.rim - 18 + 3 * Math.sin(time * 6)} l12,0 l-6,8 z`} fill={PIXEL.green} /> : null}
       </G>
       {/* Tegen de tafel, het plafond of een wand van de bak: die licht rood op. */}
       {[0, 1, 2, 3].map((obstacle) => {
@@ -692,33 +691,34 @@ export function ReachScene({
 }
 
 /** Onder het beeld: de twee gewrichten in graden, en aan welke kant de elleboog staat. */
-export function JointStrip({ pose, elapsed, bumps, width }: { pose: Pose; elapsed: number; bumps: number; width: number }) {
+export function JointStrip({ pose, elapsed, bumps, width, height = STRIP_H }: { pose: Pose; elapsed: number; bumps: number; width: number; height?: number }) {
   // Tussen -180° en 180°: de schouder draait rond, maar een wijzer heeft geen 205°.
   const wrap = (value: number) => ((((Math.round(value) + 180) % 360) + 360) % 360) - 180;
   const a = wrap(deg(pose.a));
   const b = wrap(deg(pose.b));
+  const cy = height / 2 + 4;
   const dial = (cx: number, value: number, label: string) => (
     <G>
-      <Circle cx={cx} cy={34} r={14} fill={PIXEL.win} stroke={PIXEL.white2} strokeWidth={1} />
-      <Line x1={cx} y1={34} x2={cx + 12 * Math.cos((value * Math.PI) / 180)} y2={34 - 12 * Math.sin((value * Math.PI) / 180)} stroke={PIXEL.yellow} strokeWidth={2.5} strokeLinecap="round" />
-      <Circle cx={cx} cy={34} r={2} fill={PIXEL.yellow} />
-      <SvgText x={cx + 20} y={30} fontSize={8.5} fontFamily={FONTS.semibold} fill={PIXEL.white2}>
+      <Circle cx={cx} cy={cy} r={14} fill={PIXEL.win} stroke={PIXEL.white2} strokeWidth={1} />
+      <Line x1={cx} y1={cy} x2={cx + 12 * Math.cos((value * Math.PI) / 180)} y2={cy - 12 * Math.sin((value * Math.PI) / 180)} stroke={PIXEL.yellow} strokeWidth={2.5} strokeLinecap="round" />
+      <Circle cx={cx} cy={cy} r={2} fill={PIXEL.yellow} />
+      <SvgText x={cx + 20} y={cy - 4} fontSize={10} fontFamily={FONTS.semibold} fill={PIXEL.white2}>
         {label}
       </SvgText>
-      <SvgText x={cx + 20} y={43} fontSize={12} fontFamily={FONTS.bold} fill={PIXEL.white}>
+      <SvgText x={cx + 20} y={cy + 9} fontSize={13} fontFamily={FONTS.bold} fill={PIXEL.white}>
         {`${value}°`}
       </SvgText>
     </G>
   );
   return (
-    <Svg width={width} height={STRIP_H}>
-      <Rect x={0} y={0} width={width} height={STRIP_H} fill={PIXEL.navy} />
+    <Svg width={width} height={height}>
+      <Rect x={0} y={0} width={width} height={height} fill={PIXEL.navy} />
       {dial(22, a, t('schouder', 'shoulder'))}
       {dial(Math.min(width * 0.36, 130), b, t('elleboog', 'elbow'))}
-      <SvgText x={width - 10} y={30} fontSize={8.5} fontFamily={FONTS.semibold} fill={PIXEL.white2} textAnchor="end">
+      <SvgText x={width - 10} y={cy - 4} fontSize={10} fontFamily={FONTS.semibold} fill={PIXEL.white2} textAnchor="end">
         {bumps === 1 ? t('1 botsing', '1 bump') : t(`${bumps} botsingen`, `${bumps} bumps`)}
       </SvgText>
-      <SvgText x={width - 10} y={44} fontSize={12} fontFamily={FONTS.bold} fill={PIXEL.yellow} textAnchor="end">
+      <SvgText x={width - 10} y={cy + 10} fontSize={13} fontFamily={FONTS.bold} fill={PIXEL.yellow} textAnchor="end">
         {`${decimal(elapsed)} s`}
       </SvgText>
     </Svg>
@@ -860,9 +860,9 @@ export function BalanceScene({
     <Svg width={width} height={(width * SCENE_H) / SCENE_W} viewBox={`0 0 ${SCENE_W} ${SCENE_H}`}>
       <Grid step={20} color={PIXEL.white} opacity={0.5} />
       <Rect x={0} y={railY + 8} width={SCENE_W} height={SCENE_H - railY - 8} fill={PIXEL.steel} />
-      <Rect x={left} y={railY - 2} width={right - left} height={6} rx={3} fill={PIXEL.slate} stroke={INK} strokeWidth={1.5} />
+      <Rect x={left} y={railY - 2} width={right - left} height={6} rx={3} fill={PIXEL.slate} />
       {[-1, 1].map((side) => (
-        <Rect key={side} x={(side < 0 ? left : right) - 5} y={railY - 16} width={10} height={22} rx={3} fill={bump === side ? PIXEL.red : PIXEL.brick} stroke={INK} strokeWidth={1.5} />
+        <Rect key={side} x={(side < 0 ? left : right) - 5} y={railY - 16} width={10} height={22} rx={3} fill={bump === side ? PIXEL.red : PIXEL.brick} />
       ))}
       <Line x1={toX(0)} y1={railY + 8} x2={toX(0)} y2={railY + 16} stroke={INK} strokeWidth={2} />
       {Math.abs(effort) > 0.02 ? (
@@ -912,7 +912,7 @@ export function BalanceScene({
       ) : null}
       {countdown !== null ? (
         <G>
-          <Circle cx={64} cy={74} r={24} fill={PIXEL.white} stroke={INK} strokeWidth={2} />
+          <Circle cx={64} cy={74} r={24} fill={PIXEL.white} />
           <SvgText x={64} y={86} fontSize={32} fontFamily={FONTS.bold} fontWeight="700" fill={PIXEL.navy} textAnchor="middle">
             {String(countdown)}
           </SvgText>
@@ -929,21 +929,23 @@ export function BalanceStrip({
   showGhost,
   cursor,
   width,
+  height = STRIP_H,
 }: {
   trace: number[];
   ghost: number[];
   showGhost: boolean;
   cursor: number | null;
   width: number;
+  height?: number;
 }) {
   const pad = 8;
   const total = BAL.duration * TRACE_HZ;
   const toX = (k: number) => pad + (k / total) * (width - pad * 2);
-  const toY = (value: number) => 14 + (1 - (clamp(value, -1, 1) + 1) / 2) * (STRIP_H - 18);
+  const toY = (value: number) => 14 + (1 - (clamp(value, -1, 1) + 1) / 2) * (height - 18);
   const line = (series: number[]) => series.map((value, k) => `${toX(k).toFixed(1)},${toY(value).toFixed(1)}`).join(' ');
   return (
-    <Svg width={width} height={STRIP_H}>
-      <Rect x={0} y={0} width={width} height={STRIP_H} fill={PIXEL.navy} />
+    <Svg width={width} height={height}>
+      <Rect x={0} y={0} width={width} height={height} fill={PIXEL.navy} />
       {[-BAL.fall, BAL.fall].map((value) => (
         <Line key={value} x1={pad} y1={toY(value)} x2={width - pad} y2={toY(value)} stroke={PIXEL.red} strokeWidth={1.2} strokeDasharray="4 3" />
       ))}
@@ -951,21 +953,21 @@ export function BalanceStrip({
       {showGhost ? <Polyline points={line(ghost)} fill="none" stroke={PIXEL.water} strokeWidth={1.5} strokeDasharray="3 2" /> : null}
       <Polyline points={line(trace)} fill="none" stroke={PIXEL.yellow} strokeWidth={5} opacity={0.25} strokeLinejoin="round" />
       <Polyline points={line(trace)} fill="none" stroke={PIXEL.yellow} strokeWidth={1.8} strokeLinejoin="round" />
-      {cursor !== null ? <Line x1={toX(cursor)} y1={14} x2={toX(cursor)} y2={STRIP_H - 2} stroke={PIXEL.white} strokeWidth={1} opacity={0.6} /> : null}
-      <Line x1={pad + 2} y1={8} x2={pad + 11} y2={8} stroke={PIXEL.yellow} strokeWidth={2} />
-      <SvgText x={pad + 14} y={11} fontSize={8.5} fontFamily={FONTS.semibold} fill={PIXEL.white2}>
+      {cursor !== null ? <Line x1={toX(cursor)} y1={14} x2={toX(cursor)} y2={height - 2} stroke={PIXEL.white} strokeWidth={1} opacity={0.6} /> : null}
+      <Line x1={pad + 2} y1={9.5} x2={pad + 11} y2={9.5} stroke={PIXEL.yellow} strokeWidth={2} />
+      <SvgText x={pad + 14} y={13} fontSize={10} fontFamily={FONTS.semibold} fill={PIXEL.white2}>
         {t('jij', 'you')}
       </SvgText>
       {showGhost ? (
         <G>
-          <Line x1={pad + 36} y1={8} x2={pad + 45} y2={8} stroke={PIXEL.water} strokeWidth={2} strokeDasharray="3 2" />
-          <SvgText x={pad + 48} y={11} fontSize={8.5} fontFamily={FONTS.semibold} fill={PIXEL.white2}>
+          <Line x1={pad + 38} y1={9.5} x2={pad + 47} y2={9.5} stroke={PIXEL.water} strokeWidth={2} strokeDasharray="3 2" />
+          <SvgText x={pad + 50} y={13} fontSize={10} fontFamily={FONTS.semibold} fill={PIXEL.white2}>
             LQR
           </SvgText>
         </G>
       ) : null}
-      <Line x1={width - 62} y1={8} x2={width - 53} y2={8} stroke={PIXEL.red} strokeWidth={2} strokeDasharray="3 2" />
-      <SvgText x={width - 50} y={11} fontSize={8.5} fontFamily={FONTS.semibold} fill={PIXEL.white2}>
+      <Line x1={width - 62} y1={9.5} x2={width - 53} y2={9.5} stroke={PIXEL.red} strokeWidth={2} strokeDasharray="3 2" />
+      <SvgText x={width - 50} y={13} fontSize={10} fontFamily={FONTS.semibold} fill={PIXEL.white2}>
         {t('valt', 'falls')}
       </SvgText>
     </Svg>

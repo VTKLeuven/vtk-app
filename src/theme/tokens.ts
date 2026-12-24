@@ -537,13 +537,15 @@ export const RADIUS = {
 /**
  * De lettertypes zoals ze bij `useFonts` geladen worden. Inter draagt alles;
  * Instrument Serif bestaat enkel als cursief accent in de kop van het
- * beginscherm. Gebruik het niet voor gewone interfacetekst.
+ * beginscherm, en voor formules in de spelletjes (`MathText`). Gebruik het niet
+ * voor gewone interfacetekst.
  */
 export const FONTS = {
   regular: 'Inter_400Regular',
   medium: 'Inter_500Medium',
   semibold: 'Inter_600SemiBold',
   bold: 'Inter_700Bold',
+  serif: 'InstrumentSerif_400Regular',
   serifItalic: 'InstrumentSerif_400Regular_Italic',
 } as const;
 
@@ -767,3 +769,86 @@ export const SCHEMER = {
 } as const;
 
 export type PixelTile = keyof typeof PIXEL.tiles;
+
+/**
+ * De werelden van Spelen (december 2026, het canvas op
+ * https://claude.ai/artifact/77kazfM3GYs8jGoqCzYDG1): elk spelletje is een scherm vol met een
+ * eigen voorwerp en een eigen kleur, in elk thema gelijk, net als `PIXEL`. Hier staat wat het
+ * hele scherm kleurt: de achtergrond, het vlak onder de vraag, en de toetsen. De kleuren van
+ * een tekening zelf staan bij die tekening (`src/components/spel/wereld/`), zoals bij de stad.
+ *
+ * `ink` is de kleur van de vraag en moet lezen op `floor`; `bar` is de statusbalk erboven.
+ */
+export type GameWorld = {
+  bg: string;
+  floor: string;
+  /** De bovenrand van `floor`, waar het voorwerp op staat; leeg waar er geen rand is. */
+  ledge?: string;
+  ink: string;
+  key: string;
+  keyInk: string;
+  keyEdge: string;
+  bar: 'light' | 'dark';
+};
+
+const world = (bg: string, floor: string, ink: string, key: string, keyInk: string, keyEdge: string, bar: 'light' | 'dark' = 'light', ledge?: string): GameWorld => ({
+  bg,
+  floor,
+  ink,
+  key,
+  keyInk,
+  keyEdge,
+  bar,
+  ledge,
+});
+
+export const WORLDS = {
+  rekenen: world('#333D5A', '#333D5A', '#FFFFFF', '#F3EFE4', '#1D2742', '#BDB6A2'),
+  eenheden: world('#1D7F86', '#166A70', '#FFFFFF', '#FFFFFF', '#14343A', '#B9D6D6'),
+  poorten: world('#0E5C46', '#0E5C46', '#FFFFFF', '#12202B', '#FFFFFF', '#050B11'),
+  binair: world('#D9512C', '#1E2434', '#FFFFFF', '#0B0D14', '#FF6A55', '#000000', 'light', '#2E3750'),
+  elementen: world('#5B3FA6', '#5B3FA6', '#FFFFFF', '#FFFFFF', '#2E1D63', '#CDBFEF'),
+  grafiek: world('#C9CCC2', '#A9AEA2', '#1D2742', '#F6F7F2', '#1D2742', '#C2C7BA', 'dark'),
+  tandwielen: world('#133E48', '#133E48', '#FFFFFF', '#F5D588', '#3A2806', '#C4953A'),
+  hefboom: world('#F2694B', '#B93F27', '#FFFFFF', '#FFF4E6', '#5E1508', '#EBC3A8', 'dark', '#D9553A'),
+  netwerk: world('#2558B0', '#2558B0', '#FFFFFF', '#FFFFFF', '#163B7C', '#AFC6EE'),
+  afgeleiden: world('#254A3E', '#1F3F35', '#FFFFFF', '#36614F', '#FFFFFF', '#17332A', 'light', '#A8713C'),
+  matrix: world('#FBFAF4', '#FBFAF4', '#1D2742', '#FFFFFF', '#1B3FA8', '#B7C8EE', 'dark'),
+  complex: world('#28276B', '#28276B', '#FFFFFF', '#C9C8FF', '#17164A', '#8583D6'),
+  reeksen: world('#F3B61F', '#F3B61F', '#14171F', '#14171F', '#FFFFFF', '#000000', 'dark'),
+  reacties: world('#E9F3F2', '#22414A', '#FFFFFF', '#FFFFFF', '#22414A', '#A9C6CC', 'dark', '#35606C'),
+  katrol: world('#8E3B2E', '#3A2A2A', '#FFFFFF', '#FFD23F', '#3A2806', '#C9981A', 'light', '#5C4444'),
+  draaien: world('#FFD23F', '#FFD23F', '#1D2742', '#FFF7DC', '#1D2742', '#D9A814', 'dark'),
+  kraan: world('#4FA3E0', '#4FA3E0', '#FFFFFF', '#FFD23F', '#1D2742', '#C9981A', 'dark'),
+  sorteerband: world('#3F7CC4', '#24324F', '#FFFFFF', '#FFFFFF', '#1D2742', '#AEBBD0', 'light', '#33456B'),
+  schatten: world('#0E1A36', '#0E1A36', '#FFFFFF', '#FFD23F', '#1D2742', '#C9981A'),
+  relais: world('#0B1120', '#0B1120', '#FFFFFF', '#FFC91F', '#1D2742', '#C9981A'),
+  leidingen: world('#DCE9E6', '#DCE9E6', '#1D2742', '#FFFFFF', '#1D2742', '#B7CBC7', 'dark'),
+  zekeringen: world('#5A4438', '#5A4438', '#FFFFFF', '#FFFFFF', '#1D2742', '#CFC3B8'),
+  magazijn: world('#8D97A6', '#8D97A6', '#1D2742', '#FFFFFF', '#1D2742', '#5F6979', 'dark'),
+  geheugen: world('#12478A', '#12478A', '#FFFFFF', '#FFFFFF', '#1D2742', '#AFC6EE'),
+  blijde: world('#F4A65E', '#4A3228', '#FFFFFF', '#FFD23F', '#1D2742', '#C9981A', 'dark', '#6B4A3A'),
+  binairo: world('#F7C531', '#F7C531', '#1D2742', '#FFFFFF', '#1D2742', '#D9A814', 'dark'),
+  laser: world('#0A0F1F', '#0A0F1F', '#FFFFFF', '#FFFFFF', '#1D2742', '#AEBBD0'),
+  robot: world('#3E6E8E', '#3E6E8E', '#FFFFFF', '#1D2742', '#FFD23F', '#0E1526'),
+  si: world('#7A2036', '#7A2036', '#FFFFFF', '#FFF6E5', '#1D2742', '#D8C4A6'),
+  stopwatch: world('#F4583E', '#F4583E', '#1D2742', '#FFD23F', '#1D2742', '#C9981A', 'dark'),
+  robotica: world('#D9E2EE', '#16224A', '#FFFFFF', '#FFFFFF', '#1D2742', '#AEBBD0', 'dark', '#2A3A6E'),
+  quiz: world('#2B3FA8', '#2B3FA8', '#FFFFFF', '#FFFFFF', '#1D2742', '#B9C2EC'),
+  almadle: world('#E8743B', '#E8743B', '#1D2742', '#FFFFFF', '#1D2742', '#F0C9AE', 'dark'),
+} as const satisfies Record<string, GameWorld>;
+
+/** De speelbalk bovenaan elk spel, en juist en fout: in elke wereld dezelfde. */
+export const PLAY = {
+  hud: '#0E1A36',
+  hudLine: 'rgba(255, 255, 255, 0.14)',
+  hudTrack: 'rgba(255, 255, 255, 0.18)',
+  hudInk: '#FFFFFF',
+  hudSoft: 'rgba(255, 255, 255, 0.82)',
+  accent: '#FFD23F',
+  onAccent: '#0E1A36',
+  good: '#35C27E',
+  goodInk: '#0B4A2C',
+  bad: '#FF5A4F',
+  badInk: '#7E1410',
+} as const;

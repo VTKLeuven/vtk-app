@@ -1300,3 +1300,18 @@ https://claude.ai/artifact/85uQSc2drRK41cZCuFX8Mr; B en E niet.
 - Nog op geen toestel gezien. De Swift is getypecheckt tegen de macOS-SDK (zonder de stukken die
   enkel op iOS bestaan); de Kotlin is niet gecompileerd, want hier is geen Android-SDK.
 
+## 24 december 2026: elk spelletje een eigen wereld
+
+Voorstel op https://claude.ai/artifact/77kazfM3GYs8jGoqCzYDG1 (voor en na, elk spel), goedgekeurd.
+
+- **Wat**: de 31 spelletjes, de quiz en Almadle spelen over het hele scherm, elk rond een echt
+  voorwerp. De regels, de rondes, de zaadjes, de tijden en de scores bleven wat ze waren: in
+  `src/spel/` vielen enkel de velden voor de oude pixeltekeningen weg.
+- **Waar**: `src/components/spel/wereld/` (`Stage`, `Hud`, `Key`, `Measure`, `scenes/`), kleuren in
+  `WORLDS` en `PLAY`. Zie AGENTS.md onder Spelen.
+- **Stoppen**: de gele knop in de speelbalk brengt je terug naar de uitleg van het spel; vroeger
+  ging de terugknop meteen naar de lijst.
+- **Omslagen**: 33 beelden in `assets/spel/` (samen 510 KB), gemaakt uit de SVG's in
+  `scripts/spel/omslagen/`. `src/pixel/sprites.ts` is daarmee weg; `PixelSprite` blijft voor de treinen.
+- **Getest** in een browser met de echte schermen (react-native-web) op 390x844, 375x667 en 1100x700,
+  in het Nederlands en het Engels; op een toestel nog niet gezien.

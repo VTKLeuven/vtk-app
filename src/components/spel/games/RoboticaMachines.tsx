@@ -44,11 +44,11 @@ export function WaiterScene({ run, k, time }: { run: WaiterRun; k: number; time:
       ))}
       <Line x1={0} y1={floor} x2={SCENE_W} y2={floor} stroke={INK} strokeWidth={2} />
       {/* De tafel, met een vlag waar de ober moet stoppen. */}
-      <Rect x={goal + 20} y={96} width={62} height={7} rx={2} fill={PIXEL.wood} stroke={INK} strokeWidth={2} />
-      <Rect x={goal + 26} y={103} width={6} height={floor - 103} fill={PIXEL.wood} stroke={INK} strokeWidth={1.5} />
-      <Rect x={goal + 70} y={103} width={6} height={floor - 103} fill={PIXEL.wood} stroke={INK} strokeWidth={1.5} />
+      <Rect x={goal + 20} y={96} width={62} height={7} rx={2} fill={PIXEL.wood} />
+      <Rect x={goal + 26} y={103} width={6} height={floor - 103} fill={PIXEL.wood} />
+      <Rect x={goal + 70} y={103} width={6} height={floor - 103} fill={PIXEL.wood} />
       <Line x1={goal} y1={floor} x2={goal} y2={floor - 34} stroke={INK} strokeWidth={2} />
-      <Path d={`M${goal},${floor - 34} l14,5 l-14,5 z`} fill={PIXEL.yellow} stroke={INK} strokeWidth={1.5} />
+      <Path d={`M${goal},${floor - 34} l14,5 l-14,5 z`} fill={PIXEL.yellow} />
       {/* Het gemorste water op de vloer. */}
       {spilled ? <Ellipse cx={spillX + 10} cy={floor + 3} rx={6 + Math.min(1, since) * 22} ry={2.5 + Math.min(1, since) * 2} fill={PIXEL.water} opacity={0.85} /> : null}
       {/* De ober: wielen, een romp met een scherm als gezicht, een arm met een dienblad. */}
@@ -58,14 +58,14 @@ export function WaiterScene({ run, k, time }: { run: WaiterRun; k: number; time:
           <Line x1={-4} y1={0} x2={4} y2={0} stroke={PIXEL.steel} strokeWidth={2} />
         </G>
       ))}
-      <Rect x={x - 19} y={floor - 24} width={38} height={12} rx={4} fill={PIXEL.slate} stroke={INK} strokeWidth={2} />
-      <Rect x={x - 15} y={100} width={30} height={30} rx={6} fill={PIXEL.yellow} stroke={INK} strokeWidth={2} />
+      <Rect x={x - 19} y={floor - 24} width={38} height={12} rx={4} fill={PIXEL.slate} />
+      <Rect x={x - 15} y={100} width={30} height={30} rx={6} fill={PIXEL.yellow} />
       <Rect x={x - 10} y={106} width={20} height={13} rx={3} fill={PIXEL.navy} />
       <Circle cx={x - 4} cy={111} r={1.8} fill={PIXEL.white} />
       <Circle cx={x + 4} cy={111} r={1.8} fill={PIXEL.white} />
       {worried ? <Circle cx={x} cy={116} r={1.8} fill={PIXEL.white} /> : <Path d={`M${x - 3},115 q3,3 6,0`} stroke={PIXEL.white} strokeWidth={1.4} fill="none" />}
       <Line x1={x + 12} y1={104} x2={x + 16} y2={93} stroke={INK} strokeWidth={4} strokeLinecap="round" />
-      <Rect x={x - 6} y={bottom} width={30} height={4} rx={2} fill={PIXEL.steel} stroke={INK} strokeWidth={1.5} />
+      <Rect x={x - 6} y={bottom} width={30} height={4} rx={2} fill={PIXEL.steel} />
       {/* Het water, dan het glas erover. */}
       <Path
         d={`M${gx - half + 1},${bottom} L${gx + half - 1},${bottom} L${gx + half},${bottom - hr} L${gx - half},${bottom - hl} Z`}
@@ -81,7 +81,7 @@ export function WaiterScene({ run, k, time }: { run: WaiterRun; k: number; time:
             const t = since + drop * 0.04;
             const dx = highSide * (6 + drop * 5) * t * 3;
             const dy = -18 * t * 3 + 160 * t * t;
-            return <Circle key={drop} cx={gx + highSide * half + dx} cy={Math.min(floor, bottom - rim + dy)} r={2.2} fill={PIXEL.water} stroke={INK} strokeWidth={0.8} />;
+            return <Circle key={drop} cx={gx + highSide * half + dx} cy={Math.min(floor, bottom - rim + dy)} r={2.2} fill={PIXEL.water} />;
           })
         : null}
       {worried && !spilled ? <SvgText x={gx} y={bottom - rim - 6 + Math.sin(time * 14) * 1.5} fontSize={11} fontFamily={FONTS.bold} fill={PIXEL.red} textAnchor="middle">!</SvgText> : null}
@@ -129,29 +129,29 @@ export function BeamScene({ run, k, time }: { run: BeamRun; k: number; time: num
       <Rect x={0} y={162} width={SCENE_W} height={SCENE_H - 162} fill={PIXEL.steel} />
       <Line x1={0} y1={162} x2={SCENE_W} y2={162} stroke={INK} strokeWidth={2} />
       {/* De voet en de servo die de balk kantelt. */}
-      <Path d={`M${cx - 18},162 L${cx},${cy + 4} L${cx + 18},162 Z`} fill={PIXEL.slate} stroke={INK} strokeWidth={2} />
-      <Rect x={cx - 104} y={128} width={30} height={34} rx={4} fill={PIXEL.slate2} stroke={INK} strokeWidth={2} />
-      <Circle cx={cx - 89} cy={136} r={4} fill={PIXEL.steel} stroke={INK} strokeWidth={1.5} />
+      <Path d={`M${cx - 18},162 L${cx},${cy + 4} L${cx + 18},162 Z`} fill={PIXEL.slate} />
+      <Rect x={cx - 104} y={128} width={30} height={34} rx={4} fill={PIXEL.slate2} />
+      <Circle cx={cx - 89} cy={136} r={4} fill={PIXEL.steel} />
       <Line x1={cx - 89} y1={136} x2={link.x} y2={link.y + 4} stroke={INK} strokeWidth={3} strokeLinecap="round" />
       {/* De balk. */}
       <G transform={`translate(${cx} ${cy}) rotate(${deg(angle)})`}>
-        <Rect x={-end} y={-4} width={end * 2} height={8} rx={3} fill={PIXEL.wood} stroke={INK} strokeWidth={2} />
+        <Rect x={-end} y={-4} width={end * 2} height={8} rx={3} fill={PIXEL.wood} />
         {[-1, 1].map((side) => (
-          <Rect key={side} x={side * end - (side > 0 ? 6 : 0)} y={-12} width={6} height={12} rx={1.5} fill={PIXEL.brick} stroke={INK} strokeWidth={1.5} />
+          <Rect key={side} x={side * end - (side > 0 ? 6 : 0)} y={-12} width={6} height={12} rx={1.5} fill={PIXEL.brick} />
         ))}
         <Line x1={0} y1={-4} x2={0} y2={-10} stroke={PIXEL.yellow} strokeWidth={2} />
       </G>
-      <Circle cx={cx} cy={cy} r={4} fill={PIXEL.steel} stroke={INK} strokeWidth={1.5} />
+      <Circle cx={cx} cy={cy} r={4} fill={PIXEL.steel} />
       {/* De bal, die rolt. */}
       <G transform={`translate(${bx} ${by}) rotate(${spin})`}>
-        <Circle cx={0} cy={0} r={r} fill={PIXEL.orange} stroke={INK} strokeWidth={2} />
+        <Circle cx={0} cy={0} r={r} fill={PIXEL.orange} />
         <Line x1={-r + 2} y1={0} x2={r - 2} y2={0} stroke={PIXEL.cream} strokeWidth={1.5} />
         <Circle cx={-3} cy={-3} r={2} fill={PIXEL.white} opacity={0.7} />
       </G>
       {fell ? <Spark x={bx} y={162 - 2} size={8} /> : null}
       {/* De regelaar: hoe vaak hij rekent, en een lampje bij elke keer. */}
       {/* Bovenaan in het midden: links staat het label van de proef, en daar en rechts komen de uiteinden van de balk. */}
-      <Rect x={123} y={10} width={74} height={36} rx={8} fill={PIXEL.navy} stroke={INK} strokeWidth={2} />
+      <Rect x={123} y={10} width={74} height={36} rx={8} fill={PIXEL.navy} />
       <Circle cx={139} cy={28} r={7} fill={lit ? PIXEL.yellow : PIXEL.win} />
       {lit ? <Circle cx={139} cy={28} r={11} fill={PIXEL.yellow} opacity={0.3} /> : null}
       <SvgText x={171} y={33} fontSize={13} fontFamily={FONTS.bold} fill={PIXEL.white} textAnchor="middle">
@@ -191,12 +191,12 @@ export function ConveyorScene({ run, k, time }: { run: ConveyorRun; k: number; t
       })}
       {[16, 304].map((x) => (
         <G key={x} transform={`translate(${x} ${beltY + 7}) rotate(${deg((travel * 118) / 7)})`}>
-          <Circle cx={0} cy={0} r={6} fill={PIXEL.steel} stroke={INK} strokeWidth={1.5} />
+          <Circle cx={0} cy={0} r={6} fill={PIXEL.steel} />
           <Line x1={-4} y1={0} x2={4} y2={0} stroke={INK} strokeWidth={1.5} />
         </G>
       ))}
       {[80, 160, 240].map((x) => (
-        <Rect key={x} x={x - 3} y={beltY + 14} width={6} height={162 - beltY - 14} fill={PIXEL.slate} stroke={INK} strokeWidth={1.5} />
+        <Rect key={x} x={x - 3} y={beltY + 14} width={6} height={162 - beltY - 14} fill={PIXEL.slate} />
       ))}
       {/* De dozen erachter lopen gewoon mee. */}
       {[1, 2].map((index) => {
@@ -205,10 +205,10 @@ export function ConveyorScene({ run, k, time }: { run: ConveyorRun; k: number; t
       })}
       <Crate x={box.x} y={box.y} />
       {/* De portaal: rail, wagentje, stang en klauw. */}
-      <Rect x={6} y={12} width={308} height={10} rx={3} fill={PIXEL.slate} stroke={INK} strokeWidth={2} />
-      <Rect x={gx - 16} y={8} width={32} height={18} rx={4} fill={PIXEL.orange} stroke={INK} strokeWidth={2} />
-      <Rect x={gx - 3} y={26} width={6} height={clawY - 26} fill={PIXEL.steel2} stroke={INK} strokeWidth={1.5} />
-      <Rect x={gx - 12} y={clawY - 4} width={24} height={6} rx={2} fill={PIXEL.slate} stroke={INK} strokeWidth={1.5} />
+      <Rect x={6} y={12} width={308} height={10} rx={3} fill={PIXEL.slate} />
+      <Rect x={gx - 16} y={8} width={32} height={18} rx={4} fill={PIXEL.orange} />
+      <Rect x={gx - 3} y={26} width={6} height={clawY - 26} fill={PIXEL.steel2} />
+      <Rect x={gx - 12} y={clawY - 4} width={24} height={6} rx={2} fill={PIXEL.slate} />
       {[-1, 1].map((side) => (
         <Path
           key={side}
@@ -232,7 +232,7 @@ export function ConveyorScene({ run, k, time }: { run: ConveyorRun; k: number; t
 function Crate({ x, y, faded }: { x: number; y: number; faded?: boolean }) {
   return (
     <G opacity={faded ? 0.75 : 1}>
-      <Rect x={x - 13} y={y} width={26} height={24} rx={3} fill={faded ? PIXEL.stone : PIXEL.yellow} stroke={INK} strokeWidth={2} />
+      <Rect x={x - 13} y={y} width={26} height={24} rx={3} fill={faded ? PIXEL.stone : PIXEL.yellow} />
       <Line x1={x - 13} y1={y + 8} x2={x + 13} y2={y + 8} stroke={INK} strokeWidth={1.5} />
       <Rect x={x - 4} y={y} width={8} height={8} fill={faded ? PIXEL.wood : PIXEL.brick} opacity={0.8} />
     </G>
@@ -277,22 +277,22 @@ export function SliderScene({ run, k }: { run: SliderRun; k: number }) {
         );
       })}
       {/* De rail, met een streepje waar elke foto genomen werd. */}
-      <Rect x={40} y={128} width={260} height={9} rx={3} fill={PIXEL.steel} stroke={INK} strokeWidth={2} />
-      <Rect x={34} y={122} width={10} height={20} rx={2} fill={PIXEL.slate} stroke={INK} strokeWidth={1.5} />
-      <Rect x={296} y={122} width={10} height={20} rx={2} fill={PIXEL.slate} stroke={INK} strokeWidth={1.5} />
+      <Rect x={40} y={128} width={260} height={9} rx={3} fill={PIXEL.steel} />
+      <Rect x={34} y={122} width={10} height={20} rx={2} fill={PIXEL.slate} />
+      <Rect x={296} y={122} width={10} height={20} rx={2} fill={PIXEL.slate} />
       {taken.map((shot) => (
         <Line key={shot.at} x1={toX(shot.x)} y1={140} x2={toX(shot.x)} y2={148} stroke={PIXEL.orange} strokeWidth={2.5} strokeLinecap="round" />
       ))}
       {/* De wagen met de camera. */}
-      <Rect x={x - 17} y={118} width={34} height={10} rx={3} fill={PIXEL.slate2} stroke={INK} strokeWidth={2} />
-      <Rect x={x - 13} y={96} width={26} height={20} rx={4} fill={PIXEL.navy} stroke={INK} strokeWidth={2} />
-      <Rect x={x - 6} y={92} width={10} height={5} rx={1.5} fill={PIXEL.slate} stroke={INK} strokeWidth={1.5} />
+      <Rect x={x - 17} y={118} width={34} height={10} rx={3} fill={PIXEL.slate2} />
+      <Rect x={x - 13} y={96} width={26} height={20} rx={4} fill={PIXEL.navy} />
+      <Rect x={x - 6} y={92} width={10} height={5} rx={1.5} fill={PIXEL.slate} />
       <Circle cx={x} cy={106} r={6} fill={PIXEL.slate} stroke={PIXEL.steel} strokeWidth={2} />
       <Circle cx={x} cy={106} r={2.5} fill={PIXEL.water} />
       {flash ? <Circle cx={x + 8} cy={96} r={9} fill={PIXEL.white} opacity={0.85} /> : null}
       {/* De motor met de encoderschijf: weinig sleuven is een grove meting. */}
       <G transform={`translate(22 158) rotate(${turn})`}>
-        <Circle cx={0} cy={0} r={14} fill={PIXEL.cream} stroke={INK} strokeWidth={2} />
+        <Circle cx={0} cy={0} r={14} fill={PIXEL.cream} />
         {Array.from({ length: run.slots }, (_, index) => {
           const a = (index / run.slots) * Math.PI * 2;
           return <Line key={index} x1={Math.cos(a) * 7} y1={Math.sin(a) * 7} x2={Math.cos(a) * 12.5} y2={Math.sin(a) * 12.5} stroke={INK} strokeWidth={run.slots > 20 ? 1 : 3} />;
@@ -352,7 +352,7 @@ export function CartBody({
           <Line x1={-3.5} y1={0} x2={3.5} y2={0} stroke={PIXEL.steel} strokeWidth={2} />
         </G>
       ))}
-      <Rect x={cx - 25} y={railY - 26} width={50} height={18} rx={5} fill={ghost ? PIXEL.white : PIXEL.yellow} stroke={INK} strokeWidth={2} />
+      <Rect x={cx - 25} y={railY - 26} width={50} height={18} rx={5} fill={ghost ? PIXEL.white : PIXEL.yellow} />
       <Rect x={cx - 18} y={railY - 21} width={14} height={8} rx={2} fill={PIXEL.navy} />
       <Circle cx={cx + 12} cy={railY - 17} r={2.5} fill={fell ? PIXEL.red : PIXEL.green} />
       {angles.map((_, index) => {
@@ -362,11 +362,11 @@ export function CartBody({
           <G key={index}>
             <Line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={INK} strokeWidth={8} strokeLinecap="round" />
             <Line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={index === 0 ? PIXEL.steel : PIXEL.steel2} strokeWidth={4.5} strokeLinecap="round" />
-            <Circle cx={a.x} cy={a.y} r={4.5} fill={PIXEL.steel} stroke={INK} strokeWidth={2} />
+            <Circle cx={a.x} cy={a.y} r={4.5} fill={PIXEL.steel} />
           </G>
         );
       })}
-      <Circle cx={top.x} cy={top.y} r={9} fill={ghost ? PIXEL.white : PIXEL.orange} stroke={INK} strokeWidth={2} />
+      <Circle cx={top.x} cy={top.y} r={9} fill={ghost ? PIXEL.white : PIXEL.orange} />
       {ghost ? null : <Circle cx={top.x - 3} cy={top.y - 3} r={2.5} fill={PIXEL.white} opacity={0.7} />}
     </G>
   );
@@ -392,7 +392,7 @@ export function CartPoleScene({ run, k }: { run: CartPoleRun; k: number }) {
       <Grid step={20} color={PIXEL.white} opacity={0.5} />
       <Rect x={0} y={railY + 8} width={SCENE_W} height={SCENE_H - railY - 8} fill={PIXEL.steel} />
       {/* De rail, met een buffer aan elk einde. */}
-      <Rect x={left} y={railY - 2} width={right - left} height={6} rx={3} fill={PIXEL.slate} stroke={INK} strokeWidth={1.5} />
+      <Rect x={left} y={railY - 2} width={right - left} height={6} rx={3} fill={PIXEL.slate} />
       {[-1, 1].map((side) => (
         <Rect
           key={side}
@@ -402,8 +402,6 @@ export function CartPoleScene({ run, k }: { run: CartPoleRun; k: number }) {
           height={22}
           rx={3}
           fill={hitSide === side ? PIXEL.red : PIXEL.brick}
-          stroke={INK}
-          strokeWidth={1.5}
         />
       ))}
       <Line x1={toX(0)} y1={railY + 8} x2={toX(0)} y2={railY + 16} stroke={INK} strokeWidth={2} />

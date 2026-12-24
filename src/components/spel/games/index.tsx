@@ -21,7 +21,7 @@ import { Zekeringen } from './Zekeringen';
 /** Het spel zelf, voor een sleutel uit `APP_GAMES`. */
 export function GameView({ game, seed, onDone }: GameProps & { game: AppGameKey }) {
   const make = ROUND_MAKERS[game];
-  if (make) return <QuickFire seed={seed} onDone={onDone} make={make} />;
+  if (make) return <QuickFire game={game} seed={seed} onDone={onDone} make={make} />;
   switch (game) {
     case 'kraan':
       return <Kraan seed={seed} onDone={onDone} />;

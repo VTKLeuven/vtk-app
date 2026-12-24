@@ -1,7 +1,7 @@
 import { StyleSheet, Text, View, type TextStyle } from 'react-native';
 
 import { t } from '../../i18n';
-import { COLORS, FONTS } from '../../theme/tokens';
+import { FONTS, PLAY } from '../../theme/tokens';
 
 /** Een matrix in de tekst van een vraag, zoals de site ze schrijft: `[[2, −1], [4, 3]]`. */
 const MATRIX = /\[\[([^\[\]]+)\](?:,\s*\[([^\[\]]+)\])+\]/;
@@ -58,9 +58,9 @@ export function QuestionText({ text, style }: { text: string; style: TextStyle }
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10 },
+  row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: 10 },
   matrix: { flexDirection: 'row', alignItems: 'stretch' },
-  bracket: { width: 7, borderColor: COLORS.strong, borderTopWidth: 2, borderBottomWidth: 2 },
+  bracket: { width: 7, borderColor: PLAY.onAccent, borderTopWidth: 2, borderBottomWidth: 2 },
   left: { borderLeftWidth: 2 },
   right: { borderRightWidth: 2 },
   cells: { paddingHorizontal: 6, paddingVertical: 4, gap: 2 },

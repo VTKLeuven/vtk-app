@@ -4,8 +4,7 @@ import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-nativ
 
 import { t } from '../../../i18n';
 import { FONTS, PIXEL, RADIUS } from '../../../theme/tokens';
-import { SCENE_H, SCENE_W } from './RoboticaParts';
-import { SCOPE_H } from './RoboticaScenes';
+import { SCENE_H, SCENE_W, STRIP_H } from './RoboticaParts';
 
 /** Opgelost of niet, met vonken als het lukte. Onderaan het beeld, boven de scoop. */
 export function Verdict({
@@ -16,6 +15,7 @@ export function Verdict({
   width,
   title,
   inline = false,
+  stripH = STRIP_H,
 }: {
   good: boolean;
   points: number | null;
@@ -29,6 +29,8 @@ export function Verdict({
    * loopt er na afloop nog iets af dat je moet kunnen zien.
    */
   inline?: boolean;
+  /** Hoe hoog de meetstrook eronder is: het oordeel staat er net boven. */
+  stripH?: number;
 }) {
   const [pop] = useState(() => new Animated.Value(0));
   const [burst] = useState(() => new Animated.Value(0));
@@ -64,7 +66,7 @@ export function Verdict({
       <Animated.View
         style={[
           styles.verdict,
-          inline ? styles.verdictInline : styles.verdictOver,
+          inline ? styles.verdictInline : [styles.verdictOver, { bottom: stripH + 10 }],
           good ? styles.verdictGood : styles.verdictBad,
           { opacity: pop, transform: [{ scale: pop.interpolate({ inputRange: [0, 1], outputRange: [0.7, 1] }) }] },
         ]}
@@ -101,20 +103,19 @@ const styles = StyleSheet.create({
     paddingLeft: 8,
     paddingRight: 6,
     paddingVertical: 6,
-    borderRadius: 16,
-    borderWidth: 2,
-    borderColor: PIXEL.ink,
+    borderRadius: 22,
+    boxShadow: '0px 6px 16px rgba(8, 14, 32, 0.35)',
   },
-  verdictOver: { position: 'absolute', left: 10, right: 10, bottom: SCOPE_H + 10 },
+  verdictOver: { position: 'absolute', left: 10, right: 10 },
   verdictInline: {},
-  verdictGood: { backgroundColor: PIXEL.green },
-  verdictBad: { backgroundColor: PIXEL.red },
-  verdictIcon: { width: 30, height: 30, borderRadius: 9, backgroundColor: PIXEL.white, alignItems: 'center', justifyContent: 'center' },
+  verdictGood: { backgroundColor: '#1C8A57' },
+  verdictBad: { backgroundColor: '#C22B22' },
+  verdictIcon: { width: 32, height: 32, borderRadius: 16, backgroundColor: PIXEL.white, alignItems: 'center', justifyContent: 'center' },
   verdictText: { flex: 1, flexDirection: 'row', alignItems: 'baseline', gap: 8 },
   verdictTitle: { fontFamily: FONTS.bold, fontSize: 17, color: PIXEL.white },
   verdictPoints: { fontFamily: FONTS.bold, fontSize: 15, color: PIXEL.yellow },
-  nextButton: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: PIXEL.yellow, borderRadius: RADIUS.pill, paddingHorizontal: 14, paddingVertical: 8 },
+  nextButton: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: PIXEL.yellow, borderRadius: RADIUS.pill, paddingHorizontal: 16, paddingVertical: 10 },
   nextPressed: { opacity: 0.8 },
-  nextText: { fontFamily: FONTS.bold, fontSize: 14, color: PIXEL.ink },
+  nextText: { fontFamily: FONTS.bold, fontSize: 15, color: PIXEL.ink },
   spark: { position: 'absolute', width: 8, height: 8, borderRadius: 1 },
 });

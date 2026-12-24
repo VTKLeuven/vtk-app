@@ -6,6 +6,8 @@ import { FONTS, PIXEL } from '../../../theme/tokens';
 
 export const SCENE_W = 320;
 export const SCENE_H = 180;
+/** Zo hoog is de meetstrook onder het beeld minstens. */
+export const STRIP_H = 58;
 export const INK = PIXEL.ink;
 /** Iets trager dan echt: zo zie je wat er gebeurt. */
 export const SPEED = 0.9;
@@ -58,7 +60,7 @@ export function Meter({ x, label, value, color, blink }: { x: number; label: str
       <SvgText x={x + 8} y={top - 8} fontSize={10} fontFamily={FONTS.bold} fill={INK} textAnchor="middle">
         {label}
       </SvgText>
-      <Rect x={x} y={top} width={16} height={height} rx={4} fill={PIXEL.white} stroke={INK} strokeWidth={2} />
+      <Rect x={x} y={top} width={16} height={height} rx={4} fill={PIXEL.white} />
       <Rect x={x + 3} y={top + height - fill + (fill > 3 ? 3 : 0)} width={10} height={Math.max(0, fill - 6)} rx={2} fill={color} opacity={on ? 1 : 0.45} />
       {blink !== null && on ? (
         <SvgText x={x + 8} y={top + height + 14} fontSize={9} fontFamily={FONTS.bold} fill={PIXEL.red} textAnchor="middle">

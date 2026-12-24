@@ -1,30 +1,35 @@
 import * as Haptics from 'expo-haptics';
 import { Check, X } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import Svg, { Circle, Path } from 'react-native-svg';
 
 import type { AppQuiz, AppQuizAnswer } from '../api/contract';
 import { answerQuiz, fetchQuiz, startQuiz } from '../api/endpoints';
 import { messageFor, useResource } from '../api/useResource';
 import { HeadScroll } from '../components/HeadScroll';
-import { PageHead } from '../components/PageHead';
 import { GamesGate } from '../components/spel/GameStop';
 import { QuestionText } from '../components/spel/QuestionText';
 import { Board } from '../components/spel/SpelCards';
-import { Button, Card, ErrorState, InlineError, Loading, SectionHeading } from '../components/ui';
+import { Cup } from '../components/spel/wereld/Cup';
+import { GameHero } from '../components/spel/wereld/GameHero';
+import { Hud, HudScore } from '../components/spel/wereld/Hud';
+import { StopContext } from '../components/spel/wereld/play';
+import { PlayButton } from '../components/spel/wereld/PlayButton';
+import { Stage } from '../components/spel/wereld/Stage';
+import { Card, ErrorState, InlineError, Loading, SectionHeading } from '../components/ui';
 import { IS_EN, t } from '../i18n';
+import { useScreenSize } from '../layout';
 import { useTabRouter } from '../navigation';
-import { PixelSprite, PixelTileView } from '../pixel/PixelSprite';
-import { BOARD, TROPHY } from '../pixel/sprites';
 import { useApp } from '../state/app';
 import { usePauseWhilePlaying } from '../blokken/gamePause';
-import { COLORS, FONTS, PIXEL, RADIUS, SPACING } from '../theme/tokens';
+import { COLORS, FONTS, PLAY, SPACING, WORLDS } from '../theme/tokens';
 
 /**
  * De quiz van de dag: tien vragen, twintig seconden per vraag. Welke vragen het
  * zijn, kiest de server (sinds december 2026 voor iedereen dezelfde), en ook of je antwoord
  * juist is: de app krijgt het antwoord pas nadat je koos. Daarna zie je hoe je
- * vrienden het deden.
+ * vrienden het deden. Een vraag krijgt het hele scherm, zoals elk spelletje.
  */
 export default function QuizScreen() {
   return (
@@ -50,13 +55,18 @@ function Quiz() {
 
   if (!viewer) {
     return (
-      <HeadScroll head={<PageHead title={t('Quiz van de dag', 'Daily quiz')} />} style={styles.root} contentContainerStyle={styles.content}>
-        <Card style={styles.center}>
-          <PixelTileView sprite={BOARD} tile="yellow" size={84} />
-          <Text style={styles.title}>{t('Log in om mee te doen', 'Log in to take part')}</Text>
-          <Button label={t('Inloggen', 'Log in')} onPress={() => router.push('/inloggen')} />
-        </Card>
-      </HeadScroll>
+      <HeadScroll
+        head={
+          <GameHero game="quiz">
+            <Text accessibilityRole="header" style={styles.name}>
+              {t('Quiz van de dag', 'Daily quiz')}
+            </Text>
+            <Text style={styles.body}>{t('Log in om mee te doen', 'Log in to take part')}</Text>
+            <PlayButton label={t('Inloggen', 'Log in')} onPress={() => router.push('/inloggen')} />
+          </GameHero>
+        }
+        style={styles.root}
+      />
     );
   }
   if (resource.loading && !current) return <Loading label={t('Quiz ophalen', 'Loading quiz')} />;
@@ -94,75 +104,123 @@ function Quiz() {
   const next = current.questions ? current.answers.findIndex((entry) => entry === null) : -1;
   const finished = current.mine?.finished || (current.questions !== null && next === -1);
 
-  let body: React.ReactNode;
-  if (shown && current.questions) {
-    body = (
-      <Feedback
+  const stop = () => (router.canGoBack() ? router.back() : router.replace('/spelen'));
+
+  if (current.questions && (shown || !finished)) {
+    return (
+      <StopContext.Provider value={stop}>
+        {shown ? (
+          <Feedback quiz={current} index={shown.index} answer={shown.answer} onNext={() => setShown(null)} last={finished} />
+        ) : (
+          <Question key={next} quiz={current} index={next} busy={busy} error={error} onAnswer={(choice) => void answer(next, choice)} />
+        )}
+      </StopContext.Provider>
+    );
+  }
+
+  if (finished) {
+    return (
+      <Finished
         quiz={current}
-        index={shown.index}
-        answer={shown.answer}
-        onNext={() => setShown(null)}
-        last={finished}
+        error={error}
+        refreshControl={
+          <RefreshControl refreshing={resource.refreshing} tintColor={COLORS.strong} onRefresh={() => void resource.refresh().then(() => setQuiz(null))} />
+        }
       />
     );
-  } else if (finished) {
-    body = <Finished quiz={current} />;
-  } else if (!current.questions) {
-    body = (
-      <Card style={styles.center}>
-        <PixelTileView sprite={BOARD} tile="yellow" size={84} />
-        <Text style={styles.title}>{t(`${current.questionCount} vragen over ingenieursdingen`, `${current.questionCount} engineering questions`)}</Text>
-        <Text style={styles.body}>
-          {t(
-            `Je hebt ${current.secondsPerQuestion} seconden per vraag. Eens begonnen, telt het. Iedereen krijgt dezelfde vragen.`,
-            `You get ${current.secondsPerQuestion} seconds per question. Once you start, it counts. Everyone gets the same questions.`,
-          )}
-        </Text>
-        <Button label={t('Starten', 'Start')} busy={busy} onPress={() => void begin()} />
-      </Card>
-    );
-  } else {
-    body = <Question key={next} quiz={current} index={next} busy={busy} onAnswer={(choice) => void answer(next, choice)} />;
   }
 
   return (
     <HeadScroll
-      head={<PageHead title={t('Quiz van de dag', 'Daily quiz')} />}
-      style={styles.root}
-      contentContainerStyle={styles.content}
-      refreshControl={
-        finished && !shown ? (
-          <RefreshControl refreshing={resource.refreshing} tintColor={COLORS.strong} onRefresh={() => void resource.refresh().then(() => setQuiz(null))} />
-        ) : undefined
+      head={
+        <GameHero game="quiz">
+          <Text accessibilityRole="header" style={styles.name}>
+            {t('Quiz van de dag', 'Daily quiz')}
+          </Text>
+          <Text style={styles.lead}>{t(`${current.questionCount} vragen over ingenieursdingen`, `${current.questionCount} engineering questions`)}</Text>
+          <Text style={styles.body}>
+            {t(
+              `Je hebt ${current.secondsPerQuestion} seconden per vraag. Eens begonnen, telt het. Iedereen krijgt dezelfde vragen.`,
+              `You get ${current.secondsPerQuestion} seconds per question. Once you start, it counts. Everyone gets the same questions.`,
+            )}
+          </Text>
+          <PlayButton label={t('Starten', 'Start')} busy={busy} onPress={() => void begin()} />
+          {error ? <InlineError>{error}</InlineError> : null}
+        </GameHero>
       }
-    >
-      {body}
-      {error ? <InlineError>{error}</InlineError> : null}
-    </HeadScroll>
+      style={styles.root}
+    />
   );
 }
 
-function Progress({ quiz, index }: { quiz: AppQuiz; index: number }) {
+/** De speelbalk van de quiz: een streepje per vraag en hoeveel er juist zijn. */
+function QuizHud({ quiz, index }: { quiz: AppQuiz; index: number }) {
+  const correct = quiz.answers.filter((entry) => entry?.correct).length;
   return (
-    <View style={styles.progress} accessibilityLabel={t(`Vraag ${index + 1} van ${quiz.questionCount}`, `Question ${index + 1} of ${quiz.questionCount}`)}>
-      {quiz.answers.map((entry, position) => (
-        <View
-          key={position}
-          style={[
-            styles.dot,
-            entry?.correct === true && styles.dotGood,
-            entry?.correct === false && styles.dotBad,
-            entry === null && position === index && styles.dotNow,
-          ]}
-        />
+    <Hud>
+      <View style={styles.progress} accessible accessibilityLabel={t(`Vraag ${index + 1} van ${quiz.questionCount}`, `Question ${index + 1} of ${quiz.questionCount}`)}>
+        {quiz.answers.map((entry, position) => (
+          <View
+            key={position}
+            style={[
+              styles.dot,
+              entry?.correct === true && styles.dotGood,
+              entry?.correct === false && styles.dotBad,
+              entry === null && position === index && styles.dotNow,
+            ]}
+          />
+        ))}
+      </View>
+      <HudScore value={correct} unit={t('juist', 'correct')} />
+    </Hud>
+  );
+}
+
+/** Stralen achter de kaart, over het hele scherm. */
+function Rays() {
+  const point = (degrees: number) => `${50 + 200 * Math.cos((degrees * Math.PI) / 180)} ${36 + 200 * Math.sin((degrees * Math.PI) / 180)}`;
+  return (
+    <Svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice">
+      {Array.from({ length: 12 }, (_, ray) => (
+        <Path key={ray} d={`M50 36L${point(ray * 30 - 4)}L${point(ray * 30 + 11)}Z`} fill="#344AB8" />
       ))}
+    </Svg>
+  );
+}
+
+/** De tijd van een vraag als ring die leegloopt; de laatste vijf seconden rood. */
+function TimeRing({ fraction, seconds, size }: { fraction: number; seconds: number; size: number }) {
+  const width = size * 0.11;
+  const radius = size / 2 - width;
+  const round = 2 * Math.PI * radius;
+  const low = seconds <= 5;
+  return (
+    <View style={[styles.ring, { width: size, height: size, borderRadius: size / 2 }]} accessible accessibilityLabel={t(`Nog ${seconds} seconden`, `${seconds} seconds left`)}>
+      <Svg width={size} height={size} style={StyleSheet.absoluteFill}>
+        <Circle cx={size / 2} cy={size / 2} r={radius} fill="none" stroke="#DDE3F6" strokeWidth={width} />
+        <Circle
+          cx={size / 2}
+          cy={size / 2}
+          r={radius}
+          fill="none"
+          stroke={low ? '#D92D20' : '#FF7A3C'}
+          strokeWidth={width}
+          strokeLinecap="round"
+          strokeDasharray={`${Math.max(0.01, round * fraction)} ${round}`}
+          transform={`rotate(-90 ${size / 2} ${size / 2})`}
+        />
+      </Svg>
+      <Text style={[styles.seconds, { fontSize: size * 0.34 }, low && styles.secondsLow]}>{seconds}</Text>
     </View>
   );
 }
 
-function Question({ quiz, index, busy, onAnswer }: { quiz: AppQuiz; index: number; busy: boolean; onAnswer: (choice: number) => void }) {
+function Question({ quiz, index, busy, error, onAnswer }: { quiz: AppQuiz; index: number; busy: boolean; error: string | null; onAnswer: (choice: number) => void }) {
   const question = quiz.questions![index];
   const total = quiz.secondsPerQuestion * 1000;
+  const small = useScreenSize().height < 720;
+  const long = question.question.length > 95;
+  const ring = small ? (long ? 56 : 68) : 92;
   const [left, setLeft] = useState(total);
   const sent = useRef(false);
   const answerRef = useRef(onAnswer);
@@ -192,34 +250,45 @@ function Question({ quiz, index, busy, onAnswer }: { quiz: AppQuiz; index: numbe
 
   const seconds = Math.ceil(left / 1000);
   return (
-    <>
-      <Progress quiz={quiz} index={index} />
-      <Card style={styles.question}>
-        <View style={styles.questionHead}>
+    <Stage
+      world={WORLD}
+      hud={<QuizHud quiz={quiz} index={index} />}
+      backdrop={<Rays />}
+      panel={
+        <View style={[styles.options, small && styles.optionsSmall]}>
+          {question.options.map((option, choice) => (
+            <Pressable
+              key={choice}
+              accessibilityRole="button"
+              accessibilityLabel={option}
+              disabled={busy}
+              onPress={() => pick(choice)}
+              style={styles.option}
+            >
+              {({ pressed }) => (
+                <View style={[styles.optionFace, small && styles.optionFaceSmall, pressed && styles.optionPressed]}>
+                  <View style={styles.letter}>
+                    <Text style={styles.letterText}>{'ABCD'[choice]}</Text>
+                  </View>
+                  <Text style={[styles.optionText, option.length > 60 && styles.optionLong]}>{option}</Text>
+                </View>
+              )}
+            </Pressable>
+          ))}
+        </View>
+      }
+    >
+      <ScrollView style={styles.scroll} contentContainerStyle={[styles.cardArea, { paddingTop: ring / 2 + 10 }]} alwaysBounceVertical={false}>
+        <View style={[styles.card, { paddingTop: ring / 2 + (small ? 6 : 14) }]}>
+          <View style={[styles.ringSpot, { top: -ring / 2 }]}>
+            <TimeRing fraction={left / total} seconds={seconds} size={ring} />
+          </View>
           <Text style={styles.topic}>{question.topic}</Text>
-          <Text style={[styles.seconds, seconds <= 5 && styles.secondsLow]}>{seconds}s</Text>
+          <QuestionText style={long && small ? styles.questionTight : long || small ? styles.questionLong : styles.question} text={question.question} />
+          {error ? <InlineError>{error}</InlineError> : null}
         </View>
-        <View style={styles.timeTrack}>
-          <View style={[styles.timeFill, { width: `${(left / total) * 100}%` }, seconds <= 5 && styles.timeLow]} />
-        </View>
-        <QuestionText style={styles.questionText} text={question.question} />
-      </Card>
-      <View style={styles.options}>
-        {question.options.map((option, choice) => (
-          <Pressable
-            key={choice}
-            accessibilityRole="button"
-            accessibilityLabel={option}
-            disabled={busy}
-            onPress={() => pick(choice)}
-            style={({ pressed }) => [styles.option, pressed && styles.optionPressed]}
-          >
-            <Text style={styles.letter}>{'ABCD'[choice]}</Text>
-            <Text style={styles.optionText}>{option}</Text>
-          </Pressable>
-        ))}
-      </View>
-    </>
+      </ScrollView>
+    </Stage>
   );
 }
 
@@ -227,40 +296,58 @@ function Feedback({ quiz, index, answer, onNext, last }: { quiz: AppQuiz; index:
   const question = quiz.questions![index];
   const Icon = answer.correct ? Check : X;
   return (
-    <>
-      <Progress quiz={quiz} index={index} />
-      <Card style={styles.question}>
-        <View style={styles.verdict}>
-          <View style={[styles.verdictIcon, answer.correct ? styles.verdictGood : styles.verdictBad]}>
-            <Icon size={18} color={PIXEL.white} />
+    <Stage
+      world={WORLD}
+      hud={<QuizHud quiz={quiz} index={index} />}
+      backdrop={<Rays />}
+      panel={<PlayButton label={last ? t('Bekijk je score', 'See your score') : t('Volgende vraag', 'Next question')} onPress={onNext} />}
+    >
+      <ScrollView style={styles.scroll} contentContainerStyle={[styles.cardArea, styles.cardAreaFeedback]} alwaysBounceVertical={false}>
+        <View style={[styles.card, styles.cardFeedback]}>
+          <View style={[styles.ringSpot, styles.markSpot]}>
+            <View style={[styles.mark, answer.correct ? styles.markGood : styles.markBad]}>
+              <Icon size={38} color="#FFFFFF" strokeWidth={3.4} />
+            </View>
           </View>
-          <Text style={styles.verdictText}>
+          <Text style={styles.verdictText} accessibilityLiveRegion="polite">
             {answer.correct ? t('Juist!', 'Correct!') : answer.choice === -1 ? t('Te laat', 'Too late') : t('Helaas', 'Nope')}
           </Text>
+          <QuestionText style={styles.asked} text={question.question} />
+          <View style={styles.right}>
+            <Check size={20} color="#16663F" strokeWidth={3} />
+            <Text style={styles.rightText}>{question.options[answer.answer]}</Text>
+          </View>
+          {answer.explanation ? <Text style={styles.why}>{answer.explanation}</Text> : null}
         </View>
-        <QuestionText style={styles.questionText} text={question.question} />
-        <Text style={styles.right}>{question.options[answer.answer]}</Text>
-        {answer.explanation ? <Text style={styles.body}>{answer.explanation}</Text> : null}
-      </Card>
-      <Button label={last ? t('Bekijk je score', 'See your score') : t('Volgende vraag', 'Next question')} onPress={onNext} />
-    </>
+      </ScrollView>
+    </Stage>
   );
 }
 
-function Finished({ quiz }: { quiz: AppQuiz }) {
+function Finished({ quiz, error, refreshControl }: { quiz: AppQuiz; error: string | null; refreshControl: React.ComponentProps<typeof HeadScroll>['refreshControl'] }) {
   const correct = quiz.mine?.correct ?? quiz.answers.filter((entry) => entry?.correct).length;
   const top = quiz.board[0]?.me === true && quiz.board.length > 1;
   return (
-    <>
-      <Card style={styles.center}>
-        {top ? <PixelSprite sprite={TROPHY} size={72} /> : <PixelTileView sprite={BOARD} tile="yellow" size={72} />}
-        <Text style={styles.score}>
-          {correct}
-          <Text style={styles.scoreOf}>{` / ${quiz.questionCount}`}</Text>
-        </Text>
-        <Text style={styles.title}>{verdict(correct, quiz.questionCount)}</Text>
-        <Text style={styles.body}>{t('Morgen staan er tien nieuwe klaar.', 'Ten new ones tomorrow.')}</Text>
-      </Card>
+    <HeadScroll
+      head={
+        <GameHero game="quiz" small badge={top ? <Cup /> : null}>
+          <View style={styles.center}>
+            <Text style={styles.score}>
+              {correct}
+              <Text style={styles.scoreOf}>{` / ${quiz.questionCount}`}</Text>
+            </Text>
+            <Text accessibilityRole="header" style={styles.title}>
+              {verdict(correct, quiz.questionCount)}
+            </Text>
+            <Text style={styles.body}>{t('Morgen staan er tien nieuwe klaar.', 'Ten new ones tomorrow.')}</Text>
+          </View>
+          {error ? <InlineError>{error}</InlineError> : null}
+        </GameHero>
+      }
+      style={styles.root}
+      contentContainerStyle={styles.content}
+      refreshControl={refreshControl}
+    >
       <View style={styles.section}>
         <SectionHeading>{t('Jij en je vrienden', 'You and your friends')}</SectionHeading>
         <Card>
@@ -271,7 +358,7 @@ function Finished({ quiz }: { quiz: AppQuiz }) {
           />
         </Card>
       </View>
-    </>
+    </HeadScroll>
   );
 }
 
@@ -290,49 +377,59 @@ function duration(seconds: number): string {
   return IS_EN ? `${minutes}m ${seconds % 60}s` : `${minutes} min ${seconds % 60} s`;
 }
 
+/** De wereld van de quiz, met een donkerder vloer onder de antwoorden. */
+const WORLD = { ...WORLDS.quiz, floor: '#1B2A7A', ledge: '#4459CC' };
+
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: COLORS.paper },
   content: { padding: SPACING.lg, gap: SPACING.md },
-  center: { alignItems: 'center', gap: SPACING.md, paddingVertical: SPACING.xl },
-  title: { fontFamily: FONTS.bold, fontSize: 19, color: COLORS.strong, textAlign: 'center' },
-  body: { fontFamily: FONTS.regular, fontSize: 15, lineHeight: 22, color: COLORS.body, textAlign: 'center' },
-  progress: { flexDirection: 'row', gap: 6, justifyContent: 'center' },
-  dot: { flex: 1, height: 8, borderRadius: RADIUS.pill, backgroundColor: COLORS.wash },
-  dotGood: { backgroundColor: PIXEL.green },
-  dotBad: { backgroundColor: PIXEL.red },
-  dotNow: { backgroundColor: COLORS.strong },
-  question: { gap: SPACING.md },
-  questionHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  topic: { fontFamily: FONTS.semibold, fontSize: 12, color: COLORS.muted, textTransform: 'uppercase', letterSpacing: 0.6 },
-  seconds: { fontFamily: FONTS.bold, fontSize: 15, color: COLORS.strong, fontVariant: ['tabular-nums'] },
-  secondsLow: { color: COLORS.dangerInk },
-  timeTrack: { height: 6, borderRadius: RADIUS.pill, backgroundColor: COLORS.wash, overflow: 'hidden' },
-  timeFill: { height: '100%', borderRadius: RADIUS.pill, backgroundColor: PIXEL.green },
-  timeLow: { backgroundColor: PIXEL.red },
-  questionText: { fontFamily: FONTS.semibold, fontSize: 18, lineHeight: 25, color: COLORS.strong },
-  options: { gap: SPACING.sm },
-  option: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.md,
-    minHeight: 56,
-    borderRadius: 18,
-    backgroundColor: COLORS.raised,
-    borderWidth: 1,
-    borderColor: COLORS.line2,
-    paddingHorizontal: SPACING.lg,
-    paddingVertical: SPACING.md,
-  },
-  optionPressed: { backgroundColor: COLORS.wash },
-  letter: { fontFamily: FONTS.bold, fontSize: 14, color: COLORS.muted, width: 16 },
-  optionText: { flex: 1, fontFamily: FONTS.medium, fontSize: 16, color: COLORS.ink },
-  verdict: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
-  verdictIcon: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
-  verdictGood: { backgroundColor: PIXEL.green },
-  verdictBad: { backgroundColor: PIXEL.red },
-  verdictText: { fontFamily: FONTS.bold, fontSize: 20, color: COLORS.strong },
-  right: { fontFamily: FONTS.bold, fontSize: 17, color: COLORS.okInk },
-  score: { fontFamily: FONTS.bold, fontSize: 48, color: COLORS.strong },
-  scoreOf: { fontFamily: FONTS.semibold, fontSize: 24, color: COLORS.muted },
-  section: { gap: SPACING.sm, marginTop: SPACING.sm },
+  name: { fontFamily: FONTS.bold, fontSize: 32, lineHeight: 37, letterSpacing: -0.9, color: COLORS.strong },
+  lead: { fontFamily: FONTS.semibold, fontSize: 16, lineHeight: 22, color: COLORS.muted },
+  body: { fontFamily: FONTS.regular, fontSize: 16, lineHeight: 23, color: COLORS.body },
+  center: { alignItems: 'center', gap: 2 },
+  title: { fontFamily: FONTS.bold, fontSize: 21, lineHeight: 28, color: COLORS.strong, textAlign: 'center' },
+  score: { fontFamily: FONTS.bold, fontSize: 84, lineHeight: 94, letterSpacing: -3, color: COLORS.strong },
+  scoreOf: { fontFamily: FONTS.semibold, fontSize: 30, letterSpacing: 0, color: COLORS.muted },
+  section: { gap: SPACING.sm },
+
+  progress: { flex: 1, flexDirection: 'row', gap: 4 },
+  dot: { flex: 1, height: 10, borderRadius: 5, backgroundColor: PLAY.hudTrack },
+  dotGood: { backgroundColor: PLAY.good },
+  dotBad: { backgroundColor: PLAY.bad },
+  dotNow: { backgroundColor: PLAY.accent },
+
+  // De kaart en de antwoorden zijn in elk thema dezelfde, zoals elk spel.
+  scroll: { flex: 1 },
+  cardArea: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: 18, paddingBottom: 22 },
+  cardAreaFeedback: { paddingTop: 48 },
+  card: { flexGrow: 1, maxHeight: 420, minHeight: 130, borderRadius: 30, backgroundColor: '#FFFFFF', paddingHorizontal: 22, paddingBottom: 20, gap: 8, alignItems: 'center', justifyContent: 'center', boxShadow: '0px 9px 0px rgba(14, 22, 74, 0.55)' },
+  cardFeedback: { flexGrow: 0, maxHeight: undefined, paddingTop: 48, gap: 12 },
+  ringSpot: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
+  markSpot: { top: -38 },
+  ring: { backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
+  seconds: { fontFamily: FONTS.bold, color: PLAY.onAccent, fontVariant: ['tabular-nums'] },
+  secondsLow: { color: '#B42318' },
+  topic: { fontFamily: FONTS.bold, fontSize: 15, color: '#3A50C4', textAlign: 'center' },
+  question: { fontFamily: FONTS.bold, fontSize: 24, lineHeight: 31, letterSpacing: -0.4, color: PLAY.onAccent, textAlign: 'center' },
+  questionLong: { fontFamily: FONTS.bold, fontSize: 19, lineHeight: 25, letterSpacing: -0.2, color: PLAY.onAccent, textAlign: 'center' },
+  questionTight: { fontFamily: FONTS.bold, fontSize: 16.5, lineHeight: 21, color: PLAY.onAccent, textAlign: 'center' },
+  options: { gap: 10 },
+  optionsSmall: { gap: 8 },
+  option: { borderRadius: 18, backgroundColor: '#A9B4DE' },
+  optionFace: { minHeight: 60, marginBottom: 5, borderRadius: 18, backgroundColor: '#FFFFFF', flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 12, paddingVertical: 8 },
+  optionFaceSmall: { minHeight: 48, paddingVertical: 6 },
+  optionPressed: { marginTop: 3, marginBottom: 2 },
+  letter: { width: 34, height: 34, borderRadius: 17, backgroundColor: PLAY.accent, alignItems: 'center', justifyContent: 'center' },
+  letterText: { fontFamily: FONTS.bold, fontSize: 16, color: PLAY.onAccent },
+  optionText: { flex: 1, fontFamily: FONTS.semibold, fontSize: 17, lineHeight: 22, color: PLAY.onAccent },
+  optionLong: { fontSize: 15.5, lineHeight: 20 },
+
+  mark: { width: 76, height: 76, borderRadius: 38, borderWidth: 6, borderColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
+  markGood: { backgroundColor: '#1C8A57' },
+  markBad: { backgroundColor: '#C22B22' },
+  verdictText: { fontFamily: FONTS.bold, fontSize: 25, lineHeight: 30, color: PLAY.onAccent },
+  asked: { fontFamily: FONTS.semibold, fontSize: 17, lineHeight: 23, color: '#34405E', textAlign: 'center' },
+  right: { alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 16, backgroundColor: '#D8F3E3', paddingHorizontal: 14, paddingVertical: 12 },
+  rightText: { flex: 1, fontFamily: FONTS.bold, fontSize: 18, lineHeight: 23, color: '#0F4A2D' },
+  why: { fontFamily: FONTS.medium, fontSize: 16, lineHeight: 23, color: '#34405E' },
 });

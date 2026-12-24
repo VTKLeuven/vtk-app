@@ -9,6 +9,7 @@ import { Button, CardList, ErrorState, Loading, SectionHeading, StaleNotice } fr
 import { t } from '../i18n';
 import { useTabRouter } from '../navigation';
 import { formatDay } from '../format';
+import { useWide } from '../layout';
 import { lineupGames } from '../spel/games';
 import { useGamesOffUntil } from '../spel/stop';
 import { useSpel } from '../spel/useSpel';
@@ -29,6 +30,7 @@ export default function SpelenScreen() {
   const { viewer, locale } = useApp();
   const resource = useSpel();
   const off = useGamesOffUntil() !== null;
+  const wide = useWide();
 
   if (resource.loading) return <Loading label={t('Spelen ophalen', 'Loading games')} />;
   if (!resource.data) {
@@ -41,6 +43,42 @@ export default function SpelenScreen() {
   // Wat jij nog moet spelen eerst, daarna wat afgelopen is.
   const duels = [...spel.duels].sort((a, b) => Number(isToPlay(b)) - Number(isToPlay(a)));
 
+  const toPlay = duels.some(isToPlay);
+  // Bij een rotatie van een paar spelletjes staan die vooraan; alle dertig zouden de quiz wegduwen.
+  const few = games.length <= FEW;
+
+  const challenges =
+    duels.length > 0 ? (
+      <View style={styles.section}>
+        <SectionHeading>{t('Uitdagingen', 'Challenges')}</SectionHeading>
+        <CardList inset={0}>
+          {duels.map((duel) => (
+            <DuelRow key={duel.id} duel={duel} onPlay={() => router.push({ pathname: `/spel/${duel.game}`, params: { duel: duel.id } })} />
+          ))}
+        </CardList>
+      </View>
+    ) : null;
+
+  const tiles =
+    games.length > 0 ? (
+      <View style={styles.section}>
+        <SectionHeading>{t('Spelletjes', 'Games')}</SectionHeading>
+        {changesOn ? (
+          <Text style={styles.rotation}>
+            {t(
+              `Nieuwe spelletjes vanaf ${formatDay(`${changesOn}T12:00:00Z`, locale)}.`,
+              `New games from ${formatDay(`${changesOn}T12:00:00Z`, locale)}.`,
+            )}
+          </Text>
+        ) : null}
+        <View style={[styles.grid, wide && styles.gridWide]}>
+          {games.map((info) => (
+            <GameTile key={info.key} info={info} summary={summaries.get(info.key)} third={wide} onPress={() => router.push(`/spel/${info.key}`)} />
+          ))}
+        </View>
+      </View>
+    ) : null;
+
   return (
     <HeadScroll
       head={<PageHead title={t('Spelen', 'Games')} />}
@@ -51,64 +89,38 @@ export default function SpelenScreen() {
       }
     >
       {resource.stale ? <StaleNotice onRetry={() => void resource.refresh()} /> : null}
-      <FactCard fact={spel.fact} />
-      {off ? null : (
+      {off ? (
+        <FactCard fact={spel.fact} />
+      ) : (
         <>
+          {toPlay ? challenges : null}
+          {few ? tiles : null}
           <QuizCard quiz={spel.quiz} onPress={() => router.push(viewer ? '/quiz' : '/inloggen')} />
           <AlmadleCard onPress={() => router.push('/almadle')} />
+          {viewer && spel.friendCount === 0 ? (
+            <View style={styles.friends}>
+              <Text style={styles.friendsText}>
+                {t(
+                  'Voeg vrienden toe om tegen elkaar te spelen en te zien wie de quiz het best deed.',
+                  'Add friends to play against each other and see who did best on the quiz.',
+                )}
+              </Text>
+              <Button label={t('Vrienden toevoegen', 'Add friends')} variant="ghost" onPress={() => router.push('/vrienden')} />
+            </View>
+          ) : null}
+          <FactCard fact={spel.fact} />
+          {toPlay ? null : challenges}
+          {few ? null : tiles}
         </>
       )}
-
-      {!off && viewer && spel.friendCount === 0 ? (
-        <View style={styles.friends}>
-          <Text style={styles.friendsText}>
-            {t(
-              'Voeg vrienden toe om tegen elkaar te spelen en te zien wie de quiz het best deed.',
-              'Add friends to play against each other and see who did best on the quiz.',
-            )}
-          </Text>
-          <Button label={t('Vrienden toevoegen', 'Add friends')} variant="ghost" onPress={() => router.push('/vrienden')} />
-        </View>
-      ) : null}
-
-      {!off && duels.length > 0 ? (
-        <View style={styles.section}>
-          <SectionHeading>{t('Uitdagingen', 'Challenges')}</SectionHeading>
-          <CardList inset={0}>
-            {duels.map((duel) => (
-              <DuelRow
-                key={duel.id}
-                duel={duel}
-                onPlay={() => router.push({ pathname: `/spel/${duel.game}`, params: { duel: duel.id } })}
-              />
-            ))}
-          </CardList>
-        </View>
-      ) : null}
-
-      {!off && games.length > 0 ? (
-        <View style={styles.section}>
-          <SectionHeading>{t('Spelletjes', 'Games')}</SectionHeading>
-          {changesOn ? (
-            <Text style={styles.rotation}>
-              {t(
-                `Nieuwe spelletjes vanaf ${formatDay(`${changesOn}T12:00:00Z`, locale)}.`,
-                `New games from ${formatDay(`${changesOn}T12:00:00Z`, locale)}.`,
-              )}
-            </Text>
-          ) : null}
-          <View style={styles.grid}>
-            {games.map((info) => (
-              <GameTile key={info.key} info={info} summary={summaries.get(info.key)} onPress={() => router.push(`/spel/${info.key}`)} />
-            ))}
-          </View>
-        </View>
-      ) : null}
 
       <GameStop />
     </HeadScroll>
   );
 }
+
+/** Tot zoveel spelletjes staan ze boven de quiz. */
+const FEW = 6;
 
 function isToPlay(duel: { status: string; role: string; myScore: number | null }) {
   return duel.status === 'open' && duel.role === 'opponent' && duel.myScore == null;
@@ -119,7 +131,8 @@ const styles = StyleSheet.create({
   content: { padding: SPACING.lg, gap: SPACING.md },
   friends: { gap: SPACING.sm, paddingHorizontal: SPACING.xs },
   friendsText: { fontFamily: FONTS.regular, fontSize: 14, lineHeight: 20, color: COLORS.muted },
-  section: { gap: SPACING.sm, marginTop: SPACING.md },
+  section: { gap: SPACING.sm },
   rotation: { fontFamily: FONTS.regular, fontSize: 14, color: COLORS.muted, paddingHorizontal: SPACING.xs },
   grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: SPACING.md },
+  gridWide: { justifyContent: 'flex-start', columnGap: '2%' },
 });

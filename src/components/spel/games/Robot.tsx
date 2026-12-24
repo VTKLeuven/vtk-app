@@ -1,20 +1,23 @@
 import * as Haptics from 'expo-haptics';
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, RotateCcw, Zap } from 'lucide-react-native';
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, RotateCcw } from 'lucide-react-native';
 import { useNavigation } from 'expo-router';
-import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View, type GestureResponderEvent } from 'react-native';
+import Svg, { Ellipse, G, Path, Rect } from 'react-native-svg';
 
 import { t } from '../../../i18n';
-import { PixelSprite } from '../../../pixel/PixelSprite';
-import { ROBOT } from '../../../pixel/sprites';
+import { useScreenSize } from '../../../layout';
 import { makeRng, type Rng } from '../../../spel/random';
-import { COLORS, PIXEL, SPACING } from '../../../theme/tokens';
-import { StatusLine, useStopwatch } from './common';
+import { WORLDS } from '../../../theme/tokens';
+import { Glide } from '../wereld/Glide';
+import { Hud, HudClock, HudInfo } from '../wereld/Hud';
+import { Key } from '../wereld/Key';
+import { Measure, Stage } from '../wereld/Stage';
+import { C, L, R } from '../wereld/svg';
+import { useStopwatch } from './common';
 import type { GameProps } from './types';
 
 const SIZE = 7;
-/** Eén arm van het kruis met de pijlen, in punten. */
-const ARM = 54;
 const PUZZLES = 3;
 /** Zoveel zetten heeft de kortste oplossing minstens, per puzzel. */
 const MIN_MOVES = [3, 4, 5];
@@ -133,112 +136,140 @@ export function Robot({ seed, onDone }: GameProps) {
     { dir: [1, 0], Icon: ArrowRight, label: t('Naar rechts', 'Right'), place: 'right' },
     { dir: [0, 1], Icon: ArrowDown, label: t('Naar beneden', 'Down'), place: 'down' },
   ];
+  const small = useScreenSize().height < 720;
+  const size = small ? 58 : 74;
   const arm = (place: 'up' | 'left' | 'right' | 'down') => {
-    const entry = arrows.find((item) => item.place === place) as (typeof arrows)[number];
-    const { dir, Icon, label } = entry;
+    const { dir, Icon, label } = arrows.find((item) => item.place === place) as (typeof arrows)[number];
     return (
-      <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={() => move(dir)} style={({ pressed }) => [styles.arm, styles[place], pressed && styles.armPressed]}>
-        <Icon size={24} color={COLORS.onSelected} strokeWidth={2.5} />
-      </Pressable>
+      <Key label={label} tone={ARROW} height={size} onPress={() => move(dir)} style={{ width: size * 1.12 }}>
+        <Icon size={size * 0.46} color="#0E1A36" strokeWidth={3} />
+      </Key>
     );
   };
+  const place = (cell: number) => t(`rij ${Math.floor(cell / SIZE) + 1}, kolom ${(cell % SIZE) + 1}`, `row ${Math.floor(cell / SIZE) + 1}, column ${(cell % SIZE) + 1}`);
 
   return (
-    <View style={styles.root}>
-      <StatusLine
-        elapsed={watch.elapsed}
-        extra={t(`puzzel ${index + 1} van ${PUZZLES}, ${moves} zetten (kan in ${puzzle.best})`, `puzzle ${index + 1} of ${PUZZLES}, ${moves} moves (can be done in ${puzzle.best})`)}
-      />
-      <View style={styles.board} onTouchStart={onStart} onTouchEnd={onEnd}>
-        {Array.from({ length: SIZE }, (_, row) => (
-          <View key={row} style={styles.row}>
-            {Array.from({ length: SIZE }, (_, column) => {
-              const cell = row * SIZE + column;
-              const wall = puzzle.walls.has(cell);
-              return (
-                <View key={cell} style={[styles.cell, wall && styles.wall, cell === puzzle.dock && styles.dock]}>
-                  {cell === position ? (
-                    <PixelSprite sprite={ROBOT} size={34} />
-                  ) : cell === puzzle.dock ? (
-                    <Zap size={20} color={PIXEL.ink} fill={PIXEL.yellow} accessibilityLabel={t('Laadpaal', 'Charger')} />
-                  ) : wall ? (
-                    <View style={styles.crate} />
-                  ) : null}
-                </View>
-              );
-            })}
-          </View>
-        ))}
-      </View>
-      <View style={styles.controls}>
-        <View style={styles.side} />
-        <View style={styles.pad}>
-          <View style={styles.padRow}>
-            <View style={styles.gap} />
+    <Stage
+      world={WORLDS.robot}
+      hud={
+        <Hud>
+          <HudClock elapsed={watch.elapsed} />
+          <HudInfo>
+            {t(`puzzel ${index + 1} van ${PUZZLES}\n${moves} zetten (kan in ${puzzle.best})`, `puzzle ${index + 1} of ${PUZZLES}\n${moves} moves (can be done in ${puzzle.best})`)}
+          </HudInfo>
+        </Hud>
+      }
+      panel={
+        <View style={styles.controls}>
+          <View style={styles.side} />
+          <View style={styles.pad}>
             {arm('up')}
-            <View style={styles.gap} />
-          </View>
-          <View style={styles.padRow}>
-            {arm('left')}
-            <View style={styles.hub}>
-              <View style={styles.hubDot} />
+            <View style={[styles.padRow, { gap: size * 1.12 + 12 }]}>
+              {arm('left')}
+              {arm('right')}
             </View>
-            {arm('right')}
-          </View>
-          <View style={styles.padRow}>
-            <View style={styles.gap} />
             {arm('down')}
-            <View style={styles.gap} />
+          </View>
+          <View style={styles.side}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t('Opnieuw beginnen', 'Start over')}
+              onPress={() => {
+                if (done.current) return;
+                setPosition(puzzle.start);
+                setMoves(0);
+              }}
+              style={({ pressed }) => [styles.reset, pressed && styles.pressed]}
+            >
+              <RotateCcw size={24} color="#FFFFFF" strokeWidth={2.5} />
+            </Pressable>
           </View>
         </View>
-        <View style={styles.side}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t('Opnieuw beginnen', 'Start over')}
-            onPress={() => {
-              if (done.current) return;
-              setPosition(puzzle.start);
-              setMoves(0);
-            }}
-            style={({ pressed }) => [styles.reset, pressed && styles.pressed]}
-          >
-            <RotateCcw size={20} color={COLORS.strong} />
-          </Pressable>
-        </View>
-      </View>
-    </View>
+      }
+    >
+      <Measure>
+        {(w, h) => {
+          const cell = Math.floor((Math.min(w - 20, h - 16, 560) - 16) / SIZE);
+          const side = cell * SIZE;
+          return (
+            <View
+              style={styles.board}
+              onTouchStart={onStart}
+              onTouchEnd={onEnd}
+              accessible
+              accessibilityLabel={t(`Robot op ${place(position)}. Laadpaal op ${place(puzzle.dock)}.`, `Robot at ${place(position)}. Charger at ${place(puzzle.dock)}.`)}
+            >
+              <View style={{ width: side, height: side }} pointerEvents="none">
+                <Floor puzzle={puzzle} cell={cell} />
+                <Glide key={index} x={(position % SIZE) * cell} y={Math.floor(position / SIZE) * cell} w={cell} h={cell}>
+                  <Bot size={cell} />
+                </Glide>
+              </View>
+            </View>
+          );
+        }}
+      </Measure>
+    </Stage>
   );
 }
 
+const ARROW = { key: '#FFD23F', keyInk: '#0E1A36', keyEdge: '#C9981A' };
+
+/** De vloer met de kisten en de laadpaal. */
+const Floor = memo(function Floor({ puzzle, cell }: { puzzle: Puzzle; cell: number }) {
+  const side = cell * SIZE;
+  return (
+    <Svg width={side} height={side} viewBox={`0 0 ${SIZE * 51} ${SIZE * 51}`}>
+      {Array.from({ length: SIZE * SIZE }, (_, index) => {
+        const x = (index % SIZE) * 51 + 1;
+        const y = Math.floor(index / SIZE) * 51 + 1;
+        if (index === puzzle.dock) {
+          return (
+            <G key={index}>
+              <R x={x} y={y} w={49} h={49} c="#1F8A57" r={6} />
+              <Rect x={x + 5} y={y + 5} width={39} height={39} rx={5} fill="none" stroke="#FFFFFF" strokeWidth={3} />
+              <Path d={`M${x + 28},${y + 10} l-13,17 h9 l-4,13 l14,-18 h-9z`} fill="#FFD23F" />
+            </G>
+          );
+        }
+        if (!puzzle.walls.has(index)) return <R key={index} x={x} y={y} w={49} h={49} c={(index + Math.floor(index / SIZE)) % 2 ? '#D7E6EE' : '#CBDDE7'} r={6} />;
+        return (
+          <G key={index}>
+            <R x={x} y={y + 5} w={49} h={44} c="#5A2A1C" r={6} />
+            <R x={x} y={y} w={49} h={43} c="#D9653F" r={6} />
+            <R x={x} y={y} w={49} h={6} c="#EE8A66" r={3} />
+            <R x={x + 9} y={y + 12} w={31} h={20} c="#B94E2C" r={3} />
+          </G>
+        );
+      })}
+    </Svg>
+  );
+});
+
+const Bot = memo(function Bot({ size }: { size: number }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 51 51">
+      <Ellipse cx={25.5} cy={45} rx={18} ry={4.5} fill="#000000" opacity={0.25} />
+      <L x1={25.5} y1={12} x2={25.5} y2={6} c="#1D2742" w={3} />
+      <C x={25.5} y={5} r={4} c="#FF5A4F" />
+      <R x={4.5} y={21} w={6} h={14} c="#4A5676" r={3} />
+      <R x={40.5} y={21} w={6} h={14} c="#4A5676" r={3} />
+      <R x={8.5} y={9} w={34} h={36} c="#C48F0C" r={11} />
+      <R x={8.5} y={9} w={34} h={32} c="#FFD23F" r={11} />
+      <R x={12.5} y={14} w={26} h={16} c="#1D2742" r={7} />
+      <C x={19.5} y={22} r={3.6} c="#7DE8FF" />
+      <C x={31.5} y={22} r={3.6} c="#7DE8FF" />
+      <R x={19.5} y={34} w={12} h={3} c="#B98C12" r={1.5} />
+    </Svg>
+  );
+});
+
 const styles = StyleSheet.create({
-  root: { gap: SPACING.sm },
-  board: {
-    aspectRatio: 1,
-    borderRadius: 20,
-    borderWidth: 3,
-    borderColor: PIXEL.ink,
-    backgroundColor: PIXEL.ink,
-    padding: 3,
-    gap: 3,
-  },
-  row: { flex: 1, flexDirection: 'row', gap: 3 },
-  cell: { flex: 1, borderRadius: 5, backgroundColor: PIXEL.tiles.fog, alignItems: 'center', justifyContent: 'center' },
-  wall: { backgroundColor: PIXEL.wood },
-  crate: { width: '60%', height: '60%', borderWidth: 2, borderColor: PIXEL.ink, backgroundColor: PIXEL.brick, borderRadius: 2 },
-  dock: { backgroundColor: PIXEL.tiles.yellow, borderWidth: 2, borderColor: PIXEL.gold },
-  controls: { flexDirection: 'row', alignItems: 'center' },
+  board: { padding: 8, borderRadius: 18, backgroundColor: '#264A63' },
+  controls: { flexDirection: 'row', alignItems: 'flex-end' },
   side: { flex: 1, alignItems: 'center' },
-  pad: {},
-  padRow: { flexDirection: 'row' },
-  gap: { width: ARM, height: ARM },
-  arm: { width: ARM, height: ARM, backgroundColor: COLORS.selected, alignItems: 'center', justifyContent: 'center' },
-  armPressed: { opacity: 0.75 },
-  up: { borderTopLeftRadius: 14, borderTopRightRadius: 14 },
-  down: { borderBottomLeftRadius: 14, borderBottomRightRadius: 14 },
-  left: { borderTopLeftRadius: 14, borderBottomLeftRadius: 14 },
-  right: { borderTopRightRadius: 14, borderBottomRightRadius: 14 },
-  hub: { width: ARM, height: ARM, backgroundColor: COLORS.selected, alignItems: 'center', justifyContent: 'center' },
-  hubDot: { width: 18, height: 18, borderRadius: 9, backgroundColor: COLORS.onSelected, opacity: 0.18 },
-  reset: { width: 52, height: 52, borderRadius: 26, backgroundColor: COLORS.wash, alignItems: 'center', justifyContent: 'center' },
+  pad: { alignItems: 'center', gap: 0 },
+  padRow: { flexDirection: 'row', marginVertical: -8 },
+  reset: { width: 56, height: 56, borderRadius: 28, backgroundColor: '#264A63', alignItems: 'center', justifyContent: 'center' },
   pressed: { opacity: 0.8 },
 });

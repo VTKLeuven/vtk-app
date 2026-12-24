@@ -22,15 +22,19 @@ import {
   ZoomIn,
   type LucideIcon,
 } from 'lucide-react-native';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Easing, Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { t } from '../../../i18n';
 import { FIX_NAMES, makeRounds, pointsFor, ROUNDS, runFor, SCENARIO_TEXT, type QuizRound } from '../../../spel/robotica';
 import { DT, type FixId, type Run } from '../../../spel/roboticaSim';
-import { COLORS, FONTS, PIXEL, RADIUS, SPACING } from '../../../theme/tokens';
+import { FONTS, PIXEL, PLAY } from '../../../theme/tokens';
+import { Hud, HudScore } from '../wereld/Hud';
+import { Key } from '../wereld/Key';
+import { useKeyHeight } from '../wereld/Stage';
+import { LAB_KEY, LAB_KEY_MAIN, LabChip, LabFrame } from './RoboticaFrame';
 import { PAUSE, SPEED } from './RoboticaParts';
-import { Scene, SCENE_H, SCENE_TILES, SCENE_W, Scope, SCOPE_H } from './RoboticaScenes';
+import { Scene, SCENE_TILES, Scope } from './RoboticaScenes';
 import { PlayRoundView } from './RoboticaPlay';
 import { TuneRoundView } from './RoboticaTune';
 import { Verdict } from './RoboticaVerdict';
@@ -70,7 +74,6 @@ export function Robotica({ seed, onDone }: GameProps) {
   const rounds = useMemo(() => makeRounds(seed), [seed]);
   const [index, setIndex] = useState(0);
   const [results, setResults] = useState<(number | null)[]>([]);
-  const [width, setWidth] = useState(0);
   const finished = useRef(false);
 
   const round = rounds[index];
@@ -94,14 +97,12 @@ export function Robotica({ seed, onDone }: GameProps) {
     setIndex(index + 1);
   };
 
-  const onLayout = (event: LayoutChangeEvent) => setWidth(event.nativeEvent.layout.width);
-
-  return (
-    <View style={styles.root} onLayout={onLayout}>
-      <View style={styles.status}>
-        <Text style={styles.round}>{t(`Ronde ${index + 1} van ${ROUNDS}`, `Round ${index + 1} of ${ROUNDS}`)}</Text>
-        <View style={styles.dots} accessible={false}>
-          {rounds.map((entry, at) => (
+  const hud = (
+    <Hud>
+      <View style={styles.dots} accessible accessibilityLabel={t(`Ronde ${index + 1} van ${ROUNDS}`, `Round ${index + 1} of ${ROUNDS}`)}>
+        {rounds.map((entry, at) => {
+          const result = results[at];
+          return (
             <View
               key={at}
               style={[
@@ -109,23 +110,22 @@ export function Robotica({ seed, onDone }: GameProps) {
                 entry.kind === 'tune' && styles.dotTune,
                 entry.kind !== 'tune' && entry.kind !== 'quiz' && styles.dotPlay,
                 at === index && styles.dotNow,
-                results[at] != null && ((results[at] ?? 0) > 0 ? styles.dotGood : styles.dotBad),
+                result != null && (result > 0 ? styles.dotGood : styles.dotBad),
               ]}
             />
-          ))}
-        </View>
-        <Text style={styles.score} accessibilityLabel={t(`${score} punten`, `${score} points`)}>
-          {score}
-        </Text>
+          );
+        })}
       </View>
-      {round.kind === 'quiz' ? (
-        <QuizRoundView key={index} round={round} width={width} last={last} onScore={record} onNext={next} />
-      ) : round.kind === 'tune' ? (
-        <TuneRoundView key={index} round={round} width={width} last={last} onScore={record} onNext={next} />
-      ) : (
-        <PlayRoundView key={index} round={round} width={width} last={last} onScore={record} onNext={next} />
-      )}
-    </View>
+      <HudScore value={score} unit={t('punten', 'points')} />
+    </Hud>
+  );
+
+  return round.kind === 'quiz' ? (
+    <QuizRoundView key={index} round={round} hud={hud} last={last} onScore={record} onNext={next} />
+  ) : round.kind === 'tune' ? (
+    <TuneRoundView key={index} round={round} hud={hud} last={last} onScore={record} onNext={next} />
+  ) : (
+    <PlayRoundView key={index} round={round} hud={hud} last={last} onScore={record} onNext={next} />
   );
 }
 
@@ -133,13 +133,13 @@ type Step = 'fault' | 'test' | 'done';
 
 function QuizRoundView({
   round,
-  width,
+  hud,
   last,
   onScore,
   onNext,
 }: {
   round: QuizRound;
-  width: number;
+  hud: ReactNode;
   last: boolean;
   onScore: (points: number) => void;
   onNext: () => void;
@@ -185,24 +185,29 @@ function QuizRoundView({
 
   const why = shownFix ? text.why[shownFix] : null;
 
+  const keyHeight = useKeyHeight(74, 58);
   return (
-    <>
-      <Shaker trigger={stage === 'done' && !correct && !replay ? 1 : 0}>
-        <View style={[styles.card, { backgroundColor: PIXEL.tiles[SCENE_TILES[run.scene]] }]}>
-          {width ? (
-            <Stage
-              key={stage === 'fault' ? 'fout' : shownFix}
-              run={run}
-              base={shownFix ? fault : null}
-              loop={stage === 'fault'}
-              onEnd={onEnd}
-              width={width}
-              skip={skip}
-              labels={text.scope}
-            />
-          ) : (
-            <View style={{ height: (SCENE_H / SCENE_W) * 320 + SCOPE_H }} />
-          )}
+    <LabFrame
+      hud={hud}
+      tile={PIXEL.tiles[SCENE_TILES[run.scene]]}
+      chip={
+        <LabChip fault={stage === 'fault'} icon={stage === 'fault' ? <X size={14} color="#FFFFFF" strokeWidth={3} /> : <Play size={12} color={PLAY.accent} fill={PLAY.accent} />}>
+          {stage === 'fault' ? text.robot : t(`Met ${FIX_NAMES[shownFix!]}`, `With ${FIX_NAMES[shownFix!]}`)}
+        </LabChip>
+      }
+      scene={(width, stripH) => (
+        <Shaker trigger={stage === 'done' && !correct && !replay ? 1 : 0}>
+          <Film
+            key={stage === 'fault' ? 'fout' : shownFix}
+            run={run}
+            base={shownFix ? fault : null}
+            loop={stage === 'fault'}
+            onEnd={onEnd}
+            width={width}
+            stripH={stripH}
+            skip={skip}
+            labels={text.scope}
+          />
           {stage === 'test' ? (
             <Pressable
               accessibilityRole="button"
@@ -211,18 +216,10 @@ function QuizRoundView({
               style={StyleSheet.absoluteFill}
             />
           ) : null}
-          <View style={styles.chipRow} pointerEvents="none">
-            <View style={[styles.chip, stage === 'fault' ? styles.chipFault : styles.chipFix]}>
-              {stage === 'fault' ? <X size={12} color={PIXEL.white} strokeWidth={3} /> : <Play size={11} color={PIXEL.yellow} fill={PIXEL.yellow} />}
-              <Text style={styles.chipText} numberOfLines={1}>
-                {stage === 'fault' ? text.robot : t(`Met ${FIX_NAMES[shownFix!]}`, `With ${FIX_NAMES[shownFix!]}`)}
-              </Text>
-            </View>
-          </View>
-          {stage === 'done' ? <Verdict key={String(replay)} good={replay ? true : correct} points={replay ? null : gained} last={last} onNext={onNext} width={width} /> : null}
-        </View>
-      </Shaker>
-
+          {stage === 'done' ? <Verdict key={String(replay)} good={replay ? true : correct} points={replay ? null : gained} last={last} onNext={onNext} width={width} stripH={stripH} /> : null}
+        </Shaker>
+      )}
+    >
       <View style={styles.text}>
         {stage === 'done' && why ? (
           <>
@@ -231,7 +228,7 @@ function QuizRoundView({
             </Text>
             {!correct && !replay ? (
               <Pressable accessibilityRole="button" hitSlop={8} onPress={() => setReplay(true)} style={styles.replay}>
-                <Play size={13} color={COLORS.strong} fill={COLORS.strong} />
+                <Play size={14} color={PLAY.accent} fill={PLAY.accent} />
                 <Text style={styles.replayText}>{t(`Bekijk ${FIX_NAMES[correctFix]}`, `Watch ${FIX_NAMES[correctFix]}`)}</Text>
               </Pressable>
             ) : null}
@@ -252,62 +249,43 @@ function QuizRoundView({
           const isAnswer = option === round.answer;
           const isPicked = option === picked;
           const reveal = stage === 'done';
+          const testing = stage === 'test' && isPicked;
           return (
-            <Pressable
+            <Key
               key={fix}
-              accessibilityRole="button"
-              accessibilityLabel={FIX_NAMES[fix]}
-              accessibilityState={{ disabled: stage !== 'fault', selected: isPicked }}
+              label={FIX_NAMES[fix]}
+              tone={testing ? LAB_KEY_MAIN : LAB_KEY}
+              height={keyHeight}
+              selected={isPicked}
               disabled={stage !== 'fault'}
               onPress={() => choose(option)}
-              style={({ pressed }) => [
-                styles.option,
-                pressed && styles.optionPressed,
-                stage === 'test' && isPicked && styles.optionTesting,
-                reveal && isAnswer && styles.optionRight,
-                reveal && isPicked && !isAnswer && styles.optionWrong,
-                reveal && !isAnswer && !isPicked && styles.optionDim,
-                stage === 'test' && !isPicked && styles.optionDim,
-              ]}
+              state={reveal && isAnswer ? 'good' : reveal && isPicked ? 'bad' : undefined}
+              style={[styles.option, ((reveal && !isAnswer && !isPicked) || (stage === 'test' && !isPicked)) && styles.optionDim]}
             >
-              <View
-                style={[
-                  styles.optionIcon,
-                  stage === 'test' && isPicked && styles.optionIconTesting,
-                  reveal && isAnswer && { backgroundColor: PIXEL.green },
-                  reveal && isPicked && !isAnswer && { backgroundColor: PIXEL.red },
-                ]}
-              >
-                {reveal && isAnswer ? (
-                  <Check size={16} color={PIXEL.white} strokeWidth={3} />
-                ) : reveal && isPicked ? (
-                  <X size={16} color={PIXEL.white} strokeWidth={3} />
-                ) : (
-                  <Icon size={16} color={stage === 'test' && isPicked ? PIXEL.navy : PIXEL.ink} />
-                )}
+              <View style={styles.optionRow}>
+                <View style={[styles.optionIcon, (testing || (reveal && (isAnswer || isPicked))) && styles.optionIconOn]}>
+                  {reveal && isAnswer ? <Check size={20} color="#17734A" strokeWidth={3} /> : reveal && isPicked ? <X size={20} color="#B3261E" strokeWidth={3} /> : <Icon size={20} color={PIXEL.navy} strokeWidth={2.4} />}
+                </View>
+                <Text style={styles.optionText} numberOfLines={2} adjustsFontSizeToFit>
+                  {FIX_NAMES[fix].replace('Laagdoorlaatfilter', 'Laagdoorlaat-\nfilter').replace('Bewegingsprofiel', 'Bewegings-\nprofiel')}
+                </Text>
               </View>
-              <Text
-                style={[styles.optionText, reveal && (isAnswer || isPicked) && styles.optionTextOnTile, stage === 'test' && isPicked && styles.optionTextTesting]}
-                numberOfLines={2}
-                adjustsFontSizeToFit
-              >
-                {FIX_NAMES[fix]}
-              </Text>
-            </Pressable>
+            </Key>
           );
         })}
       </View>
-    </>
+    </LabFrame>
   );
 }
 
 /** Speelt een simulatie af: in een lus (de fout) of één keer (een ingreep). */
-function Stage({
+function Film({
   run,
   base,
   loop,
   onEnd,
   width,
+  stripH,
   skip,
   labels,
 }: {
@@ -316,6 +294,7 @@ function Stage({
   loop: boolean;
   onEnd: () => void;
   width: number;
+  stripH: number;
   skip: React.RefObject<(() => void) | null>;
   labels: { actual: string; estimate?: string; target?: string; limit?: string };
 }) {
@@ -361,7 +340,7 @@ function Stage({
   return (
     <View>
       <Scene run={run} k={clock.k} time={clock.time} base={base} width={width} />
-      <Scope run={run} k={clock.k} width={width} labels={labels} />
+      <Scope run={run} k={clock.k} width={width} height={stripH} labels={labels} />
     </View>
   );
 }
@@ -379,51 +358,24 @@ function Shaker({ trigger, children }: { trigger: number; children: React.ReactN
 }
 
 const styles = StyleSheet.create({
-  root: { gap: SPACING.sm + 2 },
-  status: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
-  round: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.muted },
-  dots: { flex: 1, flexDirection: 'row', justifyContent: 'center', gap: 5 },
-  dot: { width: 8, height: 8, borderRadius: 2, backgroundColor: COLORS.wash },
-  dotTune: { borderRadius: 1, transform: [{ rotate: '45deg' }] },
-  dotPlay: { borderRadius: 4 },
-  dotNow: { backgroundColor: COLORS.strong },
-  dotGood: { backgroundColor: PIXEL.green },
-  dotBad: { backgroundColor: PIXEL.red },
-  score: { fontFamily: FONTS.bold, fontSize: 24, color: COLORS.strong, minWidth: 48, textAlign: 'right', fontVariant: ['tabular-nums'] },
-  card: { borderRadius: 22, overflow: 'hidden' },
-  chipRow: { position: 'absolute', top: 8, left: 8, right: 8, flexDirection: 'row' },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 9, paddingVertical: 4, borderRadius: RADIUS.pill, maxWidth: '70%' },
-  chipFault: { backgroundColor: PIXEL.red },
-  chipFix: { backgroundColor: PIXEL.navy },
-  chipText: { fontFamily: FONTS.bold, fontSize: 12, color: PIXEL.white },
-  text: { minHeight: 62, gap: 3 },
-  symptom: { fontFamily: FONTS.semibold, fontSize: 15, lineHeight: 20, color: COLORS.ink },
-  ask: { fontFamily: FONTS.medium, fontSize: 13, color: COLORS.muted },
-  why: { fontFamily: FONTS.medium, fontSize: 14, lineHeight: 19, color: COLORS.ink },
-  replay: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', paddingVertical: 4 },
-  replayText: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.strong, textDecorationLine: 'underline' },
-  options: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },
-  option: {
-    flexBasis: '48%',
-    flexGrow: 1,
-    minHeight: 52,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 10,
-    borderRadius: 16,
-    backgroundColor: COLORS.raised,
-    borderWidth: 1,
-    borderColor: COLORS.line2,
-  },
-  optionPressed: { backgroundColor: COLORS.wash },
-  optionTesting: { backgroundColor: PIXEL.navy, borderColor: PIXEL.navy },
-  optionRight: { backgroundColor: PIXEL.tiles.mint, borderColor: PIXEL.green, borderWidth: 2 },
-  optionWrong: { backgroundColor: PIXEL.tiles.rose, borderColor: PIXEL.red, borderWidth: 2 },
+  dots: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  dot: { width: 12, height: 12, borderRadius: 3, backgroundColor: PLAY.hudTrack },
+  dotTune: { width: 11, height: 11, borderRadius: 2, transform: [{ rotate: '45deg' }] },
+  dotPlay: { borderRadius: 6 },
+  dotNow: { backgroundColor: PLAY.accent },
+  dotGood: { backgroundColor: PLAY.good },
+  dotBad: { backgroundColor: PLAY.bad },
+  text: { minHeight: 90, gap: 5 },
+  symptom: { fontFamily: FONTS.semibold, fontSize: 15.5, lineHeight: 21, color: '#FFFFFF' },
+  ask: { fontFamily: FONTS.semibold, fontSize: 14, color: PLAY.accent },
+  why: { fontFamily: FONTS.medium, fontSize: 14.5, lineHeight: 19.5, color: '#FFFFFF' },
+  replay: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', paddingVertical: 2 },
+  replayText: { fontFamily: FONTS.bold, fontSize: 14.5, color: PLAY.accent, textDecorationLine: 'underline' },
+  options: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  option: { flexBasis: '46%', flexGrow: 1 },
   optionDim: { opacity: 0.45 },
-  optionIcon: { width: 30, height: 30, borderRadius: 9, backgroundColor: PIXEL.tiles.yellow, alignItems: 'center', justifyContent: 'center' },
-  optionIconTesting: { backgroundColor: PIXEL.yellow },
-  optionText: { flex: 1, fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.ink },
-  optionTextOnTile: { color: PIXEL.ink },
-  optionTextTesting: { color: PIXEL.white },
+  optionRow: { flexDirection: 'row', alignItems: 'center', gap: 10, alignSelf: 'stretch', paddingHorizontal: 3 },
+  optionIcon: { width: 36, height: 36, borderRadius: 12, backgroundColor: PLAY.accent, alignItems: 'center', justifyContent: 'center' },
+  optionIconOn: { backgroundColor: '#FFFFFF' },
+  optionText: { flex: 1, fontFamily: FONTS.bold, fontSize: 14.5, lineHeight: 18, color: '#0E1A36' },
 });

@@ -1,20 +1,19 @@
-import { Lightbulb, Swords } from 'lucide-react-native';
+import { Lightbulb, Swords, Trophy } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { AppBoardRow, AppDuel, AppFact, AppGameSummary, AppQuizSummary } from '../../api/contract';
 import { t } from '../../i18n';
-import { PixelSprite, PixelTileView } from '../../pixel/PixelSprite';
-import { BOARD, PLATE, TROPHY } from '../../pixel/sprites';
 import { useAlmadleDone, useAlmadleGuesses } from '../../spel/almadle';
 import { nowInLeuven } from '../../planning/now';
 import { formatScore, gameInfo, type GameInfo } from '../../spel/games';
 import { COLORS, FONTS, PIXEL, RADIUS, SPACING } from '../../theme/tokens';
 import { CARD_SHADOW } from '../HomeSection';
+import { Cover } from './wereld/Cover';
 
 /**
  * De bouwstenen van Spelen, gedeeld door Home en het scherm Spelen: het weetje,
  * de quiz, een tegel per spel, een uitdaging en een ranglijst. Witte kaarten met
- * de zachte schaduw van Home; de pixeltekeningen staan op hun eigen pastel tegel.
+ * de zachte schaduw van Home, en bij elk spel zijn omslag: het voorwerp dat je er in handen krijgt.
  */
 
 export function FactCard({ fact }: { fact: AppFact }) {
@@ -60,7 +59,7 @@ export function QuizCard({ quiz, onPress }: { quiz: AppQuizSummary | null; onPre
       onPress={onPress}
       style={({ pressed }) => [styles.card, styles.quiz, pressed && styles.pressed]}
     >
-      <PixelTileView sprite={BOARD} tile="yellow" size={56} />
+      <Cover game="quiz" style={styles.wideCover} />
       <View style={styles.quizText}>
         <Text style={styles.cardTitle}>{t('Quiz van de dag', 'Daily quiz')}</Text>
         <Text style={styles.line}>{line}</Text>
@@ -108,7 +107,7 @@ export function AlmadleCard({ onPress }: { onPress: () => void }) {
       onPress={onPress}
       style={({ pressed }) => [styles.card, styles.quiz, pressed && styles.pressed]}
     >
-      <PixelTileView sprite={PLATE} tile="peach" size={56} />
+      <Cover game="almadle" style={styles.wideCover} />
       <View style={styles.quizText}>
         <Text style={styles.cardTitle}>Almadle</Text>
         <Text style={styles.line}>{line}</Text>
@@ -128,6 +127,7 @@ export function GameTile({
   onPress,
   compact = false,
   fill = false,
+  third = false,
 }: {
   info: GameInfo;
   summary?: AppGameSummary;
@@ -135,6 +135,8 @@ export function GameTile({
   compact?: boolean;
   /** Deelt de breedte met de andere tegels in de rij, in plaats van een vaste breedte. */
   fill?: boolean;
+  /** Drie naast elkaar, op een breed scherm. */
+  third?: boolean;
 }) {
   const best = summary?.best ?? null;
   const leader = summary?.leader ?? null;
@@ -143,33 +145,35 @@ export function GameTile({
       accessibilityRole="button"
       accessibilityLabel={[info.name, info.tagline, best != null ? t(`je beste: ${formatScore(info, best)}`, `your best: ${formatScore(info, best)}`) : null].filter(Boolean).join(', ')}
       onPress={onPress}
-      style={({ pressed }) => [styles.card, styles.tile, compact && styles.tileCompact, fill && styles.tileFill, pressed && styles.pressed]}
+      style={({ pressed }) => [styles.card, styles.tile, compact && styles.tileCompact, fill && styles.tileFill, third && styles.tileThird, pressed && styles.pressed]}
     >
-      <PixelTileView sprite={info.sprite} tile={info.tile} size={compact ? 52 : 60} />
-      <Text style={styles.tileName} numberOfLines={1}>
-        {info.name}
-      </Text>
-      {compact ? null : (
-        <Text style={styles.tileLine} numberOfLines={2}>
-          {info.tagline}
+      <Cover game={info.key} style={[styles.tileCover, compact && styles.tileCoverCompact]} />
+      <View style={[styles.tileText, compact && styles.tileTextCompact]}>
+        <Text style={[styles.tileName, compact && styles.tileNameCompact]} numberOfLines={compact ? 1 : 2}>
+          {info.name}
         </Text>
-      )}
-      <View style={styles.tileFoot}>
-        {best != null ? (
-          <Text style={styles.tileBest} numberOfLines={1}>
-            {formatScore(info, best)}
+        {compact ? null : (
+          <Text style={styles.tileLine} numberOfLines={2}>
+            {info.tagline}
           </Text>
-        ) : (
-          <Text style={styles.tileNew}>{t('Nieuw', 'New')}</Text>
         )}
-        {leader && !leader.me && !compact ? (
-          <View style={styles.leader}>
-            <PixelSprite sprite={TROPHY} size={12} />
-            <Text style={styles.leaderText} numberOfLines={1}>
-              {leader.name.split(' ')[0]}
+        <View style={styles.tileFoot}>
+          {best != null ? (
+            <Text style={styles.tileBest} numberOfLines={1}>
+              {formatScore(info, best)}
             </Text>
-          </View>
-        ) : null}
+          ) : (
+            <Text style={styles.tileNew}>{t('Nieuw', 'New')}</Text>
+          )}
+          {leader && !leader.me && !compact ? (
+            <View style={styles.leader}>
+              <Trophy size={13} color={COLORS.muted} strokeWidth={2.4} />
+              <Text style={styles.leaderText} numberOfLines={1}>
+                {leader.name.split(' ')[0]}
+              </Text>
+            </View>
+          ) : null}
+        </View>
       </View>
     </Pressable>
   );
@@ -201,7 +205,7 @@ export function DuelRow({ duel, onPlay }: { duel: AppDuel; onPlay: () => void })
       onPress={onPlay}
       style={({ pressed }) => [styles.duel, pressed && styles.pressed]}
     >
-      <PixelTileView sprite={info.sprite} tile={info.tile} size={40} radius={12} />
+      <Cover game={info.key} style={styles.duelCover} />
       <View style={styles.duelText}>
         <Text style={styles.duelGame}>{info.name}</Text>
         <Text style={[styles.duelLine, duel.outcome === 'won' && styles.won, duel.outcome === 'lost' && styles.lost]}>{line}</Text>
@@ -224,11 +228,12 @@ export function Board({ rows, format, empty }: { rows: AppBoardRow[]; format: (r
     <View style={styles.board}>
       {rows.map((row, index) => (
         <View key={`${row.friendId ?? 'ik'}:${index}`} style={[styles.boardRow, row.me && styles.boardMe]}>
-          <Text style={[styles.rank, index === 0 && styles.rankFirst]}>{index + 1}</Text>
+          <View style={[styles.rank, index === 0 && styles.rankFirst]}>
+            <Text style={[styles.rankText, index === 0 && styles.rankTextFirst]}>{index + 1}</Text>
+          </View>
           <Text style={[styles.boardName, row.me && styles.boardNameMe]} numberOfLines={1}>
             {row.me ? t('Jij', 'You') : row.name}
           </Text>
-          {index === 0 ? <PixelSprite sprite={TROPHY} size={16} /> : null}
           <Text style={styles.boardScore}>{format(row)}</Text>
         </View>
       ))}
@@ -244,12 +249,16 @@ const styles = StyleSheet.create({
   kicker: { fontFamily: FONTS.semibold, fontSize: 13, color: COLORS.strong, flex: 1 },
   topic: { fontFamily: FONTS.medium, fontSize: 12, color: COLORS.muted },
   factText: { fontFamily: FONTS.regular, fontSize: 15, lineHeight: 22, color: COLORS.body },
-  quiz: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
-  quizText: { flex: 1, gap: 2 },
+  // De omslag loopt tot aan de rand van de kaart en rondt zijn hoeken zelf: een kaart die
+  // haar inhoud afknipt, verliest op iOS haar schaduw.
+  quiz: { flexDirection: 'row', alignItems: 'stretch', gap: SPACING.md, padding: 0, paddingRight: SPACING.md },
+  wideCover: { width: 104, minHeight: 104, borderTopLeftRadius: 20, borderBottomLeftRadius: 20 },
+  quizText: { flex: 1, gap: 2, justifyContent: 'center', paddingVertical: SPACING.md },
   cardTitle: { fontFamily: FONTS.bold, fontSize: 17, color: COLORS.strong },
   line: { fontFamily: FONTS.medium, fontSize: 14, color: COLORS.body },
   subtle: { fontFamily: FONTS.regular, fontSize: 13, color: COLORS.muted },
   pill: {
+    alignSelf: 'center',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
@@ -259,17 +268,24 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
   },
   pillText: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.onSelectedAccent },
-  tile: { width: '47.5%', padding: SPACING.md, gap: 6 },
-  tileCompact: { width: 128 },
+  tile: { width: '48%', padding: 0 },
+  tileCompact: { width: 136 },
   tileFill: { width: undefined, flex: 1, minWidth: 0 },
-  tileName: { fontFamily: FONTS.bold, fontSize: 15, color: COLORS.strong, marginTop: 4 },
-  tileLine: { fontFamily: FONTS.regular, fontSize: 12, lineHeight: 16, color: COLORS.muted, minHeight: 32 },
-  tileFoot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6 },
+  tileThird: { width: '32%' },
+  tileCover: { width: '100%', aspectRatio: 1.2, borderTopLeftRadius: 20, borderTopRightRadius: 20 },
+  tileCoverCompact: { aspectRatio: 1.25 },
+  tileText: { flex: 1, padding: SPACING.md, gap: 4 },
+  tileTextCompact: { paddingVertical: 10, gap: 2 },
+  tileName: { fontFamily: FONTS.bold, fontSize: 16, lineHeight: 20, color: COLORS.strong },
+  tileNameCompact: { fontSize: 15 },
+  tileLine: { fontFamily: FONTS.regular, fontSize: 13, lineHeight: 17, color: COLORS.muted },
+  tileFoot: { marginTop: 'auto', paddingTop: 2, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6 },
   tileBest: { fontFamily: FONTS.semibold, fontSize: 13, color: COLORS.body, flexShrink: 1 },
-  tileNew: { fontFamily: FONTS.semibold, fontSize: 12, color: COLORS.muted },
+  tileNew: { fontFamily: FONTS.semibold, fontSize: 13, color: COLORS.muted },
   leader: { flexDirection: 'row', alignItems: 'center', gap: 3, flexShrink: 1 },
   leaderText: { fontFamily: FONTS.medium, fontSize: 12, color: COLORS.muted },
   duel: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, paddingVertical: SPACING.md, paddingHorizontal: SPACING.lg },
+  duelCover: { width: 54, height: 47, borderRadius: 12 },
   duelText: { flex: 1, gap: 2 },
   duelGame: { fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.strong },
   duelLine: { fontFamily: FONTS.regular, fontSize: 14, color: COLORS.body },
@@ -279,8 +295,10 @@ const styles = StyleSheet.create({
   boardEmpty: { paddingVertical: SPACING.sm },
   boardRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, paddingVertical: 10, paddingHorizontal: SPACING.sm, borderRadius: 12 },
   boardMe: { backgroundColor: COLORS.wash },
-  rank: { fontFamily: FONTS.bold, fontSize: 15, color: COLORS.muted, width: 22 },
-  rankFirst: { color: COLORS.strong },
+  rank: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.wash },
+  rankFirst: { backgroundColor: COLORS.yellow },
+  rankText: { fontFamily: FONTS.bold, fontSize: 14, color: COLORS.body, fontVariant: ['tabular-nums'] },
+  rankTextFirst: { color: COLORS.onYellow },
   boardName: { flex: 1, fontFamily: FONTS.medium, fontSize: 15, color: COLORS.body },
   boardNameMe: { fontFamily: FONTS.bold, color: COLORS.strong },
   boardScore: { fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.strong, fontVariant: ['tabular-nums'] },

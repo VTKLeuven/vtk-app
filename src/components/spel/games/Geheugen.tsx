@@ -1,10 +1,14 @@
 import * as Haptics from 'expo-haptics';
 import { useEffect, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import Svg, { G } from 'react-native-svg';
 
 import { t } from '../../../i18n';
 import { makeRng } from '../../../spel/random';
-import { COLORS, FONTS, PIXEL, SPACING } from '../../../theme/tokens';
+import { PLAY, WORLDS } from '../../../theme/tokens';
+import { Hud, HudHearts, HudScore } from '../wereld/Hud';
+import { Measure, Prompt, Stage } from '../wereld/Stage';
+import { R } from '../wereld/svg';
 import type { GameProps } from './types';
 
 const LIVES = 3;
@@ -80,61 +84,88 @@ export function Geheugen({ seed, onDone }: GameProps) {
   const status =
     phase === 'show' ? t('Onthoud...', 'Remember...') : phase === 'input' ? t(`Tik de ${count} cellen aan`, `Tap the ${count} cells`) : phase === 'won' ? t('Juist!', 'Right!') : t('Mis', 'Missed');
 
+  const world = WORLDS.geheugen;
   return (
-    <View style={styles.root}>
-      <View style={styles.head}>
-        <Text style={styles.score}>{t(`${score} rondes`, `${score} rounds`)}</Text>
-        <Text style={styles.lives} accessibilityLabel={t(`${lives} levens`, `${lives} lives`)}>
-          {Array.from({ length: LIVES }, (_, index) => (index < lives ? '●' : '○')).join(' ')}
-        </Text>
-      </View>
-      <Text style={styles.status}>{status}</Text>
-      <View style={styles.board}>
-        {Array.from({ length: size }, (_, row) => (
-          <View key={row} style={styles.row}>
-            {Array.from({ length: size }, (_, column) => {
-              const cell = row * size + column;
-              const lit = phase === 'show' || phase === 'lost' ? pattern.has(cell) : false;
-              return (
-                <Pressable
-                  key={cell}
-                  accessibilityRole="button"
-                  accessibilityLabel={t(`Cel ${cell + 1}`, `Cell ${cell + 1}`)}
-                  onPressIn={() => tap(cell)}
-                  style={[
-                    styles.cell,
-                    lit && styles.lit,
-                    found.has(cell) && styles.found,
-                    wrong === cell && styles.wrong,
-                  ]}
-                />
-              );
-            })}
-          </View>
-        ))}
-      </View>
-    </View>
+    <Stage
+      world={world}
+      flash={phase === 'won' ? 'good' : phase === 'lost' ? 'bad' : null}
+      hud={
+        <Hud>
+          <HudScore value={score} unit={t('rondes', 'rounds')} grow />
+          <HudHearts lives={lives} of={LIVES} />
+        </Hud>
+      }
+      panel={
+        <View style={styles.status} accessibilityLiveRegion="polite">
+          <Prompt world={world}>{status}</Prompt>
+        </View>
+      }
+    >
+      <Measure>
+        {(w, h) => {
+          const side = Math.min(w - 28, h - 66, 520);
+          return (
+            <View style={{ width: side, height: side }}>
+              <Pins side={side} />
+              <View style={styles.board}>
+                {Array.from({ length: size }, (_, row) => (
+                  <View key={row} style={styles.row}>
+                    {Array.from({ length: size }, (_, column) => {
+                      const cell = row * size + column;
+                      const lit = phase === 'show' || phase === 'lost' ? pattern.has(cell) : false;
+                      const state = wrong === cell ? styles.wrong : found.has(cell) ? styles.found : lit ? styles.lit : null;
+                      return (
+                        <Pressable
+                          key={cell}
+                          accessibilityRole="button"
+                          accessibilityLabel={t(`Cel ${cell + 1}`, `Cell ${cell + 1}`)}
+                          onPressIn={() => tap(cell)}
+                          style={[styles.cell, state]}
+                        >
+                          <View style={[styles.shine, state && styles.shineOn]} />
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                ))}
+              </View>
+            </View>
+          );
+        }}
+      </Measure>
+    </Stage>
+  );
+}
+
+/** De pootjes van de chip, boven en onder, met de banen van de printplaat eraan. */
+function Pins({ side }: { side: number }) {
+  const count = 9;
+  const step = (side - 44) / count;
+  return (
+    <Svg width={side} height={side + 60} style={styles.pins}>
+      {Array.from({ length: count }, (_, index) => {
+        const x = 22 + step * (index + 0.5);
+        return (
+          <G key={index}>
+            <R x={x - 3.5} y={0} w={7} h={side + 60} c="#2E6DB8" />
+            <R x={x - step * 0.27} y={12} w={step * 0.54} h={side + 36} c="#D9DFE8" r={4} />
+          </G>
+        );
+      })}
+    </Svg>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { gap: SPACING.sm },
-  head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
-  score: { fontFamily: FONTS.bold, fontSize: 22, color: COLORS.strong },
-  lives: { fontFamily: FONTS.bold, fontSize: 18, color: PIXEL.red, letterSpacing: 2 },
-  status: { fontFamily: FONTS.semibold, fontSize: 16, color: COLORS.ink, textAlign: 'center' },
-  board: {
-    aspectRatio: 1,
-    borderRadius: 20,
-    backgroundColor: PIXEL.leaf,
-    borderWidth: 3,
-    borderColor: PIXEL.ink,
-    padding: 10,
-    gap: 8,
-  },
-  row: { flex: 1, flexDirection: 'row', gap: 8 },
-  cell: { flex: 1, borderRadius: 6, backgroundColor: PIXEL.navy, borderWidth: 2, borderColor: PIXEL.ink },
-  lit: { backgroundColor: PIXEL.yellow },
-  found: { backgroundColor: PIXEL.green },
-  wrong: { backgroundColor: PIXEL.red },
+  status: { minHeight: 40, justifyContent: 'center' },
+  pins: { position: 'absolute', left: 0, top: -30 },
+  board: { flex: 1, borderRadius: 24, backgroundColor: '#141A29', padding: 14, gap: 9, borderTopWidth: 6, borderTopColor: '#39435A' },
+  row: { flex: 1, flexDirection: 'row', gap: 9 },
+  // Een cel die uit is, moet je nog goed kunnen zien staan: ze is lichter dan de chip en heeft een rand.
+  cell: { flex: 1, borderRadius: 14, backgroundColor: '#2B3757', borderWidth: 2, borderColor: '#7284B5', alignItems: 'center', overflow: 'hidden' },
+  shine: { width: '72%', height: 5, borderRadius: 3, marginTop: 6, backgroundColor: 'rgba(255, 255, 255, 0.14)' },
+  shineOn: { backgroundColor: 'rgba(255, 255, 255, 0.7)' },
+  lit: { backgroundColor: '#FFD23F', borderColor: '#FFF3C4', boxShadow: '0px 0px 18px rgba(255, 210, 63, 0.75)' },
+  found: { backgroundColor: PLAY.good, borderColor: '#B9F2D4' },
+  wrong: { backgroundColor: PLAY.bad, borderColor: '#FFD0CB' },
 });

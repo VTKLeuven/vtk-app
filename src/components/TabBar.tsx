@@ -9,6 +9,7 @@ import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-na
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { t } from '../i18n';
+import { useTabBarHidden } from './spel/wereld/immersive';
 import { SIDEBAR_LABELS_MIN, sidebarWidth, useWide } from '../layout';
 import { useApp } from '../state/app';
 import { IS_DARK } from '../theme/mode';
@@ -176,6 +177,8 @@ function FloatingBar({ state, descriptors, emitter, navigateToTab }: BottomTabBa
   const space = bottom + BAR_HEIGHT + SPACING.md;
 
   const keyboard = useKeyboardShown();
+  // Terwijl je een spelletje speelt, is het scherm van het spel.
+  const hidden = useTabBarHidden();
   // Met het toetsenbord open is de balk weg, en dan hoeft er ook geen plaats voor.
   const setHeight = useContext(BottomTabBarHeightCallbackContext);
   useEffect(() => {
@@ -202,7 +205,7 @@ function FloatingBar({ state, descriptors, emitter, navigateToTab }: BottomTabBa
 
   const onRowLayout = (event: LayoutChangeEvent) => setRowWidth(event.nativeEvent.layout.width);
 
-  if (keyboard) return null;
+  if (keyboard || hidden) return null;
 
   return (
     <View pointerEvents="box-none" style={[styles.wrap, { bottom }]}>

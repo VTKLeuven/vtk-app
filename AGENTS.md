@@ -1049,9 +1049,19 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
   de weetjes, de vragen en wat juist is staan op de site (`lib/spel/`). Een spel
   krijgt een zaadje (`src/spel/random.ts`) en is daarmee volledig bepaald: zo
   speelt een vriend bij een uitdaging exact hetzelfde spel. **Gebruik in een spel
-  dus nooit `Math.random`**, enkel de `rng` uit dat zaadje. De tekeningen zijn
-  pixelart als SVG (`src/pixel/`, kleuren in `PIXEL` in `tokens.ts`), in de stijl
-  van de pixelstad, op een eigen pastel tegel zodat ze ook in het donker lezen.
+  dus nooit `Math.random`**, enkel de `rng` uit dat zaadje. **Elk spel is een eigen wereld over het hele scherm** (24 december 2026, canvas
+  https://claude.ai/artifact/77kazfM3GYs8jGoqCzYDG1): een echt voorwerp (een rekenmachine, een
+  oscilloscoop, een zekeringkast) vlak getekend, zonder zwarte randen. Terwijl je speelt, zijn de gele
+  kop en de tabbalk weg (`useHideTabBar`) en staat bovenaan de speelbalk (`Hud`), in elk spel dezelfde
+  navy capsule; haar gele knop brengt je terug naar de uitleg (`StopContext`). De bouwstenen staan in
+  `src/components/spel/wereld/`: `Stage` (het toneel), `Measure` (het voorwerp krijgt de plaats die
+  overblijft, zodat alles op een iPhone SE past), `Key` (een toets die je indrukt, onderaan bij je
+  duim), `Prompt`, en de voorwerpen in `scenes/`. De kleuren zijn `WORLDS` en `PLAY` in `tokens.ts` en
+  zijn in elk thema dezelfde: gebruik in een spel dus geen `COLORS`. Een spel in de lijst, op Home, voor
+  en na het spelen toont zijn omslag (`Cover`, `assets/spel/<spel>.webp`; de bron is de SVG in
+  `scripts/spel/omslagen/`, op 900 bij 780 gerenderd). Een nieuw spel vraagt dus een wereld in
+  `WORLDS` en een omslag. Ook de quiz en Almadle hebben deze vorm. Bij hoogstens zes spelletjes
+  (een rotatie) staan die onder Spelen boven de quiz, anders eronder.
   **Je kan de spelletjes een tijd uitzetten** (22 december 2026, intake #57): onder Spelen en bij de
   instellingen van je profiel (`GameStop`), tot een dag en uur dat je zelf kiest, hoogstens zestig
   dagen. Tot dan zijn elk spel, de quiz, Almadle en je uitdagingen dicht en blijft enkel het weetje.

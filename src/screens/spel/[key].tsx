@@ -12,12 +12,14 @@ import { GameView } from '../../components/spel/games';
 import { GamesGate } from '../../components/spel/GameStop';
 import { ScreenDragArea } from '../../components/spel/ScreenDrag';
 import { Board } from '../../components/spel/SpelCards';
+import { Cup } from '../../components/spel/wereld/Cup';
+import { GameHero } from '../../components/spel/wereld/GameHero';
+import { StopContext } from '../../components/spel/wereld/play';
+import { PlayButton } from '../../components/spel/wereld/PlayButton';
 import { Button, Card, Empty, InlineError, SectionHeading } from '../../components/ui';
 import { formatDayShort } from '../../format';
 import { LANG, t } from '../../i18n';
 import { useTabRouter } from '../../navigation';
-import { PixelSprite, PixelTileView } from '../../pixel/PixelSprite';
-import { TROPHY } from '../../pixel/sprites';
 import { clampScore, formatScore, gameInfo, type GameInfo } from '../../spel/games';
 import { newSeed } from '../../spel/random';
 import { useSpel } from '../../spel/useSpel';
@@ -35,6 +37,10 @@ type Phase =
  * periode, dan het spel, dan je score. Ben je ingelogd, dan gaat die naar de
  * server, en kan je een vriend uitdagen om exact hetzelfde spel (zelfde zaadje)
  * te spelen.
+ *
+ * **Het spel zelf krijgt het hele scherm** (24 december 2026): geen gele kop en geen
+ * tabbalk, enkel de speelbalk van `wereld/Hud.tsx`. Haar gele knop brengt je terug naar
+ * deze uitleg.
  *
  * **Iedereen speelt dezelfde reeks** (december 2026): ingelogd vraagt elke poging
  * haar zaadje aan de server (`startGameAttempt`), en je n-de poging in een periode
@@ -122,93 +128,92 @@ function Game({ info, duelId }: { info: GameInfo; duelId: string | null }) {
     [info.key, viewer, duelOpen, duel?.id, board.reload, spel.reload],
   );
 
-  const playing = phase.name === 'play';
   const rows = board.data?.board ?? [];
   const period = board.data?.period;
 
-  return (
-    <ScreenDragArea style={styles.root}>
-      <HeadScroll
-        head={<PageHead title={info.name} />}
-        style={styles.root}
-        contentContainerStyle={styles.content}
-        scrollEnabled={!playing}
-        refreshControl={
-          phase.name === 'intro' && viewer ? (
-            <RefreshControl refreshing={board.refreshing} tintColor={COLORS.strong} onRefresh={() => void board.refresh()} />
-          ) : undefined
-        }
-      >
-        {phase.name === 'intro' ? (
-          <>
-            <Card style={styles.intro}>
-              <PixelTileView sprite={info.sprite} tile={info.tile} size={84} />
-              <Text style={styles.tagline}>{info.tagline}</Text>
-              <Text style={styles.howTo}>{info.howTo}</Text>
-              {duelOpen ? (
-                <View style={styles.duelNote}>
-                  <Swords size={16} color={COLORS.strong} />
-                  <Text style={styles.duelText}>
-                    {t(
-                      `${duel.friendName} haalde ${formatScore(info, duel.theirScore)}. Jij krijgt exact hetzelfde spel.`,
-                      `${duel.friendName} got ${formatScore(info, duel.theirScore)}. You get exactly the same game.`,
-                    )}
-                  </Text>
-                </View>
-              ) : null}
-              <Button
-                label={duelOpen ? t('Uitdaging spelen', 'Play the challenge') : t('Speel', 'Play')}
-                onPress={() => void start()}
-                busy={starting}
-              />
-              {viewer && !duelOpen ? (
-                <Text style={styles.hint}>
-                  {t(
-                    'Iedereen krijgt dezelfde puzzels in dezelfde volgorde: je eerste poging is voor iedereen dezelfde, je tweede ook, enzovoort.',
-                    'Everyone gets the same puzzles in the same order: your first attempt is the same for everyone, and so is your second, and so on.',
-                  )}
-                </Text>
-              ) : null}
-              {!viewer ? (
-                <Text style={styles.hint}>{t('Log in om je scores bij te houden en vrienden uit te dagen.', 'Log in to keep your scores and challenge friends.')}</Text>
-              ) : null}
-            </Card>
-            {viewer ? (
-              <View style={styles.section}>
-                <SectionHeading>{periodLabel(period)}</SectionHeading>
-                <Card>
-                  {board.data?.best != null ? (
-                    <Text style={styles.best}>{t(`Je beste ooit: ${formatScore(info, board.data.best)}`, `Your best ever: ${formatScore(info, board.data.best)}`)}</Text>
-                  ) : null}
-                  <Board
-                    rows={rows}
-                    format={(row) => formatScore(info, row.score)}
-                    empty={board.loading ? t('Ranglijst ophalen...', 'Loading leaderboard...') : t('Nog niemand speelde. Jij eerst?', 'Nobody played yet. You first?')}
-                  />
-                </Card>
-              </View>
-            ) : null}
-          </>
-        ) : null}
+  const stop = useCallback(() => setPhase({ name: 'intro' }), []);
 
-        {phase.name === 'play' ? (
+  if (phase.name === 'play') {
+    return (
+      <ScreenDragArea style={styles.play}>
+        <StopContext.Provider value={stop}>
           <GameView key={phase.round} game={info.key} seed={phase.seed} onDone={(score) => finish(score, phase.seed)} />
-        ) : null}
+        </StopContext.Provider>
+      </ScreenDragArea>
+    );
+  }
 
-        {phase.name === 'result' ? (
-          <Result
-            info={info}
-            phase={phase}
-            signedIn={Boolean(viewer)}
-            fromDuel={duelOpen}
-            onAgain={() => void start()}
-            starting={starting}
-            onLogin={() => router.push('/inloggen')}
-            rows={rows}
-          />
-        ) : null}
-      </HeadScroll>
-    </ScreenDragArea>
+  if (phase.name === 'result') {
+    return (
+      <Result
+        info={info}
+        phase={phase}
+        signedIn={Boolean(viewer)}
+        fromDuel={duelOpen}
+        onAgain={() => void start()}
+        starting={starting}
+        onLogin={() => router.push('/inloggen')}
+        rows={rows}
+      />
+    );
+  }
+
+  return (
+    <HeadScroll
+      head={
+        <GameHero game={info.key}>
+          <View style={styles.titles}>
+            <Text accessibilityRole="header" style={styles.name}>
+              {info.name}
+            </Text>
+            <Text style={styles.tagline}>{info.tagline}</Text>
+          </View>
+          <Text style={styles.howTo}>{info.howTo}</Text>
+          {duelOpen ? (
+            <View style={styles.duelNote}>
+              <Swords size={18} color={COLORS.strong} />
+              <Text style={styles.duelText}>
+                {t(
+                  `${duel.friendName} haalde ${formatScore(info, duel.theirScore)}. Jij krijgt exact hetzelfde spel.`,
+                  `${duel.friendName} got ${formatScore(info, duel.theirScore)}. You get exactly the same game.`,
+                )}
+              </Text>
+            </View>
+          ) : null}
+          <PlayButton label={duelOpen ? t('Uitdaging spelen', 'Play the challenge') : t('Speel', 'Play')} onPress={() => void start()} busy={starting} />
+          {viewer && !duelOpen ? (
+            <Text style={styles.hint}>
+              {t(
+                'Iedereen krijgt dezelfde puzzels in dezelfde volgorde: je eerste poging is voor iedereen dezelfde, je tweede ook, enzovoort.',
+                'Everyone gets the same puzzles in the same order: your first attempt is the same for everyone, and so is your second, and so on.',
+              )}
+            </Text>
+          ) : null}
+          {!viewer ? (
+            <Text style={styles.hint}>{t('Log in om je scores bij te houden en vrienden uit te dagen.', 'Log in to keep your scores and challenge friends.')}</Text>
+          ) : null}
+        </GameHero>
+      }
+      style={styles.root}
+      contentContainerStyle={styles.content}
+      refreshControl={viewer ? <RefreshControl refreshing={board.refreshing} tintColor={COLORS.strong} onRefresh={() => void board.refresh()} /> : undefined}
+    >
+      {viewer ? (
+        <View style={styles.section}>
+          <SectionHeading>{periodLabel(period)}</SectionHeading>
+          <Card>
+            {board.data?.best != null ? (
+              <Text style={styles.best}>{t(`Je beste ooit: ${formatScore(info, board.data.best)}`, `Your best ever: ${formatScore(info, board.data.best)}`)}</Text>
+            ) : null}
+            <Board
+              rows={rows}
+              format={(row) => formatScore(info, row.score)}
+              empty={board.loading ? t('Ranglijst ophalen...', 'Loading leaderboard...') : t('Nog niemand speelde. Jij eerst?', 'Nobody played yet. You first?')}
+            />
+          </Card>
+        </View>
+      ) : null}
+    </HeadScroll>
   );
 }
 
@@ -240,26 +245,39 @@ function Result({
   else if (saved?.weekRecord) headline = isWeek(saved.period) ? t('Je beste van de week', 'Your best this week') : t('Je beste van deze ronde', 'Your best this round');
   const saving = signedIn && !error && (fromDuel ? !duel : !saved);
 
-  return (
-    <>
-      <Card style={styles.intro}>
-        {saved?.record || duel?.outcome === 'won' ? <PixelSprite sprite={TROPHY} size={72} /> : <PixelTileView sprite={info.sprite} tile={info.tile} size={72} />}
-        <Text style={styles.headline}>{headline}</Text>
-        <Text style={styles.score} accessibilityLabel={formatScore(info, score)}>
-          {formatScore(info, score)}
-        </Text>
-        {saved && !saved.record && saved.best != null ? (
-          <Text style={styles.hint}>{t(`Je beste ooit: ${formatScore(info, saved.best)}`, `Your best ever: ${formatScore(info, saved.best)}`)}</Text>
-        ) : null}
-        {saving ? <Text style={styles.hint}>{t('Score opslaan...', 'Saving score...')}</Text> : null}
-        {fromDuel && duel ? (
-          <Text style={styles.hint}>{t('Een uitdaging telt niet voor de ranglijst.', 'A challenge does not count for the leaderboard.')}</Text>
-        ) : null}
-        {error ? <InlineError>{error}</InlineError> : null}
-        <Button label={t('Nog eens', 'Play again')} onPress={onAgain} busy={starting} />
-        {!signedIn ? <Button label={t('Inloggen om je score te bewaren', 'Log in to keep your score')} variant="ghost" onPress={onLogin} /> : null}
-      </Card>
+  const trophy = Boolean(saved?.record) || duel?.outcome === 'won';
+  const total = formatScore(info, score);
+  // "27 gesorteerd": het getal groot, de eenheid klein ernaast. Een tijd blijft een geheel.
+  const plain = info.kind === 'count' && info.unit !== '' && total.endsWith(info.unit) ? total.slice(0, -info.unit.length).trim() : total;
 
+  return (
+    <HeadScroll
+      head={
+        <GameHero game={info.key} small badge={trophy ? <Cup /> : null}>
+          <View style={styles.done}>
+            <Text accessibilityRole="header" style={styles.headline}>
+              {headline}
+            </Text>
+            <View style={styles.scoreRow} accessible accessibilityLabel={total}>
+              <Text style={[styles.score, plain.length > 4 && styles.scoreLong]}>{plain}</Text>
+              {plain !== total ? <Text style={styles.unit}>{info.unit}</Text> : null}
+            </View>
+            {saved && !saved.record && saved.best != null ? (
+              <Text style={styles.hint}>{t(`Je beste ooit: ${formatScore(info, saved.best)}`, `Your best ever: ${formatScore(info, saved.best)}`)}</Text>
+            ) : null}
+            {saving ? <Text style={styles.hint}>{t('Score opslaan...', 'Saving score...')}</Text> : null}
+            {fromDuel && duel ? (
+              <Text style={styles.hint}>{t('Een uitdaging telt niet voor de ranglijst.', 'A challenge does not count for the leaderboard.')}</Text>
+            ) : null}
+          </View>
+          {error ? <InlineError>{error}</InlineError> : null}
+          <PlayButton label={t('Nog eens', 'Play again')} onPress={onAgain} busy={starting} />
+          {!signedIn ? <Button label={t('Inloggen om je score te bewaren', 'Log in to keep your score')} variant="ghost" onPress={onLogin} /> : null}
+        </GameHero>
+      }
+      style={styles.root}
+      contentContainerStyle={styles.content}
+    >
       {signedIn && !fromDuel ? <Challenge info={info} seed={phase.seed} score={score} /> : null}
 
       {saved ? (
@@ -270,7 +288,7 @@ function Result({
           </Card>
         </View>
       ) : null}
-    </>
+    </HeadScroll>
   );
 }
 
@@ -357,21 +375,27 @@ function Challenge({ info, seed, score }: { info: GameInfo; seed: number; score:
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: COLORS.paper },
+  play: { flex: 1 },
   content: { padding: SPACING.lg, gap: SPACING.md },
-  intro: { alignItems: 'center', gap: SPACING.md, paddingVertical: SPACING.xl },
-  tagline: { fontFamily: FONTS.bold, fontSize: 18, color: COLORS.strong, textAlign: 'center' },
-  howTo: { fontFamily: FONTS.regular, fontSize: 15, lineHeight: 22, color: COLORS.body, textAlign: 'center' },
-  hint: { fontFamily: FONTS.regular, fontSize: 13, lineHeight: 19, color: COLORS.muted, textAlign: 'center' },
+  titles: { gap: 2 },
+  name: { fontFamily: FONTS.bold, fontSize: 32, lineHeight: 37, letterSpacing: -0.9, color: COLORS.strong },
+  tagline: { fontFamily: FONTS.semibold, fontSize: 16, lineHeight: 22, color: COLORS.muted },
+  howTo: { fontFamily: FONTS.regular, fontSize: 16, lineHeight: 23, color: COLORS.body },
+  hint: { fontFamily: FONTS.regular, fontSize: 14, lineHeight: 20, color: COLORS.muted },
   duelNote: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, backgroundColor: COLORS.wash, borderRadius: RADIUS.md, padding: SPACING.md },
-  duelText: { flex: 1, fontFamily: FONTS.medium, fontSize: 14, color: COLORS.body },
+  duelText: { flex: 1, fontFamily: FONTS.medium, fontSize: 15, lineHeight: 21, color: COLORS.body },
   section: { gap: SPACING.sm, marginTop: SPACING.sm },
   best: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.body, marginBottom: SPACING.sm },
-  headline: { fontFamily: FONTS.bold, fontSize: 22, color: COLORS.strong, textAlign: 'center' },
-  score: { fontFamily: FONTS.bold, fontSize: 40, color: COLORS.strong, fontVariant: ['tabular-nums'] },
+  done: { alignItems: 'center' },
+  headline: { fontFamily: FONTS.bold, fontSize: 22, lineHeight: 28, color: COLORS.strong, textAlign: 'center' },
+  scoreRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'center', flexWrap: 'wrap', columnGap: 10 },
+  score: { fontFamily: FONTS.bold, fontSize: 84, lineHeight: 94, letterSpacing: -3, color: COLORS.strong, fontVariant: ['tabular-nums'] },
+  scoreLong: { fontSize: 56, lineHeight: 68, letterSpacing: -1.5 },
+  unit: { fontFamily: FONTS.semibold, fontSize: 21, color: COLORS.body },
   friends: { marginTop: SPACING.md, gap: SPACING.xs },
-  friendRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, paddingVertical: 6 },
+  friendRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, paddingVertical: 4 },
   friendName: { flex: 1, fontFamily: FONTS.medium, fontSize: 15, color: COLORS.body },
-  challenge: { backgroundColor: COLORS.selected, borderRadius: RADIUS.pill, paddingHorizontal: 14, paddingVertical: 8 },
+  challenge: { backgroundColor: COLORS.selected, borderRadius: RADIUS.pill, minHeight: 44, justifyContent: 'center', paddingHorizontal: 18 },
   challengeDone: { backgroundColor: COLORS.wash },
   challengeText: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.onSelectedAccent },
   challengeTextDone: { color: COLORS.muted },

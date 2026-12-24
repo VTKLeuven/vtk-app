@@ -1,20 +1,23 @@
 import * as Haptics from 'expo-haptics';
-import { Heart } from 'lucide-react-native';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import Svg, { G, Path } from 'react-native-svg';
 
 import { t } from '../../../i18n';
-import { PixelSprite, type Sprite } from '../../../pixel/PixelSprite';
-import { CHIP, COG, NUT, SCREW } from '../../../pixel/sprites';
 import { makeRng } from '../../../spel/random';
-import { COLORS, FONTS, PIXEL, RADIUS, SPACING } from '../../../theme/tokens';
+import { FONTS, PLAY, WORLDS } from '../../../theme/tokens';
+import { Hud, HudHearts, HudScore } from '../wereld/Hud';
+import { Key } from '../wereld/Key';
+import { Measure, Stage, useKeyHeight } from '../wereld/Stage';
+import { Part, type PartKey } from '../wereld/parts';
+import { C, R, shade } from '../wereld/svg';
 import type { GameProps } from './types';
 
-const PARTS: { key: string; sprite: Sprite; name: string }[] = [
-  { key: 'moer', sprite: NUT, name: t('Moeren', 'Nuts') },
-  { key: 'vijs', sprite: SCREW, name: t('Vijzen', 'Screws') },
-  { key: 'chip', sprite: CHIP, name: t('Chips', 'Chips') },
-  { key: 'tandwiel', sprite: COG, name: t('Tandwielen', 'Cogs') },
+const PARTS: { key: PartKey; tint: string; name: string }[] = [
+  { key: 'moer', tint: '#DCE6F7', name: t('Moeren', 'Nuts') },
+  { key: 'vijs', tint: '#FFF3C4', name: t('Vijzen', 'Screws') },
+  { key: 'chip', tint: '#D3EBD9', name: t('Chips', 'Chips') },
+  { key: 'tandwiel', tint: '#FBE0CF', name: t('Tandwielen', 'Cogs') },
 ];
 
 const LIVES = 3;
@@ -87,71 +90,113 @@ export function Sorteerband({ seed, onDone }: GameProps) {
   }, []);
 
   const current = PARTS[part];
+  const keyHeight = useKeyHeight(112, 88);
   return (
-    <View style={styles.root}>
-      <View style={styles.status}>
-        <Text style={styles.score}>{sorted}</Text>
-        <View style={styles.lives} accessibilityLabel={t(`Nog ${lives} levens`, `${lives} lives left`)}>
-          {Array.from({ length: LIVES }, (_, index) => (
-            <Heart key={index} size={20} color={PIXEL.red} fill={index < lives ? PIXEL.red : 'transparent'} />
+    <Stage
+      world={WORLDS.sorteerband}
+      flash={miss ? 'bad' : null}
+      hud={
+        <Hud>
+          <HudScore value={sorted} unit={t('gesorteerd', 'sorted')} grow />
+          <HudHearts lives={lives} of={LIVES} />
+        </Hud>
+      }
+      panel={
+        <View style={styles.bins}>
+          {bins.map((bin) => (
+            <Key
+              key={bin.key}
+              label={bin.name}
+              tone={{ key: bin.tint, keyInk: '#1D2742', keyEdge: shade(bin.tint, -0.24) }}
+              height={keyHeight}
+              onPressIn={() => tap(bin.key === current.key)}
+              style={styles.bin}
+            >
+              {/* De bovenrand van de bak. */}
+              <View style={[styles.lip, { backgroundColor: shade(bin.tint, -0.34) }]} />
+              <Part kind={bin.key} size={keyHeight * 0.5} />
+              <Text style={styles.binText}>{bin.name}</Text>
+            </Key>
           ))}
         </View>
-      </View>
-      <View style={[styles.belt, miss && styles.beltMiss]} accessible accessibilityLabel={current.name}>
-        <PixelSprite sprite={current.sprite} size={110} />
-        <View style={styles.track}>
-          <View style={[styles.fill, { width: `${left * 100}%` }]} />
-        </View>
-      </View>
-      <View style={styles.bins}>
-        {bins.map((bin) => (
-          <Pressable
-            key={bin.key}
-            accessibilityRole="button"
-            accessibilityLabel={bin.name}
-            onPressIn={() => tap(bin.key === current.key)}
-            style={({ pressed }) => [styles.bin, pressed && styles.binPressed]}
-          >
-            <PixelSprite sprite={bin.sprite} size={40} />
-            <Text style={styles.binText}>{bin.name}</Text>
-          </Pressable>
-        ))}
-      </View>
-    </View>
+      }
+    >
+      <Measure>
+        {(w, h) => (
+          <View style={{ width: w, height: h }} accessible accessibilityLabel={current.name}>
+            <Belt w={w} h={h} />
+            <TravellingPart kind={current.key} w={w} h={h} left={left} />
+          </View>
+        )}
+      </Measure>
+    </Stage>
   );
 }
 
+const beltTop = (h: number) => h - Math.min(118, h * 0.34);
+
+/**
+ * Het onderdeel rijdt over de band terwijl de tijd loopt: aan het einde valt het eraf. Op de
+ * zijkant van de band loopt de tijd ook als balk af, want zo lees je ze uit een ooghoek.
+ */
+function TravellingPart({ kind, w, h, left }: { kind: PartKey; w: number; h: number; left: number }) {
+  const size = Math.min(150, h * 0.42);
+  const from = size * 0.62;
+  const to = w - 74 - size * 0.3;
+  const x = from + (to - from) * (1 - left);
+  const top = beltTop(h);
+  return (
+    <>
+      <View style={[styles.part, { left: x - size / 2, top: top - size * 0.94, width: size, height: size }]}>
+        <Part kind={kind} size={size} />
+      </View>
+      <View style={[styles.track, { top: top + 26, width: w - 96 }]}>
+        <View style={[styles.fill, { width: `${left * 100}%` }, left < 0.3 && styles.fillLow]} />
+      </View>
+    </>
+  );
+}
+
+const Belt = memo(function Belt({ w, h }: { w: number; h: number }) {
+  const top = beltTop(h);
+  const end = w - 44;
+  const windows = Math.max(3, Math.floor(w / 125));
+  const slot = w / windows;
+  const winH = Math.min(96, h * 0.24);
+  return (
+    <Svg width={w} height={h} style={StyleSheet.absoluteFill}>
+      {Array.from({ length: windows }, (_, index) => (
+        <G key={index}>
+          <R x={index * slot + 14} y={14} w={slot - 28} h={winH} c="#2F62A3" r={8} />
+          <R x={index * slot + 20} y={20} w={slot - 40} h={winH - 12} c="#CBE5F7" r={4} />
+          <R x={index * slot + slot / 2 - 2.5} y={20} w={5} h={winH - 12} c="#2F62A3" />
+          <R x={index * slot + 20} y={14 + winH / 2 - 2.5} w={slot - 40} h={5} c="#2F62A3" />
+        </G>
+      ))}
+      <R x={34} y={top + 60} w={20} h={h - top - 60} c="#1D2742" />
+      <R x={end - 70} y={top + 60} w={20} h={h - top - 60} c="#1D2742" />
+      <R x={-40} y={top} w={end + 40} h={70} c="#1D2742" r={35} />
+      <R x={-40} y={top} w={end + 40} h={17} c="#4A5679" r={8.5} />
+      {Array.from({ length: Math.floor((end - 20) / 52) }, (_, index) => (
+        <G key={index}>
+          <C x={22 + index * 52} y={top + 51} r={13} c="#8792A8" />
+          <C x={22 + index * 52} y={top + 51} r={7.5} c="#C3CBD8" />
+        </G>
+      ))}
+      {/* De goot aan het einde. */}
+      <Path d={`M${end - 6},${top + 38} H${w + 2} V${h} h-38 q0,-40 -14,-46z`} fill="#C8372D" />
+      <R x={end - 6} y={top + 38} w={w - end + 8} h={10} c="#E4604F" />
+    </Svg>
+  );
+});
+
 const styles = StyleSheet.create({
-  root: { gap: SPACING.md },
-  status: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  score: { fontFamily: FONTS.bold, fontSize: 28, color: COLORS.strong },
-  lives: { flexDirection: 'row', gap: 4 },
-  belt: {
-    height: 230,
-    borderRadius: 24,
-    backgroundColor: PIXEL.tiles.peach,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: SPACING.lg,
-    borderWidth: 3,
-    borderColor: 'transparent',
-  },
-  beltMiss: { borderColor: PIXEL.red },
-  track: { width: '70%', height: 8, borderRadius: RADIUS.pill, backgroundColor: 'rgba(29, 39, 66, 0.15)', overflow: 'hidden' },
-  fill: { height: '100%', backgroundColor: PIXEL.ink, borderRadius: RADIUS.pill },
-  bins: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm },
-  bin: {
-    flexBasis: '48%',
-    flexGrow: 1,
-    height: 96,
-    borderRadius: 18,
-    backgroundColor: COLORS.raised,
-    borderWidth: 1,
-    borderColor: COLORS.line2,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-  },
-  binPressed: { backgroundColor: COLORS.wash },
-  binText: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.ink },
+  bins: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  bin: { flexBasis: '46%', flexGrow: 1 },
+  lip: { position: 'absolute', left: 0, right: 0, top: 0, height: 9 },
+  binText: { fontFamily: FONTS.bold, fontSize: 16, color: '#1D2742', marginTop: 2 },
+  part: { position: 'absolute' },
+  track: { position: 'absolute', left: 14, height: 9, borderRadius: 5, backgroundColor: 'rgba(255, 255, 255, 0.18)', overflow: 'hidden' },
+  fill: { height: '100%', borderRadius: 5, backgroundColor: '#FFD23F' },
+  fillLow: { backgroundColor: PLAY.bad },
 });

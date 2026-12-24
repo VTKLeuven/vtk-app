@@ -5,9 +5,12 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { t } from '../../../i18n';
 import { PLAY_TEXT, type PlayKind, type PlayRound } from '../../../spel/robotica';
-import { COLORS, FONTS, PIXEL, RADIUS, SPACING } from '../../../theme/tokens';
+import { FONTS, PIXEL, PLAY } from '../../../theme/tokens';
 import { useScreenDrag } from '../ScreenDrag';
-import { SCENE_H, SCENE_W } from './RoboticaParts';
+import { Key } from '../wereld/Key';
+import { useKeyHeight } from '../wereld/Stage';
+import { LAB_KEY, LAB_KEY_MAIN, LabChip, LabFrame } from './RoboticaFrame';
+import { SCENE_W } from './RoboticaParts';
 import {
   BALANCE_SCALE,
   BalanceScene,
@@ -17,7 +20,6 @@ import {
   JointStrip,
   LocalizeScene,
   ReachScene,
-  STRIP_H,
   useBalanceGame,
   useLocalizeGame,
   useReachGame,
@@ -30,7 +32,7 @@ import { Verdict } from './RoboticaVerdict';
  * de knoppen, het slepen en de trillingen.
  */
 
-type Props = { round: PlayRound; width: number; last: boolean; onScore: (points: number) => void; onNext: () => void };
+type Props = { round: PlayRound; hud: ReactNode; last: boolean; onScore: (points: number) => void; onNext: () => void };
 
 const ICONS: Record<PlayKind, LucideIcon> = { localize: Locate, reach: Grab, balance: MoveHorizontal };
 const TILES: Record<PlayKind, string> = { localize: PIXEL.tiles.sand, reach: PIXEL.tiles.sky, balance: PIXEL.tiles.lilac };
@@ -44,15 +46,15 @@ export function PlayRoundView(props: Props) {
 /** Het kader van elke doe-ronde: het beeld met zijn etiket, de uitleg eronder, dan de knoppen. */
 function Frame({
   kind,
-  width,
+  hud,
   scene,
   verdict,
   done,
   children,
 }: {
   kind: PlayKind;
-  width: number;
-  scene: ReactNode;
+  hud: ReactNode;
+  scene: (width: number, stripH: number) => ReactNode;
   verdict: ReactNode;
   done: boolean;
   children: ReactNode;
@@ -60,16 +62,7 @@ function Frame({
   const text = PLAY_TEXT[kind];
   const Icon = ICONS[kind];
   return (
-    <>
-      <View style={[styles.card, { backgroundColor: TILES[kind] }]}>
-        {width ? scene : <View style={{ height: (SCENE_H / SCENE_W) * 320 + STRIP_H }} />}
-        <View style={styles.chipRow} pointerEvents="none">
-          <View style={styles.chip}>
-            <Icon size={12} color={PIXEL.yellow} strokeWidth={2.5} />
-            <Text style={styles.chipText}>{text.chip}</Text>
-          </View>
-        </View>
-      </View>
+    <LabFrame hud={hud} tile={TILES[kind]} chip={<LabChip icon={<Icon size={14} color={PLAY.accent} strokeWidth={2.5} />}>{text.chip}</LabChip>} scene={scene} maxStrip={kind === 'reach' ? 78 : undefined}>
       <View style={styles.text}>
         <Text style={styles.title}>{text.title}</Text>
         <Text style={styles.task} accessibilityLiveRegion="polite">
@@ -77,7 +70,7 @@ function Frame({
         </Text>
       </View>
       {done ? verdict : children}
-    </>
+    </LabFrame>
   );
 }
 
@@ -99,21 +92,16 @@ function Button({
   wide?: boolean;
   hint?: string;
 }) {
+  const height = useKeyHeight(68, 56);
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityHint={hint}
-      accessibilityState={{ disabled }}
-      disabled={disabled}
-      onPress={onPress}
-      style={({ pressed }) => [styles.button, wide && styles.buttonWide, primary ? styles.buttonPrimary : styles.buttonPlain, disabled && styles.buttonDisabled, pressed && styles.buttonPressed]}
-    >
-      <Icon size={17} color={PIXEL.ink} strokeWidth={2.5} />
-      <Text style={styles.buttonText} numberOfLines={1}>
-        {label}
-      </Text>
-    </Pressable>
+    <Key label={label} hint={hint} tone={primary ? LAB_KEY_MAIN : LAB_KEY} height={height} disabled={disabled} onPress={onPress} style={[wide ? styles.buttonWide : styles.button, disabled && styles.buttonDisabled]}>
+      <View style={styles.buttonRow}>
+        <Icon size={20} color={PIXEL.navy} strokeWidth={2.6} />
+        <Text style={styles.buttonText} numberOfLines={1}>
+          {label}
+        </Text>
+      </View>
+    </Key>
   );
 }
 
@@ -132,7 +120,7 @@ function useOnChange<T>(value: T, effect: (value: T, previous: T) => void) {
 
 // ═══ Waar is de robot? ══════════════════════════════════════════════════════════
 
-function LocalizeRoundView({ round, width, last, onScore, onNext }: Props) {
+function LocalizeRoundView({ round, hud, last, onScore, onNext }: Props) {
   const game = useLocalizeGame(round.seed);
   const [gained, setGained] = useState(0);
 
@@ -150,9 +138,9 @@ function LocalizeRoundView({ round, width, last, onScore, onNext }: Props) {
   return (
     <Frame
       kind="localize"
-      width={width}
+      hud={hud}
       done={game.done}
-      scene={
+      scene={(width, stripH) => (
         <View>
           <Pressable
             accessibilityRole="adjustable"
@@ -176,12 +164,12 @@ function LocalizeRoundView({ round, width, last, onScore, onNext }: Props) {
               width={width}
             />
           </Pressable>
-          <BeliefStrip shown={game.shown} selected={game.selected} truth={game.truth} revealed={game.done} width={width} />
+          <BeliefStrip shown={game.shown} selected={game.selected} truth={game.truth} revealed={game.done} width={width} height={stripH} />
         </View>
-      }
+      )}
       verdict={
         game.done ? (
-          <Verdict good={game.correct} points={game.correct ? gained : null} last={last} onNext={onNext} width={width} title={game.correct ? PLAY_TEXT.localize.good : PLAY_TEXT.localize.bad} inline />
+          <Verdict good={game.correct} points={game.correct ? gained : null} last={last} onNext={onNext} width={320} title={game.correct ? PLAY_TEXT.localize.good : PLAY_TEXT.localize.bad} inline />
         ) : null
       }
     >
@@ -206,11 +194,15 @@ function LocalizeRoundView({ round, width, last, onScore, onNext }: Props) {
 
 // ═══ Breng het blok ═════════════════════════════════════════════════════════════
 
-function ReachRoundView({ round, width, last, onScore, onNext }: Props) {
+function ReachRoundView({ round, hud, last, onScore, onNext }: Props) {
   const game = useReachGame(round.seed);
   const [gained, setGained] = useState<number | null>(null);
-  const scale = SCENE_W / Math.max(1, width);
-  const finger = (event: { nativeEvent: { pageX: number; pageY: number } }) => ({ x: event.nativeEvent.pageX * scale, y: event.nativeEvent.pageY * scale });
+  // Het beeld meldt hoe breed het getekend is: een veeg rekent in eenheden van het beeld.
+  const drawn = useRef(SCENE_W);
+  const finger = (event: { nativeEvent: { pageX: number; pageY: number } }) => {
+    const scale = SCENE_W / drawn.current;
+    return { x: event.nativeEvent.pageX * scale, y: event.nativeEvent.pageY * scale };
+  };
 
   // Slepen kan over het hele scherm, niet enkel over het beeld: de arm volgt het verschil.
   useScreenDrag({
@@ -237,11 +229,14 @@ function ReachRoundView({ round, width, last, onScore, onNext }: Props) {
   return (
     <Frame
       kind="reach"
-      width={width}
+      hud={hud}
       done={game.done}
-      scene={
+      scene={(width, stripH) => (
         <View>
           <View
+            onLayout={(event) => {
+              drawn.current = event.nativeEvent.layout.width;
+            }}
             accessibilityLabel={t('De arm: sleep om de grijper te bewegen', 'The arm: drag to move the gripper')}
             onStartShouldSetResponder={() => !game.done}
             onMoveShouldSetResponder={() => !game.done}
@@ -263,9 +258,9 @@ function ReachRoundView({ round, width, last, onScore, onNext }: Props) {
               width={width}
             />
           </View>
-          <JointStrip pose={game.pose} elapsed={game.elapsed} bumps={game.bumps} width={width} />
+          <JointStrip pose={game.pose} elapsed={game.elapsed} bumps={game.bumps} width={width} height={stripH} />
         </View>
-      }
+      )}
       verdict={
         game.done ? (
           <Verdict
@@ -273,7 +268,7 @@ function ReachRoundView({ round, width, last, onScore, onNext }: Props) {
             points={game.delivered ? gained : null}
             last={last}
             onNext={onNext}
-            width={width}
+            width={320}
             title={game.delivered ? PLAY_TEXT.reach.good : PLAY_TEXT.reach.bad}
             inline
           />
@@ -300,11 +295,12 @@ function ReachRoundView({ round, width, last, onScore, onNext }: Props) {
 
 // ═══ Wees zelf de regelaar ══════════════════════════════════════════════════════
 
-function BalanceRoundView({ round, width, last, onScore, onNext }: Props) {
+function BalanceRoundView({ round, hud, last, onScore, onNext }: Props) {
   const game = useBalanceGame(round.seed);
   const [gained, setGained] = useState(0);
   const start = useRef(0);
-  const meters = (pageX: number) => ((pageX - start.current) * (SCENE_W / Math.max(1, width))) / BALANCE_SCALE;
+  const drawn = useRef(SCENE_W);
+  const meters = (pageX: number) => ((pageX - start.current) * (SCENE_W / drawn.current)) / BALANCE_SCALE;
   const done = game.phase === 'done';
   const survived = done && game.state.fellAt === null;
 
@@ -343,10 +339,15 @@ function BalanceRoundView({ round, width, last, onScore, onNext }: Props) {
   return (
     <Frame
       kind="balance"
-      width={width}
+      hud={hud}
       done={done}
-      scene={
-        <View {...drag}>
+      scene={(width, stripH) => (
+        <View
+          {...drag}
+          onLayout={(event) => {
+            drawn.current = event.nativeEvent.layout.width;
+          }}
+        >
           <BalanceScene
             level={game.level}
             x={replaying ? sample(game.trace.x) : game.state.x}
@@ -360,12 +361,12 @@ function BalanceRoundView({ round, width, last, onScore, onNext }: Props) {
             held={game.phase === 'ready' || game.phase === 'countdown'}
             width={width}
           />
-          <BalanceStrip trace={game.trace.theta} ghost={game.ghost.theta} showGhost={done} cursor={k} width={width} />
+          <BalanceStrip trace={game.trace.theta} ghost={game.ghost.theta} showGhost={done} cursor={k} width={width} height={stripH} />
         </View>
-      }
+      )}
       verdict={
         done ? (
-          <Verdict good={survived} points={survived ? gained : null} last={last} onNext={onNext} width={width} title={survived ? PLAY_TEXT.balance.good : PLAY_TEXT.balance.bad} inline />
+          <Verdict good={survived} points={survived ? gained : null} last={last} onNext={onNext} width={320} title={survived ? PLAY_TEXT.balance.good : PLAY_TEXT.balance.bad} inline />
         ) : null
       }
     >
@@ -386,7 +387,7 @@ function BalanceRoundView({ round, width, last, onScore, onNext }: Props) {
         </View>
       ) : done ? null : (
         <View style={styles.pad} {...drag} accessibilityLabel={t('Sleep hier om de kar te bewegen', 'Drag here to move the cart')}>
-          <MoveHorizontal size={22} color={COLORS.strong} strokeWidth={2.5} />
+          <MoveHorizontal size={22} color={PLAY.accent} strokeWidth={2.5} />
           <Text style={styles.padText}>{game.countdown !== null ? t('Klaar...', 'Ready...') : t('Sleep waar je wil op het scherm', 'Drag anywhere on the screen')}</Text>
         </View>
       )}
@@ -395,44 +396,28 @@ function BalanceRoundView({ round, width, last, onScore, onNext }: Props) {
 }
 
 const styles = StyleSheet.create({
-  card: { borderRadius: 22, overflow: 'hidden' },
-  chipRow: { position: 'absolute', top: 8, left: 8, right: 8, flexDirection: 'row' },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 9, paddingVertical: 4, borderRadius: RADIUS.pill, backgroundColor: PIXEL.navy },
-  chipText: { fontFamily: FONTS.bold, fontSize: 12, color: PIXEL.yellow },
-  text: { gap: 2, minHeight: 62 },
-  title: { fontFamily: FONTS.bold, fontSize: 15, color: COLORS.ink },
-  task: { fontFamily: FONTS.medium, fontSize: 13.5, lineHeight: 18, color: COLORS.muted },
-  row: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
-  column: { gap: SPACING.sm },
-  counter: { flex: 1, textAlign: 'center', fontFamily: FONTS.semibold, fontSize: 13.5, color: COLORS.muted },
-  button: {
-    minHeight: 48,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 7,
-    paddingHorizontal: 16,
-    borderRadius: 16,
-    borderWidth: 2,
-    borderColor: PIXEL.ink,
-  },
+  text: { gap: 3, minHeight: 84 },
+  title: { fontFamily: FONTS.bold, fontSize: 16, color: '#FFFFFF' },
+  task: { fontFamily: FONTS.medium, fontSize: 14, lineHeight: 19, color: '#D5DCEC' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  column: { gap: 8 },
+  counter: { flex: 1, textAlign: 'center', fontFamily: FONTS.semibold, fontSize: 14.5, color: '#FFFFFF' },
+  button: { minWidth: 116 },
   buttonWide: { flexGrow: 1 },
-  buttonPrimary: { backgroundColor: PIXEL.yellow },
-  buttonPlain: { backgroundColor: PIXEL.white },
-  buttonDisabled: { opacity: 0.4 },
-  buttonPressed: { opacity: 0.8 },
-  buttonText: { fontFamily: FONTS.bold, fontSize: 14.5, color: PIXEL.ink },
+  buttonDisabled: { opacity: 0.45 },
+  buttonRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 6 },
+  buttonText: { fontFamily: FONTS.bold, fontSize: 16, color: PIXEL.navy },
   pad: {
-    height: 64,
+    height: 72,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
-    borderRadius: 16,
+    gap: 10,
+    borderRadius: 20,
     borderWidth: 2,
     borderStyle: 'dashed',
-    borderColor: COLORS.strong,
-    backgroundColor: COLORS.wash,
+    borderColor: PLAY.accent,
+    backgroundColor: '#0E1836',
   },
-  padText: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.strong },
+  padText: { fontFamily: FONTS.semibold, fontSize: 15, color: '#FFFFFF' },
 });

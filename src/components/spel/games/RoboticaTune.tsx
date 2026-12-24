@@ -1,15 +1,17 @@
 import * as Haptics from 'expo-haptics';
 import { Check, Flag, SlidersHorizontal, X } from 'lucide-react-native';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { t } from '../../../i18n';
 import { formatValue, TUNE_TEXT, tunePoints, type TuneRound } from '../../../spel/robotica';
 import { DT, type Run } from '../../../spel/roboticaSim';
 import { TUNINGS, tuneFor } from '../../../spel/roboticaTuning';
-import { COLORS, FONTS, PIXEL, RADIUS, SPACING } from '../../../theme/tokens';
+import { useScreenSize } from '../../../layout';
+import { FONTS, PIXEL, PLAY } from '../../../theme/tokens';
+import { LabChip, LabFrame } from './RoboticaFrame';
 import { PAUSE, SPEED } from './RoboticaParts';
-import { Scene, SCENE_H, SCENE_TILES, SCENE_W, Scope, SCOPE_H } from './RoboticaScenes';
+import { Scene, SCENE_TILES, Scope } from './RoboticaScenes';
 import { Verdict } from './RoboticaVerdict';
 
 /**
@@ -23,13 +25,13 @@ type Step = 'tune' | 'done';
 
 export function TuneRoundView({
   round,
-  width,
+  hud,
   last,
   onScore,
   onNext,
 }: {
   round: TuneRound;
-  width: number;
+  hud: ReactNode;
   last: boolean;
   onScore: (points: number) => void;
   onNext: () => void;
@@ -68,38 +70,40 @@ export function TuneRoundView({
   };
 
   return (
-    <>
-      <View style={[styles.card, { backgroundColor: PIXEL.tiles[SCENE_TILES[result.run.scene]] }]}>
-        {width ? <TuneStage run={result.run} restart={restart} width={width} labels={text.scope} /> : <View style={{ height: (SCENE_H / SCENE_W) * 320 + SCOPE_H }} />}
-        <View style={styles.chipRow} pointerEvents="box-none">
-          <View style={styles.chip} pointerEvents="none">
-            <SlidersHorizontal size={12} color={PIXEL.yellow} strokeWidth={2.5} />
-            <Text style={styles.chipText}>{t('Zelf afstellen', 'Tune it')}</Text>
-          </View>
-          {stage === 'tune' ? (
-            <Pressable
-              accessibilityRole="button"
-              onPress={submit}
-              hitSlop={6}
-              style={({ pressed }) => [styles.submit, result.pass ? styles.submitReady : styles.submitQuit, pressed && styles.submitPressed]}
-            >
-              {result.pass ? <Check size={14} color={PIXEL.ink} strokeWidth={3} /> : <Flag size={13} color={PIXEL.ink} strokeWidth={2.5} />}
-              <Text style={styles.submitText}>{result.pass ? t('Inleveren', 'Submit') : t('Opgeven', 'Give up')}</Text>
-            </Pressable>
+    <LabFrame
+      hud={hud}
+      tile={PIXEL.tiles[SCENE_TILES[result.run.scene]]}
+      chip={<LabChip icon={<SlidersHorizontal size={14} color={PLAY.accent} strokeWidth={2.5} />}>{t('Zelf afstellen', 'Tune it')}</LabChip>}
+      corner={
+        stage === 'tune' ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={submit}
+            hitSlop={6}
+            style={({ pressed }) => [styles.submit, result.pass ? styles.submitReady : styles.submitQuit, pressed && styles.submitPressed]}
+          >
+            {result.pass ? <Check size={16} color={PIXEL.navy} strokeWidth={3} /> : <Flag size={15} color={PIXEL.navy} strokeWidth={2.5} />}
+            <Text style={styles.submitText}>{result.pass ? t('Inleveren', 'Submit') : t('Opgeven', 'Give up')}</Text>
+          </Pressable>
+        ) : null
+      }
+      scene={(width, stripH) => (
+        <View>
+          <TuneStage run={result.run} restart={restart} width={width} stripH={stripH} labels={text.scope} />
+          {stage === 'done' ? (
+            <Verdict
+              good={!gaveUp}
+              points={gaveUp ? null : gained}
+              last={last}
+              onNext={onNext}
+              width={width}
+              stripH={stripH}
+              title={gaveUp ? t('Zo kan het', 'This works') : t('Afgesteld!', 'Tuned!')}
+            />
           ) : null}
         </View>
-        {stage === 'done' ? (
-          <Verdict
-            good={!gaveUp}
-            points={gaveUp ? null : gained}
-            last={last}
-            onNext={onNext}
-            width={width}
-            title={gaveUp ? t('Zo kan het', 'This works') : t('Afgesteld!', 'Tuned!')}
-          />
-        ) : null}
-      </View>
-
+      )}
+    >
       <View style={styles.text}>
         <Text style={styles.title}>{text.title}</Text>
         <Text style={styles.task} accessibilityLiveRegion="polite">
@@ -133,12 +137,12 @@ export function TuneRoundView({
           />
         ))}
       </View>
-    </>
+    </LabFrame>
   );
 }
 
 /** Speelt de huidige afstelling in een lus; loslaten begint ze opnieuw. */
-function TuneStage({ run, restart, width, labels }: { run: Run; restart: number; width: number; labels: { actual: string; target?: string; limit?: string } }) {
+function TuneStage({ run, restart, width, stripH, labels }: { run: Run; restart: number; width: number; stripH: number; labels: { actual: string; target?: string; limit?: string } }) {
   const [clock, setClock] = useState({ k: 0, time: 0 });
   const samples = run.samples;
   useEffect(() => {
@@ -161,12 +165,12 @@ function TuneStage({ run, restart, width, labels }: { run: Run; restart: number;
   return (
     <View>
       <Scene run={run} k={clock.k} time={clock.time} base={null} width={width} />
-      <Scope run={run} k={clock.k} width={width} labels={labels} full />
+      <Scope run={run} k={clock.k} width={width} height={stripH} labels={labels} full />
     </View>
   );
 }
 
-const THUMB = 22;
+const THUMB = 28;
 
 /** Een schuifje met vaste standen: slepen of tikken, met een tikje per stand. */
 function TuneSlider({
@@ -189,6 +193,7 @@ function TuneSlider({
   onRelease: () => void;
 }) {
   const [width, setWidth] = useState(0);
+  const height = useScreenSize().height < 720 ? 36 : 44;
   const start = useRef({ x: 0, index: 0 });
   const last = values.length - 1;
   const set = (next: number) => {
@@ -205,7 +210,7 @@ function TuneSlider({
         {label}
       </Text>
       <View
-        style={styles.track}
+        style={[styles.track, { height }]}
         onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
         accessible
         accessibilityRole="adjustable"
@@ -235,10 +240,10 @@ function TuneSlider({
         </View>
         {width
           ? values.map((_, step) => (
-              <View key={step} pointerEvents="none" style={[styles.tick, { left: THUMB / 2 - 1.5 + (step / Math.max(1, last)) * (width - THUMB) }]} />
+              <View key={step} pointerEvents="none" style={[styles.tick, { top: height / 2 - 1.5, left: THUMB / 2 - 1.5 + (step / Math.max(1, last)) * (width - THUMB) }]} />
             ))
           : null}
-        <View pointerEvents="none" style={[styles.thumb, { left: fraction * Math.max(0, width - THUMB) }]} />
+        <View pointerEvents="none" style={[styles.thumb, { top: (height - THUMB) / 2, left: fraction * Math.max(0, width - THUMB) }]} />
       </View>
       <Text style={styles.sliderValue} numberOfLines={1}>
         {value}
@@ -248,41 +253,37 @@ function TuneSlider({
 }
 
 const styles = StyleSheet.create({
-  card: { borderRadius: 22, overflow: 'hidden' },
-  chipRow: { position: 'absolute', top: 8, left: 8, right: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 9, paddingVertical: 4, borderRadius: RADIUS.pill, backgroundColor: PIXEL.navy },
-  chipText: { fontFamily: FONTS.bold, fontSize: 12, color: PIXEL.yellow },
-  submit: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 12, paddingVertical: 7, borderRadius: RADIUS.pill, borderWidth: 2, borderColor: PIXEL.ink },
-  submitReady: { backgroundColor: PIXEL.yellow },
-  submitQuit: { backgroundColor: PIXEL.white },
+  submit: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, height: 36, borderRadius: 18, boxShadow: '0px 3px 8px rgba(8, 14, 32, 0.25)' },
+  submitReady: { backgroundColor: PLAY.accent },
+  submitQuit: { backgroundColor: '#FFFFFF' },
   submitPressed: { opacity: 0.8 },
-  submitText: { fontFamily: FONTS.bold, fontSize: 13, color: PIXEL.ink },
-  text: { gap: 2 },
-  title: { fontFamily: FONTS.bold, fontSize: 15, color: COLORS.ink },
-  task: { fontFamily: FONTS.medium, fontSize: 13.5, lineHeight: 18, color: COLORS.muted },
+  submitText: { fontFamily: FONTS.bold, fontSize: 14, color: PIXEL.navy },
+  text: { gap: 3 },
+  title: { fontFamily: FONTS.bold, fontSize: 16, color: '#FFFFFF' },
+  task: { fontFamily: FONTS.medium, fontSize: 14, lineHeight: 19, color: '#D5DCEC' },
   goals: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  goal: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingLeft: 4, paddingRight: 9, paddingVertical: 3, borderRadius: RADIUS.pill },
-  goalMet: { backgroundColor: PIXEL.tiles.mint },
-  goalOpen: { backgroundColor: PIXEL.tiles.rose },
-  goalIcon: { width: 16, height: 16, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
-  goalText: { fontFamily: FONTS.semibold, fontSize: 12, color: PIXEL.ink },
-  sliders: { gap: 2, marginTop: -2 },
-  slider: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
+  goal: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: 5, paddingRight: 10, paddingVertical: 4, borderRadius: 999 },
+  goalMet: { backgroundColor: '#CDEFDC' },
+  goalOpen: { backgroundColor: '#F8D6D2' },
+  goalIcon: { width: 17, height: 17, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
+  goalText: { fontFamily: FONTS.semibold, fontSize: 12.5, color: PIXEL.navy },
+  sliders: { gap: 2 },
+  slider: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   sliderDone: { opacity: 0.6 },
-  sliderLabel: { width: 82, fontFamily: FONTS.semibold, fontSize: 13.5, color: COLORS.ink },
-  track: { flex: 1, height: 36, justifyContent: 'center' },
-  rail: { height: 6, borderRadius: 3, backgroundColor: COLORS.wash, overflow: 'hidden' },
-  railFill: { height: 6, backgroundColor: COLORS.strong },
-  tick: { position: 'absolute', top: 16.5, width: 3, height: 3, borderRadius: 1.5, backgroundColor: COLORS.muted, opacity: 0.6 },
+  sliderLabel: { width: 84, fontFamily: FONTS.semibold, fontSize: 14, color: '#FFFFFF' },
+  track: { flex: 1, justifyContent: 'center' },
+  rail: { height: 10, borderRadius: 5, backgroundColor: '#0B1430', overflow: 'hidden' },
+  railFill: { height: 10, backgroundColor: PLAY.accent },
+  tick: { position: 'absolute', width: 3, height: 3, borderRadius: 1.5, backgroundColor: '#8E9AB5' },
   thumb: {
     position: 'absolute',
-    top: (36 - THUMB) / 2,
     width: THUMB,
     height: THUMB,
     borderRadius: THUMB / 2,
-    backgroundColor: COLORS.raised,
-    borderWidth: 3,
-    borderColor: COLORS.strong,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 6,
+    borderColor: PLAY.accent,
+    boxShadow: '0px 2px 5px rgba(0, 0, 0, 0.4)',
   },
-  sliderValue: { width: 58, textAlign: 'right', fontFamily: FONTS.bold, fontSize: 13.5, color: COLORS.strong, fontVariant: ['tabular-nums'] },
+  sliderValue: { width: 60, textAlign: 'right', fontFamily: FONTS.bold, fontSize: 14, color: PLAY.accent, fontVariant: ['tabular-nums'] },
 });
