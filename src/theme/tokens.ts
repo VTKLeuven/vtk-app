@@ -293,6 +293,8 @@ const KERST_BASE = {
   ],
   /** Op de werf van Blokken volgt de kerstkop de zon: dit is ze 's nachts, op `band`. */
   night: { paper: '#22315C', paperTree: '#1C2A50', haze: 0.17, dune: '#DDE7F6', ball: '#FFD23F', ballShade: '#DDA91C', string: '#DDA91C' },
+  /** De balk met Timer, Stopwatch en Pomodoro op de lucht van het kiesscherm: in de paarse schemer, en 's nachts. */
+  track: { dusk: 'rgba(14, 26, 54, 0.34)', night: 'rgba(255, 255, 255, 0.14)' },
 };
 
 const KERST_LIGHT = {

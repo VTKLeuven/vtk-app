@@ -1315,3 +1315,12 @@ Voorstel op https://claude.ai/artifact/77kazfM3GYs8jGoqCzYDG1 (voor en na, elk s
   `scripts/spel/omslagen/`. `src/pixel/sprites.ts` is daarmee weg; `PixelSprite` blijft voor de treinen.
 - **Getest** in een browser met de echte schermen (react-native-web) op 390x844, 375x667 en 1100x700,
   in het Nederlands en het Engels; op een toestel nog niet gezien.
+
+## 24 december 2026: je gebouw kiezen in kerstsfeer
+
+- **Wat**: in de kerstperiode staat ook het kiesscherm van Blokken in de sneeuw, met de slinger onder de
+  kop, de heuvel met twee sparren en de gebouwen in het beeld van Winter. Voorstel 2 uit
+  https://claude.ai/artifact/6nW67zw9mGpDzZCXzDaP6z; de lucht volgt de zon, zoals op de werf.
+- **Waar**: `BlokStart` met `kerst`, en `keuzeLucht` en `KerstSparren` in `BlokWerfKerst.tsx`.
+- **Getest** in een browser met de echte schermen (react-native-web): overdag, bij zonsondergang en
+  's nachts, in de drie thema's, op 320 tot 1000 breed, en in februari (dan verandert er niets).

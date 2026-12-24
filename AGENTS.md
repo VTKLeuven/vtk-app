@@ -299,7 +299,7 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
      `HEAD.statusBar`. `COLORS.strong` blijft navy in het navy thema, en navy op
      de navy kop leest niet: dat is daar de fout die je het makkelijkst maakt. Een
      witte kaart of zoekveld op de kop mag gewoon `COLORS` houden.
-   - **In de kerstperiode zijn Home en de lopende werf van Blokken versierd** (24 december 2026,
+   - **In de kerstperiode zijn Home en Blokken versierd** (24 december 2026,
      Home 1 + 2 + 4 en Blokken 11b uit https://claude.ai/artifact/5AWESnyRrjAjfuckXCmn5h):
      `isKerst` in `src/kerst.ts` zet het aan van 1 december tot en met 6 januari, elk jaar en
      vanzelf. De bouwstenen (inpakpapier, sneeuw, slinger, kerstbal, lint) staan in
@@ -307,7 +307,10 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
      in `KERST` in de tokens. Op Home zijn je examens ballen aan een slinger, is het volgende
      examen een cadeaukaartje, en hebben de openingsuren een lint met een strik en geen sneeuw.
      Op de werf staat de klok in de sneeuw, tilt de kraan pakjes, en is het gebouw in het beeld
-     van Winter, ook zonder dat thema. **Geen sneeuw op de tabbalk**, en geen kaart rond de klok:
+     van Winter, ook zonder dat thema. **Ook het kiezen van je gebouw** (`BlokStart` met `kerst`, voorstel 2
+     uit https://claude.ai/artifact/6nW67zw9mGpDzZCXzDaP6z) staat op die heuvel, met de slinger onder
+     de kop; de lucht volgt daar ook de zon en blijft niet altijd paars, en `keuzeLucht` kiest per stand
+     kleuren die erop lezen. **Geen sneeuw op de tabbalk**, en geen kaart rond de klok:
      dat wilde de gebruiker uitdrukkelijk niet. Buiten die periode verandert er niets, en alles
      staat stil voor wie minder beweging vraagt.
    **Home is de uitzondering op "geel enkel als accent"** (voorstel G.1, november

@@ -5,7 +5,8 @@ import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Switch, Te
 import { STUDY_POMODOROS, studyBuildingsFor, type AppPlanning, type AppStudyMode, type AppStudyOverview, type AppStudyTask } from '../../api/contract';
 import { fetchStudyOverview, updateStudyShop } from '../../api/endpoints';
 import { buildingName, buildingSpan, landmarkLine, minutesOf } from '../../blokken/buildings';
-import { buildingSprite } from '../../blokken/sprites';
+import { useDarkness } from '../../blokken/daylight';
+import { buildingSprite, lookAt, type Look } from '../../blokken/sprites';
 import { TOTAL_CLOCK_PREF } from '../../blokken/totalClock';
 import { CAN_LOCK, allowedCount, focusChoice, missingPermissions, setFocusChoice } from '../../focus';
 import { t } from '../../i18n';
@@ -19,6 +20,7 @@ import { shopErrorText } from './BlokDoelen';
 import { LANDMARK_TITLE, LandmarkPicker, canChooseLandmark, currentLandmark } from './BlokGroot';
 import { CANNOT_LOCK, LockLine, lockRequired } from './BlokSlot';
 import { SubjectPicker, SubjectsEditor } from './BlokVak';
+import { KerstHeuvel, KerstLucht, KerstSparren, keuzeLucht } from './BlokWerfKerst';
 import { FocusContent, FOCUS_TITLE } from './FocusSheet';
 import { useScreenSize } from '../../layout';
 
@@ -40,6 +42,9 @@ const MANUAL_BREAKS_PREF = 'blok.pomodoro.zelf';
 
 /** De breedte van één gebouw in de rij; wat ernaast ligt, steekt er half uit. */
 const STEP = 220;
+
+/** Zoveel lager dan de voet van je gebouw begint de heuvel, zodat het erop staat. */
+const HILL_DROP = 36;
 
 function savedMode(): AppStudyMode {
   const mode = getPref(MODE_PREF);
@@ -71,6 +76,8 @@ export function BlokStart({
   onStart,
   onSaveSubjects,
   onOverview,
+  kerst = false,
+  headHeight = 0,
 }: {
   overview: AppStudyOverview;
   planning: AppPlanning | null;
@@ -84,6 +91,10 @@ export function BlokStart({
   onSaveSubjects: (subjects: string[]) => Promise<void>;
   /** Je koos een ander groot bouwwerk. */
   onOverview: (next: AppStudyOverview) => void;
+  /** In de kerstperiode (`src/kerst.ts`): dan loopt dit van rand tot rand en schuift het onder de kop. */
+  kerst?: boolean;
+  /** Hoe hoog die kop is, voor het papier en de sneeuw eronder. */
+  headHeight?: number;
 }) {
   const { height } = useScreenSize();
   const [mode, setMode] = useState<AppStudyMode>(savedMode);
@@ -105,6 +116,10 @@ export function BlokStart({
 
   // Op een klein toestel een kleiner gebouw, zodat de knop in beeld blijft.
   const image = height < 740 ? 140 : height < 900 ? 172 : 200;
+  const dusk = useDarkness();
+  // In de kerstperiode staan de gebouwen in het beeld van Winter, en worden ze mee donker met de lucht.
+  const look = useMemo(() => (kerst ? lookAt('winter', dusk) : DAY_LOOK), [kerst, dusk]);
+  const air = kerst ? keuzeLucht(dusk) : null;
   const minutes = minutesOf(building);
   const cycle = STUDY_POMODOROS[pomodoro];
   const withLock = CAN_LOCK && choice !== 'off';
@@ -186,72 +201,86 @@ export function BlokStart({
     setPref(MODE_PREF, next);
   };
 
-  return (
-    <View style={styles.root}>
-      {/* Drie manieren van studeren, zichtbaar en niet weggestopt in Instellingen (december 2026). */}
-      <View style={styles.modes}>
-        <Segments
-          value={mode}
-          options={[
-            { value: 'timer', label: 'Timer' },
-            { value: 'stopwatch', label: 'Stopwatch' },
-            { value: 'pomodoro', label: 'Pomodoro' },
-          ]}
-          onChange={chooseMode}
-        />
-        <Text style={styles.modeLine}>
-          {mode === 'stopwatch'
-            ? t('Zolang je wil. Op het einde kies je zelf het gebouw.', 'As long as you like. At the end you choose the building.')
-            : mode === 'pomodoro'
-              ? manualBreaks
-                ? t(
-                    `Rondes van ${cycle.focus} min. De pauze van ${cycle.rest} min neem je zelf.`,
-                    `Rounds of ${cycle.focus} min. You take the ${cycle.rest} min break yourself.`,
-                  )
-                : t(`Rondes van ${cycle.focus} min met ${cycle.rest} min pauze.`, `Rounds of ${cycle.focus} min with ${cycle.rest} min breaks.`)
-              : t('Het gebouw bepaalt de tijd. Veeg voor een ander.', 'The building sets the time. Swipe for another.')}
-        </Text>
+  /* Drie manieren van studeren, zichtbaar en niet weggestopt in Instellingen (december 2026). */
+  const modes = (
+    <View style={styles.modes}>
+      <Segments
+        value={mode}
+        options={[
+          { value: 'timer', label: 'Timer' },
+          { value: 'stopwatch', label: 'Stopwatch' },
+          { value: 'pomodoro', label: 'Pomodoro' },
+        ]}
+        onChange={chooseMode}
+        tone={air?.tone}
+      />
+      <Text style={[styles.modeLine, air && { color: air.line }]}>
+        {mode === 'stopwatch'
+          ? t('Zolang je wil. Op het einde kies je zelf het gebouw.', 'As long as you like. At the end you choose the building.')
+          : mode === 'pomodoro'
+            ? manualBreaks
+              ? t(
+                  `Rondes van ${cycle.focus} min. De pauze van ${cycle.rest} min neem je zelf.`,
+                  `Rounds of ${cycle.focus} min. You take the ${cycle.rest} min break yourself.`,
+                )
+              : t(`Rondes van ${cycle.focus} min met ${cycle.rest} min pauze.`, `Rounds of ${cycle.focus} min with ${cycle.rest} min breaks.`)
+            : t('Het gebouw bepaalt de tijd. Veeg voor een ander.', 'The building sets the time. Swipe for another.')}
+      </Text>
+    </View>
+  );
+  const art =
+    mode === 'stopwatch' ? (
+      <View style={[styles.growing, { height: image * 1.12 }]}>
+        <BuildingImage building="bos" progress={0} look={look} width={image} />
       </View>
-      {mode === 'stopwatch' ? (
-        <View style={[styles.growing, { height: image * 1.12 }]}>
-          <BuildingImage building="bos" progress={0} width={image} />
-        </View>
-      ) : (
-        <BuildingPager buildings={buildings} value={building} image={image} locked={lockedBuildings} onChange={pickBuilding} onOpen={() => setSheet('buildings')} />
-      )}
-
-      <View style={styles.time}>
-        <Text style={styles.big} numberOfLines={1} adjustsFontSizeToFit>
-          {mode === 'stopwatch'
-            ? '0:00'
-            : mode === 'timer'
-              ? buildingSpan(building)
-              : `${Math.ceil(minutes / cycle.focus)} x ${cycle.focus} min`}
-        </Text>
-        <Text style={styles.sub}>
-          {mode === 'stopwatch' ? t('Je gebouw groeit mee met je tijd', 'Your building grows with your time') : buildingName(building)}
-        </Text>
-      </View>
-
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={
-          subject.trim()
-            ? t(`Vak: ${subject.trim()}. Tik om te wijzigen`, `Course: ${subject.trim()}. Tap to change`)
-            : t('Vak kiezen', 'Choose a course')
-        }
-        onPress={() => setSheet('subject')}
-        style={({ pressed }) => [styles.pill, pressed && styles.pressed]}
-      >
-        <Text style={styles.pillText} numberOfLines={1}>
-          {subject.trim() || t('Vak kiezen', 'Choose a course')}
-        </Text>
-        {taskCount > 0 ? (
-          <Text style={styles.pillCount}>{`${taskCount} ${taskCount === 1 ? t('taak', 'task') : t('taken', 'tasks')}`}</Text>
-        ) : null}
-        <ChevronDown color={COLORS.muted} size={17} />
-      </Pressable>
-
+    ) : (
+      <BuildingPager
+        buildings={buildings}
+        value={building}
+        image={image}
+        look={look}
+        edge={kerst}
+        locked={lockedBuildings}
+        onChange={pickBuilding}
+        onOpen={() => setSheet('buildings')}
+      />
+    );
+  const time = (
+    <View style={styles.time}>
+      <Text style={[styles.big, kerst && mode === 'pomodoro' && styles.bigKerst]} numberOfLines={1} adjustsFontSizeToFit>
+        {mode === 'stopwatch'
+          ? '0:00'
+          : mode === 'timer'
+            ? buildingSpan(building)
+            : `${Math.ceil(minutes / cycle.focus)} x ${cycle.focus} min`}
+      </Text>
+      <Text style={styles.sub}>
+        {mode === 'stopwatch' ? t('Je gebouw groeit mee met je tijd', 'Your building grows with your time') : buildingName(building)}
+      </Text>
+    </View>
+  );
+  const course = (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={
+        subject.trim()
+          ? t(`Vak: ${subject.trim()}. Tik om te wijzigen`, `Course: ${subject.trim()}. Tap to change`)
+          : t('Vak kiezen', 'Choose a course')
+      }
+      onPress={() => setSheet('subject')}
+      style={({ pressed }) => [styles.pill, pressed && styles.pressed]}
+    >
+      <Text style={styles.pillText} numberOfLines={1}>
+        {subject.trim() || t('Vak kiezen', 'Choose a course')}
+      </Text>
+      {taskCount > 0 ? (
+        <Text style={styles.pillCount}>{`${taskCount} ${taskCount === 1 ? t('taak', 'task') : t('taken', 'tasks')}`}</Text>
+      ) : null}
+      <ChevronDown color={COLORS.muted} size={17} />
+    </Pressable>
+  );
+  const actions = (
+    <>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={withLock ? t('Beginnen, met je andere apps op slot', 'Start, with your other apps locked') : t('Beginnen', 'Start')}
@@ -286,161 +315,200 @@ export function BlokStart({
           onPress={() => setSheet('settings')}
         />
       ) : null}
-
-      {open ? (
-        <Sheet visible title={titles[open]} onClose={close}>
-          {open === 'settings' ? (
-            <>
-              {/* Timer, stopwatch of pomodoro staat sinds december 2026 op Blokken zelf; hier enkel de lengte van een pomodoro. */}
-              {mode === 'pomodoro' ? (
-                <Choices
-                  value={pomodoro}
-                  options={STUDY_POMODOROS.map((entry, index) => ({ value: index, label: `${entry.focus} / ${entry.rest}` }))}
-                  onChange={(next) => {
-                    setPomodoro(next);
-                    setPref(POMODORO_PREF, String(next));
-                  }}
-                />
-              ) : null}
-              {/* Intake #43 (20 december 2026): wie langer doorwerkt dan het werkblok, kiest zelf wanneer de pauze begint. */}
-              {mode === 'pomodoro' ? (
-                <CardList>
-                  <View style={styles.row}>
-                    <View style={styles.flex}>
-                      <Text style={styles.rowTitle}>{t('Zelf pauze nemen', 'Take breaks yourself')}</Text>
-                      <Text style={styles.rowSub}>
-                        {t(
-                          `Na ${cycle.focus} minuten krijg je een seintje, en de tijd telt door tot je op pauze tikt`,
-                          `After ${cycle.focus} minutes you get a nudge, and the time keeps counting until you tap pause`,
-                        )}
-                      </Text>
-                    </View>
-                    <Switch
-                      value={manualBreaks}
-                      onValueChange={(next) => {
-                        setManualBreaks(next);
-                        setPref(MANUAL_BREAKS_PREF, next ? '1' : '0');
-                      }}
-                      trackColor={{ true: COLORS.yellow, false: COLORS.line2 }}
-                      thumbColor={COLORS.plate}
-                      accessibilityLabel={t('Zelf pauze nemen', 'Take breaks yourself')}
-                    />
-                  </View>
-                </CardList>
-              ) : null}
-              {/* Intake #48 (21 december 2026). */}
-              <CardList>
-                <View style={styles.row}>
-                  <View style={styles.flex}>
-                    <Text style={styles.rowTitle}>{t('Totaal van vandaag tonen', "Show today's total")}</Text>
-                    <Text style={styles.rowSub}>
-                      {t('Onder de klok van je werf: hoelang je vandaag al studeerde', 'Below the clock of your site: how long you studied today')}
-                    </Text>
-                  </View>
-                  <Switch
-                    value={totalClock}
-                    onValueChange={(next) => {
-                      setTotalClock(next);
-                      setPref(TOTAL_CLOCK_PREF, next ? '1' : '0');
-                    }}
-                    trackColor={{ true: COLORS.yellow, false: COLORS.line2 }}
-                    thumbColor={COLORS.plate}
-                    accessibilityLabel={t('Totaal van vandaag tonen', "Show today's total")}
-                  />
+    </>
+  );
+  const sheets = open ? (
+    <Sheet visible title={titles[open]} onClose={close}>
+      {open === 'settings' ? (
+        <>
+          {/* Timer, stopwatch of pomodoro staat sinds december 2026 op Blokken zelf; hier enkel de lengte van een pomodoro. */}
+          {mode === 'pomodoro' ? (
+            <Choices
+              value={pomodoro}
+              options={STUDY_POMODOROS.map((entry, index) => ({ value: index, label: `${entry.focus} / ${entry.rest}` }))}
+              onChange={(next) => {
+                setPomodoro(next);
+                setPref(POMODORO_PREF, String(next));
+              }}
+            />
+          ) : null}
+          {/* Intake #43 (20 december 2026): wie langer doorwerkt dan het werkblok, kiest zelf wanneer de pauze begint. */}
+          {mode === 'pomodoro' ? (
+            <CardList>
+              <View style={styles.row}>
+                <View style={styles.flex}>
+                  <Text style={styles.rowTitle}>{t('Zelf pauze nemen', 'Take breaks yourself')}</Text>
+                  <Text style={styles.rowSub}>
+                    {t(
+                      `Na ${cycle.focus} minuten krijg je een seintje, en de tijd telt door tot je op pauze tikt`,
+                      `After ${cycle.focus} minutes you get a nudge, and the time keeps counting until you tap pause`,
+                    )}
+                  </Text>
                 </View>
-              </CardList>
-              {CAN_LOCK ? (
-                <CardList>
-                  <View style={styles.row}>
-                    <View style={styles.flex}>
-                      <Text style={styles.rowTitle}>{t('Andere apps op slot', 'Lock other apps')}</Text>
-                      <Text style={styles.rowSub}>{t('Nodig voor bakstenen', 'Needed for bricks')}</Text>
-                    </View>
-                    <Switch
-                      value={withLock}
-                      // Ontbreekt er een toestemming, dan eerst de uitleg waarvoor ze dient.
-                      onValueChange={(next) => (next && missingPermissions().length > 0 ? setSheet('focus') : chooseLock(next))}
-                      trackColor={{ true: COLORS.yellow, false: COLORS.line2 }}
-                      thumbColor={COLORS.plate}
-                      accessibilityLabel={t('Andere apps op slot', 'Lock other apps')}
-                    />
-                  </View>
-                  <Pressable accessibilityRole="button" onPress={() => setSheet('focus')} style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
-                    <Text style={[styles.rowTitle, styles.flex]}>{t('Toegelaten apps', 'Allowed apps')}</Text>
-                    {allowedCount() > 0 ? <Text style={styles.rowValue}>{allowedCount()}</Text> : null}
-                    <ChevronRight color={COLORS.muted} size={18} />
-                  </Pressable>
-                </CardList>
-              ) : (
-                <Text style={styles.explain}>
-                  {t('Bakstenen verdien je in een versie van de app met het slot.', 'You earn bricks in a version of the app with the lock.')}
+                <Switch
+                  value={manualBreaks}
+                  onValueChange={(next) => {
+                    setManualBreaks(next);
+                    setPref(MANUAL_BREAKS_PREF, next ? '1' : '0');
+                  }}
+                  trackColor={{ true: COLORS.yellow, false: COLORS.line2 }}
+                  thumbColor={COLORS.plate}
+                  accessibilityLabel={t('Zelf pauze nemen', 'Take breaks yourself')}
+                />
+              </View>
+            </CardList>
+          ) : null}
+          {/* Intake #48 (21 december 2026). */}
+          <CardList>
+            <View style={styles.row}>
+              <View style={styles.flex}>
+                <Text style={styles.rowTitle}>{t('Totaal van vandaag tonen', "Show today's total")}</Text>
+                <Text style={styles.rowSub}>
+                  {t('Onder de klok van je werf: hoelang je vandaag al studeerde', 'Below the clock of your site: how long you studied today')}
                 </Text>
-              )}
-              <Button label={t('Klaar', 'Done')} onPress={close} />
-            </>
-          ) : open === 'focus' || open === 'start' ? (
-            <FocusContent
-              starting={open === 'start'}
-              onChoose={(locked) => {
-                chooseLock(locked);
-                close();
-                if (open === 'start') begin(locked);
-              }}
-            />
-          ) : open === 'subject' ? (
-            <SubjectPicker
-              value={subject}
-              onChange={setSubject}
-              subjects={overview.subjects}
-              planning={planning}
-              tasks={tasks}
-              onTasks={setTasks}
-              onManage={() => setSheet('subjects')}
-              onDone={close}
-            />
-          ) : open === 'subjects' ? (
-            <SubjectsEditor
-              subjects={overview.subjects}
-              onSave={async (next) => {
-                await onSaveSubjects(next);
-                setSheet('subject');
-              }}
-            />
-          ) : open === 'landmark' ? (
-            <LandmarkPicker overview={overview} onChange={onOverview} onDone={close} />
-          ) : (
-            <>
-              {landmark || canChooseLandmark(overview) ? (
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => setSheet('landmark')}
-                  style={({ pressed }) => [styles.landmark, pressed && styles.pressed]}
-                >
-                  {landmark ? <LandmarkImage landmark={landmark} width={56} /> : null}
-                  <View style={styles.flex}>
-                    <Text style={styles.rowTitle}>{landmark ? buildingName(landmark.key) : LANDMARK_TITLE}</Text>
-                    <Text style={styles.rowSub}>
-                      {landmark
-                        ? t(`${landmarkLine(landmark)}, groeit met elke sessie`, `${landmarkLine(landmark)}, grows with every session`)
-                        : t('Kies er een om naartoe te studeren', 'Choose one to study towards')}
-                    </Text>
-                  </View>
-                  <ChevronRight color={COLORS.muted} size={18} />
-                </Pressable>
-              ) : null}
-              <BuildingGrid
-                buildings={buildings}
-                value={building}
-                locked={lockedBuildings}
-                onPick={(key) => {
-                  pickBuilding(key);
-                  close();
+              </View>
+              <Switch
+                value={totalClock}
+                onValueChange={(next) => {
+                  setTotalClock(next);
+                  setPref(TOTAL_CLOCK_PREF, next ? '1' : '0');
                 }}
+                trackColor={{ true: COLORS.yellow, false: COLORS.line2 }}
+                thumbColor={COLORS.plate}
+                accessibilityLabel={t('Totaal van vandaag tonen', "Show today's total")}
               />
-            </>
+            </View>
+          </CardList>
+          {CAN_LOCK ? (
+            <CardList>
+              <View style={styles.row}>
+                <View style={styles.flex}>
+                  <Text style={styles.rowTitle}>{t('Andere apps op slot', 'Lock other apps')}</Text>
+                  <Text style={styles.rowSub}>{t('Nodig voor bakstenen', 'Needed for bricks')}</Text>
+                </View>
+                <Switch
+                  value={withLock}
+                  // Ontbreekt er een toestemming, dan eerst de uitleg waarvoor ze dient.
+                  onValueChange={(next) => (next && missingPermissions().length > 0 ? setSheet('focus') : chooseLock(next))}
+                  trackColor={{ true: COLORS.yellow, false: COLORS.line2 }}
+                  thumbColor={COLORS.plate}
+                  accessibilityLabel={t('Andere apps op slot', 'Lock other apps')}
+                />
+              </View>
+              <Pressable accessibilityRole="button" onPress={() => setSheet('focus')} style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
+                <Text style={[styles.rowTitle, styles.flex]}>{t('Toegelaten apps', 'Allowed apps')}</Text>
+                {allowedCount() > 0 ? <Text style={styles.rowValue}>{allowedCount()}</Text> : null}
+                <ChevronRight color={COLORS.muted} size={18} />
+              </Pressable>
+            </CardList>
+          ) : (
+            <Text style={styles.explain}>
+              {t('Bakstenen verdien je in een versie van de app met het slot.', 'You earn bricks in a version of the app with the lock.')}
+            </Text>
           )}
-        </Sheet>
-      ) : null}
+          <Button label={t('Klaar', 'Done')} onPress={close} />
+        </>
+      ) : open === 'focus' || open === 'start' ? (
+        <FocusContent
+          starting={open === 'start'}
+          onChoose={(locked) => {
+            chooseLock(locked);
+            close();
+            if (open === 'start') begin(locked);
+          }}
+        />
+      ) : open === 'subject' ? (
+        <SubjectPicker
+          value={subject}
+          onChange={setSubject}
+          subjects={overview.subjects}
+          planning={planning}
+          tasks={tasks}
+          onTasks={setTasks}
+          onManage={() => setSheet('subjects')}
+          onDone={close}
+        />
+      ) : open === 'subjects' ? (
+        <SubjectsEditor
+          subjects={overview.subjects}
+          onSave={async (next) => {
+            await onSaveSubjects(next);
+            setSheet('subject');
+          }}
+        />
+      ) : open === 'landmark' ? (
+        <LandmarkPicker overview={overview} onChange={onOverview} onDone={close} />
+      ) : (
+        <>
+          {landmark || canChooseLandmark(overview) ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setSheet('landmark')}
+              style={({ pressed }) => [styles.landmark, pressed && styles.pressed]}
+            >
+              {landmark ? <LandmarkImage landmark={landmark} width={56} /> : null}
+              <View style={styles.flex}>
+                <Text style={styles.rowTitle}>{landmark ? buildingName(landmark.key) : LANDMARK_TITLE}</Text>
+                <Text style={styles.rowSub}>
+                  {landmark
+                    ? t(`${landmarkLine(landmark)}, groeit met elke sessie`, `${landmarkLine(landmark)}, grows with every session`)
+                    : t('Kies er een om naartoe te studeren', 'Choose one to study towards')}
+                </Text>
+              </View>
+              <ChevronRight color={COLORS.muted} size={18} />
+            </Pressable>
+          ) : null}
+          <BuildingGrid
+            buildings={buildings}
+            value={building}
+            locked={lockedBuildings}
+            onPick={(key) => {
+              pickBuilding(key);
+              close();
+            }}
+          />
+        </>
+      )}
+    </Sheet>
+  ) : null;
+
+  // In de kerstperiode staat de keuze op de besneeuwde heuvel van de werf (`BlokWerfKerst`), van rand tot rand onder de kop.
+  if (air) {
+    const hill = { top: image * 1.12 + HILL_DROP };
+    return (
+      <View>
+        <View style={styles.site}>
+          <KerstLucht sky={air.sky} dusk={dusk} head={headHeight} strip={92} />
+          <View style={styles.modesKerst}>{modes}</View>
+          <View>
+            <View style={[styles.hill, hill]}>
+              <KerstHeuvel dusk={dusk} bare />
+            </View>
+            {art}
+            {/* Voor de buren in de rij, maar achter de tijd. */}
+            <View pointerEvents="none" style={[styles.hill, hill]}>
+              <KerstSparren dusk={dusk} />
+            </View>
+            <View style={styles.snow}>
+              {time}
+              {course}
+            </View>
+          </View>
+        </View>
+        <View style={styles.actions}>{actions}</View>
+        {sheets}
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.root}>
+      {modes}
+      {art}
+      {time}
+      {course}
+      {actions}
+      {sheets}
     </View>
   );
 }
@@ -453,6 +521,8 @@ function BuildingPager({
   buildings,
   value,
   image,
+  look,
+  edge,
   locked,
   onChange,
   onOpen,
@@ -460,6 +530,9 @@ function BuildingPager({
   buildings: Choice;
   value: string;
   image: number;
+  look: Look;
+  /** De rij krijgt al de volle breedte en hoeft niet door de marge van het scherm. */
+  edge: boolean;
   locked: ReadonlyMap<string, number>;
   onChange: (key: string) => void;
   onOpen: () => void;
@@ -513,7 +586,7 @@ function BuildingPager({
       }}
       onScroll={(event) => settle(event.nativeEvent.contentOffset.x)}
       scrollEventThrottle={32}
-      style={styles.pager}
+      style={edge ? styles.pagerEdge : styles.pager}
       contentContainerStyle={{ paddingHorizontal: (width - STEP) / 2, height: image * 1.12, alignItems: 'flex-end' }}
     >
       {buildings.map((entry, at) => {
@@ -535,7 +608,7 @@ function BuildingPager({
             style={[styles.page, !active && styles.neighbour]}
           >
             <View style={locked.has(entry.key) && styles.closed}>
-              <BuildingImage building={entry.key} width={fitWidth(entry.key, image)} />
+              <BuildingImage building={entry.key} look={look} width={fitWidth(entry.key, image, look)} />
             </View>
             {locked.has(entry.key) ? <LockBadge price={locked.get(entry.key) ?? 0} /> : null}
           </Pressable>
@@ -549,8 +622,8 @@ function BuildingPager({
  * Zo breed dat het gebouw in de rij past (`image * 1.12` hoog). Enkel Sint-Maartensdal is
  * hoger; het wordt wat kleiner in plaats van bovenaan afgeknipt (Android knipt een `ScrollView`).
  */
-function fitWidth(key: string, image: number): number {
-  const sprite = buildingSprite(key, 1, DAY_LOOK);
+function fitWidth(key: string, image: number, look: Look): number {
+  const sprite = buildingSprite(key, 1, look);
   return Math.min(image, Math.floor((image * 1.12 * sprite.w) / sprite.h));
 }
 
@@ -637,6 +710,15 @@ const styles = StyleSheet.create({
   },
   // Tot tegen de rand van het scherm, zodat de buren eruit steken.
   pager: { marginHorizontal: -SPACING.lg, flexGrow: 0 },
+  pagerEdge: { flexGrow: 0 },
+  // Schuift onder de ronde hoeken van de kop door; de slinger met haar ballen hangt boven de keuze.
+  site: { marginTop: -32, paddingTop: 32 + 64, gap: SPACING.xs },
+  modesKerst: { paddingHorizontal: SPACING.lg },
+  hill: { position: 'absolute', left: 0, right: 0, bottom: 0 },
+  snow: { gap: SPACING.sm, paddingTop: SPACING.xs, paddingHorizontal: SPACING.lg, paddingBottom: SPACING.xl },
+  // Een pomodoro ("4 x 50 min") is breed; kleiner blijft hij tussen de sparren.
+  bigKerst: { fontSize: 42 },
+  actions: { gap: SPACING.md + 2, paddingHorizontal: SPACING.lg, paddingTop: SPACING.md },
   page: { width: STEP, alignItems: 'center', justifyContent: 'flex-end' },
   neighbour: { opacity: 0.35 },
   growing: { alignItems: 'center', justifyContent: 'flex-end' },

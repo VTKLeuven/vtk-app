@@ -208,8 +208,8 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
   }, [resource.data, applyOverview]);
 
   const session = overview?.session ?? null;
-  // In de kerstperiode staat de werf in de sneeuw (`BlokWerfKerst`); zonder lopende teller verandert er niets.
-  const kerst = session !== null && isKerst(todayKey());
+  // In de kerstperiode staan de werf en het kiezen van je gebouw in de sneeuw (`BlokWerfKerst`).
+  const kerst = isKerst(todayKey());
   const [headHeight, setHeadHeight] = useState(0);
   // Zonder lopende teller alles; met een teller enkel de werf, behalve in developer mode.
   const showAll = !session || dev;
@@ -642,6 +642,29 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
   }
 
   const landmark = currentLandmark(overview);
+  const cityTheme = kerst ? 'winter' : themeToday(overview.theme);
+  // Met een lopende teller (developer mode) staat de werf al onder de kop, en blijft dit de gewone vorm.
+  const kerstStart = kerst && !session;
+  const picker = !showAll ? null : (
+    <BlokStart
+      overview={overview}
+      planning={planning.data ?? null}
+      busy={busy}
+      settingsOpen={settingsOpen}
+      onCloseSettings={() => setSettingsOpen(false)}
+      landmarkOpen={landmarkOpen}
+      onCloseLandmark={() => setLandmarkOpen(false)}
+      onStart={(input, withLock) =>
+        session
+          ? Alert.alert(t('Je teller loopt al', 'Your timer is already running'), t('Stop hem eerst.', 'Stop it first.'))
+          : void start(input, withLock)
+      }
+      onSaveSubjects={(subjects) => call(() => setStudySubjects(subjects))}
+      onOverview={applyOverview}
+      kerst={kerstStart}
+      headHeight={headHeight}
+    />
+  );
   return (
     <ScrollView
       ref={topRef}
@@ -709,6 +732,8 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
         />
       ) : null}
 
+      {kerstStart ? picker : null}
+
       <View style={styles.content}>
         {resource.stale ? <StaleNotice onRetry={() => void resource.refresh()} /> : null}
 
@@ -720,24 +745,7 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
             )}
           </Text>
         ) : null}
-        {!showAll ? null : (
-          <BlokStart
-            overview={overview}
-            planning={planning.data ?? null}
-            busy={busy}
-            settingsOpen={settingsOpen}
-            onCloseSettings={() => setSettingsOpen(false)}
-            landmarkOpen={landmarkOpen}
-            onCloseLandmark={() => setLandmarkOpen(false)}
-            onStart={(input, withLock) =>
-              session
-                ? Alert.alert(t('Je teller loopt al', 'Your timer is already running'), t('Stop hem eerst.', 'Stop it first.'))
-                : void start(input, withLock)
-            }
-            onSaveSubjects={(subjects) => call(() => setStudySubjects(subjects))}
-            onOverview={applyOverview}
-          />
-        )}
+        {kerstStart ? null : picker}
 
         {problem ? <Text style={styles.problem}>{problem}</Text> : null}
 
@@ -745,7 +753,7 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
           <View style={styles.doors}>
             <Door
               picture={
-                group && present.length > 0 ? <AvatarStack members={present} /> : <Users color={COLORS.strong} size={26} />
+                group && present.length > 0 ? <AvatarStack members={present} hats={kerst} /> : <Users color={COLORS.strong} size={26} />
               }
               title={group?.name ?? t('Blok samen', 'Study together')}
               line={group ? liveLine(group) : t('Maak een groep', 'Create a group')}
@@ -754,11 +762,11 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
             <Door
               picture={
                 landmark ? (
-                  <LandmarkImage landmark={landmark} look={{ theme: themeToday(overview.theme), night: false }} width={34} />
+                  <LandmarkImage landmark={landmark} look={{ theme: cityTheme, night: false }} width={34} />
                 ) : (
                   <Island
                     plots={plotsOf((city.data?.builds ?? []).slice(-12))}
-                    look={{ theme: themeToday(overview.theme), night: false }}
+                    look={{ theme: cityTheme, night: false }}
                     width={48}
                     label=""
                   />

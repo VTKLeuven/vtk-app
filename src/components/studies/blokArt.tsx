@@ -198,14 +198,17 @@ export function Segments<T extends string>({
   options,
   onChange,
   style,
+  tone,
 }: {
   value: T;
   options: { value: T; label: string }[];
   onChange: (next: T) => void;
   style?: StyleProp<ViewStyle>;
+  /** Andere kleuren, voor een balk die niet op papier staat. */
+  tone?: { track: string; ink: string; on: string; onInk: string };
 }) {
   return (
-    <View style={[styles.segments, style]} accessibilityRole="tablist">
+    <View style={[styles.segments, tone && { backgroundColor: tone.track }, style]} accessibilityRole="tablist">
       {options.map((option) => {
         const active = option.value === value;
         return (
@@ -214,9 +217,9 @@ export function Segments<T extends string>({
             accessibilityRole="tab"
             accessibilityState={{ selected: active }}
             onPress={() => onChange(option.value)}
-            style={[styles.segment, active && styles.segmentOn]}
+            style={[styles.segment, active && styles.segmentOn, active && tone && { backgroundColor: tone.on }]}
           >
-            <Text style={[styles.segmentText, active && styles.segmentTextOn]} numberOfLines={1}>
+            <Text style={[styles.segmentText, active && styles.segmentTextOn, tone && { color: active ? tone.onInk : tone.ink }]} numberOfLines={1}>
               {option.label}
             </Text>
           </Pressable>

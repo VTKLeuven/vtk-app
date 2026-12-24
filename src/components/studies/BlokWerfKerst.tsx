@@ -3,8 +3,10 @@ import { memo, useMemo, useState } from 'react';
 import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
+import { skyColor } from '../../blokken/daylight';
 import { inpakpapier } from '../../kerst';
 import { useHeadFrame } from '../../layout';
+import { IS_DARK, IS_NAVY } from '../../theme/mode';
 import { COLORS, HEAD, KERST } from '../../theme/tokens';
 import { Kerstbal, Slinger, Sneeuwval, useWieg } from '../Kerst';
 
@@ -13,6 +15,10 @@ import { Kerstbal, Slinger, Sneeuwval, useWieg } from '../Kerst';
  * https://claude.ai/artifact/5AWESnyRrjAjfuckXCmn5h): inpakpapier en sneeuw achter je gebouw, een
  * slinger onder de tabbladen, en een besneeuwde heuvel waar de klok in staat. De lucht volgt de
  * zon, zoals anders; `src/kerst.ts` zegt wanneer dit alles er staat.
+ *
+ * Het scherm waar je je gebouw kiest (`BlokStart`) heeft dezelfde slinger en heuvel (voorstel 2 uit
+ * https://claude.ai/artifact/6nW67zw9mGpDzZCXzDaP6z). Ook daar volgt de lucht de zon: het paars
+ * van het voorstel is die van de schemer.
  */
 
 /** Zoveel schuift de werf onder de ronde hoeken van de kop. */
@@ -26,6 +32,25 @@ const HILL = 128;
 
 const TALL = require('../../../assets/kerst/sparhoog.png');
 const SMALL = require('../../../assets/kerst/sparlaag.png');
+
+type Toon = { track: string; ink: string; on: string; onInk: string };
+
+/**
+ * De lucht van het kiesscherm bij `dusk`, en wat daarop leest: `line` voor tekst, `tone` voor de
+ * balk met Timer, Stopwatch en Pomodoro (zonder `tone` de gewone kleuren). De grenzen liggen waar
+ * navy en wit op die lucht even goed lezen, en waar een navy pil in het navy verdwijnt.
+ */
+export function keuzeLucht(dusk: number): { sky: string; line: string; tone?: Toon } {
+  if (IS_DARK) return { sky: COLORS.band, line: COLORS.onDark };
+  const sky = IS_NAVY ? COLORS.band : skyColor(COLORS.yellow, COLORS.band, dusk);
+  if (IS_NAVY || dusk > 0.8) {
+    return { sky, line: COLORS.onDark, tone: { track: KERST.track.night, ink: COLORS.onDark, on: COLORS.yellow, onInk: COLORS.onYellow } };
+  }
+  if (dusk > 0.6) {
+    return { sky, line: COLORS.onDark, tone: { track: KERST.track.dusk, ink: COLORS.onDark, on: COLORS.band, onInk: COLORS.yellow } };
+  }
+  return { sky, line: COLORS.onYellow };
+}
 
 /** Het papier en de sneeuw op de gele kop zelf; geef het als `backdrop` aan `YellowHead`. */
 export const KerstBackdrop = memo(function KerstBackdrop({ onHeight }: { onHeight: (height: number) => void }) {
@@ -60,17 +85,31 @@ export const KerstBackdrop = memo(function KerstBackdrop({ onHeight }: { onHeigh
 /**
  * De lucht achter de werf, met de slinger. `sky` is haar kleur nu en `dusk` hoe donker het is;
  * `head` hoe hoog de kop is, zodat het papier en de sneeuw onder zijn ronde hoeken doorlopen.
+ * `strip`: zoveel blijft er onder de slinger over de hele breedte vrij van figuurtjes, voor tekst
+ * boven je gebouw.
  */
-export const KerstLucht = memo(function KerstLucht({ sky, dusk, head }: { sky: string; dusk: number; head: number }) {
+export const KerstLucht = memo(function KerstLucht({
+  sky,
+  dusk,
+  head,
+  strip = 0,
+}: {
+  sky: string;
+  dusk: number;
+  head: number;
+  strip?: number;
+}) {
   const [size, setSize] = useState({ width: 0, height: 0 });
   const { width, height } = size;
   const sway = useWieg(3200);
   const from = Math.max(0, head - UNDER);
   const middle = width / 2;
-  const paper = useMemo(
-    () => inpakpapier(width, height, [{ x: middle - 104, y: SLINGER_ROOM + UNDER + 6, width: 208, height: 260 }], from),
-    [width, height, middle, from],
-  );
+  const paper = useMemo(() => {
+    const top = SLINGER_ROOM + UNDER + 6;
+    const clear = [{ x: middle - 104, y: top + strip, width: 208, height: 260 }];
+    if (strip > 0) clear.push({ x: 0, y: top, width, height: strip });
+    return inpakpapier(width, height, clear, from);
+  }, [width, height, middle, from, strip]);
   const night = Math.min(1, Math.max(0, dusk));
   const layer = (stars: string, trees: string, opacity: number) =>
     opacity > 0 ? (
@@ -111,8 +150,8 @@ export const KerstLucht = memo(function KerstLucht({ sky, dusk, head }: { sky: s
   );
 });
 
-/** De heuvel achter je gebouw, met een sparretje aan elke kant. Hij vult het vak van de klok en steekt er `HILL` boven uit. */
-export const KerstHeuvel = memo(function KerstHeuvel({ dusk }: { dusk: number }) {
+/** De heuvel achter je gebouw, met een sparretje aan elke kant. Hij vult het vak van de klok en steekt er `HILL` boven uit. `bare`: zonder sparren, voor wie ze zelf ergens tussen legt. */
+export const KerstHeuvel = memo(function KerstHeuvel({ dusk, bare = false }: { dusk: number; bare?: boolean }) {
   const night = Math.min(1, Math.max(0, dusk));
   return (
     <View pointerEvents="none" style={styles.hill} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
@@ -126,11 +165,28 @@ export const KerstHeuvel = memo(function KerstHeuvel({ dusk }: { dusk: number })
       </Svg>
       <Sneeuw color={KERST.dune} opacity={1} />
       {night > 0 ? <Sneeuw color={KERST.night.dune} opacity={night} /> : null}
-      <Spar source={TALL} size={[72, 80]} side={-189} top={HILL - 70} night={night} />
-      <Spar source={SMALL} size={[56, 56]} side={131} top={HILL - 50} night={night} />
+      {bare ? null : <Sparren night={night} />}
     </View>
   );
 });
+
+/** De twee sparretjes van `KerstHeuvel` apart, op dezelfde plek. */
+export const KerstSparren = memo(function KerstSparren({ dusk }: { dusk: number }) {
+  return (
+    <View pointerEvents="none" style={styles.hill} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <Sparren night={dusk} />
+    </View>
+  );
+});
+
+function Sparren({ night }: { night: number }) {
+  return (
+    <>
+      <Spar source={TALL} size={[72, 80]} side={-189} top={HILL - 70} night={night} />
+      <Spar source={SMALL} size={[56, 56]} side={131} top={HILL - 50} night={night} />
+    </>
+  );
+}
 
 function Sneeuw({ color, opacity }: { color: string; opacity: number }) {
   return (
