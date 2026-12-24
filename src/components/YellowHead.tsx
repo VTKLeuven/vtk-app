@@ -45,6 +45,7 @@ export function YellowHead<T extends string>({
   right,
   back = false,
   onTitlePress,
+  backdrop,
   children,
 }: {
   title: string;
@@ -75,6 +76,8 @@ export function YellowHead<T extends string>({
   back?: boolean;
   /** Enkel met `back`: een tik op de titel kiest iets anders (je blokgroep); er staat een pijltje bij. */
   onTitlePress?: () => void;
+  /** Een tekening op het vlak zelf, achter alles (de kerstkop van Blokken); ze schikt zich naar de kop. */
+  backdrop?: React.ReactNode;
   children?: React.ReactNode;
 }) {
   const insets = useSafeAreaInsets();
@@ -118,6 +121,7 @@ export function YellowHead<T extends string>({
   });
   return (
     <Animated.View style={[styles.head, !back && styles.headCompact, { paddingTop: insets.top + SPACING.sm }, frame, shift]}>
+      {backdrop}
       {back ? (
         // De titel naast de terugknop (eind november 2026, zoals Beheer): geen
         // aparte regel meer voor de knop. De regel eronder staat over de volle breedte.

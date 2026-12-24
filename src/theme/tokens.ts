@@ -266,6 +266,83 @@ const TAB_GLASS_DARK: typeof TAB_GLASS_LIGHT = {
 export const TAB_GLASS = IS_DARK ? TAB_GLASS_DARK : IS_NAVY ? TAB_GLASS_NAVY : TAB_GLASS_LIGHT;
 
 /**
+ * De kerstversie van Home (24 december 2026, `src/components/Kerst.tsx`). Sneeuw, dennen en
+ * lampjes zijn in elk thema dezelfde; wat op de kop staat, volgt de kop.
+ *
+ * - `paper`, `paperTree`: de lichte figuurtjes en de boompjes van het inpakpapier.
+ * - `duneBack`, `dune`: de twee sneeuwduinen onderaan de kop.
+ * - `flake`, `flakePaper`: een vlok op de kop en op het papier eronder.
+ * - `snow`, `snowShade`: het laagje op een knop of een kaart, en de schaduw eronder.
+ * - `ball`, `ballShade`, `string`: een gewone kerstbal en haar draadje. Navy verdwijnt op een
+ *   navy of zwarte kop, dus daar zijn ze van goud.
+ */
+const KERST_BASE = {
+  needles: ['#1C6B47', '#2F8A5E', '#58AE7F'],
+  bulbs: ['#FFFFFF', '#E8483C', '#4C9BE0'],
+  bulbCap: '#0B2E22',
+  red: '#D8323F',
+  redShade: '#A81E2D',
+  thread: '#C8283A',
+  gloss: '#FFFFFF',
+  flake: '#FFFFFF',
+  /** Het lint rond een tegel van de openingsuren: vlak, schaduw en licht. */
+  ribbons: [
+    ['#C8283A', '#9F1C2C', '#E4505F'],
+    ['#1F7A52', '#155A3C', '#4DA87F'],
+    ['#24407F', '#172C5C', '#5574BC'],
+  ],
+  /** Op de werf van Blokken volgt de kerstkop de zon: dit is ze 's nachts, op `band`. */
+  night: { paper: '#22315C', paperTree: '#1C2A50', haze: 0.17, dune: '#DDE7F6', ball: '#FFD23F', ballShade: '#DDA91C', string: '#DDA91C' },
+};
+
+const KERST_LIGHT = {
+  ...KERST_BASE,
+  paper: '#FFF6D6',
+  paperTree: '#EDB91B',
+  duneBack: '#FFE58F',
+  /** De achterste heuvel op de werf van Blokken: hoe wit het waas over de lucht is. */
+  haze: 0.42,
+  dune: '#FFFFFF',
+  flakePaper: '#CBD8EB',
+  snow: '#FFFFFF',
+  snowShade: '#C6D6EC',
+  ball: '#1D2C57',
+  ballShade: '#0E1A36',
+  string: '#0E1A36',
+  tag: '#FFFFFF',
+};
+
+const KERST_NAVY: typeof KERST_LIGHT = {
+  ...KERST_LIGHT,
+  paper: '#22315C',
+  paperTree: '#1C2A50',
+  duneBack: '#2A3C6C',
+  haze: 0.17,
+  ball: '#FFD23F',
+  ballShade: '#DDA91C',
+  string: '#DDA91C',
+};
+
+const KERST_DARK: typeof KERST_LIGHT = {
+  ...KERST_NAVY,
+  thread: '#E4505F',
+  // Het donkerblauwe lint verdwijnt op zwart, dus daar is het lichter.
+  ribbons: [KERST_BASE.ribbons[0], KERST_BASE.ribbons[1], ['#3F66B8', '#2A4788', '#7F9FE0']],
+  night: { ...KERST_BASE.night, paper: '#2C2C32', paperTree: '#26262B', haze: 0.05, dune: '#2C2C31' },
+  paper: '#2A2A2F',
+  paperTree: '#1F1F23',
+  duneBack: '#1C1C1F',
+  haze: 0.05,
+  dune: '#2C2C31',
+  flakePaper: '#5A5A63',
+  snow: '#E6E8EE',
+  snowShade: '#8E95A5',
+  tag: '#1C1C1F',
+};
+
+export const KERST = IS_DARK ? KERST_DARK : IS_NAVY ? KERST_NAVY : KERST_LIGHT;
+
+/**
  * Een voorbeeld van elk thema in het klein (de kop, een pil erop, het papier),
  * voor de keuze bij de eerste start en onder Meer. Vast per thema en niet uit
  * `COLORS`, want je ziet ze naast elkaar, ook de thema's die nu niet gelden.

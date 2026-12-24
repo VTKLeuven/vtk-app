@@ -21,6 +21,7 @@ import { BuildingImage } from './blokArt';
 import { CANNOT_LOCK, LockLine, lockRequired } from './BlokSlot';
 import { TaskList } from './BlokTaken';
 import { SubjectPicker } from './BlokVak';
+import { KerstHeuvel, KerstLucht, SLINGER_ROOM } from './BlokWerfKerst';
 import { FocusSheet } from './FocusSheet';
 
 /** "54:12", en "1:04:12" boven het uur. Met `inMinutes` lopen de minuten door: "64:12". */
@@ -51,6 +52,8 @@ export function BlokBezig({
   onSubject,
   footer,
   away,
+  kerst = false,
+  headHeight = 0,
 }: {
   overview: AppStudyOverview;
   session: AppStudySession;
@@ -75,6 +78,10 @@ export function BlokBezig({
    * (`session.awaySince`). Ze staat dan in de plaats van de klok en de knoppen.
    */
   away?: React.ReactNode;
+  /** De kerstperiode (`src/kerst.ts`): de werf in de sneeuw, met de klok erin (`BlokWerfKerst`). */
+  kerst?: boolean;
+  /** Hoe hoog de kop erboven is; enkel nodig met `kerst`. */
+  headHeight?: number;
 }) {
   const [focusSheet, setFocusSheet] = useState(false);
   const [showTasks, setShowTasks] = useState(false);
@@ -134,23 +141,57 @@ export function BlokBezig({
     );
   };
 
+  // De klok staat onder de werf, of in de kerstperiode in de sneeuw op de werf zelf.
+  const clock = (
+    <>
+      <Text style={styles.clock} accessibilityRole="timer" numberOfLines={1} adjustsFontSizeToFit>
+        {big}
+      </Text>
+      <View style={styles.lineRow}>
+        {session.locked ? (
+          session.paused || resting || (CAN_LOCK && !lockedHere) ? (
+            <LockOpen color={COLORS.body} size={16} accessibilityLabel={t('Je apps zijn open', 'Your apps are open')} />
+          ) : (
+            <Lock color={COLORS.body} size={16} accessibilityLabel={t('Je andere apps staan op slot', 'Your other apps are locked')} />
+          )
+        ) : null}
+        <Text style={styles.line}>{line}</Text>
+      </View>
+      {today !== null ? (
+        <Text style={styles.today} accessibilityRole="timer">
+          {t(`Vandaag in totaal ${shortClock(today)}`, `Today in total ${shortClock(today)}`)}
+        </Text>
+      ) : null}
+    </>
+  );
+
   return (
     <View>
       {live ? (
-        <View style={[styles.site, { backgroundColor: site }]}>
-          <BuildingImage
-            building={live.building}
-            progress={live.progress}
-            look={lookAt(themeToday(overview.theme), dusk)}
-            width={220}
-            crane
-            working={!session.paused && !resting}
-            label={
-              live.progress < 1
-                ? t(`${buildingName(live.building)} in aanbouw`, `${buildingName(live.building)} under construction`)
-                : buildingName(live.building)
-            }
-          />
+        <View style={[styles.site, kerst ? styles.siteKerst : { backgroundColor: site }]}>
+          {kerst ? <KerstLucht sky={site} dusk={dusk} head={headHeight} /> : null}
+          <View style={styles.building}>
+            <BuildingImage
+              building={live.building}
+              progress={live.progress}
+              look={lookAt(kerst ? 'winter' : themeToday(overview.theme), dusk)}
+              width={220}
+              crane
+              working={!session.paused && !resting}
+              gift={kerst ? session.id.charCodeAt(session.id.length - 1) % 3 : undefined}
+              label={
+                live.progress < 1
+                  ? t(`${buildingName(live.building)} in aanbouw`, `${buildingName(live.building)} under construction`)
+                  : buildingName(live.building)
+              }
+            />
+          </View>
+          {kerst ? (
+            <View style={styles.snow}>
+              <KerstHeuvel dusk={dusk} />
+              {away ? null : clock}
+            </View>
+          ) : null}
         </View>
       ) : null}
 
@@ -158,24 +199,7 @@ export function BlokBezig({
         {away ?? (
           <>
             <View style={styles.time}>
-              <Text style={styles.clock} accessibilityRole="timer" numberOfLines={1} adjustsFontSizeToFit>
-                {big}
-              </Text>
-              <View style={styles.lineRow}>
-                {session.locked ? (
-                  session.paused || resting || (CAN_LOCK && !lockedHere) ? (
-                    <LockOpen color={COLORS.body} size={16} accessibilityLabel={t('Je apps zijn open', 'Your apps are open')} />
-                  ) : (
-                    <Lock color={COLORS.body} size={16} accessibilityLabel={t('Je andere apps staan op slot', 'Your other apps are locked')} />
-                  )
-                ) : null}
-                <Text style={styles.line}>{line}</Text>
-              </View>
-              {today !== null ? (
-                <Text style={styles.today} accessibilityRole="timer">
-                  {t(`Vandaag in totaal ${shortClock(today)}`, `Today in total ${shortClock(today)}`)}
-                </Text>
-              ) : null}
+              {kerst && live ? null : clock}
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={
@@ -427,6 +451,10 @@ const styles = StyleSheet.create({
     borderBottomLeftRadius: 32,
     borderBottomRightRadius: 32,
   },
+  // De lucht en de heuvel tekenen hier zelf het vlak (`BlokWerfKerst`).
+  siteKerst: { paddingTop: 32 + SLINGER_ROOM, paddingBottom: 0, gap: 0 },
+  building: { zIndex: 1 },
+  snow: { alignSelf: 'stretch', alignItems: 'center', minHeight: 44, paddingTop: SPACING.xs, paddingHorizontal: SPACING.lg, paddingBottom: SPACING.xl },
   body: { padding: SPACING.lg, gap: SPACING.md },
   time: { alignItems: 'center' },
   clock: {

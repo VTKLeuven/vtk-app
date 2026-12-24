@@ -299,6 +299,17 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
      `HEAD.statusBar`. `COLORS.strong` blijft navy in het navy thema, en navy op
      de navy kop leest niet: dat is daar de fout die je het makkelijkst maakt. Een
      witte kaart of zoekveld op de kop mag gewoon `COLORS` houden.
+   - **In de kerstperiode zijn Home en de lopende werf van Blokken versierd** (24 december 2026,
+     Home 1 + 2 + 4 en Blokken 11b uit https://claude.ai/artifact/5AWESnyRrjAjfuckXCmn5h):
+     `isKerst` in `src/kerst.ts` zet het aan van 1 december tot en met 6 januari, elk jaar en
+     vanzelf. De bouwstenen (inpakpapier, sneeuw, slinger, kerstbal, lint) staan in
+     `src/components/Kerst.tsx`, de werf in `src/components/studies/BlokWerfKerst.tsx`, de kleuren
+     in `KERST` in de tokens. Op Home zijn je examens ballen aan een slinger, is het volgende
+     examen een cadeaukaartje, en hebben de openingsuren een lint met een strik en geen sneeuw.
+     Op de werf staat de klok in de sneeuw, tilt de kraan pakjes, en is het gebouw in het beeld
+     van Winter, ook zonder dat thema. **Geen sneeuw op de tabbalk**, en geen kaart rond de klok:
+     dat wilde de gebruiker uitdrukkelijk niet. Buiten die periode verandert er niets, en alles
+     staat stil voor wie minder beweging vraagt.
    **Home is de uitzondering op "geel enkel als accent"** (voorstel G.1, november
    2026): het opent met een geel vlak (`WeekHero`) met het logo en je naam, je
    bonnetjes als muntjes, "Deze week bij VTK", een strook met de komende zeven

@@ -9,7 +9,9 @@ import { lessonLook, useCourseColours } from '../../planning/courseColors';
 import { nowInLeuven } from '../../planning/now';
 import { useLessonsWidget } from '../../lessonsWidget';
 import { COLORS, FONTS, PLANNING, RADIUS, SPACING, TYPE } from '../../theme/tokens';
+import { isKerst } from '../../kerst';
 import { CARD_SHADOW, HomeSection } from '../HomeSection';
+import { Sneeuwlaag } from '../Kerst';
 import { t } from '../../i18n';
 
 /** Hoeveel lessen Home vooruit kijkt. */
@@ -94,6 +96,7 @@ export function UpcomingLessonsList({
             onPress={() => onOpen(session.uid)}
           />
         ))}
+        {isKerst(today) ? <Sneeuwlaag radius={20} seed={31} /> : null}
       </View>
     </HomeSection>
   );

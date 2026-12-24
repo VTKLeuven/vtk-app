@@ -34,6 +34,7 @@ export function BuildingImage({
   crane = false,
   ruin = false,
   working,
+  gift,
   label,
 }: {
   building: string;
@@ -43,12 +44,14 @@ export function BuildingImage({
   crane?: boolean;
   ruin?: boolean;
   working?: boolean;
+  /** Met `working`: een cadeautje als lading (`CraneSite`). */
+  gift?: number;
   label?: string;
 }) {
   const work = crane && !ruin && working !== undefined ? craneWorkAt(building, progress) : null;
   if (work) {
     const sprite = buildingSprite(building, progress, look);
-    return <CraneSite building={sprite} z={work.z} stop={work.stop} look={look} width={width} working={Boolean(working)} label={label} />;
+    return <CraneSite building={sprite} z={work.z} stop={work.stop} look={look} width={width} working={Boolean(working)} gift={gift} label={label} />;
   }
   if (ruin) return <Picture sprite={ruinSprite(building, progress, look)} under={null} progress={progress} width={width} label={label} />;
   return <Picture sprite={buildingSprite(building, progress, look)} under={crane ? craneSprite(look) : null} progress={progress} width={width} label={label} />;

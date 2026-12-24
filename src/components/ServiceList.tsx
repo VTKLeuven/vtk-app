@@ -14,6 +14,7 @@ import { useApp } from '../state/app';
 import { IS_DARK } from '../theme/mode';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../theme/tokens';
 import { CARD_SHADOW } from './HomeSection';
+import { Lint, LINT_ROOM } from './Kerst';
 import { t } from '../i18n';
 
 /**
@@ -48,7 +49,16 @@ const LOGO_HEIGHT = 34;
  * **Het rekenwerk gebeurt op de server** (`lib/app-api/serviceStatus.ts`), op de
  * klok van Brussel; hier wordt enkel de regel getoond die de server stuurt.
  */
-export function ServiceList({ services, locale }: { services: AppServiceStatus[]; locale: AppLocale }) {
+export function ServiceList({
+  services,
+  locale,
+  gifts = false,
+}: {
+  services: AppServiceStatus[];
+  locale: AppLocale;
+  /** In de kerstperiode: elke tegel is een pakje, met een lint en een strik (`src/kerst.ts`). */
+  gifts?: boolean;
+}) {
   const [open, setOpen] = useState<string | null>(null);
   const expanded = services.find((service) => service.key === open) ?? null;
 
@@ -57,7 +67,7 @@ export function ServiceList({ services, locale }: { services: AppServiceStatus[]
   return (
     <View style={styles.wrap}>
       <View style={styles.row}>
-        {services.map((service) => {
+        {services.map((service, index) => {
           const hasSchedule = service.entries.length > 0;
           const isOpen = open === service.key;
           const logo = LOGOS[service.key];
@@ -70,7 +80,7 @@ export function ServiceList({ services, locale }: { services: AppServiceStatus[]
               accessibilityLabel={`${service.name}, ${status}`}
               disabled={!hasSchedule}
               onPress={() => setOpen(isOpen ? null : service.key)}
-              style={({ pressed }) => [styles.tile, isOpen && styles.tileOpen, pressed && styles.pressed]}
+              style={({ pressed }) => [styles.tile, gifts && styles.tileGift, isOpen && styles.tileOpen, pressed && styles.pressed]}
             >
               {logo ? (
                 <Image
@@ -90,6 +100,7 @@ export function ServiceList({ services, locale }: { services: AppServiceStatus[]
               <Text style={[styles.status, service.openNow && styles.statusOpen]} numberOfLines={1}>
                 {status}
               </Text>
+              {gifts ? <Lint index={index} /> : null}
             </Pressable>
           );
         })}
@@ -282,6 +293,8 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.surface,
     ...CARD_SHADOW,
   },
+  // Plaats voor het lint rechts, zodat het logo er niet onder zit.
+  tileGift: { paddingRight: SPACING.sm + LINT_ROOM },
   // De tegel waarvan de week openstaat, krijgt een navy rand.
   tileOpen: { borderColor: COLORS.strong },
   pressed: { opacity: 0.7 },

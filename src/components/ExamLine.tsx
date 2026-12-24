@@ -2,12 +2,15 @@ import { Image } from 'expo-image';
 import { Check, ChevronRight } from 'lucide-react-native';
 import { Fragment, useRef, useState } from 'react';
 import { Pressable, ScrollView, type ScrollViewInstance, StyleSheet, Text, View } from 'react-native';
+import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 
 import type { AppPlanningExam } from '../api/contract';
 import { addDays, daysBetween, dayNumber, mondayOf, shortDay } from '../planning/grid';
 import { COLORS, FONTS, HEAD, RADIUS, SPACING } from '../theme/tokens';
 import { IS_EN, t } from '../i18n';
 import { getPref, setPref } from '../storage';
+import { useHeadFrame, useScreenSize } from '../layout';
+import { BAL_MIDDEN, Draad, KaartjeGrond, Kerstbal, Slinger, SlingerRij, TOUW, useWieg } from './Kerst';
 import { HERO_SIDE } from './WeekHero';
 
 /**
@@ -152,19 +155,31 @@ const STROKE = 10;
 const LABEL_TOP = 48;
 const LABEL_WIDTH = 96;
 const HEIGHT = 104;
+/** Met kerst: het midden van de ballen, en waar de namen eronder beginnen. */
+const KERST_Y = TOUW - 2 + BAL_MIDDEN;
+const KERST_LABEL_TOP = KERST_Y + 25;
+const KERST_HEIGHT = KERST_LABEL_TOP + (HEIGHT - LABEL_TOP);
 
 export function ExamLine({
   data,
+  kerst = false,
   onOpenBlok,
   onDecline,
 }: {
   data: ExamLineData;
+  /** In de kerstperiode hangen je examens als ballen aan een slinger (`src/kerst.ts`). */
+  kerst?: boolean;
   /** Kalender › Planning › Blok, waar je examens invult. */
   onOpenBlok: () => void;
   /** "Nee bedankt": niet meer vragen, en de week van het volgende evenement tonen. */
   onDecline: () => void;
 }) {
   const scroll = useRef<ScrollViewInstance>(null);
+  const { width } = useScreenSize();
+  const frame = useHeadFrame();
+  const sway = useWieg(3200, kerst);
+  const cardSway = useWieg(5000, kerst);
+  const cardStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${kerst ? cardSway.get() * 0.55 : 0}deg` }] }));
 
   if (data.kind === 'empty') {
     return (
@@ -172,6 +187,7 @@ export function ExamLine({
         <Text accessibilityRole="header" style={styles.title}>
           {t('Je examens', 'Your exams')}
         </Text>
+        {kerst ? <SlingerRij width={width - (frame ? 2 * frame.marginHorizontal : 0)} side={HERO_SIDE} /> : null}
         <View style={styles.empty}>
           <Text style={styles.emptyText}>
             {t(
@@ -235,16 +251,26 @@ export function ExamLine({
         style={styles.scroller}
         onContentSizeChange={() => scroll.current?.scrollTo({ x: Math.max(0, you - START), animated: false })}
       >
-        <View style={{ width: contentWidth, height: HEIGHT }} accessible accessibilityLabel={a11y}>
-          <View style={[styles.track, { left: START, width: x(endIndex) - START }]} />
-          {you > START ? <View style={[styles.track, styles.trackDone, { left: START, width: you - START }]} /> : null}
+        <View style={{ width: contentWidth, height: kerst ? KERST_HEIGHT : HEIGHT }} accessible accessibilityLabel={a11y}>
+          {kerst ? (
+            <>
+              <Slinger width={Math.max(contentWidth, width)} anchors={[...new Set([START, ...exams.map((_, i) => x(i)), x(endIndex), you])].sort((a, b) => a - b)} />
+              <Draad x={you} length={KERST_Y - TOUW - 10} />
+              <Draad x={x(endIndex)} length={KERST_Y - TOUW - 10} />
+            </>
+          ) : (
+            <View style={[styles.track, { left: START, width: x(endIndex) - START }]} />
+          )}
+          {!kerst && you > START ? <View style={[styles.track, styles.trackDone, { left: START, width: you - START }]} /> : null}
 
           {exams.map((exam, i) => {
             const isDone = i < done;
             const isNext = i === done;
             return (
               <Fragment key={exam.id}>
-                {isDone ? (
+                {kerst ? (
+                  <Kerstbal x={x(i)} sway={sway} index={i} big={isNext} done={isDone} />
+                ) : isDone ? (
                   <View style={[styles.doneStop, { left: x(i) - 10 }]}>
                     <Check color={HEAD.onSelectedAccent} size={12} strokeWidth={3.5} />
                   </View>
@@ -255,7 +281,7 @@ export function ExamLine({
                 ) : (
                   <View style={[styles.stop, { left: x(i) - 10 }]} />
                 )}
-                <View style={[styles.label, { left: x(i) - LABEL_WIDTH / 2 }, isDone && styles.labelDone]}>
+                <View style={[styles.label, kerst && styles.labelKerst, { left: x(i) - LABEL_WIDTH / 2 }, isDone && styles.labelDone]}>
                   <Text style={[styles.labelName, isNext && styles.labelNameNext]} numberOfLines={2}>
                     {exam.subjectLabel}
                   </Text>
@@ -267,7 +293,7 @@ export function ExamLine({
             );
           })}
 
-          <View style={[styles.endStop, { left: x(endIndex) - 19 }]}>
+          <View style={[styles.endStop, kerst && styles.endStopKerst, { left: x(endIndex) - 19 }]}>
             <Image
               source={require('../../assets/vtk-logo.png')}
               style={styles.endLogo}
@@ -275,7 +301,7 @@ export function ExamLine({
               tintColor={COLORS.strong}
             />
           </View>
-          <View style={[styles.label, { left: x(endIndex) - LABEL_WIDTH / 2 }]}>
+          <View style={[styles.label, kerst && styles.labelKerst, { left: x(endIndex) - LABEL_WIDTH / 2 }]}>
             <Text style={styles.labelName} numberOfLines={2}>
               {endLabel}
             </Text>
@@ -284,11 +310,11 @@ export function ExamLine({
             </Text>
           </View>
 
-          <View style={[styles.you, { left: you - 21 }]}>
+          <View style={[styles.you, kerst && styles.youKerst, { left: you - 21 }]}>
             <Text style={styles.youText}>{t('JIJ', 'YOU')}</Text>
           </View>
           {done === 0 ? (
-            <View style={[styles.todayLabel, { left: START - 32 }]}>
+            <View style={[styles.todayLabel, kerst && styles.labelKerst, { left: START - 32 }]}>
               <Text style={styles.labelName}>{t('Vandaag', 'Today')}</Text>
               <Text style={styles.labelDay}>{shortDay(today)}</Text>
             </View>
@@ -297,27 +323,30 @@ export function ExamLine({
       </ScrollView>
 
       {next ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityHint={t('Opent je blokkalender', 'Opens your exam calendar')}
-          onPress={onOpenBlok}
-          style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
-        >
-          <View style={styles.cardText}>
-            <Text style={styles.cardWhen}>
-              {`${longDay(next.date)} · ${distance(next.date, today)}`}
-            </Text>
-            <Text style={styles.cardTitle} numberOfLines={1}>
-              {next.subjectLabel}
-            </Text>
-            <Text style={styles.cardMeta}>
-              {next.time ? t(`Om ${next.time}`, `At ${next.time}`) : t('Nog geen uur ingevuld', 'No time set yet')}
-            </Text>
-          </View>
-          <View style={styles.cardButton}>
-            <ChevronRight color={COLORS.onYellow} size={20} />
-          </View>
-        </Pressable>
+        <Animated.View style={[styles.cardTurn, cardStyle]}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityHint={t('Opent je blokkalender', 'Opens your exam calendar')}
+            onPress={onOpenBlok}
+            style={({ pressed }) => [styles.card, kerst && styles.cardKerst, pressed && styles.cardPressed]}
+          >
+            {kerst ? <KaartjeGrond /> : null}
+            <View style={styles.cardText}>
+              <Text style={styles.cardWhen}>
+                {`${longDay(next.date)} · ${distance(next.date, today)}`}
+              </Text>
+              <Text style={styles.cardTitle} numberOfLines={1}>
+                {next.subjectLabel}
+              </Text>
+              <Text style={styles.cardMeta}>
+                {next.time ? t(`Om ${next.time}`, `At ${next.time}`) : t('Nog geen uur ingevuld', 'No time set yet')}
+              </Text>
+            </View>
+            <View style={styles.cardButton}>
+              <ChevronRight color={COLORS.onYellow} size={20} />
+            </View>
+          </Pressable>
+        </Animated.View>
       ) : null}
     </View>
   );
@@ -402,6 +431,9 @@ const styles = StyleSheet.create({
 
   label: { position: 'absolute', top: LABEL_TOP, width: LABEL_WIDTH, alignItems: 'center' },
   todayLabel: { position: 'absolute', top: LABEL_TOP, width: 64, alignItems: 'center' },
+  labelKerst: { top: KERST_LABEL_TOP },
+  endStopKerst: { top: KERST_Y - 15 },
+  youKerst: { top: KERST_Y - 14 },
   labelName: { fontFamily: FONTS.bold, fontSize: 12, lineHeight: 15, color: HEAD.ink, textAlign: 'center' },
   labelNameNext: { fontSize: 13 },
   labelDay: { fontFamily: FONTS.regular, fontSize: 12, lineHeight: 16, marginTop: 2, color: HEAD.ink },
@@ -417,6 +449,9 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.surface,
   },
   cardPressed: { opacity: 0.92 },
+  // Het kaartje tekent zijn eigen vlak (`KaartjeGrond`), en draait rond het gaatje links.
+  cardKerst: { backgroundColor: 'transparent', paddingLeft: 32 },
+  cardTurn: { transformOrigin: 'left center' },
   cardText: { flex: 1, gap: 2 },
   cardWhen: { fontFamily: FONTS.bold, fontSize: 12, color: COLORS.strong },
   cardTitle: { fontFamily: FONTS.semibold, fontSize: 17, color: COLORS.ink },

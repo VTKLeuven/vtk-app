@@ -28,6 +28,7 @@ import { ArrangeSheet, type ArrangeItem } from '../components/ArrangeSheet';
 import { CroppedPhoto } from '../components/CroppedPhoto';
 import { ExamLine, examLineOf, useExamPromptDeclined } from '../components/ExamLine';
 import { HomeShortcut } from '../components/HomeShortcut';
+import { Sneeuwlaag, Sneeuwval } from '../components/Kerst';
 import { HomeSection } from '../components/HomeSection';
 import { UpcomingLessonsList, useUpcomingLessons } from '../components/planning/UpcomingLessons';
 import { Prose } from '../components/Prose';
@@ -52,9 +53,10 @@ import { askPushOnce } from '../push';
 import { useApp } from '../state/app';
 import { useTabRouter } from '../navigation';
 import { IS_NAVY } from '../theme/mode';
-import { COLORS, FONTS, HEAD, RADIUS, SPACING, TYPE } from '../theme/tokens';
+import { COLORS, FONTS, HEAD, KERST, RADIUS, SPACING, TYPE } from '../theme/tokens';
 import { t } from '../i18n';
 import { TabBarSpacer } from '../components/TabBar';
+import { isKerst } from '../kerst';
 import { TWO_COLUMNS_MIN, useScreenSize, useWide } from '../layout';
 
 /** Zoveel evenementen staan er onder "Ook binnenkort"; de rest staat in Kalender. */
@@ -198,11 +200,12 @@ export default function HomeScreen() {
   const weekEvents = week.data?.events ?? today.upcomingEvents;
 
   /** Rechtsboven op het geel: je eigen snelknop en je bonnetjes. */
+  const kerst = isKerst(day);
   const actions = viewer ? (
     <View style={styles.headActions}>
       {/* Een snelknop die je zelf kiest (lang drukken); tot eind november 2026
           was dit "Code scannen", en dat werd niet gebruikt. */}
-      <HomeShortcut />
+      <HomeShortcut snow={kerst} />
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={t(
@@ -218,6 +221,7 @@ export default function HomeScreen() {
           label={`${formatVouchers(today.vouchers ?? 0, locale)} bonnetjes`}
           onDark
         />
+        {kerst ? <Sneeuwlaag radius={21} seed={9} /> : null}
       </Pressable>
     </View>
   ) : undefined;
@@ -447,6 +451,7 @@ export default function HomeScreen() {
         }
       >
         <View style={styles.overscroll} />
+        {kerst ? <Sneeuwval width={columnWidth} height={SNOW_HEIGHT} count={56} color={KERST.flakePaper} opacity={0.8} /> : null}
         <WeekHero
           events={weekEvents}
           today={day}
@@ -456,6 +461,7 @@ export default function HomeScreen() {
           quiet={
             examLine ? (
               <ExamLine
+                kerst={kerst}
                 data={examLine}
                 onDecline={declineExamPrompt}
                 onOpenBlok={() =>
@@ -471,7 +477,7 @@ export default function HomeScreen() {
 
         {today.services.length > 0 ? (
           <View style={styles.services}>
-            <ServiceList services={today.services} locale={locale} />
+            <ServiceList services={today.services} locale={locale} gifts={kerst} />
           </View>
         ) : null}
 
@@ -519,6 +525,9 @@ export default function HomeScreen() {
     </View>
   );
 }
+
+/** Zo ver onder de bovenkant van Home sneeuwt het nog in de kerstperiode; de kaarten staan ervoor. */
+const SNOW_HEIGHT = 1100;
 
 /** Zo lang staat het nieuwste Bakske onder "Voor jou"; daarna staat het enkel nog onder Media. */
 const BAKSKE_DAYS = 10;

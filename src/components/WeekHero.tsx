@@ -11,7 +11,9 @@ import { eventDayKeys } from '../moments';
 import { addDays, mondayOf } from '../planning/grid';
 import { IS_DARK } from '../theme/mode';
 import { COLORS, FONTS, HEAD, RADIUS, SPACING } from '../theme/tokens';
+import { isKerst } from '../kerst';
 import { CroppedPhoto } from './CroppedPhoto';
+import { KerstKop, SlingerRij } from './Kerst';
 import { useStatusBar } from './PageHead';
 import { t } from '../i18n';
 import { useScreenSize, useHeadFrame } from '../layout';
@@ -25,6 +27,8 @@ const GAP = 10;
 /** Zoveel van de volgende kaart blijft zichtbaar, zodat je ziet dat er te vegen valt. */
 const PEEK = 38;
 const PHOTO_HEIGHT = 206;
+/** De regel met het logo, je naam en de knoppen. */
+const TOP_HEIGHT = 44;
 
 /**
  * De kop van Home, voorstel G.1 van november 2026: een geel vlak met het logo en
@@ -120,8 +124,21 @@ export function WeekHero({
   const single = items.length === 1;
   const cardWidth = single ? width - SIDE * 2 : width - SIDE * 2 - PEEK;
 
+  const kerst = isKerst(today);
+  const top = frame ? frame.paddingTop : insets.top + SPACING.sm;
+  // Geen figuurtjes van het inpakpapier achter je naam, de titel, en de namen van je examens of de dagen.
+  const clear = (across: number) => {
+    const title = top + TOP_HEIGHT + SPACING.lg;
+    const below = title + 38 + SPACING.lg;
+    return [
+      { x: 0, y: top, width: across * 0.55, height: TOP_HEIGHT },
+      ...(bare ? [] : [{ x: 0, y: title, width: across * 0.7, height: 38 }, { x: 0, y: below + 60, width: across, height: 58 }]),
+    ];
+  };
+
   return (
-    <View style={[styles.hero, { paddingTop: insets.top + SPACING.sm }, frame]}>
+    <View style={[styles.hero, kerst && styles.heroKerst, { paddingTop: insets.top + SPACING.sm }, frame]}>
+      {kerst ? <KerstKop clear={clear} radius={frame ? { borderRadius: frame.borderRadius } : styles.round} /> : null}
       <View style={styles.top}>
         <View style={styles.brand}>
           <Image
@@ -145,6 +162,8 @@ export function WeekHero({
           <Text accessibilityRole="header" style={styles.title}>
             {jump ? weekOf(start, locale) : t('Deze week bij VTK', 'This week at VTK')}
           </Text>
+
+          {kerst ? <SlingerRij width={width - (frame ? 2 * frame.marginHorizontal : 0)} side={SIDE} /> : null}
 
           <View style={styles.strip}>
             {days.map((key) => {
@@ -328,6 +347,9 @@ const styles = StyleSheet.create({
     borderBottomLeftRadius: 32,
     borderBottomRightRadius: 32,
   },
+  // De duinen van de kerstkop steken onder de laatste kaart uit.
+  heroKerst: { backgroundColor: 'transparent', paddingBottom: SIDE + 26 },
+  round: { borderBottomLeftRadius: 32, borderBottomRightRadius: 32 },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.sm },
   brand: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
   logo: { width: 52, height: 30 },

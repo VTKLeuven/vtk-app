@@ -15,6 +15,7 @@ import {
   CRANE_WORK,
   craneArm,
   craneCable,
+  craneGift,
   craneHook,
   craneMast,
   cranePallet,
@@ -153,6 +154,7 @@ export function CraneSite({
   look,
   width,
   working,
+  gift,
   label,
 }: {
   building: Sprite;
@@ -161,6 +163,8 @@ export function CraneSite({
   look: Look;
   width: number;
   working: boolean;
+  /** In de kerstperiode hangt er een cadeautje aan de haak in plaats van een pallet: welk van de drie. */
+  gift?: number;
   label?: string;
 }) {
   const still = useReducedMotion();
@@ -194,6 +198,8 @@ export function CraneSite({
   const hooks = [0, 1, 2, 3].map((layers) => craneHook(layers, look));
   const pallets = [0, 1, 2, 3].map((layers) => cranePallet(layers, look));
 
+  const present = gift === undefined ? null : craneGift(gift, look);
+
   // De giek hangt op het midden van de mast; dat is het hoogste van de hele werf.
   const top = Math.max(building.h, ...arms.map(({ part }) => rowTop(cx - 1, cy - 1, z) + part.ay));
   const mastAt = place(mast, cx - 1, cy - 1, 0);
@@ -213,19 +219,27 @@ export function CraneSite({
         <PartImage part={mast} scale={scale} style={{ left: 0, bottom: 0 }} />
       </View>
       <Shown pose={pose} field="supply" equals={1}>
-        <Placed part={pallets[3]} scale={scale} x={supplySpot.x - 1} y={supplySpot.y - 1} z={GROUND} />
+        {present ? (
+          <Placed part={present} scale={scale} x={supplySpot.x - 2} y={supplySpot.y - 2} z={GROUND} />
+        ) : (
+          <Placed part={pallets[3]} scale={scale} x={supplySpot.x - 1} y={supplySpot.y - 1} z={GROUND} />
+        )}
       </Shown>
-      <Hook pose={pose} under z={z} scale={scale} cable={cable} hooks={hooks} />
+      <Hook pose={pose} under z={z} scale={scale} cable={cable} hooks={hooks} present={present} />
 
       <Image source={{ uri: building.uri }} style={[styles.part, { left: 0, bottom: 0, width, height: building.h * scale }]} contentFit="fill" />
 
       {/* Erboven: wat er op het dak ligt, de haak, de kat en de giek. */}
       {pallets.map((part, layers) => (
         <Shown key={`dak-${layers}`} pose={pose} field="roof" equals={layers}>
-          <Placed part={part} scale={scale} x={roofSpot.x - 1} y={roofSpot.y - 1} z={stop[2]} />
+          {!present ? (
+            <Placed part={part} scale={scale} x={roofSpot.x - 1} y={roofSpot.y - 1} z={stop[2]} />
+          ) : layers > 0 ? (
+            <Placed part={present} scale={scale} x={roofSpot.x - 2} y={roofSpot.y - 2} z={stop[2]} />
+          ) : null}
         </Shown>
       ))}
-      <Hook pose={pose} under={false} z={z} scale={scale} cable={cable} hooks={hooks} />
+      <Hook pose={pose} under={false} z={z} scale={scale} cable={cable} hooks={hooks} present={present} />
       <Moving pose={pose} part={trolley} scale={scale} z={z - 1} />
       {arms.map(({ index, part }) => (
         <Shown key={`giek-${index}`} pose={pose} field="arm" equals={index}>
@@ -292,6 +306,7 @@ function Hook({
   scale,
   cable,
   hooks,
+  present,
 }: {
   pose: PoseValue;
   under: boolean;
@@ -299,6 +314,7 @@ function Hook({
   scale: number;
   cable: CranePart;
   hooks: CranePart[];
+  present: CranePart | null;
 }) {
   const line = useAnimatedStyle(() => {
     const { x, y, hook } = pose.value;
@@ -311,18 +327,42 @@ function Hook({
       <Animated.View pointerEvents="none" style={[styles.clip, { width: cable.w * scale }, line]}>
         <PartImage part={cable} scale={scale} style={{ left: 0, top: 0 }} />
       </Animated.View>
-      {hooks.map((part, layers) => (
-        <HookImage key={layers} pose={pose} under={under} part={part} layers={layers === 0 ? -1 : layers} scale={scale} />
-      ))}
+      {present ? (
+        <>
+          <HookImage pose={pose} under={under} part={present} layers={3} scale={scale} back={1} drop={LOADED} />
+          <HookImage pose={pose} under={under} part={hooks[0]} layers={null} scale={scale} />
+        </>
+      ) : (
+        hooks.map((part, layers) => (
+          <HookImage key={layers} pose={pose} under={under} part={part} layers={layers === 0 ? -1 : layers} scale={scale} />
+        ))
+      )}
     </>
   );
 }
 
-function HookImage({ pose, under, part, layers, scale }: { pose: PoseValue; under: boolean; part: CranePart; layers: number; scale: number }) {
+/** `layers`: bij welke lading dit beeld hoort, of `null` voor altijd. `back` en `drop`: hoeveel blokjes achter en onder de haak het hangt. */
+function HookImage({
+  pose,
+  under,
+  part,
+  layers,
+  scale,
+  back = 0,
+  drop = 0,
+}: {
+  pose: PoseValue;
+  under: boolean;
+  part: CranePart;
+  layers: number | null;
+  scale: number;
+  back?: number;
+  drop?: number;
+}) {
   const style = useAnimatedStyle(() => {
     const { x, y, hook, load } = pose.value;
-    const at = place(part, x, y, hook);
-    return { opacity: pose.value.under === under && load === layers ? 1 : 0, left: at.left * scale, bottom: at.bottom * scale };
+    const at = place(part, x - back, y - back, hook - drop);
+    return { opacity: pose.value.under === under && (layers === null || load === layers) ? 1 : 0, left: at.left * scale, bottom: at.bottom * scale };
   });
   return (
     <Animated.View pointerEvents="none" style={[styles.part, { width: part.w * scale, height: part.h * scale }, style]}>

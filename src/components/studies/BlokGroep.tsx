@@ -12,6 +12,7 @@ import { formatSpan } from '../../format';
 import { t } from '../../i18n';
 import { getPref, setPref } from '../../storage';
 import { COLORS, FONTS, PIXEL, RADIUS, SPACING, TYPE } from '../../theme/tokens';
+import { Kerstmuts } from '../Kerst';
 import { MarqueeText } from '../MarqueeText';
 import { Sheet } from '../planning/PlanningSheets';
 import { GroupPhotoCard } from './Figuur';
@@ -40,12 +41,13 @@ export function rememberGroup(id: string): void {
 export const presentMembers = (group: AppStudyGroup) => group.members.filter((member) => member.studying || member.paused);
 
 /** Hoogstens drie avatars die over elkaar liggen. */
-export function AvatarStack({ members, size = 32 }: { members: AppStudyMemberState[]; size?: number }) {
+export function AvatarStack({ members, size = 32, hats = false }: { members: AppStudyMemberState[]; size?: number; hats?: boolean }) {
   return (
     <View style={styles.stack} accessible={false} importantForAccessibility="no-hide-descendants">
       {members.slice(0, 3).map((member, index) => (
         <View key={member.userId} style={[styles.stackItem, { borderRadius: size * 0.34 }, index > 0 && styles.stacked]}>
           <MemberAvatar member={member} size={size} ring={false} />
+          {hats ? <Kerstmuts size={size} /> : null}
         </View>
       ))}
     </View>

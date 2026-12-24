@@ -54,6 +54,7 @@ import {
 import { formatSpan } from '../../format';
 import { useDevMode } from '../../devMode';
 import { t } from '../../i18n';
+import { isKerst } from '../../kerst';
 import { useTabRouter } from '../../navigation';
 import { useApp } from '../../state/app';
 import { COLORS, FONTS, HEAD, SPACING, TYPE } from '../../theme/tokens';
@@ -67,6 +68,7 @@ import { AvatarStack, currentGroup, GroupSheet, liveLine, presentMembers } from 
 import { BlokKlaar } from './BlokKlaar';
 import { BlokStart, LandmarkPill, type StartInput } from './BlokStart';
 import { BlokVergeten } from './BlokVergeten';
+import { KerstBackdrop } from './BlokWerfKerst';
 import { ShowcaseTiles } from './BlokTegels';
 import { NextExamCard } from './BlokExamens';
 import { todayKey } from '../../monthGrid';
@@ -206,6 +208,9 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
   }, [resource.data, applyOverview]);
 
   const session = overview?.session ?? null;
+  // In de kerstperiode staat de werf in de sneeuw (`BlokWerfKerst`); zonder lopende teller verandert er niets.
+  const kerst = session !== null && isKerst(todayKey());
+  const [headHeight, setHeadHeight] = useState(0);
   // Zonder lopende teller alles; met een teller enkel de werf, behalve in developer mode.
   const showAll = !session || dev;
   const [lockCheck, setLockCheck] = useState(0);
@@ -651,6 +656,7 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
         <YellowHead
           title="Studies"
           tabs={tabs}
+          backdrop={kerst ? <KerstBackdrop onHeight={setHeadHeight} /> : undefined}
           right={
             // Tijdens het bouwen valt er niets in te stellen; de plaats blijft vrij (`keepRight`).
             // In developer mode wel (`src/devMode.ts`).
@@ -677,6 +683,8 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
           onTasks={saveTasks}
           planning={planning.data ?? null}
           onSubject={(subject) => void switchSubject(subject)}
+          kerst={kerst}
+          headHeight={headHeight}
           away={
             session.awaySince ? (
               <BlokVergeten session={session} busy={busy} onKeep={() => void keepAway()} onStopAt={(at) => void stopAt(at)} />
@@ -693,7 +701,7 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
                 <Text style={styles.groupRowTitle} numberOfLines={1}>
                   {group.name}
                 </Text>
-                <AvatarStack members={present} size={28} />
+                <AvatarStack members={present} size={28} hats={kerst} />
                 <ChevronRight color={COLORS.muted} size={18} />
               </Pressable>
             ) : null

@@ -22,6 +22,7 @@ import { useTabRouter, type TabTarget } from '../navigation';
 import { useApp } from '../state/app';
 import { getPref, setPref } from '../storage';
 import { COLORS, FONTS, HEAD, RADIUS, SPACING, TYPE } from '../theme/tokens';
+import { Sneeuwlaag } from './Kerst';
 import { Sheet } from './planning/PlanningSheets';
 import { t } from '../i18n';
 
@@ -73,7 +74,7 @@ const DEFAULT = 'broodjes';
  * Dat lang drukken zag niemand (eind november 2026). Daarom staat er een
  * potloodje op de knop tot je één keer gekozen hebt.
  */
-export function HomeShortcut() {
+export function HomeShortcut({ snow = false }: { snow?: boolean }) {
   const router = useTabRouter();
   const { bootstrap } = useApp();
   const [chosen, setChosen] = useState(() => getPref(KEY) ?? DEFAULT);
@@ -111,6 +112,7 @@ export function HomeShortcut() {
         style={({ pressed }) => [styles.round, pressed && styles.pressed]}
       >
         <Icon color={HEAD.onButton} size={19} />
+        {snow ? <Sneeuwlaag radius={13} seed={8} inset={7} /> : null}
         {seen ? null : (
           <View style={styles.badge} pointerEvents="none">
             <Pencil color={COLORS.strong} size={9} strokeWidth={3} />
