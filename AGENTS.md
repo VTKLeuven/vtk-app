@@ -523,7 +523,10 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
   en geen "Vraag pauze" (`isAutomaticGroup` in `BlokGroep.tsx`); porren, aanmoedigen, bezoek en succes
   wensen werken wel. Je kan eruit stappen zonder de vriendschap te stoppen, in beide richtingen
   (`friendsGroup` in het overzicht, terug via het blad om van groep te wisselen). Waar je vriend
-  wordt, zegt de app dat het ook over je studietijd gaat; houd dat zo.
+  wordt, zegt de app dat het ook over je studietijd gaat; houd dat zo. De site geeft de groep enkel aan een
+  versie die ze kent, want een oudere toonde er "Vraag pauze" bij: de app met `locale` in het
+  overzicht (`studyApi` in `endpoints.ts`, laat dat dus staan), burgieclan met `vrienden=1`. De
+  ranglijst en het eiland gaan terug tot je eerste vriendschap, zoals een groep tot ze gemaakt werd.
 - `src/campus/` - geografie, positiebepaling (`expo-location`) en wandelroutes
   op campus Arenberg voor de lokalenzoeker (`src/screens/lokalen.tsx`).
 - `src/alma.ts`, `src/screens/alma.tsx`, `src/components/AlmaToday.tsx` - de
