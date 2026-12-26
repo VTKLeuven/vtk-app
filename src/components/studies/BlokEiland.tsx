@@ -54,7 +54,7 @@ const CARS = 8;
 const WALKERS = 7;
 /** Op de dag van de 24 urenloop lopen er zoveel lopers op elke ring, in plaats van de auto's. */
 const RUNNERS = 4;
-/** Figuren die meewandelen (jij, wie in je groep leert): meer maakt het eiland zwaar. */
+/** Figuren die meewandelen (jij, je groep, je vrienden): meer maakt het eiland zwaar. */
 const PEOPLE = 5;
 /** Hoe hoog de straat en de stoep liggen (`LAND` in `kaart.py`). */
 const ROAD = 3;
@@ -121,7 +121,7 @@ const FRONT_SLOTS = [0.22, 0.42, 0.62, 0.8];
 const EMPTY_LANDMARKS: AppStudyLandmark[] = [];
 const EMPTY_VISITORS: AppStudyVisitorKey[] = [];
 const EMPTY_FIGURES: IslandFigure[] = [];
-const EMPTY_PEOPLE: IslandPerson[] = [];
+const EMPTY_PEOPLE: (IslandPerson | null)[] = [];
 
 /** Iemand die met zijn figuur over het eiland wandelt (`FigureWalker`). */
 export type IslandPerson = { key: string; look: AppStudyLook };
@@ -135,7 +135,9 @@ export const IslandViewerContext = createContext<{ close: () => void } | null>(n
 /**
  * Elk gebouw op zijn perceel, het oudste in het midden. `alive` zet er verkeer op, en `visitors` wie je kan aantikken.
  * `festivity` zet de zaal van een VTK-dag op het voorste vrije perceel (`src/blokken/feest.ts`), met wie erbij hoort op straat.
- * `people` zijn figuren die meewandelen: jij, of wie in je groep leert (hoogstens vijf).
+ * `people` zijn figuren die meewandelen: jij, en telkens een paar uit je groep of van je vrienden
+ * (hoogstens vijf, zie `src/blokken/stroll.ts`). Elke plaats in de lijst is een vaste straat, dus
+ * `null` laat die straat leeg in plaats van iedereen te doen verspringen.
  */
 export const Island = memo(function Island({
   plots,
@@ -169,8 +171,8 @@ export const Island = memo(function Island({
   onPlot?: (key: string) => void;
   /** Een groot bouwwerk dat net af is: je avatars en bezoekers lopen er een dag rond (`AppStudyCity.parade`). */
   parade?: { landmark: string; avatars: string[]; visitors: AppStudyVisitorKey[] } | null;
-  /** Figuren die meewandelen (`FigureWalker`), met twee passen op de stoep. */
-  people?: IslandPerson[];
+  /** Figuren die meewandelen (`FigureWalker`), met twee passen op de stoep; `null` is een lege plaats. */
+  people?: (IslandPerson | null)[];
 }) {
   const router = useTabRouter();
   const viewer = useContext(IslandViewerContext);
@@ -417,16 +419,18 @@ export const Island = memo(function Island({
           <Mover key={move.key} move={move} stage={stage} />
         ))}
         {alive && plan.walks.length > 0
-          ? people.slice(0, PEOPLE).map((person, index) => (
-              <FigureWalker
-                key={`figuur-${person.key}`}
-                look={person.look}
-                dusk={duskOf(stableLook)}
-                lane={plan.walks[(WALKERS + index) % plan.walks.length]}
-                start={chance(index * 17 + 97)}
-                stage={stage}
-              />
-            ))
+          ? people.slice(0, PEOPLE).map((person, index) =>
+              person ? (
+                <FigureWalker
+                  key={`figuur-${person.key}`}
+                  look={person.look}
+                  dusk={duskOf(stableLook)}
+                  lane={plan.walks[(WALKERS + index) % plan.walks.length]}
+                  start={chance(index * 17 + 97)}
+                  stage={stage}
+                />
+              ) : null,
+            )
           : null}
         {flight && sky ? <Kerstman flight={flight} sky={sky} look={stableLook} still={still} /> : null}
       </View>
@@ -435,7 +439,11 @@ export const Island = memo(function Island({
           accessible={false}
           style={StyleSheet.absoluteFill}
           onPress={(event) => {
-            const hit = placedAt(buildings, event.nativeEvent.locationX / scale, event.nativeEvent.locationY / scale - headroom);
+            // In de browser is dit een gewone muisklik: die kent `locationX` niet, wel `offsetX`.
+            const at = event.nativeEvent as { locationX?: number; locationY?: number; offsetX?: number; offsetY?: number };
+            const x = at.locationX ?? at.offsetX ?? 0;
+            const y = at.locationY ?? at.offsetY ?? 0;
+            const hit = placedAt(buildings, x / scale, y / scale - headroom);
             if (hit) onPlot(hit.key);
           }}
         />

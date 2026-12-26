@@ -23,6 +23,11 @@ export function buildProgress(build: AppStudyBuild): number {
   return build.completed ? 1 : Math.min(0.99, build.seconds / (minutesOf(build.building) * 60));
 }
 
+/** Je laatste gebouw. De lijst zelf staat in de volgorde van de percelen, want je kan gebouwen verplaatsen. */
+export function newestBuild(builds: AppStudyBuild[]): AppStudyBuild | undefined {
+  return builds.reduce<AppStudyBuild | undefined>((best, build) => (!best || build.startedAt > best.startedAt ? build : best), undefined);
+}
+
 export function plotsOf(builds: AppStudyBuild[]): Plot[] {
   return builds.map((build) => ({ key: build.id, building: build.building, progress: buildProgress(build), ruin: !build.completed }));
 }

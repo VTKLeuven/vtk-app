@@ -1,5 +1,5 @@
 import { useFestivity } from '../../blokken/feest';
-import { useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useFocusEffect, useIsFocused, useLocalSearchParams } from 'expo-router';
 
 import { ChevronLeft, ChevronRight, Coffee, Maximize2, MessageCircle, Settings2, X } from 'lucide-react-native';
 import { memo, startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -21,6 +21,7 @@ import { skyColor, useDarkness } from '../../blokken/daylight';
 import { isChristmas, themeToday } from '../../blokken/kerst';
 import type { Plot } from '../../blokken/layout';
 import { CITY_MAX_PLOTS, lookAt, type Look } from '../../blokken/sprites';
+import { useStrollers, type Stroller } from '../../blokken/stroll';
 import { HeadScroll } from '../../components/HeadScroll';
 import { CARD_SHADOW } from '../../components/HomeSection';
 import { YellowHead, YellowHeadButton } from '../../components/YellowHead';
@@ -50,7 +51,10 @@ const REFRESH_MS = 45_000;
 
 const EMPTY_BUILDS: AppStudyGroupBuild[] = [];
 const EMPTY_FIGURES: IslandFigure[] = [];
-const EMPTY_PEOPLE: IslandPerson[] = [];
+const EMPTY_PEOPLE: (IslandPerson | null)[] = [];
+const NOBODY: Stroller[] = [];
+/** Zoveel groepsgenoten wandelen er tegelijk over het eiland, naast jou. */
+const OUT = 4;
 
 const MemoBreakCard = memo(BreakCard);
 const MemoBirdsCard = memo(BirdsCard);
@@ -164,9 +168,15 @@ export default function StudiegroepScreen() {
     [group, birds, newestIsland, cityStale, islandBuilds],
   );
   const myLook = overview?.look ?? null;
-  const people = useMemo(
-    () => (group && now && newestIsland ? walkersOf(group, myLook) : EMPTY_PEOPLE),
-    [group, now, newestIsland, myLook],
+  // Jij, en telkens een paar anderen uit je groep, ook wie niet bezig is (26 december 2026; tot dan
+  // enkel wie op dat moment leerde). Wie buiten is, wisselt vanzelf (`src/blokken/stroll.ts`).
+  const focused = useIsFocused();
+  const strollers = useMemo(() => strollersOf(group), [group]);
+  const walking = now && newestIsland;
+  const out = useStrollers(strollers, OUT, { active: walking && focused });
+  const people = useMemo<(IslandPerson | null)[]>(
+    () => (walking ? [myLook ? { key: 'jij', look: myLook } : null, ...out] : EMPTY_PEOPLE),
+    [walking, myLook, out],
   );
   const islandSize = view.scope === 'dag' ? 4 : 6;
   const islandLine = useMemo(() => {
@@ -351,6 +361,10 @@ export default function StudiegroepScreen() {
           activeId={group.id}
           onPick={onPickGroup}
           onNew={onNewGroup}
+          onFriends={() => {
+            setSheet(null);
+            onAddFriends();
+          }}
           onRejoin={overview.praesidiumGroup === 'left' ? () => rejoin(rejoinPraesidiumGroup) : undefined}
           onRejoinFriends={overview.friendsGroup === 'left' ? () => rejoin(rejoinFriendsGroup) : undefined}
           onClose={onCloseSheet}
@@ -417,7 +431,7 @@ type StudiegroepBodyProps = {
   islandCount: number;
   onIsland: (index: number) => void;
   figures: IslandFigure[];
-  people: IslandPerson[];
+  people: (IslandPerson | null)[];
   onPeriod: (scope: Scope, back: number) => void;
   onRefresh: () => void;
   onReload: () => Promise<void>;
@@ -676,15 +690,10 @@ function cityLine(builds: AppStudyGroupBuild[], total: number, islands: number):
     : line;
 }
 
-/**
- * Wie over het eiland van de groep wandelt: jij, zodra je een figuur hebt, en de anderen
- * met een figuur enkel terwijl ze leren. Het eiland neemt er hoogstens vijf.
- */
-function walkersOf(group: AppStudyGroup, mine: AppStudyLook | null): IslandPerson[] {
-  const others = group.members.flatMap((member) =>
-    !member.isYou && member.studying && member.look ? [{ key: member.userId, look: member.look }] : [],
-  );
-  return [...(mine ? [{ key: 'jij', look: mine }] : []), ...others].slice(0, 5);
+/** Wie een figuur heeft en mee over het eiland kan wandelen, zonder jou; ook wie nu niet bezig is. */
+function strollersOf(group: AppStudyGroup | null | undefined): Stroller[] {
+  if (!group) return NOBODY;
+  return group.members.flatMap((member) => (!member.isYou && member.look ? [{ key: member.userId, look: member.look }] : []));
 }
 
 /**

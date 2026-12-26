@@ -11,7 +11,7 @@ import { PageHead } from '../../components/PageHead';
 import { GameView } from '../../components/spel/games';
 import { GamesGate } from '../../components/spel/GameStop';
 import { ScreenDragArea } from '../../components/spel/ScreenDrag';
-import { Board } from '../../components/spel/SpelCards';
+import { Leaderboard } from '../../components/spel/Leaderboard';
 import { Cup } from '../../components/spel/wereld/Cup';
 import { GameHero } from '../../components/spel/wereld/GameHero';
 import { StopContext } from '../../components/spel/wereld/play';
@@ -205,7 +205,8 @@ function Game({ info, duelId }: { info: GameInfo; duelId: string | null }) {
             {board.data?.best != null ? (
               <Text style={styles.best}>{t(`Je beste ooit: ${formatScore(info, board.data.best)}`, `Your best ever: ${formatScore(info, board.data.best)}`)}</Text>
             ) : null}
-            <Board
+            <Leaderboard
+              board={info.key}
               rows={rows}
               format={(row) => formatScore(info, row.score)}
               empty={board.loading ? t('Ranglijst ophalen...', 'Loading leaderboard...') : t('Nog niemand speelde. Jij eerst?', 'Nobody played yet. You first?')}
@@ -284,7 +285,7 @@ function Result({
         <View style={styles.section}>
           <SectionHeading>{periodLabel(saved.period)}</SectionHeading>
           <Card>
-            <Board rows={saved.board.length ? saved.board : rows} format={(row) => formatScore(info, row.score)} empty={t('Nog niemand speelde.', 'Nobody played yet.')} />
+            <Leaderboard board={info.key} rows={saved.board.length ? saved.board : rows} format={(row) => formatScore(info, row.score)} empty={t('Nog niemand speelde.', 'Nobody played yet.')} />
           </Card>
         </View>
       ) : null}

@@ -1,6 +1,7 @@
-import { ChevronRight, LockKeyhole } from 'lucide-react-native';
+import { ChevronDown, ChevronRight, LockKeyhole } from 'lucide-react-native';
 import { useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 
 import { ApiError } from '../../api/client';
 import { STUDY_MAX_SECONDS, type AppPlanning, type AppStudyOverview, type AppStudyPause, type AppStudySitting } from '../../api/contract';
@@ -56,25 +57,80 @@ export type TimelineSitting = {
   seconds: number;
   /** Wanneer je pauzeerde; ontbreekt of `null` als dat niet bewaard is. */
   pauses?: AppStudyPause[] | null;
+  /** De pauzes die een pomodoro zelf nam; `null` als we ze niet weten. */
+  breaks?: AppStudyPause[] | null;
 };
 
 const minutesBetween = (from: string, to: string) => (new Date(to).getTime() - new Date(from).getTime()) / 60_000;
 
+/** Alle pauzes van een keer, die je zelf nam en die van je pomodoro, op volgorde. */
+function restsOf(sitting: TimelineSitting): AppStudyPause[] {
+  return [...(sitting.pauses ?? []), ...(sitting.breaks ?? [])].sort((a, b) => Date.parse(a.from) - Date.parse(b.from));
+}
+
+/** Een stuk van een keer: een blok waarin je werkte, of de pauze erna. In milliseconden. */
+type SittingPiece = { rest: boolean; from: number; to: number; open: boolean };
+
 /**
- * Een blok per keer op een balk van 24 uur, een balk per dag. Een pauze die je nam, is een
+ * Een keer in stukken (26 december 2026, intake #68): elk werkblok apart, met de pauze
+ * ertussen. Zonder pauze is het één stuk. Een splinter van minder dan een halve minuut
+ * tussen twee pauzes is geen blok en valt weg.
+ */
+function piecesOf(sitting: TimelineSitting, now: number): SittingPiece[] {
+  const end = sitting.endedAt ? Date.parse(sitting.endedAt) : now;
+  const pieces: SittingPiece[] = [];
+  let at = Date.parse(sitting.startedAt);
+  for (const rest of restsOf(sitting)) {
+    const from = Math.max(at, Date.parse(rest.from));
+    const to = Math.min(end, Date.parse(rest.to));
+    if (to <= from) continue;
+    if (from - at >= 30_000) pieces.push({ rest: false, from: at, to: from, open: false });
+    pieces.push({ rest: true, from, to, open: false });
+    at = to;
+  }
+  if (end - at >= 30_000 || pieces.length === 0) pieces.push({ rest: false, from: at, to: end, open: !sitting.endedAt });
+  return pieces;
+}
+
+/** Minstens zoveel uur op de balk, anders wordt één kwartier een heel blok. */
+const MIN_HOURS = 4;
+/** Zo ver naast een blok mag je tikken, in punten. */
+const REACH = 14;
+
+/** Welke uren de balk toont: van het eerste tot het laatste uur waarop je studeerde. */
+function hoursShown(blocks: { from: number; to: number }[]): { from: number; to: number; step: number } {
+  let from = Math.floor(Math.min(...blocks.map((block) => block.from)) / 60);
+  let to = Math.ceil(Math.max(...blocks.map((block) => block.to)) / 60);
+  if (to - from < MIN_HOURS) {
+    from = Math.max(0, Math.min(from - Math.floor((MIN_HOURS - (to - from)) / 2), 24 - MIN_HOURS));
+    to = from + MIN_HOURS;
+  }
+  const span = to - from;
+  return { from: from * 60, to: to * 60, step: span <= 7 ? 1 : span <= 13 ? 2 : span <= 18 ? 3 : 4 };
+}
+
+/**
+ * Een blok per keer, een balk per dag. Een pauze, die je zelf nam of van je pomodoro, is een
  * dunne lijn binnen het blok (december 2026): zo zie je dat het één keer was, met een gat.
+ *
+ * De balk toont enkel de uren waarin je studeerde, en een tik of een ingedrukte vinger zegt
+ * van wanneer tot wanneer een stuk exact liep (26 december 2026, intake #68); tot dan stond
+ * ze altijd van 0 tot 24 uur, met om de zes uur een streepje. Slepen begint pas na even
+ * ingedrukt houden, want een gewone veeg opzij bladert naar een andere dag.
  */
 export function Timeline({ title, days, sittings }: { title: string; days: string[]; sittings: TimelineSitting[] }) {
+  const [picked, setPicked] = useState<{ day: string; from: number; to: number; rest: boolean; open: boolean } | null>(null);
+  const [width, setWidth] = useState(0);
   if (sittings.length === 0) return null;
   const now = new Date().toISOString();
   // Een keer over middernacht staat op twee dagen (15 december 2026): tot dan hield ze op de
   // eerste dag op aan 24u, en stond ze op de dag erna nergens.
   const blocks = sittings.flatMap((sitting) => {
     const start = brussels(sitting.startedAt);
-    const end = start.minutes + Math.max(minutesBetween(sitting.startedAt, sitting.endedAt ?? now), 4);
-    const pauses = (sitting.pauses ?? []).map((pause) => ({
-      from: start.minutes + minutesBetween(sitting.startedAt, pause.from),
-      to: start.minutes + minutesBetween(sitting.startedAt, pause.to),
+    const end = start.minutes + Math.max(minutesBetween(sitting.startedAt, sitting.endedAt ?? now), 1);
+    const rests = restsOf(sitting).map((rest) => ({
+      from: start.minutes + minutesBetween(sitting.startedAt, rest.from),
+      to: start.minutes + minutesBetween(sitting.startedAt, rest.to),
     }));
     const pieces = [];
     for (let day = 0; day * 1440 < end; day += 1) {
@@ -86,69 +142,210 @@ export function Timeline({ title, days, sittings }: { title: string; days: strin
         from: from - day * 1440,
         to: to - day * 1440,
         open: !sitting.endedAt && to === end,
-        pauses: pauses
-          .map((pause) => ({ from: Math.max(from, pause.from) - day * 1440, to: Math.min(to, pause.to) - day * 1440 }))
-          .filter((pause) => pause.to > pause.from),
+        rests: rests
+          .map((rest) => ({ from: Math.max(from, rest.from) - day * 1440, to: Math.min(to, rest.to) - day * 1440 }))
+          .filter((rest) => rest.to > rest.from),
       });
     }
     return pieces;
   });
+  const visible = blocks.filter((block) => days.includes(block.date));
+  if (visible.length === 0) return null;
   const single = days.length === 1;
-  const paused = blocks.some((block) => block.pauses.length > 0);
+  const paused = visible.some((block) => block.rests.length > 0);
+  const shown = hoursShown(visible);
+  const span = shown.to - shown.from;
+  const at = (minutes: number) => `${((minutes - shown.from) / span) * 100}%` as const;
+  const long = (minutes: number) => `${(minutes / span) * 100}%` as const;
+  const hours: number[] = [];
+  for (let hour = shown.from / 60; hour <= shown.to / 60; hour += shown.step) hours.push(hour);
+
+  /** Het stuk onder een vinger, of het dichtste binnen `REACH`. */
+  const pick = (day: string, x: number) => {
+    if (width === 0) return;
+    const minute = shown.from + (x / width) * span;
+    const pieces = visible
+      .filter((block) => block.date === day)
+      .flatMap((block) => {
+        const list = [];
+        let from = block.from;
+        for (const rest of block.rests) {
+          if (rest.from > from) list.push({ from, to: rest.from, rest: false, open: false });
+          list.push({ ...rest, rest: true, open: false });
+          from = rest.to;
+        }
+        if (block.to > from) list.push({ from, to: block.to, rest: false, open: block.open });
+        return list;
+      })
+      .map((piece) => ({ ...piece, off: Math.max(piece.from - minute, minute - piece.to, 0) }))
+      .sort((a, b) => a.off - b.off);
+    const best = pieces[0];
+    setPicked(
+      best && (best.off / span) * width <= REACH ? { day, from: best.from, to: best.to, rest: best.rest, open: best.open } : null,
+    );
+  };
+  const chosen = picked && days.includes(picked.day) ? picked : null;
+
   return (
     <Card>
       <Text style={styles.title}>{title}</Text>
       {days.map((day) => (
         <View key={day} style={styles.timelineRow}>
           {single ? null : <Text style={styles.timelineDay}>{WEEKDAY.format(new Date(`${day}T12:00:00Z`)).replace('.', '')}</Text>}
-          <View style={[styles.track, single && styles.trackTall]}>
-            {[6, 12, 18].map((hour) => (
-              <View key={hour} style={[styles.tick, { left: `${(hour / 24) * 100}%` }]} />
-            ))}
-            {blocks
-              .filter((block) => block.date === day)
-              .map((block, index) => (
-                <View key={index} style={StyleSheet.absoluteFill} pointerEvents="none">
-                  <View
-                    style={[
-                      styles.block,
-                      block.open && styles.blockOpen,
-                      { left: `${(block.from / 1440) * 100}%`, width: `${((block.to - block.from) / 1440) * 100}%` },
-                    ]}
-                  />
-                  {block.pauses.map((pause, at) => (
-                    <View
-                      key={at}
-                      style={[styles.pause, { left: `${(pause.from / 1440) * 100}%`, width: `${((pause.to - pause.from) / 1440) * 100}%` }]}
-                    >
-                      <View style={[styles.pauseLine, block.open && styles.pauseLineOpen]} />
-                    </View>
-                  ))}
-                </View>
+          <PickArea onPick={(x) => pick(day, x)}>
+            <View
+              style={[styles.track, single && styles.trackTall]}
+              onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
+              collapsable={false}
+            >
+              {hours.map((hour) => (
+                <View key={hour} style={[styles.tick, { left: at(hour * 60) }]} />
               ))}
-          </View>
+              {visible
+                .filter((block) => block.date === day)
+                .map((block, index) => (
+                  <View key={index} style={StyleSheet.absoluteFill} pointerEvents="none">
+                    <View
+                      style={[styles.block, block.open && styles.blockOpen, { left: at(block.from), width: long(block.to - block.from) }]}
+                    />
+                    {block.rests.map((rest, place) => (
+                      <View key={place} style={[styles.pause, { left: at(rest.from), width: long(rest.to - rest.from) }]}>
+                        <View style={[styles.pauseLine, block.open && styles.pauseLineOpen]} />
+                      </View>
+                    ))}
+                  </View>
+                ))}
+              {chosen?.day === day ? (
+                <View
+                  pointerEvents="none"
+                  style={[styles.picked, { left: at(chosen.from), width: long(chosen.to - chosen.from) }]}
+                />
+              ) : null}
+            </View>
+          </PickArea>
         </View>
       ))}
       <View style={[styles.axis, !single && styles.axisIndent]} accessible={false} importantForAccessibility="no-hide-descendants">
-        {[0, 6, 12, 18, 24].map((hour) => (
-          <Text key={hour} style={styles.axisLabel}>
+        {hours.map((hour) => (
+          <Text
+            key={hour}
+            numberOfLines={1}
+            style={[
+              styles.axisLabel,
+              styles.axisHour,
+              { left: at(hour * 60) },
+              hour * 60 === shown.from && styles.axisFirst,
+              hour * 60 === shown.to && styles.axisLast,
+            ]}
+          >
             {t(`${hour}u`, `${hour}h`)}
           </Text>
         ))}
       </View>
-      {paused ? (
-        <View style={[styles.legend, !single && styles.axisIndent]}>
-          <View style={styles.legendItem}>
-            <View style={styles.legendStudy} />
-            <Text style={styles.axisLabel}>{t('Gestudeerd', 'Studied')}</Text>
-          </View>
-          <View style={styles.legendItem}>
-            <View style={styles.legendPause} />
-            <Text style={styles.axisLabel}>{t('Pauze', 'Break')}</Text>
-          </View>
-        </View>
-      ) : null}
+      {/* Altijd even hoog, zodat er niets verspringt wanneer je een stuk aantikt. */}
+      <View style={[styles.readout, !single && styles.axisIndent]} accessibilityLiveRegion="polite">
+        {chosen ? (
+          <Text style={styles.readoutText} numberOfLines={1}>
+            {`${single ? '' : `${WEEKDAY.format(new Date(`${chosen.day}T12:00:00Z`)).replace('.', '')} `}${clockText(Math.round(chosen.from))} - ${chosen.open ? t('nu', 'now') : clockText(Math.round(chosen.to))}`}
+            <Text style={styles.readoutKind}>
+              {`  ${chosen.rest ? t('pauze', 'break') : t('gestudeerd', 'studied')}, ${formatSpan(Math.round(chosen.to - chosen.from) * 60)}`}
+            </Text>
+          </Text>
+        ) : (
+          <>
+            {paused ? (
+              <>
+                <View style={styles.legendItem}>
+                  <View style={styles.legendStudy} />
+                  <Text style={styles.axisLabel}>{t('Gestudeerd', 'Studied')}</Text>
+                </View>
+                <View style={styles.legendItem}>
+                  <View style={styles.legendPause} />
+                  <Text style={styles.axisLabel}>{t('Pauze', 'Break')}</Text>
+                </View>
+              </>
+            ) : null}
+            <Text style={[styles.axisLabel, styles.flex, paused && styles.right]} numberOfLines={1}>
+              {t('Tik voor het exacte uur', 'Tap for the exact time')}
+            </Text>
+          </>
+        )}
+      </View>
     </Card>
+  );
+}
+
+/** Een tik, of even ingedrukt houden en slepen: `onPick` krijgt waar je vinger staat, in punten van links. */
+function PickArea({ onPick, children }: { onPick: (x: number) => void; children: React.ReactElement }) {
+  const tap = Gesture.Tap()
+    .runOnJS(true)
+    .hitSlop({ top: 6, bottom: 6 })
+    .onEnd((event, success) => {
+      if (success) onPick(event.x);
+    });
+  const hold = Gesture.Pan()
+    .runOnJS(true)
+    .activateAfterLongPress(180)
+    .hitSlop({ top: 6, bottom: 6 })
+    .onStart((event) => onPick(event.x))
+    .onUpdate((event) => onPick(event.x));
+  return <GestureDetector gesture={Gesture.Exclusive(hold, tap)}>{children}</GestureDetector>;
+}
+
+/** Zo hoog is een blok van zoveel minuten in de lijst: langer is hoger, zoals in een agenda. */
+const blockHeight = (minutes: number) => Math.round(Math.max(30, Math.min(72, 18 + minutes * 0.6)));
+const REST_HEIGHT = 24;
+
+/**
+ * De werkblokken en pauzes van één keer onder elkaar, zoals in een agenda: elk met zijn begin,
+ * einde en duur. Enkel als er een pauze in zat; `open` klapt ze meteen uit.
+ */
+export function SittingPieces({ sitting, open = false }: { sitting: TimelineSitting; open?: boolean }) {
+  const [shown, setShown] = useState(open);
+  const pieces = piecesOf(sitting, new Date().getTime());
+  const blocks = pieces.filter((piece) => !piece.rest).length;
+  const rests = pieces.length - blocks;
+  if (rests === 0) return null;
+  const clock = (ms: number) => formatTime(new Date(ms).toISOString(), LANG);
+  const summary = `${blocks} ${blocks === 1 ? t('blok', 'block') : t('blokken', 'blocks')}, ${rests} ${rests === 1 ? t('pauze', 'break') : t('pauzes', 'breaks')}`;
+  return (
+    <View style={styles.pieces}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded: shown }}
+        onPress={() => setShown((current) => !current)}
+        hitSlop={8}
+        style={({ pressed }) => [styles.piecesHead, pressed && styles.pressed]}
+      >
+        <Text style={styles.sub}>{summary}</Text>
+        <View style={shown ? styles.turned : undefined}>
+          <ChevronDown color={COLORS.muted} size={15} />
+        </View>
+      </Pressable>
+      {shown
+        ? pieces.map((piece) => {
+            const span = formatSpan(Math.round((piece.to - piece.from) / 1000));
+            const range = piece.open ? t(`Sinds ${clock(piece.from)}`, `Since ${clock(piece.from)}`) : `${clock(piece.from)} - ${clock(piece.to)}`;
+            return (
+              <View
+                key={piece.from}
+                accessible
+                accessibilityLabel={`${piece.rest ? t('Pauze', 'Break') : t('Gestudeerd', 'Studied')}, ${range}, ${span}`}
+                style={[styles.piece, { height: piece.rest ? REST_HEIGHT : blockHeight((piece.to - piece.from) / 60_000) }]}
+              >
+                <View style={styles.rail}>
+                  <View style={[piece.rest ? styles.railRest : styles.railWork, piece.open && styles.blockOpen]} />
+                </View>
+                <Text style={[styles.pieceTime, piece.rest && styles.pieceRest]}>
+                  {range}
+                  {piece.rest ? <Text style={styles.pieceRest}>{t('  pauze', '  break')}</Text> : null}
+                </Text>
+                <Text style={[styles.pieceSpan, piece.rest && styles.pieceRest]}>{span}</Text>
+              </View>
+            );
+          })
+        : null}
+    </View>
   );
 }
 
@@ -160,9 +357,10 @@ function rangeLine(sitting: { startedAt: string; endedAt: string | null }): stri
 
 /**
  * Elke keer, per dag. Een afgesloten keer tik je aan om ze in te korten of weg te gooien.
- * Wat nog loopt, stop je eerst.
+ * Wat nog loopt, stop je eerst. Eronder staan de werkblokken en pauzes van die keer
+ * (`SittingPieces`), met `pieces` meteen open.
  */
-export function SittingList({ sittings, onChanged }: { sittings: AppStudySitting[]; onChanged: () => void }) {
+export function SittingList({ sittings, onChanged, pieces = false }: { sittings: AppStudySitting[]; onChanged: () => void; pieces?: boolean }) {
   const [open, setOpen] = useState<AppStudySitting | null>(null);
   const shown = sittings.filter((sitting) => sitting.seconds > 0 || !sitting.endedAt);
   if (shown.length === 0) return null;
@@ -178,33 +376,36 @@ export function SittingList({ sittings, onChanged }: { sittings: AppStudySitting
               .filter((sitting) => brussels(sitting.startedAt).date === day)
               .reverse()
               .map((sitting) => {
-                const pause = sitting.pausedSeconds && sitting.pausedSeconds >= 60 ? t(`${formatSpan(sitting.pausedSeconds)} pauze`, `${formatSpan(sitting.pausedSeconds)} break`) : null;
+                // Weten we wanneer de pauzes vielen, dan staan ze eronder (`SittingPieces`).
+                const pause = !restsOf(sitting).length && sitting.pausedSeconds && sitting.pausedSeconds >= 60 ? t(`${formatSpan(sitting.pausedSeconds)} pauze`, `${formatSpan(sitting.pausedSeconds)} break`) : null;
                 const what = [sitting.subject, sitting.building ? buildingName(sitting.building) : null, pause].filter(Boolean).join(', ');
                 return (
-                  <Pressable
-                    key={sitting.id}
-                    accessibilityRole="button"
-                    accessibilityHint={
-                      sitting.endedAt ? t('Vak, begin en einde aanpassen of verwijderen', 'Change the course, start and end, or delete') : undefined
-                    }
-                    disabled={!sitting.endedAt}
-                    onPress={() => setOpen(sitting)}
-                    style={({ pressed }) => [styles.row, pressed && styles.pressed]}
-                  >
-                    <View style={styles.flex}>
-                      <Text style={styles.rowTitle}>{rangeLine(sitting)}</Text>
-                      {what ? (
-                        <Text style={styles.sub} numberOfLines={1}>
-                          {what}
-                        </Text>
+                  <View key={sitting.id}>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityHint={
+                        sitting.endedAt ? t('Vak, begin en einde aanpassen of verwijderen', 'Change the course, start and end, or delete') : undefined
+                      }
+                      disabled={!sitting.endedAt}
+                      onPress={() => setOpen(sitting)}
+                      style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+                    >
+                      <View style={styles.flex}>
+                        <Text style={styles.rowTitle}>{rangeLine(sitting)}</Text>
+                        {what ? (
+                          <Text style={styles.sub} numberOfLines={1}>
+                            {what}
+                          </Text>
+                        ) : null}
+                      </View>
+                      {sitting.lockedSeconds > 0 ? (
+                        <LockKeyhole color={COLORS.okInk} size={14} accessibilityLabel={t('Met slot', 'Locked')} />
                       ) : null}
-                    </View>
-                    {sitting.lockedSeconds > 0 ? (
-                      <LockKeyhole color={COLORS.okInk} size={14} accessibilityLabel={t('Met slot', 'Locked')} />
-                    ) : null}
-                    <Text style={styles.time}>{sitting.building ? buildingSpan(sitting.building, sitting.seconds) : formatSpan(sitting.seconds)}</Text>
-                    {sitting.endedAt ? <ChevronRight color={COLORS.muted} size={18} /> : null}
-                  </Pressable>
+                      <Text style={styles.time}>{sitting.building ? buildingSpan(sitting.building, sitting.seconds) : formatSpan(sitting.seconds)}</Text>
+                      {sitting.endedAt ? <ChevronRight color={COLORS.muted} size={18} /> : null}
+                    </Pressable>
+                    <SittingPieces sitting={sitting} open={pieces} />
+                  </View>
                 );
               })}
           </CardList>
@@ -251,7 +452,8 @@ function activeMs(from: number, to: number, pauses: { from: number; to: number }
 function estimate(sitting: AppStudySitting, from: number, to: number): { seconds: number; added: number; removed: boolean } {
   const oldFrom = new Date(sitting.startedAt).getTime();
   const oldTo = new Date(sitting.endedAt as string).getTime();
-  const known = sitting.pauses?.map((pause) => ({ from: new Date(pause.from).getTime(), to: new Date(pause.to).getTime() }));
+  // Van een pomodoro weten we de pauzes enkel als de server ze meestuurde (`breaks`).
+  const known = (sitting.pauses && sitting.breaks !== null ? restsOf(sitting) : undefined)?.map((pause) => ({ from: new Date(pause.from).getTime(), to: new Date(pause.to).getTime() }));
   const overlapFrom = Math.max(from, oldFrom);
   const overlapTo = Math.min(to, oldTo);
   const wall = Math.max(1, oldTo - oldFrom);
@@ -497,11 +699,18 @@ const styles = StyleSheet.create({
   pause: { position: 'absolute', top: 0, bottom: 0, justifyContent: 'center', backgroundColor: COLORS.paper2 },
   pauseLine: { height: 2, backgroundColor: COLORS.strong },
   pauseLineOpen: { backgroundColor: COLORS.okInk },
-  legend: { flexDirection: 'row', gap: SPACING.md, marginTop: SPACING.sm },
+  picked: { position: 'absolute', top: 0, bottom: 0, minWidth: 4, borderRadius: 3, borderWidth: 2, borderColor: COLORS.yellowDeep },
+  readout: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, height: 22, marginTop: SPACING.sm },
+  readoutText: { flex: 1, fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.strong, fontVariant: ['tabular-nums'] },
+  readoutKind: { fontFamily: FONTS.regular, fontSize: 14, color: COLORS.body },
+  right: { textAlign: 'right' },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   legendStudy: { width: 14, height: 10, borderRadius: 2, backgroundColor: COLORS.strong },
   legendPause: { width: 14, height: 2, backgroundColor: COLORS.strong },
-  axis: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 2 },
+  axis: { height: 16, marginTop: 2 },
+  axisHour: { position: 'absolute', width: 36, marginLeft: -18, textAlign: 'center' },
+  axisFirst: { marginLeft: 0, textAlign: 'left' },
+  axisLast: { marginLeft: -36, textAlign: 'right' },
   axisIndent: { marginLeft: 28 + SPACING.sm },
   axisLabel: { ...TYPE.small, fontSize: 11, color: COLORS.muted },
   list: { gap: SPACING.sm },
@@ -510,6 +719,16 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, minHeight: 58 },
   rowTitle: { fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.ink, fontVariant: ['tabular-nums'] },
   sub: { ...TYPE.small, color: COLORS.muted },
+  pieces: { paddingBottom: SPACING.sm },
+  piecesHead: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', minHeight: 26, marginTop: -SPACING.sm },
+  turned: { transform: [{ rotate: '180deg' }] },
+  piece: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
+  rail: { width: 8, alignSelf: 'stretch', alignItems: 'center' },
+  railWork: { flex: 1, width: 8, borderRadius: 4, backgroundColor: COLORS.strong },
+  railRest: { flex: 1, width: 2, backgroundColor: COLORS.line2 },
+  pieceTime: { flex: 1, fontFamily: FONTS.medium, fontSize: 14, color: COLORS.ink, fontVariant: ['tabular-nums'] },
+  pieceSpan: { fontFamily: FONTS.medium, fontSize: 14, color: COLORS.body, fontVariant: ['tabular-nums'] },
+  pieceRest: { fontFamily: FONTS.regular, fontSize: 13, color: COLORS.muted },
   time: { fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.strong, fontVariant: ['tabular-nums'] },
   hint: { ...TYPE.small, color: COLORS.muted, paddingHorizontal: SPACING.xs },
   editor: { alignItems: 'center', gap: 2, paddingVertical: SPACING.sm },

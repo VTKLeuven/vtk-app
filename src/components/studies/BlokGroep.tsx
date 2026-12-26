@@ -94,6 +94,7 @@ export function GroupSheet({
   activeId,
   onPick,
   onNew,
+  onFriends,
   onRejoin,
   onRejoinFriends,
   onClose,
@@ -102,6 +103,8 @@ export function GroupSheet({
   activeId: string | null;
   onPick: (id: string) => void;
   onNew: () => void;
+  /** Naar je vrienden: de lijst, je verzoeken, en iemand toevoegen. */
+  onFriends: () => void;
   /** Enkel wie uit de praesidiumgroep stapte. */
   onRejoin?: () => void;
   /** Enkel wie uit de groep met al zijn vrienden stapte. */
@@ -134,6 +137,7 @@ export function GroupSheet({
       {onRejoin ? (
         <Button label={t('Terug in de praesidiumgroep', 'Rejoin the praesidium group')} variant="ghost" onPress={onRejoin} />
       ) : null}
+      <Button label={t('Vrienden bekijken of toevoegen', 'View or add friends')} variant="ghost" onPress={onFriends} />
       <Button label={t('Groep maken of deelnemen', 'Create or join a group')} variant="ghost" onPress={onNew} />
     </Sheet>
   );

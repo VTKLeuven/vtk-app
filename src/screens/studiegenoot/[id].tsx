@@ -12,7 +12,7 @@ import { MemberAvatar, Segments } from '../../components/studies/blokArt';
 import { MemberExams } from '../../components/studies/BlokExamens';
 import { BarCard, RowsCard } from '../../components/studies/BlokGrafiek';
 import { PeriodPager, PeriodStepper, rangeText, useOlderMap } from '../../components/studies/BlokPeriode';
-import { Timeline, brussels, clockText } from '../../components/studies/BlokSessies';
+import { SittingPieces, Timeline, brussels, clockText } from '../../components/studies/BlokSessies';
 import { Button, Card, CardList, ErrorState, Loading, StaleNotice } from '../../components/ui';
 import { formatSpan, formatTime } from '../../format';
 import { IS_EN, LANG, t } from '../../i18n';
@@ -274,21 +274,24 @@ function Details({ stats }: { stats: AppStudyMemberStats }) {
       {oneDay ? (
         <CardList>
           {[...stats.sittings].reverse().map((sitting) => (
-            <View key={sitting.startedAt} style={styles.row}>
-              <View style={styles.flex}>
-                <Text style={styles.rowTitle}>
-                  {sitting.endedAt
-                    ? `${formatTime(sitting.startedAt, LANG)} - ${formatTime(sitting.endedAt, LANG)}`
-                    : t(`Sinds ${formatTime(sitting.startedAt, LANG)}`, `Since ${formatTime(sitting.startedAt, LANG)}`)}
-                </Text>
-                {sitting.subject ? (
-                  <Text style={styles.hint} numberOfLines={1}>
-                    {sitting.subject}
+            <View key={sitting.startedAt}>
+              <View style={styles.row}>
+                <View style={styles.flex}>
+                  <Text style={styles.rowTitle}>
+                    {sitting.endedAt
+                      ? `${formatTime(sitting.startedAt, LANG)} - ${formatTime(sitting.endedAt, LANG)}`
+                      : t(`Sinds ${formatTime(sitting.startedAt, LANG)}`, `Since ${formatTime(sitting.startedAt, LANG)}`)}
                   </Text>
-                ) : null}
+                  {sitting.subject ? (
+                    <Text style={styles.hint} numberOfLines={1}>
+                      {sitting.subject}
+                    </Text>
+                  ) : null}
+                </View>
+                {sitting.locked ? <LockKeyhole color={COLORS.okInk} size={14} accessibilityLabel={t('Met slot', 'Locked')} /> : null}
+                <Text style={styles.time}>{formatSpan(sitting.seconds)}</Text>
               </View>
-              {sitting.locked ? <LockKeyhole color={COLORS.okInk} size={14} accessibilityLabel={t('Met slot', 'Locked')} /> : null}
-              <Text style={styles.time}>{formatSpan(sitting.seconds)}</Text>
+              <SittingPieces sitting={sitting} />
             </View>
           ))}
         </CardList>

@@ -523,7 +523,9 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
   eigen groepen en voor het praesidium. Ze is voor iedereen een andere, dus er is geen code, geen doel
   en geen "Vraag pauze" (`isAutomaticGroup` in `BlokGroep.tsx`); porren, aanmoedigen, bezoek en succes
   wensen werken wel. Je kan eruit stappen zonder de vriendschap te stoppen, in beide richtingen
-  (`friendsGroup` in het overzicht, terug via het blad om van groep te wisselen). Waar je vriend
+  (`friendsGroup` in het overzicht, terug via het blad om van groep te wisselen). Op Blokken staat
+  onder de twee tegels een rij Vrienden (26 december 2026, intake #60) met hoeveel je er hebt of wie
+  het wil worden, en "Toevoegen", dat Vrienden opent met het zoekveld al klaar (`?zoek=1`). Waar je vriend
   wordt, zegt de app dat het ook over je studietijd gaat; houd dat zo. De site geeft de groep enkel aan een
   versie die ze kent, want een oudere toonde er "Vraag pauze" bij: de app met `locale` in het
   overzicht (`studyApi` in `endpoints.ts`, laat dat dus staan), burgieclan met `vrienden=1`. De
@@ -782,6 +784,12 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
   instorting (`BlokInstorting.tsx`) over in die ruïne. Op Mijn Leuven ruim je ze in de kaart van
   het perceel voor `STUDY_RUIN_CLEAR_PRICE` (10) bakstenen (`DELETE /studeren/ruines/:id`); de site
   zet dan `clearedAt` en laat ze weg uit elk eiland, maar je tijd, muntjes en cijfers blijven.
+  **Een gebouw verplaats, vervang of breek je daar af** (26 december 2026, intake #40 en #65,
+  `PATCH` en `DELETE /studeren/gebouwen/:id`): alle drie gratis, en ze raken je tijd, bakstenen en
+  verzameling niet. Verplaatsen is twee gebouwen wisselen. `city.builds` staat sindsdien in de
+  volgorde van de percelen en niet meer in die van de tijd: zoek je laatste gebouw met `newestBuild`.
+  **Hoe vaak je een gebouw al bouwde**, staat klein naast zijn naam in de kiezer van Blokken en in de
+  lijst met alle gebouwen. Hou dat onopvallend; dat vroeg de gebruiker zo.
   **Dag en nacht lopen geleidelijk** (19 december 2026): `darkness` in `src/blokken/daylight.ts`
   geeft van 0 tot 1 hoe donker het is (de zon van +5 tot -7 graden, in 16 stappen), `useDarkness`
   volgt dat terwijl een scherm open staat, en een `Look` draagt het als `dusk` (`lookAt`). De
@@ -845,7 +853,12 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
   "Langste stuk zonder pauze" is het langste stuk ertussen, ook over gebouwen heen: begin je
   binnen vier minuten na een keer aan de volgende, dan loopt het door (`longestFocus`,
   `STUDY_SWITCH_GRACE_MS`; niet na een pomodoro met pauzes). Van een keer van daarvoor is enkel
-  de som bekend; die telt nog helemaal. Een groepsgenoot ziet een deel
+  de som bekend; die telt nog helemaal. **Elk werkblok van een pomodoro staat apart** (26 december
+  2026, intake #68): onder een keer staan de blokken en de pauzes ertussen met begin, einde en duur
+  (`SittingPieces`, open in de dagweergave), uit `pauses` en `breaks`; `breaks` zijn de pauzes die de
+  pomodoro zelf nam, en `null` als de server ze niet weet. De tijdlijn toont enkel de uren waarin je
+  studeerde (minstens vier), en een tik of even ingedrukt houden en slepen zegt van wanneer tot
+  wanneer een stuk liep. Een groepsgenoot ziet een deel
   ervan met een tik op je naam in de ranglijst (`studiegenoot/[id]`, zoals in YeolPumTa); een tik op de avatar daar toont hem in het groot (`AvatarZoom`, 15 december 2026), met de
   apps die je openliet bij het slot (`allowedAppsReport` in `src/focus.ts`; op een iPhone enkel
   hoeveel). De ranglijst van een groep opent op vandaag en is per persoon een raster van vier
@@ -989,8 +1002,10 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
   doos, en een hanenkam een kam. Burgieclan toont de figuren
   ook (december 2026), met dezelfde code.
   **Je figuur wandelt mee** (20 december 2026): over je eiland op Mijn Leuven, en over dat van
-  de groep (jij altijd, de anderen met een figuur enkel terwijl ze leren; samen hoogstens vijf,
-  `people` van `Island`). Op straat is het een figuurtje zo groot als de andere wandelaars, in de
+  de groep. Naast jou lopen er telkens een paar anderen rond (26 december 2026, `src/blokken/stroll.ts`):
+  in de groep vier groepsgenoten met een figuur, ook wie niet bezig is, en op je eigen eiland af en
+  toe een paar vrienden. Om de veertig seconden wisselt er één; samen zijn het er hoogstens vijf
+  (`people` van `Island`, waar elke plaats een vaste straat is). Op straat is het een figuurtje zo groot als de andere wandelaars, in de
   kleuren van je grote figuur, met twee passen en vier richtingen (`src/avatar/mini.ts`, getekend in
   de wachtrij via `useMiniWalker`). Wie in het grote scherm (`EilandViewer`) de zaal van een VTK-dag
   aantikt, sluit dat eerst (`IslandViewerContext`). **Nakijken met het oog**:
@@ -1073,7 +1088,10 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
   n-de poging in een periode is voor iedereen dezelfde. De teller gaat op bij het starten,
   zodat opnieuw beginnen de volgende puzzel geeft. De periode van de ranglijst is een beurt
   van de rotatie uit de admin, zonder rotatie een week (`boardPeriod` op de site). Een
-  uitdaging telt niet voor de ranglijst. Zonder login of zonder antwoord van de site speel
+  uitdaging telt niet voor de ranglijst. **De ranglijst heeft twee tabbladen** (26 december 2026,
+  intake #58 en #69, `Leaderboard.tsx`): Vrienden en groepen, standaard, en Iedereen: de beste dertig
+  van alle leden met je eigen plaats eronder (`GET /spel/iedereen`), ook voor de quiz en Almadle. Je
+  staat daar standaard bij, met je voornaam en één letter, en zet dat er zelf uit. Zonder login of zonder antwoord van de site speel
   je met een eigen zaadje (`newSeed`). Welke
   spelletjes er zijn en hoe hun score telt, staat in het contract (`APP_GAMES`);
   welke er vandaag getoond worden (alles, of een rotatie), stelt het bestuur in

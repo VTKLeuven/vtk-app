@@ -1,4 +1,5 @@
-import { RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { ChevronRight, Users } from 'lucide-react-native';
+import { Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 
 import { messageFor } from '../api/useResource';
 import { HeadScroll } from '../components/HeadScroll';
@@ -107,6 +108,20 @@ export default function SpelenScreen() {
               </Text>
               <Button label={t('Vrienden toevoegen', 'Add friends')} variant="ghost" onPress={() => router.push('/vrienden')} />
             </View>
+          ) : viewer ? (
+            <CardList>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t(`Vrienden, ${spel.friendCount}. Bekijken of toevoegen`, `Friends, ${spel.friendCount}. View or add`)}
+                onPress={() => router.push('/vrienden')}
+                style={({ pressed }) => [styles.friendsRow, pressed && styles.pressed]}
+              >
+                <Users color={COLORS.strong} size={20} />
+                <Text style={styles.friendsTitle}>{t('Vrienden', 'Friends')}</Text>
+                <Text style={styles.rotation}>{spel.friendCount}</Text>
+                <ChevronRight color={COLORS.muted} size={18} />
+              </Pressable>
+            </CardList>
           ) : null}
           <FactCard fact={spel.fact} />
           {toPlay ? null : challenges}
@@ -131,6 +146,9 @@ const styles = StyleSheet.create({
   content: { padding: SPACING.lg, gap: SPACING.md },
   friends: { gap: SPACING.sm, paddingHorizontal: SPACING.xs },
   friendsText: { fontFamily: FONTS.regular, fontSize: 14, lineHeight: 20, color: COLORS.muted },
+  friendsRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, minHeight: 56 },
+  friendsTitle: { flex: 1, fontFamily: FONTS.semibold, fontSize: 16, color: COLORS.strong },
+  pressed: { opacity: 0.6 },
   section: { gap: SPACING.sm },
   rotation: { fontFamily: FONTS.regular, fontSize: 14, color: COLORS.muted, paddingHorizontal: SPACING.xs },
   grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: SPACING.md },

@@ -46,6 +46,8 @@ import type {
   AppFriendCode,
   AppGameAttempt,
   AppAlmadleBoard,
+  AppEveryoneBoard,
+  AppEveryoneSetting,
   AppGameBoard,
   AppGameKey,
   AppGameScoreResult,
@@ -81,6 +83,7 @@ import type {
   AppStudyGroupCityPeriod,
   AppStudyMemberStats,
   AppStudySittingChange,
+  AppStudyBuildChanged,
   AppStudyRuinCleared,
   AppStudyLandmarkKey,
   AppStudyMode,
@@ -706,6 +709,21 @@ export function clearStudyRuin(id: string): Promise<AppStudyRuinCleared> {
   return apiFetch(appApi(`/studeren/ruines/${encodeURIComponent(id)}`), { method: 'DELETE' });
 }
 
+/** Twee gebouwen op je eiland van plaats wisselen (26 december 2026). */
+export function swapStudyBuilds(id: string, swapWith: string): Promise<AppStudyBuildChanged> {
+  return apiFetch(appApi(`/studeren/gebouwen/${encodeURIComponent(id)}`), { method: 'PATCH', body: { swapWith } });
+}
+
+/** Van een gebouw dat af is een ander maken, dat niet langer duurt dan de tijd die je eraan zat. */
+export function replaceStudyBuild(id: string, building: string): Promise<AppStudyBuildChanged> {
+  return apiFetch(appApi(`/studeren/gebouwen/${encodeURIComponent(id)}`), { method: 'PATCH', body: { building } });
+}
+
+/** Een gebouw dat af is van je eiland halen; je tijd en je bakstenen blijven. */
+export function demolishStudyBuild(id: string): Promise<AppStudyBuildChanged> {
+  return apiFetch(appApi(`/studeren/gebouwen/${encodeURIComponent(id)}`), { method: 'DELETE' });
+}
+
 export function setStudyTasks(buildId: string, tasks: AppStudyTask[]): Promise<AppStudyOverview> {
   return apiFetch(studyApi('/studeren/taken'), { method: 'PUT', body: { buildId, tasks } });
 }
@@ -1051,6 +1069,16 @@ export function finishAlmadleGame(input: { date: string; guesses: number; won: b
 
 export function fetchGameBoard(game: AppGameKey): Promise<AppGameBoard> {
   return apiFetch<AppGameBoard>(appApi(`/spel/scores/${encodeURIComponent(game)}`));
+}
+
+/** Het algemene klassement van een spel, de quiz of Almadle: de beste dertig van alle leden. */
+export function fetchEveryoneBoard(board: AppEveryoneBoard['board']): Promise<AppEveryoneBoard> {
+  return apiFetch(appApi(`/spel/iedereen?bord=${encodeURIComponent(board)}`));
+}
+
+/** Of je in de algemene klassementen staat; bij je vrienden blijf je altijd staan. */
+export function setEveryoneHidden(hidden: boolean): Promise<AppEveryoneSetting> {
+  return apiFetch(appApi('/spel/iedereen'), { method: 'PUT', body: { hidden } });
 }
 
 export function createDuel(input: { game: AppGameKey; friendId: string; seed: number; score: number }): Promise<AppDuel> {

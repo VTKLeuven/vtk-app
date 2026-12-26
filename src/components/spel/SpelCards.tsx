@@ -221,15 +221,25 @@ export function DuelRow({ duel, onPlay }: { duel: AppDuel; onPlay: () => void })
   );
 }
 
-/** Een ranglijst: jij en je vrienden, beste eerst. `format` zet een score om. */
-export function Board({ rows, format, empty }: { rows: AppBoardRow[]; format: (row: AppBoardRow) => string; empty: string }) {
+/** Een ranglijst, beste eerst. `format` zet een score om; `from` is de plaats van de eerste regel. */
+export function Board({
+  rows,
+  format,
+  empty,
+  from = 1,
+}: {
+  rows: AppBoardRow[];
+  format: (row: AppBoardRow) => string;
+  empty: string;
+  from?: number;
+}) {
   if (rows.length === 0) return <Text style={[styles.subtle, styles.boardEmpty]}>{empty}</Text>;
   return (
     <View style={styles.board}>
       {rows.map((row, index) => (
         <View key={`${row.friendId ?? 'ik'}:${index}`} style={[styles.boardRow, row.me && styles.boardMe]}>
-          <View style={[styles.rank, index === 0 && styles.rankFirst]}>
-            <Text style={[styles.rankText, index === 0 && styles.rankTextFirst]}>{index + 1}</Text>
+          <View style={[styles.rank, from + index === 1 && styles.rankFirst]}>
+            <Text style={[styles.rankText, from + index === 1 && styles.rankTextFirst]}>{from + index}</Text>
           </View>
           <Text style={[styles.boardName, row.me && styles.boardNameMe]} numberOfLines={1}>
             {row.me ? t('Jij', 'You') : row.name}
@@ -295,7 +305,7 @@ const styles = StyleSheet.create({
   boardEmpty: { paddingVertical: SPACING.sm },
   boardRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, paddingVertical: 10, paddingHorizontal: SPACING.sm, borderRadius: 12 },
   boardMe: { backgroundColor: COLORS.wash },
-  rank: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.wash },
+  rank: { minWidth: 28, height: 28, paddingHorizontal: 5, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.wash },
   rankFirst: { backgroundColor: COLORS.yellow },
   rankText: { fontFamily: FONTS.bold, fontSize: 14, color: COLORS.body, fontVariant: ['tabular-nums'] },
   rankTextFirst: { color: COLORS.onYellow },

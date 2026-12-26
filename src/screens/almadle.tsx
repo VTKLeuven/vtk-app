@@ -10,7 +10,7 @@ import { fetchAlmadleBoard, finishAlmadleGame, startAlmadleClock } from '../api/
 import { messageFor, useResource } from '../api/useResource';
 import { usePauseWhilePlaying } from '../blokken/gamePause';
 import { GamesGate } from '../components/spel/GameStop';
-import { Board } from '../components/spel/SpelCards';
+import { Leaderboard } from '../components/spel/Leaderboard';
 import { Cup } from '../components/spel/wereld/Cup';
 import { Hud } from '../components/spel/wereld/Hud';
 import { StopContext } from '../components/spel/wereld/play';
@@ -204,7 +204,8 @@ function Almadle() {
               <View style={styles.section}>
                 <Text style={styles.sectionTitle}>{t('Wie het snelst raadde', 'Who guessed fastest')}</Text>
                 <Card>
-                  <Board
+                  <Leaderboard
+                    board="almadle"
                     rows={board.board}
                     format={(row) => (row.seconds != null ? `${duration(row.seconds)}  ·  ${row.score}/${max}` : `${row.score}/${max}`)}
                     empty={t('Nog niemand van je vrienden raadde het vandaag.', 'None of your friends guessed it today yet.')}

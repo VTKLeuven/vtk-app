@@ -1,11 +1,12 @@
 import { useFocusEffect, useScrollToTop } from 'expo-router';
 
-import { ChevronRight, Settings2, Users } from 'lucide-react-native';
+import { ChevronRight, Settings2, UserPlus, Users, UsersRound } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, AppState, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
 
-import { STUDY_POMODOROS, type AppPlanning, type AppStudyGroup, type AppStudyOverview, type AppStudyStopResult, type AppStudyTask } from '../../api/contract';
+import { STUDY_POMODOROS, type AppFriends, type AppPlanning, type AppStudyGroup, type AppStudyOverview, type AppStudyStopResult, type AppStudyTask } from '../../api/contract';
 import {
+  fetchFriends,
   fetchPlanning,
   fetchStudyCity,
   fetchStudyCollection,
@@ -238,6 +239,7 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
   // Je eiland van deze week, voor de tegel; hetzelfde verzoek als op Mijn Leuven.
   const city = useResource('studeren-stad', () => fetchStudyCity('week', 0), 'week:0', Boolean(viewer));
   const collection = useResource('studeren-verzameling', fetchStudyCollection, '', Boolean(viewer));
+  const friends = useResource('vrienden', fetchFriends, '', Boolean(viewer));
 
   // De widgets op het startscherm en het vergrendelscherm: je stad en je werf (`src/blokken/widget.ts`).
   useEffect(() => {
@@ -598,6 +600,7 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
         void resource.reload();
         void city.reload();
         void collection.reload();
+        void friends.reload();
       }
       focusedOnce.current = true;
       // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -661,6 +664,7 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
     <BlokStart
       overview={overview}
       planning={planning.data ?? null}
+      collection={collection.data}
       busy={busy}
       settingsOpen={settingsOpen}
       onCloseSettings={() => setSettingsOpen(false)}
@@ -797,6 +801,13 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
             />
           </View>
         )}
+        {!showAll ? null : (
+          <FriendsRow
+            friends={friends.data}
+            onOpen={() => router.push('/vrienden')}
+            onAdd={() => router.push('/vrienden?zoek=1')}
+          />
+        )}
         {!showAll ? null : <ShowcaseTiles overview={overview} collection={collection.data} />}
         {/* Je volgende examen, of de vraag om ze in te vullen (december 2026); onder de tegels, boven je grote bouwwerk. */}
         {showAll && planning.data?.available && planning.data.block ? (
@@ -817,6 +828,10 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
           onNew={() => {
             setPickingGroup(false);
             router.push('/studiegroep/nieuw');
+          }}
+          onFriends={() => {
+            setPickingGroup(false);
+            router.push('/vrienden');
           }}
           onRejoin={
             overview.praesidiumGroup === 'left'
@@ -881,6 +896,54 @@ function Door({ picture, title, line, onPress }: { picture: React.ReactNode; tit
   );
 }
 
+/**
+ * Je vrienden op Blokken (26 december 2026, intake #60): met wie je vrienden bent, wie het wil
+ * worden, en ernaast meteen iemand toevoegen. Tot dan zat dat enkel in de groep Vrienden zelf,
+ * en die heb je pas als je er al een hebt.
+ */
+function FriendsRow({ friends, onOpen, onAdd }: { friends: AppFriends | null; onOpen: () => void; onAdd: () => void }) {
+  const count = friends?.friends.length ?? 0;
+  const waiting = friends?.incoming?.length ?? 0;
+  const line =
+    waiting > 0
+      ? waiting === 1
+        ? t('1 nieuw verzoek', '1 new request')
+        : t(`${waiting} nieuwe verzoeken`, `${waiting} new requests`)
+      : count > 0
+        ? t(`${count} ${count === 1 ? 'vriend' : 'vrienden'}`, `${count} ${count === 1 ? 'friend' : 'friends'}`)
+        : t('Zie wie er blokt', 'See who is studying');
+  return (
+    <View style={styles.friends}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${t('Vrienden', 'Friends')}, ${line}`}
+        onPress={onOpen}
+        style={({ pressed }) => [styles.friendsOpen, pressed && styles.pressed]}
+      >
+        <UsersRound color={COLORS.strong} size={24} />
+        <View style={styles.friendsText}>
+          <Text style={styles.doorTitle} numberOfLines={1}>
+            {t('Vrienden', 'Friends')}
+          </Text>
+          <Text style={[styles.doorLine, waiting > 0 && styles.waiting]} numberOfLines={1}>
+            {line}
+          </Text>
+        </View>
+      </Pressable>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={t('Vriend toevoegen', 'Add a friend')}
+        onPress={onAdd}
+        hitSlop={6}
+        style={({ pressed }) => [styles.addFriend, pressed && styles.pressed]}
+      >
+        <UserPlus color={COLORS.strong} size={17} />
+        <Text style={styles.addFriendText}>{t('Toevoegen', 'Add')}</Text>
+      </Pressable>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: COLORS.paper },
   // De heuvel van `BlokWerfKerst` loopt door in de pagina.
@@ -907,6 +970,21 @@ const styles = StyleSheet.create({
   doorPicture: { height: 36, flexDirection: 'row', alignItems: 'center' },
   doorTitle: { fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.strong },
   doorLine: { ...TYPE.small, color: COLORS.muted },
+  friends: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.sm,
+    minHeight: 58,
+    paddingRight: SPACING.md,
+    borderRadius: 20,
+    backgroundColor: COLORS.raised,
+    ...CARD_SHADOW,
+  },
+  friendsOpen: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: SPACING.md, minHeight: 58, paddingLeft: 14 },
+  friendsText: { flex: 1, minWidth: 0 },
+  waiting: { fontFamily: FONTS.semibold, color: COLORS.strong },
+  addFriend: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 38, paddingHorizontal: 14, borderRadius: 19, backgroundColor: COLORS.wash },
+  addFriendText: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.strong },
   groupRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, minHeight: 58 },
   groupRowTitle: { flex: 1, fontFamily: FONTS.semibold, fontSize: 16, color: COLORS.ink },
 });

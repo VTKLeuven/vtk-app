@@ -3,7 +3,7 @@ import { ChevronDown, ChevronRight, Lock } from 'lucide-react-native';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Switch, Text, View, type ScrollViewInstance } from 'react-native';
 
-import { STUDY_POMODOROS, studyBuildingsFor, type AppPlanning, type AppStudyMode, type AppStudyOverview, type AppStudyTask } from '../../api/contract';
+import { STUDY_POMODOROS, studyBuildingsFor, type AppPlanning, type AppStudyCollection, type AppStudyMode, type AppStudyOverview, type AppStudyTask } from '../../api/contract';
 import { fetchStudyOverview, updateStudyShop } from '../../api/endpoints';
 import { buildingName, buildingSpan, landmarkLine, minutesOf } from '../../blokken/buildings';
 import { buildingSprite, type Look } from '../../blokken/sprites';
@@ -65,6 +65,7 @@ type Open = 'settings' | 'focus' | 'start' | 'subject' | 'subjects' | 'buildings
 export function BlokStart({
   overview,
   planning,
+  collection = null,
   busy,
   settingsOpen,
   onCloseSettings,
@@ -77,6 +78,8 @@ export function BlokStart({
 }: {
   overview: AppStudyOverview;
   planning: AppPlanning | null;
+  /** Hoe vaak je elk gebouw al bouwde; zonder staat er niets bij. */
+  collection?: AppStudyCollection | null;
   busy: boolean;
   settingsOpen: boolean;
   onCloseSettings: () => void;
@@ -113,6 +116,9 @@ export function BlokStart({
   // In de kerstperiode staan de gebouwen in het beeld van Winter.
   const look = kerst ? KERST_LOOK : DAY_LOOK;
   const minutes = minutesOf(building);
+  // Klein naast de naam (26 december 2026), zodat je ziet wat je nog niet hebt zonder dat het opvalt.
+  const built = useMemo(() => new Map((collection?.buildings ?? []).map((entry) => [entry.key, entry.count])), [collection]);
+  const had = built.get(building);
   const cycle = STUDY_POMODOROS[pomodoro];
   const withLock = CAN_LOCK && choice !== 'off';
   const taskCount = tasks.filter((text) => text.trim()).length;
@@ -233,6 +239,9 @@ export function BlokStart({
       </Text>
       <Text style={styles.sub}>
         {mode === 'stopwatch' ? t('Je gebouw groeit mee met je tijd', 'Your building grows with your time') : buildingName(building)}
+        {mode !== 'stopwatch' && had !== undefined ? (
+          <Text style={styles.had}>{`   ${had === 0 ? t('nog niet gebouwd', 'not built yet') : t(`${had}× gebouwd`, `built ${had}×`)}`}</Text>
+        ) : null}
       </Text>
     </View>
   );
@@ -439,6 +448,7 @@ export function BlokStart({
             buildings={buildings}
             value={building}
             locked={lockedBuildings}
+            built={built}
             onPick={(key) => {
               pickBuilding(key);
               close();
@@ -627,7 +637,20 @@ function LockBadge({ price }: { price: number }) {
   );
 }
 
-function BuildingGrid({ buildings, value, locked, onPick }: { buildings: Choice; value: string; locked: ReadonlyMap<string, number>; onPick: (key: string) => void }) {
+function BuildingGrid({
+  buildings,
+  value,
+  locked,
+  built,
+  onPick,
+}: {
+  buildings: Choice;
+  value: string;
+  locked: ReadonlyMap<string, number>;
+  /** Hoe vaak je elk gebouw al bouwde. */
+  built: ReadonlyMap<string, number>;
+  onPick: (key: string) => void;
+}) {
   const { width } = useScreenSize();
   const tile = Math.floor((Math.min(width, 560) - SHEET_SIDE * 2 - SPACING.sm * 2) / 3);
   return (
@@ -651,7 +674,7 @@ function BuildingGrid({ buildings, value, locked, onPick }: { buildings: Choice;
             <Text style={styles.tileName} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
               {buildingName(key)}
             </Text>
-            <Text style={styles.tileTime}>{time}</Text>
+            <Text style={styles.tileTime}>{built.get(key) ? `${time}, ${built.get(key)}×` : time}</Text>
           </Pressable>
         );
       })}
@@ -716,6 +739,7 @@ const styles = StyleSheet.create({
   time: { alignItems: 'center' },
   big: { fontFamily: FONTS.bold, fontSize: 52, lineHeight: 58, letterSpacing: -2, color: COLORS.strong, fontVariant: ['tabular-nums'] },
   sub: { ...TYPE.body, fontSize: 16, color: COLORS.body, textAlign: 'center' },
+  had: { ...TYPE.small, fontSize: 12, color: COLORS.muted },
   pill: {
     flexDirection: 'row',
     alignItems: 'center',

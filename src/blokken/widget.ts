@@ -13,7 +13,7 @@ import { todayKey } from '../monthGrid';
 import { buildingName } from './buildings';
 import { autoCycle, focusWindows, liveBuild, nextBuilding, type LiveBuild } from './clock';
 import { themeToday } from './kerst';
-import { buildProgress, islandLayout, plotsOf, type Plot } from './layout';
+import { buildProgress, islandLayout, newestBuild, plotsOf, type Plot } from './layout';
 import { BUILDING_STEPS, buildingSprite, craneSprite, ruinSprite, type Look, type Sprite } from './sprites';
 
 /**
@@ -143,7 +143,8 @@ function planOf(overview: AppStudyOverview, city: AppStudyCity | null, now: numb
   const session = overview.session;
   const builds = city?.builds ?? [];
   const base = plotsOf(builds.slice(-MAX_PLOTS));
-  const last = builds[builds.length - 1];
+  // De lijst staat in de volgorde van de percelen, en die kan je zelf wisselen.
+  const last = newestBuild(builds);
   const closesAt = session?.closesAt ? Date.parse(session.closesAt) : now + DEFAULT_OPEN_MS;
   const elapsed = (time: number) => (time - overviewAt) / 1000;
 

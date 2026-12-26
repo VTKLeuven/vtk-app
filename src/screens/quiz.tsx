@@ -10,7 +10,7 @@ import { messageFor, useResource } from '../api/useResource';
 import { HeadScroll } from '../components/HeadScroll';
 import { GamesGate } from '../components/spel/GameStop';
 import { QuestionText } from '../components/spel/QuestionText';
-import { Board } from '../components/spel/SpelCards';
+import { Leaderboard } from '../components/spel/Leaderboard';
 import { Cup } from '../components/spel/wereld/Cup';
 import { GameHero } from '../components/spel/wereld/GameHero';
 import { Hud, HudScore } from '../components/spel/wereld/Hud';
@@ -349,9 +349,10 @@ function Finished({ quiz, error, refreshControl }: { quiz: AppQuiz; error: strin
       refreshControl={refreshControl}
     >
       <View style={styles.section}>
-        <SectionHeading>{t('Jij en je vrienden', 'You and your friends')}</SectionHeading>
+        <SectionHeading>{t('Ranglijst van vandaag', "Today's leaderboard")}</SectionHeading>
         <Card>
-          <Board
+          <Leaderboard
+            board="quiz"
             rows={quiz.board}
             format={(row) => (row.seconds != null ? `${row.score}  ·  ${duration(row.seconds)}` : String(row.score))}
             empty={t('Nog niemand van je vrienden speelde vandaag.', 'None of your friends played today yet.')}

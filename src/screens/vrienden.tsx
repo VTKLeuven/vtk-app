@@ -46,6 +46,9 @@ import { useScreenSize } from '../layout';
 /** Hoe vaak we kijken of iemand je code scande, zolang ze op het scherm staat. */
 const POLL_MS = 3_000;
 
+/** Zoveel vrienden staan er meteen; de rest achter een knop, zodat de link en je QR-code bereikbaar blijven. */
+const FEW = 6;
+
 /** Zolang wacht het zoeken na de laatste letter. */
 const SEARCH_DELAY_MS = 300;
 /** Zoveel letters vraagt de site minstens (`FRIEND_SEARCH_MIN`). */
@@ -58,7 +61,8 @@ const SEARCH_MIN = 3;
  * **Zoeken op naam** (21 december 2026) stuurt een verzoek, en pas wie aanvaardt,
  * wordt vriend: vrienden zien elkaars lessen met uur en lokaal, en staan sinds 26
  * december 2026 vanzelf in elkaars groep "Vrienden" van Blokken. Verzoeken aan jou
- * staan bovenaan, de jouwe die nog openstaan onder je vrienden. Een geweigerd
+ * staan bovenaan, de jouwe die nog openstaan onder het zoeken, en dan je vrienden (sinds
+ * 26 december 2026; tot dan stonden die helemaal onderaan, onder je QR-code). Een geweigerd
  * verzoek blijft voor de afzender "verstuurd"; de site zegt hem niets.
  *
  * **De link is voor een groepschat** (december 2026): `vtk.be/vriend/<code>`, veertien
@@ -71,11 +75,12 @@ const SEARCH_MIN = 3;
  * in de lijst verschijnen.
  */
 export default function VriendenScreen() {
-  const { link } = useLocalSearchParams<{ link?: string }>();
+  const { link, zoek } = useLocalSearchParams<{ link?: string; zoek?: string }>();
   const { viewer } = useApp();
   const router = useTabRouter();
   const [scanning, setScanning] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [all, setAll] = useState(false);
   const [fresh, setFresh] = useState<AppFriends | null>(null);
   const resource = useResource('vrienden', fetchFriends, '', viewer !== null);
   const current = fresh ?? resource.data;
@@ -294,51 +299,7 @@ export default function VriendenScreen() {
         </>
       ) : null}
 
-      <FriendSearch onChange={accept} onAdded={welcome} />
-      <FriendLinkCard />
-      <SectionHeading>{t('Of met een QR-code', 'Or with a QR code')}</SectionHeading>
-      {scanning ? (
-        <View style={styles.camera}>
-          <QrScanner onScan={(value) => void scan(value)} paused={busy} hint={t('Richt op de code van je vriend', "Point at your friend's code")} />
-        </View>
-      ) : (
-        <Card>
-          <FriendCode />
-        </Card>
-      )}
-      <Button
-        label={scanning ? t('Mijn code tonen', 'Show my code') : t('Code van een vriend scannen', "Scan a friend's code")}
-        onPress={() => setScanning(!scanning)}
-      />
-      <Text style={styles.hint}>
-        {t('Vrienden zien je lessen met uur en lokaal, behalve wat je verborg. Wat je afvinkt, je deadlines en je eigen items zien ze niet.', 'Friends see your classes with time and room, except the ones you hid. They do not see what you check off, your deadlines or your own items.')}
-      </Text>
-
-      {friends.length > 0 ? (
-        <>
-          <SectionHeading>{t('Je vrienden', 'Your friends')}</SectionHeading>
-          <CardList>
-            {friends.map((friend) => (
-              <View key={friend.id} style={styles.friend}>
-                <FriendBadge name={friend.name} />
-                <Text style={styles.name}>{friend.name}</Text>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={t(`Verwijderen: ${friend.name}`, `Remove: ${friend.name}`)}
-                  onPress={() => remove(friend)}
-                  hitSlop={6}
-                  style={({ pressed }) => [styles.remove, pressed && styles.pressed]}
-                >
-                  <Trash2 size={18} color={COLORS.muted} />
-                </Pressable>
-              </View>
-            ))}
-          </CardList>
-        </>
-      ) : resource.error && !resource.data ? (
-        <Text style={styles.hint}>{messageFor(resource.error)}</Text>
-      ) : null}
-
+      <FriendSearch onChange={accept} onAdded={welcome} autoFocus={zoek === '1'} />
       {outgoing.length > 0 ? (
         <>
           <SectionHeading>{t('Verstuurde verzoeken', 'Sent requests')}</SectionHeading>
@@ -364,6 +325,58 @@ export default function VriendenScreen() {
           </CardList>
         </>
       ) : null}
+
+      {friends.length > 0 ? (
+        <>
+          <SectionHeading>{t(`Je vrienden (${friends.length})`, `Your friends (${friends.length})`)}</SectionHeading>
+          <CardList>
+            {(all ? friends : friends.slice(0, FEW)).map((friend) => (
+              <View key={friend.id} style={styles.friend}>
+                <FriendBadge name={friend.name} />
+                <Text style={styles.name}>{friend.name}</Text>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={t(`Verwijderen: ${friend.name}`, `Remove: ${friend.name}`)}
+                  onPress={() => remove(friend)}
+                  hitSlop={6}
+                  style={({ pressed }) => [styles.remove, pressed && styles.pressed]}
+                >
+                  <Trash2 size={18} color={COLORS.muted} />
+                </Pressable>
+              </View>
+            ))}
+          </CardList>
+          {friends.length > FEW ? (
+            <Button
+              label={all ? t('Toon minder', 'Show less') : t(`Toon alle ${friends.length}`, `Show all ${friends.length}`)}
+              variant="ghost"
+              onPress={() => setAll(!all)}
+            />
+          ) : null}
+        </>
+      ) : resource.error && !resource.data ? (
+        <Text style={styles.hint}>{messageFor(resource.error)}</Text>
+      ) : null}
+
+      <SectionHeading>{t('Met een link', 'With a link')}</SectionHeading>
+      <FriendLinkCard />
+      <SectionHeading>{t('Of met een QR-code', 'Or with a QR code')}</SectionHeading>
+      {scanning ? (
+        <View style={styles.camera}>
+          <QrScanner onScan={(value) => void scan(value)} paused={busy} hint={t('Richt op de code van je vriend', "Point at your friend's code")} />
+        </View>
+      ) : (
+        <Card>
+          <FriendCode />
+        </Card>
+      )}
+      <Button
+        label={scanning ? t('Mijn code tonen', 'Show my code') : t('Code van een vriend scannen', "Scan a friend's code")}
+        onPress={() => setScanning(!scanning)}
+      />
+      <Text style={styles.hint}>
+        {t('Vrienden zien je lessen met uur en lokaal, behalve wat je verborg. Wat je afvinkt, je deadlines en je eigen items zien ze niet.', 'Friends see your classes with time and room, except the ones you hid. They do not see what you check off, your deadlines or your own items.')}
+      </Text>
     </HeadScroll>
   );
 }
@@ -372,7 +385,16 @@ export default function VriendenScreen() {
  * Iemand zoeken op naam en een verzoek sturen. Wie al vriend is of al een verzoek
  * kreeg, staat er met hoe het staat, zodat niemand twee keer vraagt.
  */
-function FriendSearch({ onChange, onAdded }: { onChange: (next: AppFriends) => void; onAdded: (friend: AppFriend) => void }) {
+function FriendSearch({
+  onChange,
+  onAdded,
+  autoFocus,
+}: {
+  onChange: (next: AppFriends) => void;
+  onAdded: (friend: AppFriend) => void;
+  /** Met `?zoek=1`: je komt van "Toevoegen", dus het toetsenbord staat al open. */
+  autoFocus: boolean;
+}) {
   const [query, setQuery] = useState('');
   const [found, setFound] = useState<AppFriendCandidate[] | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
@@ -425,10 +447,11 @@ function FriendSearch({ onChange, onAdded }: { onChange: (next: AppFriends) => v
 
   return (
     <View style={styles.search}>
-      <SectionHeading>{t('Zoek op naam', 'Search by name')}</SectionHeading>
+      <SectionHeading>{t('Vriend toevoegen', 'Add a friend')}</SectionHeading>
       <SearchField
         value={query}
         onChange={setQuery}
+        autoFocus={autoFocus}
         placeholder={t('Naam van je vriend', "Your friend's name")}
         label={t('Zoek een vriend op naam', 'Search for a friend by name')}
         style={styles.searchField}

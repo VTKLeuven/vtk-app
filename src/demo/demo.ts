@@ -4,6 +4,7 @@ import {
   APP_NOTIFICATION_TOPICS,
   STUDY_BUILDINGS,
   STUDY_LANDMARKS,
+  STUDY_LOOK_DEFAULT,
   STUDY_POMODOROS,
   type AppAbilities,
   type AppBootstrap,
@@ -21,6 +22,7 @@ import {
   type AppFriends,
   type AppFriendTimetable,
   type AppGameAttempt,
+  type AppEveryoneBoard,
   type AppGameBoard,
   type AppGamePeriod,
   type AppGameKey,
@@ -40,6 +42,7 @@ import {
   type AppShift,
   type AppShifts,
   type AppSpel,
+  type AppStudyBuild,
   type AppStudyCity,
   type AppStudyCityPeriod,
   type AppStudyCollection,
@@ -175,6 +178,8 @@ type DemoMutableState = {
   quizStarted: boolean;
   quizAnswers: (AppQuizAnswerResult | null)[];
   gameBests: Partial<Record<AppGameKey, number>>;
+  hiddenFromEveryone: boolean;
+  studyBuilds: AppStudyBuild[];
   gameAttempts: Partial<Record<AppGameKey, number>>;
 };
 
@@ -245,6 +250,8 @@ function createInitialState(): DemoMutableState {
     quizStarted: false,
     quizAnswers: [null, null, null],
     gameBests: { rekenen: 42, eenheden: 35, binair: 28 },
+    hiddenFromEveryone: false,
+    studyBuilds: demoBuilds(),
     gameAttempts: {},
   };
 }
@@ -975,6 +982,7 @@ function buildStudyOverview(): AppStudyOverview {
         todaySeconds: state.studyTodaySeconds,
         periodSeconds: weekSeconds,
         isYou: true,
+        look: STUDY_LOOK_DEFAULT,
       },
       {
         userId: 'demo-friend-lotte',
@@ -992,6 +1000,7 @@ function buildStudyOverview(): AppStudyOverview {
         todaySeconds: 6_100,
         periodSeconds: 24_600,
         isYou: false,
+        look: { ...STUDY_LOOK_DEFAULT, body: 'vrouw', skin: 3 },
       },
       {
         userId: 'demo-friend-wout',
@@ -1009,6 +1018,7 @@ function buildStudyOverview(): AppStudyOverview {
         todaySeconds: 3_600,
         periodSeconds: 17_400,
         isYou: false,
+        look: { ...STUDY_LOOK_DEFAULT, height: 3, skin: 6 },
       },
     ],
   };
@@ -1033,6 +1043,7 @@ function buildStudyOverview(): AppStudyOverview {
     lockRequiredFrom: null,
     coins: state.studyCoins,
     avatar: state.studyAvatar,
+    look: STUDY_LOOK_DEFAULT,
     theme: state.studyTheme,
     weeklyGoalMinutes: state.studyWeeklyGoalMinutes,
     freeDays: [],
@@ -1045,6 +1056,53 @@ function buildStudyOverview(): AppStudyOverview {
   };
 }
 
+function demoBuilds(): AppStudyBuild[] {
+  return [
+    {
+      id: 'demo-build-1',
+      building: 'cba',
+      startedAt: isoAt(-1, 14, 0),
+      seconds: 3_600,
+      completed: true,
+      subject: 'Lineaire Algebra',
+      coins: 25,
+    },
+    {
+      id: 'demo-build-2',
+      building: 'alma3',
+      startedAt: isoAt(0, 9, 30),
+      seconds: 2_400,
+      completed: true,
+      subject: 'Thermodynamica',
+      coins: 20,
+    },
+    {
+      id: 'demo-build-3',
+      building: 'cba',
+      startedAt: isoAt(0, 11, 0),
+      seconds: 3_600,
+      completed: true,
+      subject: 'Thermodynamica',
+      coins: 25,
+    },
+  ];
+}
+
+/** Twee gebouwen wisselen, er een vervangen, of (`null`) er een afbreken; zoals `/studeren/gebouwen/:id`. */
+function changeDemoBuild(id: string, change: { swapWith?: string; building?: string } | null): void {
+  const builds = [...state.studyBuilds];
+  const at = builds.findIndex((build) => build.id === id);
+  if (at < 0) return;
+  if (!change) builds.splice(at, 1);
+  else if (change.building) builds[at] = { ...builds[at], building: change.building };
+  else {
+    const other = builds.findIndex((build) => build.id === change.swapWith);
+    if (other < 0) return;
+    [builds[at], builds[other]] = [builds[other], builds[at]];
+  }
+  state.studyBuilds = builds;
+}
+
 function buildStudyCity(period: AppStudyCityPeriod, back: number): AppStudyCity {
   return {
     period,
@@ -1052,26 +1110,7 @@ function buildStudyCity(period: AppStudyCityPeriod, back: number): AppStudyCity 
     from: brusselsDateKey(-6),
     to: brusselsDateKey(0),
     seconds: state.studyTodaySeconds + 18_000,
-    builds: [
-      {
-        id: 'demo-build-1',
-        building: 'cba',
-        startedAt: isoAt(-1, 14, 0),
-        seconds: 2_700,
-        completed: true,
-        subject: 'Lineaire Algebra',
-        coins: 25,
-      },
-      {
-        id: 'demo-build-2',
-        building: 'alma3',
-        startedAt: isoAt(0, 9, 30),
-        seconds: 2_400,
-        completed: true,
-        subject: 'Thermodynamica',
-        coins: 20,
-      },
-    ],
+    builds: state.studyBuilds,
     subjects: [
       { name: 'Lineaire Algebra', seconds: 10_800 },
       { name: 'Thermodynamica', seconds: 7_200 },
@@ -1191,6 +1230,27 @@ function buildStudyStats(period: AppStudyCityPeriod, back: number): AppStudyStat
         completed: true,
         coins: 25,
         lockedSeconds: 2_700,
+        pausedSeconds: 0,
+        pauses: [],
+        breaks: [],
+      },
+      {
+        id: 'demo-sit-2',
+        startedAt: isoAt(0, 9, 12),
+        endedAt: isoAt(0, 11, 2),
+        seconds: 5_100,
+        subject: 'Thermodynamica',
+        mode: 'pomodoro',
+        building: 'alma3',
+        completed: true,
+        coins: 20,
+        lockedSeconds: 5_100,
+        pausedSeconds: 600,
+        pauses: [{ from: isoAt(0, 10, 40), to: isoAt(0, 10, 50) }],
+        breaks: [
+          { from: isoAt(0, 9, 37), to: isoAt(0, 9, 42) },
+          { from: isoAt(0, 10, 7), to: isoAt(0, 10, 17) },
+        ],
       },
     ],
   };
@@ -1198,11 +1258,10 @@ function buildStudyStats(period: AppStudyCityPeriod, back: number): AppStudyStat
 
 function buildStudyCollection(): AppStudyCollection {
   return {
-    buildings: STUDY_BUILDINGS.slice(0, 6).map((b, index) => ({
-      key: b.key,
-      count: index < 3 ? 2 : 0,
-      firstAt: index < 3 ? isoAt(-5 + index, 12, 0) : null,
-    })),
+    buildings: STUDY_BUILDINGS.map((b, index) => {
+      const built = index < 3 || b.key === 'cba';
+      return { key: b.key, count: built ? 2 : 0, firstAt: built ? isoAt(-5, 12, 0) : null };
+    }),
     landmarks: STUDY_LANDMARKS.map((lm) => ({
       key: lm.key,
       seconds: lm.key === 'bib' ? 36_000 : 0,
@@ -1472,6 +1531,27 @@ function buildCudiTimeslots(): AppCudiTimeslots {
         ],
       },
     ],
+  };
+}
+
+/** Het algemene klassement: dertig verzonnen spelers, en jij erbuiten tenzij je je verborg. */
+function buildEveryoneBoard(board: AppEveryoneBoard['board']): AppEveryoneBoard {
+  const names = ['Emma V.', 'Lotte Peeters', 'Arthur D.', 'Noor J.', 'Louis M.', 'Mila C.', 'Finn W.', 'Elise B.', 'Jules S.', 'Marie L.'];
+  const quiz = board === 'quiz';
+  const rows = Array.from({ length: 30 }, (_, index) => ({
+    friendId: index === 1 ? 'demo-friend-1' : null,
+    name: names[index % names.length],
+    me: false,
+    score: quiz ? Math.max(3, 10 - Math.floor(index / 5)) : 90 - index * 2,
+    ...(quiz ? { seconds: 38 + index * 3 } : {}),
+  }));
+  const hidden = state.hiddenFromEveryone;
+  return {
+    board,
+    rows,
+    players: hidden ? 63 : 64,
+    mine: hidden ? null : { rank: 41, row: { friendId: null, name: 'Demo Student', me: true, score: quiz ? 3 : 28, ...(quiz ? { seconds: 142 } : {}) } },
+    hidden,
   };
 }
 
@@ -2004,6 +2084,13 @@ export async function handleDemoRequest(
       period === 'week' || period === 'maand' ? period : 'dag',
     );
   }
+  const demoBuild = /^\/api\/app\/v1\/studeren\/gebouwen\/([^/]+)$/.exec(pathname);
+  if (demoBuild) {
+    const id = decodeURIComponent(demoBuild[1]);
+    const change = (options.body ?? {}) as { swapWith?: string; building?: string };
+    changeDemoBuild(id, method === 'DELETE' ? null : change);
+    return { id };
+  }
   if (pathname.startsWith('/api/app/v1/studeren/')) {
     if (pathname.endsWith('/bericht')) return { sent: 0 };
     if (pathname.endsWith('/bezoeker')) {
@@ -2162,6 +2249,13 @@ export async function handleDemoRequest(
       record,
       weekRecord: record,
     };
+  }
+  if (pathname === '/api/app/v1/spel/iedereen') {
+    if (method === 'PUT') {
+      state.hiddenFromEveryone = Boolean((options.body as { hidden?: boolean } | undefined)?.hidden);
+      return { hidden: state.hiddenFromEveryone };
+    }
+    return buildEveryoneBoard((params.get('bord') ?? 'quiz') as AppEveryoneBoard['board']);
   }
   const attemptMatch = /^\/api\/app\/v1\/spel\/scores\/([^/]+)\/start$/.exec(pathname);
   if (attemptMatch && method === 'POST') {

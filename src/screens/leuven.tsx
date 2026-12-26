@@ -1,24 +1,26 @@
 import { useFestivity } from '../blokken/feest';
-import { useFocusEffect } from 'expo-router';
-import { ChevronRight, Maximize2, X } from 'lucide-react-native';
+import { useFocusEffect, useIsFocused } from 'expo-router';
+import { ArrowLeftRight, ChevronRight, Maximize2, RefreshCw, Trash2, X } from 'lucide-react-native';
 import { useCallback, useMemo, useState } from 'react';
 import { Alert, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 
-import { STUDY_RUIN_CLEAR_PRICE, STUDY_VISITORS, type AppStudyBuild, type AppStudyCity, type AppStudyLandmark, type AppStudyCityPeriod, type AppStudyNote, type AppStudyOverview, type AppStudyVisitorFind, type AppStudyVisitorKey } from '../api/contract';
-import { clearStudyRuin, fetchStudyCity, fetchStudyCollection, fetchStudyOverview, findStudyVisitor, removeStudyNote } from '../api/endpoints';
+import { STUDY_RUIN_CLEAR_PRICE, STUDY_VISITORS, studyBuildingsFor, type AppStudyBuild, type AppStudyCollection, type AppStudyCity, type AppStudyLandmark, type AppStudyCityPeriod, type AppStudyNote, type AppStudyOverview, type AppStudyVisitorFind, type AppStudyVisitorKey } from '../api/contract';
+import { clearStudyRuin, demolishStudyBuild, fetchStudyCity, fetchStudyCollection, fetchStudyOverview, findStudyVisitor, removeStudyNote, replaceStudyBuild, swapStudyBuilds } from '../api/endpoints';
 import { ApiError } from '../api/client';
 import { messageFor, useKeptData, useResource } from '../api/useResource';
 import { buildingName, buildingSpan, landmarkLine, landmarkProgress } from '../blokken/buildings';
 import { skyColor, useDarkness } from '../blokken/daylight';
 import { isChristmas, themeToday } from '../blokken/kerst';
 import { lookAt } from '../blokken/sprites';
+import { useStrollers, type Stroller } from '../blokken/stroll';
 import { HeadScroll } from '../components/HeadScroll';
 import { YellowHead } from '../components/YellowHead';
 import { VisitorSheet } from '../components/studies/BlokBezoeker';
 import { BlokDoelen, shopErrorText } from '../components/studies/BlokDoelen';
 import { NoteRow, noteFigures, sharedGroupId } from '../components/studies/BlokBezoek';
-import { Island, type IslandFigure } from '../components/studies/BlokEiland';
+import { Island, type IslandFigure, type IslandPerson } from '../components/studies/BlokEiland';
 import { LandmarkCard } from '../components/studies/BlokGroot';
+import { BuildingChoice } from '../components/studies/BlokKlaar';
 import { EilandViewer } from '../components/studies/EilandViewer';
 import { PERIODS, PeriodStepper, PeriodSwipe, rangeText } from '../components/studies/BlokPeriode';
 import { ShowcaseTiles } from '../components/studies/BlokTegels';
@@ -37,6 +39,9 @@ const MAX_PLOTS = 120;
 /** Zoveel vakken krijgen een eigen kleur en regel; de rest staat samen onder "Andere". */
 const MAX_SUBJECTS = 5;
 const FEW_BUILDS = 4;
+/** Zoveel vrienden lopen er hoogstens tegelijk over je eiland. */
+const FRIENDS_OUT = 3;
+const NOBODY: Stroller[] = [];
 const MAX_BUILDS = 20;
 
 const DAYS = IS_EN ? ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] : ['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo'];
@@ -66,6 +71,9 @@ export default function LeuvenScreen() {
   // Het eiland over het hele scherm, en het gebouw dat je daar aantikte.
   const [zoomed, setZoomed] = useState(false);
   const [picked, setPicked] = useState<string | null>(null);
+  // Het gebouw dat je verplaatst: de volgende tik kiest waarmee het van plaats wisselt.
+  const [moving, setMoving] = useState<string | null>(null);
+  const [swapping, setSwapping] = useState(false);
   const collection = useResource('studeren-verzameling', fetchStudyCollection);
   const resource = useResource('studeren-stad', () => fetchStudyCity(period, back), `${period}:${back}`);
   const you = useResource<AppStudyOverview>('studeren', fetchStudyOverview, 'detail');
@@ -120,9 +128,30 @@ export default function LeuvenScreen() {
     [city, islandPlots, currentOverview],
   );
 
-  // Je figuur wandelt mee over je eiland, zodra je er een bewaarde.
+  // Je figuur wandelt mee over je eiland, zodra je er een bewaarde. En soms komen er een paar
+  // van je vrienden langs (26 december 2026), telkens anderen (`src/blokken/stroll.ts`).
   const myLook = overview?.look ?? null;
-  const people = useMemo(() => (myLook ? [{ key: 'jij', look: myLook }] : undefined), [myLook]);
+  const friends = useMemo<Stroller[]>(() => {
+    const members = overview?.groups?.find((group) => group.kind === 'allFriends')?.members;
+    if (!members) return NOBODY;
+    return members.flatMap((member) => (!member.isYou && member.look ? [{ key: member.userId, look: member.look }] : []));
+  }, [overview?.groups]);
+  const focused = useIsFocused();
+  const out = useStrollers(friends, FRIENDS_OUT, { active: focused, sometimes: true });
+  const people = useMemo<(IslandPerson | null)[]>(() => [myLook ? { key: 'jij', look: myLook } : null, ...out], [myLook, out]);
+
+  /** Een gebouw aangetikt op het grote eiland: tonen, of er een ander mee van plaats wisselen. */
+  const onPlot = (key: string) => {
+    if (!moving) return setPicked(key);
+    if (swapping || key === moving || !city?.builds.some((build) => build.id === key)) return;
+    setSwapping(true);
+    swapStudyBuilds(moving, key)
+      .then(() => resource.reload())
+      .then(() => setMoving(null))
+      .catch((error: unknown) => Alert.alert(t('Dat lukte niet', 'That did not work'), messageFor(error instanceof Error ? error : null)))
+      .finally(() => setSwapping(false));
+  };
+  const movingBuild = city?.builds.find((build) => build.id === moving) ?? null;
 
   /** Het eiland, op Mijn Leuven en over het hele scherm; daar tik je ook op een gebouw. */
   const renderIsland = (islandWidth: number, alive: boolean, onPlot?: (key: string) => void) =>
@@ -282,17 +311,36 @@ export default function LeuvenScreen() {
         <EilandViewer
           title={t('Mijn Leuven', 'My Leuven')}
           dusk={dusk}
-          island={(islandWidth) => renderIsland(islandWidth, true, setPicked)}
+          island={(islandWidth) => renderIsland(islandWidth, true, onPlot)}
           footer={
-            pickedBuild || pickedLandmark ? (
+            movingBuild ? (
+              <MoveCard build={movingBuild} theme={themeToday(overview?.theme)} busy={swapping} onCancel={() => setMoving(null)} />
+            ) : pickedBuild || pickedLandmark ? (
               <PlotCard
+                key={picked}
                 build={pickedBuild}
                 landmark={pickedLandmark}
                 theme={themeToday(overview?.theme)}
                 onClose={() => setPicked(null)}
+                collection={collection.data}
+                locked={(overview?.lockedBuildings ?? []).map((entry) => entry.key)}
+                secret={overview?.secretBuildings}
+                onMove={
+                  city.builds.length > 1
+                    ? () => {
+                        setMoving(picked);
+                        setPicked(null);
+                      }
+                    : undefined
+                }
+                onReplaced={() => {
+                  void resource.reload();
+                  void reloadCollection();
+                }}
                 onCleared={() => {
                   setPicked(null);
                   void resource.reload();
+                  void reloadCollection();
                   void reload().then(() => setChanged(null));
                 }}
               />
@@ -301,6 +349,7 @@ export default function LeuvenScreen() {
           onClose={() => {
             setZoomed(false);
             setPicked(null);
+            setMoving(null);
           }}
         />
       ) : null}
@@ -317,7 +366,9 @@ function buildIslandFigures(
   plots: ReturnType<typeof plotsOf>,
   overview: AppStudyOverview | null,
 ): IslandFigure[] {
-  const keys = plots.map((plot) => plot.key);
+  // Van oud naar nieuw: de percelen zelf staan in de volgorde die je er zelf aan gaf.
+  const started = new Map(city.builds.map((build) => [build.id, build.startedAt]));
+  const keys = plots.map((plot) => plot.key).sort((a, b) => (started.get(a) ?? '').localeCompare(started.get(b) ?? ''));
   // Elke vogel op een eigen dak, van je nieuwste gebouw naar achter: wie de haan en de
   // specht is, ziet ze allebei. Zijn er meer vogels dan daken, dan valt de laatste weg.
   const birds: IslandFigure[] = overview
@@ -450,16 +501,74 @@ function PlotCard({
   build,
   landmark,
   theme,
+  collection,
+  locked,
+  secret,
   onClose,
+  onMove,
+  onReplaced,
   onCleared,
 }: {
   build: AppStudyBuild | null;
   landmark: AppStudyLandmark | null;
   theme: string;
+  /** Hoe vaak je elk gebouw al had, voor wie er een wil vervangen. */
+  collection: AppStudyCollection | null;
+  /** Gebouwen die nog dicht zijn, en de verborgen die je wel mag bouwen. */
+  locked: string[];
+  secret?: readonly string[];
   onClose: () => void;
+  /** Van plaats wisselen; ontbreekt als er niets is om mee te wisselen. */
+  onMove?: () => void;
+  onReplaced: () => void;
+  /** Het staat er niet meer: afgebroken, of de ruïne geruimd. */
   onCleared: () => void;
 }) {
   const [clearing, setClearing] = useState(false);
+  const [replacing, setReplacing] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const failed = (error: unknown) =>
+    Alert.alert(t('Dat lukte niet', 'That did not work'), messageFor(error instanceof Error ? error : null));
+  // Alles wat niet langer duurt dan de tijd die je eraan zat, het grootste eerst, zoals na een stopwatch.
+  const options =
+    replacing && build
+      ? studyBuildingsFor(secret)
+          .filter((entry) => entry.minutes * 60 <= build.seconds + 10 && !locked.includes(entry.key))
+          .map((entry) => entry.key)
+          .reverse()
+      : [];
+  const replace = (key: string) => {
+    if (!build || busy || key === build.building) return;
+    setBusy(true);
+    replaceStudyBuild(build.id, key)
+      .then(onReplaced)
+      .catch(failed)
+      .finally(() => setBusy(false));
+  };
+  const demolish = () => {
+    if (!build) return;
+    Alert.alert(
+      t(`${name} afbreken?`, `Demolish ${name}?`),
+      t(
+        'Het verdwijnt voorgoed van je eiland. Je tijd, je bakstenen en je verzameling blijven zoals ze zijn.',
+        'It disappears from your island for good. Your time, your bricks and your collection stay as they are.',
+      ),
+      [
+        { text: t('Laten staan', 'Keep it'), style: 'cancel' },
+        {
+          text: t('Afbreken', 'Demolish'),
+          style: 'destructive',
+          onPress: () => {
+            setBusy(true);
+            demolishStudyBuild(build.id)
+              .then(onCleared)
+              .catch(failed)
+              .finally(() => setBusy(false));
+          },
+        },
+      ],
+    );
+  };
   const name = build ? buildingName(build.building) : '';
   // Een ruïne ruimen kost bakstenen, dus eerst vragen. Laten staan kost niets.
   const clear = () => {
@@ -486,49 +595,131 @@ function PlotCard({
     );
   };
   return (
-    <Card style={styles.plotCard}>
-      {build ? (
-        <BuildingImage
-          building={build.building}
-          progress={buildProgress(build)}
-          ruin={!build.completed}
-          look={{ theme, night: false }}
-          width={64}
-        />
-      ) : landmark ? (
-        <LandmarkImage landmark={landmark} look={{ theme, night: false }} width={64} />
-      ) : null}
-      <View style={styles.flex}>
+    <Card>
+      <View style={styles.plotCard}>
         {build ? (
-          <>
-            <Text style={styles.buildName}>
-              {name}
-              {build.completed ? '' : t(', ingestort', ', collapsed')}
-            </Text>
-            <Text style={styles.hint}>{WHEN.format(new Date(build.startedAt))}</Text>
-            <Text style={styles.plotLine}>
-              {build.subject ? t(`${buildingSpan(build.building, build.seconds)} aan ${build.subject}`, `${buildingSpan(build.building, build.seconds)} on ${build.subject}`) : buildingSpan(build.building, build.seconds)}
-            </Text>
-            {build.coins > 0 ? <Coins amount={build.coins} prefix="+" color={COLORS.body} size={22} /> : null}
-            {build.completed ? null : (
-              <View style={styles.clear}>
-                <Button
-                  label={t(`Puin ruimen voor ${STUDY_RUIN_CLEAR_PRICE} bakstenen`, `Clear the rubble for ${STUDY_RUIN_CLEAR_PRICE} bricks`)}
-                  onPress={clear}
-                  busy={clearing}
-                />
-              </View>
-            )}
-          </>
+          <BuildingImage
+            building={build.building}
+            progress={buildProgress(build)}
+            ruin={!build.completed}
+            look={{ theme, night: false }}
+            width={64}
+          />
         ) : landmark ? (
-          <>
-            <Text style={styles.buildName}>{buildingName(landmark.key)}</Text>
-            <Text style={styles.hint}>{landmark.completed ? t('Af', 'Finished') : landmarkLine(landmark)}</Text>
-            {landmark.completed ? null : <ProgressBar share={landmarkProgress(landmark)} />}
-          </>
+          <LandmarkImage landmark={landmark} look={{ theme, night: false }} width={64} />
         ) : null}
+        <View style={styles.flex}>
+          {build ? (
+            <>
+              <Text style={styles.buildName}>
+                {name}
+                {build.completed ? '' : t(', ingestort', ', collapsed')}
+              </Text>
+              <Text style={styles.hint}>{WHEN.format(new Date(build.startedAt))}</Text>
+              <Text style={styles.plotLine}>
+                {build.subject ? t(`${buildingSpan(build.building, build.seconds)} aan ${build.subject}`, `${buildingSpan(build.building, build.seconds)} on ${build.subject}`) : buildingSpan(build.building, build.seconds)}
+              </Text>
+              {build.coins > 0 ? <Coins amount={build.coins} prefix="+" color={COLORS.body} size={22} /> : null}
+              {build.completed ? null : (
+                <View style={styles.clear}>
+                  <Button
+                    label={t(`Puin ruimen voor ${STUDY_RUIN_CLEAR_PRICE} bakstenen`, `Clear the rubble for ${STUDY_RUIN_CLEAR_PRICE} bricks`)}
+                    onPress={clear}
+                    busy={clearing}
+                  />
+                </View>
+              )}
+            </>
+          ) : landmark ? (
+            <>
+              <Text style={styles.buildName}>{buildingName(landmark.key)}</Text>
+              <Text style={styles.hint}>{landmark.completed ? t('Af', 'Finished') : landmarkLine(landmark)}</Text>
+              {landmark.completed ? null : <ProgressBar share={landmarkProgress(landmark)} />}
+            </>
+          ) : null}
+        </View>
+        <Pressable accessibilityRole="button" accessibilityLabel={t('Sluiten', 'Close')} onPress={onClose} hitSlop={10}>
+          <X color={COLORS.muted} size={20} />
+        </Pressable>
       </View>
-      <Pressable accessibilityRole="button" accessibilityLabel={t('Sluiten', 'Close')} onPress={onClose} hitSlop={10}>
+      {build ? (
+        <View style={styles.plotActions}>
+          {onMove ? <PlotAction icon={ArrowLeftRight} label={t('Verplaatsen', 'Move')} disabled={busy} onPress={onMove} /> : null}
+          {build.completed ? (
+            <>
+              <PlotAction
+                icon={RefreshCw}
+                label={t('Vervangen', 'Replace')}
+                open={replacing}
+                disabled={busy}
+                onPress={() => setReplacing((current) => !current)}
+              />
+              <PlotAction icon={Trash2} label={t('Afbreken', 'Demolish')} disabled={busy} onPress={demolish} />
+            </>
+          ) : null}
+        </View>
+      ) : null}
+      {replacing && build ? (
+        <>
+          <Text style={styles.hint}>
+            {t('Alles wat niet langer duurt dan je eraan zat. Je bakstenen blijven gelijk.', 'Anything that takes no longer than you spent on it. Your bricks stay the same.')}
+          </Text>
+          <BuildingChoice
+            options={options}
+            value={build.building}
+            had={collection ? new Map(collection.buildings.map((entry) => [entry.key, entry.count])) : null}
+            saving={busy}
+            theme={theme}
+            onPick={replace}
+          />
+        </>
+      ) : null}
+    </Card>
+  );
+}
+
+/** Een knop onder een gebouw dat je aantikte: een icoon met één woord. */
+function PlotAction({
+  icon: Icon,
+  label,
+  open,
+  disabled,
+  onPress,
+}: {
+  icon: typeof Trash2;
+  label: string;
+  open?: boolean;
+  disabled: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ disabled, expanded: open }}
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => [styles.plotAction, open && styles.plotActionOpen, (pressed || disabled) && styles.pressed]}
+    >
+      <Icon color={COLORS.strong} size={18} />
+      <Text style={styles.plotActionText} numberOfLines={1} adjustsFontSizeToFit>
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
+/** Terwijl je een gebouw verplaatst: wat er wisselt, en hoe je ermee stopt. */
+function MoveCard({ build, theme, busy, onCancel }: { build: AppStudyBuild; theme: string; busy: boolean; onCancel: () => void }) {
+  return (
+    <Card style={styles.plotCard}>
+      <BuildingImage building={build.building} progress={buildProgress(build)} ruin={!build.completed} look={{ theme, night: false }} width={48} />
+      <View style={styles.flex} accessibilityLiveRegion="polite">
+        <Text style={styles.buildName}>{t(`${buildingName(build.building)} verplaatsen`, `Move ${buildingName(build.building)}`)}</Text>
+        <Text style={styles.hint}>
+          {busy ? t('Even wisselen...', 'Swapping...') : t('Tik op het gebouw waarmee het van plaats wisselt.', 'Tap the building to swap places with.')}
+        </Text>
+      </View>
+      <Pressable accessibilityRole="button" accessibilityLabel={t('Niet verplaatsen', 'Do not move')} onPress={onCancel} disabled={busy} hitSlop={10}>
         <X color={COLORS.muted} size={20} />
       </Pressable>
     </Card>
@@ -540,7 +731,7 @@ function Builds({ city, theme, all, onToggle }: { city: AppStudyCity; theme: str
   return (
     <CardList>
       {[...city.builds]
-        .reverse()
+        .sort((a, b) => b.startedAt.localeCompare(a.startedAt))
         .slice(0, all ? MAX_BUILDS : FEW_BUILDS)
         .map((build) => (
           <View key={build.id} style={styles.build}>
@@ -641,6 +832,20 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.surface,
   },
   plotCard: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
+  plotActions: { flexDirection: 'row', gap: SPACING.sm, marginTop: SPACING.md },
+  plotAction: {
+    flex: 1,
+    minWidth: 0,
+    minHeight: 52,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 3,
+    paddingHorizontal: 6,
+    borderRadius: 14,
+    backgroundColor: COLORS.wash,
+  },
+  plotActionOpen: { backgroundColor: COLORS.lowBg },
+  plotActionText: { fontFamily: FONTS.semibold, fontSize: 13, color: COLORS.strong },
   clear: { marginTop: SPACING.sm, alignSelf: 'flex-start' },
   plotLine: { ...TYPE.body, color: COLORS.ink },
   hint: { ...TYPE.small, color: COLORS.muted },
