@@ -999,8 +999,8 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
   heeft en ook echt getekend is (een naam die `voxel.ts` niet kent, wordt stil het gewone stuk), en
   dat niets buiten het raster valt. Komt er een stuk bij, draai dan beide.
   **Nieuwe stukken staan in `src/avatar/stukken/`** (20 december 2026), niet in `voxel.ts`: per
-  deel een bestand (`haar`, `hoofd`, `bril`, `baard`, `top-shirts`, `top-truien`, `onder`,
-  `schoenen`, `extra-gezicht`, `extra-hals`) met een register dat voorgaat op wat `voxel.ts` zelf
+  deel een bestand (`haar`, `hoofd`, `bril`, `baard`, `top-shirts`, `top-truien`, `top-kleedjes`,
+  `onder`, `schoenen`, `extra-gezicht`, `extra-hals`) met een register dat voorgaat op wat `voxel.ts` zelf
   tekent, en `NAMEN` met de naam in twee talen, de prijs en bij een extra de plaats. `catalog.ts`
   leest die namen; de prijs moet ook in het contract op de site, en `contract:check` kijkt na dat ze
   gelijk is. Zo kwamen er op die dag bijna 400 stukken bij uit de eerste versie van de figuur.
@@ -1011,6 +1011,13 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
   rest in groepen onder Extra's; een nieuwe plaats komt onder "Nog meer" tot je ze daar groepeert.
   Een hoofddeksel dat zelf haar weghaalt (een hoofddoek, een helm), gebruikt `k.isHaar` en niet de
   kleur van het haar: een rugzak of een kap kan dezelfde kleur hebben.
+  **Een stuk kan meer versies hebben** (26 december 2026, intake #70: het prinsessenkleedje, in
+  hemelsblauw satijn, geel of roze tule, nummers 1, 2 en 4 uit
+  https://claude.ai/artifact/TEGpx9D4TtzJF2hb7XjGEU), zoals de panda en de eenden: je koopt het één
+  keer (200) en kiest welke je draagt. Dat staat in `STUDY_LOOK_VARIANTS` in het contract; elke
+  versie heeft daarnaast haar eigen naam en dezelfde prijs in `STUDY_LOOK_ITEMS`. In de kiezer is het
+  één tegel (`choicesOf` laat de andere versies weg), met de versies eronder zodra je het draagt
+  (`Versions` in `figuur.tsx`). Een kleedje is een bovenstuk met `broek`: de broek die je koos, valt weg.
   **Je avatar tekenen** (`src/screens/tekenen.tsx`, `src/avatar/drawing.ts`, 9 december 2026):
   20 bij 20 pixels zoals de andere avatars, in de kleuren van `STUDY_DRAWING_PALETTE`, op drie
   plaatsen naast elkaar, als laatste tegel van Burgie in de winkel. Tekenen en bewaren is gratis, zodat je al tekent terwijl je spaart;

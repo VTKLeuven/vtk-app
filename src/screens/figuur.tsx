@@ -1,9 +1,17 @@
 import { Image } from 'expo-image';
 import { Check, RotateCw } from 'lucide-react-native';
-import { memo, useCallback, useMemo, useState } from 'react';
+import { Fragment, memo, useCallback, useMemo, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { STUDY_AVATAR_FIGURE, STUDY_LOOK_DEFAULT, type AppStudyLook, type AppStudyLookPart, type AppStudyShop } from '../api/contract';
+import {
+  STUDY_AVATAR_FIGURE,
+  STUDY_LOOK_DEFAULT,
+  studyLookBase,
+  studyLookVariants,
+  type AppStudyLook,
+  type AppStudyLookPart,
+  type AppStudyShop,
+} from '../api/contract';
 import { fetchStudyShop, updateStudyShop } from '../api/endpoints';
 import { messageFor, useResource } from '../api/useResource';
 import { EXTRA_PLACE, LABELS, choicesOf, cleanLook, owns, priceOf, toBuy, toggleExtra, type LookPrice } from '../avatar/catalog';
@@ -499,33 +507,110 @@ const Tiles = memo(function Tiles({
   const tile = Math.floor((Math.min(width, 560) - SPACING.lg * 2 - SPACING.sm * 2) / 3);
   const names = useMemo(() => choicesOf(part, shop).filter((name) => !only || only(name)), [part, shop, only]);
   if (names.length === 0 && !none) return null;
+  // Draag je een stuk met meer versies, dan staan die onder de rij van zijn tegel.
+  const worn = current === null ? null : studyLookBase(part, current);
+  const versions = worn === null ? [] : studyLookVariants(part, worn);
+  const perRow = Math.max(1, Math.floor((width - SPACING.lg * 2 + SPACING.sm) / (tile + SPACING.sm)));
+  const first = none ? 1 : 0;
+  const wornAt = versions.length > 1 && worn !== null ? names.indexOf(worn) : -1;
+  const under = wornAt < 0 ? -1 : Math.min(names.length - 1, (Math.floor((wornAt + first) / perRow) + 1) * perRow - 1 - first);
   return (
     <View style={styles.tiles}>
       {none ? (
         <Tile part={part} look={look} name={null} label={none} on={current === null} size={tile} preview={preview} onPick={onPick} />
       ) : null}
-      {names.map((name) => {
+      {names.map((name, index) => {
         const price = priceOf(part, name);
         const mine = owns(shop, part, name);
+        const on = selected ? selected.includes(name) : worn === name;
         return (
-          <Tile
-            key={name}
-            part={part}
-            look={look}
-            name={name}
-            label={LABELS[part][name].name}
-            hint={LABELS[part][name].hint}
-            price={mine ? undefined : price}
-            on={selected ? selected.includes(name) : current === name}
-            size={tile}
-            preview={preview}
-            onPick={onPick}
-          />
+          <Fragment key={name}>
+            <Tile
+              part={part}
+              look={look}
+              // De tegel van wat je draagt, toont de versie die je koos.
+              name={on && current !== null ? current : name}
+              label={LABELS[part][name].name}
+              hint={LABELS[part][name].hint}
+              price={mine ? undefined : price}
+              on={on}
+              size={tile}
+              preview={studyLookVariants(part, name).length > 1 ? 'figuur' : preview}
+              onPick={onPick}
+            />
+            {index === under && current !== null ? (
+              <Versions part={part} look={look} names={versions} current={current} onPick={onPick} />
+            ) : null}
+          </Fragment>
         );
       })}
     </View>
   );
 });
+
+/** De versies van een stuk dat je draagt (`STUDY_LOOK_VARIANTS`), zoals bij de panda in de winkel. */
+function Versions({
+  part,
+  look,
+  names,
+  current,
+  onPick,
+}: {
+  part: AppStudyLookPart;
+  look: AppStudyLook;
+  names: string[];
+  current: string;
+  onPick: (name: string) => void;
+}) {
+  return (
+    <View style={styles.versions}>
+      <Text style={styles.hint}>
+        {t(`${names.length} versies in één: je kiest zelf welke je draagt.`, `${names.length} versions in one: you choose which one you wear.`)}
+      </Text>
+      <View style={styles.versionRow} accessibilityRole="radiogroup">
+        {names.map((name) => (
+          <Version key={name} part={part} look={look} name={name} on={name === current} onPick={onPick} />
+        ))}
+      </View>
+    </View>
+  );
+}
+
+const VERSION_HEIGHT = 104;
+
+function Version({
+  part,
+  look,
+  name,
+  on,
+  onPick,
+}: {
+  part: AppStudyLookPart;
+  look: AppStudyLook;
+  name: string;
+  on: boolean;
+  onPick: (name: string) => void;
+}) {
+  const image = useFigureImage(tileVariant(part, look, name), 'figuur', 3);
+  const label = LABELS[part][name]?.version ?? LABELS[part][name]?.name ?? name;
+  const height = VERSION_HEIGHT - 12;
+  return (
+    <Pressable
+      accessibilityRole="radio"
+      accessibilityState={{ checked: on }}
+      accessibilityLabel={label}
+      onPress={() => onPick(name)}
+      style={({ pressed }) => [styles.version, on && styles.tileOn, pressed && styles.pressed]}
+    >
+      <View style={[styles.tileImage, { height: VERSION_HEIGHT }]}>
+        {image ? <Image source={{ uri: image.uri }} contentFit="contain" style={{ width: '88%', height }} /> : null}
+      </View>
+      <Text style={styles.tileName} numberOfLines={2}>
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
 
 function tileVariant(part: AppStudyLookPart, look: AppStudyLook, name: string | null): AppStudyLook {
   return part === 'extras'
@@ -643,6 +728,9 @@ const styles = StyleSheet.create({
   tileImage: { alignSelf: 'stretch', borderRadius: 10, backgroundColor: PIXEL.tiles.sky, alignItems: 'center', justifyContent: 'center' },
   tick: { position: 'absolute', top: 4, right: 4, width: 20, height: 20, borderRadius: 10, backgroundColor: COLORS.selected, alignItems: 'center', justifyContent: 'center' },
   tileName: { fontFamily: FONTS.semibold, fontSize: 12, lineHeight: 15, color: COLORS.ink, textAlign: 'center' },
+  versions: { width: '100%', backgroundColor: COLORS.raised, borderRadius: 20, padding: SPACING.md, gap: SPACING.sm, ...CARD_SHADOW },
+  versionRow: { flexDirection: 'row', gap: SPACING.sm },
+  version: { flex: 1, backgroundColor: COLORS.wash, borderRadius: 16, padding: 6, gap: 4, alignItems: 'center', borderWidth: 2, borderColor: 'transparent' },
   tileHint: { fontSize: 11, lineHeight: 14, fontFamily: FONTS.regular, color: COLORS.muted, textAlign: 'center' },
   wearRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
   bar: {
