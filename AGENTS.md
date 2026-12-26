@@ -450,7 +450,8 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
   Onder "Waaraan werk je?" staan je favorieten (ster, op het toestel) boven de vakken
   per semester, met het lopende open (`src/blokken/subjects.ts`).
   Onder die twee tegels staan Verzameling en Winkel (`ShowcaseTiles`), laag op Blokken
-  en groot op Mijn Leuven. Zet op Blokken zelf niets meer bij; de gebruiker vond de
+  en groot op Mijn Leuven. Loopt je teller, dan staan enkel je groep en Mijn Leuven als rij onder de
+  werf (26 december 2026; tot dan enkel je groep). Zet op Blokken zelf niets meer bij; de gebruiker vond de
   eerste versie veel te druk. Maar **verstop of schrap op de groep en Mijn Leuven
   niets**: die twee dragen alles wat vroeger onder de teller stond. (Wie op een
   post van het praesidium staat, zit vanzelf in de groep "Praesidium", zonder

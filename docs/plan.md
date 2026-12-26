@@ -1349,3 +1349,9 @@ Voorstel op https://claude.ai/artifact/77kazfM3GYs8jGoqCzYDG1 (voor en na, elk s
   groepsgenoot werken er; tot dan viel het scherm van een groep daar om.
 - **Getest** in een browser met de echte schermen (react-native-web, demo-account) op 390x844: Home met het
   blad van de Alma's, de groep Vrienden, een gewone groep en de instellingen. Op een toestel nog niet gezien.
+
+## 26 december 2026: Mijn Leuven terwijl je teller loopt
+
+- **Wat**: onder de werf staat nu ook een rij Mijn Leuven, onder die van je groep. Tot dan kon je er
+  enkel heen zonder lopende teller. Op burgieclan stond de tegel er al altijd.
+- **Waar**: `footer` van `BlokBezig` in `BlokkenView.tsx`.

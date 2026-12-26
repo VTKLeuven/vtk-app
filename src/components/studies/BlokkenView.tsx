@@ -210,7 +210,8 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
   const session = overview?.session ?? null;
   // In de kerstperiode staan de werf en het kiezen van je gebouw in de sneeuw (`BlokWerfKerst`).
   const kerst = isKerst(todayKey());
-  // Zonder lopende teller alles; met een teller enkel de werf, behalve in developer mode.
+  // Zonder lopende teller alles; met een teller enkel de werf, met je groep en Mijn Leuven als rij
+  // eronder, behalve in developer mode.
   const showAll = !session || dev;
   const [lockCheck, setLockCheck] = useState(0);
   // Controleert de echte staat van het slot bij sessiewissel, terugkeer en na de Android-startmarge,
@@ -642,6 +643,18 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
 
   const landmark = currentLandmark(overview);
   const cityTheme = kerst ? 'winter' : themeToday(overview.theme);
+  // Je grote bouwwerk, of je laatste gebouwen op een klein eiland.
+  const leuvenPicture = (islandWidth: number, landmarkWidth: number) =>
+    landmark ? (
+      <LandmarkImage landmark={landmark} look={{ theme: cityTheme, night: false }} width={landmarkWidth} />
+    ) : (
+      <Island
+        plots={plotsOf((city.data?.builds ?? []).slice(-12))}
+        look={{ theme: cityTheme, night: false }}
+        width={islandWidth}
+        label=""
+      />
+    );
   // Met een lopende teller (developer mode) staat de werf al onder de kop, en blijft dit de gewone vorm.
   const kerstStart = kerst && !session;
   const picker = !showAll ? null : (
@@ -709,9 +722,10 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
               <BlokVergeten session={session} busy={busy} onKeep={() => void keepAway()} onStopAt={(at) => void stopAt(at)} />
             ) : undefined
           }
-          footer={
+          footer={[
             group ? (
               <Pressable
+                key="groep"
                 accessibilityRole="button"
                 accessibilityLabel={`${group.name}, ${liveLine(group)}`}
                 onPress={openGroup}
@@ -723,8 +737,22 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
                 <AvatarStack members={present} size={28} />
                 <ChevronRight color={COLORS.muted} size={18} />
               </Pressable>
-            ) : null
-          }
+            ) : null,
+            // In developer mode staat de tegel er al onder.
+            showAll ? null : (
+              <Pressable
+                key="leuven"
+                accessibilityRole="button"
+                accessibilityLabel={t('Mijn Leuven', 'My Leuven')}
+                onPress={() => router.push('/leuven')}
+                style={({ pressed }) => [styles.groupRow, pressed && styles.pressed]}
+              >
+                <Text style={styles.groupRowTitle}>{t('Mijn Leuven', 'My Leuven')}</Text>
+                {leuvenPicture(44, 34)}
+                <ChevronRight color={COLORS.muted} size={18} />
+              </Pressable>
+            ),
+          ]}
         />
       ) : null}
 
@@ -756,18 +784,7 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
               onPress={openGroup}
             />
             <Door
-              picture={
-                landmark ? (
-                  <LandmarkImage landmark={landmark} look={{ theme: cityTheme, night: false }} width={34} />
-                ) : (
-                  <Island
-                    plots={plotsOf((city.data?.builds ?? []).slice(-12))}
-                    look={{ theme: cityTheme, night: false }}
-                    width={48}
-                    label=""
-                  />
-                )
-              }
+              picture={leuvenPicture(48, 34)}
               title={t('Mijn Leuven', 'My Leuven')}
               line={
                 landmark

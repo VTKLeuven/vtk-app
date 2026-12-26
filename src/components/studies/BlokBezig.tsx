@@ -70,7 +70,7 @@ export function BlokBezig({
   planning: AppPlanning | null;
   /** Van vak wisselen zonder te stoppen; de tijd tot nu blijft bij het vorige vak. */
   onSubject: (subject: string) => void;
-  /** Je groep, als rij onder je taken. */
+  /** Je groep en Mijn Leuven, elk als rij onder je taken. */
   footer?: React.ReactNode;
   /**
    * De vraag of je je timer vergat (`BlokVergeten`), wanneer de sessie daarop wacht
