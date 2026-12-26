@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Alert, Pressable, Share, StyleSheet, Text, View, type AlertButton } from 'react-native';
+import { Alert, Modal, Pressable, Share, StyleSheet, Text, View, type AlertButton } from 'react-native';
 
 import { IS_EN, t } from '../i18n';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../theme/tokens';
@@ -11,7 +11,8 @@ import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../theme/tokens';
  * die je erin zette (Uitschrijven, Verwijderen, Opnieuw) is er nooit. De app
  * gebruikt het honderd keer, voor een bevestiging en voor een fout. Hier komt
  * het als een eigen venster in de stijl van de app, met al zijn knoppen; Escape
- * is Annuleren.
+ * is Annuleren. Het staat in een `Modal`: die van de app liggen los op de pagina, en een venster
+ * in de gewone boom kwam daar onder te liggen (een gebouw afbreken op het volle scherm).
  *
  * **`Share.share`.** De browser kan delen op een telefoon en op sommige laptops
  * (`navigator.share`). Kan het niet, dan staat de tekst op het klembord.
@@ -68,17 +69,6 @@ export function WebRoot() {
 
   const dialog = queue[0];
 
-  useEffect(() => {
-    if (!dialog) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
-      const cancel = dialog.buttons.find((b) => b.style === 'cancel');
-      close(cancel ?? (dialog.buttons.length === 1 ? dialog.buttons[0] : undefined));
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  });
-
   if (!dialog) return null;
 
   function close(button?: AlertButton) {
@@ -86,42 +76,50 @@ export function WebRoot() {
     button?.onPress?.();
   }
 
+  // Escape. Via de `Modal`, zodat het scherm eronder niet mee dichtgaat.
+  function cancel() {
+    const button = dialog.buttons.find((b) => b.style === 'cancel');
+    if (button || dialog.buttons.length === 1) close(button ?? dialog.buttons[0]);
+  }
+
   // Annuleren links, de rest rechts in de volgorde van de app; de laatste is de hoofdknop.
   const ordered = [...dialog.buttons.filter((b) => b.style === 'cancel'), ...dialog.buttons.filter((b) => b.style !== 'cancel')];
   const many = ordered.length > 2;
 
   return (
-    <View style={styles.backdrop} role="dialog" aria-modal accessibilityLabel={dialog.title}>
-      <Pressable style={StyleSheet.absoluteFill} accessibilityElementsHidden onPress={() => undefined} />
-      <View style={styles.card}>
-        <Text style={styles.title}>{dialog.title}</Text>
-        {dialog.message ? <Text style={styles.message}>{dialog.message}</Text> : null}
-        <View style={[styles.buttons, many ? styles.buttonsColumn : null]}>
-          {ordered.map((button, index) => {
-            const main = index === ordered.length - 1 && button.style !== 'cancel';
-            const danger = button.style === 'destructive';
-            return (
-              <Pressable
-                key={`${button.text}-${index}`}
-                accessibilityRole="button"
-                {...({ autoFocus: main } as object)}
-                onPress={() => close(button)}
-                style={(state) => [
-                  styles.button,
-                  many ? styles.buttonWide : null,
-                  danger ? styles.danger : main ? styles.main : styles.ghost,
-                  (state as { hovered?: boolean }).hovered ? styles.hover : null,
-                ]}
-              >
-                <Text style={[styles.buttonText, danger ? styles.dangerText : main ? styles.mainText : null]}>
-                  {button.text ?? 'OK'}
-                </Text>
-              </Pressable>
-            );
-          })}
+    <Modal visible transparent animationType="none" onRequestClose={cancel}>
+      <View style={styles.backdrop} role="dialog" aria-modal accessibilityLabel={dialog.title}>
+        <Pressable style={StyleSheet.absoluteFill} accessibilityElementsHidden onPress={() => undefined} />
+        <View style={styles.card}>
+          <Text style={styles.title}>{dialog.title}</Text>
+          {dialog.message ? <Text style={styles.message}>{dialog.message}</Text> : null}
+          <View style={[styles.buttons, many ? styles.buttonsColumn : null]}>
+            {ordered.map((button, index) => {
+              const main = index === ordered.length - 1 && button.style !== 'cancel';
+              const danger = button.style === 'destructive';
+              return (
+                <Pressable
+                  key={`${button.text}-${index}`}
+                  accessibilityRole="button"
+                  {...({ autoFocus: main } as object)}
+                  onPress={() => close(button)}
+                  style={(state) => [
+                    styles.button,
+                    many ? styles.buttonWide : null,
+                    danger ? styles.danger : main ? styles.main : styles.ghost,
+                    (state as { hovered?: boolean }).hovered ? styles.hover : null,
+                  ]}
+                >
+                  <Text style={[styles.buttonText, danger ? styles.dangerText : main ? styles.mainText : null]}>
+                    {button.text ?? 'OK'}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
         </View>
       </View>
-    </View>
+    </Modal>
   );
 }
 
@@ -132,7 +130,6 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    zIndex: 1000,
     alignItems: 'center',
     justifyContent: 'center',
     padding: SPACING.lg,

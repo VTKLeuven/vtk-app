@@ -714,11 +714,6 @@ export function swapStudyBuilds(id: string, swapWith: string): Promise<AppStudyB
   return apiFetch(appApi(`/studeren/gebouwen/${encodeURIComponent(id)}`), { method: 'PATCH', body: { swapWith } });
 }
 
-/** Van een gebouw dat af is een ander maken, dat niet langer duurt dan de tijd die je eraan zat. */
-export function replaceStudyBuild(id: string, building: string): Promise<AppStudyBuildChanged> {
-  return apiFetch(appApi(`/studeren/gebouwen/${encodeURIComponent(id)}`), { method: 'PATCH', body: { building } });
-}
-
 /** Een gebouw dat af is van je eiland halen; je tijd en je bakstenen blijven. */
 export function demolishStudyBuild(id: string): Promise<AppStudyBuildChanged> {
   return apiFetch(appApi(`/studeren/gebouwen/${encodeURIComponent(id)}`), { method: 'DELETE' });

@@ -384,7 +384,7 @@ export function BlokKlaar({
   );
 }
 
-/** Gebouwen om uit te kiezen, als tegels naast elkaar: na een stopwatch, voor je overuren, of om er een te vervangen (Mijn Leuven). */
+/** Gebouwen om uit te kiezen, als tegels naast elkaar: na een stopwatch, of voor je overuren. */
 export function BuildingChoice({
   options,
   value,

@@ -784,9 +784,10 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
   instorting (`BlokInstorting.tsx`) over in die ruïne. Op Mijn Leuven ruim je ze in de kaart van
   het perceel voor `STUDY_RUIN_CLEAR_PRICE` (10) bakstenen (`DELETE /studeren/ruines/:id`); de site
   zet dan `clearedAt` en laat ze weg uit elk eiland, maar je tijd, muntjes en cijfers blijven.
-  **Een gebouw verplaats, vervang of breek je daar af** (26 december 2026, intake #40 en #65,
-  `PATCH` en `DELETE /studeren/gebouwen/:id`): alle drie gratis, en ze raken je tijd, bakstenen en
-  verzameling niet. Verplaatsen is twee gebouwen wisselen. `city.builds` staat sindsdien in de
+  **Een gebouw verplaats of breek je daar af** (26 december 2026, intake #40 en #65,
+  `PATCH` en `DELETE /studeren/gebouwen/:id`): allebei gratis, en ze raken je tijd, bakstenen en
+  verzameling niet. Verplaatsen is twee gebouwen wisselen. Een gebouw vervangen door een ander kan
+  niet: dat stond er even in, en de gebruiker wil het uitdrukkelijk niet. `city.builds` staat sindsdien in de
   volgorde van de percelen en niet meer in die van de tijd: zoek je laatste gebouw met `newestBuild`.
   **Hoe vaak je een gebouw al bouwde**, staat klein naast zijn naam in de kiezer van Blokken en in de
   lijst met alle gebouwen. Hou dat onopvallend; dat vroeg de gebruiker zo.

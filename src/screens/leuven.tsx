@@ -1,11 +1,11 @@
 import { useFestivity } from '../blokken/feest';
 import { useFocusEffect, useIsFocused } from 'expo-router';
-import { ArrowLeftRight, ChevronRight, Maximize2, RefreshCw, Trash2, X } from 'lucide-react-native';
+import { ArrowLeftRight, ChevronRight, Maximize2, Trash2, X } from 'lucide-react-native';
 import { useCallback, useMemo, useState } from 'react';
 import { Alert, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 
-import { STUDY_RUIN_CLEAR_PRICE, STUDY_VISITORS, studyBuildingsFor, type AppStudyBuild, type AppStudyCollection, type AppStudyCity, type AppStudyLandmark, type AppStudyCityPeriod, type AppStudyNote, type AppStudyOverview, type AppStudyVisitorFind, type AppStudyVisitorKey } from '../api/contract';
-import { clearStudyRuin, demolishStudyBuild, fetchStudyCity, fetchStudyCollection, fetchStudyOverview, findStudyVisitor, removeStudyNote, replaceStudyBuild, swapStudyBuilds } from '../api/endpoints';
+import { STUDY_RUIN_CLEAR_PRICE, STUDY_VISITORS, type AppStudyBuild, type AppStudyCity, type AppStudyLandmark, type AppStudyCityPeriod, type AppStudyNote, type AppStudyOverview, type AppStudyVisitorFind, type AppStudyVisitorKey } from '../api/contract';
+import { clearStudyRuin, demolishStudyBuild, fetchStudyCity, fetchStudyCollection, fetchStudyOverview, findStudyVisitor, removeStudyNote, swapStudyBuilds } from '../api/endpoints';
 import { ApiError } from '../api/client';
 import { messageFor, useKeptData, useResource } from '../api/useResource';
 import { buildingName, buildingSpan, landmarkLine, landmarkProgress } from '../blokken/buildings';
@@ -20,7 +20,6 @@ import { BlokDoelen, shopErrorText } from '../components/studies/BlokDoelen';
 import { NoteRow, noteFigures, sharedGroupId } from '../components/studies/BlokBezoek';
 import { Island, type IslandFigure, type IslandPerson } from '../components/studies/BlokEiland';
 import { LandmarkCard } from '../components/studies/BlokGroot';
-import { BuildingChoice } from '../components/studies/BlokKlaar';
 import { EilandViewer } from '../components/studies/EilandViewer';
 import { PERIODS, PeriodStepper, PeriodSwipe, rangeText } from '../components/studies/BlokPeriode';
 import { ShowcaseTiles } from '../components/studies/BlokTegels';
@@ -322,9 +321,6 @@ export default function LeuvenScreen() {
                 landmark={pickedLandmark}
                 theme={themeToday(overview?.theme)}
                 onClose={() => setPicked(null)}
-                collection={collection.data}
-                locked={(overview?.lockedBuildings ?? []).map((entry) => entry.key)}
-                secret={overview?.secretBuildings}
                 onMove={
                   city.builds.length > 1
                     ? () => {
@@ -333,10 +329,6 @@ export default function LeuvenScreen() {
                       }
                     : undefined
                 }
-                onReplaced={() => {
-                  void resource.reload();
-                  void reloadCollection();
-                }}
                 onCleared={() => {
                   setPicked(null);
                   void resource.reload();
@@ -501,50 +493,23 @@ function PlotCard({
   build,
   landmark,
   theme,
-  collection,
-  locked,
-  secret,
   onClose,
   onMove,
-  onReplaced,
   onCleared,
 }: {
   build: AppStudyBuild | null;
   landmark: AppStudyLandmark | null;
   theme: string;
-  /** Hoe vaak je elk gebouw al had, voor wie er een wil vervangen. */
-  collection: AppStudyCollection | null;
-  /** Gebouwen die nog dicht zijn, en de verborgen die je wel mag bouwen. */
-  locked: string[];
-  secret?: readonly string[];
   onClose: () => void;
   /** Van plaats wisselen; ontbreekt als er niets is om mee te wisselen. */
   onMove?: () => void;
-  onReplaced: () => void;
   /** Het staat er niet meer: afgebroken, of de ruïne geruimd. */
   onCleared: () => void;
 }) {
   const [clearing, setClearing] = useState(false);
-  const [replacing, setReplacing] = useState(false);
   const [busy, setBusy] = useState(false);
   const failed = (error: unknown) =>
     Alert.alert(t('Dat lukte niet', 'That did not work'), messageFor(error instanceof Error ? error : null));
-  // Alles wat niet langer duurt dan de tijd die je eraan zat, het grootste eerst, zoals na een stopwatch.
-  const options =
-    replacing && build
-      ? studyBuildingsFor(secret)
-          .filter((entry) => entry.minutes * 60 <= build.seconds + 10 && !locked.includes(entry.key))
-          .map((entry) => entry.key)
-          .reverse()
-      : [];
-  const replace = (key: string) => {
-    if (!build || busy || key === build.building) return;
-    setBusy(true);
-    replaceStudyBuild(build.id, key)
-      .then(onReplaced)
-      .catch(failed)
-      .finally(() => setBusy(false));
-  };
   const demolish = () => {
     if (!build) return;
     Alert.alert(
@@ -646,62 +611,37 @@ function PlotCard({
         <View style={styles.plotActions}>
           {onMove ? <PlotAction icon={ArrowLeftRight} label={t('Verplaatsen', 'Move')} disabled={busy} onPress={onMove} /> : null}
           {build.completed ? (
-            <>
-              <PlotAction
-                icon={RefreshCw}
-                label={t('Vervangen', 'Replace')}
-                open={replacing}
-                disabled={busy}
-                onPress={() => setReplacing((current) => !current)}
-              />
-              <PlotAction icon={Trash2} label={t('Afbreken', 'Demolish')} disabled={busy} onPress={demolish} />
-            </>
+            <PlotAction icon={Trash2} label={t('Afbreken', 'Demolish')} disabled={busy} onPress={demolish} />
           ) : null}
         </View>
-      ) : null}
-      {replacing && build ? (
-        <>
-          <Text style={styles.hint}>
-            {t('Alles wat niet langer duurt dan je eraan zat. Je bakstenen blijven gelijk.', 'Anything that takes no longer than you spent on it. Your bricks stay the same.')}
-          </Text>
-          <BuildingChoice
-            options={options}
-            value={build.building}
-            had={collection ? new Map(collection.buildings.map((entry) => [entry.key, entry.count])) : null}
-            saving={busy}
-            theme={theme}
-            onPick={replace}
-          />
-        </>
       ) : null}
     </Card>
   );
 }
 
-/** Een knop onder een gebouw dat je aantikte: een icoon met één woord. */
+/** Een kleine knop onder een gebouw dat je aantikte: een icoon met één woord. */
 function PlotAction({
   icon: Icon,
   label,
-  open,
   disabled,
   onPress,
 }: {
   icon: typeof Trash2;
   label: string;
-  open?: boolean;
   disabled: boolean;
   onPress: () => void;
 }) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityState={{ disabled, expanded: open }}
+      accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [styles.plotAction, open && styles.plotActionOpen, (pressed || disabled) && styles.pressed]}
+      hitSlop={{ top: 8, bottom: 8 }}
+      style={({ pressed }) => [styles.plotAction, (pressed || disabled) && styles.pressed]}
     >
-      <Icon color={COLORS.strong} size={18} />
-      <Text style={styles.plotActionText} numberOfLines={1} adjustsFontSizeToFit>
+      <Icon color={COLORS.strong} size={14} />
+      <Text style={styles.plotActionText} numberOfLines={1}>
         {label}
       </Text>
     </Pressable>
@@ -834,18 +774,15 @@ const styles = StyleSheet.create({
   plotCard: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
   plotActions: { flexDirection: 'row', gap: SPACING.sm, marginTop: SPACING.md },
   plotAction: {
-    flex: 1,
-    minWidth: 0,
-    minHeight: 52,
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 3,
-    paddingHorizontal: 6,
-    borderRadius: 14,
+    gap: 6,
+    minHeight: 30,
+    paddingHorizontal: 12,
+    borderRadius: 15,
     backgroundColor: COLORS.wash,
   },
-  plotActionOpen: { backgroundColor: COLORS.lowBg },
-  plotActionText: { fontFamily: FONTS.semibold, fontSize: 13, color: COLORS.strong },
+  plotActionText: { fontFamily: FONTS.semibold, fontSize: 12, color: COLORS.strong },
   clear: { marginTop: SPACING.sm, alignSelf: 'flex-start' },
   plotLine: { ...TYPE.body, color: COLORS.ink },
   hint: { ...TYPE.small, color: COLORS.muted },

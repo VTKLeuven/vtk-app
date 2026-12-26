@@ -1088,13 +1088,12 @@ function demoBuilds(): AppStudyBuild[] {
   ];
 }
 
-/** Twee gebouwen wisselen, er een vervangen, of (`null`) er een afbreken; zoals `/studeren/gebouwen/:id`. */
-function changeDemoBuild(id: string, change: { swapWith?: string; building?: string } | null): void {
+/** Twee gebouwen wisselen, of (`null`) er een afbreken; zoals `/studeren/gebouwen/:id`. */
+function changeDemoBuild(id: string, change: { swapWith?: string } | null): void {
   const builds = [...state.studyBuilds];
   const at = builds.findIndex((build) => build.id === id);
   if (at < 0) return;
   if (!change) builds.splice(at, 1);
-  else if (change.building) builds[at] = { ...builds[at], building: change.building };
   else {
     const other = builds.findIndex((build) => build.id === change.swapWith);
     if (other < 0) return;
@@ -2087,7 +2086,7 @@ export async function handleDemoRequest(
   const demoBuild = /^\/api\/app\/v1\/studeren\/gebouwen\/([^/]+)$/.exec(pathname);
   if (demoBuild) {
     const id = decodeURIComponent(demoBuild[1]);
-    const change = (options.body ?? {}) as { swapWith?: string; building?: string };
+    const change = (options.body ?? {}) as { swapWith?: string };
     changeDemoBuild(id, method === 'DELETE' ? null : change);
     return { id };
   }
