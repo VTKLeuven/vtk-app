@@ -1,7 +1,7 @@
 """Maakt de tekeningen van Samen blokken: `python3 scripts/blokken/maak.py`.
 
 De gebouwen zijn blokjesmodellen (`vox.py`, `arenberg.py`, `leuven.py`, en
-`campus.py`, `stad.py`, `binnenstad.py`, `triflexkot.py`, `groot.py` voor de grote bouwwerken en `straat.py` voor wie op straat loopt, `kaart.py` voor de stadsplannen en `kraan.py` voor de kraan die op de werf bouwt),
+`campus.py`, `stad.py`, `binnenstad.py`, `triflexkot.py`, `theokot.py`, `groot.py` voor de grote bouwwerken en `straat.py` voor wie op straat loopt, `kaart.py` voor de stadsplannen en `kraan.py` voor de kraan die op de werf bouwt),
 hier isometrisch getekend. Een werf die niet af raakte, wordt een ruïne (`ruine.py`). Elke tekening is een PNG met een palet. `src/blokken/sprites.json`
 bewaart het beeld een keer, met per kleur een nummer in een gedeelde tabel; de app
 (`src/blokken/sprites.ts`) zet er het palet van het thema en van dag of nacht in. Zo
@@ -19,7 +19,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 from groot import *
 from groot import bol
 from straat import *
-import maten, kaart, campus, angela, kerst, bezoek, ruine, stad, nijl, binnenstad, triflexkot
+import maten, kaart, campus, angela, kerst, bezoek, ruine, stad, nijl, binnenstad, triflexkot, theokot
 import kraan as kraanwerk                                                 # niet `kraan`: zo heet hieronder de vaste kraan
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
@@ -154,6 +154,7 @@ ROOF|={n(c) for c in('#4B5468','#3F4759')}                                  # en
 ROOF|={n(c) for c in('tmdak','tmdak2','tmrand','tmrand2')}                 # en op de platte daken van Thomas Morus
 ROOF|={n(c) for c in('bslei','bslei2','bsdak','bsdak2','bsbeton','bsbeton2','btlei','btlei2','buzink','buzink2','bugrijs','bugrijs2','buzij2')}      # en op de daken van `binnenstad.py`
 ROOF|={n(c) for c in('tkpan','tkpan2','tkpand','tkpand2','tklei','tklei2')}   # en op het pannendak van het Triflexkot
+ROOF|={n(c) for c in theokot.DAK}                                          # en op de leien van het Theokot
 BLAD,BLAD2=n('#4F8E49'),n('#3F7A3C')                                       # de geschoren boompjes van de Oude Markt
 def themed(theme,c,s):
   m={}
@@ -186,6 +187,7 @@ LIT.update({n(c):n(l) for c,l in(('raamgrijs','#F0BC50'),('donkerglas','#E4AA48'
   ('eraam2','#E2A845'),('blauwglas','#E9B657'),('lintglas','#EBB955'),('ijsglas','#EFCF84'),('ijsglas2','#E2BE72'),
   ('groenglas','#E2BC72'),('groenglas2','#EDCB84'),('glaswand','#E0B868'),('glaswand2','#D2A656'),('#2F5FB0','#EDB552'),
   ('grijsraam','#F0BC50'))})   # grijsraam (het Bioscience Centre) viel er op 19 december naast: het is een andere kleur dan raamgrijs
+LIT.update({n(c):n(l) for c,l in theokot.GLOED.items()})                    # de ramen en het naambord van het Theokot
 LIT[n('nlgloed')]=n('#FF7A3C')                                               # de grill van De Nijl gloeit 's nachts
 LIT.update({n('bsglas'):n('#EFC066'),n('bsglas2'):n('#E2B056'),n('bsraam'):n('#F0BC50'),n('btraam'):n('#F0BC50'),n('btraam2'):n('#E2B056'),n('btglas'):n('#EFC066'),n('buglas'):n('#EDBA58'),n('buglas2'):n('#F6CD74'),n('buruit'):n('#EFC066'),n('buruit2'):n('#E2B056'),n('#5C8B86'):n('#E7B558')})     # de zestien van `binnenstad.py`
 def color(theme,night,c,s):
@@ -255,6 +257,10 @@ if __name__=='__main__':
   v=triflexkot.triflexkot(); bouw=[werf(v,q) for q in STAGES]; sprites['triflexkot']=[encode(iso_index(w)) for w in bouw]+[encode(iso_index(v))]
   daken['triflexkot']=[dak(w) for w in bouw]+[dak(v)]; werk['gebouwen']['triflexkot']=dict(z=K.hoogte(bouw),stops=[K.landing(w) for w in bouw])
   ws=[ruine.ruine(v,q,'triflexkot',LIT) for q in ruine.RUINE_STAGES]; ruines['triflexkot']=[encode(iso_index(w)) for w in ws]; ruinedaken['triflexkot']=[dak(w) for w in ws]
+  # Het Theokot (`theokot.py`, 26 december 2026), als allerlaatste: zo houdt elk ouder beeld zijn kleurnummers.
+  v=theokot.theokot(); bouw=[werf(v,q) for q in STAGES]; sprites['theokot']=[encode(iso_index(w)) for w in bouw]+[encode(iso_index(v))]
+  daken['theokot']=[dak(w) for w in bouw]+[dak(v)]; werk['gebouwen']['theokot']=dict(z=K.hoogte(bouw),stops=[K.landing(w) for w in bouw])
+  ws=[ruine.ruine(v,q,'theokot',LIT) for q in ruine.RUINE_STAGES]; ruines['theokot']=[encode(iso_index(w)) for w in ws]; ruinedaken['theokot']=[dak(w) for w in ws]
   palettes={f'{t}-{"nacht" if k else "dag"}':''.join('%02x%02x%02x'%color(t,k,c,s) for c,s in KEYS) for t in('gewoon','herfst','lente','winter') for k in(0,1)}
   out=os.path.join(ROOT,'src','blokken','sprites.json'); os.makedirs(os.path.dirname(out),exist_ok=True)
   json.dump(dict(stages=STAGES,bigStages=GROOT_STAGES,palettes=palettes,crane=crane,bigCrane=big,buildings=sprites,landmarks=groot,street=straat,roofs=daken,ruinStages=ruine.RUINE_STAGES,ruins=ruines,ruinRoofs=ruinedaken,craneWork=werk),open(out,'w'),separators=(',',':'))

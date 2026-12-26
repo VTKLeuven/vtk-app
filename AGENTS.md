@@ -739,7 +739,7 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
   (`lib/app-api/studyRewards.ts`); wat bestaat, staat in het contract. **De
   tekeningen worden gemaakt, niet getekend**: `python3 scripts/blokken/maak.py`
   schrijft `src/blokken/sprites.json`, `src/blokken/plans.json` en `assets/blokken/`.
-  **Er zijn 71 gebouwen** (23 december 2026): de 25 uit het canvas
+  **Er zijn 72 gebouwen** (26 december 2026): de 25 uit het canvas
   https://claude.ai/artifact/TQVPq7Kgc3N9Sqjj5D4foK (Lerkeveld tot De Waaiberg) en Thomas Morus
   (https://claude.ai/artifact/Df4TJAqGMnaQCGLYH1XeGY, 2u30) staan in
   `scripts/blokken/stad.py` en komen als laatste in `sprites.json`, zodat elk ouder beeld zijn
@@ -753,8 +753,10 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
   Sint-Geertruikerk en het Provinciehuis) staan in `scripts/blokken/binnenstad.py`, met kleuren
   `bs...`, `bt...` en `bu...`, en komen na al de rest in `sprites.json`. In het contract staan ze
   op bouwtijd tussen de rest: de site wil de lijst van kort naar lang.
+  Het Theokot (26 december 2026, 2 uur, versie A uit https://claude.ai/artifact/AuUzMr8k4W5fH9kAmk7u6Q) staat in
+  `scripts/blokken/theokot.py`, met kleuren `to...`, en komt als allerlaatste in `sprites.json`, na het Triflexkot.
   **Er is één verborgen gebouw, het Triflexkot** (23 december 2026, een easter egg; `scripts/blokken/triflexkot.py`,
-  kleuren `tk...`, als allerlaatste in `sprites.json`; voorstel 1 uit https://claude.ai/artifact/2SzzvuQnXguT9FpEJHCZgz).
+  kleuren `tk...`, in `sprites.json` na de binnenstad; voorstel 1 uit https://claude.ai/artifact/2SzzvuQnXguT9FpEJHCZgz).
   Het staat in `STUDY_SECRET_BUILDINGS` en niet in `STUDY_BUILDINGS`, dus het telt nergens mee. Enkel het huidige
   praesidium en wie het bestuur aanduidt onder Admin › Website › App › Easter eggs krijgt het in `secretBuildings` van het
   overzicht; gebruik daarom `studyBuildingsFor(overview.secretBuildings)` waar je een gebouw kiest. Een ander krijgt van de
