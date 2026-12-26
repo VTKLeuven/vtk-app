@@ -37,6 +37,13 @@ export function rememberGroup(id: string): void {
   setPref(GROUP_PREF, id);
 }
 
+/**
+ * Een groep waar je vanzelf in zit: het praesidium, of al je vrienden (26 december 2026). Zonder
+ * code en zonder eigenaar. Die met je vrienden is voor iedereen een andere, dus pauze vragen kan
+ * er niet: wie de vraag krijgt, vindt ze in zijn eigen groep niet terug.
+ */
+export const isAutomaticGroup = (group: AppStudyGroup) => group.kind === 'praesidium' || group.kind === 'allFriends';
+
 export const presentMembers = (group: AppStudyGroup) => group.members.filter((member) => member.studying || member.paused);
 
 /** Hoogstens drie avatars die over elkaar liggen. */
@@ -88,6 +95,7 @@ export function GroupSheet({
   onPick,
   onNew,
   onRejoin,
+  onRejoinFriends,
   onClose,
 }: {
   groups: AppStudyGroup[];
@@ -96,6 +104,8 @@ export function GroupSheet({
   onNew: () => void;
   /** Enkel wie uit de praesidiumgroep stapte. */
   onRejoin?: () => void;
+  /** Enkel wie uit de groep met al zijn vrienden stapte. */
+  onRejoinFriends?: () => void;
   onClose: () => void;
 }) {
   return (
@@ -118,6 +128,9 @@ export function GroupSheet({
           </Pressable>
         ))}
       </CardList>
+      {onRejoinFriends ? (
+        <Button label={t('Terug in de groep met je vrienden', 'Rejoin the group with your friends')} variant="ghost" onPress={onRejoinFriends} />
+      ) : null}
       {onRejoin ? (
         <Button label={t('Terug in de praesidiumgroep', 'Rejoin the praesidium group')} variant="ghost" onPress={onRejoin} />
       ) : null}

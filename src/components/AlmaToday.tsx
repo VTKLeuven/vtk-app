@@ -1,5 +1,5 @@
 import { Image } from 'expo-image';
-import { ChevronRight, Soup } from 'lucide-react-native';
+import { ChevronRight, Soup, UtensilsCrossed } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -8,18 +8,36 @@ import { fetchAlma } from '../api/endpoints';
 import { useResource } from '../api/useResource';
 import { almaHighlights, almaStatusLine } from '../alma';
 import { syncAlmaReminders } from '../almaFavorites';
+import { ALMA_DEFAULT, ALMA_KEYS, setHomeAlmas, useHomeAlmas, type AlmaKey } from '../homeLayout';
 import { useTabRouter } from '../navigation';
 import { useApp } from '../state/app';
 import { COLORS, FONTS, SPACING, TYPE } from '../theme/tokens';
+import { ArrangeSheet } from './ArrangeSheet';
 import { CARD_SHADOW, HomeSection } from './HomeSection';
 import { PhotoViewer, type ViewerPhoto } from './PhotoViewer';
 import { t } from '../i18n';
+
+/** De namen zoals op het Alma-scherm; ook van een Alma die je nog niet koos, en dus niet ophaalde. */
+const ALMA_NAMES: Record<AlmaKey, string> = {
+  'alma-3': 'Alma 3',
+  'alma-quadrivium': 'Alma QDV',
+  'de-moete': 'De Moete',
+  esat2: 'ESAT2',
+  'alma-1': 'Alma 1',
+  'alma-2': 'Alma 2',
+  'alma-gasthuisberg': 'Alma Gasthuisberg',
+};
+const almaItem = (key: AlmaKey) => ({ key, label: ALMA_NAMES[key], icon: UtensilsCrossed });
 
 /**
  * De Alma's op Home, onder je lessen: per restaurant of het open is en wat er
  * vandaag warm op het menu staat (of welke soep, waar geen warme maaltijden zijn).
  * Een tik opent het volledige menu van dat restaurant; een tik op de foto toont
  * die meteen in het groot, zoals op het Alma-scherm.
+ *
+ * Standaard de vier op campus Arenberg; welke er staan en in welke volgorde kies je zelf met
+ * "Aanpassen" (26 december 2026, `useHomeAlmas`). Wie de Alma's van Arenberg houdt, haalt enkel die
+ * op; met een andere erbij komen ze alle zeven, in dezelfde cache als het Alma-scherm.
  *
  * Is een Alma vandaag dicht (het weekend, een feestdag), dan staat de foto van
  * de eerstvolgende dag met een menu erbij (eind november 2026): een soepkom op
@@ -36,13 +54,17 @@ import { t } from '../i18n';
 export function AlmaToday() {
   const { locale } = useApp();
   const router = useTabRouter();
-  const resource = useResource('alma', () => fetchAlma(locale), locale);
+  const chosen = useHomeAlmas();
+  const [arranging, setArranging] = useState(false);
+  const all = chosen.some((key) => !ALMA_DEFAULT.includes(key));
+  const scope = all ? `${locale}:alle` : locale;
+  const resource = useResource('alma', () => fetchAlma(locale, undefined, all), all ? `${scope}:` : scope);
   // De meldingen voor je favoriete gerechten; zonder sterren doet dit niets, en
   // anders vraagt het de menu's hoogstens om de zes uur (`src/almaFavorites.ts`).
   useEffect(() => {
     void syncAlmaReminders();
   }, []);
-  const restaurants = resource.data?.restaurants ?? [];
+  const restaurants = chosen.flatMap((key) => resource.data?.restaurants.find((restaurant) => restaurant.slug === key) ?? []);
   const [viewing, setViewing] = useState<ViewerPhoto | null>(null);
   // De eerstvolgende dag met een menu, voor wie vandaag dicht is.
   const nextDate = resource.data?.dates.find((date) => date > resource.data!.date) ?? null;
@@ -50,11 +72,13 @@ export function AlmaToday() {
   const needsNext = restaurants.some((restaurant) => !restaurant.unavailable && doneToday(restaurant, minutes));
   const next = useResource(
     'alma-volgende',
-    () => fetchAlma(locale, nextDate ?? undefined),
-    `${locale}:${nextDate}`,
+    () => fetchAlma(locale, nextDate ?? undefined, all),
+    `${scope}:${nextDate}`,
     Boolean(nextDate) && needsNext,
   );
-  if (restaurants.length === 0 || restaurants.every((restaurant) => restaurant.unavailable)) return null;
+  // Zolang het blad openstaat, blijft dit deel staan: een Alma erbij haalt eerst de andere lijst op.
+  const nothing = restaurants.length === 0 || restaurants.every((restaurant) => restaurant.unavailable);
+  if (nothing && !arranging) return null;
 
   const open = (slug?: string, dag?: string) =>
     router.push(slug ? { pathname: '/alma', params: { restaurant: slug, ...(dag ? { dag } : {}) } } : '/alma');
@@ -65,6 +89,11 @@ export function AlmaToday() {
   return (
     <HomeSection
       title={t('Alma vandaag', 'Alma today')}
+      edit={{
+        label: t('Aanpassen', 'Edit'),
+        accessibilityLabel: t('Kiezen welke Alma’s er staan', 'Choose which Almas show'),
+        onPress: () => setArranging(true),
+      }}
       link={{ label: 'Menu', accessibilityLabel: t('Naar de menu’s van de Alma’s', 'To the Alma menus'), onPress: () => open() }}
     >
       <View style={styles.card}>
@@ -88,6 +117,16 @@ export function AlmaToday() {
         index={viewing ? 0 : null}
         onIndexChange={() => undefined}
         onClose={() => setViewing(null)}
+      />
+      <ArrangeSheet
+        visible={arranging}
+        title="Alma"
+        hint={t('Kies welke Alma’s er op Home staan en in welke volgorde.', 'Choose which Almas show on Home and in what order.')}
+        items={chosen.map(almaItem)}
+        hidden={ALMA_KEYS.filter((key) => !chosen.includes(key)).map(almaItem)}
+        onChange={setHomeAlmas}
+        onReset={() => setHomeAlmas(ALMA_DEFAULT)}
+        onClose={() => setArranging(false)}
       />
     </HomeSection>
   );

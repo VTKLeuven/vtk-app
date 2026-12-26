@@ -15,7 +15,7 @@ import type {
   AppStudyMemberState,
   AppStudyOverview,
 } from '../../api/contract';
-import { fetchStudyGroupBoard, fetchStudyGroupCity, fetchStudyOverview, leaveStudyGroup, rejoinPraesidiumGroup } from '../../api/endpoints';
+import { fetchStudyGroupBoard, fetchStudyGroupCity, fetchStudyOverview, leaveStudyGroup, rejoinFriendsGroup, rejoinPraesidiumGroup } from '../../api/endpoints';
 import { messageFor, useKeptData, useResource } from '../../api/useResource';
 import { skyColor, useDarkness } from '../../blokken/daylight';
 import { isChristmas, themeToday } from '../../blokken/kerst';
@@ -31,7 +31,7 @@ import { anyBird, BirdsCard, birdsOf } from '../../components/studies/BlokVogels
 import { EilandViewer } from '../../components/studies/EilandViewer';
 import { MemberAvatar } from '../../components/studies/blokArt';
 import { buildingName, minutesOf } from '../../blokken/buildings';
-import { GroupBoard, GroupSheet, rememberGroup, shareGroupCode, type Scope } from '../../components/studies/BlokGroep';
+import { GroupBoard, GroupSheet, isAutomaticGroup, rememberGroup, shareGroupCode, type Scope } from '../../components/studies/BlokGroep';
 import { rangeText } from '../../components/studies/BlokPeriode';
 import { lockRequired } from '../../components/studies/BlokSlot';
 import { Card, CardList, ErrorState, Loading, SectionHeading, StaleNotice } from '../../components/ui';
@@ -234,7 +234,7 @@ export default function StudiegroepScreen() {
     },
     [group, reload],
   );
-  const onRemoveMember = group && group.isOwner && group.kind !== 'praesidium' ? handleRemoveMember : undefined;
+  const onRemoveMember = group && group.isOwner && !isAutomaticGroup(group) ? handleRemoveMember : undefined;
   const pushFigure = useCallback(() => {
     router.push('/figuur');
   }, [router]);
@@ -242,6 +242,9 @@ export default function StudiegroepScreen() {
   const onShareCode = useCallback(() => {
     if (group) void shareGroupCode(group);
   }, [group]);
+  const onAddFriends = useCallback(() => {
+    router.push('/vrienden');
+  }, [router]);
   const onPickGroup = useCallback(
     (next: string) => {
       setSheet(null);
@@ -257,15 +260,17 @@ export default function StudiegroepScreen() {
     setSheet(null);
     router.push('/studiegroep/nieuw');
   }, [router]);
-  const handleRejoinPraesidium = useCallback(() => {
-    setSheet(null);
-    rejoinPraesidiumGroup()
-      .then(() => reload())
-      .catch((error: unknown) =>
-        Alert.alert(t('Dat lukte niet', 'That did not work'), messageFor(error instanceof Error ? error : null)),
-      );
-  }, [reload]);
-  const onRejoinPraesidium = overview?.praesidiumGroup === 'left' ? handleRejoinPraesidium : undefined;
+  const rejoin = useCallback(
+    (join: () => Promise<AppStudyOverview>) => {
+      setSheet(null);
+      join()
+        .then(() => reload())
+        .catch((error: unknown) =>
+          Alert.alert(t('Dat lukte niet', 'That did not work'), messageFor(error instanceof Error ? error : null)),
+        );
+    },
+    [reload],
+  );
   const renderFullscreenIsland = useCallback(
     (islandWidth: number) => (
       <Island
@@ -337,6 +342,7 @@ export default function StudiegroepScreen() {
         onZoom={onZoom}
         onMakeFigure={onMakeFigure}
         onShareCode={onShareCode}
+        onAddFriends={onAddFriends}
       />
 
       {sheet === 'groups' ? (
@@ -345,7 +351,8 @@ export default function StudiegroepScreen() {
           activeId={group.id}
           onPick={onPickGroup}
           onNew={onNewGroup}
-          onRejoin={onRejoinPraesidium}
+          onRejoin={overview.praesidiumGroup === 'left' ? () => rejoin(rejoinPraesidiumGroup) : undefined}
+          onRejoinFriends={overview.friendsGroup === 'left' ? () => rejoin(rejoinFriendsGroup) : undefined}
           onClose={onCloseSheet}
         />
       ) : null}
@@ -424,6 +431,7 @@ type StudiegroepBodyProps = {
   onZoom: () => void;
   onMakeFigure?: () => void;
   onShareCode: () => void;
+  onAddFriends: () => void;
 };
 
 /** De inhoud van het scherm, los van de bladen zodat het openen van een blad niets hertekent. */
@@ -462,6 +470,7 @@ const StudiegroepBody = memo(function StudiegroepBody({
   onZoom,
   onMakeFigure,
   onShareCode,
+  onAddFriends,
 }: StudiegroepBodyProps) {
   const [asking, setAsking] = useState(false);
   const goal = (group.weeklyGoalMinutes ?? 0) * 60;
@@ -509,8 +518,9 @@ const StudiegroepBody = memo(function StudiegroepBody({
       {group.memberCount > 1 ? (
         <View style={styles.buttons}>
           {/* Pauze vragen aan zestig mensen die zich niet opgaven, kan niet in de praesidiumgroep. Elders sinds
-              16 december 2026 ook wie niet bezig is of zelf pauzeert: net dan zoek je gezelschap. */}
-          {group.kind !== 'praesidium' ? (
+              16 december 2026 ook wie niet bezig is of zelf pauzeert: net dan zoek je gezelschap. Bij al je
+              vrienden kan het ook niet: die groep is voor iedereen een andere. */}
+          {!isAutomaticGroup(group) ? (
             <Action
               label={t('Vraag pauze', 'Suggest a break')}
               icon={<Coffee color={COLORS.strong} size={19} />}
@@ -596,7 +606,11 @@ const StudiegroepBody = memo(function StudiegroepBody({
         onMake={onMakeFigure}
       />
 
-      {group.kind === 'praesidium' && !group.isOwner ? null : (
+      {group.kind === 'allFriends' ? (
+        <CardList>
+          <Row title={t('Vrienden toevoegen', 'Add friends')} value="" onPress={onAddFriends} />
+        </CardList>
+      ) : group.kind === 'praesidium' && !group.isOwner ? null : (
         <CardList>
           {group.kind === 'praesidium' ? null : (
             <Row title={t('Code delen', 'Share code')} value={group.code} onPress={onShareCode} />

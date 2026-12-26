@@ -1101,7 +1101,7 @@ function CourseTimeline({ view, onSelect, onAdd }: { view: Blok; onSelect: (date
 }
 
 /**
- * Of je groepen in Samen blokken je examens zien (december 2026): standaard wel. Enkel
+ * Of je vrienden en je groepen in Samen blokken je examens zien (december 2026): standaard wel. Enkel
  * het vak, de dag en het uur; je taken niet. Staat bij je examens, want daar vul je ze in.
  */
 function ShareExams() {
@@ -1128,7 +1128,7 @@ function ShareExams() {
   return (
     <View style={styles.shareCard}>
       <View style={styles.flexShrink}>
-        <Text style={styles.shareTitle}>{t('Je groepen zien je examens', 'Your groups see your exams')}</Text>
+        <Text style={styles.shareTitle}>{t('Je vrienden en groepen zien je examens', 'Your friends and groups see your exams')}</Text>
       </View>
       <Switch
         value={share}
@@ -1136,7 +1136,7 @@ function ShareExams() {
         onValueChange={(next) => void change(next)}
         trackColor={{ true: COLORS.yellow, false: COLORS.line2 }}
         thumbColor={COLORS.plate}
-        accessibilityLabel={t('Je groepen zien je examens', 'Your groups see your exams')}
+        accessibilityLabel={t('Je vrienden en groepen zien je examens', 'Your friends and groups see your exams')}
       />
     </View>
   );

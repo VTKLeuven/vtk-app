@@ -1,11 +1,12 @@
 import { useSyncExternalStore } from 'react';
 
+import type { AppAlmaRestaurant } from './api/contract';
 import { getPref, setPref } from './storage';
 
 /**
  * Hoe Home bij jou staat (december 2026): de volgorde van "Voor jou" en welke
- * tegels er onder "Snel naar" staan, in welke volgorde. Op het toestel, zoals de
- * snelknop in de kop.
+ * tegels er onder "Snel naar" staan, in welke volgorde, en welke Alma's. Op het toestel,
+ * zoals de snelknop in de kop.
  */
 
 /** De blokken van "Voor jou". `taken` is alles wat de server als taak stuurt (tickets, shiften, ...). */
@@ -30,10 +31,25 @@ export const QUICK_KEYS = [
 export type QuickKey = (typeof QUICK_KEYS)[number];
 export const QUICK_DEFAULT: QuickKey[] = ['shiften', 'fotos', 'media', 'cursusdienst', 'theokot', 'treinen'];
 
+export type AlmaKey = AppAlmaRestaurant['slug'];
+/** De Alma's die onder "Alma vandaag" kunnen staan (26 december 2026). */
+export const ALMA_KEYS: readonly AlmaKey[] = [
+  'alma-3',
+  'alma-quadrivium',
+  'de-moete',
+  'esat2',
+  'alma-1',
+  'alma-2',
+  'alma-gasthuisberg',
+];
+/** Standaard de vier op campus Arenberg, in de volgorde van de server. */
+export const ALMA_DEFAULT: AlmaKey[] = ['alma-3', 'alma-quadrivium', 'de-moete', 'esat2'];
+
 const FOR_YOU_PREF = 'home-voor-jou';
 /** Wat je onder "Voor jou" verborg. Apart van de volgorde, zodat een blok dat later bijkomt gewoon verschijnt. */
 const FOR_YOU_HIDDEN_PREF = 'home-voor-jou-verborgen';
 const QUICK_PREF = 'home-snel-naar';
+const ALMA_PREF = 'home-almas';
 
 const listeners = new Set<() => void>();
 const cache = new Map<string, { raw: string | null; value: string[] }>();
@@ -70,6 +86,7 @@ function readList<T extends string>(pref: string, allowed: readonly T[], fallbac
 
 const readForYou = () => readList(FOR_YOU_PREF, FOR_YOU_KEYS, FOR_YOU_KEYS, true);
 const readQuick = () => readList(QUICK_PREF, QUICK_KEYS, QUICK_DEFAULT, false);
+const readAlmas = () => readList(ALMA_PREF, ALMA_KEYS, ALMA_DEFAULT, false);
 const readForYouHidden = () => readList(FOR_YOU_HIDDEN_PREF, FOR_YOU_KEYS, [], false);
 
 function subscribe(listener: () => void) {
@@ -112,4 +129,13 @@ export function useQuickLinks(): QuickKey[] {
 
 export function setQuickLinks(keys: QuickKey[]): void {
   write(QUICK_PREF, keys);
+}
+
+/** De Alma's die je op Home zet, in hun volgorde. */
+export function useHomeAlmas(): AlmaKey[] {
+  return useSyncExternalStore(subscribe, readAlmas);
+}
+
+export function setHomeAlmas(keys: AlmaKey[]): void {
+  write(ALMA_PREF, keys);
 }

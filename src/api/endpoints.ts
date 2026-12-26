@@ -1,3 +1,4 @@
+import { LANG } from '../i18n';
 import { apiFetch, appApi } from './client';
 import type {
   AppAlmaRating,
@@ -424,8 +425,14 @@ export function fakCheckin(code: string): Promise<AppFakCheckin> {
 
 // ── Samen blokken ───────────────────────────────────────────────────────────
 
+/**
+ * Een route die het overzicht van samen blokken teruggeeft, met de taal erbij: de server
+ * noemt de groep met al je vrienden en de posten van het praesidium in jouw taal.
+ */
+const studyApi = (path: string, params?: Record<string, string | undefined>) => appApi(path, { ...params, locale: LANG });
+
 export function fetchStudyOverview(): Promise<AppStudyOverview> {
-  return apiFetch<AppStudyOverview>(appApi('/studeren'));
+  return apiFetch<AppStudyOverview>(studyApi('/studeren'));
 }
 
 /** De apps die open blijven met het slot erop, voor je groepsgenoten (`allowedAppsReport` in `src/focus.ts`). */
@@ -447,7 +454,7 @@ export function startStudySession(input: {
   // De duur die de app bij het gebouw toont, zodat de timer daarmee loopt: een app van voor
   // 18 december 2026 stuurt ze niet, en krijgt dan de duur van toen (intake #38).
   const minutes = input.building && input.mode !== 'stopwatch' ? (studyBuildingMinutes(input.building) ?? undefined) : undefined;
-  return apiFetch(appApi('/studeren/sessie'), { method: 'POST', body: { ...input, minutes } });
+  return apiFetch(studyApi('/studeren/sessie'), { method: 'POST', body: { ...input, minutes } });
 }
 
 /**
@@ -468,43 +475,43 @@ export function updateStudySession(input: {
   at?: string;
   build?: string;
 } & AllowedApps): Promise<AppStudyOverview> {
-  return apiFetch(appApi('/studeren/sessie'), { method: 'PATCH', body: input });
+  return apiFetch(studyApi('/studeren/sessie'), { method: 'PATCH', body: input });
 }
 
 /** `at` en `build`: wanneer je stopte en aan welk gebouw, als het zonder netwerk was (`src/blokken/offline.ts`). */
 export function stopStudySession(late: { at?: string; build?: string } = {}): Promise<AppStudyStopResult> {
-  return apiFetch(appApi('/studeren/sessie', late), { method: 'DELETE' });
+  return apiFetch(studyApi('/studeren/sessie', late), { method: 'DELETE' });
 }
 
 export function setStudyGoal(input: {
   dailyGoalMinutes?: number;
   weeklyGoalMinutes?: number | null;
 }): Promise<AppStudyOverview> {
-  return apiFetch(appApi('/studeren/doel'), { method: 'PATCH', body: input });
+  return apiFetch(studyApi('/studeren/doel'), { method: 'PATCH', body: input });
 }
 
 /** De vakken onder "Waaraan werk je?", de hele lijst in één keer. */
 export function setStudySubjects(subjects: string[]): Promise<AppStudyOverview> {
-  return apiFetch(appApi('/studeren/vakken'), { method: 'PUT', body: { subjects } });
+  return apiFetch(studyApi('/studeren/vakken'), { method: 'PUT', body: { subjects } });
 }
 
 export function createStudyGroup(
   name: string,
 ): Promise<{ groupId: string; overview: AppStudyOverview }> {
-  return apiFetch(appApi('/studeren/groepen'), { method: 'POST', body: { name } });
+  return apiFetch(studyApi('/studeren/groepen'), { method: 'POST', body: { name } });
 }
 
 export function joinStudyGroup(
   code: string,
 ): Promise<{ groupId: string; overview: AppStudyOverview }> {
-  return apiFetch(appApi('/studeren/groepen/deelnemen'), { method: 'POST', body: { code } });
+  return apiFetch(studyApi('/studeren/groepen/deelnemen'), { method: 'POST', body: { code } });
 }
 
 export function updateStudyGroup(
   groupId: string,
   changes: { name?: string; weeklyGoalMinutes?: number | null },
 ): Promise<AppStudyOverview> {
-  return apiFetch(appApi(`/studeren/groepen/${encodeURIComponent(groupId)}`), {
+  return apiFetch(studyApi(`/studeren/groepen/${encodeURIComponent(groupId)}`), {
     method: 'PATCH',
     body: changes,
   });
@@ -512,15 +519,17 @@ export function updateStudyGroup(
 
 /** Zelf vertrekken, of als eigenaar iemand anders eruit zetten. */
 export function leaveStudyGroup(groupId: string, memberId?: string): Promise<AppStudyOverview> {
-  const path = appApi(`/studeren/groepen/${encodeURIComponent(groupId)}`);
-  return apiFetch(memberId ? `${path}?lid=${encodeURIComponent(memberId)}` : path, {
-    method: 'DELETE',
-  });
+  return apiFetch(studyApi(`/studeren/groepen/${encodeURIComponent(groupId)}`, { lid: memberId }), { method: 'DELETE' });
+}
+
+/** Terug in de groep met al je vrienden, na eruit gestapt te zijn. */
+export function rejoinFriendsGroup(): Promise<AppStudyOverview> {
+  return apiFetch(studyApi('/studeren/groepen/vrienden'), { method: 'POST' });
 }
 
 /** Terug in de praesidiumgroep van Blokken, na eruit gestapt te zijn. */
 export function rejoinPraesidiumGroup(): Promise<AppStudyOverview> {
-  return apiFetch(appApi('/studeren/groepen/praesidium'), { method: 'POST' });
+  return apiFetch(studyApi('/studeren/groepen/praesidium'), { method: 'POST' });
 }
 
 // ── Lokalen ─────────────────────────────────────────────────────────────────
@@ -679,7 +688,7 @@ export function updateStudyShop(input: AppStudyShopInput): Promise<AppStudyShop>
 
 /** Het grote bouwwerk waar je vanaf nu naartoe studeert. */
 export function chooseStudyLandmark(landmark: AppStudyLandmarkKey | null): Promise<AppStudyOverview> {
-  return apiFetch(appApi('/studeren/bouwwerk'), { method: 'POST', body: { landmark } });
+  return apiFetch(studyApi('/studeren/bouwwerk'), { method: 'POST', body: { landmark } });
 }
 
 /** Iemand aantikken die vandaag over je eiland wandelt. */
@@ -689,7 +698,7 @@ export function findStudyVisitor(key: AppStudyVisitorKey): Promise<AppStudyVisit
 
 /** Een vrije dag (`yyyy-mm-dd`) kopen, zodat je reeks blijft staan. */
 export function buyStudyFreeDay(date: string): Promise<AppStudyOverview> {
-  return apiFetch(appApi('/studeren/vrije-dag'), { method: 'POST', body: { date } });
+  return apiFetch(studyApi('/studeren/vrije-dag'), { method: 'POST', body: { date } });
 }
 
 /** Een ruïne van je eiland laten ruimen, voor `STUDY_RUIN_CLEAR_PRICE` bakstenen. */
@@ -698,7 +707,7 @@ export function clearStudyRuin(id: string): Promise<AppStudyRuinCleared> {
 }
 
 export function setStudyTasks(buildId: string, tasks: AppStudyTask[]): Promise<AppStudyOverview> {
-  return apiFetch(appApi('/studeren/taken'), { method: 'PUT', body: { buildId, tasks } });
+  return apiFetch(studyApi('/studeren/taken'), { method: 'PUT', body: { buildId, tasks } });
 }
 
 export function sendStudyNudge(
@@ -915,7 +924,7 @@ export function cudiCheckout(locale: AppLocale, orderId: string): Promise<{ chec
  * bij; de app praat enkel met vtk.be. Werkt zonder login.
  */
 /**
- * Standaard de vier Alma's op Arenberg (Home); met `all` ook Alma 1, Alma 2 en
+ * Standaard de vier Alma's op Arenberg (Home, zolang je er geen andere koos); met `all` ook Alma 1, Alma 2 en
  * Gasthuisberg, voor het Alma-scherm.
  */
 export function fetchAlma(locale: AppLocale, datum?: string, all = false): Promise<AppAlma> {

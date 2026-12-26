@@ -14,11 +14,16 @@ export const CARD_SHADOW = {
   elevation: 2,
 } as const;
 
+type HomeLink = { label: string; accessibilityLabel: string; onPress: () => void };
+
 /**
  * Een deel van Home met zijn kop: een korte titel in navy ("Voor jou", "Ook
  * binnenkort") en eventueel een link rechts. Voorstel G.1 van november 2026; tot
  * dan was de kop een klein woord in kapitalen, maar onder het gele vlak verdween
  * dat.
+ *
+ * `edit` is een tweede link, links van `link`: een deel dat je zelf schikt en ook ergens
+ * naartoe leidt (de Alma's).
  *
  * `bleed` laat de inhoud tot tegen de rand van het scherm lopen, voor een lijst
  * die je opzij veegt; de kop houdt zijn marge.
@@ -26,11 +31,13 @@ export const CARD_SHADOW = {
 export function HomeSection({
   title,
   link,
+  edit,
   bleed = false,
   children,
 }: {
   title: string;
-  link?: { label: string; accessibilityLabel: string; onPress: () => void };
+  link?: HomeLink;
+  edit?: HomeLink;
   bleed?: boolean;
   children: React.ReactNode;
 }) {
@@ -40,16 +47,21 @@ export function HomeSection({
         <Text accessibilityRole="header" style={styles.title}>
           {title}
         </Text>
-        {link ? (
-          <Pressable
-            accessibilityRole="link"
-            accessibilityLabel={link.accessibilityLabel}
-            onPress={link.onPress}
-            hitSlop={10}
-          >
-            <Text style={styles.link}>{link.label}</Text>
-          </Pressable>
-        ) : null}
+        <View style={styles.links}>
+          {[edit, link].map((entry) =>
+            entry ? (
+              <Pressable
+                key={entry.label}
+                accessibilityRole="link"
+                accessibilityLabel={entry.accessibilityLabel}
+                onPress={entry.onPress}
+                hitSlop={10}
+              >
+                <Text style={styles.link}>{entry.label}</Text>
+              </Pressable>
+            ) : null,
+          )}
+        </View>
       </View>
       {children}
     </View>
@@ -67,5 +79,6 @@ const styles = StyleSheet.create({
   },
   headBleed: { paddingHorizontal: SPACING.lg + SPACING.xs },
   title: { fontFamily: FONTS.bold, fontSize: 22, letterSpacing: -0.5, color: COLORS.strong },
+  links: { flexDirection: 'row', gap: SPACING.xl },
   link: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.strong },
 });

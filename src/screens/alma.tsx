@@ -12,6 +12,7 @@ import { almaClock, almaKind, almaPrice, almaRotates, almaStatusLine, isExtra, t
 import { canFavorite, dishKey, toggleAlmaFavorite, useAlmaFavorites, warnedOnce } from '../almaFavorites';
 import { dismissScoreHint, formatRating, rateDish, ratingOf, useAlmaRatingsVersion, useScoreHint } from '../almaRatings';
 import { AlmaDishPanel } from '../components/AlmaDishPanel';
+import { ALMA_KEYS } from '../homeLayout';
 import { useTabRouter } from '../navigation';
 import { allowLocalNotifications } from '../localNotifications';
 import { CARD_SHADOW } from '../components/HomeSection';
@@ -26,8 +27,6 @@ import { useScreenSize } from '../layout';
 
 type Slug = AppAlmaRestaurant['slug'];
 
-const SLUGS: Slug[] = ['alma-3', 'alma-quadrivium', 'de-moete', 'esat2', 'alma-1', 'alma-2', 'alma-gasthuisberg'];
-
 /** Zoveel dagen staan er in de rij om te kiezen; Alma zet soms tot twee maanden online. */
 const SHOWN_DAYS = 10;
 /** Zo ver moet je over de kop naar rechts vegen om terug te gaan. */
@@ -37,7 +36,8 @@ const BACK_SWIPE_PX = 80;
  * De Alma's: de vier op campus Arenberg, Alma 1 en 2 in het centrum en
  * Gasthuisberg. Per restaurant het menu van een dag en de uren van de week, zoals
  * op de pagina van dat restaurant op alma.be. Een tik op een gerecht toont de
- * foto in het groot. Home toont enkel de vier van Arenberg (`AlmaToday`).
+ * foto in het groot. Home toont de Alma's die je
+ * er zelf op zet, standaard de vier van Arenberg (`AlmaToday`).
  *
  * Sinds eind november 2026 met de gele kop (voorstel 4): het restaurant kies je
  * met de pillen in het geel, de dag met de vierkantjes eronder, en elke dag opent
@@ -54,7 +54,7 @@ export default function AlmaScreen() {
   // vandaag niet meer opengaat; vandaag blijft dan één veeg terug.
   const params = useLocalSearchParams<{ restaurant?: string; dag?: string }>();
   const [slug, setSlug] = useState<Slug>(
-    SLUGS.includes(params.restaurant as Slug) ? (params.restaurant as Slug) : 'alma-3',
+    ALMA_KEYS.includes(params.restaurant as Slug) ? (params.restaurant as Slug) : 'alma-3',
   );
   // Vandaag: de status, de pillen, de dagen met een menu en het menu van vandaag.
   const base = useResource('alma', () => fetchAlma(locale, undefined, true), `${locale}:alle:`);

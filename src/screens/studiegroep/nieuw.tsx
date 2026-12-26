@@ -76,7 +76,7 @@ export default function NieuweStudiegroepScreen() {
         <Card>
           <Text style={styles.cardTitle}>{t('Nieuwe groep', 'New group')}</Text>
           <Text style={styles.body}>
-            {t('Je krijgt meteen een code om door te sturen. Alleen wie in de groep zit, ziet jullie tijden.', 'You immediately get a code to share. Only group members see your times.')}
+            {t('Je krijgt meteen een code om door te sturen. Alleen wie in de groep zit, ziet de groep.', 'You immediately get a code to share. Only group members see the group.')}
           </Text>
           <TextInput
             value={name}
@@ -96,7 +96,7 @@ export default function NieuweStudiegroepScreen() {
 
         <View style={styles.note}>
           <Text style={styles.hint}>
-            {t('Je studietijd is enkel zichtbaar voor wie in dezelfde groep zit. Stap je eruit, dan ben je meteen uit die lijst weg. Er is geen ranglijst over heel VTK.', 'Your study time is only visible to people in the same group. If you leave, you are removed from that list right away. There is no ranking across all of VTK.')}
+            {t('Je studietijd is enkel zichtbaar voor je vrienden en voor wie in dezelfde groep zit. Stap je eruit, dan ben je meteen uit die lijst weg. Er is geen ranglijst over heel VTK.', 'Your study time is only visible to your friends and to people in the same group. If you leave, you are removed from that list right away. There is no ranking across all of VTK.')}
           </Text>
         </View>
       </HeadScroll>

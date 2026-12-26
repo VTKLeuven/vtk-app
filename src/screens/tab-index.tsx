@@ -89,7 +89,7 @@ const HERO_AHEAD_DAYS = 120;
  *   blokken daarin kies je zelf, en je kan er verbergen (december 2026, `src/homeLayout.ts`). De broodjes
  *   staan er enkel bij een open verkoop of een bestelling, het Bakske tien dagen,
  *   en "Toon ticket" zet de QR meteen groot (`TicketZoom`);
- * - de vier Alma's op campus Arenberg (`AlmaToday`);
+ * - de Alma's die je zelf kiest, standaard de vier op campus Arenberg (`AlmaToday`);
  * - "Ook binnenkort": de evenementen vanaf morgen als schuiflijst. Wat de kop
  *   vandaag al toont, staat hier niet nog eens;
  * - "Spelen": het weetje van de dag, de quiz en de spelletjes (`SpelHome`,
@@ -339,7 +339,7 @@ export default function HomeScreen() {
   );
   const almaPart = (
       <>
-        {/* De Alma's op campus: open of niet, en wat er warm op het menu staat. */}
+        {/* De Alma's die je koos: open of niet, en wat er warm op het menu staat. */}
         <AlmaToday />
       </>
   );

@@ -56,7 +56,8 @@ const SEARCH_MIN = 3;
  * ander scannen, en de lijst.
  *
  * **Zoeken op naam** (21 december 2026) stuurt een verzoek, en pas wie aanvaardt,
- * wordt vriend: vrienden zien elkaars lessen met uur en lokaal. Verzoeken aan jou
+ * wordt vriend: vrienden zien elkaars lessen met uur en lokaal, en staan sinds 26
+ * december 2026 vanzelf in elkaars groep "Vrienden" van Blokken. Verzoeken aan jou
  * staan bovenaan, de jouwe die nog openstaan onder je vrienden. Een geweigerd
  * verzoek blijft voor de afzender "verstuurd"; de site zegt hem niets.
  *
@@ -96,8 +97,8 @@ export default function VriendenScreen() {
       Alert.alert(
         t('Jullie zijn vrienden', 'You are friends'),
         answered
-          ? t(`${names} aanvaardde je verzoek. Jullie zien nu elkaars lessen.`, `${names} accepted your request. You now see each other's classes.`)
-          : t(`${names} scande je code. Jullie zien nu elkaars lessen.`, `${names} scanned your code. You now see each other's classes.`),
+          ? t(`${names} aanvaardde je verzoek. Jullie zien nu elkaars lessen en studietijd.`, `${names} accepted your request. You now see each other's classes and study time.`)
+          : t(`${names} scande je code. Jullie zien nu elkaars lessen en studietijd.`, `${names} scanned your code. You now see each other's classes and study time.`),
       );
     }
     asked.current = new Set((next.outgoing ?? []).map((request) => request.name));
@@ -111,8 +112,8 @@ export default function VriendenScreen() {
     Alert.alert(
       t('Jullie zijn vrienden', 'You are friends'),
       t(
-        `Jij en ${friend.name} zien nu elkaars lessen. Kies ${friend.name} linksboven in de week van je planning.`,
-        `You and ${friend.name} now see each other's classes. Select ${friend.name} at the top left of the week in your planning.`,
+        `Jij en ${friend.name} zien nu elkaars lessen: kies ${friend.name} linksboven in de week van je planning. Onder Studies staan jullie in elkaars groep Vrienden.`,
+        `You and ${friend.name} now see each other's classes: select ${friend.name} at the top left of the week in your planning. Under Studies you are in each other's Friends group.`,
       ),
     );
 
@@ -193,7 +194,7 @@ export default function VriendenScreen() {
         }
         Alert.alert(
           t(`Vrienden worden met ${name}?`, `Become friends with ${name}?`),
-          t('Jullie zien dan elkaars lessen, met uur en lokaal.', "You will then see each other's classes, with time and room."),
+          t('Jullie zien dan elkaars lessen, met uur en lokaal, en elkaars studietijd en examens.', "You will then see each other's classes, with time and room, and each other's study time and exams."),
           [
             { text: t('Annuleren', 'Cancel'), style: 'cancel' },
             { text: t('Vrienden worden', 'Become friends'), onPress: () => void addFriend(link).then(accept).catch(failed) },
@@ -225,8 +226,8 @@ export default function VriendenScreen() {
     Alert.alert(
       t(`${friend.name} verwijderen?`, `Remove ${friend.name}?`),
       t(
-        'Jullie zien elkaars lessen niet meer. Lessen die jullie van elkaar in je rooster zetten, gaan er bij allebei uit. Je eigen rooster blijft zoals het is.',
-        "You will no longer see each other's classes. Classes you took over from each other are removed from both timetables. Your own timetable stays as it is.",
+        'Jullie zien elkaars lessen en studietijd niet meer, tenzij jullie samen in een blokgroep zitten. Lessen die jullie van elkaar in je rooster zetten, gaan er bij allebei uit. Je eigen rooster blijft zoals het is.',
+        "You will no longer see each other's classes and study time, unless you share a study group. Classes you took over from each other are removed from both timetables. Your own timetable stays as it is.",
       ),
       [
         { text: t('Annuleren', 'Cancel'), style: 'cancel' },
@@ -260,7 +261,7 @@ export default function VriendenScreen() {
 
   return (
     <HeadScroll
-      head={<PageHead title={t('Vrienden', 'Friends')} subtitle={t('Zie elkaars lessenrooster', "See each other's timetable")} />}
+      head={<PageHead title={t('Vrienden', 'Friends')} subtitle={t('Zie elkaars lessen en blok samen', "See each other's classes and study together")} />}
       style={styles.root}
       contentContainerStyle={styles.content}
     >
@@ -464,7 +465,7 @@ function FriendSearch({ onChange, onAdded }: { onChange: (next: AppFriends) => v
         </CardList>
       ) : (
         <Text style={styles.hint}>
-          {t('Die krijgt een verzoek, en pas als die aanvaardt, zien jullie elkaars lessen.', 'They get a request, and only once they accept do you see each other\'s classes.')}
+          {t('Die krijgt een verzoek, en pas als die aanvaardt, zien jullie elkaars lessen en studietijd.', 'They get a request, and only once they accept do you see each other\'s classes and study time.')}
         </Text>
       )}
     </View>
@@ -521,8 +522,8 @@ function FriendLinkCard() {
   const share = (target: AppFriendLink) =>
     Share.share({
       message: t(
-        `Word mijn vriend in de VTK-app, dan zien we elkaars lessenrooster: ${target.url}`,
-        `Become my friend in the VTK app, so we can see each other's timetable: ${target.url}`,
+        `Word mijn vriend in de VTK-app, dan zien we elkaars lessenrooster en blokken we samen: ${target.url}`,
+        `Become my friend in the VTK app, so we can see each other's timetable and study together: ${target.url}`,
       ),
     });
 

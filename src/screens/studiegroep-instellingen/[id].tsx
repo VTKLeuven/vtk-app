@@ -20,7 +20,7 @@ import {
 } from '../../api/endpoints';
 import { messageFor, useResource } from '../../api/useResource';
 import { HeadButton, PageHead } from '../../components/PageHead';
-import { shareGroupCode } from '../../components/studies/BlokGroep';
+import { isAutomaticGroup, shareGroupCode } from '../../components/studies/BlokGroep';
 import { Button, Card, ErrorState, Loading, SectionHeading } from '../../components/ui';
 import { formatSpan } from '../../format';
 import { useTabRouter } from '../../navigation';
@@ -129,6 +129,31 @@ export default function StudiegroepInstellingenScreen() {
       );
       return;
     }
+    if (group.kind === 'allFriends') {
+      Alert.alert(
+        t('Niet meer samen blokken met al je vrienden', 'Stop studying with all your friends'),
+        t(
+          'Je ziet hier hun studietijd niet meer, en je vrienden zien de jouwe niet in hun groep. Jullie blijven vrienden, en je andere groepen veranderen niet. Onder Blokken kan je later terugkomen.',
+          'You no longer see their study time here, and your friends no longer see yours in their group. You stay friends, and your other groups do not change. You can come back later under Study.',
+        ),
+        [
+          { text: t('Blijven', 'Stay'), style: 'cancel' },
+          {
+            text: t('Eruit stappen', 'Leave'),
+            style: 'destructive',
+            onPress: async () => {
+              try {
+                await leaveStudyGroup(group.id);
+                router.back();
+              } catch (error) {
+                Alert.alert(t('Dat lukte niet', 'That did not work'), groupErrorText(error));
+              }
+            },
+          },
+        ],
+      );
+      return;
+    }
     const last = group.memberCount === 1;
     Alert.alert(
       last ? t(`${group.name} verwijderen`, `Delete ${group.name}`) : t(`Uit ${group.name} stappen`, `Leave ${group.name}`),
@@ -167,6 +192,8 @@ export default function StudiegroepInstellingenScreen() {
   }
 
   const praesidium = group.kind === 'praesidium';
+  // Het praesidium en al je vrienden: daar zit je vanzelf in, zonder code, naam of doel om te kiezen.
+  const automatic = isAutomaticGroup(group);
 
   return (
     <>
@@ -176,13 +203,13 @@ export default function StudiegroepInstellingenScreen() {
         subtitle={`${group.memberCount} ${group.memberCount === 1 ? t('lid', 'member') : t('leden', 'members')}`}
         right={
           <>
-            {praesidium ? null : (
+            {automatic ? null : (
               <HeadButton accessibilityLabel={t('Code delen', 'Share code')} onPress={() => void share()}>
                 <Share2 color={COLORS.ink} size={21} />
               </HeadButton>
             )}
             <HeadButton
-              accessibilityLabel={group.memberCount === 1 && !praesidium ? t('Groep verwijderen', 'Delete group') : t('Uit deze groep stappen', 'Leave this group')}
+              accessibilityLabel={group.memberCount === 1 && !automatic ? t('Groep verwijderen', 'Delete group') : t('Uit deze groep stappen', 'Leave this group')}
               onPress={leave}
             >
               <LogOut color={COLORS.ink} size={21} />
@@ -210,6 +237,19 @@ export default function StudiegroepInstellingenScreen() {
                   'Everyone on a post this year is in here automatically, without a code. In the group you see the competition per person and per post, by week and by month.',
                 )}
               </Text>
+            </Card>
+          </View>
+        ) : group.kind === 'allFriends' ? (
+          <View style={styles.part}>
+            <SectionHeading>{t('Al je vrienden', 'All your friends')}</SectionHeading>
+            <Card>
+              <Text style={styles.hint}>
+                {t(
+                  'Wie je als vriend toevoegt, staat hier vanzelf in, zonder code. Je vrienden zien in hun groep hun eigen vrienden, dus deze groep is voor iedereen anders. Daarom kan je hier geen pauze vragen of een doel zetten; maak daarvoor een gewone groep.',
+                  'Everyone you add as a friend is in here automatically, without a code. Your friends see their own friends in their group, so this group is different for everyone. That is why you cannot suggest a break or set a goal here; create a regular group for that.',
+                )}
+              </Text>
+              <Button label={t('Vrienden toevoegen', 'Add friends')} variant="ghost" onPress={() => router.push('/vrienden')} />
             </Card>
           </View>
         ) : (
@@ -319,7 +359,7 @@ export default function StudiegroepInstellingenScreen() {
                   </View>
                 ) : null}
               </>
-            ) : praesidium ? null : (
+            ) : automatic ? null : (
               <Text style={styles.hint}>
                 {t('Alleen wie de groep maakte, kan het doel wijzigen.', 'Only the person who created the group can change the goal.')}
               </Text>

@@ -43,6 +43,11 @@ import {
   type AppStudyCity,
   type AppStudyCityPeriod,
   type AppStudyCollection,
+  type AppStudyGroup,
+  type AppStudyGroupBoard,
+  type AppStudyGroupCity,
+  type AppStudyGroupExams,
+  type AppStudyMemberStats,
   type AppStudyOverview,
   type AppStudySession,
   type AppStudyShop,
@@ -55,6 +60,7 @@ import {
   type AppViewer,
   type AppVouchers,
 } from '../api/contract';
+import { t } from '../i18n';
 
 /**
  * Geisoleerde demomodus, naar het patroon van `demo.ts` in schuss-elo.
@@ -942,6 +948,71 @@ function buildStudyOverview(): AppStudyOverview {
   });
   const weekSeconds = days.reduce((sum, day) => sum + day.seconds, 0);
 
+  const group: AppStudyGroup = {
+    id: 'demo-study-grp-1',
+    name: 'Arenberg Blokkers',
+    kind: 'friends',
+    code: 'VTK-DEMO',
+    memberCount: 3,
+    liveCount: state.studySession ? 2 : 1,
+    isOwner: true,
+    weeklyGoalMinutes: 600,
+    weekSeconds: weekSeconds + 42_000,
+    members: [
+      {
+        userId: 'demo-user-vtk',
+        name: 'Demo Student',
+        avatarUrl: null,
+        avatar: state.studyAvatar,
+        building: state.studySession?.build?.building ?? 'cba',
+        studying: Boolean(state.studySession && !state.studySession.paused),
+        paused: Boolean(state.studySession?.paused),
+        subject: state.studySession?.subject ?? null,
+        liveSeconds: state.studySession?.seconds ?? null,
+        locked: state.studySession?.locked ?? false,
+        startedAt: state.studySession?.startedAt ?? null,
+        weekSeconds,
+        todaySeconds: state.studyTodaySeconds,
+        periodSeconds: weekSeconds,
+        isYou: true,
+      },
+      {
+        userId: 'demo-friend-lotte',
+        name: 'Lotte Peeters',
+        avatarUrl: null,
+        avatar: 'chip',
+        building: 'alma3',
+        studying: true,
+        paused: false,
+        subject: 'Thermodynamica',
+        liveSeconds: 2_340,
+        locked: false,
+        startedAt: isoAt(0, 10, 0),
+        weekSeconds: 24_600,
+        todaySeconds: 6_100,
+        periodSeconds: 24_600,
+        isYou: false,
+      },
+      {
+        userId: 'demo-friend-wout',
+        name: 'Wout Janssens',
+        avatarUrl: null,
+        avatar: 'lamp',
+        building: 'kot',
+        studying: false,
+        paused: false,
+        subject: null,
+        liveSeconds: null,
+        locked: false,
+        startedAt: null,
+        weekSeconds: 17_400,
+        todaySeconds: 3_600,
+        periodSeconds: 17_400,
+        isYou: false,
+      },
+    ],
+  };
+
   return {
     now: new Date(nowMs).toISOString(),
     session: state.studySession,
@@ -951,74 +1022,14 @@ function buildStudyOverview(): AppStudyOverview {
     dailyGoalMinutes: state.studyDailyGoalMinutes,
     week: days,
     subjects: state.studySubjects,
+    // Je eigen groep, en de groep met al je vrienden (dezelfde twee).
     groups: [
-      {
-        id: 'demo-study-grp-1',
-        name: 'Arenberg Blokkers',
-        kind: 'friends',
-        code: 'VTK-DEMO',
-        memberCount: 3,
-        liveCount: state.studySession ? 2 : 1,
-        isOwner: true,
-        weeklyGoalMinutes: 600,
-        weekSeconds: weekSeconds + 42_000,
-        members: [
-          {
-            userId: 'demo-user-vtk',
-            name: 'Demo Student',
-            avatarUrl: null,
-            avatar: state.studyAvatar,
-            building: state.studySession?.build?.building ?? 'cba',
-            studying: Boolean(state.studySession && !state.studySession.paused),
-            paused: Boolean(state.studySession?.paused),
-            subject: state.studySession?.subject ?? null,
-            liveSeconds: state.studySession?.seconds ?? null,
-            locked: state.studySession?.locked ?? false,
-            startedAt: state.studySession?.startedAt ?? null,
-            weekSeconds,
-            todaySeconds: state.studyTodaySeconds,
-            periodSeconds: weekSeconds,
-            isYou: true,
-          },
-          {
-            userId: 'demo-friend-lotte',
-            name: 'Lotte Peeters',
-            avatarUrl: null,
-            avatar: 'chip',
-            building: 'alma3',
-            studying: true,
-            paused: false,
-            subject: 'Thermodynamica',
-            liveSeconds: 2_340,
-            locked: false,
-            startedAt: isoAt(0, 10, 0),
-            weekSeconds: 24_600,
-            todaySeconds: 6_100,
-            periodSeconds: 24_600,
-            isYou: false,
-          },
-          {
-            userId: 'demo-friend-wout',
-            name: 'Wout Janssens',
-            avatarUrl: null,
-            avatar: 'lamp',
-            building: 'kot',
-            studying: false,
-            paused: false,
-            subject: null,
-            liveSeconds: null,
-            locked: false,
-            startedAt: null,
-            weekSeconds: 17_400,
-            todaySeconds: 3_600,
-            periodSeconds: 17_400,
-            isYou: false,
-          },
-        ],
-      },
+      group,
+      { ...group, id: 'vrienden', name: t('Vrienden', 'Friends'), kind: 'allFriends', code: '', isOwner: false, weeklyGoalMinutes: null },
     ],
     period: { kind: 'semester', from: brusselsDateKey(-30) },
     praesidiumGroup: null,
+    friendsGroup: 'member',
     lockRequiredFrom: null,
     coins: state.studyCoins,
     avatar: state.studyAvatar,
@@ -1077,6 +1088,56 @@ function buildStudyCity(period: AppStudyCityPeriod, back: number): AppStudyCity 
       { key: 'frietkot', found: false },
     ],
   };
+}
+
+/** De ranglijst, het eiland, de examens en de cijfers van een groepsgenoot, uit de groepen van het overzicht. */
+function buildStudyGroupPart(groupId: string, rest: string, period: 'dag' | 'week' | 'maand'): unknown {
+  const overview = buildStudyOverview();
+  const group = overview.groups.find((entry) => entry.id === groupId) ?? overview.groups[0];
+  const secondsOf = (member: AppStudyGroup['members'][number]) => (period === 'dag' ? (member.todaySeconds ?? 0) : member.weekSeconds);
+  const range = {
+    period,
+    back: 0,
+    from: brusselsDateKey(period === 'dag' ? 0 : period === 'week' ? -6 : -29),
+    to: brusselsDateKey(0),
+    hasOlder: false,
+  };
+  if (rest === 'stand') {
+    const members = group.members.map((member) => ({ userId: member.userId, seconds: secondsOf(member) }));
+    return { ...range, seconds: members.reduce((sum, member) => sum + member.seconds, 0), members, posts: [] } satisfies AppStudyGroupBoard;
+  }
+  if (rest === 'eiland') {
+    const builds = group.members.map((member, index) => ({
+      id: `demo-${member.userId}`,
+      userId: member.userId,
+      building: member.building ?? STUDY_BUILDINGS[index].key,
+      seconds: member.todaySeconds ?? 0,
+      completed: !member.studying,
+      live: member.studying,
+    }));
+    return { ...range, total: builds.length, builds } satisfies AppStudyGroupCity;
+  }
+  if (rest === 'examens') return { today: brusselsDateKey(0), exams: [], shareExams: true } satisfies AppStudyGroupExams;
+  const member = group.members.find((entry) => rest === `leden/${entry.userId}`);
+  if (!member) return overview;
+  const stats = buildStudyStats('week', 0);
+  const seconds = secondsOf(member);
+  return {
+    ...range,
+    userId: member.userId,
+    seconds,
+    sessions: 2,
+    longestSeconds: Math.min(seconds, 5_400),
+    lockedSeconds: 0,
+    firstStart: null,
+    lastEnd: null,
+    studying: member.studying,
+    days: period === 'dag' ? [{ date: brusselsDateKey(0), seconds }] : stats.days,
+    hours: stats.hours,
+    subjects: [{ name: member.subject, seconds }],
+    sittings: [],
+    allowedApps: null,
+  } satisfies AppStudyMemberStats;
 }
 
 function buildStudyStats(period: AppStudyCityPeriod, back: number): AppStudyStats {
@@ -1933,6 +1994,15 @@ export async function handleDemoRequest(
   }
   if (pathname === '/api/app/v1/studeren/examens') {
     return { today: isoAt(0, 12, 0).slice(0, 10), others: [], mine: [], shareExams: true };
+  }
+  const studyGroupMatch = /^\/api\/app\/v1\/studeren\/groepen\/([^/]+)\/(.+)$/.exec(pathname);
+  if (studyGroupMatch && method === 'GET') {
+    const period = params.get('periode');
+    return buildStudyGroupPart(
+      decodeURIComponent(studyGroupMatch[1]),
+      decodeURIComponent(studyGroupMatch[2]),
+      period === 'week' || period === 'maand' ? period : 'dag',
+    );
   }
   if (pathname.startsWith('/api/app/v1/studeren/')) {
     if (pathname.endsWith('/bericht')) return { sent: 0 };

@@ -1335,3 +1335,17 @@ Voorstel op https://claude.ai/artifact/77kazfM3GYs8jGoqCzYDG1 (voor en na, elk s
 - **Waar**: `BlokWerfKerst.tsx`, de kleuren in `KERST.winter`.
 - **Getest** in een browser met de echte schermen (react-native-web): kiezen en bezig, in de drie
   thema's, van 375 tot 1180 breed, en in februari (dan is er niets van kerst). Op een toestel nog niet gezien.
+
+## 26 december 2026: een groep met al je vrienden, en je eigen Alma's op Home
+
+- **Vrienden als groep**: wie vrienden heeft in de app, heeft op Blokken vanzelf een groep met hen
+  allemaal. Voor iedereen een andere, dus zonder code, doel of pauze vragen; je kan eruit stappen en
+  terugkomen. De site stelt ze samen (`friendsGroupFor`), zoals de praesidiumgroep.
+- **Alma's**: onder "Alma vandaag" op Home kies je met "Aanpassen" welke van de zeven er staan en in
+  welke volgorde, op het toestel (`useHomeAlmas`). Standaard de vier op campus Arenberg.
+- **Waar**: `BlokGroep.tsx`, `studiegroep/[id].tsx`, `studiegroep-instellingen/[id].tsx`,
+  `AlmaToday.tsx`, `homeLayout.ts`.
+- **Demo-account**: heeft nu ook de groep Vrienden, en de ranglijst, het eiland en de cijfers van een
+  groepsgenoot werken er; tot dan viel het scherm van een groep daar om.
+- **Getest** in een browser met de echte schermen (react-native-web, demo-account) op 390x844: Home met het
+  blad van de Alma's, de groep Vrienden, een gewone groep en de instellingen. Op een toestel nog niet gezien.

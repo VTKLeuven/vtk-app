@@ -138,8 +138,8 @@ export function GroupExams({ group }: { group: AppStudyGroup }) {
     <InfoButton
       title={t('Examens in de groep', 'Exams in the group')}
       text={t(
-        'Je examens vul je in onder Kalender › Planning › Blok. Je groepen zien er het vak, de dag en het uur van, je taken niet; daar zet je het delen ook uit. Een examendag telt niet mee voor je dagdoel en breekt je reeks niet. Wie examen heeft, kan je één keer succes wensen, tot het examen begint: met één tik, of met een eigen berichtje.',
-        'You add your exams under Calendar › Planning › Exams. Your groups see the course, the day and the time, not your tasks; that is also where you stop sharing them. An exam day does not count towards your daily goal and does not break your streak. You can wish someone luck once per exam until it starts: with one tap, or with a message of your own.',
+        'Je examens vul je in onder Kalender › Planning › Blok. Je vrienden en je groepen zien er het vak, de dag en het uur van, je taken niet; daar zet je het delen ook uit. Een examendag telt niet mee voor je dagdoel en breekt je reeks niet. Wie examen heeft, kan je één keer succes wensen, tot het examen begint: met één tik, of met een eigen berichtje.',
+        'You add your exams under Calendar › Planning › Exams. Your friends and groups see the course, the day and the time, not your tasks; that is also where you stop sharing them. An exam day does not count towards your daily goal and does not break your streak. You can wish someone luck once per exam until it starts: with one tap, or with a message of your own.',
       )}
     />
   );
@@ -256,8 +256,8 @@ export function GroupExams({ group }: { group: AppStudyGroup }) {
                   'Anyone who adds their exams under Planning › Exams shows up here in their colour.',
                 )
               : t(
-                  'Je deelt je examens niet met je groepen. Dat zet je aan onder Planning › Blok.',
-                  'You are not sharing your exams with your groups. Turn it on under Planning › Exams.',
+                  'Je deelt je examens niet met je vrienden en groepen. Dat zet je aan onder Planning › Blok.',
+                  'You are not sharing your exams with your friends and groups. Turn it on under Planning › Exams.',
                 )}
           </Text>
           <Button label={t('Naar je examens', 'Go to your exams')} variant="ghost" onPress={openPlanning} />

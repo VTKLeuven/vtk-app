@@ -269,7 +269,7 @@ export default function MeldingenScreen() {
           <>
             <Text style={styles.sectionTitle}>{t('Samen blokken', 'Studying together')}</Text>
             <Text style={styles.hint}>
-              {t('Berichten van mensen uit je blokgroepen.', 'Messages from people in your study groups.')}
+              {t('Berichten van je vrienden en van mensen uit je blokgroepen.', 'Messages from your friends and from people in your study groups.')}
             </Text>
             {topicList(settings.topics.filter((entry) => isStudy(entry.topic)))}
           </>

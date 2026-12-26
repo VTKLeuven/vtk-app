@@ -517,11 +517,19 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
   bewust niet bewaard. Een les van een vriend kan je één keer of elke week in je
   eigen planning zetten (`friendLessons`); ze staat dan ook bij je lessen op Home,
   maar niet op Burgieclan, niet in de export en niet in Per vak of Semester.
+  **Je vrienden zijn ook een groep op Blokken** (26 december 2026): wie vrienden heeft, heeft vanzelf
+  de groep "Vrienden" met hen allemaal (`kind: 'allFriends'`, `friendsGroupFor` op de site), na zijn
+  eigen groepen en voor het praesidium. Ze is voor iedereen een andere, dus er is geen code, geen doel
+  en geen "Vraag pauze" (`isAutomaticGroup` in `BlokGroep.tsx`); porren, aanmoedigen, bezoek en succes
+  wensen werken wel. Je kan eruit stappen zonder de vriendschap te stoppen, in beide richtingen
+  (`friendsGroup` in het overzicht, terug via het blad om van groep te wisselen). Waar je vriend
+  wordt, zegt de app dat het ook over je studietijd gaat; houd dat zo.
 - `src/campus/` - geografie, positiebepaling (`expo-location`) en wandelroutes
   op campus Arenberg voor de lokalenzoeker (`src/screens/lokalen.tsx`).
 - `src/alma.ts`, `src/screens/alma.tsx`, `src/components/AlmaToday.tsx` - de
   Alma's: open of niet, de uren van de week en het menu per dag. Home toont onder
-  je lessen enkel de vier op campus Arenberg (Alma 3, Quadrivium, De Moete,
+  je lessen de Alma's die je zelf kiest met "Aanpassen" (26 december 2026, `useHomeAlmas` in
+  `src/homeLayout.ts`, op het toestel), standaard de vier op campus Arenberg (Alma 3, Quadrivium, De Moete,
   ESAT2); het Alma-scherm vraagt er met `?alle=1` ook Alma 1, Alma 2 en
   Gasthuisberg bij, als extra pillen. Een tik op een gerecht toont de foto in het
   groot. **Het menu is tegels** (18 december 2026, voorstel B uit

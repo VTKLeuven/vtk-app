@@ -10,6 +10,7 @@ import {
   fetchStudyCity,
   fetchStudyCollection,
   fetchStudyOverview,
+  rejoinFriendsGroup,
   rejoinPraesidiumGroup,
   setStudySubjects,
   setStudyTasks,
@@ -247,8 +248,8 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
 
   const openGroup = () => {
     if (group) router.push(`/studiegroep/${group.id}`);
-    // Wie uit de praesidiumgroep stapte, moet er ook zonder andere groep weer in kunnen.
-    else if (overview?.praesidiumGroup === 'left') setPickingGroup(true);
+    // Wie uit de praesidiumgroep of die met zijn vrienden stapte, moet er ook zonder andere groep weer in kunnen.
+    else if (overview?.praesidiumGroup === 'left' || overview?.friendsGroup === 'left') setPickingGroup(true);
     else router.push('/studiegroep/nieuw');
   };
 
@@ -800,10 +801,22 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
             setPickingGroup(false);
             router.push('/studiegroep/nieuw');
           }}
-          onRejoin={() => {
-            setPickingGroup(false);
-            void call(rejoinPraesidiumGroup);
-          }}
+          onRejoin={
+            overview.praesidiumGroup === 'left'
+              ? () => {
+                  setPickingGroup(false);
+                  void call(rejoinPraesidiumGroup);
+                }
+              : undefined
+          }
+          onRejoinFriends={
+            overview.friendsGroup === 'left'
+              ? () => {
+                  setPickingGroup(false);
+                  void call(rejoinFriendsGroup);
+                }
+              : undefined
+          }
           onClose={() => setPickingGroup(false)}
         />
       ) : null}
