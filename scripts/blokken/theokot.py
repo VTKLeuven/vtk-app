@@ -1,7 +1,7 @@
 """Het Theokot (Kasteelpark Arenberg 41), de broodjesbar van VTK (26 december 2026).
 Gekozen uit https://claude.ai/artifact/AuUzMr8k4W5fH9kAmk7u6Q, versie A: de witte poort. Dat voorstel staat op een
 vierkant perceel; hier is het hertekend op het gewone van 60 bij 36, met de poort en de letters blokje voor blokje gelijk.
-De poort, de letters, de kopgevel en de container komen van de ploegfoto; de rechterkant en de toren (vorm en plaats) zijn een gok.
+De poort, de letters, de kopgevel en de container komen van de ploegfoto; de rechterkant is een gok.
 Een kleur heet hier `to...`, want `C` is gedeeld."""
 from binnenstad import *
 
@@ -49,16 +49,11 @@ def dak(v,x0,y0,x1,y1,z,h):
   zadel(v,x0,y0,x1,y1,z,h,'tobaks','tobaks2','tolei','tolei2')
 
 def theokot():
-  v=V(60,36,72); ground(v,'tosteen','tosteen2'); v.box(0,0,0,60,36,1,'toboord')
+  v=V(60,36,50); ground(v,'tosteen','tosteen2'); v.box(0,0,0,60,36,1,'toboord')
   X0,X1,Y0,Y1=17,55,1,20; F=Y1-1; H=36; T=G+H
-  # de toren achteraan, met zijn leien klok
-  cx,cy=20,8
-  acht(v,cx,cy,7,G,G+44,'tobaks','tobaks2'); acht(v,cx,cy,8,G+44,G+49,'towit')
-  for k in range(16): acht(v,cx,cy,max(0,round(8*(1-(k/16)**1.5))),G+49+k,G+50+k,'tolei' if k%3 else 'toleid','tolei2')
-  v.box(cx,cy,G+64,cx+1,cy+1,G+68,'toletter')
   # de zaal
   metsel(v,X0,Y0,G,X1,Y1,T); v.box(X1-1,Y0,G,X1,Y1,G+2,'toplint')
-  dak(v,X0,Y0,X1,Y1,T,9)
+  dak(v,X0,Y0,X1,Y1,T,9); v.box(X0,Y0+9,T+8,X0+1,Y1-9,T+9,'tolei')           # de nok loopt door tot links, zonder steen erin
   for i,rij_ in enumerate(POORT):
     for c,k in enumerate(rij_): v.p(X0+7+c,F,G+18-i,VERF[k])
   # de schaduw van de zetel op de poort, anders loopt wit in wit over; bovenaan zachter

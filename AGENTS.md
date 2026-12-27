@@ -755,6 +755,7 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
   op bouwtijd tussen de rest: de site wil de lijst van kort naar lang.
   Het Theokot (26 december 2026, 2 uur, versie A uit https://claude.ai/artifact/AuUzMr8k4W5fH9kAmk7u6Q) staat in
   `scripts/blokken/theokot.py`, met kleuren `to...`, en komt als allerlaatste in `sprites.json`, na het Triflexkot.
+  De toren achteraan is er op 27 december 2026 uit gehaald, want die was een gok.
   **Er is één verborgen gebouw, het Triflexkot** (23 december 2026, een easter egg; `scripts/blokken/triflexkot.py`,
   kleuren `tk...`, in `sprites.json` na de binnenstad; voorstel 1 uit https://claude.ai/artifact/2SzzvuQnXguT9FpEJHCZgz).
   Het staat in `STUDY_SECRET_BUILDINGS` en niet in `STUDY_BUILDINGS`, dus het telt nergens mee. Enkel het huidige
