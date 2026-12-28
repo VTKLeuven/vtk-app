@@ -1359,7 +1359,7 @@ Voorstel op https://claude.ai/artifact/77kazfM3GYs8jGoqCzYDG1 (voor en na, elk s
 ## 28 december 2026: Blok Wrapped
 
 - **Wat**: na je laatste examen je blok als verhaal over het hele scherm, met een beeld (1080 op 1920)
-  en een filmpje (720 op 1280, een kwart minuut) om te delen. Op Home tot je ze bekeek, en zes weken op
+  en een filmpje (576 op 1024, een kwart minuut) om te delen. Op Home tot je de laatste kaart zag, en zes weken op
   Mijn Leuven. Geen melding en niets op Blokken.
 - **Geen GIF**: Instagram neemt die niet uit je foto's. De app schrijft daarom zelf een MP4, in
   JavaScript en zonder native module; hetzelfde bestand op een telefoon, app.vtk.be en Burgieclan.
@@ -1369,3 +1369,7 @@ Voorstel op https://claude.ai/artifact/77kazfM3GYs8jGoqCzYDG1 (voor en na, elk s
   beweging, van 1 tot 400 gebouwen, in de drie thema's en twee talen. Het filmpje speelt in ffmpeg,
   QuickTime (AVFoundation) en VideoToolbox. **Nog niet op een toestel**: hoelang het maken duurt op een
   oudere telefoon, en delen naar Instagram en WhatsApp.
+- **Na een onafhankelijke test**: terug op de eerste kaart begint opnieuw, omlaag vegen sluit, bewaarde
+  cijfers van een vorige blok komen niet in beeld, en delen kan maar een keer tegelijk. Het filmpje werd
+  kleiner (was 720 op 1280), begint met je volle beeld, heeft om de twee seconden een sleutelbeeld en
+  vraagt zonder JIT ongeveer de helft van het werk; het wordt al gemaakt terwijl het verhaal loopt.

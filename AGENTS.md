@@ -1057,13 +1057,14 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
   je laatste examen je blok als verhaal over het hele scherm (uren, langste stuk, nachtuil of vroege
   vogel, vak, je stad in tien seconden) met een beeld en een filmpje om te delen. De cijfers en het
   moment komen van de site (`wrapped` in het overzicht en bij je examens, `GET /studeren/wrapped`); er is
-  geen melding. Ze staat op Home tot je ze bekeek (hoogstens een week) en zes weken op Mijn Leuven; op
+  geen melding. Ze staat op Home tot je de laatste kaart zag (hoogstens een week) en zes weken op Mijn Leuven; op
   Blokken komt niets. Een kaart is een functie van één klok (`motion.ts`, `story.ts`), zodat ingedrukt
   houden echt alles stilzet: gebruik daar geen losse animaties die zelf doorlopen. **Beeld en filmpje
   maakt de app zelf, zonder iets native**: `film.ts` tekent op een palet, `mp4.ts` schrijft er H.264
   van. Dat werkt omdat pixelkunst weinig kleuren heeft en stilstaat; een verloop of een bewegende
-  camera maakt het bestand meteen tientallen MB. Rekenwerk loopt in stappen (`runSteps`), want Hermes heeft
-  geen JIT. De letters op het beeld zijn omtrekken uit `scripts/blokken/letters.py`: komt er een teken
+  camera maakt het bestand meteen tientallen MB. Het filmpje begint met het volle beeld, want daar maakt
+  een chat het voorbeeldje van. Rekenwerk loopt in korte stappen terwijl het verhaal loopt (`runSteps`,
+  `QUIET`), want Hermes heeft geen JIT; meet het met `node --jitless`. De letters op het beeld zijn omtrekken uit `scripts/blokken/letters.py`: komt er een teken
   bij, draai dat dan opnieuw. `contract:check` draait `scripts/wrapped/check.mjs` mee. Bekijken zonder
   examens: het demo-account, en op het web met `?wrapped=<geval>` (`src/demo/wrapped.ts`). Wat hier
   verandert, moet mee naar Burgieclan (`lib/wrapped/` gaat met `blokken:sync`, de kaarten met de hand).

@@ -31,7 +31,7 @@ const CASES: Record<string, Case> = {
   dag: { builds: 16, rhythm: 'dag', longest: 4_000, subjects: ['Probleemoplossen en ontwerpen: een heel lange naam van een vak met een ondertitel'] },
   weinig: { builds: 1, rhythm: 'dag', longest: 1_300 },
   ruines: { builds: 4, rhythm: 'uil', ruins: true, longest: 600, figure: true },
-  leeg: { builds: 0, rhythm: 'dag', seconds: 420, longest: 240 },
+  leeg: { builds: 0, rhythm: 'dag', seconds: 3_720, longest: 1_500 },
   veel: { builds: 400, rhythm: 'uil', longest: 25_200, subjects: SUBJECTS, figure: true },
 };
 

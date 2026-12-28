@@ -2,6 +2,7 @@ import { Image } from 'expo-image';
 import { ChevronRight, X } from 'lucide-react-native';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, ActivityIndicator, Alert, AppState, Modal, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated, {
   cancelAnimation,
   Easing,
@@ -12,6 +13,7 @@ import Animated, {
   useDerivedValue,
   useReducedMotion,
   useSharedValue,
+  withSpring,
   withTiming,
   type SharedValue,
 } from 'react-native-reanimated';
@@ -27,7 +29,7 @@ import { buildingSprite, lookAt, type Sprite } from '../../blokken/sprites';
 import { birdPicture } from '../../blokken/wrapped/birds';
 import { planCity } from '../../blokken/wrapped/city';
 import { forgetRasters } from '../../blokken/wrapped/decode';
-import { CITY, filmSteps, HILL, posterSteps, runSteps, STARS } from '../../blokken/wrapped/film';
+import { CITY, EAGER, filmSteps, HILL, posterSteps, QUIET, runSteps, STARS } from '../../blokken/wrapped/film';
 import { textWidth } from '../../blokken/wrapped/raster';
 import { DAY_HOURS, dropFrom, easeInOut, easeOut, hop, land, LIGHT_FROM, ramp, SKY, skyAt, SWEEP, towerFrom } from '../../blokken/wrapped/motion';
 import {
@@ -39,7 +41,9 @@ import {
   daysLabel,
   DUSK_MS,
   hoursLabel,
+  isOf,
   longestBuilding,
+  oneAtATime,
   peakHour,
   periodLabel,
   rhythmText,
@@ -57,7 +61,8 @@ import { BuildingImage } from './blokArt';
 
 /**
  * Blok Wrapped (28 december 2026): na je laatste examen je blok als verhaal over het hele scherm.
- * Tik rechts voor verder, links voor terug, en houd ingedrukt om stil te zetten. De cijfers komen
+ * Tik rechts voor verder, links voor terug, houd ingedrukt om stil te zetten en veeg omlaag om te
+ * sluiten. De cijfers komen
  * van de server; wat er verteld wordt en wanneer elk gebouw verschijnt, staat in
  * `src/blokken/wrapped/`, dat Burgieclan ook gebruikt.
  *
@@ -73,6 +78,10 @@ const SHEET = { w: 360, h: 640 };
 const WIDE_FROM = 0.72;
 /** Langer dan dit drukken is stilzetten en geen tik. */
 const HOLD_MS = 220;
+/** De tweede tik van een dubbele tik op de ingang valt op het verhaal: die telt niet. */
+const DEAF_MS = 450;
+/** Zo ver of zo snel omlaag geveegd is sluiten. */
+const CLOSE = { distance: 110, speed: 900 };
 const HOME_DAYS = 7;
 const SEEN = 'wrapped.seen';
 
@@ -87,9 +96,13 @@ export function isFreshWrapped(ready: AppStudyWrappedReady): boolean {
   return getPref(SEEN) !== ready.to && Date.now() - new Date(ready.since).getTime() < HOME_DAYS * 86_400_000;
 }
 
-/** De kaart die je Wrapped opent, op Home en op Mijn Leuven. */
+/**
+ * De kaart die je Wrapped opent, op Home (`onOpen`) en op Mijn Leuven. Pas wie de laatste kaart zag,
+ * bekeek ze; dan gaat ze weg van Home, en het verhaal zegt die ene keer waar je ze terugvindt.
+ */
 export function WrappedCard({ ready, onOpen }: { ready: AppStudyWrappedReady; onOpen?: (open: boolean) => void }) {
   const [open, setOpen] = useState(false);
+  const [leaves, setLeaves] = useState(false);
   const show = (next: boolean) => {
     setOpen(next);
     onOpen?.(next);
@@ -101,7 +114,7 @@ export function WrappedCard({ ready, onOpen }: { ready: AppStudyWrappedReady; on
         accessibilityRole="button"
         accessibilityLabel={t(`Je Blok Wrapped, ${periodLabel(WORDS, ready)}`, `Your Blok Wrapped, ${periodLabel(WORDS, ready)}`)}
         onPress={() => {
-          setPref(SEEN, ready.to);
+          setLeaves(onOpen !== undefined && getPref(SEEN) !== ready.to);
           show(true);
         }}
         style={({ pressed }) => [styles.entry, pressed && styles.pressed]}
@@ -120,61 +133,108 @@ export function WrappedCard({ ready, onOpen }: { ready: AppStudyWrappedReady; on
           </View>
         </View>
       </Pressable>
-      {open ? <WrappedStory onClose={() => show(false)} /> : null}
+      {open ? <WrappedStory ready={ready} leaves={leaves} onEnd={() => setPref(SEEN, ready.to)} onClose={() => show(false)} /> : null}
     </>
   );
 }
 
 // ── Het verhaal ─────────────────────────────────────────────────────────────
 
-export function WrappedStory({ onClose }: { onClose: () => void }) {
-  const resource = useResource<AppStudyWrapped>('studeren-wrapped', fetchStudyWrapped);
+type StoryProps = {
+  /** Bij de laatste kaart: hierna staat ze niet meer op Home. */
+  leaves: boolean;
+  /** De laatste kaart staat er. */
+  onEnd: () => void;
+  onClose: () => void;
+};
+
+export function WrappedStory({ ready, ...story }: StoryProps & { ready: AppStudyWrappedReady }) {
+  const { onClose } = story;
+  const resource = useResource<AppStudyWrapped>('studeren-wrapped', fetchStudyWrapped, `${ready.from}:${ready.to}`);
+  // Wat er eenmaal staat, blijft: een vers antwoord mag de cijfers niet wisselen terwijl je kijkt.
+  const [shown, setShown] = useState<AppStudyWrapped | null>(null);
+  const answered = resource.settled && !resource.error;
+  if (!shown && resource.data && (answered || isOf(resource.data, ready))) setShown(resource.data);
+
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const wide = width / height > WIDE_FROM;
   const h = wide ? Math.min(height - SPACING.xl * 2, 900) : height;
   const w = wide ? (h * 9) / 16 : width;
   const stage: Stage = { w, h, u: Math.min(w / SHEET.w, h / SHEET.h), top: wide ? 0 : insets.top };
+
+  // Omlaag vegen sluit; een tik die een veeg werd, gaat niet ook nog naar de volgende kaart.
+  const pulled = useSharedValue(0);
+  const [pulling] = useState(() => ({ current: false }));
+  const pull = () => {
+    pulling.current = true;
+  };
+  // De tik zelf komt soms pas na de veeg.
+  const settle = () => {
+    setTimeout(() => {
+      pulling.current = false;
+    }, 80);
+  };
+  const pan = Gesture.Pan()
+    .activeOffsetY(16)
+    .failOffsetX([-24, 24])
+    .onStart(() => runOnJS(pull)())
+    .onUpdate((event) => {
+      pulled.value = Math.max(0, event.translationY);
+    })
+    .onEnd((event) => {
+      if (event.translationY > CLOSE.distance || event.velocityY > CLOSE.speed) runOnJS(onClose)();
+      else pulled.value = withSpring(0, { damping: 24, stiffness: 260 });
+    })
+    .onFinalize(() => runOnJS(settle)());
+  const moved = useAnimatedStyle(() => ({ transform: [{ translateY: pulled.value }], opacity: 1 - 0.5 * ramp(pulled.value, 0, 500) }));
+
   return (
     <Modal visible animationType="fade" onRequestClose={onClose} statusBarTranslucent>
-      <View style={styles.root}>
-        <View style={[styles.stage, { width: w, height: h }, wide && styles.framed]}>
-          {resource.data ? (
-            <Story wrapped={resource.data} stage={stage} onClose={onClose} />
-          ) : (
-            <View style={styles.waiting}>
-              {resource.error ? (
-                <>
-                  <Text style={styles.waitingText}>{messageFor(resource.error)}</Text>
-                  <PillButton label={t('Opnieuw proberen', 'Try again')} onPress={() => void resource.refresh()} />
-                </>
-              ) : (
-                <ActivityIndicator color={WRAPPED.accent} accessibilityLabel={t('Je blok ophalen', 'Loading your exam period')} />
-              )}
-              <View style={[styles.closeAlone, { top: stage.top + SPACING.sm }]}>
-                <CloseButton onPress={onClose}>
-                  <X color={WRAPPED.light} size={24} />
-                </CloseButton>
+      {/* Een modal is een eigen boom: zonder deze doet de veeg op Android niets (zie `PhotoViewer`). */}
+      <GestureHandlerRootView style={styles.root}>
+        <GestureDetector gesture={pan}>
+          <Animated.View style={[styles.stage, { width: w, height: h }, wide && styles.framed, moved]}>
+            {shown ? (
+              <Story wrapped={shown} stage={stage} pulling={pulling} {...story} />
+            ) : (
+              <View style={styles.waiting}>
+                {resource.error ? (
+                  <>
+                    <Text style={styles.waitingText}>{messageFor(resource.error)}</Text>
+                    <PillButton label={t('Opnieuw proberen', 'Try again')} onPress={() => void resource.refresh()} />
+                  </>
+                ) : (
+                  <ActivityIndicator color={WRAPPED.accent} accessibilityLabel={t('Je blok ophalen', 'Loading your exam period')} />
+                )}
+                <View style={[styles.closeAlone, { top: stage.top + SPACING.sm }]}>
+                  <CloseButton onPress={onClose}>
+                    <X color={WRAPPED.light} size={24} />
+                  </CloseButton>
+                </View>
               </View>
-            </View>
-          )}
-        </View>
-      </View>
+            )}
+          </Animated.View>
+        </GestureDetector>
+      </GestureHandlerRootView>
     </Modal>
   );
 }
 
-function Story({ wrapped, stage, onClose }: { wrapped: AppStudyWrapped; stage: Stage; onClose: () => void }) {
+function Story({ wrapped, stage, pulling, leaves, onEnd, onClose }: StoryProps & { wrapped: AppStudyWrapped; stage: Stage; pulling: { current: boolean } }) {
   const still = useReducedMotion();
   const cards = useMemo(() => cardsOf(wrapped), [wrapped]);
   const city = useMemo(() => planCity(wrapped), [wrapped]);
-  const [index, setIndex] = useState(0);
+  // `run` gaat omhoog bij elke stap, ook als je op dezelfde kaart uitkomt: dan begint ze opnieuw.
+  const [spot, setSpot] = useState({ index: 0, run: 0 });
+  const index = Math.min(spot.index, cards.length - 1);
+  const [opened] = useState(() => Date.now());
   const [held, setHeld] = useState(false);
   const [away, setAway] = useState(false);
   // Wie een schermlezer gebruikt, gaat zelf verder: een kaart die wegspringt, leest niemand uit.
   const [reader, setReader] = useState(false);
-  const made = useMade(wrapped, cards[index].kind === 'slot');
   const { kind, ms } = cards[index];
+  const made = useMade(wrapped, kind === 'slot');
   const buildMs = city.timeline.ms;
 
   const time = useSharedValue(0);
@@ -186,22 +246,19 @@ function Story({ wrapped, stage, onClose }: { wrapped: AppStudyWrapped; stage: S
 
   const go = useCallback(
     (to: number) => {
-      if (to < 0) {
-        cancelAnimation(time);
-        time.value = 0;
-        // Vooraan terug is opnieuw beginnen.
-        setIndex(0);
-        return;
-      }
       if (to >= cards.length) return;
       cancelAnimation(time);
-      skyBefore.value = sky.value;
+      // Vooraan terug is opnieuw beginnen.
+      skyBefore.value = to < 0 ? SKY.dawn : sky.value;
       time.value = 0;
-      setIndex(to);
+      setSpot(({ run }) => ({ index: Math.max(0, to), run: run + 1 }));
     },
     [cards.length, sky, skyBefore, time],
   );
   const next = useCallback(() => go(index + 1), [go, index]);
+  const tap = (to: number) => {
+    if (!pulling.current && Date.now() - opened > DEAF_MS) go(to);
+  };
 
   useEffect(() => {
     const listener = AppState.addEventListener('change', (state) => setAway(state !== 'active'));
@@ -232,7 +289,13 @@ function Story({ wrapped, stage, onClose }: { wrapped: AppStudyWrapped; stage: S
       if (finished && onward) runOnJS(next)();
     });
     return () => cancelAnimation(time);
-  }, [index, until, ms, held, away, still, last, reader, next, time]);
+  }, [spot.run, until, ms, held, away, still, last, reader, next, time]);
+
+  useEffect(() => {
+    if (last) onEnd();
+    // Een keer per keer dat je er komt.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [last]);
 
   useKeys({ next, back: () => go(index - 1), close: onClose, hold: () => setHeld((value) => !value) });
 
@@ -261,10 +324,10 @@ function Story({ wrapped, stage, onClose }: { wrapped: AppStudyWrapped; stage: S
 
       {/* Links terug, rechts verder; ingedrukt houden zet alles stil. */}
       <View style={styles.zones}>
-        <Zone label={t('Vorige', 'Previous')} flex={3} onPress={() => go(index - 1)} onHold={setHeld} />
-        <Zone label={t('Volgende', 'Next')} flex={7} onPress={next} onHold={setHeld} disabled={last} />
+        <Zone label={t('Vorige', 'Previous')} flex={3} onPress={() => tap(index - 1)} onHold={setHeld} />
+        <Zone label={t('Volgende', 'Next')} flex={7} onPress={() => tap(index + 1)} onHold={setHeld} disabled={last} />
       </View>
-      {kind === 'slot' ? <ShareCard stage={stage} time={time} made={made} wrapped={wrapped} /> : null}
+      {kind === 'slot' ? <ShareCard stage={stage} time={time} made={made} wrapped={wrapped} leaves={leaves} /> : null}
 
       <View style={[styles.chrome, { top: top + SPACING.sm }]} pointerEvents="box-none">
         <View style={styles.bars} accessible accessibilityLabel={t(`Kaart ${index + 1} van ${cards.length}`, `Card ${index + 1} of ${cards.length}`)}>
@@ -763,18 +826,22 @@ const Block = memo(function Block({ sprite, left, bottom, scale, still }: { spri
 type Made = { poster: MadeFile | null; night: MadeFile | null; film: MadeFile | null; filmShare: number; failed: boolean; filmFailed: boolean };
 
 /**
- * Het beeld en het filmpje. Het beeld wordt gemaakt terwijl het verhaal loopt, rustig, want de
- * nacht op de kaart van je stad komt eruit; het filmpje pas wanneer je op de laatste kaart bent.
+ * Het beeld en het filmpje, allebei gemaakt terwijl het verhaal loopt. Eerst het beeld, want de nacht
+ * op de kaart van je stad komt eruit. `waiting`: je staat op de laatste kaart, dan mag het sneller.
  */
-function useMade(wrapped: AppStudyWrapped, wantsFilm: boolean): Made {
+function useMade(wrapped: AppStudyWrapped, waiting: boolean): Made {
   const [made, setMade] = useState<Made>({ poster: null, night: null, film: null, filmShare: 0, failed: false, filmFailed: false });
   const name = `blok-wrapped-${wrapped.to}`;
+  const hurry = useRef(waiting);
+  useEffect(() => {
+    hurry.current = waiting;
+  }, [waiting]);
 
   useEffect(() => {
     const control = new AbortController();
     const start = setTimeout(async () => {
       try {
-        const images = await runSteps(posterSteps(wrapped, WORDS, WRAPPED), () => {}, control.signal, { budget: 6, rest: 12 });
+        const images = await runSteps(posterSteps(wrapped, WORDS, WRAPPED), () => {}, control.signal, () => (hurry.current ? EAGER : QUIET));
         if (!images) return;
         const [poster, night] = await Promise.all([keepMadeFile(images.poster, `${name}.png`, 'image/png'), keepMadeFile(images.night, `${name}-stad.png`, 'image/png')]);
         if (!control.signal.aborted) setMade((before) => ({ ...before, poster, night }));
@@ -793,11 +860,18 @@ function useMade(wrapped: AppStudyWrapped, wantsFilm: boolean): Made {
   const buildable = useMemo(() => planCity(wrapped).timeline.ms > 0, [wrapped]);
   const finished = made.film !== null;
   useEffect(() => {
-    if (!wantsFilm || !ready || !buildable || finished) return;
+    if (!ready || !buildable || finished) return;
     const control = new AbortController();
+    let told = 0;
+    // Elk procent zou het hele verhaal hertekenen.
+    const tell = (share: number) => {
+      if (share - told < 0.04) return;
+      told = share;
+      setMade((before) => ({ ...before, filmShare: share }));
+    };
     void (async () => {
       try {
-        const bytes = await runSteps(filmSteps(wrapped, WORDS, WRAPPED), (filmShare) => setMade((before) => ({ ...before, filmShare })), control.signal, { budget: 24 });
+        const bytes = await runSteps(filmSteps(wrapped, WORDS, WRAPPED), tell, control.signal, () => (hurry.current ? EAGER : QUIET));
         if (!bytes) return;
         const film = await keepMadeFile(bytes, `${name}.mp4`, 'video/mp4');
         if (!control.signal.aborted) setMade((before) => ({ ...before, film, filmShare: 1 }));
@@ -806,13 +880,13 @@ function useMade(wrapped: AppStudyWrapped, wantsFilm: boolean): Made {
       }
     })();
     return () => control.abort();
-  }, [wantsFilm, ready, buildable, finished, wrapped, name]);
+  }, [ready, buildable, finished, wrapped, name]);
 
   return buildable ? made : { ...made, filmFailed: true };
 }
 
 /** De laatste kaart: precies het beeld dat je deelt, en twee knoppen. */
-function ShareCard({ stage, time, made, wrapped }: { stage: Stage; time: Clock; made: Made; wrapped: AppStudyWrapped }) {
+function ShareCard({ stage, time, made, wrapped, leaves }: { stage: Stage; time: Clock; made: Made; wrapped: AppStudyWrapped; leaves: boolean }) {
   const insets = useSafeAreaInsets();
   const { poster, film, filmShare, failed, filmFailed } = made;
   const [room, setRoom] = useState(0);
@@ -820,9 +894,10 @@ function ShareCard({ stage, time, made, wrapped }: { stage: Stage; time: Clock; 
     const x = easeOut(ramp(time.value, 80, 620));
     return { opacity: x, transform: [{ translateY: (1 - x) * 60 }, { scale: 0.92 + 0.08 * x }] };
   });
+  const [single] = useState(() => oneAtATime());
   const share = async (file: MadeFile) => {
-    const result = await file.share();
-    if (result.status === 'mislukt') Alert.alert(t('Delen lukte niet', 'Sharing failed'), result.reason);
+    const result = await single(file.share);
+    if (result?.status === 'mislukt') Alert.alert(t('Delen lukte niet', 'Sharing failed'), result.reason);
   };
   const tall = Math.min(room, ((stage.w - SPACING.xl * 2) * 16) / 9);
   return (
@@ -848,6 +923,7 @@ function ShareCard({ stage, time, made, wrapped }: { stage: Stage; time: Clock; 
             />
           )}
           <PillButton label={t('Deel beeld', 'Share image')} quiet={!filmFailed} onPress={poster ? () => void share(poster) : undefined} />
+          {leaves ? <Text style={styles.stays}>{t('Je vindt dit terug op Mijn Leuven.', 'You can find this again in My Leuven.')}</Text> : null}
         </View>
       )}
     </View>
@@ -917,6 +993,7 @@ const styles = StyleSheet.create({
   preview: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   poster: { borderRadius: 20, overflow: 'hidden', borderWidth: 1, borderColor: WRAPPED.dusk },
   buttons: { gap: SPACING.sm },
+  stays: { ...TYPE.small, color: WRAPPED.lightSoft, textAlign: 'center' },
   pill: { minHeight: 50, borderRadius: RADIUS.pill, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', paddingHorizontal: SPACING.xl },
   pillLoud: { backgroundColor: WRAPPED.accent },
   pillQuiet: { borderWidth: 1.5, borderColor: WRAPPED.lightSoft },

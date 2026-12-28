@@ -7,7 +7,9 @@
 // - het beeld is een PNG van 1080 op 1920, het filmpje een MP4 met elk beeld erin, en twee keer
 //   maken geeft hetzelfde;
 // - er staat niets op dat je niet deelt (je vakken, een verborgen gebouw), en het filmpje speelt
-//   overal: het index vooraan, H.264 zonder B-beelden, staand en ruim onder een minuut.
+//   overal: het index vooraan, H.264 zonder B-beelden, staand en ruim onder een minuut;
+// - het filmpje begint met je volle beeld (het voorbeeldje in een chat) en heeft er om de twee
+//   seconden een dat op zichzelf staat.
 //
 // Een film uitpakken kan hier niet; dat is met ffmpeg en QuickTime nagekeken.
 // Gebruik: node scripts/wrapped/check.mjs
@@ -79,6 +81,21 @@ for (const minutes of [5, 34, 60, 607, 3_600, 6_000, 20_000, 43_200]) {
   check(bricks <= 63 && Math.abs(bricks * size - minutes) <= size / 2, `${minutes} minuten wordt ${bricks} stenen van ${size}`);
 }
 
+{
+  const ready = { from: '2027-05-18', to: '2027-06-28', since: '2027-06-28T12:00:00.000Z' };
+  check(!story.isOf(blok(1), ready) && story.isOf(blok(1, ready), ready), 'Je vorige blok gaat door voor deze');
+
+  // Twee keer snel delen is een keer delen.
+  let shares = 0;
+  const single = story.oneAtATime(20);
+  const tap = () => single(async () => (await new Promise((resolve) => setTimeout(resolve, 10)), (shares += 1)));
+  const [once, twice] = await Promise.all([tap(), tap()]);
+  check(once === 1 && twice === null && (await tap()) === null, 'Een tweede tik deelt nog eens');
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  check((await tap()) === 2, 'Daarna delen lukt niet meer');
+  await single(() => Promise.reject(new Error())).catch(() => {});
+}
+
 // ── Je stad ─────────────────────────────────────────────────────────────────
 for (const count of [1, 2, 12, 60, 121, STUDY_WRAPPED_BUILDS]) {
   const wrapped = blok(count);
@@ -94,6 +111,14 @@ for (const count of [1, 2, 12, 60, 121, STUDY_WRAPPED_BUILDS]) {
     built = moment.built;
   }
   check(built === wrapped.built, `De teller eindigt op ${built} en niet op ${wrapped.built}`);
+}
+{
+  // De dag is die in Brussel, ook na middernacht en in de zomer.
+  for (const [at, day] of [['2027-01-04T22:30:00.000Z', '2027-01-04'], ['2027-01-04T23:30:00.000Z', '2027-01-05'], ['2027-06-04T22:30:00.000Z', '2027-06-05']]) {
+    const wrapped = blok(1, { from: '2026-12-14', to: '2027-07-04', builds: blok(1).builds.map((build) => ({ ...build, startedAt: at })) });
+    const { date } = story.cityMoment(wrapped, story.cityTimeline(wrapped.builds, []), 1);
+    check(date === day, `Een gebouw van ${at} staat op ${date} en niet op ${day}`);
+  }
 }
 
 // ── De lucht ────────────────────────────────────────────────────────────────
@@ -114,6 +139,17 @@ const boxes = (bytes, from = 0, until = bytes.length) => {
   }
   return found;
 };
+/** De tabellen van een filmpje: de grootte van elk beeld, welke op zichzelf staan, en waar het eerste begint. */
+function samplesOf(film) {
+  const top = boxes(film);
+  const table = boxes(film, ...boxes(film, ...boxes(film, ...boxes(film, ...boxes(film, ...top.moov).trak).mdia).minf).stbl);
+  const list = (from, count) => Array.from({ length: count }, (_, index) => view(film).getUint32(from + index * 4));
+  return {
+    sizes: list(table.stsz[0] + 12, view(film).getUint32(table.stsz[0] + 8)),
+    keys: list(table.stss[0] + 8, view(film).getUint32(table.stss[0] + 4)).map((sample) => sample - 1),
+    start: top.mdat[0],
+  };
+}
 for (const [name, wrapped] of [
   ['gewoon', blok(20, { look: STUDY_LOOK_DEFAULT, landmarks: STUDY_LANDMARKS.map(({ key }) => ({ key, seconds: 40_000, completed: false })) })],
   ['een ruïne', blok(1, { built: 0, builds: blok(1).builds.map((build) => ({ ...build, completed: false })) })],
@@ -125,8 +161,16 @@ for (const [name, wrapped] of [
   const film = run(filmSteps(wrapped, NL, WRAPPED));
   const top = boxes(film);
   check(top.ftyp && top.moov && top.mdat, `Het filmpje van ${name} mist een stuk`);
-  const [from] = boxes(film, ...boxes(film, ...boxes(film, ...boxes(film, ...boxes(film, ...top.moov).trak).mdia).minf).stbl).stsz;
-  const frames = view(film).getUint32(from + 8);
+  const { sizes, keys, start } = samplesOf(film);
+  const frames = sizes.length;
+  check(keys[0] === 0 && [...keys, frames].every((key, index) => index === 0 || key - keys[index - 1] <= FILM.fps * 2), `Het filmpje van ${name} heeft sleutelbeelden op ${keys}`);
+  let at = start;
+  sizes.forEach((size, index) => {
+    // Het soort beeld staat in de vijf laagste bits na de vier bytes met de lengte: 5 staat op zichzelf.
+    check((film[at + 4] & 31) === (keys.includes(index) ? 5 : 1), `Beeld ${index} van ${name} is van een ander soort dan het index zegt`);
+    at += size;
+  });
+  check(at === top.mdat[1], `De beelden van ${name} vullen het filmpje niet`);
   const wanted = (story.cityTimeline(wrapped.builds, wrapped.landmarks).ms / 1000) * FILM.fps;
   check(frames > wanted, `Het filmpje van ${name} heeft maar ${frames} beelden`);
   if (name === 'gewoon') check(Buffer.compare(film, run(filmSteps(wrapped, NL, WRAPPED))) === 0, 'Twee keer hetzelfde filmpje maken geeft iets anders');
@@ -146,7 +190,12 @@ for (const [name, wrapped] of [
   const avcC = Buffer.from(film).indexOf('avcC') + 4;
   const [, profile, limits, level] = film.subarray(avcC, avcC + 4);
   check(profile === 66 && (limits & 0x40) !== 0 && level <= 40, `H.264-profiel ${profile}, beperkingen ${limits}, niveau ${level}: niet elke telefoon speelt dat`);
-  check(FILM.w === 720 && FILM.h === 1280, `Het filmpje is ${FILM.w} op ${FILM.h}`);
+  check(FILM.w * 16 === FILM.h * 9 && FILM.h >= 1000, `Het filmpje is ${FILM.w} op ${FILM.h}`);
+
+  // Het eerste beeld is het einde: je langste stuk staat er al op, en het laatste beeld is hetzelfde.
+  const first = (bytes) => bytes.subarray(samplesOf(bytes).start, samplesOf(bytes).start + samplesOf(bytes).sizes[0]);
+  const other = run(filmSteps({ ...secret, longestSeconds: 9_000 }, NL, WRAPPED));
+  check(Buffer.compare(first(film), first(other)) !== 0, 'Het filmpje begint niet met je volle beeld');
 }
 for (const count of [1, 12, STUDY_WRAPPED_BUILDS]) {
   const total = story.cardsOf(blok(count)).reduce((sum, card) => sum + card.ms, 0);

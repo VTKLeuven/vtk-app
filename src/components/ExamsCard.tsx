@@ -26,7 +26,7 @@ const MAX_OTHERS = 3;
  * morgen: alle examens staan in de examenkalender van de groep. Zonder iets daarvan
  * staat er niets.
  *
- * Na je laatste examen staat hier je Blok Wrapped (28 december 2026), tot je ze bekeek en
+ * Na je laatste examen staat hier je Blok Wrapped (28 december 2026), tot je de laatste kaart zag en
  * hoogstens een week. Daarna vind je ze op Mijn Leuven.
  */
 export function ExamsCard() {
