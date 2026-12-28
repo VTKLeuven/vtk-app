@@ -14,16 +14,17 @@ import {
 } from 'react-native';
 
 import {
-  fetchStudyOverview,
   leaveStudyGroup,
   updateStudyGroup,
 } from '../../api/endpoints';
-import { messageFor, useResource } from '../../api/useResource';
+import { messageFor } from '../../api/useResource';
+import { useStudyOverview } from '../../blokken/keepAlive';
 import { HeadButton, PageHead } from '../../components/PageHead';
 import { isAutomaticGroup, shareGroupCode } from '../../components/studies/BlokGroep';
 import { Button, Card, ErrorState, Loading, SectionHeading } from '../../components/ui';
 import { formatSpan } from '../../format';
 import { useTabRouter } from '../../navigation';
+import { useApp } from '../../state/app';
 import { COLORS, RADIUS, SPACING, TYPE } from '../../theme/tokens';
 import { groupErrorText } from '../studiegroep/nieuw';
 import { HeadScroll } from '../../components/HeadScroll';
@@ -59,7 +60,8 @@ export default function StudiegroepInstellingenScreen() {
   const [custom, setCustom] = useState<string | null>(null);
   const [savingName, setSavingName] = useState(false);
 
-  const resource = useResource('studeren', () => fetchStudyOverview(), 'detail');
+  const { viewer } = useApp();
+  const resource = useStudyOverview(viewer?.id);
   const group = resource.data?.groups.find((item) => item.id === id) ?? null;
   const [draftName, setDraftName] = useState<string | null>(null);
   const name = draftName ?? group?.name ?? '';

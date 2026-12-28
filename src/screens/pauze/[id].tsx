@@ -4,8 +4,9 @@ import { useCallback } from 'react';
 import { AppState, RefreshControl, StyleSheet, Text, View } from 'react-native';
 
 import type { AppStudyMemberState } from '../../api/contract';
-import { fetchStudyBreak, fetchStudyOverview } from '../../api/endpoints';
+import { fetchStudyBreak } from '../../api/endpoints';
 import { messageFor, useResource } from '../../api/useResource';
+import { useStudyOverview } from '../../blokken/keepAlive';
 import { HeadScroll } from '../../components/HeadScroll';
 import { YellowHead } from '../../components/YellowHead';
 import { breakErrorText, breakIsOpen, useBreakReply, useNow } from '../../components/studies/BlokPauze';
@@ -13,6 +14,7 @@ import { MemberAvatar } from '../../components/studies/blokArt';
 import { Button, Card, CardList, ErrorState, Loading, SectionHeading, StaleNotice } from '../../components/ui';
 import { formatTime } from '../../format';
 import { LANG, t } from '../../i18n';
+import { useApp } from '../../state/app';
 import { COLORS, FONTS, SPACING, TYPE } from '../../theme/tokens';
 
 /** Hoe vaak de lijst ververst terwijl ze openstaat: wie eraan komt, wil je zien binnenkomen. */
@@ -28,7 +30,8 @@ export default function PauzeScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const now = useNow();
   const resource = useResource(`studeren:pauze:${id}`, () => fetchStudyBreak(id), id);
-  const overview = useResource('studeren', () => fetchStudyOverview(), 'detail');
+  const { viewer } = useApp();
+  const overview = useStudyOverview(viewer?.id);
   const { reload } = resource;
   // De server geeft de nieuwe stand terug, maar het scherm leest uit de cache: haal ze daar opnieuw.
   const { busy, reply } = useBreakReply(() => void reload());

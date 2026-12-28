@@ -15,9 +15,10 @@ import type {
   AppStudyMemberState,
   AppStudyOverview,
 } from '../../api/contract';
-import { fetchStudyGroupBoard, fetchStudyGroupCity, fetchStudyOverview, leaveStudyGroup, rejoinFriendsGroup, rejoinPraesidiumGroup } from '../../api/endpoints';
+import { fetchStudyGroupBoard, fetchStudyGroupCity, leaveStudyGroup, rejoinFriendsGroup, rejoinPraesidiumGroup } from '../../api/endpoints';
 import { messageFor, useKeptData, useResource } from '../../api/useResource';
 import { skyColor, useDarkness } from '../../blokken/daylight';
+import { useStudyOverview } from '../../blokken/keepAlive';
 import { isChristmas, themeToday } from '../../blokken/kerst';
 import type { Plot } from '../../blokken/layout';
 import { CITY_MAX_PLOTS, lookAt, type Look } from '../../blokken/sprites';
@@ -41,13 +42,18 @@ import { t } from '../../i18n';
 import { GroupPhotoCard } from '../../components/studies/Figuur';
 import { GroupExams } from '../../components/studies/BlokExamens';
 import { useTabRouter } from '../../navigation';
+import { useApp } from '../../state/app';
 import { IS_DARK } from '../../theme/mode';
 import { COLORS, FONTS, HEAD, PIXEL, RADIUS, SPACING, TYPE } from '../../theme/tokens';
 import { groupErrorText } from './nieuw';
 import { useScreenSize } from '../../layout';
 
-/** Hoe vaak de lijst ververst terwijl ze openstaat. */
+/** Zo oud mag de lijst worden terwijl ze openstaat. */
 const REFRESH_MS = 45_000;
+/** Loopt je teller, dan brengt elk levensteken van Blokken ze al mee; dit is enkel het vangnet. */
+const REFRESH_RUNNING_MS = 75_000;
+/** Hoe vaak we nakijken of ze zo oud is; dat vraagt niets aan de server. */
+const CHECK_MS = 5_000;
 
 const EMPTY_BUILDS: AppStudyGroupBuild[] = [];
 const EMPTY_FIGURES: IslandFigure[] = [];
@@ -85,22 +91,46 @@ export default function StudiegroepScreen() {
     setIslandPick(null);
   }, []);
 
-  const resource = useResource('studeren', () => fetchStudyOverview(), 'detail');
-  const { reload, refresh } = resource;
+  const { viewer } = useApp();
+  const resource = useStudyOverview(viewer?.id);
+  const { reload, refresh, revalidate } = resource;
   // De cache kan ouder zijn dan een pas gemaakte groep: pas na een ophaling weten we of ze weg is.
-  const [checked, setChecked] = useState(false);
+  const checked = resource.settled;
   const overview = resource.data;
   const group = useMemo(() => overview?.groups.find((item) => item.id === id) ?? null, [overview, id]);
 
+  const age = useRef({ fetchedAt: 0, running: false });
+  useEffect(() => {
+    age.current = { fetchedAt: resource.fetchedAt ?? 0, running: Boolean(overview?.session) };
+  }, [resource.fetchedAt, overview]);
+  const opened = useRef(false);
+  const triedAt = useRef(0);
   useFocusEffect(
     useCallback(() => {
-      void reload().then(() => setChecked(true));
+      // De eerste keer haalt `useResource` het zelf op.
+      if (opened.current) void reload();
+      opened.current = true;
+      // Ook de vorige poging telt: lukt het ophalen niet, dan mag de tijdklok niet bij elke tik
+      // opnieuw aankloppen bij een server die het al moeilijk heeft.
+      const refreshAfter = (ms: number) => {
+        if (Date.now() - Math.max(age.current.fetchedAt, triedAt.current) < ms) return;
+        triedAt.current = Date.now();
+        void revalidate();
+      };
       const timer = setInterval(() => {
-        if (AppState.currentState === 'active') void reload();
-      }, REFRESH_MS);
-      return () => clearInterval(timer);
-    }, [reload]),
+        if (AppState.currentState === 'active') refreshAfter(age.current.running ? REFRESH_RUNNING_MS : REFRESH_MS);
+      }, CHECK_MS);
+      // Terug in de app: meteen de stand van nu, niet pas bij de volgende tik.
+      const subscription = AppState.addEventListener('change', (state) => {
+        if (state === 'active') refreshAfter(5_000);
+      });
+      return () => {
+        clearInterval(timer);
+        subscription.remove();
+      };
+    }, [reload, revalidate]),
   );
+  const focused = useIsFocused();
 
   // Uit de groep gestapt in de instellingen: dan is er hier niets meer te zien.
   const seen = useRef<string | null>(null);
@@ -108,11 +138,12 @@ export default function StudiegroepScreen() {
     if (group) {
       seen.current = group.id;
       rememberGroup(group.id);
-    } else if (overview && seen.current === id) {
+    } else if (overview && seen.current === id && focused) {
+      // Enkel als dit scherm vooraan staat: anders sluit het de instellingen die erboven liggen.
       seen.current = null;
       router.back();
     }
-  }, [group, overview, id, router]);
+  }, [group, overview, id, router, focused]);
 
   // Wat de groep in die periode bouwde: wat af is, de ruïnes, en de werven van nu.
   const cityResource = useResource(
@@ -170,7 +201,6 @@ export default function StudiegroepScreen() {
   const myLook = overview?.look ?? null;
   // Jij, en telkens een paar anderen uit je groep, ook wie niet bezig is (26 december 2026; tot dan
   // enkel wie op dat moment leerde). Wie buiten is, wisselt vanzelf (`src/blokken/stroll.ts`).
-  const focused = useIsFocused();
   const strollers = useMemo(() => strollersOf(group), [group]);
   const walking = now && newestIsland;
   const out = useStrollers(strollers, OUT, { active: walking && focused });

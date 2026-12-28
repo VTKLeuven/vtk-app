@@ -1,15 +1,16 @@
 import { useFestivity } from '../blokken/feest';
 import { useFocusEffect, useIsFocused } from 'expo-router';
 import { ArrowLeftRight, ChevronRight, Maximize2, Trash2, X } from 'lucide-react-native';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { Alert, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 
 import { STUDY_RUIN_CLEAR_PRICE, STUDY_VISITORS, type AppStudyBuild, type AppStudyCity, type AppStudyLandmark, type AppStudyCityPeriod, type AppStudyNote, type AppStudyOverview, type AppStudyVisitorFind, type AppStudyVisitorKey } from '../api/contract';
-import { clearStudyRuin, demolishStudyBuild, fetchStudyCity, fetchStudyCollection, fetchStudyOverview, findStudyVisitor, removeStudyNote, swapStudyBuilds } from '../api/endpoints';
+import { clearStudyRuin, demolishStudyBuild, fetchStudyCity, fetchStudyCollection, findStudyVisitor, removeStudyNote, swapStudyBuilds } from '../api/endpoints';
 import { ApiError } from '../api/client';
 import { messageFor, useKeptData, useResource } from '../api/useResource';
 import { buildingName, buildingSpan, landmarkLine, landmarkProgress } from '../blokken/buildings';
 import { skyColor, useDarkness } from '../blokken/daylight';
+import { useStudyOverview } from '../blokken/keepAlive';
 import { isChristmas, themeToday } from '../blokken/kerst';
 import { lookAt } from '../blokken/sprites';
 import { useStrollers, type Stroller } from '../blokken/stroll';
@@ -29,6 +30,7 @@ import { Button, Card, CardList, ErrorState, Loading, SectionHeading, StaleNotic
 import { formatSpan } from '../format';
 import { IS_EN, t } from '../i18n';
 import { useTabRouter } from '../navigation';
+import { useApp } from '../state/app';
 import { IS_DARK } from '../theme/mode';
 import { COLORS, FONTS, PIXEL, SPACING, TYPE } from '../theme/tokens';
 import { useScreenSize } from '../layout';
@@ -75,7 +77,8 @@ export default function LeuvenScreen() {
   const [swapping, setSwapping] = useState(false);
   const collection = useResource('studeren-verzameling', fetchStudyCollection);
   const resource = useResource('studeren-stad', () => fetchStudyCity(period, back), `${period}:${back}`);
-  const you = useResource<AppStudyOverview>('studeren', fetchStudyOverview, 'detail');
+  const { viewer } = useApp();
+  const you = useStudyOverview(viewer?.id);
   // Wat een nieuw doel of een vrije dag teruggaf, tot de gewone ophaling volgt.
   const [changed, setChanged] = useState<AppStudyOverview | null>(null);
   const overview = changed ?? you.data;
@@ -87,9 +90,12 @@ export default function LeuvenScreen() {
   const { reload } = you;
   const { reload: reloadCity } = resource;
   const { reload: reloadCollection } = collection;
+  const opened = useRef(false);
   useFocusEffect(
     useCallback(() => {
-      void reload().then(() => setChanged(null));
+      // De eerste keer haalt `useStudyOverview` het zelf op.
+      if (opened.current) void reload().then(() => setChanged(null));
+      opened.current = true;
     }, [reload]),
   );
 

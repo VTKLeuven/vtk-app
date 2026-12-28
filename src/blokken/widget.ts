@@ -85,12 +85,12 @@ let drawn: string | null = null;
 let drawing: string | null = null;
 
 /** Na elk antwoord van de server over je sessie (`BlokkenView`). */
-export function widgetOverview(viewer: string, next: AppStudyOverview): void {
+export function widgetOverview(viewer: string, next: AppStudyOverview, receivedAt = Date.now()): void {
   if (viewer !== viewerId) forget(viewer);
   // Een oudere stand (de leescache, een traag antwoord) doet niets, zoals bij `syncFocus`.
   if (overview && Date.parse(next.now) < Date.parse(overview.now)) return;
   // Een vinkje bij een taak verandert het overzicht, maar niet het moment waarop de server telde.
-  if (next.now !== overview?.now) overviewAt = Date.now();
+  if (next.now !== overview?.now) overviewAt = receivedAt;
   overview = next;
   refresh();
 }

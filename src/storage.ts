@@ -79,6 +79,11 @@ export type CachedValue<T> = {
 const memoryCache = new Map<string, CachedValue<unknown>>();
 let cacheEpoch = 0;
 
+/** Telt op bij elke `clearCache`: wat ervoor vertrok, hoort bij een ander account of een andere server. */
+export function currentCacheEpoch(): number {
+  return cacheEpoch;
+}
+
 export function readCache<T>(key: string): CachedValue<T> | null {
   const hit = memoryCache.get(key);
   if (hit) return hit as CachedValue<T>;

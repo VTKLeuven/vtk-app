@@ -1058,6 +1058,10 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
   met zijn moment naar de server); houd dat zo. Zie `docs/blokken-slot.md`.
 - `src/api/useResource.ts` - het patroon van elk scherm dat gegevens ophaalt:
   cache tonen, ophalen, en het zeggen wanneer die verversing niet lukte.
+  Schermen met dezelfde sleutel delen één antwoord en één lopende aanvraag. `revalidate`
+  voor een tijdklok of terugkomen in de app, `reload` na een actie, `set` als het antwoord
+  op je actie de nieuwe stand al is. Het overzicht van Blokken haal je overal met
+  `useStudyOverview` (`src/blokken/keepAlive.ts`): het is de duurste aanvraag van de app.
 - `src/format.ts` - datums, uren en geld, altijd in `Europe/Brussels`.
 - `src/i18n.ts` - de taal (`LANG`, `IS_EN`) en `t(nl, en)`. Zie regel 7.
 - `src/restart.ts` - herlaadt de app, voor wat bij de start vastligt (thema, taal).

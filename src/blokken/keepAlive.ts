@@ -1,9 +1,10 @@
 import { AppState } from 'react-native';
 
 import type { AppStudyOverview, AppStudySession } from '../api/contract';
-import { updateStudySession } from '../api/endpoints';
+import { fetchStudyOverview, updateStudySession } from '../api/endpoints';
+import { publishResource, useResource, type Resource } from '../api/useResource';
 import { isFocusTransitioning, lockReport, syncFocus } from '../focus';
-import { readCache, writeCache } from '../storage';
+import { readCache } from '../storage';
 import { pendingSteps } from './offline';
 
 /**
@@ -56,7 +57,7 @@ export function sendBeat(session: AppStudySession): Promise<AppStudyOverview> {
   return inFlight;
 }
 
-/** De sleutel van `useResource('studeren', ..., viewer.id)` in `BlokkenView`. */
+/** De sleutel van `useStudyOverview`. */
 function cacheKey(viewerId: string): string {
   return `studeren:${viewerId}`;
 }
@@ -70,8 +71,29 @@ export function cacheStudyOverview(viewerId: string, overview: AppStudyOverview)
   if (!viewerId) return;
   const key = cacheKey(viewerId);
   const existing = readCache<AppStudyOverview>(key)?.value;
-  if (existing && new Date(overview.now).getTime() < new Date(existing.now).getTime()) return;
-  writeCache(key, overview);
+  if (existing && new Date(overview.now).getTime() <= new Date(existing.now).getTime()) return;
+  publishResource(key, overview);
+}
+
+/**
+ * Het overzicht ophalen. Is er net een levensteken vertrokken en mag het gedeeld worden, dan
+ * is dat antwoord genoeg: het is hetzelfde overzicht, en bij het openen vroeg de app het
+ * anders twee keer. Een traag antwoord verdringt nooit een nieuwere stand (een pauze).
+ */
+async function loadStudyOverview(viewerId: string, shared: boolean): Promise<AppStudyOverview> {
+  const beat = shared ? inFlight : null;
+  const next = await (beat ? beat.catch(() => fetchStudyOverview()) : fetchStudyOverview());
+  const known = readCache<AppStudyOverview>(cacheKey(viewerId))?.value;
+  return known && new Date(known.now).getTime() > new Date(next.now).getTime() ? known : next;
+}
+
+/**
+ * Het overzicht van Blokken, voor elk scherm hetzelfde. Zo opent je groep met wat Blokken net
+ * ophaalde, en krijgt ze elk levensteken mee. Zonder login is er niets.
+ */
+export function useStudyOverview(viewerId: string | null | undefined): Resource<AppStudyOverview> {
+  const id = viewerId ?? '';
+  return useResource('studeren', (shared) => loadStudyOverview(id, shared), id || 'anon', id !== '');
 }
 
 /**

@@ -10,7 +10,6 @@ import {
   fetchPlanning,
   fetchStudyCity,
   fetchStudyCollection,
-  fetchStudyOverview,
   rejoinFriendsGroup,
   rejoinPraesidiumGroup,
   setStudySubjects,
@@ -22,7 +21,7 @@ import {
 import { messageFor, useResource } from '../../api/useResource';
 import { buildingName, landmarkLine } from '../../blokken/buildings';
 import { focusWindows, windowsFrom } from '../../blokken/clock';
-import { cacheStudyOverview, markBeat, sendBeat, sinceBeat } from '../../blokken/keepAlive';
+import { cacheStudyOverview, markBeat, sendBeat, sinceBeat, useStudyOverview } from '../../blokken/keepAlive';
 import { themeToday } from '../../blokken/kerst';
 import {
   flushPending,
@@ -139,11 +138,7 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
   const router = useTabRouter();
   const { viewer, locale, bootstrap } = useApp();
 
-  const resource = useResource(
-    'studeren',
-    () => (viewer ? fetchStudyOverview() : Promise.resolve(null)),
-    viewer?.id ?? 'anon',
-  );
+  const resource = useStudyOverview(viewer?.id);
 
   const [overview, setOverview] = useState<AppStudyOverview | null>(null);
   const [pickingGroup, setPickingGroup] = useState(false);
@@ -186,9 +181,11 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
   const lastServer = useRef<AppStudyOverview | null>(null);
   const viewerId = viewer?.id ?? '';
 
-  // `claim`: dit toestel zette net het slot voor deze sessie.
+  // `claim`: dit toestel zette net het slot voor deze sessie. `receivedAt`: wanneer dit van de
+  // server kwam. Komt het uit de cache, dan is dat even geleden, en telt je klok vanaf toen;
+  // anders stond ze bij het openen op je vorige bezoek, tot de server antwoordde.
   const applyOverview = useCallback(
-    (next: AppStudyOverview, claim = false) => {
+    (next: AppStudyOverview, claim = false, receivedAt = Date.now()) => {
       const nextAt = new Date(next.now).getTime();
       const prevAt = lastServer.current ? new Date(lastServer.current.now).getTime() : 0;
       // Een traag levensteken van voor een pauze of hervatting mag het scherm niet terugdraaien.
@@ -198,15 +195,17 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
       const shown = viewerId ? withPending(next, viewerId) : next;
       syncFocus(shown, claim, shown !== next);
       setOverview(shown);
-      anchor.current = Date.now();
+      // Met stappen uit de wachtrij rekende `withPending` al door tot nu.
+      anchor.current = shown === next ? receivedAt : Date.now();
       setTick((value) => value + 1);
     },
     [viewerId],
   );
 
+  const { data: fetched, fetchedAt, revalidate } = resource;
   useEffect(() => {
-    if (resource.data) applyOverview(resource.data);
-  }, [resource.data, applyOverview]);
+    if (fetched && fetched !== lastServer.current) applyOverview(fetched, false, fetchedAt ?? undefined);
+  }, [fetched, fetchedAt, applyOverview]);
 
   const session = overview?.session ?? null;
   // In de kerstperiode staan de werf en het kiezen van je gebouw in de sneeuw (`BlokWerfKerst`).
@@ -243,7 +242,7 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
 
   // De widgets op het startscherm en het vergrendelscherm: je stad en je werf (`src/blokken/widget.ts`).
   useEffect(() => {
-    if (viewer && overview) widgetOverview(viewer.id, overview);
+    if (viewer && overview) widgetOverview(viewer.id, overview, anchor.current);
   }, [viewer, overview]);
   useEffect(() => {
     if (viewer && city.data) widgetCity(viewer.id, city.data);
@@ -273,8 +272,13 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
   }, [session, manualBreak, focused, onBlokken, appActive]);
 
   // Wacht de sessie op de vraag of je je timer vergat, dan telt er niets bij tot het antwoord.
+  // En verder dan `closesAt` telt de server niet zonder levensteken, dus de klok ook niet.
+  const limit =
+    overview && session?.closesAt ? Math.floor((new Date(session.closesAt).getTime() - new Date(overview.now).getTime()) / 1000) : Infinity;
   const elapsed =
-    session && !session.paused && !session.awaySince && anchor.current ? Math.floor((Date.now() - anchor.current) / 1000) : 0;
+    session && !session.paused && !session.awaySince && anchor.current
+      ? Math.max(0, Math.min(limit, Math.floor((Date.now() - anchor.current) / 1000)))
+      : 0;
 
   // De vakken van je lessenrooster, zodat je ze hier niet opnieuw moet intikken. Wie
   // er geen koppelde, krijgt een lege lijst.
@@ -545,7 +549,11 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
    * Eén tijdklok voor allebei: het antwoord op een levensteken is het volledige
    * overzicht, dus wie zit er nu en hoelang al komt er gratis bij. Een tweede
    * timer die hetzelfde ophaalt, zou enkel dubbel werk zijn.
+   *
+   * Zonder lopende sessie enkel als je hier kijkt: dit scherm blijft bestaan onder je groep en
+   * achter de andere tabs, en vroeg daar elke 45 seconden een zaal op die niemand zag.
    */
+  const visible = focused && onBlokken;
   useEffect(() => {
     if (!viewer) return;
     const period = session ? HEARTBEAT_MS : ROOM_REFRESH_MS;
@@ -557,17 +565,19 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
         void flush().catch(() => {});
       } else if (session) {
         void sendBeat(session).then((next) => applyOverview(next)).catch(() => {});
-      } else {
-        void fetchStudyOverview().then((next) => applyOverview(next)).catch(() => {});
+      } else if (visible) {
+        void revalidate();
       }
     };
     // Dit effect begint opnieuw bij elk antwoord, dus de tijdklok alleen haalde de minuut
     // niet wie kort keek. Is het laatste teken een minuut oud (net geopend na een koude
     // start), dan vertrekt er meteen een (`src/blokken/keepAlive.ts`).
     if (session && sinceBeat() >= HEARTBEAT_MS) tick();
+    // Terug op dit tabblad met een zaal die intussen stilstond.
+    else if (!session && visible && anchor.current && Date.now() - anchor.current >= ROOM_REFRESH_MS) tick();
     const timer = setInterval(tick, period);
     return () => clearInterval(timer);
-  }, [viewer, session, applyOverview, flush]);
+  }, [viewer, session, visible, applyOverview, revalidate, flush]);
 
   /**
    * Terug in de app: meteen een levensteken, zodat de klok en de zaal kloppen
@@ -581,10 +591,10 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
       if (pendingSteps(viewerId).length > 0) void flush().catch(() => {});
       else if (session) {
         void sendBeat(session).then((next) => applyOverview(next)).catch(() => {});
-      }
+      } else if (visible) void revalidate();
     });
     return () => subscription.remove();
-  }, [viewerId, session, applyOverview, flush]);
+  }, [viewerId, session, visible, applyOverview, revalidate, flush]);
 
   // Bij het openen: wat nog wachtte, meteen proberen.
   useEffect(() => {

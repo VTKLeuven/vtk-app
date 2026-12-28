@@ -75,7 +75,7 @@ function Game({ info, duelId }: { info: GameInfo; duelId: string | null }) {
   const { viewer } = useApp();
   // Spelen is geen studeren: de teller van Blokken staat zolang op pauze.
   usePauseWhilePlaying(Boolean(viewer));
-  const spel = useSpel();
+  const spel = useSpel(duelId !== null);
   const board = useResource(`spel-bord:${info.key}`, () => fetchGameBoard(info.key), `${info.key}:${viewer?.id ?? ''}`, Boolean(viewer));
   const duel = duelId ? (spel.data?.duels.find((candidate) => candidate.id === duelId) ?? null) : null;
   const duelOpen = duel !== null && duel.status === 'open' && duel.role === 'opponent' && duel.myScore == null;
@@ -114,8 +114,10 @@ function Game({ info, duelId }: { info: GameInfo; duelId: string | null }) {
           const saved = duelOpen ? null : await submitGameScore(info.key, score);
           const playedDuel = duelOpen ? await playDuel(duel.id, score) : null;
           setPhase((current) => (current.name === 'result' && current.seed === seed ? { ...current, saved, duel: playedDuel } : current));
-          void board.reload();
-          void spel.reload();
+          // Het antwoord op je score is al de nieuwe ranglijst. Spelen en Home halen hun
+          // overzicht zelf op als je terugkomt (`useSpel`).
+          if (saved) board.set(saved);
+          if (playedDuel) void spel.reload();
         } catch (error) {
           setPhase((current) =>
             current.name === 'result' && current.seed === seed ? { ...current, error: messageFor(error instanceof Error ? error : null) } : current,
@@ -123,9 +125,9 @@ function Game({ info, duelId }: { info: GameInfo; duelId: string | null }) {
         }
       })();
     },
-    // `board` en `spel` veranderen bij elke render; hun `reload` is stabiel.
+    // `board` en `spel` veranderen bij elke render; hun `set` en `reload` zijn stabiel.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [info.key, viewer, duelOpen, duel?.id, board.reload, spel.reload],
+    [info.key, viewer, duelOpen, duel?.id, board.set, spel.reload],
   );
 
   const rows = board.data?.board ?? [];

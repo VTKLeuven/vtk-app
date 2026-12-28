@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { NetworkError } from './client';
-import { readCache, writeCache } from '../storage';
+import { currentCacheEpoch, readCache, writeCache } from '../storage';
 import { t } from '../i18n';
 
 /**
@@ -35,13 +35,56 @@ export type Resource<T> = {
    * en die witte strook bleef staan tot je scrolde.
    */
   reload: () => Promise<void>;
+  /**
+   * Zoals `reload`, maar een aanvraag die al onderweg is, volstaat. Voor een tijdklok en voor
+   * terugkomen in de app. Niet na een actie: wat al onderweg was, kent die misschien nog niet.
+   */
+  revalidate: () => Promise<void>;
+  /** Zet een antwoord dat je al kreeg (na een actie), zonder het opnieuw op te halen. */
+  set: (value: T) => void;
+  /** Wanneer `data` van de server kwam, ook als het uit de cache komt; `null` zonder data. */
+  fetchedAt: number | null;
+  /** Er kwam sinds het openen al een antwoord of een fout; tot dan toont het scherm de cache. */
+  settled: boolean;
 };
+
+// ── Delen tussen schermen ───────────────────────────────────────────────────
+
+/**
+ * Schermen met dezelfde sleutel tonen hetzelfde (28 december 2026). Haalt er één iets op, dan
+ * krijgt elk ander scherm dat openstaat het ook, en vragen er twee tegelijk hetzelfde, dan
+ * vertrekt er één aanvraag. Tot dan haalde Blokken en de groep die erboven openging elk apart
+ * hetzelfde overzicht op, en toonde de ene al iets anders dan de andere.
+ */
+const listeners = new Map<string, Set<(value: unknown, fetchedAt: number) => void>>();
+const pending = new Map<string, { epoch: number; request: Promise<unknown> }>();
+
+/** Bewaart een antwoord van de server en geeft het aan elk scherm met deze sleutel. */
+export function publishResource<T>(key: string, value: T): void {
+  writeCache(key, value);
+  const fetchedAt = Date.now();
+  for (const listener of listeners.get(key) ?? []) listener(value, fetchedAt);
+}
+
+function request<T>(key: string, fetcher: (shared: boolean) => Promise<T>, shared: boolean): Promise<T> {
+  const running = pending.get(key);
+  if (shared && running && running.epoch === currentCacheEpoch()) return running.request as Promise<T>;
+  const entry = { epoch: currentCacheEpoch(), request: fetcher(shared) };
+  pending.set(key, entry);
+  const done = () => {
+    if (pending.get(key) === entry) pending.delete(key);
+  };
+  entry.request.then(done, done);
+  return entry.request;
+}
 
 type ResourceState<T> = {
   key: string;
   enabled: boolean;
   data: T | null;
   hasCache: boolean;
+  fetchedAt: number | null;
+  settled: boolean;
   loading: boolean;
   refreshing: boolean;
   stale: boolean;
@@ -55,6 +98,8 @@ function initialState<T>(key: string, enabled: boolean): ResourceState<T> {
       enabled: false,
       data: null,
       hasCache: false,
+      fetchedAt: null,
+      settled: true,
       loading: false,
       refreshing: false,
       stale: false,
@@ -67,6 +112,8 @@ function initialState<T>(key: string, enabled: boolean): ResourceState<T> {
     enabled: true,
     data: fromCache?.value ?? null,
     hasCache: Boolean(fromCache),
+    fetchedAt: fromCache?.savedAt ?? null,
+    settled: false,
     loading: !fromCache,
     refreshing: false,
     stale: false,
@@ -76,7 +123,8 @@ function initialState<T>(key: string, enabled: boolean): ResourceState<T> {
 
 export function useResource<T>(
   cacheKey: string,
-  fetcher: () => Promise<T>,
+  /** `shared`: een aanvraag die al onderweg is, volstaat ook (`revalidate` en het openen). */
+  fetcher: (shared: boolean) => Promise<T>,
   /**
    * Verandert dit, dan is het een ander verzoek en begint het scherm opnieuw.
    * Hou het een string; een array of object verandert bij elke render.
@@ -107,22 +155,23 @@ export function useResource<T>(
   const seqRef = useRef(0);
 
   const load = useCallback(
-    async (mode: 'initial' | 'refresh' | 'reload') => {
+    async (mode: 'shared' | 'refresh' | 'reload') => {
       if (!enabled) return;
       const requestSeq = ++seqRef.current;
       if (mode === 'refresh') {
         setState((prev) => (prev.key === key && prev.enabled ? { ...prev, refreshing: true } : prev));
       }
       try {
-        const value = await fetcherRef.current();
+        const value = await request(key, fetcherRef.current, mode === 'shared');
         if (seqRef.current !== requestSeq) return;
-        writeCache(key, value);
+        publishResource(key, value);
         setState((prev) =>
           prev.key === key && prev.enabled
             ? {
                 ...prev,
                 data: value,
                 hasCache: true,
+                settled: true,
                 loading: false,
                 refreshing: false,
                 stale: false,
@@ -137,6 +186,7 @@ export function useResource<T>(
           prev.key === key && prev.enabled
             ? {
                 ...prev,
+                settled: true,
                 loading: false,
                 refreshing: false,
                 // Staat er iets uit de cache, dan blijft dat staan en zeggen we erbij dat
@@ -153,7 +203,23 @@ export function useResource<T>(
 
   useEffect(() => {
     if (!enabled) return;
-    void load('initial');
+    const listener = (value: unknown, fetchedAt: number) =>
+      setState((prev) =>
+        prev.key === key && prev.enabled
+          ? { ...prev, data: value as T, hasCache: true, fetchedAt, settled: true, loading: false, stale: false, error: null }
+          : prev,
+      );
+    const others = listeners.get(key) ?? new Set();
+    listeners.set(key, others.add(listener));
+    return () => {
+      others.delete(listener);
+      if (others.size === 0 && listeners.get(key) === others) listeners.delete(key);
+    };
+  }, [key, enabled]);
+
+  useEffect(() => {
+    if (!enabled) return;
+    void load('shared');
     return () => {
       seqRef.current += 1;
     };
@@ -163,6 +229,16 @@ export function useResource<T>(
   // van `useFocusEffect` kan zetten zonder bij elke render opnieuw op te halen.
   const refresh = useCallback(() => load('refresh'), [load]);
   const reload = useCallback(() => load('reload'), [load]);
+  const revalidate = useCallback(() => load('shared'), [load]);
+  const set = useCallback(
+    (value: T) => {
+      // Wat nog onderweg is, vertrok voor dit antwoord.
+      seqRef.current += 1;
+      publishResource(key, value);
+      setState((prev) => (prev.key === key ? { ...prev, refreshing: false } : prev));
+    },
+    [key],
+  );
 
   return {
     data: current.data,
@@ -172,6 +248,10 @@ export function useResource<T>(
     error: current.error,
     refresh,
     reload,
+    revalidate,
+    set,
+    fetchedAt: current.fetchedAt,
+    settled: current.settled,
   };
 }
 

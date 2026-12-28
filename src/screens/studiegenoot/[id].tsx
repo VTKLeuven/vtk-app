@@ -4,8 +4,9 @@ import { useEffect, useState } from 'react';
 import { Modal, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 
 import type { AppStudyMemberState, AppStudyMemberStats } from '../../api/contract';
-import { fetchStudyMemberStats, fetchStudyOverview } from '../../api/endpoints';
+import { fetchStudyMemberStats } from '../../api/endpoints';
 import { messageFor, useResource } from '../../api/useResource';
+import { useStudyOverview } from '../../blokken/keepAlive';
 import { HeadScroll } from '../../components/HeadScroll';
 import { YellowHead } from '../../components/YellowHead';
 import { MemberAvatar, Segments } from '../../components/studies/blokArt';
@@ -17,6 +18,7 @@ import { Button, Card, CardList, ErrorState, Loading, StaleNotice } from '../../
 import { formatSpan, formatTime } from '../../format';
 import { IS_EN, LANG, t } from '../../i18n';
 import { useTabRouter } from '../../navigation';
+import { useApp } from '../../state/app';
 import { shortDay } from '../../planning/grid';
 import { COLORS, FONTS, SPACING, TYPE } from '../../theme/tokens';
 import { useScreenSize } from '../../layout';
@@ -43,7 +45,8 @@ export default function StudiegenootScreen() {
   const groupId = params.groep ?? '';
   const [period, setPeriod] = useState<Period>('dag');
   const [back, setBack] = useState(0);
-  const overview = useResource('studeren', () => fetchStudyOverview(), 'detail').data;
+  const { viewer } = useApp();
+  const overview = useStudyOverview(viewer?.id).data;
   const router = useTabRouter();
   const group = overview?.groups.find((entry) => entry.id === groupId) ?? null;
   const member = group?.members.find((entry) => entry.userId === userId) ?? null;
