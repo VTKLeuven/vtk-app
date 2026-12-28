@@ -60,10 +60,11 @@ import { useTabRouter } from '../../navigation';
 import { useApp } from '../../state/app';
 import { COLORS, FONTS, HEAD, KERST, SPACING, TYPE } from '../../theme/tokens';
 import { CARD_SHADOW } from '../HomeSection';
+import { Sheet } from '../planning/PlanningSheets';
 import { TabBarSpacer } from '../TabBar';
 import { LandmarkImage, plotsOf } from './blokArt';
 import { Island } from './BlokEiland';
-import { canChooseLandmark, currentLandmark } from './BlokGroot';
+import { canChooseLandmark, currentLandmark, finishedLandmark, LANDMARK_TITLE, LandmarkPicker } from './BlokGroot';
 import { BlokBezig } from './BlokBezig';
 import { AvatarStack, currentGroup, GroupSheet, liveLine, presentMembers } from './BlokGroep';
 import { BlokKlaar } from './BlokKlaar';
@@ -737,6 +738,18 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
             ) : undefined
           }
           footer={[
+            // Je bouwwerk raakte net af: kies het volgende zonder te stoppen (intake #75).
+            !showAll && finishedLandmark(overview) ? (
+              <Pressable
+                key="bouwwerk"
+                accessibilityRole="button"
+                onPress={() => setLandmarkOpen(true)}
+                style={({ pressed }) => [styles.groupRow, pressed && styles.pressed]}
+              >
+                <Text style={styles.groupRowTitle}>{t('Kies je volgende grote bouwwerk', 'Choose your next landmark')}</Text>
+                <ChevronRight color={COLORS.muted} size={18} />
+              </Pressable>
+            ) : null,
             group ? (
               <Pressable
                 key="groep"
@@ -827,6 +840,12 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
         {showAll && landmark ? <LandmarkPill landmark={landmark} onPress={() => setLandmarkOpen(true)} /> : null}
       </View>
 
+      {/* Zonder lopende teller hoort dit blad bij `BlokStart`. */}
+      {!showAll && landmarkOpen ? (
+        <Sheet visible title={LANDMARK_TITLE} onClose={() => setLandmarkOpen(false)}>
+          <LandmarkPicker overview={overview} onChange={applyOverview} onDone={() => setLandmarkOpen(false)} />
+        </Sheet>
+      ) : null}
       {pickingGroup ? (
         <GroupSheet
           groups={groups}

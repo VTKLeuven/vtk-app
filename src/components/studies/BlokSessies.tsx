@@ -5,10 +5,13 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 
 import { ApiError } from '../../api/client';
 import { STUDY_MAX_SECONDS, type AppPlanning, type AppStudyOverview, type AppStudyPause, type AppStudySitting } from '../../api/contract';
-import { deleteStudySitting, editStudySitting, setStudySittingSubject } from '../../api/endpoints';
+import { addForgottenBreak, deleteStudySitting, editStudySitting, setStudySittingSubject } from '../../api/endpoints';
 import { cachedResource, messageFor } from '../../api/useResource';
 import { buildingName, buildingSpan } from '../../blokken/buildings';
+import { cacheStudyOverview } from '../../blokken/keepAlive';
+import { pendingSteps } from '../../blokken/offline';
 import { addDays, brusselsInstant } from '../../brussels';
+import { syncFocus } from '../../focus';
 import { formatSpan, formatTime } from '../../format';
 import { IS_EN, LANG, t } from '../../i18n';
 import { shortDay } from '../../planning/grid';
@@ -357,7 +360,7 @@ function rangeLine(sitting: { startedAt: string; endedAt: string | null }): stri
 
 /**
  * Elke keer, per dag. Een afgesloten keer tik je aan om ze in te korten of weg te gooien.
- * Wat nog loopt, stop je eerst. Eronder staan de werkblokken en pauzes van die keer
+ * In wat nog loopt, zet je een vergeten pauze (`ForgottenBreakSheet`). Eronder staan de werkblokken en pauzes van die keer
  * (`SittingPieces`), met `pieces` meteen open.
  */
 export function SittingList({ sittings, onChanged, pieces = false }: { sittings: AppStudySitting[]; onChanged: () => void; pieces?: boolean }) {
@@ -384,9 +387,10 @@ export function SittingList({ sittings, onChanged, pieces = false }: { sittings:
                     <Pressable
                       accessibilityRole="button"
                       accessibilityHint={
-                        sitting.endedAt ? t('Vak, begin en einde aanpassen of verwijderen', 'Change the course, start and end, or delete') : undefined
+                        sitting.endedAt
+                          ? t('Vak, begin en einde aanpassen of verwijderen', 'Change the course, start and end, or delete')
+                          : t('Een vergeten pauze toevoegen', 'Add a break you forgot')
                       }
-                      disabled={!sitting.endedAt}
                       onPress={() => setOpen(sitting)}
                       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
                     >
@@ -402,7 +406,7 @@ export function SittingList({ sittings, onChanged, pieces = false }: { sittings:
                         <LockKeyhole color={COLORS.okInk} size={14} accessibilityLabel={t('Met slot', 'Locked')} />
                       ) : null}
                       <Text style={styles.time}>{sitting.building ? buildingSpan(sitting.building, sitting.seconds) : formatSpan(sitting.seconds)}</Text>
-                      {sitting.endedAt ? <ChevronRight color={COLORS.muted} size={18} /> : null}
+                      <ChevronRight color={COLORS.muted} size={18} />
                     </Pressable>
                     <SittingPieces sitting={sitting} open={pieces} />
                   </View>
@@ -413,11 +417,21 @@ export function SittingList({ sittings, onChanged, pieces = false }: { sittings:
       ))}
       <Text style={styles.hint}>
         {t(
-          'Een timer vergeten starten of stoppen, of geen vak gekozen? Tik op die keer om het vak, het begin en het einde aan te passen, of om ze weg te gooien.',
-          'Forgot to start or stop a timer, or to pick a course? Tap that session to change its course, when it started and ended, or to delete it.',
+          'Een timer vergeten starten of stoppen, of geen vak gekozen? Tik op die keer om het vak, het begin en het einde aan te passen, of om ze weg te gooien. In een keer die nog loopt, zet je zo een pauze die je vergat.',
+          'Forgot to start or stop a timer, or to pick a course? Tap that session to change its course, when it started and ended, or to delete it. In one that is still running, you add a break you forgot.',
         )}
       </Text>
-      {open ? (
+      {open && !open.endedAt ? (
+        <ForgottenBreakSheet
+          sitting={open}
+          onClose={() => setOpen(null)}
+          onChanged={() => {
+            setOpen(null);
+            onChanged();
+          }}
+        />
+      ) : null}
+      {open?.endedAt ? (
         <SittingSheet
           sitting={open}
           onClose={() => setOpen(null)}
@@ -437,6 +451,30 @@ const two = (value: number) => String(value).padStart(2, '0');
 const hhmm = (minutes: number) => `${Math.floor(minutes / 60)}:${two(minutes % 60)}`;
 /** Zoveel mag het einde na nu liggen, zoals op de server. */
 const CLOCK_MARGIN_MS = 60_000;
+
+/** Een uur en een minuut kiezen; `minutes` telt vanaf middernacht. */
+function TimeWheels({ minutes, onChange, what }: { minutes: number; onChange: (next: number) => void; what: 'start' | 'end' }) {
+  return (
+    <View style={styles.wheels}>
+      <Wheel
+        values={HOURS}
+        value={Math.floor(minutes / 60)}
+        onChange={(hour) => onChange(hour * 60 + (minutes % 60))}
+        width={56}
+        render={two}
+        accessibilityLabel={what === 'start' ? t('Uur van het begin', 'Start hour') : t('Uur van het einde', 'End hour')}
+      />
+      <Wheel
+        values={MINUTES}
+        value={minutes % 60}
+        onChange={(minute) => onChange(Math.floor(minutes / 60) * 60 + minute)}
+        width={56}
+        render={two}
+        accessibilityLabel={what === 'start' ? t('Minuten van het begin', 'Start minutes') : t('Minuten van het einde', 'End minutes')}
+      />
+    </View>
+  );
+}
 
 /** De duur van `[from, to]` in milliseconden, zonder de pauzes erin. */
 function activeMs(from: number, to: number, pauses: { from: number; to: number }[]): number {
@@ -583,27 +621,6 @@ function SittingSheet({ sitting, onClose, onChanged }: { sitting: AppStudySittin
         ? t('Het einde moet na het begin liggen.', 'The end must be after the start.')
         : null;
 
-  const wheels = (minutes: number, set: (next: number) => void, what: 'start' | 'end') => (
-    <View style={styles.wheels}>
-      <Wheel
-        values={HOURS}
-        value={Math.floor(minutes / 60)}
-        onChange={(hour) => set(hour * 60 + (minutes % 60))}
-        width={56}
-        render={two}
-        accessibilityLabel={what === 'start' ? t('Uur van het begin', 'Start hour') : t('Uur van het einde', 'End hour')}
-      />
-      <Wheel
-        values={MINUTES}
-        value={minutes % 60}
-        onChange={(minute) => set(Math.floor(minutes / 60) * 60 + minute)}
-        width={56}
-        render={two}
-        accessibilityLabel={what === 'start' ? t('Minuten van het begin', 'Start minutes') : t('Minuten van het einde', 'End minutes')}
-      />
-    </View>
-  );
-
   return (
     <Sheet visible title={shortDay(first.date)} onClose={onClose}>
       <View
@@ -659,7 +676,7 @@ function SittingSheet({ sitting, onClose, onChanged }: { sitting: AppStudySittin
           <Text style={styles.whenLabel}>{t('Begonnen', 'Started')}</Text>
           <Text style={[styles.whenPill, open === 'start' && styles.whenPillOpen]}>{hhmm(start)}</Text>
         </Pressable>
-        {open === 'start' ? wheels(start, setStart, 'start') : null}
+        {open === 'start' ? <TimeWheels minutes={start} onChange={setStart} what="start" /> : null}
         <View style={styles.groupLine} />
         <Pressable
           accessibilityRole="button"
@@ -675,12 +692,134 @@ function SittingSheet({ sitting, onClose, onChanged }: { sitting: AppStudySittin
             {nextDay && !empty ? t(`${hhmm(end)} +1 dag`, `${hhmm(end)} +1 day`) : hhmm(end)}
           </Text>
         </Pressable>
-        {open === 'end' ? wheels(end, setEnd, 'end') : null}
+        {open === 'end' ? <TimeWheels minutes={end} onChange={setEnd} what="end" /> : null}
       </View>
       {error ? <Text style={styles.error}>{error}</Text> : null}
       {notes.length > 0 ? <Text style={styles.hint}>{notes.join(' ')}</Text> : null}
       <Button label={t('Bewaren', 'Save')} onPress={() => void save()} busy={busy} disabled={!canSave} />
       <Button label={t('Deze keer verwijderen', 'Delete this session')} variant="ghost" onPress={remove} disabled={busy} />
+    </Sheet>
+  );
+}
+
+const MINUTE_MS = 60_000;
+
+/** Het laatste moment met dit uur in Brussel tussen `since` en `until`, of `null` als er geen is. */
+function momentWithin(minutes: number, since: number, until: number): number | null {
+  const days = new Set([until, since].map((at) => brussels(new Date(at).toISOString()).date));
+  for (const day of days) {
+    const at = brusselsInstant(day, minutes).getTime();
+    // Een keer begint zelden op de seconde: haar eigen beginminuut mag je ook kiezen.
+    if (at > since - MINUTE_MS && at <= until) return Math.max(since, at);
+  }
+  return null;
+}
+
+/**
+ * Een pauze die je vergat in een keer die nog loopt (28 december 2026, intake #74): een lid
+ * liet tijdens de pauze van zijn pomodoro de teller lopen, en kon dat pas na het stoppen
+ * aanpassen, en dan nog enkel aan het begin of het einde. Dit haalt enkel tijd weg; je gebouw
+ * en je rondes lopen gewoon door.
+ */
+function ForgottenBreakSheet({ sitting, onClose, onChanged }: { sitting: AppStudySitting; onClose: () => void; onChanged: () => void }) {
+  const { viewer } = useApp();
+  const [openedAt] = useState(() => Date.now());
+  const since = Date.parse(sitting.startedAt);
+  const [start, setStart] = useState(() => brussels(new Date(Math.max(since, openedAt - 15 * MINUTE_MS)).toISOString()).minutes);
+  const [end, setEnd] = useState(() => brussels(new Date(openedAt).toISOString()).minutes);
+  const [open, setOpen] = useState<'start' | 'end' | null>('start');
+  const [busy, setBusy] = useState(false);
+
+  const last = momentWithin(end, since, openedAt);
+  // De minuut van nu is "tot nu", anders bleven er een paar seconden over.
+  const to = last !== null && openedAt - last < MINUTE_MS ? openedAt : last;
+  const from = to === null ? null : momentWithin(start, since, to);
+  const valid = from !== null && to !== null && to - from >= MINUTE_MS;
+  const removed = valid
+    ? piecesOf(sitting, openedAt)
+        .filter((piece) => !piece.rest)
+        .reduce((total, piece) => total + Math.max(0, Math.min(to, piece.to) - Math.max(from, piece.from)), 0) / 1000
+    : 0;
+  const nothing = valid && removed < 1;
+
+  const save = async () => {
+    if (!valid || !viewer) return;
+    // Een pauze of stop zonder netwerk moet eerst aankomen, anders knipt de server op de verkeerde stand.
+    if (pendingSteps(viewer.id).length > 0) {
+      Alert.alert(
+        t('Nog niet doorgestuurd', 'Not sent yet'),
+        t('Wat je zonder netwerk deed, moet eerst vertrekken. Open Blokken even en probeer opnieuw.', 'What you did offline has to be sent first. Open Study for a moment and try again.'),
+      );
+      return;
+    }
+    setBusy(true);
+    try {
+      const next = await addForgottenBreak(new Date(from).toISOString(), new Date(to).toISOString());
+      cacheStudyOverview(viewer.id, next);
+      syncFocus(next);
+      onChanged();
+    } catch (error) {
+      const code = error instanceof ApiError ? error.code : null;
+      Alert.alert(
+        t('Dat lukte niet', 'That did not work'),
+        code === 'AWAY'
+          ? t('Antwoord eerst op Blokken of je je timer vergat.', 'First answer on the study screen whether you forgot your timer.')
+          : code === 'NOT_FOUND'
+            ? t('Deze keer loopt niet meer. Vernieuw je statistieken.', 'This session is no longer running. Refresh your statistics.')
+            : sittingError(error),
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const row = (what: 'start' | 'end', label: string, minutes: number, onChange: (next: number) => void) => (
+    <>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open === what }}
+        onPress={() => setOpen(open === what ? null : what)}
+        style={styles.whenRow}
+      >
+        <Text style={styles.whenLabel}>{label}</Text>
+        <Text style={[styles.whenPill, open === what && styles.whenPillOpen]}>{hhmm(minutes)}</Text>
+      </Pressable>
+      {open === what ? <TimeWheels minutes={minutes} onChange={onChange} what={what} /> : null}
+    </>
+  );
+
+  return (
+    <Sheet visible title={t('Pauze vergeten?', 'Forgot a break?')} onClose={onClose}>
+      <Text style={styles.hint}>
+        {t(
+          'Liep je teller door terwijl je pauze nam? Kies van wanneer tot wanneer. Je gebouw bouwt gewoon verder.',
+          'Did your timer keep running while you took a break? Pick from when until when. Your building keeps growing.',
+        )}
+      </Text>
+      <View style={styles.editor} accessible>
+        <Text style={styles.big}>{formatSpan(Math.max(0, sitting.seconds - removed))}</Text>
+        <Text style={styles.sub}>
+          {removed >= 1
+            ? t(`ongeveer, in plaats van ${formatSpan(sitting.seconds)}`, `about, instead of ${formatSpan(sitting.seconds)}`)
+            : t('gestudeerd', 'studied')}
+        </Text>
+      </View>
+      <View style={styles.group}>
+        {row('start', t('Pauze van', 'Break from'), start, setStart)}
+        <View style={styles.groupLine} />
+        {row('end', t('Tot', 'Until'), end, setEnd)}
+      </View>
+      {!valid ? (
+        <Text style={styles.error}>
+          {t(
+            `Kies een begin en een einde tussen ${formatTime(sitting.startedAt, LANG)} en nu.`,
+            `Pick a start and an end between ${formatTime(sitting.startedAt, LANG)} and now.`,
+          )}
+        </Text>
+      ) : nothing ? (
+        <Text style={styles.hint}>{t('Toen stond je teller al stil.', 'Your timer was already paused then.')}</Text>
+      ) : null}
+      <Button label={t('Pauze toevoegen', 'Add break')} onPress={() => void save()} busy={busy} disabled={!valid || nothing} />
     </Sheet>
   );
 }

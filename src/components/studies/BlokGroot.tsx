@@ -40,6 +40,14 @@ export function canChooseLandmark(overview: AppStudyOverview): boolean {
   return overview.landmarks?.some((landmark) => !landmark.completed) ?? false;
 }
 
+/**
+ * Je bouwwerk raakte af en je koos nog geen volgend (28 december 2026, intake #75). Loopt je
+ * teller, dan is dit het enige moment waarop Blokken er zelf naar vraagt.
+ */
+export function finishedLandmark(overview: AppStudyOverview): boolean {
+  return !currentLandmark(overview) && canChooseLandmark(overview) && Boolean(overview.landmarks?.some((landmark) => landmark.completed));
+}
+
 /** De grote bouwwerken om uit te kiezen, met hoeveel uur elk vraagt en hoever je al staat. */
 export function LandmarkPicker({
   overview,

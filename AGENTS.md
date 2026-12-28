@@ -790,6 +790,10 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
   wissel je terwijl je teller loopt, dan verhuist de hele sessie mee, en een onafgewerkt bouwwerk met
   minder dan een uur staat enkel op je eiland zolang het je keuze is (`landmarksOnIsland` op de site).
   In de kiezer staat "Geen bouwwerk".
+  **Raakt je bouwwerk af terwijl je teller loopt, dan kies je meteen het volgende** (28 december 2026, intake #75):
+  Blokken toont dan, en enkel dan, een rij "Kies je volgende grote bouwwerk" onder de werf
+  (`finishedLandmark`), en wat boven het doel uitkwam, telt voor je nieuwe keuze (`surplusTo` op de site). Bij het
+  stoppen toont `BlokKlaar` wat af raakte.
   **Een gebouw verplaats of breek je daar af** (26 december 2026, intake #40 en #65,
   `PATCH` en `DELETE /studeren/gebouwen/:id`): allebei gratis, en ze raken je tijd, bakstenen en
   verzameling niet. Verplaatsen is twee gebouwen wisselen. Een gebouw vervangen door een ander kan
@@ -860,7 +864,11 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
   "Langste stuk zonder pauze" is het langste stuk ertussen, ook over gebouwen heen: begin je
   binnen vier minuten na een keer aan de volgende, dan loopt het door (`longestFocus`,
   `STUDY_SWITCH_GRACE_MS`; niet na een pomodoro met pauzes). Van een keer van daarvoor is enkel
-  de som bekend; die telt nog helemaal. **Elk werkblok van een pomodoro staat apart** (26 december
+  de som bekend; die telt nog helemaal. **In een keer die nog loopt, zet je een vergeten
+  pauze** (28 december 2026, intake #74: wie tijdens een pauze zijn teller liet lopen, kon dat pas na het
+  stoppen aanpassen): een tik op die keer opent `ForgottenBreakSheet`, en `forgotBreak` op
+  `PATCH /studeren/sessie` haalt de tijd ertussen weg (`addForgottenBreak` op de site). Het haalt enkel tijd weg, en
+  een pomodoro houdt zijn rondes. **Elk werkblok van een pomodoro staat apart** (26 december
   2026, intake #68): onder een keer staan de blokken en de pauzes ertussen met begin, einde en duur
   (`SittingPieces`, open in de dagweergave), uit `pauses` en `breaks`; `breaks` zijn de pauzes die de
   pomodoro zelf nam, en `null` als de server ze niet weet. De tijdlijn toont enkel de uren waarin je

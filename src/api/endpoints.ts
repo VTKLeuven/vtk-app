@@ -83,6 +83,7 @@ import type {
   AppStudyGroupCityPeriod,
   AppStudyMemberStats,
   AppStudySittingChange,
+  AppStudyForgottenBreak,
   AppStudyBuildChanged,
   AppStudyRuinCleared,
   AppStudyLandmarkKey,
@@ -479,6 +480,12 @@ export function updateStudySession(input: {
   build?: string;
 } & AllowedApps): Promise<AppStudyOverview> {
   return apiFetch(studyApi('/studeren/sessie'), { method: 'PATCH', body: input });
+}
+
+/** Een vergeten pauze in wat nu loopt (intake #74); de tijd ertussen telt dan niet meer. */
+export function addForgottenBreak(from: string, to: string): Promise<AppStudyOverview> {
+  const body: AppStudyForgottenBreak = { action: 'forgotBreak', from, to };
+  return apiFetch(studyApi('/studeren/sessie'), { method: 'PATCH', body });
 }
 
 /** `at` en `build`: wanneer je stopte en aan welk gebouw, als het zonder netwerk was (`src/blokken/offline.ts`). */
