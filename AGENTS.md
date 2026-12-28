@@ -987,7 +987,7 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
   (veel per richting: labojas, fluohesje, soldeerbout, wafer, ...) koop je per stuk met
   bakstenen. Het praesidiumshirt, de praesidiumtrui en het lint zijn enkel voor wie ooit op
   een post stond (`praesidium` in de winkel, `wasPraesidium` op de site). Als easter egg krijgt de
-  praeses van Farmaceutica, LBK en Industria het lint van zijn kring (`"kring"` in het contract,
+  praeses van Farmaceutica, LBK, Industria en Apolloon het lint van zijn kring (`"kring"` in het contract,
   `LINTEN` in `voxel.ts`); wie dat is, duidt het bestuur aan onder Admin › Website › App ›
   Easter eggs (`StudyKringSash` op de site, per gebruiker: geen namen in de code), en de winkel
   geeft het als `granted`. Wat bestaat en wat het

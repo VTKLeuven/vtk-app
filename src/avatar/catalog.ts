@@ -262,6 +262,7 @@ export const LABELS: Record<AppStudyLookPart, Record<string, Label>> = {
     lint_farmaceutica: { name: t('Lint van Farmaceutica', 'Farmaceutica sash') },
     lint_lbk: { name: t('Lint van LBK', 'LBK sash') },
     lint_industria: { name: t('Lint van Industria', 'Industria sash') },
+    lint_apolloon: { name: t('Lint van Apolloon', 'Apolloon sash') },
     ...labels(EXTRA_NAMEN),
   },
 };
@@ -297,6 +298,7 @@ export const EXTRA_PLACE: Record<string, string> = {
   lint_farmaceutica: 'lint',
   lint_lbk: 'lint',
   lint_industria: 'lint',
+  lint_apolloon: 'lint',
   ...Object.fromEntries(Object.entries(EXTRA_NAMEN).flatMap(([key, naam]) => (naam.plaats ? [[key, naam.plaats]] : []))),
 };
 
