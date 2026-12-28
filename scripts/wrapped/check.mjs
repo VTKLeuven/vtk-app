@@ -5,7 +5,9 @@
 // - je stad komt er in de volgorde waarin je bouwde, helemaal, en binnen tien seconden;
 // - de muur klopt: de stenen samen zijn je uren;
 // - het beeld is een PNG van 1080 op 1920, het filmpje een MP4 met elk beeld erin, en twee keer
-//   maken geeft hetzelfde.
+//   maken geeft hetzelfde;
+// - er staat niets op dat je niet deelt (je vakken, een verborgen gebouw), en het filmpje speelt
+//   overal: het index vooraan, H.264 zonder B-beelden, staand en ruim onder een minuut.
 //
 // Een film uitpakken kan hier niet; dat is met ffmpeg en QuickTime nagekeken.
 // Gebruik: node scripts/wrapped/check.mjs
@@ -13,7 +15,7 @@ import { Buffer } from 'node:buffer';
 
 import './laden.mjs';
 
-const { STUDY_BUILDINGS, STUDY_LANDMARKS, STUDY_LOOK_DEFAULT, STUDY_WRAPPED_BUILDS } = await import('../../src/api/contract.ts');
+const { STUDY_BUILDINGS, STUDY_LANDMARKS, STUDY_SECRET_BUILDINGS, STUDY_LOOK_DEFAULT, STUDY_WRAPPED_BUILDS } = await import('../../src/api/contract.ts');
 const story = await import('../../src/blokken/wrapped/story.ts');
 const { FILM, POSTER, filmSteps, posterSteps, statsOf } = await import('../../src/blokken/wrapped/film.ts');
 const { canWrite, textWidth } = await import('../../src/blokken/wrapped/raster.ts');
@@ -128,6 +130,35 @@ for (const [name, wrapped] of [
   const wanted = (story.cityTimeline(wrapped.builds, wrapped.landmarks).ms / 1000) * FILM.fps;
   check(frames > wanted, `Het filmpje van ${name} heeft maar ${frames} beelden`);
   if (name === 'gewoon') check(Buffer.compare(film, run(filmSteps(wrapped, NL, WRAPPED))) === 0, 'Twee keer hetzelfde filmpje maken geeft iets anders');
+}
+
+// ── Wat je deelt ────────────────────────────────────────────────────────────
+{
+  // Een vak is van jou: het beeld en het filmpje zijn hetzelfde, welk vak er ook in je verhaal staat.
+  const secret = blok(6, { subjects: [{ name: 'Herexamen Analyse', seconds: 9_000 }] });
+  const none = { ...secret, subjects: [] };
+  check(Buffer.compare(run(posterSteps(secret, NL, WRAPPED)).poster, run(posterSteps(none, NL, WRAPPED)).poster) === 0, 'Je vak verandert het beeld dat je deelt');
+  const film = run(filmSteps(secret, NL, WRAPPED));
+  check(Buffer.compare(film, run(filmSteps(none, NL, WRAPPED))) === 0, 'Je vak verandert het filmpje dat je deelt');
+
+  const top = boxes(film);
+  check(top.moov[0] < top.mdat[0], 'Het index van het filmpje staat achteraan: dan begint het pas te spelen als alles binnen is');
+  const avcC = Buffer.from(film).indexOf('avcC') + 4;
+  const [, profile, limits, level] = film.subarray(avcC, avcC + 4);
+  check(profile === 66 && (limits & 0x40) !== 0 && level <= 40, `H.264-profiel ${profile}, beperkingen ${limits}, niveau ${level}: niet elke telefoon speelt dat`);
+  check(FILM.w === 720 && FILM.h === 1280, `Het filmpje is ${FILM.w} op ${FILM.h}`);
+}
+for (const count of [1, 12, STUDY_WRAPPED_BUILDS]) {
+  const total = story.cardsOf(blok(count)).reduce((sum, card) => sum + card.ms, 0);
+  check(total < 60_000, `Het verhaal van ${count} gebouwen duurt ${total / 1000} s`);
+}
+
+// ── Wat er in je langste stuk past ──────────────────────────────────────────
+for (let minutes = 1; minutes <= 720; minutes += 1) {
+  const { key, fits } = story.longestBuilding(blok(1, { longestSeconds: minutes * 60 }));
+  const building = STUDY_BUILDINGS.find((entry) => entry.key === key);
+  check(building && !STUDY_SECRET_BUILDINGS.some((entry) => entry.key === key), `Bij ${minutes} minuten verklapt je langste stuk ${key}`);
+  check(!building || !fits || building.minutes <= minutes, `${key} duurt langer dan de ${minutes} minuten waar het in past`);
 }
 
 if (problems.length > 0) {
