@@ -68,6 +68,7 @@ import { canChooseLandmark, currentLandmark, finishedLandmark, LANDMARK_TITLE, L
 import { BlokBezig } from './BlokBezig';
 import { AvatarStack, currentGroup, GroupSheet, liveLine, presentMembers } from './BlokGroep';
 import { BlokKlaar } from './BlokKlaar';
+import { BreakCard, groupsOnBreak, useNow } from './BlokPauze';
 import { BlokStart, LandmarkPill, type StartInput } from './BlokStart';
 import { BlokVergeten } from './BlokVergeten';
 import { ShowcaseTiles } from './BlokTegels';
@@ -236,6 +237,18 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
     return currentGroup(groups);
   }, [groups, focusCount]);
   const present = useMemo(() => (group ? presentMembers(group) : []), [group]);
+  // Een vraag om pauze in om het even welke groep: ook wie niet op de melding tikte, ziet hier wie komt.
+  const breakNow = useNow();
+  const breaks = groupsOnBreak(groups, breakNow).map((entry) => (
+    <BreakCard
+      key={`pauze:${entry.id}`}
+      group={entry}
+      showGroup
+      row={Boolean(session)}
+      onOpen={(id) => router.push(`/pauze/${id}`)}
+      onChanged={() => void resource.reload()}
+    />
+  ));
   // Je eiland van deze week, voor de tegel; hetzelfde verzoek als op Mijn Leuven.
   const city = useResource('studeren-stad', () => fetchStudyCity('week', 0), 'week:0', Boolean(viewer));
   const collection = useResource('studeren-verzameling', fetchStudyCollection, '', Boolean(viewer));
@@ -738,6 +751,7 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
             ) : undefined
           }
           footer={[
+            ...breaks,
             // Je bouwwerk raakte net af: kies het volgende zonder te stoppen (intake #75).
             !showAll && finishedLandmark(overview) ? (
               <Pressable
@@ -787,6 +801,8 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
 
       <View style={styles.content}>
         {resource.stale ? <StaleNotice onRetry={() => void resource.refresh()} /> : null}
+
+        {session ? null : breaks}
 
         {session && dev ? (
           <Text style={styles.devNote}>

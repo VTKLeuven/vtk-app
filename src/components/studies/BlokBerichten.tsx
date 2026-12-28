@@ -42,11 +42,16 @@ const NOBODY = t(
 
 /**
  * "Lotte vraagt om pauze te nemen", naar de groep. Wie het kreeg, kan "Ik kom eraan!"
- * aanduiden; `onOpen` toont wie (`pauze/[id]`, december 2026).
+ * aanduiden; `onOpen` toont wie (`pauze/[id]`, december 2026) en opent meteen na het vragen.
  */
 export async function askForBreak(group: AppStudyGroup, onOpen?: (pauseId: string) => void): Promise<void> {
   try {
     const { sent, pauseId } = await sendStudyNudge(group.id, { kind: 'pause' });
+    // Meteen naar het scherm waar je ziet wie eraan komt, zonder nog een venster ertussen.
+    if (sent > 0 && pauseId && onOpen) {
+      onOpen(pauseId);
+      return;
+    }
     const message = sent > 0
       ? t(
           `${sent} ${sent === 1 ? 'persoon kreeg' : 'mensen kregen'} het bericht. Wie eraan komt, krijg je als melding.`,

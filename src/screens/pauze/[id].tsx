@@ -62,7 +62,8 @@ export default function PauzeScreen() {
   const group = overview.data?.groups.find((entry) => entry.id === request.groupId) ?? null;
   const members = group?.members ?? [];
   const memberOf = new Map(members.map((member) => [member.userId, member]));
-  const viewerId = members.find((member) => member.isYou)?.userId ?? null;
+  // Zonder groep in het overzicht (nog aan het laden) weet het account zelf wie je bent.
+  const viewerId = members.find((member) => member.isYou)?.userId ?? viewer?.id ?? null;
   const mine = request.fromId === viewerId;
   const coming = request.coming.some((entry) => entry.userId === viewerId);
   const open = breakIsOpen(request, now);
