@@ -285,7 +285,8 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
      kleuren van de site. Tekst op een geel vlak met `ink` of `strong` is in het
      donker licht op geel: dat is de fout die je het makkelijkst maakt.
    - **Er zijn drie thema's: geel (standaard), navy en donker** (eind november
-     2026). Navy is het lichte thema met een navy kop: de titel in papierwit, geel
+     2026). **Op een computer of tablet is navy de standaard en bestaat geel niet** (23
+     december 2026, `BIG_SCREEN` in `src/theme/mode.ts`): een gele kop vloekte met de navy zijbalk. Navy is het lichte thema met een navy kop: de titel in papierwit, geel
      voor wat gekozen is (de pil die open staat, de dag in de strook, de ronde
      knop), en de actieve tab op een navy pil met een geel icoon. Op papier is
      navy gelijk aan geel. Je kiest het thema (alle drie) bij de eerste start,
@@ -910,6 +911,9 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
   `BlokNieuwjaar.tsx` toont hem één keer, nooit over een blad of `BlokKlaar` (twee modals tegelijk laten op
   iOS de tab vastlopen, vandaar `useSheetOpen`). **Naspelen**: developer mode aan, en dan onderaan Meer ›
   Profiel "Vuurwerk naspelen", of in developer mode de klok van het toestel op 31 december 23:59.
+  Wie nog niet begon, ziet hetzelfde achter het gebouw dat hij kiest (`BlokStart`). Lucht en pixels volgen
+  ook de hoogte van het scherm, op een klein scherm schuift er niets op de werf, en de stad licht hoogstens
+  twee keer per seconde op (`flashAt`, WCAG 2.3.1): `vuurwerk-check.mjs` bewaakt dat.
   Berichten tussen groepsgenoten hebben grenzen op de server (`studyNudges.ts`).
   **Op bezoek en de haan en de uil** (december 2026): een groepsgenoot laat op je eiland een
   bloem, tekening of briefje achter (`bezoek/[id]`, `BlokBezoek.tsx`, `studyNotes.ts` op de site),

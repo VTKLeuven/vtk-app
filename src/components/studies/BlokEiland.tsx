@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { useFocusEffect } from 'expo-router';
 import { createContext, memo, useCallback, useContext, useMemo } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, {
   useAnimatedStyle,
   useDerivedValue,
@@ -99,6 +99,8 @@ const PARADE_MARGIN = 4;
 const FIREWORKS = 100000;
 /** Zoveel lucht komt er op oudejaarsnacht boven de stad bij, als deel van haar breedte. */
 const FIREWORKS_ROOM = 0.32;
+/** Groter dan dit staat een pixel van het vuurwerk nooit op je scherm, in punten. */
+const FIREWORKS_PIXEL = 4;
 /** Tot zoveel gebouwen licht de stad op bij een knal. */
 const LIT_BUILDINGS = 60;
 
@@ -139,7 +141,7 @@ export type IslandPerson = { key: string; look: AppStudyLook };
  * Gezet door het grote scherm (`EilandViewer`), dat een modal is: wie daar de zaal van een
  * VTK-dag aantikt, sluit het eerst, anders opende het evenement onzichtbaar eronder.
  */
-export const IslandViewerContext = createContext<{ close: () => void } | null>(null);
+export const IslandViewerContext = createContext<{ close: () => void; /** Zoveel keer verkleind staat het eiland daar. */ fit: number } | null>(null);
 
 /**
  * Elk gebouw op zijn perceel, het oudste in het midden. `alive` zet er verkeer op, en `visitors` wie je kan aantikken.
@@ -351,7 +353,11 @@ export const Island = memo(function Island({
   const newYear = useNewYear();
   const fireworks = alive && newYear.phase !== 'off';
   const showClock = useShowClock(newYear, fireworks && !still);
-  const extra = fireworks ? width * FIREWORKS_ROOM : 0;
+  // De lucht en de pixels volgen ook de hoogte: op een breed scherm paste het anders niet in beeld en werden
+  // de vonken grove blokken. In het groot past `EilandViewer` stad en lucht samen op het scherm.
+  const screen = useWindowDimensions().height;
+  const extra = fireworks ? Math.min(width * FIREWORKS_ROOM, viewer ? Infinity : screen * 0.3) : 0;
+  const shown = viewer ? Math.min(viewer.fit, screen / (extra + (headroom + ground.h) * scale)) : 1;
   // Het licht van een knal: dezelfde stad bij dag, die even doorschijnt. Niet op een grote stad: haar bodem
   // is een beeld van tientallen MB, en die zou er dan twee keer zijn.
   const lit = useMemo(() => {
@@ -374,7 +380,9 @@ export const Island = memo(function Island({
           festivity && venue ? t(`Vandaag staat ${festivity.title} in de stad.`, `${festivity.title} is in town today.`) : null,
         ]
           .filter(Boolean)
-          .join(' ')}
+          // Het opschrift is geen zin; een schermlezer pauzeert enkel bij een punt.
+          .join('. ')
+          .replaceAll('.. ', '. ')}
       >
         <Image
           source={{ uri: ground.uri }}
@@ -533,7 +541,7 @@ export const Island = memo(function Island({
           width={width}
           sky={extra + headroom * scale + width * 0.1}
           floor={extra + (headroom + ground.h * 0.45) * scale}
-          pixel={width / 170}
+          pixel={Math.min(width / 170, FIREWORKS_PIXEL / shown)}
           zIndex={FIREWORKS}
         />
       ) : null}

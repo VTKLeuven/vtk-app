@@ -21,7 +21,7 @@ import { useTabRouter } from '../../navigation';
 import { useApp } from '../../state/app';
 import { shortDay } from '../../planning/grid';
 import { COLORS, FONTS, SPACING, TYPE } from '../../theme/tokens';
-import { useScreenSize } from '../../layout';
+import { useScreenSize, useWide } from '../../layout';
 
 type Period = AppStudyMemberStats['period'];
 
@@ -334,7 +334,7 @@ function AllowedApps({ stats }: { stats: AppStudyMemberStats }) {
 
 function Fact({ label, value }: { label: string; value: string }) {
   return (
-    <View style={styles.fact} accessible accessibilityLabel={`${label}: ${value}`}>
+    <View style={[styles.fact, useWide() && styles.factWide]} accessible accessibilityLabel={`${label}: ${value}`}>
       <Text style={styles.hint}>{label}</Text>
       <Text style={styles.factValue} numberOfLines={1} adjustsFontSizeToFit>
         {value}
@@ -362,6 +362,8 @@ const styles = StyleSheet.create({
   // Eerst wat het is, dan het getal (een lid vond het omgekeerd niet vlot lezen). Naar onder
   // uitgelijnd, zodat twee getallen naast elkaar gelijk staan ook als een uitleg twee regels is.
   fact: { width: '50%', paddingRight: SPACING.sm, justifyContent: 'flex-end' },
+  // Breed is er plaats voor vier naast elkaar.
+  factWide: { width: '25%' },
   factValue: { fontFamily: FONTS.bold, fontSize: 20, letterSpacing: -0.5, color: COLORS.strong },
   hint: { ...TYPE.small, color: COLORS.muted },
   row: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, minHeight: 56 },

@@ -55,8 +55,9 @@ for (let t = 0; t < v.SHOW_SECONDS; t += 0.1) {
 assert.ok(longest < 15, `de lucht bleef ${longest.toFixed(1)} s leeg`);
 
 // Het licht van een knal is een flits over de hele stad. Meer dan drie per seconde is gevaarlijk voor wie
-// gevoelig is voor epilepsie (WCAG 2.3.1), dus dat mag het hele halfuur nergens gebeuren. Een flits is hier
-// licht dat minstens een vijfde stijgt, en daarvoor evenveel zakte.
+// gevoelig is voor epilepsie (WCAG 2.3.1), dus dat mag het hele halfuur nergens gebeuren, en hier
+// blijft het met marge op twee. Een flits is licht dat minstens een tiende stijgt, en daarvoor evenveel zakte.
+const FLITS = 0.1;
 const flashes = [];
 let rising = false;
 let low = 0;
@@ -65,11 +66,11 @@ for (let step = 0; step < (v.SHOW_SECONDS + 5) * 100; step += 1) {
   const light = v.flashAt(step / 100);
   low = Math.min(low, light);
   high = Math.max(high, light);
-  if (!rising && light - low >= 0.2) {
+  if (!rising && light - low >= FLITS) {
     flashes.push(step / 100);
     rising = true;
     high = light;
-  } else if (rising && high - light >= 0.2) {
+  } else if (rising && high - light >= FLITS) {
     rising = false;
     low = light;
   }
@@ -77,7 +78,7 @@ for (let step = 0; step < (v.SHOW_SECONDS + 5) * 100; step += 1) {
 assert.ok(flashes.length > 100, 'de stad licht op bij een knal');
 flashes.forEach((start, index) => {
   const within = flashes.slice(index).filter((t) => t < start + 1).length;
-  assert.ok(within <= 3, `${within} flitsen in een seconde op ${start}`);
+  assert.ok(within <= 2, `${within} flitsen in een seconde op ${start}`);
 });
 
 // Elk beeld bestaat op zijn blad.

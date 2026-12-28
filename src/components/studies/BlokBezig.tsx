@@ -1,6 +1,7 @@
 import { ChevronDown, Lock, LockOpen, Pause, Play, SkipForward, Square } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useReducedMotion } from 'react-native-reanimated';
 
 import { isSecretStudyBuilding, type AppPlanning, type AppStudyOverview, type AppStudySession, type AppStudyTask } from '../../api/contract';
@@ -13,7 +14,7 @@ import { useNewYear } from '../../blokken/nieuwjaar';
 import { lookAt } from '../../blokken/sprites';
 import { CAN_LOCK, missingPermissions, setFocusChoice } from '../../focus';
 import { t } from '../../i18n';
-import { useScreenSize } from '../../layout';
+import { useHeadFrame, useScreenSize } from '../../layout';
 import { getPref } from '../../storage';
 import { IS_DARK, IS_NAVY } from '../../theme/mode';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../../theme/tokens';
@@ -38,10 +39,11 @@ export function shortClock(seconds: number, inMinutes = false): string {
 }
 
 /**
- * Zoveel lucht komt er op oudejaarsnacht boven de werf bij, voor het vuurwerk (`Vuurwerk.tsx`). Op een
- * klein scherm minder: de klok en de knoppen moeten in beeld blijven.
+ * Zoveel lucht komt er op oudejaarsnacht boven de werf bij, voor het vuurwerk (`Vuurwerk.tsx`). `height` is
+ * zonder de randen van het toestel. Op een klein scherm komt er niets bij: Pauze en Stoppen blijven boven
+ * de tabbalk staan.
  */
-const fireworksRoom = (height: number) => Math.min(116, Math.max(36, height - 640));
+const fireworksRoom = (height: number) => Math.min(116, Math.max(0, height - 680));
 /** De bovenkant van de werf ligt zo diep onder de ronde hoeken van de kop. */
 const UNDER_HEAD = 32;
 
@@ -59,6 +61,7 @@ export function BlokBezig({
   onPause,
   onSkipBreak,
   onStop,
+  onAsking,
   onTasks,
   planning,
   onSubject,
@@ -77,6 +80,8 @@ export function BlokBezig({
   onPause: () => void;
   onSkipBreak: () => void;
   onStop: () => void;
+  /** Of er gevraagd wordt of je zeker wilt stoppen: daar mag niets overheen vallen. */
+  onAsking: (asking: boolean) => void;
   onTasks: (buildId: string, tasks: AppStudyTask[]) => void;
   /** Je lessenrooster, voor de vakken in het blad; null zonder. */
   planning: AppPlanning | null;
@@ -101,6 +106,8 @@ export function BlokBezig({
   const subject = session.subject?.trim() ?? '';
   const tasks = session.build?.tasks ?? [];
   const dusk = useDarkness();
+  // Breed is de kop een kaart met lucht errond; de werf eronder is dan even breed.
+  const frame = useHeadFrame();
   const live = liveBuild(session, elapsed);
   const required = lockRequired(overview);
   const resting = Boolean(live?.pomodoro?.resting) && !session.paused;
@@ -117,7 +124,8 @@ export function BlokBezig({
   const fireworks = newYear.phase !== 'off';
   const showClock = useShowClock(newYear, fireworks && !still);
   const [siteWidth, setSiteWidth] = useState(0);
-  const room = fireworksRoom(useScreenSize().height);
+  const insets = useSafeAreaInsets();
+  const room = fireworksRoom(useScreenSize().height - insets.top - insets.bottom);
   const { big, line } = clockText(session, live, elapsed);
   // Intake #48 (21 december 2026): hoeveel je vandaag in totaal al studeerde, als je dat aanzette.
   // `todaySeconds` telt de lopende sessie mee tot het antwoord van de server; de rest telt hier.
@@ -141,6 +149,7 @@ export function BlokBezig({
   // staat groot in beeld en een tik ernaast sloot je sessie. Bij een werf die nog niet af is,
   // staat erbij dat ze instort.
   const stop = () => {
+    onAsking(true);
     const unfinished = live && session.build?.targetSeconds && !live.finished && live.seconds >= 300;
     Alert.alert(
       t('Ben je zeker dat je wilt stoppen?', 'Are you sure you want to stop?'),
@@ -151,8 +160,14 @@ export function BlokBezig({
           )
         : undefined,
       [
-        { text: unfinished ? t('Verder bouwen', 'Keep building') : t('Verder studeren', 'Keep studying'), style: 'cancel' },
-        { text: t('Stoppen', 'Stop'), style: 'destructive', onPress: onStop },
+        { text: unfinished ? t('Verder bouwen', 'Keep building') : t('Verder studeren', 'Keep studying'), style: 'cancel', onPress: () => onAsking(false) },
+        {
+          text: t('Stoppen', 'Stop'),
+          style: 'destructive', onPress: () => {
+            onAsking(false);
+            onStop();
+          },
+        },
       ],
     );
   };
@@ -185,7 +200,7 @@ export function BlokBezig({
     <View>
       {live ? (
         <View
-          style={[styles.site, kerst ? styles.siteKerst : { backgroundColor: site }]}
+          style={[styles.site, frame && { marginHorizontal: frame.marginHorizontal }, kerst ? styles.siteKerst : { backgroundColor: site }]}
           onLayout={(event) => setSiteWidth(Math.round(event.nativeEvent.layout.width))}
         >
           {kerst ? <KerstLucht dark={fireworks} /> : null}
@@ -197,6 +212,8 @@ export function BlokBezig({
                 width={siteWidth}
                 sky={room + SPACING.xl + 40}
                 floor={room + 230}
+                // Zonder extra lucht zouden de cijfers half onder de kop zitten.
+                textAt={Math.max(42, (room + SPACING.xl + 40) * 0.38)}
                 pixel={Math.min(3, siteWidth / 185)}
               />
             </View>

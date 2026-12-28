@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Animated, Platform, StyleSheet, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance, type StyleProp, type ViewStyle } from 'react-native';
 import { useScreenSize } from '../layout';
+import { useWebScrollRest } from '../webScroll';
 
 /** Hoe lang na het openen de buren van het open tabblad erbij komen. */
 const NEIGHBOUR_DELAY_MS = 250;
@@ -149,10 +150,6 @@ export function TabPager<T extends string>({
   // Waar de pager staat, voor de kop die moet blijven staan.
   const [scrollX] = useState(() => new Animated.Value(index * width));
   const offset = useRef(index * width);
-  const onScroll = useMemo(
-    () => Animated.event([{ nativeEvent: { contentOffset: { x: scrollX } } }], { useNativeDriver: true }),
-    [scrollX],
-  );
   useEffect(() => {
     const id = scrollX.addListener(({ value: x }) => {
       offset.current = x;
@@ -212,14 +209,21 @@ export function TabPager<T extends string>({
     }
   };
 
-  const onSettle = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+  const settleAt = (x: number) => {
     if (width === 0) return;
-    const at = Math.round(event.nativeEvent.contentOffset.x / width);
+    const at = Math.round(x / width);
     const option = options[Math.min(Math.max(at, 0), options.length - 1)];
     shown.current = at;
     settleHead(at);
     if (option && option !== value) onChange(option);
   };
+  const onSettle = (event: NativeSyntheticEvent<NativeScrollEvent>) => settleAt(event.nativeEvent.contentOffset.x);
+  const listener = useWebScrollRest(({ x }) => settleAt(x));
+  // Op iOS en Android is `listener` er niet, en blijft deze koppeling dus dezelfde.
+  const onScroll = useMemo(
+    () => Animated.event([{ nativeEvent: { contentOffset: { x: scrollX } } }], { useNativeDriver: true, listener }),
+    [scrollX, listener],
+  );
 
   return (
     <View style={[styles.root, style]} onLayout={onLayout}>
@@ -241,7 +245,8 @@ export function TabPager<T extends string>({
         style={styles.root}
       >
         {options.map((option) => (
-          <View key={option} style={[styles.page, { width }]}>
+          // In de browser loopt Tab anders door de tabbladen ernaast, die je niet ziet.
+          <View key={option} style={[styles.page, { width }]} {...(Platform.OS === 'web' ? { inert: option !== value } : null)}>
             <PagerPageContext.Provider value={pages.get(option) ?? null}>
               {mounted.has(option) ? renderPage(option, option === value) : null}
             </PagerPageContext.Provider>

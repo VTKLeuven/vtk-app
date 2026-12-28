@@ -26,10 +26,13 @@ export function useWide(): boolean {
   return useWindowDimensions().width >= WIDE_MIN;
 }
 
-/** Hoe breed de zijbalk is: met tekst, of enkel iconen. */
+/** De lucht rond de zijbalk: ze ligt los op het papier, op één lijn met de gele kop. */
+export const SIDEBAR_GAP = 16;
+
+/** Hoe breed de zijbalk is, met de lucht links ervan: met tekst, of enkel iconen. */
 export function sidebarWidth(windowWidth: number): number {
   if (windowWidth < WIDE_MIN) return 0;
-  return windowWidth >= SIDEBAR_LABELS_MIN ? 232 : 84;
+  return windowWidth >= SIDEBAR_LABELS_MIN ? 248 : 88;
 }
 
 /**
@@ -44,6 +47,19 @@ export function useScreenSize(): { width: number; height: number } {
   const { width, height } = useWindowDimensions();
   if (width < WIDE_MIN) return { width, height };
   return { width: Math.min(width - sidebarWidth(width), CONTENT_MAX), height };
+}
+
+/**
+ * Een raster van gelijke tegels dat meegroeit met de kolom: twee (of `least`) naast elkaar op
+ * een telefoon, meer zodra er plaats is voor tegels van `ideal` punten. Zet `tileStyle` op elke
+ * tegel. De tegel mag iets smaller worden: op een computer neemt de schuifbalk een stukje weg.
+ */
+export function useTileGrid(ideal: number, { gap, side, least = 2 }: { gap: number; side: number; least?: number }) {
+  const { width } = useScreenSize();
+  const room = width - side * 2;
+  const columns = Math.max(least, Math.floor((room + gap) / (ideal + gap)));
+  const tile = Math.floor((room - gap * (columns - 1)) / columns);
+  return { columns, tile, tileStyle: { flexGrow: 1, flexBasis: tile - 8, maxWidth: tile } };
 }
 
 /**

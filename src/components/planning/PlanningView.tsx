@@ -31,6 +31,7 @@ import { getPref, setPref } from '../../storage';
 import { useTrackView } from '../../usage';
 import { IS_DARK } from '../../theme/mode';
 import { COLORS, COURSE_COLORS, FONTS, LESSON_COLORS, ON_COURSE, PLANNING, RADIUS, SPACING, TYPE } from '../../theme/tokens';
+import { useWebScrollRest } from '../../webScroll';
 import { useCourseColours } from '../../planning/courseColors';
 import { Empty, ErrorState, Loading, StaleNotice } from '../ui';
 import { DetailSheet, ExportSheet, selectionOf, SettingsSheet, SetupForm, Sheet, type Selection } from './PlanningSheets';
@@ -718,6 +719,20 @@ function Grid({
 
 
   const onSettle = (x: number) => setFirst(Math.max(0, Math.min(days.length - 1, Math.round(x / column))));
+  // Een veeg of een pijltje laat de week in de browser tussen twee dagen hangen: dan zetten we ze recht.
+  const onRest = useWebScrollRest(({ x }) => {
+    if (drag.active) return;
+    const at = Math.max(0, Math.min(days.length - visibleDays, Math.round(x / column))) * column;
+    if (Math.abs(x - at) > 1) list.current?.scrollToOffset({ offset: at, animated: true });
+  });
+  // Een muiswiel of trackpad geeft in de browser geen einde van een veeg, en dan bleven de dagkoppen achter.
+  const onHorizontal = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    drag.onHorizontalScroll(event);
+    if (!onRest) return;
+    onRest(event);
+    const index = Math.max(0, Math.min(days.length - 1, Math.round(event.nativeEvent.contentOffset.x / column)));
+    if (index !== first) setFirst(index);
+  };
   // De pager van Kalender (Planning, Evenementen, Mijn lijst) houdt stil zolang je vinger op de
   // week ligt (15 december 2026). Op Android ziet een ouder een horizontale veeg voor het kind,
   // dus nam de pager ze soms over en kwam je niet verder in de week (gemeld op een S24 Ultra).
@@ -826,7 +841,7 @@ function Grid({
               scrollEventThrottle={16}
               onScroll={Animated.event([{ nativeEvent: { contentOffset: { x: scrollX } } }], {
                 useNativeDriver: true,
-                listener: drag.onHorizontalScroll,
+                listener: onHorizontal,
               })}
               onTouchStart={pagerLock.onTouchStart}
               onTouchEnd={pagerLock.onTouchEnd}

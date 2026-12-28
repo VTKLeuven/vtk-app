@@ -6,6 +6,7 @@ import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-na
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { skyColor } from '../../blokken/daylight';
+import { useNewYear } from '../../blokken/nieuwjaar';
 import { t } from '../../i18n';
 import { COLORS, FONTS, PIXEL, RADIUS, SPACING, TYPE } from '../../theme/tokens';
 import { IslandViewerContext } from './BlokEiland';
@@ -44,7 +45,7 @@ export function EilandViewer({
   tappable?: boolean;
   onClose: () => void;
 }) {
-  const viewer = useMemo(() => ({ close: onClose }), [onClose]);
+  const viewer = useMemo(() => ({ close: onClose, fit: 1 / RENDER }), [onClose]);
   return (
     <Modal visible animationType="fade" onRequestClose={onClose} statusBarTranslucent>
       {/* Een modal is een eigen venster: zonder een eigen root komen de gebaren er niet aan (`PhotoViewer.tsx`). */}
@@ -67,6 +68,15 @@ function Stage({ island }: { island: (width: number) => React.ReactNode }) {
   const content = useSharedValue(height * RENDER);
 
   const scale = useSharedValue(fit);
+  // Op oudejaarsnacht staat er lucht boven de stad: dan is ze op een breed scherm wat kleiner, zodat het
+  // aftellen en het vuurwerk in beeld zijn. Zoomde je al in, dan blijft ze staan.
+  const fireworks = useNewYear().phase !== 'off';
+  const rest = useSharedValue(fit);
+  const settleRest = (contentHeight: number) => {
+    const next = fireworks ? Math.min(fit, height / contentHeight) : fit;
+    if (scale.get() <= rest.get() + 0.001) scale.set(next);
+    rest.set(next);
+  };
   const x = useSharedValue(0);
   const y = useSharedValue(0);
   // Waar een gebaar begon. Knijpen en slepen schrijven nooit tegelijk: wie de vingers
@@ -91,7 +101,7 @@ function Stage({ island }: { island: (width: number) => React.ReactNode }) {
   };
   const settle = () => {
     'worklet';
-    const s = Math.min(fit * MAX_ZOOM, Math.max(fit, scale.value));
+    const s = Math.min(fit * MAX_ZOOM, Math.max(rest.value, scale.value));
     scale.value = withSpring(s, SPRING);
     x.value = withSpring(clamp(x.value, limit(s, big, width)), SPRING);
     y.value = withSpring(clamp(y.value, limit(s, content.value, height)), SPRING);
@@ -121,7 +131,7 @@ function Stage({ island }: { island: (width: number) => React.ReactNode }) {
         focusY.value = fy;
         return;
       }
-      const next = Math.min(fit * MAX_ZOOM * 1.3, Math.max(fit * 0.7, startScale.value * event.scale));
+      const next = Math.min(fit * MAX_ZOOM * 1.3, Math.max(rest.value * 0.7, startScale.value * event.scale));
       const ratio = next / startScale.value;
       // Het punt onder je vingers blijft onder je vingers, ook als je ze verschuift.
       scale.value = next;
@@ -171,6 +181,7 @@ function Stage({ island }: { island: (width: number) => React.ReactNode }) {
           style={[styles.content, { width: big }, moved]}
           onLayout={(event) => {
             content.value = event.nativeEvent.layout.height;
+            settleRest(event.nativeEvent.layout.height);
           }}
         >
           {island(big)}

@@ -87,6 +87,7 @@ export const Vuurwerk = memo(function Vuurwerk({
   floor,
   pixel,
   text = true,
+  textAt = sky * TEXT_AT,
   zIndex,
 }: {
   moment: NewYearMoment;
@@ -101,6 +102,8 @@ export const Vuurwerk = memo(function Vuurwerk({
   pixel: number;
   /** Het aftellen en het jaar. */
   text?: boolean;
+  /** Waar het midden van de cijfers staat, in punten van boven. */
+  textAt?: number;
   zIndex?: number;
 }) {
   const still = useReducedMotion();
@@ -118,8 +121,8 @@ export const Vuurwerk = memo(function Vuurwerk({
         : SLOTS.map((slot, index) => (
             <Shot key={`${slot.kind}:${slot.from}`} index={index} clock={clock} width={width} sky={sky} floor={floor} pixel={pixel} />
           ))}
-      {text ? <Year year={moment.year} clock={clock} width={width} sky={sky} pixel={pixel} still={still} /> : null}
-      {text && !still ? <Countdown clock={clock} width={width} sky={sky} pixel={pixel} /> : null}
+      {text ? <Year year={moment.year} clock={clock} width={width} textAt={textAt} pixel={pixel} still={still} /> : null}
+      {text && !still ? <Countdown clock={clock} width={width} textAt={textAt} pixel={pixel} /> : null}
     </View>
   );
 });
@@ -221,13 +224,14 @@ function StillShot({ shot, width, sky, pixel }: Omit<Place, 'clock'> & { shot: (
 
 /** Zo hoog staan de cijfers in de lucht, als deel ervan. */
 const TEXT_AT = 0.38;
+type Text = { clock: SharedValue<number>; width: number; textAt: number; pixel: number };
 
-function Year({ year, clock, width, sky, pixel, still }: Place & { year: number; still: boolean }) {
+function Year({ year, clock, width, textAt, pixel, still }: Text & { year: number; still: boolean }) {
   const size = pixel * 1.5;
   const digits = String(year).split('');
   const total = (DIGIT.step * (digits.length - 1) + DIGIT.w) * size;
   return (
-    <View style={[styles.anchor, { left: Math.round((width - total) / 2), top: sky * TEXT_AT - (DIGIT.h * size) / 2 }]}>
+    <View style={[styles.anchor, { left: Math.round((width - total) / 2), top: textAt - (DIGIT.h * size) / 2 }]}>
       {digits.map((digit, at) => (
         <YearDigit key={at} digit={Number(digit)} at={at} clock={clock} size={size} still={still} />
       ))}
@@ -250,10 +254,10 @@ function YearDigit({ digit, at, clock, size, still }: { digit: number; at: numbe
   );
 }
 
-function Countdown({ clock, width, sky, pixel }: Place) {
+function Countdown({ clock, width, textAt, pixel }: Text) {
   const size = pixel * 2;
   return (
-    <View style={[styles.anchor, { left: Math.round((width - DIGIT.w * size) / 2), top: sky * TEXT_AT - (DIGIT.h * size) / 2 }]}>
+    <View style={[styles.anchor, { left: Math.round((width - DIGIT.w * size) / 2), top: textAt - (DIGIT.h * size) / 2 }]}>
       <CountDigit tens clock={clock} size={size} />
       <CountDigit clock={clock} size={size} />
     </View>
