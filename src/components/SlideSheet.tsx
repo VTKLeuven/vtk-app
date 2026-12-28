@@ -53,6 +53,11 @@ function subscribeLeaving(listener: () => void) {
 }
 const leavingNow = () => leaving > 0;
 
+/** Hoeveel bladen er nu in beeld zijn, voor een venster dat vanzelf opengaat (`BlokNieuwjaar.tsx`). */
+let shown = 0;
+const shownNow = () => shown > 0 || leaving > 0;
+export const useSheetOpen = () => useSyncExternalStore(subscribeLeaving, shownNow, shownNow);
+
 /**
  * Een blad dat van onder opkomt, met een donkere waas over de rest.
  *
@@ -160,6 +165,16 @@ export function SlideSheet({
     });
     return () => cancelAnimationFrame(frame);
   }, [visible, mounted, othersLeaving]);
+
+  useEffect(() => {
+    if (!mounted) return;
+    shown += 1;
+    changeLeaving(0);
+    return () => {
+      shown -= 1;
+      changeLeaving(0);
+    };
+  }, [mounted]);
 
   // De modal is weg: `onDismiss` zegt het, en anders na een korte tijd.
   useEffect(() => {

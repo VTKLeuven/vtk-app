@@ -16,10 +16,12 @@ import { useMiniWalker } from '../../avatar/render';
 import { guestSprites, placeVenue, runnerSprites, RUNNER_KINDS } from '../../blokken/feest';
 import { flightOf, isChristmas, skyFor, sleighPixel } from '../../blokken/kerst';
 import { islandLayout, placedAt } from '../../blokken/layout';
+import { useNewYear } from '../../blokken/nieuwjaar';
 import {
   carSprite,
   figureSprite,
   flowerSprite,
+  lookAt,
   vanSprite,
   visitorSprite,
   walkerSprite,
@@ -39,6 +41,7 @@ import { PIXEL } from '../../theme/tokens';
 import type { Placed, Plot } from '../../blokken/layout';
 import { BlokFeest } from './BlokFeest';
 import { BUBBLE_ROOM, Kerstman, SleighShadow, type Sky } from './Kerstman';
+import { useShowClock, Vuurwerk, VuurwerkRuimte, Weerschijn } from './Vuurwerk';
 
 /**
  * Het eiland: een stad zoals Leuven, met een ring, kromme straten en de Dijle (december
@@ -92,6 +95,12 @@ type Move = {
 const PARADE_AVATARS = 12;
 /** Zoveel blokjes buiten het perceel loopt de parade, op de stoep eromheen. */
 const PARADE_MARGIN = 4;
+/** Boven alles, zoals de slee van de kerstman. */
+const FIREWORKS = 100000;
+/** Zoveel lucht komt er op oudejaarsnacht boven de stad bij, als deel van haar breedte. */
+const FIREWORKS_ROOM = 0.32;
+/** Tot zoveel gebouwen licht de stad op bij een knal. */
+const LIT_BUILDINGS = 60;
 
 /**
  * Een rondje rond een groot bouwwerk. Achter het gebouw (langs de kanten met `x` of `y` op
@@ -338,7 +347,20 @@ export const Island = memo(function Island({
     [flight, clock, scale, grow, plan.left, plan.top, headroom, width, ground.h],
   );
 
-  return (
+  // Oudejaarsnacht: vuurwerk boven elke stad waar leven is, ook als dit scherm al open stond (`Vuurwerk.tsx`).
+  const newYear = useNewYear();
+  const fireworks = alive && newYear.phase !== 'off';
+  const showClock = useShowClock(newYear, fireworks && !still);
+  const extra = fireworks ? width * FIREWORKS_ROOM : 0;
+  // Het licht van een knal: dezelfde stad bij dag, die even doorschijnt. Niet op een grote stad: haar bodem
+  // is een beeld van tientallen MB, en die zou er dan twee keer zijn.
+  const lit = useMemo(() => {
+    if (!fireworks || still || plots.length > LIT_BUILDINGS) return null;
+    const { ground: floor, buildings: houses } = islandLayout(plots, landmarks, lookAt(stableLook.theme, 0), plan.plots);
+    return { floor, houses };
+  }, [fireworks, still, plots, landmarks, stableLook.theme, plan.plots]);
+
+  const city = (
     <View style={{ width, height: (headroom + ground.h) * scale }}>
       <View
         style={StyleSheet.absoluteFill}
@@ -348,6 +370,7 @@ export const Island = memo(function Island({
           label,
           plaza ? t(`Er loopt een parade rond ${buildingName(plaza.key)}.`, `There is a parade around ${buildingName(plaza.key)}.`) : null,
           flight ? t('De kerstman vliegt erover.', 'Santa is flying over it.') : null,
+          newYear.phase === 'show' && alive ? t('Er is vuurwerk boven de stad.', 'There are fireworks over the city.') : null,
           festivity && venue ? t(`Vandaag staat ${festivity.title} in de stad.`, `${festivity.title} is in town today.`) : null,
         ]
           .filter(Boolean)
@@ -358,6 +381,15 @@ export const Island = memo(function Island({
           contentFit="fill"
           style={[styles.still, { left: 0, top: headroom * scale, width, height: ground.h * scale }]}
         />
+        {lit ? (
+          <Weerschijn clock={showClock} zIndex={0} strength={0.45}>
+            <Image
+              source={{ uri: lit.floor.uri }}
+              contentFit="fill"
+              style={[styles.still, { left: 0, top: headroom * scale, width, height: ground.h * scale }]}
+            />
+          </Weerschijn>
+        ) : null}
         {flight && sky ? <SleighShadow flight={flight} sky={sky} /> : null}
         {buildings.map(({ key, sprite, order, left, top }) => (
           <Image
@@ -433,6 +465,21 @@ export const Island = memo(function Island({
             )
           : null}
         {flight && sky ? <Kerstman flight={flight} sky={sky} look={stableLook} still={still} /> : null}
+        {lit && lit.houses.length > 0 ? (
+          <Weerschijn clock={showClock} zIndex={FIREWORKS - 1} strength={0.5}>
+            {lit.houses.map(({ key, sprite, order, left, top }) => (
+              <Image
+                key={key}
+                source={{ uri: sprite.uri }}
+                contentFit="fill"
+                style={[
+                  styles.still,
+                  { left: left * scale, top: (top + headroom) * scale, width: sprite.w * scale, height: sprite.h * scale, zIndex: order },
+                ]}
+              />
+            ))}
+          </Weerschijn>
+        ) : null}
       </View>
       {onPlot ? (
         <Pressable
@@ -472,6 +519,24 @@ export const Island = memo(function Island({
       {onVisitor
         ? guests.map((move) => <Mover key={move.key} move={move} stage={stage} visitor={move.visitor} onVisitor={onVisitor} />)
         : null}
+    </View>
+  );
+  if (!alive) return city;
+  return (
+    <View>
+      <VuurwerkRuimte height={extra} />
+      {city}
+      {fireworks ? (
+        <Vuurwerk
+          moment={newYear}
+          clock={showClock}
+          width={width}
+          sky={extra + headroom * scale + width * 0.1}
+          floor={extra + (headroom + ground.h * 0.45) * scale}
+          pixel={width / 170}
+          zIndex={FIREWORKS}
+        />
+      ) : null}
     </View>
   );
 });

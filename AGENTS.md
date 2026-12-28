@@ -900,6 +900,16 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
   enkel een beeld: het thema dat je kocht blijft wat de server zegt, en de winkel
   (`blok-winkel.tsx`) toont elk thema zoals het is, dus gebruik daar geen `themeToday`. Testen
   doe je door de datum van het toestel op 25 december te zetten.
+  **Oudejaarsnacht** (28 december 2026): van 1 januari 00:00 tot 00:30 in Brussel is er vuurwerk boven elk
+  eiland waar leven is en boven de werf, elk jaar vanzelf, met de laatste tien seconden aftellen. Alles volgt
+  uit de klok (`src/blokken/vuurwerk.ts`, zonder imports, want burgieclan heeft er een kopie van;
+  `contract:check` kijkt het na), `nieuwjaar.ts` zegt een scherm dat al open stond wanneer het begint en
+  volgt de klok van de server als die van het toestel fout staat, `Vuurwerk.tsx` tekent het, en de bladen
+  maakt `scripts/blokken/vuurwerk.py`. **Wie om middernacht blokte, krijgt de vuurwerkhoed**, die niet te
+  koop is: de site beslist dat uit je sessies (`studyNewYear.ts`), geeft hem als `gift` in het overzicht, en
+  `BlokNieuwjaar.tsx` toont hem één keer, nooit over een blad of `BlokKlaar` (twee modals tegelijk laten op
+  iOS de tab vastlopen, vandaar `useSheetOpen`). **Naspelen**: developer mode aan, en dan onderaan Meer ›
+  Profiel "Vuurwerk naspelen", of in developer mode de klok van het toestel op 31 december 23:59.
   Berichten tussen groepsgenoten hebben grenzen op de server (`studyNudges.ts`).
   **Op bezoek en de haan en de uil** (december 2026): een groepsgenoot laat op je eiland een
   bloem, tekening of briefje achter (`bezoek/[id]`, `BlokBezoek.tsx`, `studyNotes.ts` op de site),

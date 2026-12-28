@@ -3,6 +3,7 @@ import { AppState } from 'react-native';
 
 import { IS_DARK } from '../theme/mode';
 import { SCHEMER } from '../theme/tokens';
+import { useNewYear } from './nieuwjaar';
 
 /**
  * Hoe donker het is in Leuven. Daarmee wordt je eiland donker na zonsondergang.
@@ -75,7 +76,8 @@ export function useDarkness(): number {
       listener.remove();
     };
   }, []);
-  return value;
+  // Het vuurwerk staat in een donkere lucht, ook nagespeeld op de middag of met een klok die fout staat.
+  return useNewYear().phase === 'off' ? value : 1;
 }
 
 const channels = (color: string) => [1, 3, 5].map((at) => parseInt(color.slice(at, at + 2), 16));

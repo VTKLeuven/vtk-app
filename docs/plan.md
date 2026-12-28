@@ -1355,3 +1355,17 @@ Voorstel op https://claude.ai/artifact/77kazfM3GYs8jGoqCzYDG1 (voor en na, elk s
 - **Wat**: onder de werf staat nu ook een rij Mijn Leuven, onder die van je groep. Tot dan kon je er
   enkel heen zonder lopende teller. Op burgieclan stond de tegel er al altijd.
 - **Waar**: `footer` van `BlokBezig` in `BlokkenView.tsx`.
+
+## 28 december 2026: vuurwerk op oudejaarsnacht
+
+- **Wat**: een halfuur vuurwerk vanaf middernacht boven elk eiland en boven de werf, met aftellen, het jaar
+  in vonken en licht op de daken. Wie minder beweging vraagt, krijgt een stil beeld. Wie om middernacht
+  blokte, krijgt de vuurwerkhoed voor zijn figuur en zet hem met één tik op; wie nog geen figuur had, heeft
+  er dan een.
+- **Waar**: `vuurwerk.ts`, `nieuwjaar.ts`, `Vuurwerk.tsx`, `BlokNieuwjaar.tsx`, `BlokEiland.tsx`,
+  `BlokBezig.tsx`, de hoed in `src/avatar/stukken/hoofd.ts`. Enkel JavaScript en assets.
+- **Volgorde**: eerst de site, want die geeft de hoed; het vuurwerk zelf heeft de site niet nodig.
+- **Getest** in een browser met de echte schermen en de echte routes van de site (react-native-web): over
+  middernacht op een open scherm, in drie tijdzones, met een klok die een uur achter, twintig minuten voor of
+  drie jaar fout staat, het einde om 00:30, 273 gebouwen, de drie thema's en minder beweging. Op een toestel
+  nog niet gezien.
