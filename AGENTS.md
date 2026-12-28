@@ -1053,6 +1053,20 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
   plaatsen naast elkaar, als laatste tegel van Burgie in de winkel. Tekenen en bewaren is gratis, zodat je al tekent terwijl je spaart;
   een ervan dragen (`avatar: "tekening"` met `slot`) vraagt het tekenblad van 500 bakstenen.
   De server bewaart enkel kleurnummers, de app maakt er een PNG van (`DrawingImage`).
+- `src/blokken/wrapped/`, `src/components/studies/BlokWrapped.tsx` - Blok Wrapped (28 december 2026): na
+  je laatste examen je blok als verhaal over het hele scherm (uren, langste stuk, nachtuil of vroege
+  vogel, vak, je stad in tien seconden) met een beeld en een filmpje om te delen. De cijfers en het
+  moment komen van de site (`wrapped` in het overzicht en bij je examens, `GET /studeren/wrapped`); er is
+  geen melding. Ze staat op Home tot je ze bekeek (hoogstens een week) en zes weken op Mijn Leuven; op
+  Blokken komt niets. Een kaart is een functie van één klok (`motion.ts`, `story.ts`), zodat ingedrukt
+  houden echt alles stilzet: gebruik daar geen losse animaties die zelf doorlopen. **Beeld en filmpje
+  maakt de app zelf, zonder iets native**: `film.ts` tekent op een palet, `mp4.ts` schrijft er H.264
+  van. Dat werkt omdat pixelkunst weinig kleuren heeft en stilstaat; een verloop of een bewegende
+  camera maakt het bestand meteen tientallen MB. Rekenwerk loopt in stappen (`runSteps`), want Hermes heeft
+  geen JIT. De letters op het beeld zijn omtrekken uit `scripts/blokken/letters.py`: komt er een teken
+  bij, draai dat dan opnieuw. `contract:check` draait `scripts/wrapped/check.mjs` mee. Bekijken zonder
+  examens: het demo-account, en op het web met `?wrapped=<geval>` (`src/demo/wrapped.ts`). Wat hier
+  verandert, moet mee naar Burgieclan (`lib/wrapped/` gaat met `blokken:sync`, de kaarten met de hand).
 - `src/lessonsWidget.ts` - de widget met je lessen (december 2026): je volgende drie
   lessen als lijst, je dag als strook, en op een iPhone ook op het vergrendelscherm. De app
   zet een week aan fasen klaar uit de planning van Home; de widget beslist niets. Native in

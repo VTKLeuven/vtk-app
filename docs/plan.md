@@ -1355,3 +1355,17 @@ Voorstel op https://claude.ai/artifact/77kazfM3GYs8jGoqCzYDG1 (voor en na, elk s
 - **Wat**: onder de werf staat nu ook een rij Mijn Leuven, onder die van je groep. Tot dan kon je er
   enkel heen zonder lopende teller. Op burgieclan stond de tegel er al altijd.
 - **Waar**: `footer` van `BlokBezig` in `BlokkenView.tsx`.
+
+## 28 december 2026: Blok Wrapped
+
+- **Wat**: na je laatste examen je blok als verhaal over het hele scherm, met een beeld (1080 op 1920)
+  en een filmpje (720 op 1280, een kwart minuut) om te delen. Op Home tot je ze bekeek, en zes weken op
+  Mijn Leuven. Geen melding en niets op Blokken.
+- **Geen GIF**: Instagram neemt die niet uit je foto's. De app schrijft daarom zelf een MP4, in
+  JavaScript en zonder native module; hetzelfde bestand op een telefoon, app.vtk.be en Burgieclan.
+- **Waar**: `src/blokken/wrapped/`, `BlokWrapped.tsx`, `ExamsCard.tsx`, `leuven.tsx`. Op de site
+  `studyWrapped.ts` en `studyWrappedReady.ts`; op Burgieclan `WrappedStory.tsx`.
+- **Getest** in Chrome met de echte schermen (react-native-web, demo-account), elke kaart midden in haar
+  beweging, van 1 tot 400 gebouwen, in de drie thema's en twee talen. Het filmpje speelt in ffmpeg,
+  QuickTime (AVFoundation) en VideoToolbox. **Nog niet op een toestel**: hoelang het maken duurt op een
+  oudere telefoon, en delen naar Instagram en WhatsApp.

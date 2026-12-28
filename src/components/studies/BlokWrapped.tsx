@@ -29,7 +29,7 @@ import { planCity } from '../../blokken/wrapped/city';
 import { forgetRasters } from '../../blokken/wrapped/decode';
 import { CITY, filmSteps, HILL, posterSteps, runSteps, STARS } from '../../blokken/wrapped/film';
 import { textWidth } from '../../blokken/wrapped/raster';
-import { DAY_HOURS, easeInOut, easeOut, hop, land, LIGHT_FROM, ramp, SKY, skyAt, SWEEP, towerFrom } from '../../blokken/wrapped/motion';
+import { DAY_HOURS, dropFrom, easeInOut, easeOut, hop, land, LIGHT_FROM, ramp, SKY, skyAt, SWEEP, towerFrom } from '../../blokken/wrapped/motion';
 import {
   brickLabel,
   builtLabel,
@@ -437,7 +437,7 @@ function Figure({ wrapped, stage, time, right, hopAt, bottom, dropAt }: { wrappe
   const move = useAnimatedStyle(() => {
     const fall = dropAt === undefined ? 1 : ramp(time.value, dropAt, 620);
     const jump = hop(ramp(time.value, hopAt, 420)) * 26 + hop(ramp(time.value, hopAt + 420, 300)) * 10;
-    return { opacity: fall > 0 ? 1 : 0, transform: [{ translateY: -(jump + (1 - land(fall)) * 420) * u }] };
+    return { opacity: ramp(fall, 0, 0.25), transform: [{ translateY: -(jump + (1 - land(fall)) * 120) * u }] };
   });
   if (!image) return null;
   const scale = FIGURE * u;
@@ -462,7 +462,6 @@ function HoursCard({ wrapped, stage, time, ink }: CardProps) {
   const big = wrapped.seconds < 36000 ? formatSpan(seconds) : `${Math.floor(seconds / 3600)} ${t('uur', 'hours')}`;
   return (
     <>
-      <Headline stage={stage} time={time} ink={ink} before={t('Deze blok studeerde je', 'This exam period you studied')} big={share >= 1 ? hoursLabel(WORDS, wrapped.seconds) : big} after={`${daysLabel(WORDS, wrapped.days)}.`} />
       <View style={[styles.free, { left: wrapped.look ? 22 * u : stage.w / 2 - 128 * u, bottom: feet(stage) }]}>
         {Array.from({ length: bricks }, (_, brick) => (
           <Brick key={brick} brick={brick} count={bricks} time={time} u={u} />
@@ -472,6 +471,7 @@ function HoursCard({ wrapped, stage, time, ink }: CardProps) {
       <Rise time={time} from={900} style={[styles.free, { left: wrapped.look ? 24 * u : stage.w / 2 - 126 * u, bottom: feet(stage) - 30 * u }]}>
         <Text style={[styles.small, { fontSize: 13 * u, color: WRAPPED.ink }]}>{brickLabel(WORDS, minutes)}</Text>
       </Rise>
+      <Headline stage={stage} time={time} ink={ink} before={t('Deze blok studeerde je', 'This exam period you studied')} big={share >= 1 ? hoursLabel(WORDS, wrapped.seconds) : big} after={`${daysLabel(WORDS, wrapped.days)}.`} />
     </>
   );
 }
@@ -480,10 +480,10 @@ const Brick = memo(function Brick({ brick, count, time, u }: { brick: number; co
   const row = Math.floor(brick / WALL_COLUMNS);
   const column = brick % WALL_COLUMNS;
   const from = WALL.from + (brick / Math.max(1, count)) * WALL.ms;
-  const height = 420 * u;
+  const height = dropFrom((row + 1) * (BRICK.h + BRICK.gap)) * u;
   const move = useAnimatedStyle(() => {
     const x = ramp(time.value, from, WALL.fall);
-    return { opacity: x > 0 ? 1 : 0, transform: [{ translateY: -(1 - land(x)) * height }] };
+    return { opacity: ramp(x, 0, 0.25), transform: [{ translateY: -(1 - land(x)) * height }] };
   });
   const width = BRICK.w * u;
   return (
@@ -665,21 +665,21 @@ function SubjectCard({ wrapped, stage, time, ink }: CardProps) {
   const landed = 500 + subjects.length * 420;
   return (
     <>
-      <Headline stage={stage} time={time} ink={ink} before={t('Je meeste tijd ging naar', 'Most of your time went to')} big={first.name} after={formatSpan(first.seconds)} lines={3} />
       <View style={[styles.free, { left: stage.w / 2 - 150 * u, bottom: feet(stage) }]}>
         {piles.map((book, index) => (
-          <Book key={book.name} {...book} index={index} time={time} u={u} from={500 + index * 420} />
+          <Book key={book.name} {...book} index={index} time={time} u={u} from={500 + index * 420} drop={dropFrom(below / u)} />
         ))}
       </View>
       <Figure wrapped={wrapped} stage={stage} time={time} right={(stage.w / u) / 2 - 20} hopAt={landed + 700} bottom={feet(stage) + below - 5 * u} dropAt={landed} />
+      <Headline stage={stage} time={time} ink={ink} before={t('Je meeste tijd ging naar', 'Most of your time went to')} big={first.name} after={formatSpan(first.seconds)} lines={3} />
     </>
   );
 }
 
-function Book({ name, paint, h, bottom, width, index, time, u, from }: { name: string; paint: string; h: number; bottom: number; width: number; index: number; time: Clock; u: number; from: number }) {
+function Book({ name, paint, h, bottom, width, index, time, u, from, drop }: { name: string; paint: string; h: number; bottom: number; width: number; index: number; time: Clock; u: number; from: number; drop: number }) {
   const move = useAnimatedStyle(() => {
     const x = ramp(time.value, from, 620);
-    return { opacity: x > 0 ? 1 : 0, transform: [{ translateY: -(1 - land(x)) * 420 * u }] };
+    return { opacity: ramp(x, 0, 0.25), transform: [{ translateY: -(1 - land(x)) * drop * u }] };
   });
   return (
     <Animated.View style={[styles.free, styles.book, { left: [0, 8, 20][index] * u, bottom, width, height: h * u - 2 * u, backgroundColor: paint, paddingHorizontal: 22 * u }, move]}>
