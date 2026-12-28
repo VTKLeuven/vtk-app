@@ -163,7 +163,7 @@ const INFO: Record<AppGameKey, Omit<GameInfo, 'key' | 'kind'>> = {
   geheugen: {
     name: t('Geheugenchip', 'Memory chip'),
     tagline: t('Onthoud welke cellen oplichtten', 'Remember which cells lit up'),
-    howTo: t('Een paar cellen lichten even op. Tik ze daarna allemaal aan. Elke ronde één meer; drie fouten en je chip is vol.', 'A few cells light up for a moment. Then tap them all. One more each round; three mistakes and your chip is full.'),
+    howTo: t('Een paar cellen lichten even op. Tik ze daarna allemaal aan. Elke ronde één meer, tot je chip vol is of je drie fouten maakt. Stop je vroeger, dan telt je score ook.', 'A few cells light up for a moment. Then tap them all. One more each round, until your chip is full or you make three mistakes. If you stop earlier, your score counts too.'),
     unit: t('rondes', 'rounds'),
   },
   blijde: {

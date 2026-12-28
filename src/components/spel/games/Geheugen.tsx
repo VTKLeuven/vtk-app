@@ -1,5 +1,5 @@
 import * as Haptics from 'expo-haptics';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Svg, { G } from 'react-native-svg';
 
@@ -7,21 +7,29 @@ import { t } from '../../../i18n';
 import { makeRng } from '../../../spel/random';
 import { PLAY, WORLDS } from '../../../theme/tokens';
 import { Hud, HudHearts, HudScore } from '../wereld/Hud';
+import { StopContext, useStop } from '../wereld/play';
 import { Measure, Prompt, Stage } from '../wereld/Stage';
 import { R } from '../wereld/svg';
 import type { GameProps } from './types';
 
 const LIVES = 3;
+/** Vijf op vijf met één cel die uit blijft: met alle 25 aan valt er niets meer te onthouden. */
+const LAST = 24;
 
-type Phase = 'show' | 'input' | 'won' | 'lost';
+type Phase = 'show' | 'input' | 'won' | 'lost' | 'full';
 
 /**
  * Geheugenchip: een paar cellen lichten even op; tik ze daarna allemaal aan. Lukt
  * het, dan komt er één cel bij. Een fout kost een leven en geeft een nieuw patroon
  * van dezelfde grootte; drie fouten en het is gedaan. De score is hoeveel rondes je
- * haalde. Vanaf zeven cellen wordt de chip vijf op vijf.
+ * haalde. Vanaf zeven cellen wordt de chip vijf op vijf, en na de ronde met 24 is hij
+ * vol: dan heb je het spel uitgespeeld (28 december 2026, intake #71 en #72; vroeger
+ * bleef het voor altijd doorgaan met alle cellen aan). Stop je zelf, dan telt wat je haalde.
  */
 export function Geheugen({ seed, onDone }: GameProps) {
+  const leave = useStop();
+  // Stoppen en het einde van het spel kunnen samenvallen: `onDone` mag maar één keer.
+  const over = useRef(false);
   const rng = useMemo(() => makeRng(seed), [seed]);
   const [count, setCount] = useState(3);
   const [score, setScore] = useState(0);
@@ -45,6 +53,18 @@ export function Geheugen({ seed, onDone }: GameProps) {
     return () => clearTimeout(timer);
   }, [phase, count, attempt]);
 
+  const finish = (rounds: number) => {
+    if (over.current) return;
+    over.current = true;
+    onDone(rounds);
+  };
+
+  const stop = () => {
+    if (score > 0) return finish(score);
+    over.current = true;
+    leave?.();
+  };
+
   const next = (won: boolean) => {
     setTimeout(() => {
       setFound(new Set());
@@ -62,10 +82,11 @@ export function Geheugen({ seed, onDone }: GameProps) {
       setFound(all);
       void Haptics.selectionAsync();
       if (all.size === pattern.size) {
-        setScore((value) => value + 1);
-        setPhase('won');
+        setScore(score + 1);
+        setPhase(count >= LAST ? 'full' : 'won');
         void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-        next(true);
+        if (count >= LAST) setTimeout(() => finish(score + 1), 1600);
+        else next(true);
       }
       return;
     }
@@ -75,25 +96,27 @@ export function Geheugen({ seed, onDone }: GameProps) {
     setLives(left);
     setPhase('lost');
     if (left <= 0) {
-      setTimeout(() => onDone(score), 1200);
+      setTimeout(() => finish(score), 1200);
       return;
     }
     next(false);
   };
 
   const status =
-    phase === 'show' ? t('Onthoud...', 'Remember...') : phase === 'input' ? t(`Tik de ${count} cellen aan`, `Tap the ${count} cells`) : phase === 'won' ? t('Juist!', 'Right!') : t('Mis', 'Missed');
+    phase === 'show' ? t('Onthoud...', 'Remember...') : phase === 'input' ? t(`Tik de ${count} cellen aan`, `Tap the ${count} cells`) : phase === 'won' ? t('Juist!', 'Right!') : phase === 'full' ? t('Je chip is vol: uitgespeeld!', 'Your chip is full: you beat the game!') : t('Mis', 'Missed');
 
   const world = WORLDS.geheugen;
   return (
     <Stage
       world={world}
-      flash={phase === 'won' ? 'good' : phase === 'lost' ? 'bad' : null}
+      flash={phase === 'won' || phase === 'full' ? 'good' : phase === 'lost' ? 'bad' : null}
       hud={
-        <Hud>
-          <HudScore value={score} unit={t('rondes', 'rounds')} grow />
-          <HudHearts lives={lives} of={LIVES} />
-        </Hud>
+        <StopContext.Provider value={leave ? stop : null}>
+          <Hud>
+            <HudScore value={score} unit={t('rondes', 'rounds')} grow />
+            <HudHearts lives={lives} of={LIVES} />
+          </Hud>
+        </StopContext.Provider>
       }
       panel={
         <View style={styles.status} accessibilityLiveRegion="polite">
