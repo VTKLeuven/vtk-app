@@ -661,6 +661,11 @@ export function sendExamRecall(examId: string, input: AppStudyExamRecallInput, l
   });
 }
 
+/** "Ik weet niets meer": de vraag komt niet terug, ook niet als melding of op Burgieclan. */
+export function skipExamRecall(examId: string): Promise<{ ok: true }> {
+  return apiFetch(appApi(`/studeren/examens/vragen/${encodeURIComponent(examId)}`), { method: 'DELETE' });
+}
+
 /** De cijfers van een groepsgenoot, zoals in YeolPumTa. */
 export function fetchStudyMemberStats(
   groupId: string,

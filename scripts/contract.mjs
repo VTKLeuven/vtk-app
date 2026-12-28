@@ -22,7 +22,8 @@
  * `src/avatar/stukken/` in het contract staat met dezelfde prijs, en of het getekend wordt.
  * Dat staat hier en niet als eigen npm-script, omdat `scripts` in `package.json` bij de
  * fingerprint van productie hoort: een script erbij, en geen update komt nog bij een
- * store-build aan (20 december 2026).
+ * store-build aan (20 december 2026). Om dezelfde reden draait `scripts/formules.mjs` hier mee: de
+ * examenvragen als gewone tekst (`src/formulaText.ts`).
  */
 import { spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, readFileSync } from 'node:fs';
@@ -43,6 +44,8 @@ if (mode === 'check') {
     { stdio: 'inherit' },
   );
   if (figuur.status !== 0) process.exit(figuur.status ?? 1);
+  const formules = spawnSync(process.execPath, ['--disable-warning=MODULE_TYPELESS_PACKAGE_JSON', join(root, 'scripts/formules.mjs')], { stdio: 'inherit' });
+  if (formules.status !== 0) process.exit(formules.status ?? 1);
 }
 
 if (!existsSync(original)) {

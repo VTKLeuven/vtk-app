@@ -2121,6 +2121,7 @@ export async function handleDemoRequest(
       state: 'sent',
       count: questions.length,
       coins: STUDY_EXAM_RECALL_COINS,
+      coming: 0,
       balance: state.studyCoins,
       url: null,
     } satisfies AppStudyExamRecallResult;

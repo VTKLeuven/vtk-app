@@ -1,11 +1,15 @@
 import { ApiError } from './api/client';
 import {
   looksLikeExamQuestion,
+  STUDY_EXAM_QUESTION_MAX,
   STUDY_EXAM_RECALL_QUESTIONS,
   type AppStudyExamRecallAsk,
   type AppStudyExamRecallErrorCode,
+  type AppStudyExamsSoon,
+  type AppLocale,
 } from './api/contract';
-import { messageFor } from './api/useResource';
+import { skipExamRecall } from './api/endpoints';
+import { cachedResource, messageFor, publishResource } from './api/useResource';
 import { t } from './i18n';
 import { clearPref, getPref, setPref } from './storage';
 
@@ -24,7 +28,8 @@ export type Draft = {
 };
 
 const draftKey = (examId: string) => `examenvragen.${examId}`;
-const dismissKey = (examId: string) => `examenvragen.weg.${examId}`;
+/** Met de dag erbij: een examen dat verhuist, is een nieuw examen. En dat het niet lukte, lees je nog wel. */
+const dismissKey = (exam: AppStudyExamRecallAsk) => `examenvragen.weg.${exam.id}.${exam.date}${exam.refused ? '.geweigerd' : ''}`;
 
 /** De velden zoals ze op het scherm staan: geen lege ertussen, en een lege op het einde. */
 export function withEmptyLast(questions: string[]): string[] {
@@ -51,28 +56,46 @@ export function clearDraft(examId: string): void {
   clearPref(draftKey(examId));
 }
 
-export function isDismissed(examId: string): boolean {
-  return getPref(dismissKey(examId)) !== null;
+export function isDismissed(exam: AppStudyExamRecallAsk): boolean {
+  return getPref(dismissKey(exam)) !== null;
 }
 
+/**
+ * "Ik weet niets meer", of het kruisje op Home. Op dit toestel meteen; de site weet het zodra het
+ * lukt, en dan vragen de melding en Burgieclan het ook niet meer.
+ */
 export function dismissRecall(exam: AppStudyExamRecallAsk): void {
-  setPref(dismissKey(exam.id), '1');
+  setPref(dismissKey(exam), '1');
+  skipExamRecall(exam.id).catch(() => undefined);
 }
 
-/** Wat er echt in staat, en welke velden nog te kort zijn om iemand anders iets te zeggen. */
-export function checkQuestions(questions: string[]): { filled: string[]; short: number[] } {
+/** Haalt de regel van een examen van Home, zonder op de volgende ophaling te wachten. */
+export function dropFromHome(examId: string, locale: AppLocale): void {
+  const soon = cachedResource<AppStudyExamsSoon>('studeren-examens', locale);
+  if (soon?.recall) publishResource(`studeren-examens:${locale}`, { ...soon, recall: soon.recall.filter((entry) => entry.id !== examId) });
+}
+
+/** Hoeveel tekens een vraag te lang is; 0 als ze past. */
+export const tooLong = (text: string) => Math.max(0, text.trim().length - STUDY_EXAM_QUESTION_MAX);
+
+/** Wat er echt in staat, en welke velden een ander niets zeggen ("geen idee"). */
+export function checkQuestions(questions: string[]): { filled: string[]; empty: number[] } {
   return {
     filled: questions.map((text) => text.trim()).filter((text) => text !== ''),
-    short: questions.flatMap((text, index) => (text.trim() !== '' && !looksLikeExamQuestion(text) ? [index] : [])),
+    empty: questions.flatMap((text, index) => (text.trim() !== '' && !looksLikeExamQuestion(text) ? [index] : [])),
   };
 }
+
+/** Na het wachten: het lukte niet, en er komt niets meer. */
+export const REFUSED = t('Je vragen konden er op Burgieclan niet meer bij. Jammer, toch bedankt.', 'Your questions could no longer be added on Burgieclan. A pity, but thank you.');
 
 const PROBLEMS: Record<AppStudyExamRecallErrorCode, string> = {
   NOT_FOUND: t('Dit examen staat niet meer in je planning.', 'This exam is no longer in your planning.'),
   EARLY: t('Je examen is nog bezig. Kom daarna terug.', 'Your exam is still going. Come back afterwards.'),
   CLOSED: t('Dit examen is te lang geleden.', 'This exam was too long ago.'),
   NO_COURSE: t('Dit vak staat niet op Burgieclan. Kies een ander.', 'This course is not on Burgieclan. Choose another one.'),
-  NO_QUESTION: t('Er zit iets bij dat geen vraag lijkt. Schrijf ze wat voller uit.', 'Something in there does not look like a question. Write it out a bit more.'),
+  NO_QUESTION: t('Er zit iets bij dat geen vraag lijkt.', 'Something in there does not look like a question.'),
+  TOO_LONG: t('Een van je vragen is te lang. Splits ze in twee.', 'One of your questions is too long. Split it in two.'),
   LOCKED: t('De examenvragen van deze periode zijn op Burgieclan afgesloten.', 'The exam questions of this period are closed on Burgieclan.'),
 };
 

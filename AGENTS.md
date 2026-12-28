@@ -978,6 +978,10 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
   (`waiting`; de bakstenen volgen dan pas). De app bewaart enkel je concept, bij elke toets. Wie de melding
   miste, vindt een week lang een regel onder Voor jou op Home (`ExamRecallCard`, weg te tikken); op Blokken
   staat er niets. Het moment met de bakstenen is `BakstenenStapel.tsx`: houd de rest van het scherm sober.
+  "Ik weet niets meer" zet de vraag overal weg (`dismissRecall`), en kon een inzending er na het wachten niet
+  meer bij (`refused`), dan staat dat in een zin op Home. Wat anderen al invulden, staat onder de velden en
+  dicht, zodat je eerst zelf typt; formules worden er gewone tekens (`src/formulaText.ts`, nagekeken door
+  `scripts/formules.mjs` in `contract:check`). Toon enkel een "+12" als de server het zegt (`coins`, `coming`).
   **VTK-dagen op het eiland** (december 2026, https://claude.ai/artifact/Pgx5mTKoBWjqrZG66px5ck):
   op de dag van de jobfair, de 24 urenloop of het galabal staat dat evenement in elke stad, op het
   voorste vrije perceel (is er geen, dan wordt de stad een perceel groter), met wie erbij hoort op
