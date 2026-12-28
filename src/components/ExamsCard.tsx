@@ -15,6 +15,7 @@ import { ExamRecallCard } from './ExamRecallCard';
 import { CARD_SHADOW } from './HomeSection';
 import { MemberAvatar } from './studies/blokArt';
 import { WishButtons, Wished } from './studies/BlokExamens';
+import { isFreshWrapped, WrappedCard } from './studies/BlokWrapped';
 
 /** Zoveel groepsgenoten staan er op Home; de rest staat in de groep. Het praesidium telt er tachtig. */
 const MAX_OTHERS = 3;
@@ -25,10 +26,15 @@ const MAX_OTHERS = 3;
  * wie jou succes wenste voor je eigen examen van vandaag of morgen. Enkel vandaag en
  * morgen: alle examens staan in de examenkalender van de groep. Zonder iets daarvan
  * staat er niets.
+ *
+ * Na je laatste examen staat hier je Blok Wrapped (28 december 2026), tot je de laatste kaart zag en
+ * hoogstens een week. Daarna vind je ze op Mijn Leuven.
  */
 export function ExamsCard() {
   const { locale, viewer } = useApp();
   const resource = useResource<AppStudyExamsSoon>('studeren-examens', () => fetchStudyExamsSoon(locale), locale, Boolean(viewer));
+  // Zolang ze open staat, mag de kaart eronder niet verdwijnen.
+  const [viewing, setViewing] = useState(false);
   const { reload } = resource;
   const [wished, setWished] = useState<Set<string>>(new Set());
   useFocusEffect(
@@ -44,11 +50,11 @@ export function ExamsCard() {
   const others = data.others.map((exam) => (wished.has(exam.id) ? { ...exam, wished: true } : exam));
   const shown = others.slice(0, MAX_OTHERS);
   const mine = data.mine.filter((exam) => exam.from.length > 0);
-  if (shown.length === 0 && mine.length === 0) return recall;
+  const wrapped = data.wrapped && (viewing || isFreshWrapped(data.wrapped)) ? <WrappedCard ready={data.wrapped} onOpen={setViewing} /> : null;
+  const groups = shown.length > 0 || mine.length > 0;
+  if (!recall && !wrapped && !groups) return null;
 
-  return (
-    <View style={styles.stack}>
-    {recall}
+  const card = groups ? (
     <View style={styles.card}>
       <View style={styles.head}>
         <PencilLine color={COLORS.strong} size={18} />
@@ -121,6 +127,13 @@ export function ExamsCard() {
         </Text>
       ) : null}
     </View>
+  ) : null;
+  // Elk op een vaste plaats: valt er een weg, dan blijft een open Wrapped staan.
+  return (
+    <View style={styles.stack}>
+      {recall}
+      {wrapped}
+      {card}
     </View>
   );
 }

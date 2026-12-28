@@ -38,21 +38,11 @@ const mode = process.argv[2];
 const strict = process.argv.includes('--strict');
 
 if (mode === 'check') {
-  const figuur = spawnSync(
-    process.execPath,
-    ['--disable-warning=MODULE_TYPELESS_PACKAGE_JSON', join(root, 'scripts/figuur/check.mjs')],
-    { stdio: 'inherit' },
-  );
-  if (figuur.status !== 0) process.exit(figuur.status ?? 1);
-  // Ook de klok van het vuurwerk van oudejaarsnacht, om dezelfde reden hier.
-  const vuurwerk = spawnSync(
-    process.execPath,
-    ['--disable-warning=MODULE_TYPELESS_PACKAGE_JSON', join(root, 'scripts/blokken/vuurwerk-check.mjs')],
-    { stdio: 'inherit' },
-  );
-  if (vuurwerk.status !== 0) process.exit(vuurwerk.status ?? 1);
-  const formules = spawnSync(process.execPath, ['--disable-warning=MODULE_TYPELESS_PACKAGE_JSON', join(root, 'scripts/formules.mjs')], { stdio: 'inherit' });
-  if (formules.status !== 0) process.exit(formules.status ?? 1);
+  // De figuur, het vuurwerk, de formules en Blok Wrapped draaien hier mee: een eigen npm-script zit in de fingerprint.
+  for (const script of ['scripts/figuur/check.mjs', 'scripts/blokken/vuurwerk-check.mjs', 'scripts/formules.mjs', 'scripts/wrapped/check.mjs']) {
+    const run = spawnSync(process.execPath, ['--disable-warning=MODULE_TYPELESS_PACKAGE_JSON', join(root, script)], { stdio: 'inherit' });
+    if (run.status !== 0) process.exit(run.status ?? 1);
+  }
 }
 
 if (!existsSync(original)) {

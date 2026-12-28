@@ -100,6 +100,7 @@ import type {
   AppStudyShopInput,
   AppStudyStats,
   AppStudyVisitorFind,
+  AppStudyWrapped,
   AppStudyVisitorKey,
   AppStudyTask,
   AppStudyOverview,
@@ -631,6 +632,11 @@ export function fetchStudyGroupExams(groupId: string, locale: AppLocale): Promis
 /** Examens van je groepsgenoten vandaag en morgen, en wie jou succes wenste (Home). */
 export function fetchStudyExamsSoon(locale: AppLocale): Promise<AppStudyExamsSoon> {
   return apiFetch(appApi(`/studeren/examens?locale=${locale}`));
+}
+
+/** Je Blok Wrapped; 404 zolang ze er niet is. Of ze er is, staat in het overzicht en bij `fetchStudyExamsSoon`. */
+export function fetchStudyWrapped(): Promise<AppStudyWrapped> {
+  return apiFetch(appApi('/studeren/wrapped'));
 }
 
 /** Of je groepen je examens zien. */

@@ -45,16 +45,39 @@ export async function savePhotoToLibrary(url: string, filename: string): Promise
   }
 }
 
+async function shareBlob(blob: Blob, filename: string): Promise<SaveOutcome> {
+  const file = new File([blob], clean(filename), { type: blob.type || 'image/jpeg' });
+  if (typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })) {
+    await navigator.share({ files: [file] });
+    return { status: 'gedeeld' };
+  }
+  download(blob, filename);
+  return { status: 'bewaard' };
+}
+
+/** Zie `savePhoto.ts`. Het adres geldt zolang de pagina open staat. */
+export type MadeFile = { uri: string; share: () => Promise<SaveOutcome> };
+
+export async function keepMadeFile(bytes: Uint8Array, filename: string, mimeType: 'image/png' | 'video/mp4'): Promise<MadeFile> {
+  const blob = new Blob([bytes as Uint8Array<ArrayBuffer>], { type: mimeType });
+  return {
+    uri: URL.createObjectURL(blob),
+    share: async () => {
+      try {
+        return await shareBlob(blob, filename);
+      } catch (error) {
+        if (error instanceof Error && error.name === 'AbortError') return { status: 'gedeeld' };
+        // Het deelvenster weigerde: dan is het bestand er nog altijd.
+        download(blob, filename);
+        return { status: 'bewaard' };
+      }
+    },
+  };
+}
+
 export async function sharePhoto(url: string, filename: string): Promise<SaveOutcome> {
   try {
-    const blob = await original(url);
-    const file = new File([blob], clean(filename), { type: blob.type || 'image/jpeg' });
-    if (typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })) {
-      await navigator.share({ files: [file] });
-      return { status: 'gedeeld' };
-    }
-    download(blob, filename);
-    return { status: 'bewaard' };
+    return await shareBlob(await original(url), filename);
   } catch (error) {
     if (error instanceof Error && error.name === 'AbortError') return { status: 'gedeeld' };
     return { status: 'mislukt', reason: t('De foto kon niet opgehaald worden.', 'The photo could not be loaded.') };

@@ -68,6 +68,7 @@ import {
   type AppVouchers,
 } from '../api/contract';
 import { t } from '../i18n';
+import { demoWrapped, demoWrappedReady } from './wrapped';
 
 /**
  * Geisoleerde demomodus, naar het patroon van `demo.ts` in schuss-elo.
@@ -1059,6 +1060,7 @@ function buildStudyOverview(): AppStudyOverview {
       seconds: lm.key === 'bib' ? 36_000 : 0,
       completed: false,
     })),
+    wrapped: demoWrappedReady(),
   };
 }
 
@@ -2109,6 +2111,7 @@ export async function handleDemoRequest(
       mine: [],
       shareExams: true,
       recall: recall === 'open' ? [exam] : [],
+      wrapped: demoWrappedReady(),
     } satisfies AppStudyExamsSoon;
   }
   // "Wat vroegen ze?": een examen van vandaag, en je kan er echt vragen bij zetten.
@@ -2126,6 +2129,7 @@ export async function handleDemoRequest(
       url: null,
     } satisfies AppStudyExamRecallResult;
   }
+  if (pathname === '/api/app/v1/studeren/wrapped') return demoWrapped();
   const studyGroupMatch = /^\/api\/app\/v1\/studeren\/groepen\/([^/]+)\/(.+)$/.exec(pathname);
   if (studyGroupMatch && method === 'GET') {
     const period = params.get('periode');
