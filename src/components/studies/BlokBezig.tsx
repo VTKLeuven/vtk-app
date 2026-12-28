@@ -1,6 +1,7 @@
 import { ChevronDown, Lock, LockOpen, Pause, Play, SkipForward, Square } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
 
 import { isSecretStudyBuilding, type AppPlanning, type AppStudyOverview, type AppStudySession, type AppStudyTask } from '../../api/contract';
 import { buildingName, buildingSpan } from '../../blokken/buildings';
@@ -8,9 +9,11 @@ import { countedSince, liveBuild, nextBuilding, type LiveBuild } from '../../blo
 import { TOTAL_CLOCK_PREF } from '../../blokken/totalClock';
 import { skyColor, useDarkness } from '../../blokken/daylight';
 import { themeToday } from '../../blokken/kerst';
+import { useNewYear } from '../../blokken/nieuwjaar';
 import { lookAt } from '../../blokken/sprites';
 import { CAN_LOCK, missingPermissions, setFocusChoice } from '../../focus';
 import { t } from '../../i18n';
+import { useScreenSize } from '../../layout';
 import { getPref } from '../../storage';
 import { IS_DARK, IS_NAVY } from '../../theme/mode';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../../theme/tokens';
@@ -21,8 +24,9 @@ import { BuildingImage } from './blokArt';
 import { CANNOT_LOCK, LockLine, lockRequired } from './BlokSlot';
 import { TaskList } from './BlokTaken';
 import { SubjectPicker } from './BlokVak';
-import { DENNEN_WERF, KerstHeuvel, KerstLucht, KERST_LOOK } from './BlokWerfKerst';
+import { DENNEN_WERF, KerstHeuvel, KerstLucht, KERST_LOOK, KERST_NACHT } from './BlokWerfKerst';
 import { FocusSheet } from './FocusSheet';
+import { useShowClock, Vuurwerk, VuurwerkRuimte } from './Vuurwerk';
 
 /** "54:12", en "1:04:12" boven het uur. Met `inMinutes` lopen de minuten door: "64:12". */
 export function shortClock(seconds: number, inMinutes = false): string {
@@ -32,6 +36,14 @@ export function shortClock(seconds: number, inMinutes = false): string {
   const minutes = Math.floor(safe / 60) - hours * 60;
   return hours > 0 ? `${hours}:${pad(minutes)}:${pad(safe % 60)}` : `${minutes}:${pad(safe % 60)}`;
 }
+
+/**
+ * Zoveel lucht komt er op oudejaarsnacht boven de werf bij, voor het vuurwerk (`Vuurwerk.tsx`). Op een
+ * klein scherm minder: de klok en de knoppen moeten in beeld blijven.
+ */
+const fireworksRoom = (height: number) => Math.min(116, Math.max(36, height - 640));
+/** De bovenkant van de werf ligt zo diep onder de ronde hoeken van de kop. */
+const UNDER_HEAD = 32;
 
 /**
  * De werf: je gebouw in aanbouw op het vlak onder de kop, met de klok eronder. Na
@@ -99,6 +111,13 @@ export function BlokBezig({
   // In het navy thema is het vlak altijd navy, zodat het één geheel is met de kop. Anders volgt
   // het de zon: geel overdag, een gloed en paars bij zonsondergang, en navy 's nachts.
   const site = IS_DARK || IS_NAVY ? COLORS.band : skyColor(COLORS.yellow, COLORS.band, dusk);
+  // Oudejaarsnacht: wie dan blokt, kijkt hier, dus het vuurwerk hangt ook boven de werf.
+  const newYear = useNewYear();
+  const still = useReducedMotion();
+  const fireworks = newYear.phase !== 'off';
+  const showClock = useShowClock(newYear, fireworks && !still);
+  const [siteWidth, setSiteWidth] = useState(0);
+  const room = fireworksRoom(useScreenSize().height);
   const { big, line } = clockText(session, live, elapsed);
   // Intake #48 (21 december 2026): hoeveel je vandaag in totaal al studeerde, als je dat aanzette.
   // `todaySeconds` telt de lopende sessie mee tot het antwoord van de server; de rest telt hier.
@@ -165,13 +184,29 @@ export function BlokBezig({
   return (
     <View>
       {live ? (
-        <View style={[styles.site, kerst ? styles.siteKerst : { backgroundColor: site }]}>
-          {kerst ? <KerstLucht /> : null}
+        <View
+          style={[styles.site, kerst ? styles.siteKerst : { backgroundColor: site }]}
+          onLayout={(event) => setSiteWidth(Math.round(event.nativeEvent.layout.width))}
+        >
+          {kerst ? <KerstLucht dark={fireworks} /> : null}
+          {fireworks && siteWidth > 0 ? (
+            <View pointerEvents="none" style={styles.fireworks} accessible={newYear.phase === 'show'} accessibilityLabel={t('Er is vuurwerk.', 'There are fireworks.')}>
+              <Vuurwerk
+                moment={newYear}
+                clock={showClock}
+                width={siteWidth}
+                sky={room + SPACING.xl + 40}
+                floor={room + 230}
+                pixel={Math.min(3, siteWidth / 185)}
+              />
+            </View>
+          ) : null}
+          <VuurwerkRuimte height={fireworks ? room : 0} />
           <View style={styles.building}>
             <BuildingImage
               building={live.building}
               progress={live.progress}
-              look={kerst ? KERST_LOOK : lookAt(themeToday(overview.theme), dusk)}
+              look={kerst ? (fireworks ? KERST_NACHT : KERST_LOOK) : lookAt(themeToday(overview.theme), dusk)}
               width={220}
               crane
               working={!session.paused && !resting}
@@ -450,6 +485,7 @@ const styles = StyleSheet.create({
   // De lucht en de heuvel tekenen hier zelf het vlak (`BlokWerfKerst`).
   siteKerst: { paddingTop: 32 + SPACING.xl, paddingBottom: 0, gap: 0 },
   building: { zIndex: 1 },
+  fireworks: { position: 'absolute', left: 0, right: 0, top: UNDER_HEAD, bottom: 0, overflow: 'hidden' },
   snow: { alignSelf: 'stretch', alignItems: 'center', minHeight: 44, paddingTop: SPACING.xs, paddingHorizontal: SPACING.lg },
   body: { padding: SPACING.lg, gap: SPACING.md },
   time: { alignItems: 'center' },

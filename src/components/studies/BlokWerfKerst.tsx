@@ -1,10 +1,11 @@
-import { memo, useMemo, useState } from 'react';
+import { memo, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 
 import { lookAt } from '../../blokken/sprites';
 import { IS_DARK } from '../../theme/mode';
-import { KERST } from '../../theme/tokens';
+import { COLORS, KERST } from '../../theme/tokens';
 import { Sneeuwval } from '../Kerst';
 
 /**
@@ -24,16 +25,20 @@ const PEAK = 68;
 /** Zoveel ligt de heuvel aan de rand van het scherm lager dan in het midden. */
 const FALL = 42;
 
-/** Winter overdag, ook 's avonds; enkel het donkere thema toont de nacht. */
+/** Winter overdag, ook 's avonds; enkel het donkere thema toont de nacht, en `KERST_NACHT` het vuurwerk. */
 export const KERST_LOOK = lookAt('winter', IS_DARK ? 1 : 0);
+export const KERST_NACHT = lookAt('winter', 1);
 
 /** De dennen aan de horizon: hoe ver van het midden, en hoe hoog. Ze staan naast het gebouw. */
 export type Den = readonly [x: number, height: number];
 export const DENNEN_KEUZE: readonly Den[] = [[-123, 34], [-103, 50], [-79, 38], [71, 42], [95, 56], [119, 36]];
 export const DENNEN_WERF: readonly Den[] = [[-179, 40], [-155, 60], [-127, 44], [117, 46], [145, 64], [175, 48]];
 
-/** De lucht met de sneeuw. Ze staat achter alles, dus geen vlok valt over tekst of een knop. */
-export const KerstLucht = memo(function KerstLucht() {
+/**
+ * De lucht met de sneeuw. Ze staat achter alles, dus geen vlok valt over tekst of een knop.
+ * `dark`: op oudejaarsnacht wordt ze donker voor het vuurwerk (`BlokBezig`), en erna weer licht.
+ */
+export const KerstLucht = memo(function KerstLucht({ dark = false }: { dark?: boolean }) {
   const [size, setSize] = useState({ width: 0, height: 0 });
   const measure = (event: LayoutChangeEvent) => {
     const { width, height } = event.nativeEvent.layout;
@@ -47,10 +52,20 @@ export const KerstLucht = memo(function KerstLucht() {
       importantForAccessibility="no-hide-descendants"
       style={styles.sky}
     >
+      {IS_DARK ? null : <Nacht on={dark} />}
       <Sneeuwval width={size.width} height={size.height} count={Math.round(size.width / 8)} color={KERST.flake} opacity={KERST.winter.flakes} />
     </View>
   );
 });
+
+function Nacht({ on }: { on: boolean }) {
+  const shown = useSharedValue(on ? 1 : 0);
+  useEffect(() => {
+    shown.set(withTiming(on ? 1 : 0, { duration: 4000 }));
+  }, [on, shown]);
+  const style = useAnimatedStyle(() => ({ opacity: shown.value }));
+  return <Animated.View style={[StyleSheet.absoluteFill, styles.night, style]} />;
+}
 
 /**
  * De heuvel met de dennen erachter. Hij vult het vak waar hij in staat, en zijn top komt er `rise`
@@ -97,6 +112,7 @@ const styles = StyleSheet.create({
   // Onderaan tot in de heuvel en niet verder: eronder is het de kleur van de pagina. Bovenaan tot
   // achter de hele kop, want op een breed scherm is die een losse kaart.
   sky: { position: 'absolute', top: -60, left: 0, right: 0, bottom: 40, overflow: 'hidden', backgroundColor: KERST.winter.sky },
+  night: { backgroundColor: COLORS.band },
   hill: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   ground: { flex: 1, marginTop: -1, backgroundColor: KERST.winter.ground },
 });

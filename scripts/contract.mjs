@@ -43,6 +43,13 @@ if (mode === 'check') {
     { stdio: 'inherit' },
   );
   if (figuur.status !== 0) process.exit(figuur.status ?? 1);
+  // Ook de klok van het vuurwerk van oudejaarsnacht, om dezelfde reden hier.
+  const vuurwerk = spawnSync(
+    process.execPath,
+    ['--disable-warning=MODULE_TYPELESS_PACKAGE_JSON', join(root, 'scripts/blokken/vuurwerk-check.mjs')],
+    { stdio: 'inherit' },
+  );
+  if (vuurwerk.status !== 0) process.exit(vuurwerk.status ?? 1);
 }
 
 if (!existsSync(original)) {

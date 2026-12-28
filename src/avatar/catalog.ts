@@ -304,7 +304,7 @@ export const EXTRA_PLACE: Record<string, string> = {
 
 export type LookPrice = AppStudyLookPrice;
 
-/** Of je een stuk hebt dat niet te koop is: van het praesidium, of van je kring. */
+/** Of je een stuk hebt dat niet te koop is: van het praesidium, van je kring, of van oudejaarsnacht. */
 function granted(shop: AppStudyShop | null, part: AppStudyLookPart, name: string, price: LookPrice): boolean {
   if (price === 'praesidium') return Boolean(shop?.praesidium);
   return Boolean(shop?.granted?.includes(`${part}.${name}`));

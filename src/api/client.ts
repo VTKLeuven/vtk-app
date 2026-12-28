@@ -2,6 +2,7 @@ import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 
 import { installId } from '../installId';
+import { noteServerTime } from '../blokken/nieuwjaar';
 import { handleDemoRequest, isDemoSession } from '../demo/demo';
 import { clearCache, clearPref, getPref, setPref } from '../storage';
 import { APP_ERROR, type AppErrorBody } from './contract';
@@ -190,6 +191,7 @@ async function liveApiFetch<T>(path: string, options: RequestOptions = {}): Prom
   options.signal?.addEventListener('abort', onAbort);
 
   let response: Response;
+  const sentAt = Date.now();
   try {
     response = await fetch(`${apiOrigin()}${path}`, {
       credentials: 'include',
@@ -208,6 +210,9 @@ async function liveApiFetch<T>(path: string, options: RequestOptions = {}): Prom
     clearTimeout(timer);
     options.signal?.removeEventListener('abort', onAbort);
   }
+
+  // Hoe laat het bij de site is, voor het vuurwerk van oudejaarsnacht op een toestel dat voor- of achterloopt.
+  noteServerTime(response.headers.get('date'), sentAt, Date.now());
 
   const payload = (await response.json().catch(() => null)) as (T & AppErrorBody) | null;
 
