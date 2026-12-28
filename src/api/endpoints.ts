@@ -78,6 +78,9 @@ import type {
   AppStudyGroupBoard,
   AppStudyGroupCity,
   AppStudyGroupExams,
+  AppStudyExamRecall,
+  AppStudyExamRecallInput,
+  AppStudyExamRecallResult,
   AppStudyExamsSoon,
   AppStudyExamWishResult,
   AppStudyGroupCityPeriod,
@@ -640,6 +643,21 @@ export function wishExamLuck(examId: string, message: string | null, locale: App
   return apiFetch(appApi(`/studeren/examens/succes?locale=${locale}`), {
     method: 'POST',
     body: message ? { examId, message } : { examId },
+  });
+}
+
+/** "Wat vroegen ze?": een eigen examen, en wat er al bij het vak staat (`courseId` bij een zelf ingetypt vak). */
+export function fetchExamRecall(examId: string, courseId: number | null, locale: AppLocale): Promise<AppStudyExamRecall> {
+  const course = courseId === null ? '' : `&vak=${courseId}`;
+  return apiFetch(appApi(`/studeren/examens/vragen/${encodeURIComponent(examId)}?locale=${locale}${course}`));
+}
+
+/** De vragen die je nog weet. De site wacht even op Burgieclan, dus dit mag langer duren. */
+export function sendExamRecall(examId: string, input: AppStudyExamRecallInput, locale: AppLocale): Promise<AppStudyExamRecallResult> {
+  return apiFetch(appApi(`/studeren/examens/vragen/${encodeURIComponent(examId)}?locale=${locale}`), {
+    method: 'POST',
+    body: input,
+    timeout: 25_000,
   });
 }
 

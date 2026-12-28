@@ -970,6 +970,14 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
   vrije dag (`freeDaysOf` op de site) en heet "examen" in je week op Mijn Leuven
   (`overview.examDays`). Succes wensen kan één keer per examen per persoon tot het begint; de
   melding volgt `study.luck`.
+  **"Wat vroegen ze?"** (28 december 2026, `src/screens/examenvragen/[id].tsx`, `src/examRecall.ts`): een uur
+  na je examen vraagt een pushbericht (`study.recall`) welke vragen je nog weet. Een veld per vraag, het
+  volgende komt vanzelf, en Verstuur; ze komen zonder naam bij de examenvragen van dat vak op Burgieclan, en
+  je krijgt er een keer per examen bakstenen voor. Alles wat beslist, staat op de site
+  (`studyExamRecall.ts`): wanneer het mag, hoeveel het oplevert, en het bijhouden als Burgieclan weg is
+  (`waiting`; de bakstenen volgen dan pas). De app bewaart enkel je concept, bij elke toets. Wie de melding
+  miste, vindt een week lang een regel onder Voor jou op Home (`ExamRecallCard`, weg te tikken); op Blokken
+  staat er niets. Het moment met de bakstenen is `BakstenenStapel.tsx`: houd de rest van het scherm sober.
   **VTK-dagen op het eiland** (december 2026, https://claude.ai/artifact/Pgx5mTKoBWjqrZG66px5ck):
   op de dag van de jobfair, de 24 urenloop of het galabal staat dat evenement in elke stad, op het
   voorste vrije perceel (is er geen, dan wordt de stad een perceel groter), met wie erbij hoort op

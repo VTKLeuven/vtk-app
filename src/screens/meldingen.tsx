@@ -94,6 +94,10 @@ const TOPICS: Record<AppNotificationTopic, { label: string; hint: string }> = {
       'When someone in your group wishes you luck for an exam, with or without a message of their own. Also from the praesidium group, and once per exam per person.',
     ),
   },
+  'study.recall': {
+    label: t('Wat vroegen ze?', 'What did they ask?'),
+    hint: t('Een uur na je examen: welke vragen weet je nog?', 'An hour after your exam: which questions do you still remember?'),
+  },
   'study.praesidium': {
     label: t('Ook uit de praesidiumgroep', 'Also from the praesidium group'),
     hint: t(

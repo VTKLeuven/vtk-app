@@ -76,6 +76,8 @@ export const TAB_ROUTES = {
     'almadle',
     'spel/[key]',
     'vrienden',
+    // "Wat vroegen ze?", een uur na je examen: de melding en de regel onder "Voor jou" (december 2026).
+    'examenvragen/[id]',
   ],
   kalender: ['evenement/[id]', 'ticket/[slug]',
     'ticket-bestellen/[slug]', 'mijn-tickets', 'meldingen',

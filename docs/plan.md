@@ -1355,3 +1355,15 @@ Voorstel op https://claude.ai/artifact/77kazfM3GYs8jGoqCzYDG1 (voor en na, elk s
 - **Wat**: onder de werf staat nu ook een rij Mijn Leuven, onder die van je groep. Tot dan kon je er
   enkel heen zonder lopende teller. Op burgieclan stond de tegel er al altijd.
 - **Waar**: `footer` van `BlokBezig` in `BlokkenView.tsx`.
+
+## 28 december 2026: "Wat vroegen ze?"
+
+- **Wat**: een uur na je examen vraagt de app welke vragen je nog weet. Je typt ze in, ze komen bij de
+  examenvragen van dat vak op Burgieclan, en je krijgt een keer per examen 12 bakstenen.
+- **Waar**: `src/screens/examenvragen/[id].tsx`, `src/examRecall.ts`, `ExamRecallCard.tsx` (Home),
+  `BakstenenStapel.tsx`; de regels in `studyExamRecall.ts` op de site, het toevoegen in de levende
+  reconstructie op Burgieclan (`ExamRecall`, en `/append` op de collab-server).
+- **Volgorde**: Burgieclan, dan de site (met migratie), dan de app. Een app zonder deze update kent het scherm
+  achter de melding niet, dus publiceer ze voor de eerste examens.
+- **Getest** in een browser met de echte schermen (react-native-web), in de drie thema's, in beide talen, van
+  375 tot 1180 breed. Op een toestel nog niet gezien.
