@@ -137,6 +137,8 @@ export function WeekHero({
   const top = frame ? frame.paddingTop : insets.top + SPACING.sm;
   // Geen figuurtjes van het inpakpapier achter je naam, de titel, en de namen van je examens of de dagen.
   const clear = (across: number) => {
+    // Naast elkaar staan de dagen in het midden van de hoogte: dan blijft hun hele kolom leeg.
+    if (split && !bare && !(firstBusy === null && quiet)) return [{ x: 0, y: top, width: SIDE + DAYS_WIDTH, height: 480 }];
     const title = top + TOP_HEIGHT + SPACING.lg;
     const below = title + 38 + SPACING.lg;
     return [

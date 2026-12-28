@@ -11,6 +11,7 @@ import { themeToday } from '../../blokken/kerst';
 import { lookAt } from '../../blokken/sprites';
 import { CAN_LOCK, missingPermissions, setFocusChoice } from '../../focus';
 import { t } from '../../i18n';
+import { useHeadFrame } from '../../layout';
 import { getPref } from '../../storage';
 import { IS_DARK, IS_NAVY } from '../../theme/mode';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../../theme/tokens';
@@ -89,6 +90,8 @@ export function BlokBezig({
   const subject = session.subject?.trim() ?? '';
   const tasks = session.build?.tasks ?? [];
   const dusk = useDarkness();
+  // Breed is de kop een kaart met lucht errond; de werf eronder is dan even breed.
+  const frame = useHeadFrame();
   const live = liveBuild(session, elapsed);
   const required = lockRequired(overview);
   const resting = Boolean(live?.pomodoro?.resting) && !session.paused;
@@ -165,7 +168,7 @@ export function BlokBezig({
   return (
     <View>
       {live ? (
-        <View style={[styles.site, kerst ? styles.siteKerst : { backgroundColor: site }]}>
+        <View style={[styles.site, frame && { marginHorizontal: frame.marginHorizontal }, kerst ? styles.siteKerst : { backgroundColor: site }]}>
           {kerst ? <KerstLucht /> : null}
           <View style={styles.building}>
             <BuildingImage

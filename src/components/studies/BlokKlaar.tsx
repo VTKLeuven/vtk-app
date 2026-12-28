@@ -439,7 +439,8 @@ export function BuildingChoice({
 const styles = StyleSheet.create({
   // Het enige volle gele scherm van de app; in het donkere thema zwart, zoals de kop.
   root: { flex: 1, backgroundColor: IS_DARK ? COLORS.paper : COLORS.yellow },
-  content: { paddingHorizontal: SPACING.lg, gap: SPACING.lg, flexGrow: 1 },
+  // Op een breed scherm een kolom in het midden, geen knoppen van een meter.
+  content: { paddingHorizontal: SPACING.lg, gap: SPACING.lg, flexGrow: 1, width: '100%', maxWidth: 560, alignSelf: 'center' },
   head: { gap: 4 },
   title: {
     fontFamily: FONTS.bold,
