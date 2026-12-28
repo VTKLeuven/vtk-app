@@ -25,6 +25,7 @@ import { EilandViewer } from '../components/studies/EilandViewer';
 import { PERIODS, PeriodStepper, PeriodSwipe, rangeText } from '../components/studies/BlokPeriode';
 import { ShowcaseTiles } from '../components/studies/BlokTegels';
 import { MyBirdsCard, myBirds } from '../components/studies/BlokVogels';
+import { WrappedCard } from '../components/studies/BlokWrapped';
 import { buildProgress, BuildingImage, Coins, LandmarkImage, plotsOf, ProgressBar, Segments } from '../components/studies/blokArt';
 import { Button, Card, CardList, ErrorState, Loading, SectionHeading, StaleNotice } from '../components/ui';
 import { formatSpan } from '../format';
@@ -199,6 +200,7 @@ export default function LeuvenScreen() {
         />
       }
     >
+      {overview?.wrapped ? <WrappedCard ready={overview.wrapped} /> : null}
       <Segments
         value={period}
         options={PERIODS}

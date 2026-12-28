@@ -64,6 +64,7 @@ import {
   type AppVouchers,
 } from '../api/contract';
 import { t } from '../i18n';
+import { demoWrapped, demoWrappedReady } from './wrapped';
 
 /**
  * Geisoleerde demomodus, naar het patroon van `demo.ts` in schuss-elo.
@@ -1053,6 +1054,7 @@ function buildStudyOverview(): AppStudyOverview {
       seconds: lm.key === 'bib' ? 36_000 : 0,
       completed: false,
     })),
+    wrapped: demoWrappedReady(),
   };
 }
 
@@ -2072,8 +2074,9 @@ export async function handleDemoRequest(
     return buildStudyOverview();
   }
   if (pathname === '/api/app/v1/studeren/examens') {
-    return { today: isoAt(0, 12, 0).slice(0, 10), others: [], mine: [], shareExams: true };
+    return { today: isoAt(0, 12, 0).slice(0, 10), others: [], mine: [], shareExams: true, wrapped: demoWrappedReady() };
   }
+  if (pathname === '/api/app/v1/studeren/wrapped') return demoWrapped();
   const studyGroupMatch = /^\/api\/app\/v1\/studeren\/groepen\/([^/]+)\/(.+)$/.exec(pathname);
   if (studyGroupMatch && method === 'GET') {
     const period = params.get('periode');

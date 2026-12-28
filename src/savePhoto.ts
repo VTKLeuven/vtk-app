@@ -115,6 +115,32 @@ export async function sharePhoto(url: string, filename: string): Promise<SaveOut
 }
 
 /**
+ * Iets dat de app zelf maakte (het beeld en het filmpje van Blok Wrapped), klaar om te tonen
+ * (`uri`) en te delen. Het deelvenster kan het ook bewaren, dus daar is geen tweede knop voor.
+ */
+export type MadeFile = { uri: string; share: () => Promise<SaveOutcome> };
+
+export async function keepMadeFile(bytes: Uint8Array, filename: string, mimeType: 'image/png' | 'video/mp4'): Promise<MadeFile> {
+  const file = new File(downloadDir(), filename);
+  if (file.exists) file.delete();
+  await file.write(bytes);
+  return {
+    uri: file.uri,
+    share: async () => {
+      try {
+        if (!(await Sharing.isAvailableAsync())) {
+          return { status: 'mislukt', reason: t('Delen kan niet op dit toestel.', 'Sharing is not possible on this device.') };
+        }
+        await Sharing.shareAsync(file.uri, { mimeType, UTI: mimeType === 'video/mp4' ? 'public.mpeg-4' : 'public.png' });
+        return { status: 'gedeeld' };
+      } catch (error) {
+        return { status: 'mislukt', reason: describe(error) };
+      }
+    },
+  };
+}
+
+/**
  * De zin bij een mislukking.
  *
  * Het geval dat apart benoemd wordt, is een app die deze functie nog niet in zich

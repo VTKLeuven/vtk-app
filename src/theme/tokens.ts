@@ -845,6 +845,27 @@ export const SCHEMER = {
   dusk: '#6B5B8F',
 } as const;
 
+/**
+ * Blok Wrapped (28 december 2026): je blok als een dag, van de ochtend tot je stad 's nachts. De
+ * luchten zijn die van de tegels en van `SCHEMER`, vol en zonder verloop. Zoals `PIXEL` in elk
+ * thema gelijk: het is een verhaal over het hele scherm, en het beeld dat je deelt, volgt je thema niet.
+ */
+export const WRAPPED = {
+  dawn: PIXEL.tiles.peach,
+  day: PIXEL.tiles.sky,
+  noon: PIXEL.tiles.yellow,
+  dusk: SCHEMER.dusk,
+  night: PIXEL.navy,
+  ink: PIXEL.ink,
+  inkSoft: PIXEL.slate,
+  light: PIXEL.white,
+  lightSoft: '#B9C3DA',
+  accent: PIXEL.yellow,
+  star: '#8FA0C8',
+  hillDay: '#8FC06B',
+  hillNight: '#24443F',
+} as const;
+
 export type PixelTile = keyof typeof PIXEL.tiles;
 
 /**

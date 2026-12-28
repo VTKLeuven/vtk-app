@@ -37,12 +37,11 @@ const mode = process.argv[2];
 const strict = process.argv.includes('--strict');
 
 if (mode === 'check') {
-  const figuur = spawnSync(
-    process.execPath,
-    ['--disable-warning=MODULE_TYPELESS_PACKAGE_JSON', join(root, 'scripts/figuur/check.mjs')],
-    { stdio: 'inherit' },
-  );
-  if (figuur.status !== 0) process.exit(figuur.status ?? 1);
+  // De figuur en Blok Wrapped draaien hier mee: een eigen npm-script zit in de fingerprint.
+  for (const script of ['scripts/figuur/check.mjs', 'scripts/wrapped/check.mjs']) {
+    const run = spawnSync(process.execPath, ['--disable-warning=MODULE_TYPELESS_PACKAGE_JSON', join(root, script)], { stdio: 'inherit' });
+    if (run.status !== 0) process.exit(run.status ?? 1);
+  }
 }
 
 if (!existsSync(original)) {
