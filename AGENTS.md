@@ -787,6 +787,10 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
   instorting (`BlokInstorting.tsx`) over in die ruïne. Op Mijn Leuven ruim je ze in de kaart van
   het perceel voor `STUDY_RUIN_CLEAR_PRICE` (10) bakstenen (`DELETE /studeren/ruines/:id`); de site
   zet dan `clearedAt` en laat ze weg uit elk eiland, maar je tijd, muntjes en cijfers blijven.
+  **Een groot bouwwerk waar je enkel naar keek, laat geen werf achter** (28 december 2026, intake #73):
+  wissel je terwijl je teller loopt, dan verhuist de hele sessie mee, en een onafgewerkt bouwwerk met
+  minder dan een uur staat enkel op je eiland zolang het je keuze is (`landmarksOnIsland` op de site).
+  In de kiezer staat "Geen bouwwerk".
   **Een gebouw verplaats of breek je daar af** (26 december 2026, intake #40 en #65,
   `PATCH` en `DELETE /studeren/gebouwen/:id`): allebei gratis, en ze raken je tijd, bakstenen en
   verzameling niet. Verplaatsen is twee gebouwen wisselen. Een gebouw vervangen door een ander kan

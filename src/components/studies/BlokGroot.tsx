@@ -54,7 +54,7 @@ export function LandmarkPicker({
   const [busy, setBusy] = useState(false);
   const tile = Math.floor((Math.min(width, 560) - SHEET_SIDE * 2 - SPACING.sm) / 2);
 
-  const choose = async (key: AppStudyLandmarkKey) => {
+  const choose = async (key: AppStudyLandmarkKey | null) => {
     if (key === overview.landmark) return onDone();
     setBusy(true);
     try {
@@ -99,6 +99,8 @@ export function LandmarkPicker({
           );
         })}
       </View>
+      {/* Wie enkel kwam kijken, moet terug kunnen naar niets (28 december 2026, intake #73). */}
+      {overview.landmark ? <Button label={t('Geen bouwwerk', 'No landmark')} variant="ghost" disabled={busy} onPress={() => void choose(null)} /> : null}
     </>
   );
 }
