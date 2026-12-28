@@ -986,8 +986,8 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
   spieren, huid) en gezicht zijn gratis; kapsels, kleuren, kleren, iets op je hoofd en extra's
   (veel per richting: labojas, fluohesje, soldeerbout, wafer, ...) koop je per stuk met
   bakstenen. Het praesidiumshirt, de praesidiumtrui en het lint zijn enkel voor wie ooit op
-  een post stond (`praesidium` in de winkel, `wasPraesidium` op de site). Als easter egg krijgt de
-  praeses van Farmaceutica, LBK, Industria en Apolloon het lint van zijn kring (`"kring"` in het contract,
+  een post stond (`praesidium` in de winkel, `wasPraesidium` op de site). Als easter egg krijgen
+  mensen van Farmaceutica, LBK, Industria en Apolloon het lint van hun kring (`"kring"` in het contract,
   `LINTEN` in `voxel.ts`); wie dat is, duidt het bestuur aan onder Admin › Website › App ›
   Easter eggs (`StudyKringSash` op de site, per gebruiker: geen namen in de code), en de winkel
   geeft het als `granted`. Wat bestaat en wat het
