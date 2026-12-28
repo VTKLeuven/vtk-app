@@ -16,9 +16,18 @@ import UIKit
 /// Bij een pomodoro krijgt elke ronde een eigen plan: op het begin gaat het slot aan,
 /// op het einde af. Een ronde duurt minstens 25 minuten, en dat moet ook: iOS weigert
 /// een plan korter dan een kwartier, dus een pauze van 5 minuten plannen kan niet.
+///
+/// **Wat er hoort, staat in de app group, niet in de plannen** (intake #54, 21 december
+/// 2026: na pauzeren en hervatten bleven de apps open). Ontgrendelen wist enkel `lockUntil`
+/// en het scherm, en stopt geen plan meer: `stopMonitoring` wekt `FocusMonitor` later nog
+/// eens, en kwam die oproep na het hervatten aan, dan veegde ze het nieuwe slot weg. Een
+/// plan dat blijft staan, kijkt bij elke oproep enkel naar `lockUntil` en doet dus niets
+/// verkeerd. Staat het scherm er niet terwijl het er hoort, dan zet `isLocked` het terug,
+/// en een minuut na het zetten kijkt `FocusMonitor` nog eens (`check`), ook met de app dicht.
 enum FocusLock {
   static let storeName = ManagedSettingsStore.Name("blokken")
   static let activity = DeviceActivityName("blokken")
+  static let check = DeviceActivityName("blokken.controle")
   static let roundPrefix = "blokken.ronde."
   /// Het systeem aanvaardt hoogstens twintig plannen per app.
   private static let maxRounds = 16
@@ -64,10 +73,17 @@ enum FocusLock {
 
   static var isLocked: Bool {
     let now = Date().timeIntervalSince1970
-    guard isAuthorized, (defaults?.double(forKey: "lockUntil") ?? 0) > now else { return false }
+    let until = defaults?.double(forKey: "lockUntil") ?? 0
+    if until > 0, until <= now, store.shield.applicationCategories != nil {
+      // Het slot is voorbij en het scherm staat er nog: `FocusMonitor` werd niet (of op het
+      // verkeerde moment) gewekt. Wie VTK opent, raakt er altijd af.
+      store.shield.applicationCategories = nil
+    }
+    guard isAuthorized, until > now else { return false }
     if store.shield.applicationCategories != nil || isBreak(windows, at: now) { return true }
-    guard !windows.isEmpty else { return false }
-    // Een ronde die het systeem te laat begon: nu alsnog. Het slot zelf viel niet weg.
+    // Het scherm hoort er en staat er niet: een ronde die het systeem te laat begon, of een
+    // oproep van `FocusMonitor` die na het hervatten aankwam (intake #54). Nu alsnog. Enkel
+    // de app zelf wist `lockUntil`, en wie de toestemming introk, valt hierboven al af.
     store.shield.applicationCategories = .all(except: allowedTokens)
     return true
   }
@@ -79,11 +95,24 @@ enum FocusLock {
     return until <= Date().timeIntervalSince1970 ? until : 0
   }
 
-  static func lock(until: Date, windows: [Double]) throws {
+  /// Geeft welke poging van `monitor` het plan aannam (0 is de gewone), voor de gebruiksteller.
+  @discardableResult
+  static func lock(until: Date, windows: [Double]) throws -> Int {
     guard isAuthorized else { throw FocusError.permission }
-    try schedule(until: until)
+    let attempt = try schedule(until: until)
     planRounds(windows)
     apply(windows)
+    planCheck(until: until)
+    return attempt
+  }
+
+  /// Een minuut na het zetten wekt het systeem `FocusMonitor` nog eens, en een kwartier
+  /// later weer: viel het scherm intussen weg terwijl je in een andere app zit, dan zet die
+  /// het terug. Lukt het plannen niet, dan blijft het slot gewoon staan.
+  private static func planCheck(until: Date) {
+    let start = Date().addingTimeInterval(60)
+    guard until.timeIntervalSince(start) > 60 else { return }
+    _ = try? monitor(check, from: start, to: start.addingTimeInterval(minimumInterval))
   }
 
   static func extend(until: Date, windows: [Double]) {
@@ -97,7 +126,7 @@ enum FocusLock {
   /// Wat er nu hoort: op slot, of open in een pauze.
   private static func apply(_ windows: [Double]) {
     if isBreak(windows, at: Date().timeIntervalSince1970) {
-      store.clearAllSettings()
+      store.shield.applicationCategories = nil
     } else {
       store.shield.applicationCategories = .all(except: allowedTokens)
     }
@@ -110,59 +139,100 @@ enum FocusLock {
     defaults?.set(next, forKey: "lockWindows")
     let center = DeviceActivityCenter()
     center.stopMonitoring(center.activities.filter { $0.rawValue.hasPrefix(roundPrefix) })
-    let calendar = Calendar.current
-    let parts: Set<Calendar.Component> = [.year, .month, .day, .hour, .minute, .second]
     for index in stride(from: 0, to: min(next.count - 1, maxRounds * 2), by: 2) {
       let end = Date(timeIntervalSince1970: next[index + 1])
       // Een ronde die afgeknipt is op het einde van de sessie, kan te kort zijn.
       let start = min(Date(timeIntervalSince1970: next[index]), end.addingTimeInterval(-minimumInterval))
-      let plan = DeviceActivitySchedule(
-        intervalStart: calendar.dateComponents(parts, from: start),
-        intervalEnd: calendar.dateComponents(parts, from: end),
-        repeats: false
-      )
       // Mislukt er een, dan zet de app het slot terug zodra ze opengaat (`isLocked`).
-      try? center.startMonitoring(DeviceActivityName(roundPrefix + String(index / 2)), during: plan)
+      _ = try? monitor(DeviceActivityName(roundPrefix + String(index / 2)), from: start, to: end)
     }
   }
 
+  /// Eerst de tijden weg, dan het scherm. Geen `stopMonitoring` en geen `clearAllSettings`:
+  /// allebei werken ze in een ander proces na, en kwam dat na het hervatten aan, dan was het
+  /// nieuwe slot weg (intake #54). Een plan dat blijft staan, ziet zonder `lockUntil` dat
+  /// het slot eraf hoort; het volgende `lock` vervangt het, of `planRounds` ruimt het op.
   static func unlock() {
-    store.clearAllSettings()
     defaults?.removeObject(forKey: "lockUntil")
     defaults?.removeObject(forKey: "lockWindows")
-    let center = DeviceActivityCenter()
-    center.stopMonitoring(center.activities.filter { $0 == activity || $0.rawValue.hasPrefix(roundPrefix) })
+    store.shield.applicationCategories = nil
   }
 
-  private static func schedule(until: Date) throws {
+  /// Plant het einde van het slot. Geeft welke poging van `monitor` lukte.
+  private static func schedule(until: Date) throws -> Int {
     let previous = defaults?.object(forKey: "lockUntil")
     // Eerst de grens, dan het plannen: opnieuw plannen kan `intervalDidEnd` van het
     // vorige plan uitlokken, en de extensie kijkt naar deze waarde.
     defaults?.set(until.timeIntervalSince1970, forKey: "lockUntil")
     let start = min(Date(), until.addingTimeInterval(-minimumInterval))
-    let parts: Set<Calendar.Component> = [.year, .month, .day, .hour, .minute, .second]
-    let calendar = Calendar.current
-    let plan = DeviceActivitySchedule(
-      intervalStart: calendar.dateComponents(parts, from: start),
-      intervalEnd: calendar.dateComponents(parts, from: until),
-      repeats: false
-    )
     let center = DeviceActivityCenter()
     do {
+      let planned: (end: Date, attempt: Int)
       do {
-        try center.startMonitoring(activity, during: plan)
+        planned = try monitor(activity, from: start, to: until)
       } catch DeviceActivityCenter.MonitoringError.excessiveActivities {
         // Plannen die bleven hangen: alles weg en opnieuw. De rondes plant `planRounds`
         // daarna opnieuw, omdat hun bewaarde tijden ook weg zijn.
         center.stopMonitoring()
         defaults?.removeObject(forKey: "lockWindows")
-        try center.startMonitoring(activity, during: plan)
+        planned = try monitor(activity, from: start, to: until)
       }
+      // Een plan dat vroeger stopt (de laatste poging van `monitor`): het slot ook. Het
+      // volgende levensteken na middernacht plant het opnieuw.
+      if planned.end < until {
+        defaults?.set(planned.end.timeIntervalSince1970, forKey: "lockUntil")
+      }
+      return planned.attempt
     } catch {
       defaults?.set(previous, forKey: "lockUntil")
       // Een naam in plaats van een nummer: de app toont ze en telt ze (feedback 34).
       throw FocusError.schedule(String(describing: error))
     }
+  }
+
+  /// Plant `name` van `start` tot `end`, en probeert bij `invalidDateComponents` een andere
+  /// vorm. Een lid kon op 21 december 2026 zijn apps nooit op slot zetten: Schermtijd weigerde
+  /// elk plan met die fout, en Apple zegt niet waarom. Wat bij anderen geweigerd wordt: een plan
+  /// over middernacht met de dag erin, of tijden uit een andere kalender dan de gregoriaanse
+  /// (een instelling van het toestel). Daarom, in volgorde:
+  ///
+  /// 0. zoals altijd: datum en uur in de kalender van het toestel;
+  /// 1. datum en uur in de gregoriaanse kalender;
+  /// 2. enkel het uur, zoals een plan voor elke avond;
+  /// 3. enkel het uur, en niet over middernacht: het slot gaat dan om 23:59 al open.
+  ///
+  /// Enkel het uur begint vijf tellen later, zodat het niet als morgen gelezen wordt. Geeft het
+  /// einde dat het plan kreeg en welke poging lukte; een andere fout dan deze gaat meteen door.
+  private static func monitor(_ name: DeviceActivityName, from start: Date, to end: Date) throws -> (end: Date, attempt: Int) {
+    let dated: Set<Calendar.Component> = [.year, .month, .day, .hour, .minute, .second]
+    let clock: Set<Calendar.Component> = [.hour, .minute, .second]
+    var gregorian = Calendar(identifier: .gregorian)
+    gregorian.timeZone = .current
+    let soon = max(start, Date().addingTimeInterval(5))
+    let nextDay = gregorian.date(byAdding: .day, value: 1, to: gregorian.startOfDay(for: soon)) ?? end
+    let attempts: [(calendar: Calendar, parts: Set<Calendar.Component>, start: Date, end: Date)] = [
+      (Calendar.current, dated, start, end),
+      (gregorian, dated, start, end),
+      (gregorian, clock, soon, min(end, soon.addingTimeInterval(23 * 60 * 60))),
+      (gregorian, clock, soon, min(end, nextDay.addingTimeInterval(-60))),
+    ]
+    let center = DeviceActivityCenter()
+    for (index, attempt) in attempts.enumerated() {
+      // Korter dan een kwartier weigert het systeem toch.
+      guard attempt.end.timeIntervalSince(attempt.start) >= minimumInterval else { continue }
+      let plan = DeviceActivitySchedule(
+        intervalStart: attempt.calendar.dateComponents(attempt.parts, from: attempt.start),
+        intervalEnd: attempt.calendar.dateComponents(attempt.parts, from: attempt.end),
+        repeats: false
+      )
+      do {
+        try center.startMonitoring(name, during: plan)
+        return (attempt.end, index)
+      } catch DeviceActivityCenter.MonitoringError.invalidDateComponents {
+        continue
+      }
+    }
+    throw DeviceActivityCenter.MonitoringError.invalidDateComponents
   }
 }
 

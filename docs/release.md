@@ -289,37 +289,10 @@ niets meer, en een native wijziging van iemand anders stuurt dan updates naar bu
 ze niet aankunnen. Een `.fingerprintignore` helpt ook niet: een bestand weglaten verandert
 de hash van zijn map evengoed.
 
-### Nu: iOS 1.7.4 op `ios-slot-54`
-
-Stand op 21 december 2026.
-
-| | `main` | `ios-slot-54` |
-|---|---|---|
-| Commit | vanaf `8b84f9cc` | `c7a78b88` |
-| `version` in `app.json` | 1.7.2 | 1.7.4 |
-| Runtime iOS | `fed85056…` (= de store-build 1.7.3) | `97fc8003…` |
-| Runtime Android | `4a1345e1…` | `4a1345e1…` (gelijk) |
-
-- **Wat erin zit**: het slot op een iPhone (intake #54: na pauzeren en hervatten bleven
-  de apps open) en `invalidDateComponents` (een lid kon zijn apps nooit op slot zetten).
-  Enkel `FocusLock.swift`, `VtkFocusModule.swift` en `FocusMonitor.swift`; de uitleg
-  staat op de branch in `docs/blokken-slot.md`. Op `main` staat enkel de JavaScript
-  daarvoor (`relockOnIos` in `src/focus.ts`), en die werkt met beide builds.
-- **De build**: EAS-build `b3905371` (1.7.4, buildnummer 32), met kanaal `production` en
-  runtime `97fc8003…` in de IPA nagekeken. Op 21 december 2026 opgeladen naar App Store
-  Connect (submission `384188f4`). Koppelen aan versie 1.7.4 en **Submit for Review** doe
-  je daar zelf.
-- **Android heeft geen nieuwe build nodig.** De fix raakt enkel iOS, en ook na de merge
-  blijft de Android-fingerprint gelijk. Android 1.7.3 houdt zijn eigen manier van
-  publiceren (zie `AGENTS.md`).
-- **Is 1.7.4 live in de App Store**:
-  1. `git merge ios-slot-54` op `main`, en `npm run check`.
-  2. Reken na dat de iOS-runtime nu `97fc8003…` is.
-  3. Push, en publiceer de preview- en de productie-update zoals altijd.
-  4. Haal dit deel ("Nu: iOS 1.7.4") weg en de regel erover in `AGENTS.md`, en verwijder
-     de branch.
-- **Moet er intussen nog een iOS-build**, bouw dan van `ios-slot-54` na een merge van
-  `main` erin, nooit van `main` zelf: zonder de fix zou die build het slot weer breken.
+Zo ging iOS 1.7.4: live sinds 27 december 2026, en pas op 28 december gemerged. Een dag lang
+gingen alle productie-updates voor iOS naar de runtime van 1.7.3 en zag wie 1.7.4 had de nieuwe
+gebouwen niet. Kijk dus bij elke productie-update na welke versie in de App Store staat
+(`https://itunes.apple.com/lookup?bundleId=be.vtk.app&country=be`) zolang er zo'n branch openstaat.
 
 **Het slot bij samen blokken** vraagt een entitlement van Apple en een verklaring
 bij Google. Wat je daarvoor doet, staat in `docs/blokken-slot.md`.
