@@ -61,13 +61,17 @@ het web).
 | Bestand | Wat |
 |---|---|
 | `src/storage.web.ts`, `src/scanner/storage.web.ts` | voorkeuren, leescache en de wachtrij van de scanner in `localStorage` (`vtk:pref:`, `vtk:cache:`), want `expo-sqlite` heeft op het web een wasm-module die de export niet haalt |
-| `src/web/root.web.tsx` | `Alert.alert` als venster (react-native-web doet daar niets mee), in een `Modal` zodat het ook boven een ander volledig scherm ligt, en `Share.share` via `navigator.share` of het klembord |
+| `src/web/root.web.tsx` | `Alert.alert` als venster (react-native-web doet daar niets mee), in een `Modal` zodat het ook boven een ander volledig scherm ligt, en `Share.share` via `navigator.share` of het klembord; de rand rond het vlak waarin je typt (geef een `TextInput` dus zelf geen `outline`) |
 | `src/web/notifications.ts` | `expo-notifications`: toestemming altijd geweigerd, niets gepland |
 | `src/web/webBrowser.ts` | `expo-web-browser`: een nieuw tabblad |
 | `src/deviceCalendar.web.ts` | "In agenda" wordt een `.ics`-bestand met een herinnering |
 | `src/savePhoto.web.ts` | een foto downloaden, of delen met `navigator.share` |
 | `src/components/WebFlow.web.tsx` | betalen en de poorten in een nieuw tabblad |
 | `src/screens/web.web.tsx`, `pdf.web.tsx` | een adminpagina in een nieuw tabblad, een document van Burgieclan in een `<iframe>` |
+
+**Het einde van een veeg komt in de browser niet**: `onMomentumScrollEnd` en
+`onScrollBeginDrag` zwijgen daar. Kiest een rij iets door te vegen, geef dan ook
+`useWebScrollRest` (`src/webScroll.ts`) mee aan `onScroll`.
 
 **`Alert.alert` gewoon blijven gebruiken**: op het web wordt het vanzelf een venster
 in de stijl van de app.
@@ -77,19 +81,25 @@ in de stijl van de app.
 `src/layout.ts`:
 
 - `useWide()`: vanaf `WIDE_MIN` (768) punten breed. Dan staan de tabs als zijbalk
-  links (`SideBar` in `TabBar.tsx`, met tekst vanaf 1100), en is de inhoud een
+  links (`SideBar` in `TabBar.tsx`, een los navy paneel met Zoeken, de tabs, je
+  snelkoppelingen van Home en je profiel; met tekst vanaf 1100), en is de inhoud een
   kolom van hoogstens `CONTENT_MAX` (1120) in het midden (`sceneStyle` in
   `app/(tabs)/_layout.tsx`).
 - **`useScreenSize()` en niet `useWindowDimensions()`** voor alles wat zich naar de
   breedte schikt: het geeft de breedte van de kolom, niet die van het venster. Een
   modal over het hele scherm (de fotoviewer, het eiland in het groot) houdt
   `useWindowDimensions`.
+- **De kop is er navy en nooit geel** (`BIG_SCREEN` in `src/theme/mode.ts`): naast de navy
+  zijbalk vloekte geel. Je kiest er tussen navy en donker; op een telefoon blijft geel de standaard.
 - `useHeadFrame()`: breed is de gele kop een afgeronde kaart met wat lucht rond,
   in plaats van een vlak tot tegen de rand.
 - Een blad (`SlideSheet`) is breed een venster in het midden, hoogstens 560 breed,
   en Escape sluit het.
 - Home heeft vanaf `TWO_COLUMNS_MIN` (880) twee kolommen: links je lessen, Voor jou
   en de aankondiging, rechts de Alma, Spelen en Snel naar.
+  In de gele kop staan de dagen dan links en het evenement rechts.
+- Tabbladen, segmenten en de grote knop van Blokken worden breed hoogstens 480 punten:
+  uitgerekt over de hele kolom lazen ze als banners en niet als knoppen.
 
 ## Uitrollen
 

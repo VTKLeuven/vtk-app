@@ -25,6 +25,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { AppPhoto } from '../api/contract';
 import { COLORS, SPACING, TYPE } from '../theme/tokens';
+import { useWebScrollRest } from '../webScroll';
 import { t } from '../i18n';
 
 /**
@@ -171,13 +172,12 @@ function Pager({
     list.current?.scrollToOffset({ offset: initialIndex * width, animated: false });
   }, [initialIndex, width]);
 
-  const onMomentumEnd = useCallback(
-    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-      const next = Math.round(event.nativeEvent.contentOffset.x / width);
-      if (next !== index && next >= 0 && next < photos.length) onIndexChange(next);
-    },
-    [width, index, photos.length, onIndexChange],
-  );
+  const settleAt = (x: number) => {
+    const next = Math.round(x / width);
+    if (next !== index && next >= 0 && next < photos.length) onIndexChange(next);
+  };
+  const onMomentumEnd = (event: NativeSyntheticEvent<NativeScrollEvent>) => settleAt(event.nativeEvent.contentOffset.x);
+  const onRest = useWebScrollRest(({ x }) => settleAt(x));
 
   return (
     <Animated.View style={[styles.viewer, hidden]}>
@@ -192,6 +192,7 @@ function Pager({
         showsHorizontalScrollIndicator={false}
         initialScrollIndex={initialIndex}
         getItemLayout={(_, i) => ({ length: width, offset: width * i, index: i })}
+        onScroll={onRest}
         onMomentumScrollEnd={onMomentumEnd}
         onLayout={onLayout}
         // Zonder dit tekent de lijst haar items niet opnieuw wanneer de actieve

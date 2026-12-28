@@ -32,6 +32,7 @@ import { addDays } from '../planning/grid';
 import { useApp } from '../state/app';
 import { useTabRouter } from '../navigation';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../theme/tokens';
+import { useWebScrollRest } from '../webScroll';
 import { HeadScroll } from '../components/HeadScroll';
 import { t } from '../i18n';
 
@@ -102,6 +103,10 @@ export default function ShiftenScreen() {
     if (found && found !== selected) setCurrent(found);
   };
 
+  const onRest = useWebScrollRest(() => {
+    jumping.current = false;
+  });
+
   const head = (
     <YellowHead title={t('Shiften', 'Shifts')} subtitle={t('Help mee en verdien bonnetjes', 'Help out and earn vouchers')} back>
       {days.length > 0 ? <DaySquares days={days} selected={selected} locale={locale} onSelect={jumpTo} /> : null}
@@ -156,7 +161,10 @@ export default function ShiftenScreen() {
         style={styles.root}
         contentContainerStyle={styles.content}
         scrollEventThrottle={64}
-        onScroll={(event) => onScroll(event.nativeEvent.contentOffset.y)}
+        onScroll={(event) => {
+          onScroll(event.nativeEvent.contentOffset.y);
+          onRest?.(event);
+        }}
         onMomentumScrollEnd={() => {
           jumping.current = false;
         }}

@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { ChevronDown, ChevronRight, Lock } from 'lucide-react-native';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Switch, Text, View, type ScrollViewInstance } from 'react-native';
+import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View, type ScrollViewInstance } from 'react-native';
 
 import { STUDY_POMODOROS, studyBuildingsFor, type AppPlanning, type AppStudyCollection, type AppStudyMode, type AppStudyOverview, type AppStudyTask } from '../../api/contract';
 import { fetchStudyOverview, updateStudyShop } from '../../api/endpoints';
@@ -12,6 +12,7 @@ import { CAN_LOCK, allowedCount, focusChoice, missingPermissions, setFocusChoice
 import { t } from '../../i18n';
 import { getPref, setPref } from '../../storage';
 import { COLORS, FONTS, KERST, RADIUS, SPACING, TYPE } from '../../theme/tokens';
+import { useWebScrollRest } from '../../webScroll';
 import { usePagerLock } from '../TabPager';
 import { Sheet, SHEET_SIDE } from '../planning/PlanningSheets';
 import { Button, CardList } from '../ui';
@@ -209,6 +210,7 @@ export function BlokStart({
         { value: 'pomodoro', label: 'Pomodoro' },
       ]}
       onChange={chooseMode}
+      style={styles.column}
     />
   );
   const art =
@@ -277,7 +279,7 @@ export function BlokStart({
           else if (choice === 'on' && missingPermissions().length === 0) begin(true);
           else setSheet('start');
         }}
-        style={({ pressed }) => [styles.start, (pressed || busy) && styles.pressed]}
+        style={({ pressed }) => [styles.start, styles.column, (pressed || busy) && styles.pressed]}
       >
         {busy ? (
           <ActivityIndicator color={COLORS.onSelectedAccent} size="small" />
@@ -466,7 +468,7 @@ export function BlokStart({
         <View style={styles.site}>
           <KerstLucht />
           <View style={styles.modesKerst}>
-            <View style={styles.solid}>{modes}</View>
+            <View style={[styles.solid, styles.column]}>{modes}</View>
           </View>
           <View>
             <View style={[styles.hill, { top: image * 1.12 }]}>
@@ -539,6 +541,13 @@ function BuildingPager({
     shown.current = next;
     onChange(buildings[next].key);
   };
+  // In de browser is er geen begin van een veeg. `goTo` zet `shown` vooraf, dus een ander
+  // gebouw waar de rij stilvalt, heb jij gekozen; en vastklikken doet ze daar niet vanzelf.
+  const onRest = useWebScrollRest(({ x }) => {
+    dragging.current = true;
+    settle(x);
+    goTo(shown.current, true);
+  });
   const goTo = (next: number, animated: boolean) => {
     dragging.current = false;
     shown.current = next;
@@ -568,7 +577,7 @@ function BuildingPager({
         dragging.current = true;
         lock.onScrollBeginDrag();
       }}
-      onScroll={(event) => settle(event.nativeEvent.contentOffset.x)}
+      onScroll={onRest ?? ((event) => settle(event.nativeEvent.contentOffset.x))}
       scrollEventThrottle={32}
       style={edge ? styles.pagerEdge : styles.pager}
       contentContainerStyle={{ paddingHorizontal: (width - STEP) / 2, height: image * 1.12, alignItems: 'flex-end' }}
@@ -578,6 +587,8 @@ function BuildingPager({
         return (
           <Pressable
             key={entry.key}
+            // Met Tab enkel het gekozen gebouw en zijn buren, niet alle gebouwen voor je bij Beginnen bent.
+            tabIndex={Platform.OS === 'web' ? (Math.abs(at - index) <= 1 ? 0 : -1) : undefined}
             accessibilityRole="button"
             accessibilityState={{ selected: active }}
             accessibilityLabel={`${buildingName(entry.key)}, ${buildingSpan(entry.key)}${
@@ -779,6 +790,8 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.7 },
 
   explain: { ...TYPE.small, fontSize: 14, color: COLORS.body },
+  // Op een breed scherm niet uitgerekt over de hele kolom.
+  column: { width: '100%', maxWidth: 480, alignSelf: 'center' },
   landmarkLine: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -63,6 +63,12 @@ export function addNotificationResponseReceivedListener() {
   return { remove() {} };
 }
 
+export function getLastNotificationResponse() {
+  return null;
+}
+
+export function clearLastNotificationResponse() {}
+
 export function addNotificationReceivedListener() {
   return { remove() {} };
 }

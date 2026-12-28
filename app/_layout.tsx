@@ -11,7 +11,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { Stack, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -67,9 +67,26 @@ export default function RootLayout() {
    * de melding voor je favoriete gerecht (`src/almaFavorites.ts`). Er wordt
    * bewust enkel een pad binnen de app gevolgd en geen URL: een bericht dat een
    * willekeurig adres kan openen, is een open deur.
+   *
+   * **Pas zodra de navigatie er staat** (28 december 2026). Opende de tik de app zelf, dan
+   * kwam hij binnen terwijl het lettertype nog laadde: er stond nog geen `<Stack>`, dus de
+   * sprong ging verloren en je kwam gewoon op Home uit. Op iOS is die eerste tik zelfs al
+   * voorbij voor er iemand luistert; `getLastNotificationResponse` kent hem nog. Daarna
+   * vergeten we hem, anders opent een herstart na een update hetzelfde scherm opnieuw.
    */
+  const handledTap = useRef<string | null>(null);
   useEffect(() => {
-    const subscription = Notifications.addNotificationResponseReceivedListener((response) => {
+    if (!fontsLoaded) return;
+    const open = (response: Notifications.NotificationResponse) => {
+      // Android geeft de eerste tik soms zowel hier als aan de luisteraar.
+      const tap = `${response.notification.request.identifier}:${response.notification.date}`;
+      if (handledTap.current === tap) return;
+      handledTap.current = tap;
+      try {
+        Notifications.clearLastNotificationResponse();
+      } catch {
+        // Een oudere build kent dit niet.
+      }
       trackEvent('push_open');
       const data = response.notification.request.content.data;
       // Een bibmelding van het toestel zelf: KURT, met het adres dat de app zelf
@@ -84,9 +101,16 @@ export default function RootLayout() {
         // Met het tabscherm eronder, zodat terug niet uit de tab valt.
         router.push(path as never, { withAnchor: true });
       }
-    });
+    };
+    const subscription = Notifications.addNotificationResponseReceivedListener(open);
+    try {
+      const first = Notifications.getLastNotificationResponse();
+      if (first) open(first);
+    } catch {
+      // Een oudere build kent dit niet; dan blijft enkel de luisteraar.
+    }
     return () => subscription.remove();
-  }, [router]);
+  }, [router, fontsLoaded]);
 
   if (!fontsLoaded) return null;
 

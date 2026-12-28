@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 
 import { COLORS, FONTS } from '../../theme/tokens';
+import { useWebScrollRest } from '../../webScroll';
 
 /** De hoogte van één rij, en hoeveel rijen er zichtbaar zijn (oneven: de middelste is de keuze). */
 export const ROW = 36;
@@ -53,16 +54,23 @@ export const Wheel = memo(function Wheel<T extends string | number>({
     }
   }, [index]);
 
-  const settle = useCallback(
-    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-      const next = Math.min(values.length - 1, Math.max(0, Math.round(event.nativeEvent.contentOffset.y / ROW)));
+  const settleAt = useCallback(
+    (y: number) => {
+      const next = Math.min(values.length - 1, Math.max(0, Math.round(y / ROW)));
       if (next !== settled.current) {
         settled.current = next;
         onChange(values[next]);
       }
+      return next;
     },
     [values, onChange],
   );
+  const settle = (event: NativeSyntheticEvent<NativeScrollEvent>) => settleAt(event.nativeEvent.contentOffset.y);
+  // In de browser klikt het wiel niet vast: dan zetten we de rij zelf recht.
+  const onScroll = useWebScrollRest(({ y }) => {
+    const at = settleAt(y) * ROW;
+    if (Math.abs(y - at) > 1) list.current?.scrollToOffset({ offset: at, animated: true });
+  });
 
   return (
     <View
@@ -96,6 +104,8 @@ export const Wheel = memo(function Wheel<T extends string | number>({
         decelerationRate="fast"
         showsVerticalScrollIndicator={false}
         nestedScrollEnabled
+        scrollEventThrottle={32}
+        onScroll={onScroll}
         onMomentumScrollEnd={settle}
         onScrollEndDrag={(event) => {
           // Zonder vaart komt er geen momentum-einde: dan hier al kiezen.

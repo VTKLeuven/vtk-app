@@ -16,7 +16,11 @@ import { Card, ErrorState, Loading, SectionHeading, StaleNotice } from '../compo
 import { formatShortDate, formatSpan } from '../format';
 import { LANG, t } from '../i18n';
 import { COLORS, FONTS, PIXEL, SPACING, TYPE } from '../theme/tokens';
-import { useScreenSize } from '../layout';
+import { useTileGrid } from '../layout';
+
+/** Zo breed is een tegel ongeveer; hoeveel er naast elkaar staan, volgt uit het scherm. */
+const TILE = 200;
+const GRID = { gap: SPACING.lg, side: SPACING.lg };
 
 type Tab = 'gebouwen' | 'figuren' | 'prestaties';
 
@@ -66,8 +70,8 @@ export default function VerzamelingScreen() {
 }
 
 function Buildings({ data }: { data: AppStudyCollection }) {
-  const { width } = useScreenSize();
-  const image = Math.min(150, (width - SPACING.lg * 3) / 2 - SPACING.md * 2);
+  const { tile, tileStyle } = useTileGrid(TILE, GRID);
+  const image = Math.min(150, tile - SPACING.md * 2);
   const counts = new Map(data.buildings.map((entry) => [entry.key, entry]));
   const done = STUDY_BUILDINGS.filter((entry) => (counts.get(entry.key)?.count ?? 0) > 0).length;
   return (
@@ -80,7 +84,7 @@ function Buildings({ data }: { data: AppStudyCollection }) {
           <SectionHeading>{t('Grote bouwwerken', 'Landmarks')}</SectionHeading>
           <View style={styles.grid}>
             {data.landmarks.map((landmark) => (
-              <View key={landmark.key} style={styles.tile}>
+              <View key={landmark.key} style={[styles.tile, tileStyle]}>
                 <View style={!landmark.completed && styles.missing}>
                   <LandmarkImage landmark={{ ...landmark, completed: true }} width={image} />
                 </View>
@@ -98,7 +102,7 @@ function Buildings({ data }: { data: AppStudyCollection }) {
         {studyBuildingsFor([...counts.keys()]).map(({ key }) => {
           const count = counts.get(key)?.count ?? 0;
           return (
-            <View key={key} style={styles.tile}>
+            <View key={key} style={[styles.tile, tileStyle]}>
               <View style={count === 0 && styles.missing}>
                 <BuildingImage building={key} width={image} />
               </View>
@@ -119,6 +123,7 @@ function Buildings({ data }: { data: AppStudyCollection }) {
 
 /** Wie je op je eiland aantikte. Van de rest zie je enkel de omtrek. */
 function Characters({ data }: { data: AppStudyCollection }) {
+  const { tileStyle } = useTileGrid(TILE, GRID);
   const known = (data.visitors ?? []).filter((visitor) => VISITORS[visitor.key]);
   const done = known.filter((visitor) => visitor.count > 0).length;
   return (
@@ -132,7 +137,7 @@ function Characters({ data }: { data: AppStudyCollection }) {
       </Text>
       <View style={styles.grid}>
         {known.map(({ key, count }) => (
-          <View key={key} style={styles.tile}>
+          <View key={key} style={[styles.tile, tileStyle]}>
             <VisitorImage visitor={key} size={84} hidden={count === 0} />
             <Text style={styles.name}>{count > 0 ? VISITORS[key].name : t('Nog niet gezien', 'Not seen yet')}</Text>
             {count > 0 ? (
@@ -213,6 +218,7 @@ function Achievements({ data }: { data: AppStudyCollection }) {
 
 /** De avatars die je niet koopt maar verdient. Een verborgen staat er pas als je hem hebt. */
 function Earned({ data }: { data: AppStudyCollection }) {
+  const { tileStyle } = useTileGrid(TILE, GRID);
   const earned = (data.earned ?? []).filter((entry) => AVATARS[entry.key]);
   if (earned.length === 0) return null;
   return (
@@ -226,7 +232,7 @@ function Earned({ data }: { data: AppStudyCollection }) {
       </Text>
       <View style={styles.grid}>
         {earned.map((entry) => (
-          <View key={entry.key} style={styles.tile}>
+          <View key={entry.key} style={[styles.tile, tileStyle]}>
             <View style={!entry.achievedAt && styles.missing}>
               <AvatarImage avatar={entry.key} size={84} />
             </View>
@@ -249,8 +255,6 @@ const styles = StyleSheet.create({
   lead: { fontFamily: FONTS.bold, fontSize: 17, color: COLORS.strong },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.lg },
   tile: {
-    flexBasis: '42%',
-    flexGrow: 1,
     alignItems: 'center',
     justifyContent: 'flex-end',
     gap: 3,

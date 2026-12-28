@@ -13,7 +13,7 @@ import { useNewYear } from '../../blokken/nieuwjaar';
 import { lookAt } from '../../blokken/sprites';
 import { CAN_LOCK, missingPermissions, setFocusChoice } from '../../focus';
 import { t } from '../../i18n';
-import { useScreenSize } from '../../layout';
+import { useHeadFrame, useScreenSize } from '../../layout';
 import { getPref } from '../../storage';
 import { IS_DARK, IS_NAVY } from '../../theme/mode';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../../theme/tokens';
@@ -101,6 +101,8 @@ export function BlokBezig({
   const subject = session.subject?.trim() ?? '';
   const tasks = session.build?.tasks ?? [];
   const dusk = useDarkness();
+  // Breed is de kop een kaart met lucht errond; de werf eronder is dan even breed.
+  const frame = useHeadFrame();
   const live = liveBuild(session, elapsed);
   const required = lockRequired(overview);
   const resting = Boolean(live?.pomodoro?.resting) && !session.paused;
@@ -185,7 +187,7 @@ export function BlokBezig({
     <View>
       {live ? (
         <View
-          style={[styles.site, kerst ? styles.siteKerst : { backgroundColor: site }]}
+          style={[styles.site, frame && { marginHorizontal: frame.marginHorizontal }, kerst ? styles.siteKerst : { backgroundColor: site }]}
           onLayout={(event) => setSiteWidth(Math.round(event.nativeEvent.layout.width))}
         >
           {kerst ? <KerstLucht dark={fireworks} /> : null}
