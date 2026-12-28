@@ -2,11 +2,13 @@ import { Image } from 'expo-image';
 import { ChevronDown, ChevronRight, Lock } from 'lucide-react-native';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View, type ScrollViewInstance } from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
 
 import { STUDY_POMODOROS, studyBuildingsFor, type AppPlanning, type AppStudyCollection, type AppStudyMode, type AppStudyOverview, type AppStudyTask } from '../../api/contract';
 import { fetchStudyOverview, updateStudyShop } from '../../api/endpoints';
 import { buildingName, buildingSpan, landmarkLine, minutesOf } from '../../blokken/buildings';
 import { buildingSprite, type Look } from '../../blokken/sprites';
+import { useNewYear } from '../../blokken/nieuwjaar';
 import { TOTAL_CLOCK_PREF } from '../../blokken/totalClock';
 import { CAN_LOCK, allowedCount, focusChoice, missingPermissions, setFocusChoice } from '../../focus';
 import { t } from '../../i18n';
@@ -21,8 +23,9 @@ import { shopErrorText } from './BlokDoelen';
 import { LANDMARK_TITLE, LandmarkPicker, canChooseLandmark, currentLandmark } from './BlokGroot';
 import { CANNOT_LOCK, LockLine, lockRequired } from './BlokSlot';
 import { SubjectPicker, SubjectsEditor } from './BlokVak';
-import { DENNEN_KEUZE, KerstHeuvel, KerstLucht, KERST_LOOK } from './BlokWerfKerst';
+import { DENNEN_KEUZE, KerstHeuvel, KerstLucht, KERST_LOOK, KERST_NACHT } from './BlokWerfKerst';
 import { FocusContent, FOCUS_TITLE } from './FocusSheet';
+import { useShowClock, Vuurwerk } from './Vuurwerk';
 import { useScreenSize } from '../../layout';
 
 /** Wat je koos om te beginnen. */
@@ -114,8 +117,14 @@ export function BlokStart({
 
   // Op een klein toestel een kleiner gebouw, zodat de knop in beeld blijft.
   const image = height < 740 ? 140 : height < 900 ? 172 : 200;
+  // Oudejaarsnacht zonder lopende teller: hetzelfde vuurwerk als boven de werf, achter het gebouw dat je kiest.
+  const newYear = useNewYear();
+  const still = useReducedMotion();
+  const fireworks = kerst && newYear.phase !== 'off';
+  const showClock = useShowClock(newYear, fireworks && !still);
+  const [siteWidth, setSiteWidth] = useState(0);
   // In de kerstperiode staan de gebouwen in het beeld van Winter.
-  const look = kerst ? KERST_LOOK : DAY_LOOK;
+  const look = kerst ? (fireworks ? KERST_NACHT : KERST_LOOK) : DAY_LOOK;
   const minutes = minutesOf(building);
   // Klein naast de naam (26 december 2026), zodat je ziet wat je nog niet hebt zonder dat het opvalt.
   const built = useMemo(() => new Map((collection?.buildings ?? []).map((entry) => [entry.key, entry.count])), [collection]);
@@ -465,8 +474,13 @@ export function BlokStart({
   if (kerst) {
     return (
       <View>
-        <View style={styles.site}>
-          <KerstLucht />
+        <View style={styles.site} onLayout={(event) => setSiteWidth(Math.round(event.nativeEvent.layout.width))}>
+          <KerstLucht dark={fireworks} />
+          {fireworks && siteWidth > 0 ? (
+            <View pointerEvents="none" style={styles.fireworks} accessible={newYear.phase === 'show'} accessibilityLabel={t('Er is vuurwerk.', 'There are fireworks.')}>
+              <Vuurwerk moment={newYear} clock={showClock} width={siteWidth} sky={image * 0.9 + 60} floor={image + 90} textAt={96} pixel={Math.min(2.1, siteWidth / 185)} />
+            </View>
+          ) : null}
           <View style={styles.modesKerst}>
             <View style={[styles.solid, styles.column]}>{modes}</View>
           </View>
@@ -737,6 +751,7 @@ const styles = StyleSheet.create({
   pagerEdge: { flexGrow: 0 },
   // Schuift onder de ronde hoeken van de kop door.
   site: { marginTop: -32, paddingTop: 32 + SPACING.md, gap: SPACING.lg },
+  fireworks: { position: 'absolute', left: 0, right: 0, top: 32, bottom: 0, overflow: 'hidden' },
   modesKerst: { paddingHorizontal: SPACING.lg },
   // De balk is doorschijnend; zo valt er geen sneeuw achter de tekst.
   solid: { borderRadius: RADIUS.pill, backgroundColor: KERST.winter.sky },

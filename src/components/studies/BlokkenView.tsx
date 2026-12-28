@@ -153,6 +153,7 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
   const [finishedStopwatch, setFinishedStopwatch] = useState(false);
   /** Het hoedje van oudejaarsnacht staat over het scherm. */
   const [giftOpen, setGiftOpen] = useState(false);
+  const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -744,6 +745,7 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
           onPause={() => void pauseOrResume()}
           onSkipBreak={() => void skipBreak()}
           onStop={() => void stop()}
+          onAsking={setAsking}
           onTasks={saveTasks}
           planning={planning.data ?? null}
           onSubject={(subject) => void switchSubject(subject)}
@@ -902,7 +904,7 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
       ) : null}
       <Nieuwjaarsgeschenk
         gift={overview.gift}
-        quiet={focused && onBlokken && appActive && !finished}
+        quiet={focused && onBlokken && appActive && !finished && !asking}
         onOpen={setGiftOpen}
         onChange={() => void resource.reload()}
         onFigure={() => router.push('/figuur')}

@@ -911,6 +911,9 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
   `BlokNieuwjaar.tsx` toont hem één keer, nooit over een blad of `BlokKlaar` (twee modals tegelijk laten op
   iOS de tab vastlopen, vandaar `useSheetOpen`). **Naspelen**: developer mode aan, en dan onderaan Meer ›
   Profiel "Vuurwerk naspelen", of in developer mode de klok van het toestel op 31 december 23:59.
+  Wie nog niet begon, ziet hetzelfde achter het gebouw dat hij kiest (`BlokStart`). Lucht en pixels volgen
+  ook de hoogte van het scherm, op een klein scherm schuift er niets op de werf, en de stad licht hoogstens
+  twee keer per seconde op (`flashAt`, WCAG 2.3.1): `vuurwerk-check.mjs` bewaakt dat.
   Berichten tussen groepsgenoten hebben grenzen op de server (`studyNudges.ts`).
   **Op bezoek en de haan en de uil** (december 2026): een groepsgenoot laat op je eiland een
   bloem, tekening of briefje achter (`bezoek/[id]`, `BlokBezoek.tsx`, `studyNotes.ts` op de site),

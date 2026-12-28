@@ -92,7 +92,10 @@ export function Nieuwjaarsgeschenk({
 function Moment({ gift, onClose, onFigure }: { gift: Gift & { rehearsal: boolean }; onClose: () => void; onFigure: () => void }) {
   const insets = useSafeAreaInsets();
   const still = useReducedMotion();
-  const { width, height } = useWindowDimensions();
+  const { width: full, height } = useWindowDimensions();
+  // Op een liggende gsm staan de tekst en de knoppen naast het tafereel: eronder bleef er te weinig hoogte over.
+  const beside = height < 480 && full > height;
+  const width = beside ? full / 2 : full;
   const [scene, setScene] = useState(0);
   // Een eigen middernacht: het begint te knallen zodra dit opengaat, en nog eens als je het hoedje opzet.
   const [moment, setMoment] = useState<NewYearMoment>(() => showFrom(gift.year));
@@ -153,7 +156,7 @@ function Moment({ gift, onClose, onFigure }: { gift: Gift & { rehearsal: boolean
   const factor = image ? Math.max(1.5, Math.min(4, Math.floor(((scene * 0.5) / image.h) * 2) / 2)) : 1;
   return (
     <Modal visible animationType="fade" onRequestClose={() => (worn ? onClose() : void answer(false))} statusBarTranslucent>
-      <View style={styles.root}>
+      <View style={[styles.root, beside && styles.beside]}>
         <View style={styles.scene} onLayout={(event) => setScene(Math.round(event.nativeEvent.layout.height))}>
           <KerstLucht dark />
           {scene > 0 ? (
@@ -182,7 +185,7 @@ function Moment({ gift, onClose, onFigure }: { gift: Gift & { rehearsal: boolean
             </Animated.View>
           ) : null}
         </View>
-        <View style={[styles.body, { paddingBottom: insets.bottom + SPACING.lg }]}>
+        <View style={[styles.body, { paddingBottom: insets.bottom + SPACING.lg }, beside && { width: width - insets.right, marginRight: insets.right }]}>
           <Text style={styles.title} accessibilityRole="header">
             {worn ? t('Gelukkig nieuwjaar', 'Happy new year') : t(`Je blokte ${gift.year} in`, `You studied into ${gift.year}`)}
           </Text>
@@ -210,6 +213,7 @@ const showFrom = (year: number): NewYearMoment => ({ phase: 'show', at: Date.now
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: KERST.winter.ground },
+  beside: { flexDirection: 'row' },
   scene: { flex: 1, overflow: 'hidden', alignItems: 'center', justifyContent: 'flex-end' },
   sky: { position: 'absolute', left: 0, right: 0 },
   hill: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 92 },
