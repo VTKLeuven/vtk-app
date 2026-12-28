@@ -3,6 +3,7 @@ import {
   APP_GAMES,
   APP_NOTIFICATION_TOPICS,
   STUDY_BUILDINGS,
+  STUDY_EXAM_RECALL_COINS,
   STUDY_LANDMARKS,
   STUDY_LOOK_DEFAULT,
   STUDY_POMODOROS,
@@ -51,6 +52,9 @@ import {
   type AppStudyGroupCity,
   type AppStudyGroupExams,
   type AppStudyMemberStats,
+  type AppStudyExamRecall,
+  type AppStudyExamRecallResult,
+  type AppStudyExamsSoon,
   type AppStudyOverview,
   type AppStudySession,
   type AppStudyShop,
@@ -165,6 +169,7 @@ type DemoMutableState = {
   studyTodaySeconds: number;
   studySubjects: string[];
   studyCoins: number;
+  examQuestions: string[];
   studyAvatar: string | null;
   studyTheme: string;
   studyOwned: string[];
@@ -202,6 +207,7 @@ function createInitialState(): DemoMutableState {
     studyTodaySeconds: 5_400,
     studySubjects: ['Lineaire Algebra', 'Thermodynamica', 'Elektrische Netwerken'],
     studyCoins: 185,
+    examQuestions: [],
     studyAvatar: 'tandwiel',
     studyTheme: 'gewoon',
     studyOwned: ['avatar:tandwiel', 'theme:gewoon'],
@@ -1278,6 +1284,30 @@ function buildStudyCollection(): AppStudyCollection {
   };
 }
 
+/** Het examen dat het demo-account vandaag had, voor "Wat vroegen ze?". */
+function buildExamRecall(): AppStudyExamRecall {
+  const others = [
+    t('Leg uit wanneer een matrix diagonaliseerbaar is.', 'Explain when a matrix is diagonalisable.'),
+    t('Bereken de eigenwaarden van een gegeven 3x3-matrix.', 'Compute the eigenvalues of a given 3x3 matrix.'),
+  ];
+  const questions = [...others, ...state.examQuestions];
+  const sent = state.examQuestions.length > 0;
+  return {
+    exam: {
+      id: 'demo-examen',
+      subject: t('Lineaire algebra', 'Linear algebra'),
+      date: isoAt(0, 12, 0).slice(0, 10),
+      time: '09:00',
+      coins: sent ? 0 : STUDY_EXAM_RECALL_COINS,
+    },
+    state: sent ? 'sent' : 'open',
+    courseId: 1,
+    earned: sent ? STUDY_EXAM_RECALL_COINS : 0,
+    others: { questions, total: questions.length },
+    url: null,
+  };
+}
+
 function buildStudyShop(): AppStudyShop {
   return {
     coins: state.studyCoins,
@@ -2072,7 +2102,29 @@ export async function handleDemoRequest(
     return buildStudyOverview();
   }
   if (pathname === '/api/app/v1/studeren/examens') {
-    return { today: isoAt(0, 12, 0).slice(0, 10), others: [], mine: [], shareExams: true };
+    const { exam, state: recall } = buildExamRecall();
+    return {
+      today: isoAt(0, 12, 0).slice(0, 10),
+      others: [],
+      mine: [],
+      shareExams: true,
+      recall: recall === 'open' ? [exam] : [],
+    } satisfies AppStudyExamsSoon;
+  }
+  // "Wat vroegen ze?": een examen van vandaag, en je kan er echt vragen bij zetten.
+  if (pathname.startsWith('/api/app/v1/studeren/examens/vragen/')) {
+    if (method !== 'POST') return buildExamRecall();
+    const { questions = [] } = (options.body ?? {}) as { questions?: string[] };
+    if (state.examQuestions.length === 0) state.studyCoins += STUDY_EXAM_RECALL_COINS;
+    state.examQuestions.push(...questions);
+    return {
+      state: 'sent',
+      count: questions.length,
+      coins: STUDY_EXAM_RECALL_COINS,
+      coming: 0,
+      balance: state.studyCoins,
+      url: null,
+    } satisfies AppStudyExamRecallResult;
   }
   const studyGroupMatch = /^\/api\/app\/v1\/studeren\/groepen\/([^/]+)\/(.+)$/.exec(pathname);
   if (studyGroupMatch && method === 'GET') {

@@ -200,7 +200,7 @@ export function BurgieclanView({ tabs, linked }: { tabs: StudiesTabs; linked: bo
  * Zoeken terwijl je tikt, met een kleine pauze en zonder dat een traag antwoord
  * een sneller overschrijft.
  */
-function useCourseSearch(query: string) {
+export function useCourseSearch(query: string) {
   const { locale } = useApp();
   const [state, setState] = useState<{ courses: AppBurgieclanCourse[]; loading: boolean; error: string | null }>({
     courses: [],

@@ -1369,3 +1369,15 @@ Voorstel op https://claude.ai/artifact/77kazfM3GYs8jGoqCzYDG1 (voor en na, elk s
   middernacht op een open scherm, in drie tijdzones, met een klok die een uur achter, twintig minuten voor of
   drie jaar fout staat, het einde om 00:30, 273 gebouwen, de drie thema's en minder beweging. Op een toestel
   nog niet gezien.
+
+## 28 december 2026: "Wat vroegen ze?"
+
+- **Wat**: een uur na je examen vraagt de app welke vragen je nog weet. Je typt ze in, ze komen bij de
+  examenvragen van dat vak op Burgieclan, en je krijgt een keer per examen 12 bakstenen.
+- **Waar**: `src/screens/examenvragen/[id].tsx`, `src/examRecall.ts`, `ExamRecallCard.tsx` (Home),
+  `BakstenenStapel.tsx`; de regels in `studyExamRecall.ts` op de site, het toevoegen in de levende
+  reconstructie op Burgieclan (`ExamRecall`, en `/append` op de collab-server).
+- **Volgorde**: Burgieclan, dan de site (met migratie), dan de app. Een app zonder deze update kent het scherm
+  achter de melding niet, dus publiceer ze voor de eerste examens.
+- **Getest** in een browser met de echte schermen (react-native-web), in de drie thema's, in beide talen, van
+  375 tot 1180 breed. Op een toestel nog niet gezien.

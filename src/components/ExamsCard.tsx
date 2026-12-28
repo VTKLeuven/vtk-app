@@ -11,6 +11,7 @@ import { t } from '../i18n';
 import { useApp } from '../state/app';
 import { COLORS, FONTS, SPACING, TYPE } from '../theme/tokens';
 import { Clover } from './Clover';
+import { ExamRecallCard } from './ExamRecallCard';
 import { CARD_SHADOW } from './HomeSection';
 import { MemberAvatar } from './studies/blokArt';
 import { WishButtons, Wished } from './studies/BlokExamens';
@@ -37,13 +38,17 @@ export function ExamsCard() {
   );
   const data = resource.data;
   if (!viewer || !data) return null;
+  // Je eigen examen dat net voorbij is, boven die van je groepen (`ExamRecallCard.tsx`).
+  const recall = data.recall?.length ? <ExamRecallCard exams={data.recall} /> : null;
 
   const others = data.others.map((exam) => (wished.has(exam.id) ? { ...exam, wished: true } : exam));
   const shown = others.slice(0, MAX_OTHERS);
   const mine = data.mine.filter((exam) => exam.from.length > 0);
-  if (shown.length === 0 && mine.length === 0) return null;
+  if (shown.length === 0 && mine.length === 0) return recall;
 
   return (
+    <View style={styles.stack}>
+    {recall}
     <View style={styles.card}>
       <View style={styles.head}>
         <PencilLine color={COLORS.strong} size={18} />
@@ -116,6 +121,7 @@ export function ExamsCard() {
         </Text>
       ) : null}
     </View>
+    </View>
   );
 }
 
@@ -125,6 +131,7 @@ function joinNames(names: string[]): string {
 }
 
 const styles = StyleSheet.create({
+  stack: { gap: SPACING.md },
   card: {
     backgroundColor: COLORS.surface,
     borderRadius: 20,
