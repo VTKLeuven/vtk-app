@@ -4,8 +4,8 @@ import { AppState } from 'react-native';
 /**
  * Oud en nieuw in de pixelstad (december 2026, 5A en 5B uit
  * https://claude.ai/artifact/AVSwND5KzToAVpHu7XeJPN). Op 31 december gaat er 's avonds af en toe
- * een pijl af boven elk eiland, de laatste tien seconden tellen af, om middernacht barst het los,
- * en heel 1 januari staat het nieuwe jaar in vonken in de lucht. Alles volgt de klok in Brussel,
+ * een pijl af boven elk eiland, en heel 1 januari staat het nieuwe jaar in vonken in de lucht. Het
+ * aftellen en het halfuur na middernacht zijn van `middernacht.ts`. Alles volgt de klok in Brussel,
  * en het jaartal komt uit de datum: dit klopt elk jaar vanzelf.
  */
 export type NewYearPhase = 'avond' | 'aftellen' | 'middernacht' | 'nieuwjaar';
@@ -52,9 +52,6 @@ export const isNewYearsDay = (now: Date = new Date()): boolean => {
   const { month, day } = brussels(now);
   return month === 1 && day === 1;
 };
-
-/** Hoeveel seconden nog tot het nieuwe jaar, van 10 tot 1. */
-export const secondsLeft = (now: Date = new Date()): number => Math.max(1, Math.min(COUNTDOWN, Math.ceil(DAY - brussels(now).seconds)));
 
 /** Tot de volgende overgang, in milliseconden: dan moet het scherm precies op tijd mee. */
 function untilNext(now: Date): number {

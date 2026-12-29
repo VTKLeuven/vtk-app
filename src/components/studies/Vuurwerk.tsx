@@ -1,14 +1,14 @@
 import { Image } from 'expo-image';
-import { memo, useEffect, useMemo, useState } from 'react';
+import { memo, useEffect, useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, useDerivedValue, useSharedValue, type DerivedValue, type SharedValue } from 'react-native-reanimated';
 
-import { secondsLeft, type NewYear } from '../../blokken/nieuwjaar';
+import type { NewYear } from '../../blokken/nieuwjaar';
 import { PIXEL } from '../../theme/tokens';
 
 /**
  * Het vuurwerk boven een eiland op oudejaarsnacht en nieuwjaarsdag (december 2026,
- * `src/blokken/nieuwjaar.ts`). Elke ontploffing is een vel met beelden uit
+ * `src/blokken/nieuwjaar.ts`), met uitzondering van middernacht zelf (`Middernacht.tsx`). Elke ontploffing is een vel met beelden uit
  * `scripts/blokken/vuurwerk.py`: per pijl schuift er één afbeelding achter een raampje, op de klok
  * van het eiland, dus ook een oudere telefoon houdt het vol. Het jaartal staat er cijfer per cijfer.
  *
@@ -63,7 +63,7 @@ type Kind = keyof typeof SHEETS;
 type Shot = [at: number, x: number, y: number, kind: Kind, size?: number];
 
 /** Elke voorstelling loopt rond: de laatste vonk is gedoofd voor ze opnieuw begint. */
-const SHOWS: Record<'avond' | 'middernacht' | 'nieuwjaar', { loop: number; year: number | null; shots: Shot[] }> = {
+const SHOWS: Record<'avond' | 'nieuwjaar', { loop: number; year: number | null; shots: Shot[] }> = {
   // Af en toe een pijl.
   avond: {
     loop: 17,
@@ -72,24 +72,6 @@ const SHOWS: Record<'avond' | 'middernacht' | 'nieuwjaar', { loop: number; year:
       [1.4, 0.3, 0.42, 'rood'],
       [6.8, 0.7, 0.34, 'goud'],
       [12.6, 0.48, 0.5, 'blauw'],
-    ],
-  },
-  middernacht: {
-    loop: 16,
-    year: 1,
-    shots: [
-      [2.1, 0.22, 0.82, 'rood'],
-      [2.7, 0.78, 0.8, 'groen'],
-      [3.9, 0.5, 0.84, 'blauw'],
-      [5.9, 0.26, 0.36, 'goud', 1.15],
-      [6.6, 0.74, 0.42, 'paars'],
-      [7.8, 0.48, 0.3, 'rood', 1.2],
-      [8.9, 0.2, 0.66, 'groen'],
-      [9.4, 0.8, 0.62, 'goud'],
-      [10.6, 0.5, 0.48, 'hart', 1.1],
-      [11.6, 0.24, 0.34, 'blauw'],
-      [12.1, 0.76, 0.36, 'rood'],
-      [12.7, 0.5, 0.62, 'paars', 1.2],
     ],
   },
   nieuwjaar: {
@@ -127,12 +109,10 @@ export const Vuurwerk = memo(function Vuurwerk({
   const area = useMemo<Area>(() => ({ width, sky: width * FIREWORK_SKY, ground: height * 0.8 }), [width, height]);
   return (
     <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.sky]}>
-      {phase === 'aftellen' ? (
-        <Countdown area={area} />
-      ) : (
-        // Een andere voorstelling begint bij haar begin: om middernacht staat het jaartal er meteen.
+      {/* Het aftellen en het halfuur na middernacht zijn van `Middernacht.tsx`. */}
+      {phase === 'avond' || phase === 'nieuwjaar' ? (
         <Show key={phase} show={SHOWS[phase]} year={year} clock={clock} still={still} area={area} />
-      )}
+      ) : null}
     </View>
   );
 });
@@ -264,39 +244,6 @@ function Rocket({ at, x, y, from, now }: { at: number; x: number; y: number; fro
   );
 }
 
-/** De laatste tien seconden van het jaar, in grote cijfers boven de stad. */
-function Countdown({ area }: { area: Area }) {
-  const [left, setLeft] = useState(secondsLeft);
-  useEffect(() => {
-    let timer: ReturnType<typeof setTimeout>;
-    const tick = () => {
-      setLeft(secondsLeft());
-      timer = setTimeout(tick, 1000 - (Date.now() % 1000) + 5);
-    };
-    timer = setTimeout(tick, 1000 - (Date.now() % 1000) + 5);
-    return () => clearTimeout(timer);
-  }, []);
-  const width = area.width * 0.3;
-  const height = (width * DIGIT.h) / DIGIT.w;
-  return (
-    <View style={[styles.count, { top: 0.42 * area.sky - (height * DIGIT.y) / DIGIT.h, height }]}>
-      {[...String(left)].map((digit, index) => (
-        <View key={index} style={[styles.digit, { width, height }]}>
-          <Image
-            source={DIGITS[Number(digit)]}
-            contentFit="fill"
-            style={{
-              width: width * COLS,
-              height: height * ROWS,
-              transform: [{ translateX: -(DIGIT_FULL % COLS) * width }, { translateY: -Math.floor(DIGIT_FULL / COLS) * height }],
-            }}
-          />
-        </View>
-      ))}
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   sky: { zIndex: SKY },
   window: { position: 'absolute', overflow: 'hidden' },
@@ -304,6 +251,4 @@ const styles = StyleSheet.create({
   rocket: { position: 'absolute', left: 0, top: 0, width: 0, height: 0 },
   spark: { position: 'absolute', backgroundColor: PIXEL.white },
   tail: { backgroundColor: PIXEL.yellow },
-  count: { position: 'absolute', left: 0, right: 0, flexDirection: 'row', justifyContent: 'center' },
-  digit: { overflow: 'hidden' },
 });

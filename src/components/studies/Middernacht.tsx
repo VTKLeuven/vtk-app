@@ -14,17 +14,19 @@ import Animated, {
 
 import type { NewYearMoment } from '../../blokken/middernacht';
 import {
-  BURST,
   BURST_KINDS,
+  BURST_SHEETS,
   DIGIT,
+  DIGIT_FULL,
   RISE_SECONDS,
   SLOTS,
   STILL_SHOTS,
   countdownAt,
-  countdownFrame,
+  burstFrame,
+  digitFrame,
   flashAt,
   shotAt,
-  yearFrame,
+  yearAge,
   type BurstKind,
 } from '../../blokken/vuurwerk';
 import { PIXEL } from '../../theme/tokens';
@@ -32,10 +34,10 @@ import { PIXEL } from '../../theme/tokens';
 /**
  * Het vuurwerk van oudejaarsnacht, in de lucht boven elk eiland (`BlokEiland.tsx`) en boven de werf
  * (`BlokBezig.tsx`): de laatste tien seconden tellen af, op middernacht gaan er drie pijlen samen open,
- * en dan staat het nieuwe jaar er in vonken. Een halfuur lang, in golven, met een slotstuk.
+ * en dan staat het nieuwe jaar er in vonken. Het aftellen en het jaar zijn de cijfers van de avond (`Vuurwerk.tsx`). Een halfuur lang, in golven, met een slotstuk.
  *
  * Wat er wanneer hangt, zegt `src/blokken/vuurwerk.ts`. Een knal is een blad met beelden dat achter een
- * venster schuift (`scripts/blokken/middernacht.py`), dus de hele show zijn een dertigtal views, op een
+ * venster schuift (`scripts/blokken/middernacht.py` en `vuurwerk.py`), dus de hele show zijn een dertigtal views, op een
  * eiland van twintig gebouwen even goed als op een van vierhonderd. Alles beweegt op de UI-thread en
  * staat stil zodra je het scherm verlaat. Wie minder beweging vraagt, krijgt een stil beeld zonder
  * aftellen.
@@ -48,9 +50,22 @@ const SHEETS: Record<BurstKind, number> = {
   wilg: require('../../../assets/blokken/middernacht-wilg.png'),
   ring: require('../../../assets/blokken/middernacht-ring.png'),
   groen: require('../../../assets/blokken/middernacht-groen.png'),
+  paars: require('../../../assets/blokken/vuurwerk-paars.png'),
+  hart: require('../../../assets/blokken/vuurwerk-hart.png'),
 };
-const DIGITS: number = require('../../../assets/blokken/middernacht-cijfers.png');
-const ROWS = Math.ceil(BURST.frames / BURST.columns);
+const DIGITS: number[] = [
+  require('../../../assets/blokken/vuurwerk-0.png'),
+  require('../../../assets/blokken/vuurwerk-1.png'),
+  require('../../../assets/blokken/vuurwerk-2.png'),
+  require('../../../assets/blokken/vuurwerk-3.png'),
+  require('../../../assets/blokken/vuurwerk-4.png'),
+  require('../../../assets/blokken/vuurwerk-5.png'),
+  require('../../../assets/blokken/vuurwerk-6.png'),
+  require('../../../assets/blokken/vuurwerk-7.png'),
+  require('../../../assets/blokken/vuurwerk-8.png'),
+  require('../../../assets/blokken/vuurwerk-9.png'),
+];
+const DIGIT_ROWS = DIGIT.frames / DIGIT.columns;
 
 /** De seconden sinds middernacht, op de UI-thread; loopt enkel zolang het scherm open staat. */
 export function useShowClock(moment: NewYearMoment, running: boolean): SharedValue<number> {
@@ -132,7 +147,7 @@ type Place = { clock: SharedValue<number>; width: number; sky: number; pixel: nu
 /** Het midden van een knal, in punten: met plaats voor zijn halve breedte links, rechts en boven. */
 function centre(x: number, y: number, size: number, width: number, sky: number, pixel: number) {
   'worklet';
-  const reach = Math.min(BURST.middle * size * pixel, width * 0.3);
+  const reach = Math.min(BURST_SHEETS[0].middle * size * pixel, width * 0.3);
   const side = Math.min(reach * 0.8, width * 0.24);
   const top = Math.min(reach, sky * 0.6);
   return { cx: side + x * (width - 2 * side), cy: top + y * Math.max(0, sky - top) };
@@ -140,12 +155,15 @@ function centre(x: number, y: number, size: number, width: number, sky: number, 
 
 /** Eén plaats in de show: de pijl die stijgt, en de knal. */
 function Shot({ index, clock, width, sky, floor, pixel }: Place & { index: number; floor: number }) {
-  const w = BURST.w * pixel;
-  const h = BURST.h * pixel;
+  const sheet = BURST_SHEETS[SLOTS[index].kind];
+  const dot = pixel * sheet.scale;
+  const w = sheet.w * dot;
+  const h = sheet.h * dot;
+  const rows = sheet.frames / sheet.columns;
   const rocket = useAnimatedStyle(() => {
     const shot = shotAt(index, clock.value);
     if (!shot.on || shot.age >= 0) return { opacity: 0 };
-    const { cx, cy } = centre(shot.x, shot.y, shot.size, width, sky, pixel);
+    const { cx, cy } = centre(shot.x, shot.y, shot.size * sheet.scale, width, sky, pixel);
     const left = -shot.age / RISE_SECONDS;
     // Snel weg en traag aan de top, met een kleine slingering.
     const x = cx + shot.from * width * left + Math.sin(shot.age * 19) * pixel * left;
@@ -158,20 +176,20 @@ function Shot({ index, clock, width, sky, floor, pixel }: Place & { index: numbe
   const place = useAnimatedStyle(() => {
     const shot = shotAt(index, clock.value);
     if (!shot.on || shot.age < 0) return { opacity: 0 };
-    const { cx, cy } = centre(shot.x, shot.y, shot.size, width, sky, pixel);
+    const { cx, cy } = centre(shot.x, shot.y, shot.size * sheet.scale, width, sky, pixel);
     return {
       opacity: 1,
       transform: [
         { translateX: cx - w / 2 },
-        { translateY: cy - BURST.middle * pixel - (h / 2 - BURST.middle * pixel) * (1 - shot.size) },
+        { translateY: cy - sheet.middle * dot - (h / 2 - sheet.middle * dot) * (1 - shot.size) },
         { scale: shot.size },
       ],
     };
   });
   const film = useAnimatedStyle(() => {
     const { age } = shotAt(index, clock.value);
-    const frame = Math.min(BURST.frames - 1, Math.max(0, Math.floor(age * BURST.fps)));
-    return { transform: [{ translateX: -(frame % BURST.columns) * w }, { translateY: -Math.floor(frame / BURST.columns) * h }] };
+    const frame = burstFrame(sheet, age);
+    return { transform: [{ translateX: -(frame % sheet.columns) * w }, { translateY: -Math.floor(frame / sheet.columns) * h }] };
   });
   return (
     <>
@@ -181,7 +199,7 @@ function Shot({ index, clock, width, sky, floor, pixel }: Place & { index: numbe
         ))}
       </Animated.View>
       <Animated.View style={[styles.window, { width: w, height: h }, place]}>
-        <Animated.View style={[styles.anchor, { width: w * BURST.columns, height: h * ROWS }, film]}>
+        <Animated.View style={[styles.anchor, { width: w * sheet.columns, height: h * rows }, film]}>
           <Image source={SHEETS[BURST_KINDS[SLOTS[index].kind]]} contentFit="fill" style={styles.fill} />
         </Animated.View>
       </Animated.View>
@@ -200,21 +218,23 @@ const TAIL = [
 const TAIL_AT = TAIL.map((_, at) => TAIL.slice(0, at).reduce((total, part) => total + part.long, 0));
 
 function StillShot({ shot, width, sky, pixel }: Omit<Place, 'clock'> & { shot: (typeof STILL_SHOTS)[number] }) {
-  const w = BURST.w * pixel * shot.size;
-  const h = BURST.h * pixel * shot.size;
+  const sheet = BURST_SHEETS[shot.kind];
+  const dot = pixel * sheet.scale * shot.size;
+  const w = sheet.w * dot;
+  const h = sheet.h * dot;
   const { cx, cy } = centre(shot.x, shot.y, shot.size, width, sky, pixel);
   return (
-    <View style={[styles.window, { left: cx - w / 2, top: cy - BURST.middle * pixel * shot.size, width: w, height: h }]}>
+    <View style={[styles.window, { left: cx - w / 2, top: cy - sheet.middle * dot, width: w, height: h }]}>
       <Image
         source={SHEETS[BURST_KINDS[shot.kind]]}
         contentFit="fill"
         style={[
           styles.anchor,
           {
-            width: w * BURST.columns,
-            height: h * ROWS,
-            left: -(shot.frame % BURST.columns) * w,
-            top: -Math.floor(shot.frame / BURST.columns) * h,
+            width: w * sheet.columns,
+            height: (h * sheet.frames) / sheet.columns,
+            left: -(shot.frame % sheet.columns) * w,
+            top: -Math.floor(shot.frame / sheet.columns) * h,
           },
         ]}
       />
@@ -226,65 +246,87 @@ function StillShot({ shot, width, sky, pixel }: Omit<Place, 'clock'> & { shot: (
 const TEXT_AT = 0.38;
 type Text = { clock: SharedValue<number>; width: number; textAt: number; pixel: number };
 
+/** Zo breed is een beeld van een cijfer: een deel van de lucht, en nooit zo groot dat het er boven uitvalt. */
+const digitWidth = (share: number, width: number, pixel: number, textAt: number) =>
+  Math.min(width * share, pixel * 170 * share, textAt * 1.3);
+
+/** Een cijfer uit vonken; `top` en `left` zijn waar zijn midden staat. */
+function Digit({ digit, width, left, top, style }: { digit: number; width: number; left: number; top: number; style: object }) {
+  const height = (width * DIGIT.h) / DIGIT.w;
+  const pixel = width / DIGIT.w;
+  return (
+    <View style={[styles.window, { left: left - DIGIT.x * pixel, top: top - DIGIT.y * pixel, width, height }]}>
+      <Animated.View style={[styles.anchor, { width: width * DIGIT.columns, height: height * DIGIT_ROWS }, style]}>
+        <Image source={DIGITS[digit]} contentFit="fill" style={styles.fill} />
+      </Animated.View>
+    </View>
+  );
+}
+
+/** Het blad van een cijfer op beeld `frame`, en niets bij -1. */
+function onFrame(frame: number, width: number) {
+  'worklet';
+  const at = Math.max(0, frame);
+  return {
+    opacity: frame < 0 ? 0 : 1,
+    transform: [{ translateX: -(at % DIGIT.columns) * width }, { translateY: (-Math.floor(at / DIGIT.columns) * width * DIGIT.h) / DIGIT.w }],
+  };
+}
+
 function Year({ year, clock, width, textAt, pixel, still }: Text & { year: number; still: boolean }) {
-  const size = pixel * 1.5;
+  const size = digitWidth(0.21, width, pixel, textAt);
   const digits = String(year).split('');
-  const total = (DIGIT.step * (digits.length - 1) + DIGIT.w) * size;
   return (
-    <View style={[styles.anchor, { left: Math.round((width - total) / 2), top: textAt - (DIGIT.h * size) / 2 }]}>
+    <>
       {digits.map((digit, at) => (
-        <YearDigit key={at} digit={Number(digit)} at={at} clock={clock} size={size} still={still} />
+        <YearDigit
+          key={at}
+          digit={Number(digit)}
+          at={at}
+          clock={clock}
+          width={size}
+          left={width / 2 + (at - (digits.length - 1) / 2) * size * 1.07}
+          top={textAt}
+          still={still}
+        />
       ))}
-    </View>
+    </>
   );
 }
 
-function YearDigit({ digit, at, clock, size, still }: { digit: number; at: number; clock: SharedValue<number>; size: number; still: boolean }) {
+function YearDigit({ digit, at, clock, width, left, top, still }: { digit: number; at: number; clock: SharedValue<number>; width: number; left: number; top: number; still: boolean }) {
   // Van links naar rechts, telkens een fractie later.
-  const frame = useAnimatedStyle(() => {
-    const now = still ? DIGIT.hold : yearFrame(clock.value - at * 0.12);
-    return { opacity: now < 0 ? 0 : 1, transform: [{ translateX: -Math.max(0, now) * DIGIT.w * size }] };
+  const style = useAnimatedStyle(() => {
+    const age = yearAge(clock.value - at * 0.14);
+    return onFrame(still ? DIGIT_FULL : digitFrame(age), width);
   });
-  return (
-    <View style={[styles.window, { left: at * DIGIT.step * size, width: DIGIT.w * size, height: DIGIT.h * size }]}>
-      <Animated.View style={[styles.anchor, { top: -digit * DIGIT.h * size, width: DIGIT.w * DIGIT.frames * size, height: DIGIT.h * 10 * size }, frame]}>
-        <Image source={DIGITS} contentFit="fill" style={styles.fill} />
-      </Animated.View>
-    </View>
-  );
+  return <Digit digit={digit} width={width} left={left} top={top} style={style} />;
 }
 
+/** De laatste tien seconden in grote cijfers. Alle cijfers staan klaar; enkel dat van nu is te zien. */
 function Countdown({ clock, width, textAt, pixel }: Text) {
-  const size = pixel * 2;
+  const size = digitWidth(0.3, width, pixel, textAt);
   return (
-    <View style={[styles.anchor, { left: Math.round((width - DIGIT.w * size) / 2), top: textAt - (DIGIT.h * size) / 2 }]}>
-      <CountDigit tens clock={clock} size={size} />
-      <CountDigit clock={clock} size={size} />
-    </View>
+    <>
+      <CountDigit digit={1} clock={clock} width={size} left={width / 2 - size / 2} top={textAt} tens />
+      {DIGITS.map((_, digit) => (
+        <CountDigit key={digit} digit={digit} clock={clock} width={size} left={width / 2} top={textAt} />
+      ))}
+    </>
   );
 }
 
-function CountDigit({ tens = false, clock, size }: { tens?: boolean; clock: SharedValue<number>; size: number }) {
-  const place = useAnimatedStyle(() => {
+function CountDigit({ digit, clock, width, left, top, tens = false }: { digit: number; clock: SharedValue<number>; width: number; left: number; top: number; tens?: boolean }) {
+  const style = useAnimatedStyle(() => {
     const count = countdownAt(clock.value);
-    // Enkel bij 10 staan er twee cijfers, en dan schuiven ze elk een halve plaats opzij.
-    const shift = count >= 10 ? (tens ? -0.5 : 0.5) : 0;
-    return { opacity: count === 0 || (tens && count < 10) ? 0 : 1, transform: [{ translateX: shift * DIGIT.step * size }] };
+    const on = count > 0 && (tens ? count >= 10 : count % 10 === digit);
+    return onFrame(on ? DIGIT_FULL : -1, width);
   });
-  const film = useAnimatedStyle(() => {
-    const count = countdownAt(clock.value);
-    return {
-      transform: [
-        { translateX: -countdownFrame(clock.value) * DIGIT.w * size },
-        { translateY: -(tens ? Math.floor(count / 10) : count % 10) * DIGIT.h * size },
-      ],
-    };
-  });
+  // Enkel bij 10 staan er twee cijfers: de 1 links, en de 0 schuift een halve plaats naar rechts.
+  const place = useAnimatedStyle(() => ({ transform: [{ translateX: !tens && countdownAt(clock.value) >= 10 ? width / 2 : 0 }] }));
   return (
-    <Animated.View style={[styles.window, { width: DIGIT.w * size, height: DIGIT.h * size }, place]}>
-      <Animated.View style={[styles.anchor, { width: DIGIT.w * DIGIT.frames * size, height: DIGIT.h * 10 * size }, film]}>
-        <Image source={DIGITS} contentFit="fill" style={styles.fill} />
-      </Animated.View>
+    <Animated.View style={[styles.anchor, place]}>
+      <Digit digit={digit} width={width} left={left} top={top} style={style} />
     </Animated.View>
   );
 }

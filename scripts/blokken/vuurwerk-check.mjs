@@ -83,7 +83,12 @@ flashes.forEach((start, index) => {
 
 // Elk beeld bestaat op zijn blad.
 for (let t = -12; t < 400; t += 0.01) {
-  assert.ok(v.yearFrame(t) >= -1 && v.yearFrame(t) < v.DIGIT.frames);
-  assert.ok(v.countdownFrame(t) >= 0 && v.countdownFrame(t) < v.DIGIT.frames);
+  assert.ok(v.digitFrame(v.yearAge(t)) >= -1 && v.digitFrame(v.yearAge(t)) < v.DIGIT.frames);
+}
+assert.ok(v.yearAge(2) >= 0 && v.yearAge(18) >= 0 && v.yearAge(62) >= 0 && v.yearAge(-1) === -1, 'het jaar komt terug');
+assert.equal(v.BURST_SHEETS.length, v.BURST_KINDS.length);
+for (const sheet of v.BURST_SHEETS) {
+  assert.equal(v.burstFrame(sheet, 0), 0);
+  assert.equal(v.burstFrame(sheet, sheet.life), sheet.frames - 1);
 }
 console.log(`Het vuurwerk klopt: middernacht in Brussel, dertig minuten, hoogstens ${longest.toFixed(0)} s stil.`);

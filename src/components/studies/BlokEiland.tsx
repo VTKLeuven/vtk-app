@@ -530,7 +530,8 @@ export const Island = memo(function Island({
             ))}
           </Weerschijn>
         ) : null}
-        {fireworks && alive && !atMidnight ? (
+        {/* De losse pijlen van de avond gaan door tot het aftellen, ook in de laatste minuut. */}
+        {fireworks && alive && (!atMidnight || fireworks.phase === 'avond') ? (
           <Vuurwerk newYear={fireworks} clock={clock} still={still} width={width} height={(headroom + ground.h) * scale} />
         ) : null}
       </View>

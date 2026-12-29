@@ -916,19 +916,21 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
   doe je door de datum van het toestel op 25 december te zetten.
   **Oud en nieuw** (29 december 2026, 5A en 5B uit https://claude.ai/artifact/AVSwND5KzToAVpHu7XeJPN,
   `src/blokken/nieuwjaar.ts` en `Vuurwerk.tsx`): boven elk eiland gaat er op 31 december vanaf het
-  donker af en toe een pijl af, de laatste tien seconden tellen af in de lucht, om middernacht is er
-  een half uur groot vuurwerk, en heel 1 januari staat het nieuwe jaar in vonken boven de stad, die
+  donker af en toe een pijl af, tot aan het aftellen, en heel 1 januari staat het nieuwe jaar in vonken boven de stad, die
   daarvoor die dag nacht blijft (`useDarkness`). Het jaartal komt uit de datum, dus er hoeft nooit
-  iets aangepast te worden. De ontploffingen en de tien cijfers zijn vellen met beelden uit
+  iets aangepast te worden. De ontploffingen en de tien cijfers (ook die van het aftellen) zijn vellen met beelden uit
   `scripts/blokken/vuurwerk.py`. Geen uitleg erbij; dat vroeg de gebruiker zo.
-  Rond middernacht neemt `Middernacht.tsx` het over (hieronder), in dezelfde lucht: het aftellen en het
-  halfuur erna in `Vuurwerk.tsx` zie je enkel nog als de klok van je toestel fout staat.
+  Het aftellen en het halfuur na middernacht zijn van `Middernacht.tsx` (hieronder), in dezelfde lucht.
+  De gebruiker koos die mix op 29 december 2026 uit beide ontwerpen
+  (https://claude.ai/artifact/3YViB8YvZ69C5x4K8GVszH): hou de losse pijlen, de grote cijfers en 1 januari.
   **Oudejaarsnacht** (28 december 2026): van 1 januari 00:00 tot 00:30 in Brussel is er vuurwerk boven elk
-  eiland waar leven is en boven de werf, elk jaar vanzelf, met de laatste tien seconden aftellen. Alles volgt
+  eiland waar leven is en boven de werf, elk jaar vanzelf, met de laatste tien seconden aftellen. Het aftellen
+  en het jaar (de eerste minuut om de zestien seconden, daarna elke minuut) gebruiken de cijfers van de avond,
+  en de paarse knal en het hartje van de avond doen mee. Alles volgt
   uit de klok (`src/blokken/vuurwerk.ts`, zonder imports, want burgieclan heeft er een kopie van;
   `contract:check` kijkt het na), `middernacht.ts` zegt een scherm dat al open stond wanneer het begint en
   volgt de klok van de server als die van het toestel fout staat, `Middernacht.tsx` tekent het, en de bladen
-  maakt `scripts/blokken/middernacht.py`. **Wie om middernacht blokte, krijgt de vuurwerkhoed**, die niet te
+  maakt `scripts/blokken/middernacht.py` (en `vuurwerk.py` voor de cijfers, paars en hart). **Wie om middernacht blokte, krijgt de vuurwerkhoed**, die niet te
   koop is: de site beslist dat uit je sessies (`studyNewYear.ts`), geeft hem als `gift` in het overzicht, en
   `BlokNieuwjaar.tsx` toont hem één keer, nooit over een blad of `BlokKlaar` (twee modals tegelijk laten op
   iOS de tab vastlopen, vandaar `useSheetOpen`). **Naspelen**: developer mode aan, en dan onderaan Meer ›
