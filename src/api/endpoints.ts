@@ -89,6 +89,11 @@ import type {
   AppStudyForgottenBreak,
   AppStudyBuildChanged,
   AppStudyRuinCleared,
+  AppStudyRuinCart,
+  AppStudyGroupRuins,
+  AppStudyKeepsakes,
+  AppStudyWall,
+  AppStudyWallPixel,
   AppStudyLandmarkKey,
   AppStudyMode,
   AppStudyMemberIsland,
@@ -740,9 +745,36 @@ export function buyStudyFreeDay(date: string): Promise<AppStudyOverview> {
   return apiFetch(studyApi('/studeren/vrije-dag'), { method: 'POST', body: { date } });
 }
 
-/** Een ruïne van je eiland laten ruimen, voor `STUDY_RUIN_CLEAR_PRICE` bakstenen. */
-export function clearStudyRuin(id: string): Promise<AppStudyRuinCleared> {
-  return apiFetch(appApi(`/studeren/ruines/${encodeURIComponent(id)}`), { method: 'DELETE' });
+/** Zelf een ruïne van je eiland ruimen, voor `price` bakstenen (`AppStudyRuin.self`); klopt die prijs niet meer, dan gebeurt er niets. */
+export function clearStudyRuin(id: string, price: number): Promise<AppStudyRuinCleared> {
+  return apiFetch(appApi(`/studeren/ruines/${encodeURIComponent(id)}?prijs=${price}`), { method: 'DELETE' });
+}
+
+/** Een kar puin nemen bij een groepsgenoot of vriend, voor `STUDY_RUIN_CART_PRICE` (29 december 2026). */
+export function takeRuinCart(groupId: string, userId: string, buildId: string): Promise<AppStudyRuinCart> {
+  return apiFetch(
+    appApi(`/studeren/groepen/${encodeURIComponent(groupId)}/leden/${encodeURIComponent(userId)}/ruines/${encodeURIComponent(buildId)}`),
+    { method: 'POST' },
+  );
+}
+
+/** Bij wie in de groep je nu een kar puin kan nemen. */
+export function fetchStudyGroupRuins(groupId: string): Promise<AppStudyGroupRuins> {
+  return apiFetch(appApi(`/studeren/groepen/${encodeURIComponent(groupId)}/puin`));
+}
+
+/** De muur van een groep: samen één tekening, een pixel per kwartier studeren. */
+export function fetchStudyWall(groupId: string): Promise<AppStudyWall> {
+  return apiFetch(appApi(`/studeren/groepen/${encodeURIComponent(groupId)}/muur`));
+}
+
+export function paintStudyWall(groupId: string, pixels: AppStudyWallPixel[]): Promise<AppStudyWall> {
+  return apiFetch(appApi(`/studeren/groepen/${encodeURIComponent(groupId)}/muur`), { method: 'POST', body: { pixels } });
+}
+
+/** Alles wat je ooit op je eiland kreeg: je plakboek en je boeket. */
+export function fetchStudyKeepsakes(): Promise<AppStudyKeepsakes> {
+  return apiFetch(appApi('/studeren/bezoek'));
 }
 
 /** Twee gebouwen op je eiland van plaats wisselen (26 december 2026). */

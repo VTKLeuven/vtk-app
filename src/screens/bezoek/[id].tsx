@@ -14,25 +14,26 @@ import { isChristmas, themeToday } from '../../blokken/kerst';
 import { lookAt } from '../../blokken/sprites';
 import { HeadScroll } from '../../components/HeadScroll';
 import { YellowHead } from '../../components/YellowHead';
+import { VisitRuin, ruinProgress } from '../../components/studies/BlokPuin';
 import { FigureTile, FLOWER_NAMES, FlowerTile, NOTE_NAMES, NOTE_TILES, NoteRow, noteFigures } from '../../components/studies/BlokBezoek';
+import { TapName } from '../../components/studies/TapName';
 import { DrawingBoard } from '../../components/studies/DrawingBoard';
 import { Island } from '../../components/studies/BlokEiland';
 import { EilandViewer } from '../../components/studies/EilandViewer';
 import { LandmarkImage, ProgressBar } from '../../components/studies/blokArt';
 import { Button, Card, CardList, ErrorState, Loading, SectionHeading, StaleNotice } from '../../components/ui';
 import { t } from '../../i18n';
+import { useApp } from '../../state/app';
 import { IS_DARK } from '../../theme/mode';
 import { COLORS, FONTS, PIXEL, RADIUS, SPACING, TYPE } from '../../theme/tokens';
 import { useScreenSize } from '../../layout';
-
-/** Hoe hoog een ruïne stond voor ze instortte, zie je op bezoek niet: ze staat er als die van een werf over de helft. */
-const WERF = 0.6;
 
 /**
  * Op bezoek bij een groepsgenoot (december 2026): zijn eiland, wat er al ligt, en zelf iets
  * achterlaten. Een bloem, een tekening op een muurtje of een briefje aan de deur, één per dag.
  * De bloem kies je uit zestien, en de tekening maak je zelf op hetzelfde blad als je avatar
  * (`DrawingBoard`); enkel jij en wie ze krijgt, zien ze (december 2026).
+ * Ligt er puin, dan kan je er een kar van nemen (29 december 2026, `BlokPuin.tsx`).
  * Via een groep die jullie delen, ook de praesidiumgroep; de server beslist (`lib/app-api/studyNotes.ts`).
  */
 export default function BezoekScreen() {
@@ -42,15 +43,14 @@ export default function BezoekScreen() {
   const { width } = useScreenSize();
   const [drawingNow, setDrawingNow] = useState(false);
   const [zoomed, setZoomed] = useState(false);
-  const [fullName, setFullName] = useState(false);
+  const [picked, setPicked] = useState<string | null>(null);
+  const { viewer } = useApp();
   const resource = useResource('studeren-bezoek', () => fetchStudyMemberIsland(groupId, userId), `${groupId}:${userId}`);
   const { reload } = resource;
   const island = resource.data;
   const dusk = useDarkness();
   const festivity = useFestivity();
-  // Een tik op de titel toont de volledige naam (`TapName` doet dat in een zin).
-  const canExpand = Boolean(island?.fullName && island.fullName !== island.name);
-  const name = (canExpand && fullName ? island?.fullName : island?.name) ?? t('je groepsgenoot', 'your group member');
+  const name = island?.name ?? t('je groepsgenoot', 'your group member');
   // Binnen de kaart: de rand van het scherm, de kaart en haar binnenkant eraf.
   const inner = Math.min(width, 560) - SPACING.lg * 2 - SPACING.lg * 2;
   const boardWidth = Math.min(inner, 360);
@@ -63,7 +63,7 @@ export default function BezoekScreen() {
         ? island.builds.map((build) => ({
             key: build.id,
             building: build.building,
-            progress: build.completed ? 1 : WERF,
+            progress: build.completed ? 1 : ruinProgress(build.building, build.seconds, build.ruin),
             ruin: !build.completed,
           }))
         : [],
@@ -81,7 +81,18 @@ export default function BezoekScreen() {
     [island],
   );
 
-  const renderIsland = (islandWidth: number, alive: boolean) =>
+  // Puin dat je kan helpen ruimen, of waar je al een kar van nam; een ruïne zonder helpers is van de eigenaar zelf.
+  const ruins = useMemo(
+    () => (island?.builds ?? []).flatMap((build) => (build.ruin && build.ruin.carts > 0 ? [{ ...build, ruin: build.ruin }] : [])),
+    [island],
+  );
+  const pickedRuin = ruins.find((build) => build.id === picked) ?? null;
+  const onTaken = (cleared: boolean) => {
+    if (cleared) setPicked(null);
+    void reload();
+  };
+
+  const renderIsland = (islandWidth: number, alive: boolean, onPlot?: (key: string) => void) =>
     island ? (
       <Island
         plots={islandPlots}
@@ -92,6 +103,7 @@ export default function BezoekScreen() {
         alive={alive}
         festivity={festivity}
         figures={islandFigures}
+        onPlot={onPlot}
         label={t(`Het eiland van ${island.name}`, `${island.name}'s island`)}
       />
     ) : null;
@@ -102,8 +114,13 @@ export default function BezoekScreen() {
         <YellowHead
           title={t(`Bij ${name}`, `At ${name}'s`)}
           back
-          onTitlePress={canExpand ? () => setFullName((shown) => !shown) : undefined}
-          titleHint={fullName ? t('Toont de korte naam', 'Shows the short name') : t('Toont de volledige naam', 'Shows the full name')}
+          titleContent={
+            <>
+              {t('Bij ', 'At ')}
+              <TapName name={name} fullName={island?.fullName} onHead />
+              {t('', "'s")}
+            </>
+          }
         />
       }
       style={styles.root}
@@ -135,6 +152,15 @@ export default function BezoekScreen() {
           {island.builds.length === 0 ? (
             <Text style={styles.hint}>{t(`${island.name} bouwde nog niets.`, `${island.name} has not built anything yet.`)}</Text>
           ) : null}
+
+          {ruins
+            .filter((build) => build.ruin.canHelp)
+            .slice(0, 3)
+            .map((build) => (
+              <Card key={build.id}>
+                <VisitRuin groupId={groupId} userId={userId} build={build} you={viewer?.id} onTaken={onTaken} />
+              </Card>
+            ))}
 
           {/* Het grote bouwwerk waar die persoon nu naartoe studeert, en hoever het staat. */}
           {(() => {
@@ -191,9 +217,26 @@ export default function BezoekScreen() {
         <EilandViewer
           title={t(`Bij ${island.name}`, `At ${island.name}'s`)}
           dusk={dusk}
-          island={(islandWidth) => renderIsland(islandWidth, true)}
-          tappable={false}
-          onClose={() => setZoomed(false)}
+          island={(islandWidth) => renderIsland(islandWidth, true, setPicked)}
+          tappable={ruins.length > 0}
+          footer={
+            pickedRuin ? (
+              <Card>
+                <VisitRuin
+                  groupId={groupId}
+                  userId={userId}
+                  build={pickedRuin}
+                  you={viewer?.id}
+                  onTaken={onTaken}
+                  onClose={() => setPicked(null)}
+                />
+              </Card>
+            ) : null
+          }
+          onClose={() => {
+            setZoomed(false);
+            setPicked(null);
+          }}
         />
       ) : null}
     </HeadScroll>

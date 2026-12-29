@@ -7,15 +7,16 @@ import { Alert, AppState, Pressable, RefreshControl, StyleSheet, Text, View } fr
 
 import type {
   AppStudyBirds,
-  AppStudyLook,
   AppStudyFestivity,
   AppStudyGroup,
   AppStudyGroupBuild,
   AppStudyGroupCity,
+  AppStudyGroupRuins,
+  AppStudyWall,
   AppStudyMemberState,
   AppStudyOverview,
 } from '../../api/contract';
-import { fetchStudyGroupBoard, fetchStudyGroupCity, leaveStudyGroup, rejoinFriendsGroup, rejoinPraesidiumGroup } from '../../api/endpoints';
+import { fetchStudyGroupBoard, fetchStudyGroupCity, fetchStudyGroupRuins, fetchStudyWall, leaveStudyGroup, rejoinFriendsGroup, rejoinPraesidiumGroup } from '../../api/endpoints';
 import { messageFor, useKeptData, useResource } from '../../api/useResource';
 import { skyColor, useDarkness } from '../../blokken/daylight';
 import { useStudyOverview } from '../../blokken/keepAlive';
@@ -26,7 +27,7 @@ import { useStrollers, type Stroller } from '../../blokken/stroll';
 import { HeadScroll } from '../../components/HeadScroll';
 import { CARD_SHADOW } from '../../components/HomeSection';
 import { YellowHead, YellowHeadButton } from '../../components/YellowHead';
-import { Island, type IslandFigure, type IslandPerson } from '../../components/studies/BlokEiland';
+import { Island, type IslandFigure, type IslandMural, type IslandPerson } from '../../components/studies/BlokEiland';
 import { askForBreak, NudgeSheet } from '../../components/studies/BlokBerichten';
 import { BreakCard } from '../../components/studies/BlokPauze';
 import { anyBird, BirdsCard, birdsOf } from '../../components/studies/BlokVogels';
@@ -39,6 +40,9 @@ import { lockRequired } from '../../components/studies/BlokSlot';
 import { Card, CardList, ErrorState, Loading, SectionHeading, StaleNotice } from '../../components/ui';
 import { formatSpan } from '../../format';
 import { t } from '../../i18n';
+import { WallCard } from '../../components/studies/BlokMuur';
+import { RuinRow } from '../../components/studies/BlokPuin';
+import { useIslandWall } from '../../blokken/muur';
 import { GroupPhotoCard } from '../../components/studies/Figuur';
 import { GroupExams } from '../../components/studies/BlokExamens';
 import { useTabRouter } from '../../navigation';
@@ -59,6 +63,9 @@ const EMPTY_BUILDS: AppStudyGroupBuild[] = [];
 const EMPTY_FIGURES: IslandFigure[] = [];
 const EMPTY_PEOPLE: (IslandPerson | null)[] = [];
 const NOBODY: Stroller[] = [];
+const NO_RUINS: AppStudyGroupRuins['ruins'] = [];
+/** Zoveel ruïnes van groepsgenoten staan er hoogstens onder het eiland. */
+const MAX_RUINS = 5;
 /** Zoveel groepsgenoten wandelen er tegelijk over het eiland, naast jou. */
 const OUT = 4;
 
@@ -162,6 +169,15 @@ export default function StudiegroepScreen() {
   );
   const city = kept.data ?? fallback;
   const cityStale = kept.stale;
+  // De muur van de groep, en bij wie er puin ligt (29 december 2026). Al je vrienden samen hebben geen
+  // muur: die groep is voor iedereen een andere.
+  const wallResource = useResource('studiegroep-muur', () => fetchStudyWall(id), id, Boolean(group) && group?.kind !== 'allFriends');
+  const ruinsResource = useResource('studiegroep-puin', () => fetchStudyGroupRuins(id), id, Boolean(group));
+  const { reload: reloadWall } = wallResource;
+  const { reload: reloadRuins } = ruinsResource;
+  const wall = wallResource.data;
+  const hasWall = wall !== null;
+
   // De lopende periode ververst mee met het overzicht: een werf groeit, of raakt af.
   const overviewAt = overview?.now;
   const lastOverviewAt = useRef(overviewAt);
@@ -169,7 +185,9 @@ export default function StudiegroepScreen() {
     if (lastOverviewAt.current === overviewAt) return;
     lastOverviewAt.current = overviewAt;
     if (view.back === 0) void reloadCity();
-  }, [overviewAt, view.back, reloadCity]);
+    if (hasWall) void reloadWall();
+    void reloadRuins();
+  }, [overviewAt, view.back, reloadCity, hasWall, reloadWall, reloadRuins]);
 
   // Een vorige dag heeft zijn eigen vogels (22 december 2026); tot dan stonden er altijd die van
   // vandaag. Een vorige week of maand heeft er geen, en een oudere server stuurt ze niet mee.
@@ -194,6 +212,17 @@ export default function StudiegroepScreen() {
   const islandPlots = useMemo<Plot[]>(() => islandBuilds.map(groupPlot), [islandBuilds]);
   const islandLook = useMemo<Look>(() => lookAt(theme, dusk), [theme, dusk]);
   const now = view.back === 0;
+  const onOpenWall = useCallback(() => {
+    setZoomed(false);
+    router.push(`/muur/${id}`);
+  }, [router, id]);
+  const wallImage = useIslandWall(wall, islandLook);
+  const showWall = now && newestIsland;
+  const mural = useMemo<IslandMural | null>(
+    () => (showWall && wallImage ? { image: wallImage, onPress: onOpenWall } : null),
+    [showWall, wallImage, onOpenWall],
+  );
+  const onOpenRuin = useCallback((userId: string) => router.push(`/bezoek/${userId}?groep=${encodeURIComponent(id)}`), [router, id]);
   const figures = useMemo<IslandFigure[]>(
     () => (group && birds && newestIsland && !cityStale ? islandBirds(group, birds, islandBuilds) : EMPTY_FIGURES),
     [group, birds, newestIsland, cityStale, islandBuilds],
@@ -322,11 +351,12 @@ export default function StudiegroepScreen() {
         festivity={islandFestivity}
         figures={figures}
         people={people}
+        mural={mural}
         onPlot={setPicked}
         label={islandLabel}
       />
     ),
-    [islandPlots, islandLook, islandSize, islandFestivity, figures, people, islandLabel],
+    [islandPlots, islandLook, islandSize, islandFestivity, figures, people, mural, islandLabel],
   );
 
   if (!group || !overview) {
@@ -369,6 +399,11 @@ export default function StudiegroepScreen() {
         onIsland={setIslandPick}
         figures={figures}
         people={people}
+        mural={mural}
+        wall={wall}
+        ruins={ruinsResource.data?.ruins ?? NO_RUINS}
+        onOpenWall={onOpenWall}
+        onOpenRuin={onOpenRuin}
         onPeriod={onPeriod}
         onRefresh={onRefresh}
         onReload={onReload}
@@ -462,6 +497,11 @@ type StudiegroepBodyProps = {
   onIsland: (index: number) => void;
   figures: IslandFigure[];
   people: (IslandPerson | null)[];
+  mural: IslandMural | null;
+  wall: AppStudyWall | null;
+  ruins: AppStudyGroupRuins['ruins'];
+  onOpenWall: () => void;
+  onOpenRuin: (userId: string) => void;
   onPeriod: (scope: Scope, back: number) => void;
   onRefresh: () => void;
   onReload: () => Promise<void>;
@@ -501,6 +541,11 @@ const StudiegroepBody = memo(function StudiegroepBody({
   onIsland,
   figures,
   people,
+  mural,
+  wall,
+  ruins,
+  onOpenWall,
+  onOpenRuin,
   onPeriod,
   onRefresh,
   onReload,
@@ -609,6 +654,7 @@ const StudiegroepBody = memo(function StudiegroepBody({
           festivity={festivity}
           figures={figures}
           people={people}
+          mural={mural}
           label={islandLabel}
         />
         <View style={styles.zoomBadge} pointerEvents="none">
@@ -641,6 +687,20 @@ const StudiegroepBody = memo(function StudiegroepBody({
         </View>
       ) : null}
       <Text style={styles.hint}>{islandLine}</Text>
+      {ruins.length > 0 ? (
+        <CardList>
+          {ruins.slice(0, MAX_RUINS).map((entry) => (
+            <RuinRow key={entry.id} entry={entry} onPress={() => onOpenRuin(entry.userId)} />
+          ))}
+        </CardList>
+      ) : null}
+
+      {wall ? (
+        <>
+          <SectionHeading>{t('Jullie muur', 'Your wall')}</SectionHeading>
+          <WallCard wall={wall} onOpen={onOpenWall} />
+        </>
+      ) : null}
 
       <SectionHeading>{t('Groepsfoto', 'Group photo')}</SectionHeading>
       <GroupPhotoCard

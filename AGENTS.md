@@ -785,8 +785,16 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
   daarom ingestort (`ruinSprite`, `Plot.ruin`), getekend door `scripts/blokken/ruine.py` op twee
   hoogtes; de werf die nu gebouwd wordt, blijft een werf met kraan. Na het stoppen gaat de
   instorting (`BlokInstorting.tsx`) over in die ruïne. Op Mijn Leuven ruim je ze in de kaart van
-  het perceel voor `STUDY_RUIN_CLEAR_PRICE` (10) bakstenen (`DELETE /studeren/ruines/:id`); de site
-  zet dan `clearedAt` en laat ze weg uit elk eiland, maar je tijd, muntjes en cijfers blijven.
+  het perceel (`DELETE /studeren/ruines/:id?prijs=`); de site zet dan `clearedAt` en laat ze weg uit
+  elk eiland, maar je tijd, muntjes en cijfers blijven.
+  **Puin ruimen doe je sinds 29 december 2026 samen** (4C uit
+  https://claude.ai/artifact/AVSwND5KzToAVpHu7XeJPN, `BlokPuin.tsx`, `studyRuins.ts` op de site): een ruïne
+  is een paar karren, en elke groepsgenoot of vriend neemt er op bezoek hoogstens één, voor 1 baksteen.
+  Hoeveel karren (1 tot 5, `studyRuinCarts`), hangt af van hoeveel anderen in je groepen en bij je
+  vrienden de laatste week studeerden. De eerste week kan je het niet zelf; daarna wel, voor 100
+  bakstenen. Wie niemand heeft, ruimt meteen zelf voor 10. De server zegt dat allemaal in
+  `AppStudyBuild.ruin`; reken het hier niet na. Elke kar maakt de ruïne op het eiland kleiner, en onder
+  het eiland van een groep staat bij wie er puin ligt.
   **Een groot bouwwerk waar je enkel naar keek, laat geen werf achter** (28 december 2026, intake #73):
   wissel je terwijl je teller loopt, dan verhuist de hele sessie mee, en een onafgewerkt bouwwerk met
   minder dan een uur staat enkel op je eiland zolang het je keuze is (`landmarksOnIsland` op de site).
@@ -883,7 +891,7 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
   van de achternaam erbij (`shortNames`). **Op een briefje, een succeswens, een vraag om pauze, bij een
   eiland en in de meldingen kiest de site de naam** (29 december 2026, intake #77): enkel de voornaam, en de
   initialen erbij als je meer dan een persoon met die voornaam op bezoek kan krijgen, uit al je groepen en
-  je vrienden samen (`visitorNames`). Een tik op zo'n naam toont de volledige (`TapName`, `fullName`);
+  je vrienden samen (`visitorNames`). Een tik op zo'n naam, in een zacht vlakje, toont de volledige (`TapName`, `fullName`), ook bij de rare vogels en bij de examens van je groep;
   in de ranglijst opent een tik de cijfers, met de volledige naam bovenaan. De avatars per
   studierichting tekent `scripts/blokken/richtingen.py`; ze staan op de plank Burgie.
   De panda heeft drie tekeningen (12 december 2026): wie hem kocht, kiest in de winkel welke hij
@@ -906,6 +914,15 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
   enkel een beeld: het thema dat je kocht blijft wat de server zegt, en de winkel
   (`blok-winkel.tsx`) toont elk thema zoals het is, dus gebruik daar geen `themeToday`. Testen
   doe je door de datum van het toestel op 25 december te zetten.
+  **Oud en nieuw** (29 december 2026, 5A en 5B uit https://claude.ai/artifact/AVSwND5KzToAVpHu7XeJPN,
+  `src/blokken/nieuwjaar.ts` en `Vuurwerk.tsx`): boven elk eiland gaat er op 31 december vanaf het
+  donker af en toe een pijl af, de laatste tien seconden tellen af in de lucht, om middernacht is er
+  een half uur groot vuurwerk, en heel 1 januari staat het nieuwe jaar in vonken boven de stad, die
+  daarvoor die dag nacht blijft (`useDarkness`). Het jaartal komt uit de datum, dus er hoeft nooit
+  iets aangepast te worden. De ontploffingen en de tien cijfers zijn vellen met beelden uit
+  `scripts/blokken/vuurwerk.py`. Geen uitleg erbij; dat vroeg de gebruiker zo.
+  Rond middernacht neemt `Middernacht.tsx` het over (hieronder), in dezelfde lucht: het aftellen en het
+  halfuur erna in `Vuurwerk.tsx` zie je enkel nog als de klok van je toestel fout staat.
   **Oudejaarsnacht** (28 december 2026): van 1 januari 00:00 tot 00:30 in Brussel is er vuurwerk boven elk
   eiland waar leven is en boven de werf, elk jaar vanzelf, met de laatste tien seconden aftellen. Alles volgt
   uit de klok (`src/blokken/vuurwerk.ts`, zonder imports, want burgieclan heeft er een kopie van;
@@ -1001,6 +1018,20 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
   meer bij (`refused`), dan staat dat in een zin op Home. Wat anderen al invulden, staat onder de velden en
   dicht, zodat je eerst zelf typt; formules worden er gewone tekens (`src/formulaText.ts`, nagekeken door
   `scripts/formules.mjs` in `contract:check`). Toon enkel een "+12" als de server het zegt (`coins`, `coming`).
+  **Plakboek en boeket** (29 december 2026, 1A, 2B en 2C uit
+  https://claude.ai/artifact/AVSwND5KzToAVpHu7XeJPN): alles wat anderen ooit op je eiland achterlieten, ook
+  wat er al lang niet meer staat (`GET /studeren/bezoek`), als twee tegels op Mijn Leuven. `plakboek.tsx`
+  toont tekeningen en briefjes per maand; `boeket.tsx` de bloemen in papier per blok, waar een tik op een
+  bloem zegt van wie ze komt, of per persoon in een potje op een schap. De tekeningen en maten maakt
+  `scripts/blokken/boeket.py`, waar elke bloem komt staat in `src/blokken/boeket.ts` (drie maten papier,
+  hoogstens 110 bloemen). Zet er geen aantallen of uitleg bij: dat wilde de gebruiker uitdrukkelijk niet.
+  **De muur van een groep** (29 december 2026, 3A uit hetzelfde canvas): samen één tekening, een pixel per
+  kwartier studeren, in `muur/[id].tsx` en op een vrij perceel van het eiland van de groep
+  (`src/blokken/muur.ts` tekent ze op het toestel). Ze groeit met hoeveel leden er de laatste week
+  studeerden, van 64 bij 32 tot 256 bij 128 (`studyWallScale`), en wordt nooit kleiner. Een plaats telt
+  daarom vanaf het midden. Je tekent in een stuk van 25 bij 25; het kader op de hele muur erboven kiest
+  welk. De groep met al je vrienden heeft geen muur. `useHideTabBar` haalt er de tabbalk weg, want de muur
+  neemt elke veeg en scrollen gaat er dus moeilijk.
   **VTK-dagen op het eiland** (december 2026, https://claude.ai/artifact/Pgx5mTKoBWjqrZG66px5ck):
   op de dag van de jobfair, de 24 urenloop of het galabal staat dat evenement in elke stad, op het
   voorste vrije perceel (is er geen, dan wordt de stad een perceel groter), met wie erbij hoort op

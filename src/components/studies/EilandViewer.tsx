@@ -6,7 +6,8 @@ import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-na
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { skyColor } from '../../blokken/daylight';
-import { useNewYear } from '../../blokken/middernacht';
+import { useNewYear as useMidnight } from '../../blokken/middernacht';
+import { useNewYear } from '../../blokken/nieuwjaar';
 import { t } from '../../i18n';
 import { COLORS, FONTS, PIXEL, RADIUS, SPACING, TYPE } from '../../theme/tokens';
 import { IslandViewerContext } from './BlokEiland';
@@ -70,7 +71,8 @@ function Stage({ island }: { island: (width: number) => React.ReactNode }) {
   const scale = useSharedValue(fit);
   // Op oudejaarsnacht staat er lucht boven de stad: dan is ze op een breed scherm wat kleiner, zodat het
   // aftellen en het vuurwerk in beeld zijn. Zoomde je al in, dan blijft ze staan.
-  const fireworks = useNewYear().phase !== 'off';
+  const midnight = useMidnight().phase !== 'off';
+  const fireworks = useNewYear() !== null || midnight;
   const rest = useSharedValue(fit);
   const settleRest = (contentHeight: number) => {
     const next = fireworks ? Math.min(fit, height / contentHeight) : fit;
@@ -205,12 +207,14 @@ function Chrome({
   onClose: () => void;
 }) {
   const insets = useSafeAreaInsets();
+  const phase = useNewYear()?.phase;
+  const wish = phase === 'middernacht' || phase === 'nieuwjaar' ? t('Gelukkig nieuwjaar!', 'Happy New Year!') : null;
   return (
     <>
       <View style={[styles.bar, { top: insets.top + SPACING.sm }]} pointerEvents="box-none">
         <View style={styles.titles} pointerEvents="none">
           <Text style={[styles.title, night && styles.light]}>{title}</Text>
-          <Text style={[styles.hint, night && styles.light]}>{tappable ? t('Knijp om te zoomen, tik op een gebouw.', 'Pinch to zoom, tap a building.') : t('Knijp om te zoomen, sleep om rond te kijken.', 'Pinch to zoom, drag to look around.')}</Text>
+          <Text style={[styles.hint, night && styles.light]}>{wish ? wish : tappable ? t('Knijp om te zoomen, tik op een gebouw.', 'Pinch to zoom, tap a building.') : t('Knijp om te zoomen, sleep om rond te kijken.', 'Pinch to zoom, drag to look around.')}</Text>
         </View>
         <Pressable accessibilityRole="button" accessibilityLabel={t('Sluiten', 'Close')} onPress={onClose} hitSlop={10} style={styles.close}>
           <X color={COLORS.strong} size={22} />

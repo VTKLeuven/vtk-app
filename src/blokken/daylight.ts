@@ -3,7 +3,8 @@ import { AppState } from 'react-native';
 
 import { IS_DARK } from '../theme/mode';
 import { SCHEMER } from '../theme/tokens';
-import { useNewYear } from './middernacht';
+import { useNewYear as useMidnight } from './middernacht';
+import { isNewYearsDay } from './nieuwjaar';
 
 /**
  * Hoe donker het is in Leuven. Daarmee wordt je eiland donker na zonsondergang.
@@ -64,11 +65,14 @@ export function darkness(date: Date = new Date()): number {
 /**
  * `darkness`, en die volgt de klok terwijl het scherm open staat: elke minuut, en meteen
  * wanneer je de app terug opent. Een nieuwe waarde komt er enkel bij een nieuwe stap.
+ * Op 1 januari blijft het de hele dag nacht, voor het vuurwerk (`nieuwjaar.ts`).
  */
+const darknessToday = () => (isNewYearsDay() ? 1 : darkness());
+
 export function useDarkness(): number {
-  const [value, setValue] = useState(darkness);
+  const [value, setValue] = useState(darknessToday);
   useEffect(() => {
-    const update = () => setValue(darkness());
+    const update = () => setValue(darknessToday());
     const timer = setInterval(update, 60_000);
     const listener = AppState.addEventListener('change', (state) => state === 'active' && update());
     return () => {
@@ -77,7 +81,7 @@ export function useDarkness(): number {
     };
   }, []);
   // Het vuurwerk staat in een donkere lucht, ook nagespeeld op de middag of met een klok die fout staat.
-  return useNewYear().phase === 'off' ? value : 1;
+  return useMidnight().phase === 'off' ? value : 1;
 }
 
 const channels = (color: string) => [1, 3, 5].map((at) => parseInt(color.slice(at, at + 2), 16));

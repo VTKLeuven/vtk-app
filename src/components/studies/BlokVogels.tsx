@@ -10,6 +10,7 @@ import { LANG, t } from '../../i18n';
 import { COLORS, FONTS, PIXEL, SPACING, TYPE } from '../../theme/tokens';
 import { CardList } from '../ui';
 import { InfoButton } from './InfoButton';
+import { fullNameOf, TapName } from './TapName';
 
 /**
  * De vogels van een blokgroep (december 2026): de haan voor wie vandaag als eerste begon (vanaf
@@ -91,9 +92,12 @@ export function BirdsCard({
   const [open, setOpen] = useState(false);
   if (!birds || !anyBird(birds)) return null;
   const present = BIRDS.filter((bird) => holderOf(birds, bird));
-  const nameOf = (userId: string) => {
+  const whoIs = (userId: string): Who => {
     const member = group.members.find((entry) => entry.userId === userId);
-    return member?.isYou ? t('Jij', 'You') : (member?.name.split(/\s+/)[0] ?? t('Iemand', 'Someone'));
+    return {
+      name: member?.isYou ? t('Jij', 'You') : (member?.name.split(/\s+/)[0] ?? t('Iemand', 'Someone')),
+      fullName: fullNameOf(member),
+    };
   };
   const at = (iso: string) => formatTime(iso, LANG);
   const head = (
@@ -125,7 +129,8 @@ export function BirdsCard({
           tile={TILES.haan}
           info={BIRD_HINTS.haan}
           label={past ? t('Vroege vogel, die dag', 'Early bird, that day') : t('Vroege vogel, vandaag', 'Early bird, today')}
-          value={t(`${nameOf(birds.early.userId)}, om ${at(birds.early.at)}`, `${nameOf(birds.early.userId)}, at ${at(birds.early.at)}`)}
+          who={whoIs(birds.early.userId)}
+          value={t(`, om ${at(birds.early.at)}`, `, at ${at(birds.early.at)}`)}
         />
       ) : null}
       {birds.goal ? (
@@ -138,7 +143,8 @@ export function BirdsCard({
               ? t('Eerst aan het dagdoel, die dag', 'First to the daily goal, that day')
               : t('Eerst aan het dagdoel, vandaag', 'First to the daily goal, today')
           }
-          value={t(`${nameOf(birds.goal.userId)}, om ${at(birds.goal.at)}`, `${nameOf(birds.goal.userId)}, at ${at(birds.goal.at)}`)}
+          who={whoIs(birds.goal.userId)}
+          value={t(`, om ${at(birds.goal.at)}`, `, at ${at(birds.goal.at)}`)}
         />
       ) : null}
       {birds.long ? (
@@ -147,7 +153,8 @@ export function BirdsCard({
           tile={TILES.specht}
           info={BIRD_HINTS.specht}
           label={past ? t('Langst aan één stuk, die dag', 'Longest in one go, that day') : t('Langst aan één stuk, vandaag', 'Longest in one go, today')}
-          value={`${nameOf(birds.long.userId)}, ${formatSpan(birds.long.seconds)}`}
+          who={whoIs(birds.long.userId)}
+          value={`, ${formatSpan(birds.long.seconds)}`}
         />
       ) : null}
       {birds.late ? (
@@ -156,18 +163,22 @@ export function BirdsCard({
           tile={TILES.uil}
           info={BIRD_HINTS.uil}
           label={past ? t('Nachtuil, die dag', 'Night owl, that day') : t('Nachtuil, gisteren', 'Night owl, yesterday')}
-          value={t(`${nameOf(birds.late.userId)}, tot ${at(birds.late.at)}`, `${nameOf(birds.late.userId)}, until ${at(birds.late.at)}`)}
+          who={whoIs(birds.late.userId)}
+          value={t(`, tot ${at(birds.late.at)}`, `, until ${at(birds.late.at)}`)}
         />
       ) : null}
     </CardList>
   );
 }
 
+type Who = { name: string; fullName: string | null };
+
 /** `large`: de titel groot en de uitleg eronder, zoals op Mijn Leuven; anders een klein label boven een naam. */
 function Row({
   bird,
   tile,
   label,
+  who,
   value,
   large = false,
   info,
@@ -175,6 +186,8 @@ function Row({
   bird: FigureKey;
   tile: string;
   label: string;
+  /** Wie de vogel draagt, voor `value`; een tik toont de volledige naam. */
+  who?: Who;
   value: string;
   large?: boolean;
   /** De uitleg van deze vogel, achter een info-icoon rechts. */
@@ -182,13 +195,16 @@ function Row({
 }) {
   return (
     <View style={styles.row}>
-      <View style={styles.main} accessible accessibilityLabel={`${label}: ${value}`}>
+      <View style={styles.main} accessible accessibilityLabel={`${label}: ${who ? (who.fullName ?? who.name) : ''}${value}`}>
         <View style={[styles.tile, { backgroundColor: tile }]}>
           <BirdImage bird={bird} size={30} />
         </View>
         <View style={styles.text}>
           <Text style={large ? styles.value : styles.label}>{label}</Text>
-          <Text style={large ? styles.line : styles.value}>{value}</Text>
+          <Text style={large ? styles.line : styles.value}>
+            {who ? <TapName name={who.name} fullName={who.fullName} /> : null}
+            {value}
+          </Text>
         </View>
       </View>
       {info ? <InfoButton title={info.title} text={info.text} /> : null}
