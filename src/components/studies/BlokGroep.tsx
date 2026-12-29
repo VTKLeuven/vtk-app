@@ -225,7 +225,8 @@ const GRID_PREVIEW = 16;
 /**
  * Korte namen voor het raster: de voornaam, en wie dezelfde voornaam heeft als iemand
  * anders in de groep, krijgt de eerste letter van de achternaam erbij ("Jarne P", "Jarne N").
- * Is dat nog niet genoeg, dan komen er letters bij.
+ * Is dat nog niet genoeg, dan komen er letters bij. Jezelf geef je niet mee: jij staat er als
+ * "Jij", dus wie enkel met jou zijn voornaam deelt, houdt gewoon die voornaam.
  */
 export function shortNames(members: { userId: string; name: string }[]): Map<string, string> {
   type Person = { id: string; first: string; last: string };
@@ -507,7 +508,7 @@ const BoardPage = memo(function BoardPage({
     () => new Set(group.members.filter((member) => member.isYou).flatMap((member) => (member.post ?? '').split(' · '))),
     [group.members],
   );
-  const short = useMemo(() => shortNames(group.members), [group.members]);
+  const short = useMemo(() => shortNames(group.members.filter((member) => !member.isYou)), [group.members]);
   const memberSeconds = useCallback(
     (member: AppStudyMemberState) =>
       today

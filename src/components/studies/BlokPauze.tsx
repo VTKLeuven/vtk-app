@@ -63,7 +63,7 @@ export function useBreakReply(onChanged: (request: AppStudyBreakRequest) => void
   return { busy, reply };
 }
 
-/** "Lotte P vraagt pauze om 14:10". */
+/** "Lotte vraagt pauze om 14:10". */
 function breakAsked(request: AppStudyBreakRequest, viewerId: string | null): string {
   const asked =
     request.fromId === viewerId
@@ -75,7 +75,7 @@ function breakAsked(request: AppStudyBreakRequest, viewerId: string | null): str
 /** Zoveel namen passen op de kaart; de rest is een getal. */
 const NAMES = 3;
 
-/** "Jij, Daan M en Noor C komen eraan". */
+/** "Jij, Daan en Noor komen eraan". */
 function breakComing(request: AppStudyBreakRequest, viewerId: string | null): string {
   const count = request.coming.length;
   if (count === 0) return t('Nog niemand komt eraan', 'Nobody is coming yet');

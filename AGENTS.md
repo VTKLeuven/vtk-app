@@ -879,7 +879,12 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
   apps die je openliet bij het slot (`allowedAppsReport` in `src/focus.ts`; op een iPhone enkel
   hoeveel). De ranglijst van een groep opent op vandaag en is per persoon een raster van vier
   per rij (december 2026, optie A uit https://claude.ai/artifact/9tbi1QQ8AxArFrvbrv5avN): wie
-  dezelfde voornaam heeft, krijgt de eerste letter van de achternaam erbij (`shortNames`). De avatars per
+  dezelfde voornaam heeft als iemand anders in die groep (jezelf niet meegeteld), krijgt de eerste letter
+  van de achternaam erbij (`shortNames`). **Op een briefje, een succeswens, een vraag om pauze, bij een
+  eiland en in de meldingen kiest de site de naam** (29 december 2026, intake #77): enkel de voornaam, en de
+  initialen erbij als je meer dan een persoon met die voornaam op bezoek kan krijgen, uit al je groepen en
+  je vrienden samen (`visitorNames`). Een tik op zo'n naam toont de volledige (`TapName`, `fullName`);
+  in de ranglijst opent een tik de cijfers, met de volledige naam bovenaan. De avatars per
   studierichting tekent `scripts/blokken/richtingen.py`; ze staan op de plank Burgie.
   De panda heeft drie tekeningen (12 december 2026): wie hem kocht, kiest in de winkel welke hij
   draagt (`STUDY_AVATAR_VARIANTS` in het contract, gedragen als `panda.bamboe`). Een nieuwe
