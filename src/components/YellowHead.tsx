@@ -45,7 +45,6 @@ export function YellowHead<T extends string>({
   right,
   back = false,
   onTitlePress,
-  titleContent,
   children,
 }: {
   title: string;
@@ -76,8 +75,6 @@ export function YellowHead<T extends string>({
   back?: boolean;
   /** Enkel met `back`: een tik op de titel kiest iets anders (je blokgroep); er staat een pijltje bij. */
   onTitlePress?: () => void;
-  /** Enkel met `back`: de titel met iets erin om aan te tikken (`TapName`); `title` blijft dezelfde tekst, voor de grootte. */
-  titleContent?: React.ReactNode;
   children?: React.ReactNode;
 }) {
   const insets = useSafeAreaInsets();
@@ -132,36 +129,23 @@ export function YellowHead<T extends string>({
               </YellowHeadButton>
             ) : null}
             <View style={styles.inlineText}>
-              {titleContent ? (
-                // Geen Pressable eromheen: in een uitgeschakelde knop reageert wat erin staat niet.
-                <View style={styles.titleRow}>
-                  <Text
-                    accessibilityRole="header"
-                    numberOfLines={3}
-                    style={[styles.title, styles.titleInline, title.length > 30 && styles.titleInlineLong, styles.titleShrink]}
-                  >
-                    {titleContent}
-                  </Text>
-                </View>
-              ) : (
-                <Pressable
-                  accessible={Boolean(onTitlePress)}
-                  accessibilityRole="button"
-                  accessibilityHint={onTitlePress ? t('Tik om te wisselen', 'Tap to switch') : undefined}
-                  disabled={!onTitlePress}
-                  onPress={onTitlePress}
-                  style={({ pressed }) => [styles.titleRow, pressed && styles.pressed]}
+              <Pressable
+                accessible={Boolean(onTitlePress)}
+                accessibilityRole="button"
+                accessibilityHint={onTitlePress ? t('Tik om te wisselen', 'Tap to switch') : undefined}
+                disabled={!onTitlePress}
+                onPress={onTitlePress}
+                style={({ pressed }) => [styles.titleRow, pressed && styles.pressed]}
+              >
+                <Text
+                  accessibilityRole="header"
+                  numberOfLines={3}
+                  style={[styles.title, styles.titleInline, title.length > (onTitlePress ? 12 : 30) && styles.titleInlineLong, styles.titleShrink]}
                 >
-                  <Text
-                    accessibilityRole="header"
-                    numberOfLines={3}
-                    style={[styles.title, styles.titleInline, title.length > (onTitlePress ? 12 : 30) && styles.titleInlineLong, styles.titleShrink]}
-                  >
-                    {title}
-                  </Text>
-                  {onTitlePress ? <ChevronDown color={HEAD.title} size={21} strokeWidth={2.4} /> : null}
-                </Pressable>
-              )}
+                  {title}
+                </Text>
+                {onTitlePress ? <ChevronDown color={HEAD.title} size={21} strokeWidth={2.4} /> : null}
+              </Pressable>
               {/* Onder de titel, naast de terugknop: links gelijk met de titel. */}
               {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
             </View>

@@ -7,7 +7,6 @@ import { messageFor, useResource } from '../api/useResource';
 import { HeadScroll } from '../components/HeadScroll';
 import { SlideSheet } from '../components/SlideSheet';
 import { YellowHead } from '../components/YellowHead';
-import { TapName } from '../components/studies/TapName';
 import { DrawingImage } from '../components/studies/blokArt';
 import { Button, Empty, ErrorState, Loading, StaleNotice } from '../components/ui';
 import { IS_EN, t } from '../i18n';
@@ -138,10 +137,7 @@ export default function PlakboekScreen() {
         {open ? (
           <View style={styles.sheetBody}>
             <Leaf note={open} size={Math.min(width - SPACING.xl * 2, 360)} large />
-            <Text style={styles.sheetName}>
-              <TapName name={open.from.name} fullName={open.from.fullName} />
-              {`, ${DAY.format(new Date(open.createdAt))}`}
-            </Text>
+            <Text style={styles.sheetName}>{`${open.from.fullName ?? open.from.name}, ${DAY.format(new Date(open.createdAt))}`}</Text>
             <Button
               variant="ghost"
               label={t('Weghalen', 'Remove')}

@@ -10,7 +10,6 @@ import { YellowHead } from '../components/YellowHead';
 import { FLOWER_NAMES, FlowerTile } from '../components/studies/BlokBezoek';
 import { BouquetView, DAY, PotView, flowersText } from '../components/studies/BlokBoeket';
 import { PeriodStepper } from '../components/studies/BlokPeriode';
-import { TapName } from '../components/studies/TapName';
 import { Card, Empty, ErrorState, Loading, StaleNotice } from '../components/ui';
 import { t } from '../i18n';
 import { useScreenSize } from '../layout';
@@ -137,9 +136,7 @@ function Given({ flowers }: { flowers: AppStudyKeepsake[] }) {
   const from = flowers[0].from;
   return (
     <Card style={styles.given}>
-      <Text style={styles.title}>
-        <TapName name={from.name} fullName={from.fullName} />
-      </Text>
+      <Text style={styles.title}>{from.fullName ?? from.name}</Text>
       {flowers.slice(0, 40).map((note) => (
         <View key={note.id} style={styles.row}>
           <FlowerTile flower={note.flower ?? 0} size={36} />

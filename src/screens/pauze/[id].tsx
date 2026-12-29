@@ -10,7 +10,7 @@ import { useStudyOverview } from '../../blokken/keepAlive';
 import { HeadScroll } from '../../components/HeadScroll';
 import { YellowHead } from '../../components/YellowHead';
 import { breakErrorText, breakIsOpen, useBreakReply, useNow } from '../../components/studies/BlokPauze';
-import { TapName } from '../../components/studies/TapName';
+import { WhoRow } from '../../components/studies/WhoRow';
 import { MemberAvatar } from '../../components/studies/blokArt';
 import { Button, Card, CardList, ErrorState, Loading, SectionHeading, StaleNotice } from '../../components/ui';
 import { formatTime } from '../../format';
@@ -88,28 +88,27 @@ export default function PauzeScreen() {
     >
       {resource.stale ? <StaleNotice onRetry={() => void resource.refresh()} /> : null}
 
-      <Card style={styles.hero}>
-        {asker ? <MemberAvatar member={asker} size={56} ring={false} /> : null}
-        <View style={styles.flex}>
-          <Text style={styles.title}>
-            {mine ? (
-              t('Je vroeg om pauze', 'You asked for a break')
-            ) : (
-              <>
-                <TapName name={request.fromName} fullName={request.fromFullName} />
-                {t(' vraagt om pauze', ' asks for a break')}
-              </>
-            )}
-          </Text>
-          <Text style={styles.line}>
-            {t(`Om ${formatTime(request.at, LANG)} in ${request.groupName}`, `At ${formatTime(request.at, LANG)} in ${request.groupName}`)}
-          </Text>
-          <Text style={styles.hint}>
-            {open
-              ? t(`Nog ${minutesLeft} min om te antwoorden.`, `${minutesLeft} min left to reply.`)
-              : t('Deze pauze is voorbij.', 'This break is over.')}
-          </Text>
-        </View>
+      <Card>
+        <WhoRow
+          people={mine ? [] : [{ name: request.fromName, fullName: request.fromFullName }]}
+          style={styles.hero}
+          inset={asker ? 56 + SPACING.md : 0}
+        >
+          {asker ? <MemberAvatar member={asker} size={56} ring={false} /> : null}
+          <View style={styles.flex}>
+            <Text style={styles.title}>
+              {mine ? t('Je vroeg om pauze', 'You asked for a break') : t(`${request.fromName} vraagt om pauze`, `${request.fromName} asks for a break`)}
+            </Text>
+            <Text style={styles.line}>
+              {t(`Om ${formatTime(request.at, LANG)} in ${request.groupName}`, `At ${formatTime(request.at, LANG)} in ${request.groupName}`)}
+            </Text>
+            <Text style={styles.hint}>
+              {open
+                ? t(`Nog ${minutesLeft} min om te antwoorden.`, `${minutesLeft} min left to reply.`)
+                : t('Deze pauze is voorbij.', 'This break is over.')}
+            </Text>
+          </View>
+        </WhoRow>
       </Card>
 
       {open && !mine ? (
@@ -181,23 +180,23 @@ function PersonRow({
   done?: boolean;
 }) {
   return (
-    <View style={styles.row}>
+    <WhoRow people={[{ name, fullName }]} containerStyle={styles.person} style={styles.row} inset={40 + SPACING.md}>
       {member ? <MemberAvatar member={member} size={40} ring={false} /> : <View style={styles.blank} />}
       <View style={styles.flex}>
         <Text style={styles.name} numberOfLines={1}>
-          <TapName name={name} fullName={fullName} />
+          {name}
         </Text>
         {detail ? <Text style={styles.hint}>{detail}</Text> : null}
       </View>
       {done ? <Check color={COLORS.okInk} size={20} accessibilityLabel={t('Komt eraan', 'Coming')} /> : null}
-    </View>
+    </WhoRow>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: COLORS.paper },
   content: { padding: SPACING.lg, paddingTop: SPACING.xl, gap: SPACING.lg },
-  hero: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
+  hero: { gap: SPACING.md },
   flex: { flex: 1, minWidth: 0 },
   title: { fontFamily: FONTS.semibold, fontSize: 18, color: COLORS.ink },
   line: { ...TYPE.body, color: COLORS.body },
@@ -205,7 +204,8 @@ const styles = StyleSheet.create({
   coming: { gap: SPACING.sm },
   comingLine: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
   comingText: { ...TYPE.body, color: COLORS.ink, flex: 1 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, minHeight: 60 },
+  person: { paddingVertical: SPACING.sm },
+  row: { gap: SPACING.md, minHeight: 44 },
   name: { fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.ink },
   blank: { width: 40, height: 40, borderRadius: 14, backgroundColor: COLORS.wash },
 });

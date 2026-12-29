@@ -10,7 +10,7 @@ import { LANG, t } from '../../i18n';
 import { COLORS, FONTS, PIXEL, SPACING, TYPE } from '../../theme/tokens';
 import { CardList } from '../ui';
 import { InfoButton } from './InfoButton';
-import { fullNameOf, TapName } from './TapName';
+import { fullNameOf, WhoRow, type Who } from './WhoRow';
 
 /**
  * De vogels van een blokgroep (december 2026): de haan voor wie vandaag als eerste begon (vanaf
@@ -171,8 +171,6 @@ export function BirdsCard({
   );
 }
 
-type Who = { name: string; fullName: string | null };
-
 /** `large`: de titel groot en de uitleg eronder, zoals op Mijn Leuven; anders een klein label boven een naam. */
 function Row({
   bird,
@@ -186,7 +184,7 @@ function Row({
   bird: FigureKey;
   tile: string;
   label: string;
-  /** Wie de vogel draagt, voor `value`; een tik toont de volledige naam. */
+  /** Wie de vogel draagt, voor `value`; een tik op de rij toont de volledige naam. */
   who?: Who;
   value: string;
   large?: boolean;
@@ -195,19 +193,28 @@ function Row({
 }) {
   return (
     <View style={styles.row}>
-      <View style={styles.main} accessible accessibilityLabel={`${label}: ${who ? (who.fullName ?? who.name) : ''}${value}`}>
+      <WhoRow
+        people={who ? [who] : []}
+        containerStyle={styles.mainBox}
+        style={styles.main}
+        inset={48 + SPACING.md}
+        accessibilityLabel={`${label}: ${who?.name ?? ''}${value}`}
+      >
         <View style={[styles.tile, { backgroundColor: tile }]}>
           <BirdImage bird={bird} size={30} />
         </View>
         <View style={styles.text}>
           <Text style={large ? styles.value : styles.label}>{label}</Text>
           <Text style={large ? styles.line : styles.value}>
-            {who ? <TapName name={who.name} fullName={who.fullName} /> : null}
-            {value}
+            {`${who?.name ?? ''}${value}`}
           </Text>
         </View>
-      </View>
-      {info ? <InfoButton title={info.title} text={info.text} /> : null}
+      </WhoRow>
+      {info ? (
+        <View style={styles.info}>
+          <InfoButton title={info.title} text={info.text} />
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -315,8 +322,11 @@ export const BIRD_HINTS: Record<Bird, { title: string; text: string }> = {
 };
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, minHeight: 64, paddingVertical: SPACING.xs },
-  main: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
+  row: { flexDirection: 'row', alignItems: 'flex-start', gap: SPACING.sm, minHeight: 64, paddingVertical: SPACING.sm },
+  // Gelijk met de rij, ook als die openstaat.
+  info: { marginTop: 8 },
+  mainBox: { flex: 1, minWidth: 0 },
+  main: { gap: SPACING.md },
   tile: { width: 48, height: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   text: { flex: 1, gap: 2 },
   label: { ...TYPE.small, fontFamily: FONTS.semibold, color: COLORS.muted },

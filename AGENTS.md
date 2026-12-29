@@ -891,7 +891,7 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
   van de achternaam erbij (`shortNames`). **Op een briefje, een succeswens, een vraag om pauze, bij een
   eiland en in de meldingen kiest de site de naam** (29 december 2026, intake #77): enkel de voornaam, en de
   initialen erbij als je meer dan een persoon met die voornaam op bezoek kan krijgen, uit al je groepen en
-  je vrienden samen (`visitorNames`). Een tik op zo'n naam, in een zacht vlakje, toont de volledige (`TapName`, `fullName`), ook bij de rare vogels en bij de examens van je groep;
+  je vrienden samen (`visitorNames`). In een lijst is de hele rij een knop met een pijltje rechts, die openklapt naar de volledige naam (`WhoRow`, `fullName`), ook bij de rare vogels en de examens; gaat een scherm of kaart al over één persoon, dan staat de volledige naam er gewoon;
   in de ranglijst opent een tik de cijfers, met de volledige naam bovenaan. De avatars per
   studierichting tekent `scripts/blokken/richtingen.py`; ze staan op de plank Burgie.
   De panda heeft drie tekeningen (12 december 2026): wie hem kocht, kiest in de winkel welke hij

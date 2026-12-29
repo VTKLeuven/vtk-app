@@ -16,7 +16,6 @@ import { HeadScroll } from '../../components/HeadScroll';
 import { YellowHead } from '../../components/YellowHead';
 import { VisitRuin, ruinProgress } from '../../components/studies/BlokPuin';
 import { FigureTile, FLOWER_NAMES, FlowerTile, NOTE_NAMES, NOTE_TILES, NoteRow, noteFigures } from '../../components/studies/BlokBezoek';
-import { TapName } from '../../components/studies/TapName';
 import { DrawingBoard } from '../../components/studies/DrawingBoard';
 import { Island } from '../../components/studies/BlokEiland';
 import { EilandViewer } from '../../components/studies/EilandViewer';
@@ -114,13 +113,7 @@ export default function BezoekScreen() {
         <YellowHead
           title={t(`Bij ${name}`, `At ${name}'s`)}
           back
-          titleContent={
-            <>
-              {t('Bij ', 'At ')}
-              <TapName name={name} fullName={island?.fullName} onHead />
-              {t('', "'s")}
-            </>
-          }
+          subtitle={island?.fullName && island.fullName !== island.name ? island.fullName : null}
         />
       }
       style={styles.root}

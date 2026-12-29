@@ -32,7 +32,7 @@ import { Sheet } from '../planning/PlanningSheets';
 import { Button, SectionHeading } from '../ui';
 import { MemberAvatar } from './blokArt';
 import { InfoButton } from './InfoButton';
-import { fullNameOf, TapName } from './TapName';
+import { fullNameOf, WhoRow } from './WhoRow';
 
 /**
  * De examens van een groep (december 2026) als agenda, gekozen uit
@@ -193,15 +193,7 @@ export function GroupExams({ group }: { group: AppStudyGroup }) {
     <View style={styles.personChip}>
       <MemberAvatar member={chosen} size={26} ring={false} />
       <Text style={styles.personChipText} numberOfLines={1}>
-        {chosen.isYou ? (
-          t('Enkel jouw examens', 'Only your exams')
-        ) : (
-          <>
-            {t('Enkel de examens van ', 'Only ')}
-            <TapName name={firstName(chosen.name)} fullName={chosen.name} />
-            {t('', "'s exams")}
-          </>
-        )}
+        {chosen.isYou ? t('Enkel jouw examens', 'Only your exams') : t(`Enkel de examens van ${chosen.name}`, `Only ${chosen.name}'s exams`)}
       </Text>
       <Pressable
         accessibilityRole="button"
@@ -586,10 +578,14 @@ function EventRow({
       <Text style={styles.eventTime}>{exam.time ? shortTime(exam.time) : t('dag', 'day')}</Text>
       {boxed ? null : <View style={[styles.eventLine, { backgroundColor: tint }]} />}
       <View style={[styles.eventBody, boxed && styles.eventBox, boxed && { backgroundColor: `${tint}1F` }]}>
-        <Text style={styles.rowName}>{exam.subject}</Text>
-        <Text style={styles.rowDetail} numberOfLines={1}>
-          <TapName name={nameOf(member)} fullName={fullNameOf(member)} />
-        </Text>
+        <WhoRow people={[{ name: nameOf(member), fullName: fullNameOf(member), member }]} style={styles.who}>
+          <View style={styles.rowText}>
+            <Text style={styles.rowName}>{exam.subject}</Text>
+            <Text style={styles.rowDetail} numberOfLines={1}>
+              {nameOf(member)}
+            </Text>
+          </View>
+        </WhoRow>
         <View style={styles.eventStatus}>
           <ExamStatus exam={exam} name={nameOf(member)} today={today} wide onWished={onWished} />
         </View>
@@ -839,14 +835,18 @@ function ExamRow({
 }) {
   return (
     <View style={styles.row}>
-      {member ? <MemberAvatar member={member} size={36} ring={false} /> : <View style={styles.avatarGap} />}
-      <View style={styles.rowText}>
-        <Text style={styles.rowName} numberOfLines={1}>
-          <TapName name={nameOf(member)} fullName={fullNameOf(member)} />
-        </Text>
-        {/* Een lange vaknaam schuift, zoals bij wie nu bezig is. */}
-        <MarqueeText style={styles.rowDetail}>{examLine(exam)}</MarqueeText>
-      </View>
+      <WhoRow people={[{ name: nameOf(member), fullName: fullNameOf(member) }]} containerStyle={styles.rowText} style={styles.who} inset={36 + SPACING.sm}>
+        {member ? <MemberAvatar member={member} size={36} ring={false} /> : <View style={styles.avatarGap} />}
+        <View style={styles.rowText}>
+          <Text style={styles.rowName} numberOfLines={1}>
+            {nameOf(member)}
+          </Text>
+          {/* Een lange vaknaam schuift, zoals bij wie nu bezig is. De tik is voor de rij. */}
+          <View pointerEvents="none">
+            <MarqueeText style={styles.rowDetail}>{examLine(exam)}</MarqueeText>
+          </View>
+        </View>
+      </WhoRow>
       <ExamStatus exam={exam} name={nameOf(member)} today={today} onWished={onWished} />
     </View>
   );
@@ -1349,6 +1349,7 @@ const styles = StyleSheet.create({
   eventBody: { flex: 1, minWidth: 0, gap: 2, paddingVertical: 8 },
   eventBox: { borderRadius: 14, paddingHorizontal: 12, paddingVertical: 10 },
   eventStatus: { flexDirection: 'row', paddingTop: 4 },
+  who: { gap: SPACING.sm },
   rowText: { flex: 1, minWidth: 0 },
   rowName: { fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.ink },
   rowDetail: { ...TYPE.small, color: COLORS.muted },

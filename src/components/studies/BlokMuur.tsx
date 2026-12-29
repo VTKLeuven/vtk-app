@@ -8,7 +8,6 @@ import { formatSpan } from '../../format';
 import { IS_EN, t } from '../../i18n';
 import { COLORS, FONTS, SPACING, TYPE } from '../../theme/tokens';
 import { Button, CardButton } from '../ui';
-import { TapName } from './TapName';
 
 const DATE = new Intl.DateTimeFormat(IS_EN ? 'en-GB' : 'nl-BE', { timeZone: 'Europe/Brussels', day: 'numeric', month: 'long' });
 
@@ -53,8 +52,11 @@ export function WallCard({ wall, onOpen }: { wall: AppStudyWall; onOpen: () => v
           <Text style={styles.title}>{wall.left > 0 ? pixelsText(wall.left) : nextPixelText(wall)}</Text>
           {wall.last ? (
             <Text style={styles.hint}>
-              <TapName name={wall.last.name} fullName={wall.last.fullName} />
-              {t(` tekende als laatste, ${ago(wall.last.at, now)}`, ` drew last, ${ago(wall.last.at, now)}`)}
+              {/* De kaart opent de muur, dus staat de volledige naam er meteen. */}
+              {t(
+                `${wall.last.fullName ?? wall.last.name} tekende als laatste, ${ago(wall.last.at, now)}`,
+                `${wall.last.fullName ?? wall.last.name} drew last, ${ago(wall.last.at, now)}`,
+              )}
             </Text>
           ) : null}
         </View>

@@ -3,10 +3,11 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { AppStudyNote, AppStudyNoteKind, AppStudyOverview } from '../../api/contract';
 import { figureSprite, flowerSprite, type FigureKey } from '../../blokken/sprites';
+import { asMember } from '../../exams';
 import { t } from '../../i18n';
 import { COLORS, FONTS, PIXEL, RADIUS, SPACING, TYPE } from '../../theme/tokens';
 import type { IslandFigure } from './BlokEiland';
-import { TapName } from './TapName';
+import { WhoRow } from './WhoRow';
 import { DrawingImage } from './blokArt';
 
 /**
@@ -114,7 +115,7 @@ function what(note: AppStudyNote, building: string | null): string {
 
 /**
  * Eén ding dat iemand achterliet: wie, wat en waar, het briefje zelf als je het mag lezen,
- * en de knoppen die erbij horen.
+ * en de knoppen die erbij horen. Een tik op de rij toont de volledige naam (`WhoRow`).
  */
 export function NoteRow({
   note,
@@ -127,30 +128,34 @@ export function NoteRow({
   onVisit?: () => void;
   onRemove?: () => void;
 }) {
+  const drawing = note.kind === 'tekening' ? note.drawing : null;
   return (
-    <View style={styles.row}>
-      {note.kind === 'bloem' && note.flower ? (
-        <FlowerTile flower={note.flower} />
-      ) : (
-        <FigureTile figure={note.kind} tile={NOTE_TILES[note.kind]} />
-      )}
-      <View style={styles.body}>
-        <Text style={styles.title}>
-          <TapName name={note.from.name} fullName={note.from.fullName} />
-          {t(' was op bezoek', ' came by')}
-        </Text>
-        <Text style={styles.line}>{what(note, building)}</Text>
-        {note.text ? <Text style={styles.quote}>{`"${note.text}"`}</Text> : null}
-        {note.kind === 'tekening' && note.drawing ? (
-          <DrawingImage drawing={note.drawing} size={120} label={t(`Tekening van ${note.from.name}`, `Drawing by ${note.from.name}`)} />
-        ) : null}
-        {onVisit || onRemove ? (
-          <View style={styles.actions}>
-            {onVisit ? <Small label={t('Terug op bezoek', 'Visit back')} primary onPress={onVisit} /> : null}
-            {onRemove ? <Small label={t('Weghalen', 'Remove')} onPress={onRemove} /> : null}
-          </View>
-        ) : null}
-      </View>
+    <View style={styles.note}>
+      <WhoRow people={[{ ...note.from, member: asMember(note.from) }]} style={styles.row} inset={INDENT}>
+        {note.kind === 'bloem' && note.flower ? (
+          <FlowerTile flower={note.flower} />
+        ) : (
+          <FigureTile figure={note.kind} tile={NOTE_TILES[note.kind]} />
+        )}
+        <View style={styles.body}>
+          <Text style={styles.title}>{t(`${note.from.name} was op bezoek`, `${note.from.name} came by`)}</Text>
+          <Text style={styles.line}>{what(note, building)}</Text>
+        </View>
+      </WhoRow>
+      {note.text || drawing || onVisit || onRemove ? (
+        <View style={styles.below}>
+          {note.text ? <Text style={styles.quote}>{`"${note.text}"`}</Text> : null}
+          {drawing ? (
+            <DrawingImage drawing={drawing} size={120} label={t(`Tekening van ${note.from.name}`, `Drawing by ${note.from.name}`)} />
+          ) : null}
+          {onVisit || onRemove ? (
+            <View style={styles.actions}>
+              {onVisit ? <Small label={t('Terug op bezoek', 'Visit back')} primary onPress={onVisit} /> : null}
+              {onRemove ? <Small label={t('Weghalen', 'Remove')} onPress={onRemove} /> : null}
+            </View>
+          ) : null}
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -167,10 +172,15 @@ function Small({ label, primary = false, onPress }: { label: string; primary?: b
   );
 }
 
+/** De tegel en de lucht ernaast: hier begint de tekst van een rij. */
+const INDENT = 48 + SPACING.md;
+
 const styles = StyleSheet.create({
   tile: { borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  row: { flexDirection: 'row', alignItems: 'flex-start', gap: SPACING.md, paddingVertical: SPACING.sm },
-  body: { flex: 1, gap: 4 },
+  note: { paddingVertical: SPACING.sm, gap: 4 },
+  row: { gap: SPACING.md },
+  body: { flex: 1, minWidth: 0, gap: 4 },
+  below: { gap: 4, paddingLeft: INDENT },
   title: { fontFamily: FONTS.semibold, fontSize: 16, color: COLORS.ink },
   line: { ...TYPE.body, color: COLORS.body },
   quote: {

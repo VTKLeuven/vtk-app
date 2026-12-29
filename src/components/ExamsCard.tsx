@@ -1,9 +1,9 @@
 import { useFocusEffect } from 'expo-router';
 import { PencilLine } from 'lucide-react-native';
-import { Fragment, useCallback, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
-import type { AppStudyExamWish, AppStudyExamsSoon } from '../api/contract';
+import type { AppStudyExamsSoon } from '../api/contract';
 import { fetchStudyExamsSoon } from '../api/endpoints';
 import { useResource } from '../api/useResource';
 import { asMember, examWhen, firstName, shortTime } from '../exams';
@@ -13,10 +13,10 @@ import { COLORS, FONTS, SPACING, TYPE } from '../theme/tokens';
 import { Clover } from './Clover';
 import { ExamRecallCard } from './ExamRecallCard';
 import { CARD_SHADOW } from './HomeSection';
-import { TapName } from './studies/TapName';
 import { MemberAvatar } from './studies/blokArt';
 import { WishButtons, Wished } from './studies/BlokExamens';
 import { isFreshWrapped, WrappedCard } from './studies/BlokWrapped';
+import { WhoRow } from './studies/WhoRow';
 
 /** Zoveel groepsgenoten staan er op Home; de rest staat in de groep. Het praesidium telt er tachtig. */
 const MAX_OTHERS = 3;
@@ -65,29 +65,26 @@ export function ExamsCard() {
       {mine.map((exam) => {
         return (
           <View key={exam.id} style={styles.block}>
-            <View style={styles.nameRow}>
-              <Text style={styles.nameFlex}>
-                {exam.from.length === 1 ? (
-                  <>
-                    <TapName name={exam.from[0].name} fullName={exam.from[0].fullName} />
-                    {t(' wenst je succes', ' wishes you luck')}
-                  </>
-                ) : (
-                  t(`${exam.from.length} mensen wensen je succes`, `${exam.from.length} people wish you luck`)
-                )}
-              </Text>
-              <Clover size={18} />
-            </View>
-            <Text style={styles.detail}>
-              {`${exam.subject}, ${examWhen(exam, data.today)}.`}
-              {exam.from.length > 1 ? <JoinedNames wishes={exam.from} /> : null}
-            </Text>
+            <WhoRow people={exam.from} style={styles.person}>
+              <View style={styles.personText}>
+                <View style={styles.nameRow}>
+                  <Text style={styles.nameFlex}>
+                    {exam.from.length === 1
+                      ? t(`${exam.from[0].name} wenst je succes`, `${exam.from[0].name} wishes you luck`)
+                      : t(`${exam.from.length} mensen wensen je succes`, `${exam.from.length} people wish you luck`)}
+                  </Text>
+                  <Clover size={18} />
+                </View>
+                <Text style={styles.detail}>
+                  {`${exam.subject}, ${examWhen(exam, data.today)}.${exam.from.length > 1 ? ` ${joinNames(exam.from.map((wish) => wish.name))}.` : ''}`}
+                </Text>
+              </View>
+            </WhoRow>
             {exam.from
               .filter((wish) => wish.message)
               .map((wish) => (
                 <Text key={wish.userId} style={styles.quote}>
-                  <TapName name={wish.name} fullName={wish.fullName} />
-                  {`: ${wish.message}`}
+                  {`${wish.name}: ${wish.message}`}
                 </Text>
               ))}
           </View>
@@ -98,18 +95,19 @@ export function ExamsCard() {
         const name = firstName(exam.person.name);
         return (
           <View key={exam.id} style={[styles.block, (index > 0 || mine.length > 0) && styles.divided]}>
-            <View style={styles.person}>
+            <WhoRow people={[{ name, fullName: exam.person.name }]} style={styles.person} inset={44 + SPACING.md}>
               <MemberAvatar member={asMember(exam.person)} size={44} ring={false} />
               <View style={styles.personText}>
                 <Text style={styles.name}>
-                  <TapName name={name} fullName={exam.person.name} />
-                  {exam.date === data.today ? t(' heeft vandaag examen', ' has an exam today') : t(' heeft morgen examen', ' has an exam tomorrow')}
+                  {exam.date === data.today
+                    ? t(`${name} heeft vandaag examen`, `${name} has an exam today`)
+                    : t(`${name} heeft morgen examen`, `${name} has an exam tomorrow`)}
                 </Text>
                 <Text style={styles.detail} numberOfLines={2}>
                   {`${exam.time ? t(`${exam.subject} om ${shortTime(exam.time)}`, `${exam.subject} at ${shortTime(exam.time)}`) : exam.subject}, ${exam.groupName}`}
                 </Text>
               </View>
-            </View>
+            </WhoRow>
             {exam.wished ? (
               <Wished name={name} />
             ) : (
@@ -143,19 +141,9 @@ export function ExamsCard() {
   );
 }
 
-/** " Daan, Noor en Lotte." achter het examen, elke naam aan te tikken. */
-function JoinedNames({ wishes }: { wishes: AppStudyExamWish[] }) {
-  return (
-    <>
-      {wishes.map((wish, index) => (
-        <Fragment key={wish.userId}>
-          {index === 0 ? ' ' : index === wishes.length - 1 ? t(' en ', ' and ') : ', '}
-          <TapName name={wish.name} fullName={wish.fullName} />
-        </Fragment>
-      ))}
-      .
-    </>
-  );
+/** "Daan, Noor en Lotte". */
+function joinNames(names: string[]): string {
+  return `${names.slice(0, -1).join(', ')}${t(' en ', ' and ')}${names[names.length - 1]}`;
 }
 
 const styles = StyleSheet.create({
@@ -171,7 +159,7 @@ const styles = StyleSheet.create({
   title: { ...TYPE.cardTitle, color: COLORS.ink, flex: 1 },
   block: { gap: SPACING.sm },
   divided: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: COLORS.line, paddingTop: SPACING.md },
-  person: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
+  person: { gap: SPACING.md },
   personText: { flex: 1, minWidth: 0 },
   name: { fontFamily: FONTS.semibold, fontSize: 15, lineHeight: 20, color: COLORS.ink },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
