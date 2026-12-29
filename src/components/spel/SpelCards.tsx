@@ -1,7 +1,8 @@
-import { Lightbulb, Swords, Trophy } from 'lucide-react-native';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image } from 'expo-image';
+import { Gamepad2, Lightbulb, Swords, Trophy } from 'lucide-react-native';
+import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import type { AppBoardRow, AppDuel, AppFact, AppGameSummary, AppQuizSummary } from '../../api/contract';
+import type { AppBoardRow, AppDuel, AppFact, AppFeaturedGame, AppGameSummary, AppQuizSummary } from '../../api/contract';
 import { t } from '../../i18n';
 import { useAlmadleDone, useAlmadleGuesses } from '../../spel/almadle';
 import { nowInLeuven } from '../../planning/now';
@@ -115,6 +116,38 @@ export function AlmadleCard({ onPress }: { onPress: () => void }) {
       </View>
       <View style={styles.pill}>
         <Text style={styles.pillText}>{action}</Text>
+      </View>
+    </Pressable>
+  );
+}
+
+/**
+ * Het uitgelichte spel (29 december 2026), onder Almadle: een spel op een eigen adres, zoals
+ * Angela Unleashed. Of het er staat en wat erop staat, komt van de site (Admin › Website ›
+ * App › Spelletjes), dus een ander spel vraagt geen update. Het opent in de browser van het
+ * toestel en niet in een venster van de app: daar blijft een spel staand, want de app draait niet mee.
+ */
+export function FeaturedCard({ game }: { game: AppFeaturedGame | null | undefined }) {
+  if (!game) return null;
+  return (
+    <Pressable
+      accessibilityRole="link"
+      accessibilityLabel={[game.title, game.text, t('Opent in de browser', 'Opens in the browser')].filter(Boolean).join('. ')}
+      onPress={() => void Linking.openURL(game.url)}
+      style={({ pressed }) => [styles.card, styles.quiz, pressed && styles.pressed]}
+    >
+      <View style={[styles.wideCover, styles.featuredCover]}>
+        <Gamepad2 size={36} color={PIXEL.ink} />
+        {game.imageUrl ? (
+          <Image source={{ uri: game.imageUrl }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} accessible={false} />
+        ) : null}
+      </View>
+      <View style={styles.quizText}>
+        <Text style={styles.cardTitle}>{game.title}</Text>
+        {game.text ? <Text style={styles.line}>{game.text}</Text> : null}
+      </View>
+      <View style={styles.pill}>
+        <Text style={styles.pillText}>{t('Spelen', 'Play')}</Text>
       </View>
     </Pressable>
   );
@@ -263,6 +296,7 @@ const styles = StyleSheet.create({
   // haar inhoud afknipt, verliest op iOS haar schaduw.
   quiz: { flexDirection: 'row', alignItems: 'stretch', gap: SPACING.md, padding: 0, paddingRight: SPACING.md },
   wideCover: { width: 104, minHeight: 104, borderTopLeftRadius: 20, borderBottomLeftRadius: 20 },
+  featuredCover: { alignItems: 'center', justifyContent: 'center', overflow: 'hidden', backgroundColor: PIXEL.tiles.yellow },
   quizText: { flex: 1, gap: 2, justifyContent: 'center', paddingVertical: SPACING.md },
   cardTitle: { fontFamily: FONTS.bold, fontSize: 17, color: COLORS.strong },
   line: { fontFamily: FONTS.medium, fontSize: 14, color: COLORS.body },

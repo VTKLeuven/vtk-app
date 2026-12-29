@@ -5,7 +5,7 @@ import { messageFor } from '../api/useResource';
 import { HeadScroll } from '../components/HeadScroll';
 import { PageHead } from '../components/PageHead';
 import { GameStop } from '../components/spel/GameStop';
-import { AlmadleCard, DuelRow, FactCard, GameTile, QuizCard } from '../components/spel/SpelCards';
+import { AlmadleCard, DuelRow, FactCard, FeaturedCard, GameTile, QuizCard } from '../components/spel/SpelCards';
 import { Button, CardList, ErrorState, Loading, SectionHeading, StaleNotice } from '../components/ui';
 import { t } from '../i18n';
 import { useTabRouter } from '../navigation';
@@ -18,7 +18,7 @@ import { useApp } from '../state/app';
 import { COLORS, FONTS, SPACING } from '../theme/tokens';
 
 /**
- * Spelen: het weetje van vandaag, de quiz van de dag, Almadle, je uitdagingen en de
+ * Spelen: het weetje van vandaag, de quiz van de dag, Almadle, het uitgelichte spel, je uitdagingen en de
  * spelletjes die het bestuur vandaag laat zien (alles, of een rotatie; zie
  * `lineupGames`). Een uitdaging voor een spel dat er niet meer staat, speel je
  * nog altijd uit. De scores en ranglijsten komen van de server
@@ -98,6 +98,7 @@ export default function SpelenScreen() {
           {few ? tiles : null}
           <QuizCard quiz={spel.quiz} onPress={() => router.push(viewer ? '/quiz' : '/inloggen')} />
           <AlmadleCard onPress={() => router.push('/almadle')} />
+          <FeaturedCard game={spel.featured} />
           {viewer && spel.friendCount === 0 ? (
             <View style={styles.friends}>
               <Text style={styles.friendsText}>

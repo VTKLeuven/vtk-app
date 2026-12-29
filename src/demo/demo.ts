@@ -1885,6 +1885,12 @@ function buildSpel(locale: AppLocale): AppSpel {
       leader: { friendId: 'demo-friend-1', name: 'Lotte Peeters', me: false, score: 38 },
     })),
     lineup: { games: lineupGames, changesOn: null },
+    featured: {
+      title: 'Angela Unleashed',
+      text: pick(locale, 'Race door Leuven tegen je vrienden', 'Race your friends through Leuven'),
+      url: 'https://angela-unleashed.vtk.be/',
+      imageUrl: 'https://vtk.be/spel/angela-unleashed.webp',
+    },
     duels: [],
     friendCount: 2,
   };

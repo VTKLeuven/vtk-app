@@ -1408,3 +1408,10 @@ Voorstel op https://claude.ai/artifact/77kazfM3GYs8jGoqCzYDG1 (voor en na, elk s
   Nu gaat het van 3 seconden (Elementen, Grafieken) tot 10 (Reacties) en 20 (Logica), geijkt op de mediaan per spel.
   De uitleg en de speelbalk tonen het juiste aantal, en `spel:check` speelt elk spel blind.
 - **Geheugenchip**: na 22 rondes wordt de chip zes op zes in plaats van vol; het einde is nu ronde 33.
+
+## 29 december 2026: een uitgelicht spel onder Almadle
+
+- **Wat**: één kaart voor een spel op een eigen adres, op Home en onder Spelen; als eerste Angela Unleashed.
+- **Waar**: `FeaturedCard` in `SpelCards.tsx`, `featured` in `GET /spel`. Aan of uit en alles wat erop staat:
+  Admin › Website › App › Spelletjes. Een volgend spel vraagt geen update van de app.
+- **Volgorde**: eerst de site, dan de app. Zonder `featured` in het antwoord staat er niets.

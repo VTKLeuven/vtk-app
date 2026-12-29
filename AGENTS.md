@@ -1267,6 +1267,11 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
   van `/api/image`, en een uitslag gaat naar hun telling (`/api/track`). Geen login; je beurten
   van vandaag staan op het toestel. De regels zijn die van de site: verandert er daar iets,
   trek `compareDish` mee.
+  **Het uitgelichte spel** (`FeaturedCard`, 29 december 2026) staat onder Almadle, op Home en onder Spelen:
+  één kaart voor een spel op een eigen adres, als eerste Angela Unleashed (angela-unleashed.vtk.be). Aan of
+  uit, naam, uitleg, link en omslag komen van de site (Admin › Website › App › Spelletjes, `featured` in
+  `GET /spel`): **zet er dus nooit iets van in de app zelf**. Het opent met `Linking.openURL` in de browser
+  van het toestel, want in een venster van de app kan een spel niet liggen.
   **Robotdokter** (`robotica`, december 2026) is anders dan de rest: een robot doet
   iets fout, je kiest een van vier ingrepen (PID, anti-windup, Kalmanfilter, IMU,
   visuele odometrie, encoder, stroommeting, poolplaatsing, bewegingsprofiel,
