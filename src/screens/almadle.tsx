@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import * as Haptics from 'expo-haptics';
-import { ChefHat, ChevronDown, ChevronUp, Euro, Leaf, Search, TriangleAlert, Wheat, X } from 'lucide-react-native';
+import { ChevronDown, ChevronUp, Search, X } from 'lucide-react-native';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -9,9 +9,10 @@ import type { AppAlmadleBoard } from '../api/contract';
 import { fetchAlmadleBoard, finishAlmadleGame, startAlmadleClock } from '../api/endpoints';
 import { messageFor, useResource } from '../api/useResource';
 import { usePauseWhilePlaying } from '../blokken/gamePause';
+import { Pix } from '../components/spel/blok/Pix';
+import { Confetti, Kom } from '../components/spel/blok/sfeer';
 import { GamesGate } from '../components/spel/GameStop';
 import { Leaderboard } from '../components/spel/Leaderboard';
-import { Cup } from '../components/spel/wereld/Cup';
 import { Hud } from '../components/spel/wereld/Hud';
 import { StopContext } from '../components/spel/wereld/play';
 import { Stage } from '../components/spel/wereld/Stage';
@@ -33,6 +34,7 @@ import {
   type AlmadleRow,
   type Verdict,
 } from '../spel/almadle';
+import { beker } from '../spel/blok/studio';
 import { useApp } from '../state/app';
 import { FONTS, PLAY, WORLDS } from '../theme/tokens';
 
@@ -41,6 +43,10 @@ import { FONTS, PLAY, WORLDS } from '../theme/tokens';
  * quiz van de dag één keer per dag, en hetzelfde gerecht als op almadle.be. De foto
  * wordt bij elke beurt scherper; per gok zeggen vijf vakjes wat klopt. Zie
  * `src/spel/almadle.ts`.
+ *
+ * **De vorm** (29 december 2026): de foto groot bovenaan, tegen een effen vlak in de kleur van de
+ * Alma, en elke gok een witte kaart met de laatste bovenaan. Wat fout is, blijft grijs, zodat juist
+ * en bijna eruit springen. Het dienblad en een achtergrond in pixels vond de gebruiker lelijk.
  *
  * **Een ranglijst** (21 december 2026, op vraag van de gebruiker): ingelogd loopt er een klok
  * vanaf de eerste keer dat je het spel van die dag opent, op de server (`POST
@@ -66,6 +72,8 @@ function Almadle() {
   const [query, setQuery] = useState('');
   const { viewer } = useApp();
   const [board, setBoard] = useState<AppAlmadleBoard | null>(null);
+  // Net gewonnen, en niet al eerder vandaag: dan vliegt er confetti.
+  const [fresh, setFresh] = useState(false);
 
   // Eén keer per dag en per scherm: de klok starten, of wie al klaar was, zijn uitslag laten
   // tellen als die nog niet op de server stond (gespeeld voor deze versie of zonder netwerk).
@@ -123,6 +131,7 @@ function Almadle() {
     setQuery('');
     if (next.length === 1) trackAlmadle('started', 0, target.id, date);
     if (result) {
+      setFresh(result === 'won');
       trackAlmadle(result, next.length, target.id, date);
       if (viewer) {
         finishAlmadleGame({ date, guesses: next.length, won: result === 'won' })
@@ -154,142 +163,134 @@ function Almadle() {
 
   return (
     <StopContext.Provider value={stop}>
-      <Stage world={WORLDS.almadle} hud={hud} bleed>
+      <Stage world={WORLD} hud={hud} bleed backdrop={<View style={[styles.top, { height: insets.top + 230 }]} />}>
         <ScrollView
           style={styles.root}
-          contentContainerStyle={[styles.content, { paddingBottom: Math.max(insets.bottom, 12) + 12 }]}
+          contentContainerStyle={[styles.content, { paddingBottom: Math.max(insets.bottom, 12) + 20 }]}
           keyboardShouldPersistTaps="handled"
           automaticallyAdjustKeyboardInsets
         >
-          <View style={styles.tray}>
-            <View style={styles.photoCard}>
-              <Image
-                source={{ uri: almadleImage(date, stage) }}
-                style={styles.photo}
-                contentFit="cover"
-                transition={250}
-                accessibilityLabel={
-                  won || lost
-                    ? t(`Foto van ${target.name}`, `Photo of ${target.name}`)
-                    : t('Korrelige foto van het gerecht van vandaag', 'Pixelated photo of today’s dish')
-                }
-              />
-              <Text style={styles.caption}>
-                {playing
-                  ? t(`Beurt ${rows.length + 1} van ${max}`, `Guess ${rows.length + 1} of ${max}`)
-                  : t('Het gerecht van vandaag', 'Today’s dish')}
+          <View style={styles.photoCard}>
+            <Image
+              source={{ uri: almadleImage(date, stage) }}
+              style={styles.photo}
+              contentFit="cover"
+              transition={250}
+              accessibilityLabel={
+                playing ? t('Korrelige foto van het gerecht van vandaag', 'Pixelated photo of today’s dish') : t(`Foto van ${target.name}`, `Photo of ${target.name}`)
+              }
+            />
+          </View>
+
+          {playing ? (
+            <View style={styles.search}>
+              <View style={styles.field}>
+                <Search color={INK} size={21} strokeWidth={2.4} />
+                <TextInput
+                  value={query}
+                  onChangeText={setQuery}
+                  placeholder={t('Welk gerecht is dit?', 'Which dish is this?')}
+                  placeholderTextColor="#6B7489"
+                  style={styles.input}
+                  autoCorrect={false}
+                  accessibilityLabel={t('Zoek een gerecht om te raden', 'Search a dish to guess')}
+                  returnKeyType="search"
+                />
+                {query.length > 0 ? (
+                  <Pressable accessibilityRole="button" accessibilityLabel={t('Zoekterm wissen', 'Clear search')} onPress={() => setQuery('')} hitSlop={12}>
+                    <X color={INK} size={20} />
+                  </Pressable>
+                ) : null}
+              </View>
+              {query.trim().length > 0 ? (
+                <View style={styles.results}>
+                  {results.length === 0 ? (
+                    <Text style={styles.noResults}>{t('Geen gerecht met die naam.', 'No dish with that name.')}</Text>
+                  ) : (
+                    results.map((dish, index) => (
+                      <Pressable
+                        key={dish.id}
+                        accessibilityRole="button"
+                        accessibilityHint={t('Raad dit gerecht', 'Guess this dish')}
+                        onPress={() => guess(dish)}
+                        style={({ pressed }) => [styles.result, index > 0 && styles.resultLine, pressed && styles.resultPressed]}
+                      >
+                        <Text style={styles.resultText}>{dish.name}</Text>
+                      </Pressable>
+                    ))
+                  )}
+                </View>
+              ) : null}
+            </View>
+          ) : (
+            <View style={[styles.card, styles.end]}>
+              {won ? (
+                <Kom y={16} schaal={0.7}>
+                  <Pix id="beker" maak={beker} px={2} />
+                </Kom>
+              ) : null}
+              <Text style={styles.endTitle}>{won ? t('Proficiat!', 'Well done!') : t('Niet geraden', 'Not this time')}</Text>
+              <Text style={styles.endText}>
+                {won ? t(`Geraden in ${rows.length} van ${max} beurten: `, `Guessed in ${rows.length} of ${max} tries: `) : t('Het was ', 'It was ')}
+                <Text style={styles.endDish}>{target.name}</Text>.
               </Text>
-              {playing && viewer ? (
-                <Text style={styles.clock}>
+              <Text style={styles.endText}>{t('Morgen staat er een nieuw gerecht klaar.', 'A new dish is waiting tomorrow.')}</Text>
+            </View>
+          )}
+
+          {!playing && board ? (
+            <View style={styles.section}>
+              <Text style={styles.sectionTitle}>{t('Wie het snelst raadde', 'Who guessed fastest')}</Text>
+              <Card>
+                <Leaderboard
+                  board="almadle"
+                  rows={board.board}
+                  format={(row) => (row.seconds != null ? `${duration(row.seconds)}  ·  ${row.score}/${max}` : `${row.score}/${max}`)}
+                  empty={t('Nog niemand van je vrienden raadde het vandaag.', 'None of your friends guessed it today yet.')}
+                />
+              </Card>
+            </View>
+          ) : null}
+
+          {rows.length > 0 ? (
+            <>
+              <View style={styles.legend}>
+                <Legend verdict="correct" label={t('Juist', 'Right')} />
+                <Legend verdict="close" label={t('Bijna', 'Close')} />
+                <Legend verdict="wrong" label={t('Fout', 'Wrong')} />
+              </View>
+              {rows
+                .map((row, index) => <GuessRow key={`${row.dish.id}-${index}`} row={row} turn={index + 1} />)
+                .reverse()}
+            </>
+          ) : (
+            <View style={[styles.card, styles.how]}>
+              <Text style={styles.howTitle}>{t('Zo werkt het', 'How it works')}</Text>
+              <Text style={styles.howText}>
+                {t(
+                  `Raad het Alma-gerecht van vandaag in ${max} beurten. Na elke beurt wordt de foto scherper, en je ziet wat er al klopt.`,
+                  `Guess today's Alma dish in ${max} tries. After each try the photo gets sharper, and you see what is already right.`,
+                )}
+              </Text>
+              {viewer ? (
+                <Text style={styles.howText}>
                   {t('De klok loopt: wie het snelst raadt, staat bovenaan bij je vrienden.', 'The clock is running: whoever guesses fastest tops your friends’ board.')}
                 </Text>
               ) : null}
             </View>
+          )}
 
-            {won || lost ? (
-              <View style={styles.end}>
-                {won ? <Cup width={104} /> : null}
-                <Text style={styles.endTitle}>{won ? t('Proficiat!', 'Well done!') : t('Helaas', 'Too bad')}</Text>
-                <Text style={styles.endText}>
-                  {won
-                    ? t(`Geraden in ${rows.length} van ${max} beurten.`, `Guessed in ${rows.length} of ${max} tries.`)
-                    : t('Het gerecht was:', 'The dish was:')}
-                </Text>
-                <Text style={styles.endDish}>{target.name}</Text>
-                <Text style={styles.endText}>{t('Morgen staat er een nieuw gerecht klaar.', 'A new dish is waiting tomorrow.')}</Text>
-              </View>
-            ) : null}
-
-            {(won || lost) && board ? (
-              <View style={styles.section}>
-                <Text style={styles.sectionTitle}>{t('Wie het snelst raadde', 'Who guessed fastest')}</Text>
-                <Card>
-                  <Leaderboard
-                    board="almadle"
-                    rows={board.board}
-                    format={(row) => (row.seconds != null ? `${duration(row.seconds)}  ·  ${row.score}/${max}` : `${row.score}/${max}`)}
-                    empty={t('Nog niemand van je vrienden raadde het vandaag.', 'None of your friends guessed it today yet.')}
-                  />
-                </Card>
-              </View>
-            ) : null}
-
-            {won || lost ? null : (
-              <View style={styles.search}>
-                <View style={styles.field}>
-                  <Search color={INK} size={21} strokeWidth={2.4} />
-                  <TextInput
-                    value={query}
-                    onChangeText={setQuery}
-                    placeholder={t('Raad het gerecht', 'Guess the dish')}
-                    placeholderTextColor="#5C667F"
-                    style={styles.input}
-                    autoCorrect={false}
-                    accessibilityLabel={t('Zoek een gerecht om te raden', 'Search a dish to guess')}
-                    returnKeyType="search"
-                  />
-                  {query.length > 0 ? (
-                    <Pressable accessibilityRole="button" accessibilityLabel={t('Zoekterm wissen', 'Clear search')} onPress={() => setQuery('')} hitSlop={12}>
-                      <X color={INK} size={20} />
-                    </Pressable>
-                  ) : null}
-                </View>
-                {query.trim().length > 0 ? (
-                  <View style={styles.results}>
-                    {results.length === 0 ? (
-                      <Text style={styles.noResults}>{t('Geen gerecht met die naam.', 'No dish with that name.')}</Text>
-                    ) : (
-                      results.map((dish, index) => (
-                        <Pressable
-                          key={dish.id}
-                          accessibilityRole="button"
-                          accessibilityHint={t('Raad dit gerecht', 'Guess this dish')}
-                          onPress={() => guess(dish)}
-                          style={({ pressed }) => [styles.result, index > 0 && styles.resultLine, pressed && styles.resultPressed]}
-                        >
-                          <Text style={styles.resultText}>{dish.name}</Text>
-                        </Pressable>
-                      ))
-                    )}
-                  </View>
-                ) : null}
-              </View>
-            )}
-
-            <View style={styles.grid}>
-              <View style={styles.cells}>
-                <ColumnHead icon={<Leaf color={INK} size={18} />} label={t('Dieet', 'Diet')} />
-                <ColumnHead icon={<Wheat color={INK} size={18} />} label={t('Carbs', 'Carbs')} />
-                <ColumnHead icon={<Euro color={INK} size={18} />} label={t('Prijs', 'Price')} />
-                <ColumnHead icon={<TriangleAlert color={INK} size={18} />} label={t('Allerg.', 'Allerg.')} full={t('Allergenen', 'Allergens')} />
-                <ColumnHead icon={<ChefHat color={INK} size={18} />} label={t('Naam', 'Name')} />
-              </View>
-              {rows.map((row, index) => (
-                <GuessRow key={`${row.dish.id}-${index}`} row={row} />
-              ))}
-              {Array.from({ length: Math.max(0, max - rows.length) }).map((_, index) => (
-                <View key={`leeg-${index}`} style={styles.cells}>
-                  {[0, 1, 2, 3, 4].map((cell) => (
-                    <View key={cell} style={[styles.cell, styles.cellEmpty]} />
-                  ))}
-                </View>
-              ))}
-            </View>
-
-            <View style={styles.legend}>
-              <Legend verdict="correct" label={t('Juist', 'Right')} />
-              <Legend verdict="close" label={t('Bijna', 'Close')} />
-              <Legend verdict="wrong" label={t('Fout', 'Wrong')} />
-            </View>
+          {rows.length > 0 ? (
             <Text style={styles.help}>
               {t(
-                'Bijna bij de allergenen: een deel klopt. Bij de naam: tot drie letters ernaast; de pijl zegt of de naam langer of korter is.',
-                'Close for allergens: some of them match. For the name: up to three letters off; the arrow says whether the name is longer or shorter.',
+                'Bijna bij de allergenen: een deel klopt. Bij de letters van de naam: hoogstens drie ernaast. De pijl zegt of de naam langer of korter is.',
+                'Close for allergens: some of them match. For the letters of the name: at most three off. The arrow says whether the name is longer or shorter.',
               )}
             </Text>
-            <Text style={styles.credit}>{t('Almadle is van almadle.be.', 'Almadle comes from almadle.be.')}</Text>
-          </View>
+          ) : null}
+          <Text style={styles.credit}>{t('Almadle is van almadle.be.', 'Almadle comes from almadle.be.')}</Text>
         </ScrollView>
+        {fresh ? <Confetti zaad={7} /> : null}
       </Stage>
     </StopContext.Provider>
   );
@@ -301,66 +302,67 @@ function duration(seconds: number): string {
   return IS_EN ? `${minutes}m ${seconds % 60}s` : `${minutes} min ${seconds % 60} s`;
 }
 
-function ColumnHead({ icon, label, full }: { icon: React.ReactNode; label: string; /** Het hele woord, voor de schermlezer. */ full?: string }) {
-  return (
-    <View style={styles.head} accessible accessibilityLabel={full ?? label}>
-      {icon}
-      <Text style={styles.headText} numberOfLines={1} adjustsFontSizeToFit>
-        {label}
-      </Text>
-    </View>
-  );
-}
-
 const VERDICT_LABEL: Record<Verdict, string> = {
   correct: t('juist', 'right'),
   close: t('bijna', 'close'),
   wrong: t('fout', 'wrong'),
 };
 
-function GuessRow({ row }: { row: AlmadleRow }) {
+/** Een gok: de naam van het gerecht, en vijf vakjes die zeggen wat er klopt. */
+function GuessRow({ row, turn }: { row: AlmadleRow; turn: number }) {
   const { dish } = row;
   const price = `€ ${dish.price_student.toFixed(2).replace('.', t(',', '.'))}`;
   const allergens = dish.allergens.length > 0 ? dish.allergens.map(word).join(', ') : t('Geen', 'None');
   const Arrow = row.nameDiff > 0 ? ChevronDown : ChevronUp;
   return (
-    <View style={styles.guess}>
-      <Text style={styles.guessName} numberOfLines={1}>
-        {dish.name}
-      </Text>
-      <View
-        style={styles.cells}
-        accessible
-        accessibilityLabel={[
-          dish.name,
-          `${t('dieet', 'diet')} ${word(dish.diet)}, ${VERDICT_LABEL[row.diet]}`,
-          `${t('carbs', 'carbs')} ${word(dish.carb_source)}, ${VERDICT_LABEL[row.carbs]}`,
-          `${t('prijs', 'price')} ${price}, ${VERDICT_LABEL[row.price]}`,
-          `${t('allergenen', 'allergens')} ${allergens}, ${VERDICT_LABEL[row.allergens]}`,
-          `${t('naam', 'name')} ${dish.name.length} ${t('letters', 'letters')}, ${VERDICT_LABEL[row.name]}${
-            row.name === 'correct' ? '' : row.nameDiff > 0 ? t(', korter', ', shorter') : t(', langer', ', longer')
-          }`,
-        ].join('. ')}
-      >
-        <Cell verdict={row.diet} text={word(dish.diet)} />
-        <Cell verdict={row.carbs} text={word(dish.carb_source)} />
-        <Cell verdict={row.price} text={price} />
-        <Cell verdict={row.allergens} text={allergens} small />
-        <Cell verdict={row.name} text={String(dish.name.length)}>
-          {row.name !== 'correct' ? <Arrow color={row.name === 'close' ? INK : '#FFFFFF'} size={16} strokeWidth={3} /> : null}
+    <View
+      style={[styles.card, styles.guess]}
+      accessible
+      accessibilityLabel={[
+        t(`Beurt ${turn}: ${dish.name}`, `Guess ${turn}: ${dish.name}`),
+        `${t('dieet', 'diet')} ${word(dish.diet)}, ${VERDICT_LABEL[row.diet]}`,
+        `${t('carbs', 'carbs')} ${word(dish.carb_source)}, ${VERDICT_LABEL[row.carbs]}`,
+        `${t('prijs', 'price')} ${price}, ${VERDICT_LABEL[row.price]}`,
+        `${t('allergenen', 'allergens')} ${allergens}, ${VERDICT_LABEL[row.allergens]}`,
+        `${t('naam', 'name')} ${dish.name.length} ${t('letters', 'letters')}, ${VERDICT_LABEL[row.name]}${
+          row.name === 'correct' ? '' : row.nameDiff > 0 ? t(', korter', ', shorter') : t(', langer', ', longer')
+        }`,
+      ].join('. ')}
+    >
+      <View style={styles.guessHead}>
+        <Text style={styles.guessTurn}>{turn}</Text>
+        <Text style={styles.guessName} numberOfLines={2}>
+          {dish.name}
+        </Text>
+      </View>
+      <View style={styles.cells}>
+        <Cell verdict={row.diet} label={t('Dieet', 'Diet')} text={word(dish.diet)} grow={1.25} />
+        <Cell verdict={row.carbs} label={t('Carbs', 'Carbs')} text={word(dish.carb_source)} />
+        <Cell verdict={row.price} label={t('Prijs', 'Price')} text={price} grow={0.85} />
+      </View>
+      <View style={styles.cells}>
+        <Cell verdict={row.allergens} label={t('Allergenen', 'Allergens')} text={allergens} grow={2.25} wide />
+        <Cell verdict={row.name} label={t('Letters', 'Letters')} text={String(dish.name.length)} grow={0.85}>
+          {row.name !== 'correct' ? <Arrow color={CELL[row.name].ink} size={18} strokeWidth={3} /> : null}
         </Cell>
       </View>
     </View>
   );
 }
 
-function Cell({ verdict, text, small = false, children }: { verdict: Verdict; text: string; small?: boolean; children?: React.ReactNode }) {
+function Cell({ verdict, label, text, grow = 1, wide = false, children }: { verdict: Verdict; label: string; text: string; /** Hoe breed, in delen van de rij. */ grow?: number; wide?: boolean; children?: React.ReactNode }) {
+  const { back, ink } = CELL[verdict];
   return (
-    <View style={[styles.cell, CELL[verdict]]}>
-      <Text style={[styles.cellText, small && styles.cellSmall, verdict === 'close' && styles.cellTextClose]} numberOfLines={small ? 3 : 2}>
-        {text}
+    <View style={[styles.cell, wide && styles.cellWide, { backgroundColor: back, flexGrow: grow }]}>
+      <Text style={[styles.cellLabel, { color: ink }]} numberOfLines={1}>
+        {label}
       </Text>
-      {children}
+      <View style={styles.cellValue}>
+        <Text style={[styles.cellText, wide && styles.cellTextWide, { color: ink }]} numberOfLines={wide ? 2 : 1} adjustsFontSizeToFit minimumFontScale={0.75}>
+          {text}
+        </Text>
+        {children}
+      </View>
     </View>
   );
 }
@@ -368,19 +370,29 @@ function Cell({ verdict, text, small = false, children }: { verdict: Verdict; te
 function Legend({ verdict, label }: { verdict: Verdict; label: string }) {
   return (
     <View style={styles.legendItem}>
-      <View style={[styles.legendSwatch, CELL[verdict]]} />
+      <View style={[styles.legendSwatch, { backgroundColor: CELL[verdict].back }]} />
       <Text style={styles.legendText}>{label}</Text>
     </View>
   );
 }
 
-// Het dienblad is in elk thema hetzelfde, zoals elk spel.
+// In elk thema hetzelfde, zoals elk spel.
 const INK = PLAY.onAccent;
+const SOFT = '#4A5470';
+const WORLD = { ...WORLDS.almadle, bg: '#FFF7EE', floor: '#FFF7EE' };
+const SHADOW = '0px 1px 2px rgba(96, 48, 16, 0.10), 0px 8px 22px rgba(96, 48, 16, 0.10)';
+
+/** Juist groen, bijna geel, fout grijs: ook uit elkaar te houden voor wie rood en groen verwart. */
+const CELL: Record<Verdict, { back: string; ink: string }> = {
+  correct: { back: '#1C7F53', ink: '#FFFFFF' },
+  close: { back: PLAY.accent, ink: PLAY.onAccent },
+  wrong: { back: '#ECEEF3', ink: SOFT },
+};
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  content: { paddingHorizontal: 8, paddingTop: 12 },
-  tray: { borderRadius: 34, borderWidth: 8, borderColor: '#F2A06F', backgroundColor: '#EE8D55', padding: 12, gap: 12, boxShadow: '0px 8px 0px #B9521F' },
+  top: { backgroundColor: WORLDS.almadle.bg, borderBottomLeftRadius: 36, borderBottomRightRadius: 36 },
+  content: { width: '100%', maxWidth: 560, alignSelf: 'center', paddingHorizontal: 16, paddingTop: 14, gap: 12 },
   hudTitle: { fontFamily: FONTS.bold, fontSize: 18, color: PLAY.hudInk },
   turns: { flex: 1, flexDirection: 'row', gap: 5 },
   turn: { flex: 1, height: 10, borderRadius: 5, backgroundColor: PLAY.hudTrack },
@@ -388,61 +400,48 @@ const styles = StyleSheet.create({
   turnNow: { backgroundColor: PLAY.accent },
   turnWon: { backgroundColor: PLAY.good },
 
-  photoCard: { backgroundColor: '#FFFFFF', borderRadius: 24, padding: 8, boxShadow: '0px 5px 0px #D9753D' },
-  photo: { width: '100%', aspectRatio: 1.5, borderRadius: 18, backgroundColor: '#E6ECF5' },
-  caption: { fontFamily: FONTS.bold, fontSize: 15, color: INK, textAlign: 'center', paddingTop: 8, paddingBottom: 2 },
-  clock: { fontFamily: FONTS.medium, fontSize: 13, lineHeight: 18, color: '#34405E', textAlign: 'center', paddingHorizontal: 12, paddingBottom: 6 },
+  card: { backgroundColor: '#FFFFFF', borderRadius: 20, boxShadow: SHADOW },
+  photoCard: { borderRadius: 26, backgroundColor: '#FFFFFF', padding: 6, boxShadow: '0px 14px 32px rgba(96, 40, 8, 0.28)' },
+  photo: { width: '100%', aspectRatio: 1.4, borderRadius: 21, backgroundColor: '#F3E6DA' },
 
   search: { gap: 8 },
-  field: { height: 56, borderRadius: 28, backgroundColor: '#FFFFFF', flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20 },
-  input: { flex: 1, minWidth: 0, height: 56, fontFamily: FONTS.semibold, fontSize: 17, color: INK },
-  results: { backgroundColor: '#FFFFFF', borderRadius: 20, overflow: 'hidden' },
+  field: { height: 58, borderRadius: 29, backgroundColor: '#FFFFFF', flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, borderWidth: 2, borderColor: INK },
+  input: { flex: 1, minWidth: 0, height: 54, fontFamily: FONTS.semibold, fontSize: 17, color: INK, padding: 0, outlineWidth: 0 },
+  results: { backgroundColor: '#FFFFFF', borderRadius: 20, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(96, 48, 16, 0.12)' },
   result: { paddingHorizontal: 20, paddingVertical: 14 },
   resultLine: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: 'rgba(14, 26, 54, 0.18)' },
   resultPressed: { backgroundColor: '#FFF1BF' },
   resultText: { fontFamily: FONTS.semibold, fontSize: 16, color: INK },
-  noResults: { fontFamily: FONTS.medium, fontSize: 15, color: '#34405E', padding: 20 },
+  noResults: { fontFamily: FONTS.medium, fontSize: 15, color: SOFT, padding: 20 },
 
-  end: { alignItems: 'center', gap: 4, padding: 20, borderRadius: 24, backgroundColor: '#FFFFFF', boxShadow: '0px 5px 0px #D9753D' },
+  how: { padding: 18, gap: 6 },
+  howTitle: { fontFamily: FONTS.bold, fontSize: 17, color: INK },
+  howText: { fontFamily: FONTS.medium, fontSize: 15, lineHeight: 22, color: SOFT },
+
+  end: { alignItems: 'center', gap: 6, padding: 20 },
   section: { gap: 8 },
   sectionTitle: { fontFamily: FONTS.bold, fontSize: 16, color: INK, paddingHorizontal: 4 },
   endTitle: { fontFamily: FONTS.bold, fontSize: 26, lineHeight: 32, color: INK },
-  endText: { fontFamily: FONTS.medium, fontSize: 15, lineHeight: 21, color: '#34405E', textAlign: 'center' },
-  endDish: { fontFamily: FONTS.bold, fontSize: 19, lineHeight: 25, color: INK, textAlign: 'center', marginBottom: 4 },
+  endText: { fontFamily: FONTS.medium, fontSize: 16, lineHeight: 23, color: SOFT, textAlign: 'center' },
+  endDish: { fontFamily: FONTS.bold, color: INK },
 
-  grid: { gap: 9 },
+  guess: { padding: 12, gap: 6 },
+  guessHead: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 2, paddingBottom: 3 },
+  guessTurn: { width: 24, height: 24, borderRadius: 12, overflow: 'hidden', backgroundColor: INK, color: '#FFFFFF', fontFamily: FONTS.bold, fontSize: 13, lineHeight: 24, textAlign: 'center' },
+  guessName: { flex: 1, fontFamily: FONTS.bold, fontSize: 16, lineHeight: 21, color: INK },
   cells: { flexDirection: 'row', gap: 6 },
-  head: { flex: 1, alignItems: 'center', gap: 2 },
-  headText: { fontFamily: FONTS.bold, fontSize: 12.5, color: INK },
-  guess: { gap: 4 },
-  guessName: { fontFamily: FONTS.bold, fontSize: 15, lineHeight: 20, color: INK, paddingHorizontal: 2 },
-  cell: {
-    flex: 1,
-    minHeight: 54,
-    borderRadius: 13,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 3,
-    paddingTop: 4,
-    paddingBottom: 8,
-    borderBottomWidth: 4,
-  },
-  cellEmpty: { minHeight: 34, borderRadius: 11, borderBottomWidth: 0, backgroundColor: '#D9753D' },
-  cellText: { fontFamily: FONTS.bold, fontSize: 13, lineHeight: 16, color: '#FFFFFF', textAlign: 'center' },
-  cellSmall: { fontSize: 11, lineHeight: 13 },
-  cellTextClose: { color: INK },
+  cell: { flex: 1, minHeight: 52, borderRadius: 12, justifyContent: 'center', paddingHorizontal: 9, paddingVertical: 7 },
+  // Twee kolommen en de ruimte ertussen, zodat Letters onder Prijs staat.
+  cellWide: { flexBasis: 6 },
+  cellLabel: { fontFamily: FONTS.medium, fontSize: 12, lineHeight: 15 },
+  cellValue: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+  cellText: { flexShrink: 1, fontFamily: FONTS.bold, fontSize: 14.5, lineHeight: 20, letterSpacing: -0.1 },
+  cellTextWide: { fontSize: 14, lineHeight: 18 },
 
-  legend: { flexDirection: 'row', justifyContent: 'center', gap: 18, marginTop: 4 },
-  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  legendSwatch: { width: 18, height: 18, borderRadius: 5, borderBottomWidth: 3 },
-  legendText: { fontFamily: FONTS.bold, fontSize: 14, color: INK },
-  help: { fontFamily: FONTS.medium, fontSize: 14, lineHeight: 20, color: INK, textAlign: 'center' },
-  credit: { fontFamily: FONTS.semibold, fontSize: 13, color: INK, textAlign: 'center' },
+  legend: { flexDirection: 'row', justifyContent: 'center', gap: 18, paddingTop: 4 },
+  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  legendSwatch: { width: 16, height: 16, borderRadius: 5, borderWidth: 1, borderColor: 'rgba(14, 26, 54, 0.12)' },
+  legendText: { fontFamily: FONTS.semibold, fontSize: 14, color: INK },
+  help: { fontFamily: FONTS.medium, fontSize: 14, lineHeight: 20, color: SOFT, textAlign: 'center', paddingHorizontal: 8 },
+  credit: { fontFamily: FONTS.medium, fontSize: 13, color: SOFT, textAlign: 'center' },
 });
-
-/** Juist groen, bijna geel, fout navy: ook uit elkaar te houden voor wie rood en groen verwart. */
-const CELL: Record<Verdict, { backgroundColor: string; borderBottomColor: string }> = {
-  correct: { backgroundColor: '#1C7F53', borderBottomColor: '#125438' },
-  close: { backgroundColor: PLAY.accent, borderBottomColor: '#C9981A' },
-  wrong: { backgroundColor: '#33405E', borderBottomColor: '#1D2742' },
-};

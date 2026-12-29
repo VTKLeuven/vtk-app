@@ -542,7 +542,7 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
   op campus Arenberg voor de lokalenzoeker (`src/screens/lokalen.tsx`).
 - `src/alma.ts`, `src/screens/alma.tsx`, `src/components/AlmaToday.tsx` - de
   Alma's: open of niet, de uren van de week en het menu per dag. Home toont onder
-  je lessen de Alma's die je zelf kiest met "Aanpassen" (26 december 2026, `useHomeAlmas` in
+  je lessen de Alma's die je zelf kiest met het potlood in de kop (26 december 2026, `useHomeAlmas` in
   `src/homeLayout.ts`, op het toestel), standaard de vier op campus Arenberg (Alma 3, Quadrivium, De Moete,
   ESAT2); het Alma-scherm vraagt er met `?alle=1` ook Alma 1, Alma 2 en
   Gasthuisberg bij, als extra pillen. Een tik op een gerecht toont de foto in het
@@ -736,7 +736,10 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
   de ster een andere. De favoriet staat op het toestel. De cijfers zijn de teller
   aan de deur van KU Leuven Bibliotheken; vtk.be leest ze (`lib/bib/` op de site,
   een minuut in de cache) en geeft ze door via `/api/app/v1/bib`. Een bezetting
-  die niet vernieuwd raakte, toont de app niet.
+  die niet vernieuwd raakte, toont de app niet. **De eerste dag in `days` is niet altijd vandaag**: in een
+  sluitingsweek geeft KU Leuven niets, en dan begint de lijst pas bij de heropening. Gebruik dus
+  `libraryDays`, dat de dagen vanaf vandaag aanvult als gesloten (29 december 2026; tot dan stond maandag 4
+  januari er als "Vandaag 08:00 - 24:00" naast "Gesloten").
   Twee lokale meldingen (`src/libraryReminders.ts`, standaard uit, onder
   Meldingen): om 18:00 reserveren en 25 minuten na je gewone uur inchecken. Je
   zaal per bib (`LIBRARY_ZONES` in `src/library.ts`) bepaalt waar KURT opent.
@@ -1215,13 +1218,19 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
   zodra je ingelogd op Home staat** (`askPushOnce`, sinds november 2026), en
   niet vóór je ingelogd bent; op iOS krijg je maar één kans. Wie toen weigerde,
   zet ze later aan via Meer -> Meldingen.
+  **Een melding opent waar ze over gaat** (29 december 2026), niet het scherm waar het ergens in staat. Het
+  pad komt van de site (`data.path`), en `openPushPath` in `app/_layout.tsx` opent het. De parameters:
+  `?gebouw=<id>` (dat gebouw op het grote eiland) en `?bezoek=1` (het blad met de bezoekjes) op
+  `/studies/leuven`, `?dag=` op Broodjes en Shiften, `?duel=` op een spel, en `?naar=voorjou` op Home. Een pad
+  in `app/(oud)/` verliest zijn parameters, dus gebruik dan het echte adres. Een nieuwe melding hoort op een
+  scherm te landen waar je meteen ziet of doet wat ze zegt.
 - `src/screens/liederboek.tsx`, `src/screens/lied/[id].tsx`, `src/liederboek.ts` -
   Meer › Liederboek: de liedjes van codex.rondgezang.be (met toestemming), in
   de app zelf bewaard (`src/data/liederboek.json`). Zie `docs/liederboek.md`.
 - `src/spel/`, `src/components/spel/`, `src/pixel/`, `src/screens/spelen.tsx`,
   `quiz.tsx`, `spel/[key].tsx` - Spelen (december 2026): het weetje van de dag,
   de quiz van de dag (tien vragen, sinds 12 december 2026 voor iedereen dezelfde) en
-  eenendertig spelletjes met een ingenieurskant, als sectie op Home en als scherm.
+  vijftig spelletjes, de meeste met een ingenieurskant, als sectie op Home en als scherm.
   **Iedereen speelt dezelfde puzzels in dezelfde volgorde** (12 december 2026): ingelogd
   vraagt elke poging haar zaadje aan de site (`POST /spel/scores/:spel/start`), en je
   n-de poging in een periode is voor iedereen dezelfde. De teller gaat op bij het starten,
@@ -1236,8 +1245,10 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
   welke er vandaag getoond worden (alles, of een rotatie), stelt het bestuur in
   onder Admin › Website › App › Spelletjes en komt mee als `lineup` (`lineupGames`
   in `src/spel/games.ts`). Een uitdaging voor een spel dat niet meer getoond wordt,
-  speel je nog uit. Een spel moet te spelen zijn met redeneren, niet met iets dat
-  niemand vanbuiten kent (daarom viel de kleurcode van weerstanden weg);
+  speel je nog uit. **In een rotatie zit per beurt hoogstens een spel waarin je rekent** (29 december
+  2026, gevraagd door de gebruiker; `CALCULATION_GAMES` in `lib/spel/lineup.ts` op de site), en enkel
+  de quiz en Almadle zijn spelletjes van de dag: elk ander spel staat in de rotatie. Een spel moet te
+  spelen zijn met redeneren, niet met iets dat niemand vanbuiten kent (daarom viel de kleurcode van weerstanden weg);
   de weetjes, de vragen en wat juist is staan op de site (`lib/spel/`). Een spel
   krijgt een zaadje (`src/spel/random.ts`) en is daarmee volledig bepaald: zo
   speelt een vriend bij een uitdaging exact hetzelfde spel. **Gebruik in een spel
@@ -1246,17 +1257,34 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
   duurt en hoeveel knoppen er zijn: gokken mag nooit meer opleveren dan nadenken. `npm run spel:check` speelt
   elk spel blind en kijkt dat na; een nieuw snel spel heeft er een regel nodig. **Elk spel is een eigen wereld over het hele scherm** (24 december 2026, canvas
   https://claude.ai/artifact/77kazfM3GYs8jGoqCzYDG1): een echt voorwerp (een rekenmachine, een
-  oscilloscoop, een zekeringkast) vlak getekend, zonder zwarte randen. Terwijl je speelt, zijn de gele
+  oscilloscoop, een zekeringkast), **sinds 29 december 2026 in pixels en blokjes, zoals Blokken** (zie
+  hieronder). Terwijl je speelt, zijn de gele
   kop en de tabbalk weg (`useHideTabBar`) en staat bovenaan de speelbalk (`Hud`), in elk spel dezelfde
   navy capsule; haar gele knop brengt je terug naar de uitleg (`StopContext`). De bouwstenen staan in
   `src/components/spel/wereld/`: `Stage` (het toneel), `Measure` (het voorwerp krijgt de plaats die
   overblijft, zodat alles op een iPhone SE past), `Key` (een toets die je indrukt, onderaan bij je
   duim), `Prompt`, en de voorwerpen in `scenes/`. De kleuren zijn `WORLDS` en `PLAY` in `tokens.ts` en
   zijn in elk thema dezelfde: gebruik in een spel dus geen `COLORS`. Een spel in de lijst, op Home, voor
-  en na het spelen toont zijn omslag (`Cover`, `assets/spel/<spel>.webp`; de bron is de SVG in
-  `scripts/spel/omslagen/`, op 900 bij 780 gerenderd). Een nieuw spel vraagt dus een wereld in
-  `WORLDS` en een omslag. Ook de quiz en Almadle hebben deze vorm. Bij hoogstens zes spelletjes
+  en na het spelen toont zijn omslag (`Cover`, `assets/spel/<spel>.webp`, 900 bij 780; `scripts/spel/proef/omslagen.cjs` neemt ze uit
+  het spel zelf, zonder tekst, want ze is in beide talen dezelfde). Een nieuw spel vraagt dus een wereld
+  in `WORLDS`, een omslag en een plaats in `CALCULATION_GAMES` als je er rekent. Ook de quiz en Almadle hebben deze vorm. Bij hoogstens zes spelletjes
   (een rotatie) staan die onder Spelen boven de quiz, anders eronder.
+  **In blokjes** (29 december 2026, https://claude.ai/artifact/Xfjc2eLfuhg32Ge8qDtZ2o en
+  https://claude.ai/artifact/3einfq6J37uSTS6KMK8d2K; de gebruiker vond de vlakke tekeningen niet af):
+  elk voorwerp en elk decor komt uit dezelfde voxels als de stad en de figuur. `src/spel/blok/` tekent
+  ze (`blok.ts` is de blokjesdoos, daarnaast een bestand per groep spelletjes), en `Pix` en `PixPas` in
+  `src/components/spel/blok/` tonen en bewaren ze. Hermes heeft geen JIT: `blokPng` en niet een eigen
+  PNG-schrijver, en teken een beeld een keer en niet per stap. Tekst die je leest of typt, blijft gewone
+  letters. Laat geen vlak kaal of leeg: dat was twee keer de klacht.
+  **Landen en typen**: de landen (namen in twee talen, vlag, kaart, cijfers) staan in `src/data/spel/`,
+  gemaakt door `scripts/spel/data/`, met `src/spel/landen/` erop. Wat je typt, gaat door
+  `src/spel/landen/antwoord.ts`: hoofdletters, accenten, een lidwoord en een tikfout tellen niet. Houd
+  de lijsten met goede antwoorden ruim, in beide talen; een goed antwoord dat fout telt, is het ergste
+  wat zo'n spel kan doen. Engels en Nederlands hebben evenveel opgaven in dezelfde volgorde, want een
+  zaadje moet in beide talen hetzelfde spel geven. **Een fout antwoord ziet er nooit goed uit**: bij de
+  quiz staat er een rode band "Fout", een kruis bij jouw antwoord, en het juiste antwoord in blauw en
+  niet in groen, want groen onder een fout las als juist.
+  **Een spel bekijken zonder toestel**: `node scripts/spel/proef/bouw.mjs`, dan `dist/spelproef/index.html?s=<spel>&z=<zaadje>&taal=en`.
   **Je kan de spelletjes een tijd uitzetten** (22 december 2026, intake #57): onder Spelen en bij de
   instellingen van je profiel (`GameStop`), tot een dag en uur dat je zelf kiest, hoogstens zestig
   dagen. Tot dan zijn elk spel, de quiz, Almadle en je uitdagingen dicht en blijft enkel het weetje.

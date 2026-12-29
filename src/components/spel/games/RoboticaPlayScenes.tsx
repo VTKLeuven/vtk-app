@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import Svg, { Circle, G, Line, Path, Polyline, Rect, Text as SvgText } from 'react-native-svg';
+import Svg, { Text as SvgText } from 'react-native-svg';
 
 import { IS_EN, t } from '../../../i18n';
 import { BAL, balancePoints, ghostRun, makeBalance, startState, stepBalance, steadiness, type BalState } from '../../../spel/roboticaBalance';
@@ -27,7 +27,7 @@ import {
 } from '../../../spel/roboticaReach';
 import { FONTS, PIXEL } from '../../../theme/tokens';
 import { CART, CartBody, cartJoints } from './RoboticaMachines';
-import { clamp, deg, Grid, INK, SCENE_H, SCENE_W, Spark, STRIP_H } from './RoboticaParts';
+import { Circle, clamp, deg, G, Grid, INK, Line, Muurtje, Path, Polyline, Rect, SCENE_H, SCENE_W, Spark, STRIP_H, Vloer } from './RoboticaParts';
 
 /**
  * De drie doe-rondes van Robotdokter (december 2026), zonder React Native: de
@@ -182,11 +182,7 @@ function SeenIcon({ x, y, door, match, opacity }: { x: number; y: number; door: 
           <Circle cx={x + 1.5} cy={y} r={0.9} fill={PIXEL.yellow} />
         </G>
       ) : (
-        <G>
-          <Rect x={x - 4.5} y={y - 4} width={9} height={8} fill={PIXEL.brick} stroke={PIXEL.white} strokeWidth={1} />
-          <Line x1={x - 4.5} y1={y} x2={x + 4.5} y2={y} stroke={PIXEL.white} strokeWidth={0.8} />
-          <Line x1={x} y1={y - 4} x2={x} y2={y} stroke={PIXEL.white} strokeWidth={0.8} />
-        </G>
+        <Muurtje x={x} y={y - 1} />
       )}
     </G>
   );
@@ -220,7 +216,7 @@ export function LocalizeScene({
     <Svg width={width} height={(width * SCENE_H) / SCENE_W} viewBox={`0 0 ${SCENE_W} ${SCENE_H}`}>
       <Rect x={0} y={0} width={SCENE_W} height={floor} fill={PIXEL.cream} />
       <Grid step={20} color={PIXEL.white} opacity={0.6} />
-      <Rect x={0} y={floor - 5} width={SCENE_W} height={5} fill={PIXEL.wood} />
+      <Vloer y={floor - 5} soort="hout" />
       <Rect x={0} y={floor} width={SCENE_W} height={SCENE_H - floor} fill={PIXEL.stone} />
       {Array.from({ length: CELLS + 1 }, (_, cell) => (
         <Line key={cell} x1={CELL_X0 + cell * CELL_W} y1={floor} x2={CELL_X0 + cell * CELL_W} y2={SCENE_H} stroke={INK} strokeWidth={1} opacity={0.18} />
@@ -642,7 +638,7 @@ export function ReachScene({
       {/* Hoe ver de grijper kan. */}
       <Circle cx={ARM.base.x} cy={ARM.base.y} r={REACH.max} fill="none" stroke={PIXEL.white} strokeWidth={1.5} strokeDasharray="3 5" opacity={0.9} />
       <Rect x={ARM.base.x - 7} y={ARM.base.y + 6} width={14} height={ARM.table - ARM.base.y - 6} fill={PIXEL.steel2} />
-      <Rect x={0} y={ARM.table} width={SCENE_W} height={SCENE_H - ARM.table} fill={PIXEL.wood} />
+      <Vloer y={ARM.table} soort="hout" />
       <Line x1={0} y1={ARM.table} x2={SCENE_W} y2={ARM.table} stroke={INK} strokeWidth={2} />
       {/* De krat. */}
       <G>
@@ -859,7 +855,7 @@ export function BalanceScene({
   return (
     <Svg width={width} height={(width * SCENE_H) / SCENE_W} viewBox={`0 0 ${SCENE_W} ${SCENE_H}`}>
       <Grid step={20} color={PIXEL.white} opacity={0.5} />
-      <Rect x={0} y={railY + 8} width={SCENE_W} height={SCENE_H - railY - 8} fill={PIXEL.steel} />
+      <Vloer y={railY + 8} soort="staal" />
       <Rect x={left} y={railY - 2} width={right - left} height={6} rx={3} fill={PIXEL.slate} />
       {[-1, 1].map((side) => (
         <Rect key={side} x={(side < 0 ? left : right) - 5} y={railY - 16} width={10} height={22} rx={3} fill={bump === side ? PIXEL.red : PIXEL.brick} />
@@ -952,7 +948,7 @@ export function BalanceStrip({
       <Line x1={pad} y1={toY(0)} x2={width - pad} y2={toY(0)} stroke={PIXEL.win} strokeWidth={1} />
       {showGhost ? <Polyline points={line(ghost)} fill="none" stroke={PIXEL.water} strokeWidth={1.5} strokeDasharray="3 2" /> : null}
       <Polyline points={line(trace)} fill="none" stroke={PIXEL.yellow} strokeWidth={5} opacity={0.25} strokeLinejoin="round" />
-      <Polyline points={line(trace)} fill="none" stroke={PIXEL.yellow} strokeWidth={1.8} strokeLinejoin="round" />
+      <Polyline points={line(trace)} fill="none" stroke={PIXEL.yellow} strokeWidth={2} strokeLinejoin="round" />
       {cursor !== null ? <Line x1={toX(cursor)} y1={14} x2={toX(cursor)} y2={height - 2} stroke={PIXEL.white} strokeWidth={1} opacity={0.6} /> : null}
       <Line x1={pad + 2} y1={9.5} x2={pad + 11} y2={9.5} stroke={PIXEL.yellow} strokeWidth={2} />
       <SvgText x={pad + 14} y={13} fontSize={10} fontFamily={FONTS.semibold} fill={PIXEL.white2}>

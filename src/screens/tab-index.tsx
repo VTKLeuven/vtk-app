@@ -1,4 +1,4 @@
-import { useScrollToTop } from 'expo-router';
+import { useLocalSearchParams, useScrollToTop } from 'expo-router';
 import { Library, ListChecks, Newspaper, PencilLine, Sandwich, TrainFront } from 'lucide-react-native';
 import * as WebBrowser from 'expo-web-browser';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
@@ -10,6 +10,7 @@ import {
   Text,
   View,
   type ScrollViewInstance,
+  type ViewInstance,
 } from 'react-native';
 
 import type {
@@ -109,6 +110,11 @@ export default function HomeScreen() {
   const topRef = useRef<ScrollViewInstance>(null);
   useScrollToTop(topRef);
   const router = useTabRouter();
+  const { naar } = useLocalSearchParams<{ naar?: string }>();
+  const contentTop = useRef<ViewInstance>(null);
+  const forYouTop = useRef<ViewInstance>(null);
+  // Zodra je zelf scrolt, schuift er niets meer onder je vinger.
+  const touched = useRef(false);
   const { locale, viewer, bootstrap, refresh: refreshApp } = useApp();
   const resource = useResource('vandaag', () => fetchToday(locale), locale);
   const planningOn = Boolean(viewer) && bootstrap?.abilities?.planning === true;
@@ -162,6 +168,30 @@ export default function HomeScreen() {
   useEffect(() => {
     if (viewerId) void askPushOnce();
   }, [viewerId]);
+
+  // Een melding over iets onder "Voor jou" (een succeswens, je bus) opent daar en niet bovenaan. Twee
+  // keer: wat erboven staat (je lessen, je examens) komt soms pas na het eerste antwoord binnen.
+  const loaded = resource.data !== null;
+  useEffect(() => {
+    if (naar !== 'voorjou' || !loaded) return;
+    touched.current = false;
+    const jump = () => {
+      if (touched.current) return;
+      contentTop.current?.measureInWindow((_x, top) =>
+        forYouTop.current?.measureInWindow((_x2, y) => topRef.current?.scrollTo({ y: Math.max(0, y - top - FOR_YOU_AIR), animated: true })),
+      );
+    };
+    const first = setTimeout(jump, 350);
+    const second = setTimeout(() => {
+      jump();
+      // Weg uit het adres, zodat dezelfde melding morgen opnieuw werkt.
+      router.setParams({ naar: undefined });
+    }, 1400);
+    return () => {
+      clearTimeout(first);
+      clearTimeout(second);
+    };
+  }, [naar, loaded, router]);
 
   // Vanaf morgen: wat vandaag gebeurt, staat al in de kop.
   const later = useMemo(
@@ -307,6 +337,7 @@ export default function HomeScreen() {
       <>
         {/* Wat op jou wacht, tussen je lessen en de Alma's: na "wat heb ik nu"
             komt "wat moet ik nog doen". De volgorde kies je zelf (`src/homeLayout.ts`). */}
+        <View ref={forYouTop} collapsable={false} />
         <HomeSection
           title={t('Voor jou', 'For you')}
           link={{
@@ -435,6 +466,9 @@ export default function HomeScreen() {
       <ScrollView ref={topRef}
         style={styles.scroll}
         contentContainerStyle={styles.content}
+        onScrollBeginDrag={() => {
+          touched.current = true;
+        }}
         refreshControl={
           <RefreshControl
             refreshing={resource.refreshing}
@@ -450,6 +484,7 @@ export default function HomeScreen() {
           />
         }
       >
+        <View ref={contentTop} collapsable={false} />
         <View style={styles.overscroll} />
         {kerst ? <Sneeuwval width={columnWidth} height={SNOW_HEIGHT} count={56} color={KERST.flakePaper} opacity={0.8} /> : null}
         <WeekHero
@@ -525,6 +560,9 @@ export default function HomeScreen() {
     </View>
   );
 }
+
+/** Zoveel plaats blijft er boven "Voor jou" als een melding je daarheen brengt: de statusbalk. */
+const FOR_YOU_AIR = 40;
 
 /** Zo ver onder de bovenkant van Home sneeuwt het nog in de kerstperiode; de kaarten staan ervoor. */
 const SNOW_HEIGHT = 1100;

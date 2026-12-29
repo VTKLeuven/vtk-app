@@ -1,16 +1,18 @@
 import * as Haptics from 'expo-haptics';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import Svg, { G, Path } from 'react-native-svg';
 
 import { t } from '../../../i18n';
 import { makeRng } from '../../../spel/random';
+import { bak, chip, hal, halMuur, moer, tandwiel, vijs } from '../../../spel/blok/machines';
+import type { Picture } from '../../../spel/blok/blok';
 import { FONTS, PLAY, WORLDS } from '../../../theme/tokens';
+import { Pix, PixDoek, PixPas } from '../blok/Pix';
 import { Hud, HudHearts, HudScore } from '../wereld/Hud';
 import { Key } from '../wereld/Key';
 import { Measure, Stage, useKeyHeight } from '../wereld/Stage';
-import { Part, type PartKey } from '../wereld/parts';
-import { C, R, shade } from '../wereld/svg';
+import type { PartKey } from '../wereld/parts';
+import { shade } from '../wereld/svg';
 import type { GameProps } from './types';
 
 const PARTS: { key: PartKey; tint: string; name: string }[] = [
@@ -19,6 +21,16 @@ const PARTS: { key: PartKey; tint: string; name: string }[] = [
   { key: 'chip', tint: '#D3EBD9', name: t('Chips', 'Chips') },
   { key: 'tandwiel', tint: '#FBE0CF', name: t('Tandwielen', 'Cogs') },
 ];
+
+const DINGEN: Record<PartKey, () => Picture> = { moer, vijs, chip, tandwiel };
+/** Een onderdeel in blokjes, zo groot mogelijk in zijn vak en onderaan gezet. */
+const Part = memo(function Part({ kind, w, h }: { kind: PartKey; w: number; h: number }) {
+  return (
+    <View pointerEvents="none" style={[styles.ding, { width: w, height: h }]}>
+      <PixPas id={`band-${kind}`} maak={DINGEN[kind]} w={w} h={h} max={5} />
+    </View>
+  );
+});
 
 const LIVES = 3;
 /** Hoogstens één tik per halve seconde, zodat lukraak tikken niet loont. De klok van het volgende onderdeel wacht zolang. */
@@ -95,6 +107,7 @@ export function Sorteerband({ seed, onDone }: GameProps) {
     <Stage
       world={WORLDS.sorteerband}
       flash={miss ? 'bad' : null}
+      backdrop={<PixDoek id="band-muur" maak={halMuur} px={3} />}
       hud={
         <Hud>
           <HudScore value={sorted} unit={t('gesorteerd', 'sorted')} grow />
@@ -112,9 +125,8 @@ export function Sorteerband({ seed, onDone }: GameProps) {
               onPressIn={() => tap(bin.key === current.key)}
               style={styles.bin}
             >
-              {/* De bovenrand van de bak. */}
-              <View style={[styles.lip, { backgroundColor: shade(bin.tint, -0.34) }]} />
-              <Part kind={bin.key} size={keyHeight * 0.5} />
+              <PixDoek id={`band-bak:${bin.key}`} maak={(bw, bh) => bak(bw, bh, bin.tint)} px={2} />
+              <Part kind={bin.key} w={keyHeight} h={keyHeight * 0.48} />
               <Text style={styles.binText}>{bin.name}</Text>
             </Key>
           ))}
@@ -148,7 +160,7 @@ function TravellingPart({ kind, w, h, left }: { kind: PartKey; w: number; h: num
   return (
     <>
       <View style={[styles.part, { left: x - size / 2, top: top - size * 0.94, width: size, height: size }]}>
-        <Part kind={kind} size={size} />
+        <Part kind={kind} w={size} h={size} />
       </View>
       <View style={[styles.track, { top: top + 26, width: w - 96 }]}>
         <View style={[styles.fill, { width: `${left * 100}%` }, left < 0.3 && styles.fillLow]} />
@@ -158,45 +170,21 @@ function TravellingPart({ kind, w, h, left }: { kind: PartKey; w: number; h: num
 }
 
 const Belt = memo(function Belt({ w, h }: { w: number; h: number }) {
-  const top = beltTop(h);
-  const end = w - 44;
-  const windows = Math.max(3, Math.floor(w / 125));
-  const slot = w / windows;
-  const winH = Math.min(96, h * 0.24);
+  const [W, H, T] = [Math.ceil(w / 3), Math.ceil(h / 3), Math.round(beltTop(h) / 3)];
   return (
-    <Svg width={w} height={h} style={StyleSheet.absoluteFill}>
-      {Array.from({ length: windows }, (_, index) => (
-        <G key={index}>
-          <R x={index * slot + 14} y={14} w={slot - 28} h={winH} c="#2F62A3" r={8} />
-          <R x={index * slot + 20} y={20} w={slot - 40} h={winH - 12} c="#CBE5F7" r={4} />
-          <R x={index * slot + slot / 2 - 2.5} y={20} w={5} h={winH - 12} c="#2F62A3" />
-          <R x={index * slot + 20} y={14 + winH / 2 - 2.5} w={slot - 40} h={5} c="#2F62A3" />
-        </G>
-      ))}
-      <R x={34} y={top + 60} w={20} h={h - top - 60} c="#1D2742" />
-      <R x={end - 70} y={top + 60} w={20} h={h - top - 60} c="#1D2742" />
-      <R x={-40} y={top} w={end + 40} h={70} c="#1D2742" r={35} />
-      <R x={-40} y={top} w={end + 40} h={17} c="#4A5679" r={8.5} />
-      {Array.from({ length: Math.floor((end - 20) / 52) }, (_, index) => (
-        <G key={index}>
-          <C x={22 + index * 52} y={top + 51} r={13} c="#8792A8" />
-          <C x={22 + index * 52} y={top + 51} r={7.5} c="#C3CBD8" />
-        </G>
-      ))}
-      {/* De goot aan het einde. */}
-      <Path d={`M${end - 6},${top + 38} H${w + 2} V${h} h-38 q0,-40 -14,-46z`} fill="#C8372D" />
-      <R x={end - 6} y={top + 38} w={w - end + 8} h={10} c="#E4604F" />
-    </Svg>
+    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+      <Pix id={`band-hal:${W}x${H}:${T}`} maak={() => hal(W, H, T)} px={3} />
+    </View>
   );
 });
 
 const styles = StyleSheet.create({
   bins: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   bin: { flexBasis: '46%', flexGrow: 1 },
-  lip: { position: 'absolute', left: 0, right: 0, top: 0, height: 9 },
-  binText: { fontFamily: FONTS.bold, fontSize: 16, color: '#1D2742', marginTop: 2 },
+  ding: { alignItems: 'center', justifyContent: 'flex-end' },
+  binText: { fontFamily: FONTS.bold, fontSize: 16, color: '#1D2742', marginTop: 4 },
   part: { position: 'absolute' },
-  track: { position: 'absolute', left: 14, height: 9, borderRadius: 5, backgroundColor: 'rgba(255, 255, 255, 0.18)', overflow: 'hidden' },
-  fill: { height: '100%', borderRadius: 5, backgroundColor: '#FFD23F' },
+  track: { position: 'absolute', left: 14, height: 9, backgroundColor: '#151C30', overflow: 'hidden' },
+  fill: { height: '100%', backgroundColor: '#FFD23F' },
   fillLow: { backgroundColor: PLAY.bad },
 });

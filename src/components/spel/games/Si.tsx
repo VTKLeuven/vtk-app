@@ -1,11 +1,12 @@
 import * as Haptics from 'expo-haptics';
-import { memo, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import Svg, { Circle, Defs, Path, Pattern, Rect } from 'react-native-svg';
 
 import { t } from '../../../i18n';
 import { makeRng } from '../../../spel/random';
+import { kleed, speelkaart } from '../../../spel/blok/puzzels';
 import { FONTS, WORLDS } from '../../../theme/tokens';
+import { Pix, PixDoek } from '../blok/Pix';
 import { Hud, HudClock, HudInfo } from '../wereld/Hud';
 import { Measure, Stage } from '../wereld/Stage';
 import { fitText } from '../wereld/svg';
@@ -97,7 +98,7 @@ export function Si({ seed, onDone }: GameProps) {
   return (
     <Stage
       world={WORLDS.si}
-      backdrop={<Felt />}
+      backdrop={<PixDoek id="kleed" maak={kleed} px={3} />}
       hud={
         <Hud>
           <HudClock elapsed={watch.elapsed} />
@@ -107,8 +108,8 @@ export function Si({ seed, onDone }: GameProps) {
     >
       <Measure>
         {(w, h) => {
-          const cw = Math.floor(Math.min((w - 20 - 24) / 4, 118));
-          const ch = Math.floor(Math.min((h - 16 - 30) / 4, cw * 1.55));
+          const cw = Math.floor(Math.min((w - 20 - 24) / 4, 118) / 2) * 2;
+          const ch = Math.floor(Math.min((h - 16 - 30) / 4, cw * 1.55) / 2) * 2;
           return (
             <View style={{ gap: 10 }}>
               {[0, 1, 2, 3].map((row) => (
@@ -123,9 +124,10 @@ export function Si({ seed, onDone }: GameProps) {
                         accessibilityRole="button"
                         accessibilityLabel={shown ? card.text : t(`Kaartje ${index + 1}`, `Card ${index + 1}`)}
                         onPress={() => flip(index)}
-                        style={({ pressed }) => [styles.card, { width: cw, height: ch }, shown && styles.cardOpen, found && styles.cardDone, pressed && !shown && styles.pressed]}
+                        style={({ pressed }) => [styles.card, { width: cw, height: ch }, pressed && !shown && styles.pressed]}
                       >
-                        {shown ? <Face card={card} width={cw - 14} /> : <Back w={cw - 8} h={ch - 8} />}
+                        <Pix id={`sikaart:${cw}x${ch}:${found ? 'klaar' : shown ? 'open' : 'dicht'}`} maak={() => speelkaart(cw / 2, ch / 2, found ? 'klaar' : shown ? 'open' : 'dicht')} px={2} style={styles.paper} />
+                        {shown ? <Face card={card} width={cw - 14} /> : null}
                       </Pressable>
                     );
                   })}
@@ -163,55 +165,11 @@ function Face({ card, width }: { card: Card; width: number }) {
   return <Text style={[styles.name, { fontSize: size, lineHeight: size * 1.22 }]}>{text}</Text>;
 }
 
-const Back = memo(function Back({ w, h }: { w: number; h: number }) {
-  const step = 17;
-  const columns = Math.floor((w - 10) / step);
-  const rows = Math.floor((h - 10) / step);
-  const d: string[] = [];
-  for (let row = 0; row < rows; row += 1) {
-    for (let column = 0; column < columns; column += 1) {
-      if ((row + column) % 2) continue;
-      const x = w / 2 + (column - (columns - 1) / 2) * step;
-      const y = h / 2 + (row - (rows - 1) / 2) * step;
-      d.push(`M${x},${y - 6} l6,6 l-6,6 l-6,-6z`);
-    }
-  }
-  return (
-    <Svg width={w} height={h}>
-      <Path d={d.join(' ')} fill="#FFD23F" />
-    </Svg>
-  );
-});
-
-/** Het rode tafelkleed. */
-const Felt = memo(function Felt() {
-  return (
-    <Svg width="100%" height="100%">
-      <Defs>
-        <Pattern id="kleed" width={38} height={76} patternUnits="userSpaceOnUse">
-          <Circle cx={9} cy={19} r={2.6} fill="#8E2B44" />
-          <Circle cx={28} cy={57} r={2.6} fill="#8E2B44" />
-        </Pattern>
-      </Defs>
-      <Rect width="100%" height="100%" fill="url(#kleed)" />
-    </Svg>
-  );
-});
-
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: 8 },
-  card: {
-    borderRadius: 13,
-    backgroundColor: '#0E1A36',
-    borderWidth: 4,
-    borderColor: '#FFFFFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
-  },
-  pressed: { opacity: 0.85 },
-  cardOpen: { backgroundColor: '#FFFDF6', borderColor: '#FFD23F' },
-  cardDone: { backgroundColor: '#DDF3E4', borderColor: '#35C27E' },
+  card: { alignItems: 'center', justifyContent: 'center', paddingBottom: 4 },
+  paper: { position: 'absolute', left: 0, top: 0 },
+  pressed: { opacity: 0.85, transform: [{ translateY: 2 }] },
   unit: { fontFamily: FONTS.serif, color: '#0E1A36' },
   name: { fontFamily: FONTS.bold, color: '#0E1A36', textAlign: 'center' },
 });

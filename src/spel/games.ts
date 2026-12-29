@@ -218,6 +218,120 @@ const INFO: Record<AppGameKey, Omit<GameInfo, 'key' | 'kind'>> = {
     ),
     unit: t('punten', 'points'),
   },
+  douane: {
+    name: t('Douanecontrole', 'Customs check'),
+    tagline: t('Een container zonder etiket. Wat zit erin?', "A container without a label. What's inside?"),
+    howTo: t('De kaart toont wie dit product verkoopt: hoe donkerder, hoe meer. Raad welk van de vier producten het is. Een tip toont de landen, een tweede wie het koopt, maar kost punten.', 'The map shows who sells this product: the darker, the more. Guess which of the four products it is. A hint shows the countries, a second one who buys it, but hints cost points.'),
+    unit: t('punten', 'points'),
+  },
+  puzzelstuk: {
+    name: t('Puzzelstuk', 'Missing piece'),
+    tagline: t('Een land is uit de kaart gevallen', 'A country fell out of the map'),
+    howTo: t('Sleep het land naar de plaats waar het hoort. Er staan geen grenzen op de kaart, dus kijk goed naar de vorm. Hoe dichter, hoe meer punten.', 'Drag the country to where it belongs. The map has no borders, so look closely at the shape. The closer, the more points.'),
+    unit: t('punten', 'points'),
+  },
+  vlaggenverf: {
+    name: t('Vlaggenverf', 'Paint the flag'),
+    tagline: t('Kleur de vlag in, uit het hoofd', 'Colour in the flag from memory'),
+    howTo: t('De lijnen van de vlag staan er al. Kies een pot verf en tik op een vlak. Elk juist vlak telt. Wapenschilden laten we weg, en dat staat er dan bij.', 'The outline of the flag is there. Pick a pot of paint and tap a part. Every correct part counts. We leave out coats of arms, and say so when we do.'),
+    unit: t('punten', 'points'),
+  },
+  rij: {
+    name: t('Op een rij', 'In a row'),
+    tagline: t('Steek elk land op de juiste plaats', 'Put each country in the right spot'),
+    howTo: t('Er ligt al een land. Je krijgt er telkens een bij: tik op de plaats waar het past, van klein naar groot of van arm naar rijk. De rij wordt langer, dus de gaten worden krapper.', 'One country is already there. You get one more each time: tap the spot where it fits, from small to large or from poor to rich. The row gets longer, so the gaps get tighter.'),
+    unit: t('juist', 'correct'),
+  },
+  zever: {
+    name: t('Echt of zever', 'Fact or fib'),
+    tagline: t('Straffe weetjes over landen. Klopt het?', 'Wild facts about countries. True or not?'),
+    howTo: t('Lees de uitspraak en zeg of ze echt is of zever. Hoe sneller, hoe meer punten. Daarna lees je hoe het echt zit.', 'Read the claim and say whether it is a fact or a fib. The faster, the more points. Then you read how it really is.'),
+    unit: t('punten', 'points'),
+  },
+  pintje: {
+    name: t('Een pintje, alstublieft', 'One beer, please'),
+    tagline: t('Iemand bestelt een pintje. Waar zit je?', 'Someone orders a beer. Where are you?'),
+    howTo: t('Je ziet een bestelling in een andere taal. Kies in welk land je op café zit. Hoe sneller, hoe meer punten.', 'You see an order in another language. Pick the country you are in. The faster, the more points.'),
+    unit: t('punten', 'points'),
+  },
+  pixelvlag: {
+    name: t('Pixelvlag', 'Pixel flag'),
+    tagline: t('Een vlag in negen blokken. Welk land?', 'A flag in nine blocks. Which country?'),
+    howTo: t('Typ welk land je denkt te zien. Mis? Dan wordt de vlag scherper, en minder waard. Vijf vlaggen, en de laatste is een lastige.', 'Type the country you think you see. Wrong? Then the flag gets sharper, and worth less. Five flags, and the last one is tricky.'),
+    unit: t('punten', 'points'),
+  },
+  duim: {
+    name: t('Duim omhoog', 'Thumbs up'),
+    tagline: t('Lift van België naar de andere kant van de wereld', 'Hitchhike from Belgium to the other side of the world'),
+    howTo: t('Je staat in België en je moet naar een ver land. Typ telkens een buurland van waar je staat. Eén land op je weg is dicht: daar moet je rond. Hoe minder grenzen je over moet, hoe meer punten.', 'You are in Belgium and have to get to a faraway country. Each time, type a neighbour of where you are. One country on your way is closed: you have to go around it. The fewer borders you cross, the more points.'),
+    unit: t('punten', 'points'),
+  },
+  ver: {
+    name: t('Zo ver mogelijk', 'As far as you can'),
+    tagline: t('Een land dat past, zo ver mogelijk van Leuven', 'A country that fits, as far from Leuven as possible'),
+    howTo: t('Je krijgt een opdracht, zoals "een land zonder zee". Typ een land dat past. Je eerste juiste land telt, met een punt per kilometer tot Leuven.', 'You get a task, such as "a country without a coast". Type a country that fits. Your first correct country counts, with one point per kilometre from Leuven.'),
+    unit: 'km',
+  },
+  lift: {
+    name: t('Volle lift', 'Full lift'),
+    tagline: t('Prop landen in een lift, maar niet te veel', 'Cram countries into a lift, but not too many'),
+    howTo: t('In de lift mogen bijvoorbeeld 100 miljoen mensen. Typ landen; pas als ze binnen zijn, zie je hoeveel mensen er wonen. Zo vol mogelijk is goed, te zwaar is nul punten.', 'The lift holds, say, 100 million people. Type countries; only once they are inside do you see how many people live there. As full as possible is good, too heavy scores zero.'),
+    unit: t('punten', 'points'),
+  },
+  lief: {
+    name: t('Land zoekt lief', 'Country seeks love'),
+    tagline: t('Het datingprofiel van een land', 'The dating profile of a country'),
+    howTo: t('Een land stelt zichzelf voor. Typ welk land het is, of vraag nog een hint. De laatste hint is een foto: de vorm van het land.', 'A country introduces itself. Type which country it is, or ask for another hint. The last hint is a photo: the shape of the country.'),
+    unit: t('punten', 'points'),
+  },
+  boor: {
+    name: t('Diepboren', 'Deep drilling'),
+    tagline: t('Zeg iets waar niemand anders op komt', 'Say something nobody else thinks of'),
+    howTo: t('Je krijgt een vraag, zoals "iets dat je in een koelkast vindt". Wat iedereen zegt, blijft in het gras; iets zeldzaams raakt tot bij de diamant. Blijf typen: je diepste antwoord telt.', 'You get a question, such as "something you find in a fridge". What everyone says stays in the grass; something rare gets down to the diamond. Keep typing: your deepest answer counts.'),
+    unit: t('punten', 'points'),
+  },
+  stadland: {
+    name: t('Stad, land, pint', 'City, country, pint'),
+    tagline: t('Eén letter, zes vakjes, 75 seconden', 'One letter, six boxes, 75 seconds'),
+    howTo: t('Je krijgt een letter. Vul een stad, een land, een dier, een beroep, iets om te eten of te drinken en iets op kot in. Alles vol? Dan krijg je de tijd die over is als bonus.', 'You get a letter. Fill in a city, a country, an animal, a job, something to eat or drink and something in a student room. All six done? Then the time left is your bonus.'),
+    unit: t('punten', 'points'),
+  },
+  top10: {
+    name: t('De top 10', 'The top 10'),
+    tagline: t('Vul de lijst aan', 'Complete the list'),
+    howTo: t('Je krijgt een top 10, zoals "de grootste gemeenten van Vlaanderen". Typ wat er volgens jou in staat. Je hebt anderhalve minuut en drie fouten, twee lijsten lang.', 'You get a top 10, such as "the largest municipalities in Flanders". Type what you think is in it. You have a minute and a half and three mistakes, for two lists.'),
+    unit: t('juist', 'correct'),
+  },
+  kliekjes: {
+    name: t('Kliekjes', 'Leftovers'),
+    tagline: t('Zestien woorden, vier groepjes', 'Sixteen words, four groups'),
+    howTo: t('Duid vier woorden aan die bij elkaar horen. Let op: sommige woorden lijken bij twee groepjes te passen. Vier keer mis en het is gedaan.', 'Select four words that belong together. Watch out: some words seem to fit two groups. Four mistakes and it is over.'),
+    unit: t('punten', 'points'),
+  },
+  kroegen: {
+    name: t('Kroegentocht', 'Pub crawl'),
+    tagline: t('Langs alle cafés van Leuven, zo kort mogelijk', 'Past every pub in Leuven, as short as possible'),
+    howTo: t('Je begint in een café en moet langs alle andere. Tik ze aan in de volgorde die jij slim vindt. Je mag altijd stappen terug. Op het einde zie je de kortste tocht.', 'You start in one pub and have to visit all the others. Tap them in the order you think is smart. You can always undo. At the end you see the shortest route.'),
+    unit: t('punten', 'points'),
+  },
+  delen: {
+    name: t('Eerlijk delen', 'Fair share'),
+    tagline: t('Snij de pizza in twee gelijke stukken', 'Cut the pizza into two equal pieces'),
+    howTo: t('Trek een rechte lijn over de vorm, schuif ze nog wat bij en snij. Hoe eerlijker, hoe meer punten. De laatste twee keer moet één stuk precies een derde zijn.', 'Draw a straight line across the shape, adjust it and cut. The fairer, the more points. The last two times, one piece has to be exactly a third.'),
+    unit: t('punten', 'points'),
+  },
+  wipper: {
+    name: t('De buitenwipper', 'The bouncer'),
+    tagline: t('Wie mag binnen? Hij zegt niet waarom', "Who gets in? He won't say why"),
+    howTo: t('Drie mochten binnen, drie niet. Zoek de geheime regel in wat ze aanhebben, en zeg dan van elke gast of die binnen mag. Juist op rij is meer waard.', 'Three got in, three did not. Find the secret rule in what they are wearing, then say for each guest whether they get in. Several right in a row is worth more.'),
+    unit: t('punten', 'points'),
+  },
+  vinger: {
+    name: t('Natte vinger', 'Rough guess'),
+    tagline: t('Niemand weet het. Gok een getal', 'Nobody knows. Guess a number'),
+    howTo: t('Je krijgt een vraag met een getal als antwoord. Typ je gok. Hoe dichter, hoe meer punten; dubbel is even fout als de helft.', 'You get a question with a number as the answer. Type your guess. The closer, the more points; double is as wrong as half.'),
+    unit: t('punten', 'points'),
+  },
 };
 
 export const GAMES: GameInfo[] = APP_GAMES.map((game) => ({
@@ -237,10 +351,15 @@ export function clampScore(key: AppGameKey, score: number): number {
   return Math.min(game.max, Math.max(game.min, Math.round(score)));
 }
 
+/** Vanaf vijf cijfers met een spatie ertussen (31 420 km); vier cijfers lezen vlot zonder. */
+function thousands(value: number): string {
+  return value < 10_000 ? String(value) : String(value).replace(/\B(?=(\d{3})+$)/g, '\u00a0');
+}
+
 /** Een score zoals je ze leest: "12 juist", "0,245 s", "1:04". */
 export function formatScore(info: GameInfo, score: number | null | undefined): string {
   if (score == null) return '-';
-  if (info.kind === 'count') return info.unit ? `${score} ${info.unit}` : String(score);
+  if (info.kind === 'count') return info.unit ? `${thousands(score)} ${info.unit}` : thousands(score);
   if (score < 10_000) {
     const seconds = (score / 1000).toFixed(score < 1000 ? 3 : 2);
     return `${IS_EN ? seconds : seconds.replace('.', ',')} s`;

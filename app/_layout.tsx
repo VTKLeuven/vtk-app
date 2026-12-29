@@ -37,6 +37,13 @@ void SplashScreen.preventAutoHideAsync();
  */
 export const unstable_settings = { anchor: '(tabs)' };
 
+/** Een tik op een melding: het scherm erbij, met het tabscherm eronder, zodat terug niet uit de tab valt. */
+function openPushPath(router: ReturnType<typeof useRouter>, path: string) {
+  // Home zelf ligt al onderaan: een tweede erbovenop zou een Home zonder weg terug zijn.
+  if (path === '/' || path.startsWith('/?')) router.navigate(path as never);
+  else router.push(path as never, { withAnchor: true });
+}
+
 /**
  * De wortel. Elke route staat hier expliciet in de `<Stack>`; zo is in één blik
  * te zien welke schermen er zijn.
@@ -104,8 +111,7 @@ export default function RootLayout() {
       if (typeof path === 'string' && path.startsWith('/')) {
         // `nudgeMessage` op de site zet `por=1`; een oudere app kent dat niet en opent gewoon Blokken.
         setLockIn(/[?&]por=1(&|$)/.test(path));
-        // Met het tabscherm eronder, zodat terug niet uit de tab valt.
-        router.push(path as never, { withAnchor: true });
+        openPushPath(router, path);
       }
     };
     const subscription = Notifications.addNotificationResponseReceivedListener(open);

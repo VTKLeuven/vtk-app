@@ -1,15 +1,15 @@
 import * as Haptics from 'expo-haptics';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import Svg, { G } from 'react-native-svg';
 
 import { t } from '../../../i18n';
 import { makeRng } from '../../../spel/random';
-import { PLAY, WORLDS } from '../../../theme/tokens';
+import { cel, chipHuis, print, type Cel } from '../../../spel/blok/machines';
+import { WORLDS } from '../../../theme/tokens';
+import { Pix, PixDoek } from '../blok/Pix';
 import { Hud, HudHearts, HudScore } from '../wereld/Hud';
 import { StopContext, useStop } from '../wereld/play';
 import { Measure, Prompt, Stage } from '../wereld/Stage';
-import { R } from '../wereld/svg';
 import type { GameProps } from './types';
 
 const LIVES = 3;
@@ -112,6 +112,7 @@ export function Geheugen({ seed, onDone }: GameProps) {
   return (
     <Stage
       world={world}
+      backdrop={<PixDoek id="geheugen-print" maak={print} px={4} />}
       flash={phase === 'won' || phase === 'full' ? 'good' : phase === 'lost' ? 'bad' : null}
       hud={
         <StopContext.Provider value={leave ? stop : null}>
@@ -131,6 +132,8 @@ export function Geheugen({ seed, onDone }: GameProps) {
         {(w, h) => {
           const side = Math.min(w - 28, h - 66, 520);
           const gap = size > 5 ? 7 : 9;
+          const cellW = (side - 28 - gap * (size - 1)) / size;
+          const cellH = (side - 34 - gap * (size - 1)) / size;
           return (
             <View style={{ width: side, height: side }}>
               <Pins side={side} />
@@ -140,16 +143,16 @@ export function Geheugen({ seed, onDone }: GameProps) {
                     {Array.from({ length: size }, (_, column) => {
                       const cell = row * size + column;
                       const lit = phase === 'show' || phase === 'lost' ? pattern.has(cell) : false;
-                      const state = wrong === cell ? styles.wrong : found.has(cell) ? styles.found : lit ? styles.lit : null;
+                      const state: Cel = wrong === cell ? 'fout' : found.has(cell) ? 'juist' : lit ? 'aan' : 'uit';
                       return (
                         <Pressable
                           key={cell}
                           accessibilityRole="button"
                           accessibilityLabel={t(`Cel ${cell + 1}`, `Cell ${cell + 1}`)}
                           onPressIn={() => tap(cell)}
-                          style={[styles.cell, state]}
+                          style={[styles.cell, state === 'aan' && styles.lit]}
                         >
-                          <View style={[styles.shine, state && styles.shineOn]} />
+                          <CellFace state={state} w={cellW} h={cellH} />
                         </Pressable>
                       );
                     })}
@@ -164,35 +167,33 @@ export function Geheugen({ seed, onDone }: GameProps) {
   );
 }
 
-/** De pootjes van de chip, boven en onder, met de banen van de printplaat eraan. */
-function Pins({ side }: { side: number }) {
-  const count = 9;
-  const step = (side - 44) / count;
+/** Een cel in blokjes: uit, aan, juist (vinkje) of fout (kruisje). */
+const CellFace = memo(function CellFace({ state, w, h }: { state: Cel; w: number; h: number }) {
+  const n = Math.max(12, Math.round(w / 3));
   return (
-    <Svg width={side} height={side + 60} style={styles.pins}>
-      {Array.from({ length: count }, (_, index) => {
-        const x = 22 + step * (index + 0.5);
-        return (
-          <G key={index}>
-            <R x={x - 3.5} y={0} w={7} h={side + 60} c="#2E6DB8" />
-            <R x={x - step * 0.27} y={12} w={step * 0.54} h={side + 36} c="#D9DFE8" r={4} />
-          </G>
-        );
-      })}
-    </Svg>
+    <View pointerEvents="none">
+      <Pix id={`geheugen-cel:${state}:${n}`} maak={() => cel(state, n)} px={w / n} style={{ width: w, height: h }} />
+    </View>
+  );
+});
+
+/** Het huis van de chip, met pootjes boven en onder. */
+function Pins({ side }: { side: number }) {
+  const n = Math.round(side / 3);
+  const px = side / n;
+  return (
+    <View pointerEvents="none" style={[styles.pins, { top: -8 * px }]}>
+      <Pix id={`geheugen-chip:${n}`} maak={() => chipHuis(n)} px={px} />
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   status: { minHeight: 40, justifyContent: 'center' },
-  pins: { position: 'absolute', left: 0, top: -30 },
-  board: { flex: 1, borderRadius: 24, backgroundColor: '#141A29', padding: 14, borderTopWidth: 6, borderTopColor: '#39435A' },
+  pins: { position: 'absolute', left: 0 },
+  board: { flex: 1, padding: 14, paddingTop: 20 },
   row: { flex: 1, flexDirection: 'row' },
   // Een cel die uit is, moet je nog goed kunnen zien staan: ze is lichter dan de chip en heeft een rand.
-  cell: { flex: 1, borderRadius: 14, backgroundColor: '#2B3757', borderWidth: 2, borderColor: '#7284B5', alignItems: 'center', overflow: 'hidden' },
-  shine: { width: '72%', height: 5, borderRadius: 3, marginTop: 6, backgroundColor: 'rgba(255, 255, 255, 0.14)' },
-  shineOn: { backgroundColor: 'rgba(255, 255, 255, 0.7)' },
-  lit: { backgroundColor: '#FFD23F', borderColor: '#FFF3C4', boxShadow: '0px 0px 18px rgba(255, 210, 63, 0.75)' },
-  found: { backgroundColor: PLAY.good, borderColor: '#B9F2D4' },
-  wrong: { backgroundColor: PLAY.bad, borderColor: '#FFD0CB' },
+  cell: { flex: 1, borderRadius: 4 },
+  lit: { boxShadow: '0px 0px 0px 3px rgba(255, 210, 63, 0.4)' },
 });

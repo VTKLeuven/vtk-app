@@ -1,15 +1,15 @@
 import * as Haptics from 'expo-haptics';
 import { memo, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import Svg, { G, Path } from 'react-native-svg';
 
 import { t } from '../../../i18n';
 import { makeRng } from '../../../spel/random';
+import { gevaarRand, heftruck, kist, rekken, vloer } from '../../../spel/blok/machines';
 import { FONTS, WORLDS } from '../../../theme/tokens';
+import { Pix, PixDoek } from '../blok/Pix';
 import { Glide } from '../wereld/Glide';
 import { Hud, HudClock, HudInfo } from '../wereld/Hud';
 import { Measure, Stage } from '../wereld/Stage';
-import { C, L, R, shade, T } from '../wereld/svg';
 import { useStopwatch } from './common';
 import type { GameProps } from './types';
 
@@ -77,6 +77,7 @@ export function Magazijn({ seed, onDone }: GameProps) {
     <Stage
       world={WORLDS.magazijn}
       bleed
+      backdrop={<PixDoek id="magazijn-rekken" maak={rekken} px={3} />}
       hud={
         <Hud>
           <HudClock elapsed={watch.elapsed} />
@@ -92,9 +93,9 @@ export function Magazijn({ seed, onDone }: GameProps) {
           const rest = h - side - 70;
           return (
             <>
-              <Text style={[styles.note, { marginTop: 12 + Math.max(0, rest - 130) * 0.3 }]}>
-                {t('Van 1 tot 8, het lege vak rechtsonder', '1 to 8, with the gap at the bottom right')}
-              </Text>
+              <View style={[styles.sign, { marginTop: 8 + Math.max(0, rest - 130) * 0.3 }]}>
+                <Text style={styles.note}>{t('Van 1 tot 8, het lege vak rechtsonder', '1 to 8, with the gap at the bottom right')}</Text>
+              </View>
               <View style={[styles.floor, { width: side, height: side }]}>
                 <Hazard side={side} />
                 <View style={{ width: inner, height: inner }}>
@@ -129,75 +130,49 @@ export function Magazijn({ seed, onDone }: GameProps) {
 const EDGE = 14;
 
 const Hazard = memo(function Hazard({ side }: { side: number }) {
-  const stripes = Array.from({ length: Math.ceil(side / 14) + 2 }, (_, index) => `M${index * 28 - side},${side} L${index * 28},0 h14 L${index * 28 - side + 14},${side}z`);
+  const n = Math.round(side / 2);
   return (
-    <Svg width={side} height={side} style={StyleSheet.absoluteFill}>
-      <R x={0} y={0} w={side} h={side} c="#1D2742" />
-      <Path d={stripes.join(' ')} fill="#FFD23F" />
-      <R x={EDGE - 4} y={EDGE - 4} w={side - EDGE * 2 + 8} h={side - EDGE * 2 + 8} c="#4F5968" r={6} />
-    </Svg>
+    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+      <Pix id={`magazijn-rand:${n}`} maak={() => gevaarRand(n)} px={side / n} />
+    </View>
   );
 });
 
 /** Een houten kist; staat ze op haar plaats, dan is het hout warmer en krijgt ze een groen vinkje. */
 const Crate = memo(function Crate({ tile, size, home }: { tile: number; size: number; home: boolean }) {
-  const wood = home ? '#E8A93E' : '#D09A5E';
-  const light = shade(wood, 0.28);
-  const dark = shade(wood, -0.2);
+  const n = Math.round(size / 2);
   return (
-    <Svg width={size} height={size} viewBox="0 0 112 112">
-      <R x={0} y={6} w={112} h={106} c="#5E3A1A" r={7} />
-      <R x={0} y={0} w={112} h={106} c={wood} r={7} />
-      {[27, 53, 79].map((y) => (
-        <L key={y} x1={12} y1={y} x2={100} y2={y} c={shade(wood, -0.13)} w={3} />
-      ))}
-      <R x={0} y={91} w={112} h={15} c={dark} r={6} />
-      <R x={0} y={0} w={15} h={106} c={shade(wood, 0.12)} r={6} />
-      <R x={97} y={0} w={15} h={106} c={dark} r={6} />
-      <R x={0} y={0} w={112} h={15} c={light} r={6} />
-      {[7.5, 104.5].map((x) => [7.5, 98.5].map((y) => <C key={`${x}:${y}`} x={x} y={y} r={3} c="#6B4524" />))}
-      <T x={56} y={76} s={64} c="#3E2410">
+    <View pointerEvents="none" style={[styles.wood, { width: size, height: size }]}>
+      <Pix id={`magazijn-kist:${n}:${home ? 1 : 0}`} maak={() => kist(n, home)} px={size / n} style={styles.planks} />
+      <Text style={[styles.number, { fontSize: size * 0.57, lineHeight: size * 0.7, marginTop: -size * 0.05 }]} allowFontScaling={false}>
         {String(tile)}
-      </T>
-      {home ? (
-        <>
-          <C x={92} y={24} r={12} c="#1C8A57" />
-          <Path d="M86.5,24 l4,4 l7,-8" fill="none" stroke="#FFFFFF" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
-        </>
-      ) : null}
-    </Svg>
+      </Text>
+    </View>
   );
 });
 
 const Forklift = memo(function Forklift({ w }: { w: number }) {
-  const x = w / 2 - 88;
+  const W = Math.ceil(w / 3);
   return (
-    <Svg width={w} height={150} style={styles.forklift}>
-      <R x={-400} y={124} w={w + 800} h={30} c="#5C6675" />
-      <R x={-400} y={124} w={w + 800} h={7} c="#FFD23F" />
-      <R x={x + 116} y={62} w={50} h={48} c="#D09A5E" r={4} />
-      <R x={x + 116} y={62} w={50} h={9} c="#E4B47C" r={4} />
-      <R x={x + 104} y={6} w={8} h={112} c="#1D2742" r={2} />
-      <R x={x + 104} y={110} w={66} h={6} c="#1D2742" r={2} />
-      <Path d={`M${x + 28},62 V12 H${x + 72} L${x + 90},66`} fill="none" stroke="#1D2742" strokeWidth={7} strokeLinejoin="round" />
-      <R x={x + 34} y={50} w={34} h={16} c="#1D2742" r={6} />
-      <R x={x} y={62} w={96} h={48} c="#FFB01F" r={10} />
-      <R x={x} y={97} w={96} h={13} c="#C97F0A" r={6} />
-      {[22, 76].map((dx) => (
-        <G key={dx}>
-          <C x={x + dx} y={111} r={16} c="#1D2742" />
-          <C x={x + dx} y={111} r={7} c="#C9D2DC" />
-        </G>
-      ))}
-    </Svg>
+    <View pointerEvents="none" style={styles.forklift}>
+      <Pix id={`magazijn-vloer:${W}`} maak={() => vloer(W, 22)} px={3} />
+      <View style={styles.truck}>
+        <Pix id="magazijn-truck" maak={heftruck} px={2.5} />
+      </View>
+    </View>
   );
 });
 
 const styles = StyleSheet.create({
   scene: { justifyContent: 'flex-start' },
-  note: { fontFamily: FONTS.bold, fontSize: 17, lineHeight: 22, color: '#1D2742', textAlign: 'center', marginBottom: 14 },
-  floor: { borderRadius: 16, overflow: 'hidden', padding: EDGE },
+  note: { fontFamily: FONTS.bold, fontSize: 17, lineHeight: 22, color: '#1D2742', textAlign: 'center' },
+  sign: { backgroundColor: '#F4F6FA', borderRadius: 4, borderBottomWidth: 3, borderBottomColor: '#B4BCC8', paddingHorizontal: 14, paddingTop: 5, paddingBottom: 4, marginBottom: 6 },
+  floor: { borderRadius: 3, overflow: 'hidden', padding: EDGE },
   crate: { flex: 1, padding: 3 },
   pressed: { opacity: 0.85 },
-  forklift: { position: 'absolute', bottom: 0 },
+  wood: { alignItems: 'center', justifyContent: 'center' },
+  planks: { position: 'absolute', left: 0, top: 0 },
+  number: { fontFamily: FONTS.bold, color: '#3E2410', textAlign: 'center' },
+  forklift: { position: 'absolute', bottom: 0, left: 0, right: 0 },
+  truck: { position: 'absolute', bottom: 10, left: 0, right: 0, alignItems: 'center' },
 });

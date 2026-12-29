@@ -1,45 +1,16 @@
 import { View } from 'react-native';
-import Svg from 'react-native-svg';
 
 import type { AppGameKey } from '../../../../api/contract';
 import { t } from '../../../../i18n';
 import { ohmText, type Network, type Visual } from '../../../../spel/rounds';
 import { Measure } from '../Stage';
-import { R } from '../svg';
-import {
-  Blocks,
-  BlueprintBackdrop,
-  BoardBackdrop,
-  BrickBackdrop,
-  Circuit,
-  GearTrain,
-  Hoist,
-  Oscilloscope,
-  RaysBackdrop,
-  ResistorNetwork,
-  Seesaw,
-  describeCircuit,
-} from './Drawn';
-import { Calculator, Chalkboard, ComplexPlane, ElementTile, ElementsBackdrop, FlipBoard, FoldingRule, LabReaction, LampPanel, PaperBackdrop, PaperMatrix } from './Text';
+import { Bakje, Blocks, Circuit, GearTrain, Hoist, Oscilloscope, ResistorNetwork, Seesaw, describeCircuit } from './Drawn';
+import { Calculator, Chalkboard, ComplexPlane, ElementTile, FlipBoard, FoldingRule, LabReaction, LampPanel, PaperMatrix } from './Text';
+import { Decor } from './Tekening';
 
 /** Wat er achter het hele scherm hangt, per spel. */
 export function SceneBackdrop({ game }: { game: AppGameKey }) {
-  switch (game) {
-    case 'poorten':
-      return <BoardBackdrop />;
-    case 'elementen':
-      return <ElementsBackdrop />;
-    case 'matrix':
-      return <PaperBackdrop />;
-    case 'netwerk':
-      return <BlueprintBackdrop />;
-    case 'katrol':
-      return <BrickBackdrop />;
-    case 'draaien':
-      return <RaysBackdrop />;
-    default:
-      return null;
-  }
+  return <Decor game={game} />;
 }
 
 function describeNetwork(node: Network): string {
@@ -101,12 +72,11 @@ function draw(game: AppGameKey, visual: Visual, w: number, h: number) {
       const side = Math.min(w - 60, h - 20, 380);
       return (
         <View style={{ width: side, height: side, alignItems: 'center', justifyContent: 'center' }}>
-          <Svg width={side} height={side} style={{ position: 'absolute' }}>
-            <R x={0} y={8} w={side} h={side - 8} c="#D9A814" r={32} />
-            <R x={0} y={0} w={side} h={side - 8} c="#FFF7DC" r={32} />
-          </Svg>
-          <View>
-            <Blocks cells={visual.cells} w={side - 56} h={side - 64} color="#2F62C9" max={82} />
+          <View style={{ position: 'absolute', left: 0, top: 0 }}>
+            <Bakje side={side} />
+          </View>
+          <View style={{ marginTop: -14 }}>
+            <Blocks cells={visual.cells} w={side - 56} h={side - 76} color="#2F62C9" max={82} />
           </View>
         </View>
       );

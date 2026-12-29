@@ -1,13 +1,13 @@
 import * as Haptics from 'expo-haptics';
-import { Check, X } from 'lucide-react-native';
+import { ArrowRight, Check, X } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
-import Svg, { Circle, Path } from 'react-native-svg';
 
 import type { AppQuiz, AppQuizAnswer } from '../api/contract';
 import { answerQuiz, fetchQuiz, startQuiz } from '../api/endpoints';
 import { messageFor, useResource } from '../api/useResource';
 import { HeadScroll } from '../components/HeadScroll';
+import { Pix, PixDoek } from '../components/spel/blok/Pix';
 import { GamesGate } from '../components/spel/GameStop';
 import { QuestionText } from '../components/spel/QuestionText';
 import { Leaderboard } from '../components/spel/Leaderboard';
@@ -23,6 +23,7 @@ import { useScreenSize } from '../layout';
 import { useTabRouter } from '../navigation';
 import { useApp } from '../state/app';
 import { usePauseWhilePlaying } from '../blokken/gamePause';
+import { klokring, lettervak, merk, publiek, studio } from '../spel/blok/studio';
 import { COLORS, FONTS, PLAY, SPACING, WORLDS } from '../theme/tokens';
 
 /**
@@ -176,41 +177,14 @@ function QuizHud({ quiz, index }: { quiz: AppQuiz; index: number }) {
   );
 }
 
-/** Stralen achter de kaart, over het hele scherm. */
-function Rays() {
-  const point = (degrees: number) => `${50 + 200 * Math.cos((degrees * Math.PI) / 180)} ${36 + 200 * Math.sin((degrees * Math.PI) / 180)}`;
-  return (
-    <Svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice">
-      {Array.from({ length: 12 }, (_, ray) => (
-        <Path key={ray} d={`M50 36L${point(ray * 30 - 4)}L${point(ray * 30 + 11)}Z`} fill="#344AB8" />
-      ))}
-    </Svg>
-  );
-}
-
-/** De tijd van een vraag als ring die leegloopt; de laatste vijf seconden rood. */
+/** De tijd van een vraag als ring van twintig blokjes die uitgaan; de laatste vijf seconden rood. */
 function TimeRing({ fraction, seconds, size }: { fraction: number; seconds: number; size: number }) {
-  const width = size * 0.11;
-  const radius = size / 2 - width;
-  const round = 2 * Math.PI * radius;
   const low = seconds <= 5;
+  const [lit, radius] = [Math.ceil(fraction * 20), Math.round((size / 3 - 1) / 2)];
   return (
-    <View style={[styles.ring, { width: size, height: size, borderRadius: size / 2 }]} accessible accessibilityLabel={t(`Nog ${seconds} seconden`, `${seconds} seconds left`)}>
-      <Svg width={size} height={size} style={StyleSheet.absoluteFill}>
-        <Circle cx={size / 2} cy={size / 2} r={radius} fill="none" stroke="#DDE3F6" strokeWidth={width} />
-        <Circle
-          cx={size / 2}
-          cy={size / 2}
-          r={radius}
-          fill="none"
-          stroke={low ? '#D92D20' : '#FF7A3C'}
-          strokeWidth={width}
-          strokeLinecap="round"
-          strokeDasharray={`${Math.max(0.01, round * fraction)} ${round}`}
-          transform={`rotate(-90 ${size / 2} ${size / 2})`}
-        />
-      </Svg>
-      <Text style={[styles.seconds, { fontSize: size * 0.34 }, low && styles.secondsLow]}>{seconds}</Text>
+    <View style={[styles.ring, { width: size, height: size }]} accessible accessibilityLabel={t(`Nog ${seconds} seconden`, `${seconds} seconds left`)}>
+      <Pix id={`klok:${radius}:${lit}:${low}`} maak={() => klokring(radius, lit, low)} px={3} style={styles.ringBlocks} />
+      <Text style={[styles.seconds, { fontSize: size * 0.32 }, low && styles.secondsLow]}>{seconds}</Text>
     </View>
   );
 }
@@ -253,7 +227,7 @@ function Question({ quiz, index, busy, error, onAnswer }: { quiz: AppQuiz; index
     <Stage
       world={WORLD}
       hud={<QuizHud quiz={quiz} index={index} />}
-      backdrop={<Rays />}
+      backdrop={<PixDoek id="studio" maak={studio} px={3} />}
       panel={
         <View style={[styles.options, small && styles.optionsSmall]}>
           {question.options.map((option, choice) => (
@@ -268,6 +242,7 @@ function Question({ quiz, index, busy, error, onAnswer }: { quiz: AppQuiz; index
               {({ pressed }) => (
                 <View style={[styles.optionFace, small && styles.optionFaceSmall, pressed && styles.optionPressed]}>
                   <View style={styles.letter}>
+                    <Pix id="lettervak" maak={lettervak} px={2} style={styles.letterBlock} />
                     <Text style={styles.letterText}>{'ABCD'[choice]}</Text>
                   </View>
                   <Text style={[styles.optionText, option.length > 60 && styles.optionLong]}>{option}</Text>
@@ -278,8 +253,9 @@ function Question({ quiz, index, busy, error, onAnswer }: { quiz: AppQuiz; index
         </View>
       }
     >
-      <ScrollView style={styles.scroll} contentContainerStyle={[styles.cardArea, { paddingTop: ring / 2 + 10 }]} alwaysBounceVertical={false}>
-        <View style={[styles.card, { paddingTop: ring / 2 + (small ? 6 : 14) }]}>
+      <PixDoek id="publiek" maak={publiek} px={3} />
+      <ScrollView style={styles.scroll} contentContainerStyle={[styles.cardArea, { paddingTop: ring / 2 + 10, paddingBottom: small ? 40 : 74 }]} alwaysBounceVertical={false}>
+        <View style={[styles.card, styles.cardQuestion, { paddingTop: ring / 2 + (small ? 6 : 14) }]}>
           <View style={[styles.ringSpot, { top: -ring / 2 }]}>
             <TimeRing fraction={left / total} seconds={seconds} size={ring} />
           </View>
@@ -292,35 +268,64 @@ function Question({ quiz, index, busy, error, onAnswer }: { quiz: AppQuiz; index
   );
 }
 
+/**
+ * Na je antwoord. Juist is een groene kaart met een vinkje. Fout is rood: "Fout" bovenaan en jouw
+ * antwoord met een kruisje. Wat het wel was, staat eronder in rustig blauw en zonder vinkje, want
+ * groen op een fout antwoord las als "juist" (29 december 2026).
+ */
 function Feedback({ quiz, index, answer, onNext, last }: { quiz: AppQuiz; index: number; answer: AppQuizAnswer; onNext: () => void; last: boolean }) {
   const question = quiz.questions![index];
-  const Icon = answer.correct ? Check : X;
+  const good = answer.correct;
   return (
     <Stage
       world={WORLD}
       hud={<QuizHud quiz={quiz} index={index} />}
-      backdrop={<Rays />}
+      backdrop={<PixDoek id="studio" maak={studio} px={3} />}
       panel={<PlayButton label={last ? t('Bekijk je score', 'See your score') : t('Volgende vraag', 'Next question')} onPress={onNext} />}
     >
+      <PixDoek id="publiek" maak={publiek} px={3} />
       <ScrollView style={styles.scroll} contentContainerStyle={[styles.cardArea, styles.cardAreaFeedback]} alwaysBounceVertical={false}>
         <View style={[styles.card, styles.cardFeedback]}>
-          <View style={[styles.ringSpot, styles.markSpot]}>
-            <View style={[styles.mark, answer.correct ? styles.markGood : styles.markBad]}>
-              <Icon size={38} color="#FFFFFF" strokeWidth={3.4} />
-            </View>
+          <View style={[styles.verdictBand, { backgroundColor: good ? '#1C8A57' : '#C22B22' }]}>
+            <Text style={styles.verdictText} accessibilityLiveRegion="polite">
+              {good ? t('Juist!', 'Correct!') : answer.choice === -1 ? t('Te laat', 'Too late') : t('Fout', 'Wrong')}
+            </Text>
           </View>
-          <Text style={styles.verdictText} accessibilityLiveRegion="polite">
-            {answer.correct ? t('Juist!', 'Correct!') : answer.choice === -1 ? t('Te laat', 'Too late') : t('Helaas', 'Nope')}
-          </Text>
+          <View pointerEvents="none" style={[styles.ringSpot, styles.markSpot]}>
+            <Pix id={`merk:${good}`} maak={() => merk(good)} px={3} />
+          </View>
           <QuestionText style={styles.asked} text={question.question} />
-          <View style={styles.right}>
-            <Check size={20} color="#16663F" strokeWidth={3} />
-            <Text style={styles.rightText}>{question.options[answer.answer]}</Text>
-          </View>
+          {good ? (
+            <Answer kind="good" text={question.options[answer.answer]} />
+          ) : (
+            <>
+              {answer.choice >= 0 ? <Answer kind="bad" label={t('Jouw antwoord', 'Your answer')} text={question.options[answer.choice]} /> : null}
+              <Answer kind="was" label={t('Het was', 'It was')} text={question.options[answer.answer]} />
+            </>
+          )}
           {answer.explanation ? <Text style={styles.why}>{answer.explanation}</Text> : null}
         </View>
       </ScrollView>
     </Stage>
+  );
+}
+
+const ANSWER = {
+  good: { Icon: Check, color: '#16663F', back: '#D8F3E3', ink: '#0F4A2D' },
+  bad: { Icon: X, color: '#C22B22', back: '#FCE1DE', ink: '#7D1A13' },
+  was: { Icon: ArrowRight, color: '#3A50C4', back: '#EBEEF9', ink: PLAY.onAccent },
+};
+
+function Answer({ kind, label, text }: { kind: keyof typeof ANSWER; label?: string; text: string }) {
+  const { Icon, color, back, ink } = ANSWER[kind];
+  return (
+    <View style={[styles.answer, { backgroundColor: back }]} accessible accessibilityLabel={label ? `${label}: ${text}` : text}>
+      <Icon size={22} color={color} strokeWidth={3.2} />
+      <View style={styles.answerBody}>
+        {label ? <Text style={[styles.answerLabel, { color }]}>{label}</Text> : null}
+        <Text style={[styles.answerText, { color: ink }]}>{text}</Text>
+      </View>
+    </View>
   );
 }
 
@@ -402,12 +407,15 @@ const styles = StyleSheet.create({
   // De kaart en de antwoorden zijn in elk thema dezelfde, zoals elk spel.
   scroll: { flex: 1 },
   cardArea: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: 18, paddingBottom: 22 },
-  cardAreaFeedback: { paddingTop: 48 },
-  card: { flexGrow: 1, maxHeight: 420, minHeight: 130, borderRadius: 30, backgroundColor: '#FFFFFF', paddingHorizontal: 22, paddingBottom: 20, gap: 8, alignItems: 'center', justifyContent: 'center', boxShadow: '0px 9px 0px rgba(14, 22, 74, 0.55)' },
-  cardFeedback: { flexGrow: 0, maxHeight: undefined, paddingTop: 48, gap: 12 },
+  cardAreaFeedback: { paddingTop: 50, paddingBottom: 60 },
+  card: { borderRadius: 30, backgroundColor: '#FFFFFF', paddingHorizontal: 22, paddingBottom: 20, gap: 8, alignItems: 'center', justifyContent: 'center', boxShadow: '0px 9px 0px rgba(14, 22, 74, 0.55)' },
+  cardQuestion: { flexGrow: 1, maxHeight: 420, minHeight: 130 },
+  cardFeedback: { gap: 12 },
   ringSpot: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
-  markSpot: { top: -38 },
-  ring: { backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
+  markSpot: { top: -42 },
+  verdictBand: { alignSelf: 'stretch', marginHorizontal: -22, marginBottom: 4, borderTopLeftRadius: 30, borderTopRightRadius: 30, paddingTop: 44, paddingBottom: 12, alignItems: 'center' },
+  ring: { alignItems: 'center', justifyContent: 'center' },
+  ringBlocks: { position: 'absolute' },
   seconds: { fontFamily: FONTS.bold, color: PLAY.onAccent, fontVariant: ['tabular-nums'] },
   secondsLow: { color: '#B42318' },
   topic: { fontFamily: FONTS.bold, fontSize: 15, color: '#3A50C4', textAlign: 'center' },
@@ -420,17 +428,17 @@ const styles = StyleSheet.create({
   optionFace: { minHeight: 60, marginBottom: 5, borderRadius: 18, backgroundColor: '#FFFFFF', flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 12, paddingVertical: 8 },
   optionFaceSmall: { minHeight: 48, paddingVertical: 6 },
   optionPressed: { marginTop: 3, marginBottom: 2 },
-  letter: { width: 34, height: 34, borderRadius: 17, backgroundColor: PLAY.accent, alignItems: 'center', justifyContent: 'center' },
-  letterText: { fontFamily: FONTS.bold, fontSize: 16, color: PLAY.onAccent },
+  letter: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center' },
+  letterBlock: { position: 'absolute' },
+  letterText: { marginTop: -4, fontFamily: FONTS.bold, fontSize: 16, color: PLAY.onAccent },
   optionText: { flex: 1, fontFamily: FONTS.semibold, fontSize: 17, lineHeight: 22, color: PLAY.onAccent },
   optionLong: { fontSize: 15.5, lineHeight: 20 },
 
-  mark: { width: 76, height: 76, borderRadius: 38, borderWidth: 6, borderColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
-  markGood: { backgroundColor: '#1C8A57' },
-  markBad: { backgroundColor: '#C22B22' },
-  verdictText: { fontFamily: FONTS.bold, fontSize: 25, lineHeight: 30, color: PLAY.onAccent },
+  verdictText: { fontFamily: FONTS.bold, fontSize: 28, lineHeight: 33, color: '#FFFFFF' },
   asked: { fontFamily: FONTS.semibold, fontSize: 17, lineHeight: 23, color: '#34405E', textAlign: 'center' },
-  right: { alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 16, backgroundColor: '#D8F3E3', paddingHorizontal: 14, paddingVertical: 12 },
-  rightText: { flex: 1, fontFamily: FONTS.bold, fontSize: 18, lineHeight: 23, color: '#0F4A2D' },
+  answer: { alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 11 },
+  answerBody: { flex: 1 },
+  answerLabel: { fontFamily: FONTS.semibold, fontSize: 13, lineHeight: 18 },
+  answerText: { fontFamily: FONTS.bold, fontSize: 17, lineHeight: 22 },
   why: { fontFamily: FONTS.medium, fontSize: 16, lineHeight: 23, color: '#34405E' },
 });

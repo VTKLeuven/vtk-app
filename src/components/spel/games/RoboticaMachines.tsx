@@ -1,9 +1,9 @@
 import { useMemo } from 'react';
-import { Circle, Ellipse, G, Line, Path, Rect, Text as SvgText } from 'react-native-svg';
+import { Text as SvgText } from 'react-native-svg';
 
 import { DT, type BeamRun, type CartPoleRun, type ConveyorRun, type SliderRun, type WaiterRun } from '../../../spel/roboticaSim';
 import { FONTS, PIXEL } from '../../../theme/tokens';
-import { at, clamp, deg, Grid, INK, SCENE_H, SCENE_W, Spark } from './RoboticaParts';
+import { at, Circle, clamp, deg, Ellipse, G, Grid, INK, Line, Path, Rect, SCENE_H, SCENE_W, Spark, Vloer } from './RoboticaParts';
 
 /**
  * De tweede reeks scènes van Robotdokter (december 2026): de ober met een glas,
@@ -38,7 +38,7 @@ export function WaiterScene({ run, k, time }: { run: WaiterRun; k: number; time:
   return (
     <G>
       <Grid step={20} color={PIXEL.white} opacity={0.55} />
-      <Rect x={0} y={floor} width={SCENE_W} height={SCENE_H - floor} fill={PIXEL.wood} />
+      <Vloer y={floor} soort="hout" />
       {[0, 1, 2, 3, 4, 5, 6, 7].map((plank) => (
         <Line key={plank} x1={plank * 46 + 20} y1={floor} x2={plank * 46 + 20} y2={SCENE_H} stroke={INK} strokeWidth={1} opacity={0.25} />
       ))}
@@ -126,7 +126,7 @@ export function BeamScene({ run, k, time }: { run: BeamRun; k: number; time: num
   return (
     <G>
       <Grid step={20} color={PIXEL.white} opacity={0.55} />
-      <Rect x={0} y={162} width={SCENE_W} height={SCENE_H - 162} fill={PIXEL.steel} />
+      <Vloer y={162} soort="staal" />
       <Line x1={0} y1={162} x2={SCENE_W} y2={162} stroke={INK} strokeWidth={2} />
       {/* De voet en de servo die de balk kantelt. */}
       <Path d={`M${cx - 18},162 L${cx},${cy + 4} L${cx + 18},162 Z`} fill={PIXEL.slate} />
@@ -182,7 +182,7 @@ export function ConveyorScene({ run, k, time }: { run: ConveyorRun; k: number; t
   return (
     <G>
       <Grid step={20} color={PIXEL.white} opacity={0.55} />
-      <Rect x={0} y={162} width={SCENE_W} height={SCENE_H - 162} fill={PIXEL.steel} />
+      <Vloer y={162} soort="staal" />
       {/* De band, met rollen en strepen die meelopen. */}
       <Rect x={8} y={beltY} width={304} height={14} rx={7} fill={INK} />
       {Array.from({ length: 18 }, (_, index) => {
@@ -390,7 +390,7 @@ export function CartPoleScene({ run, k }: { run: CartPoleRun; k: number }) {
   return (
     <G>
       <Grid step={20} color={PIXEL.white} opacity={0.5} />
-      <Rect x={0} y={railY + 8} width={SCENE_W} height={SCENE_H - railY - 8} fill={PIXEL.steel} />
+      <Vloer y={railY + 8} soort="staal" />
       {/* De rail, met een buffer aan elk einde. */}
       <Rect x={left} y={railY - 2} width={right - left} height={6} rx={3} fill={PIXEL.slate} />
       {[-1, 1].map((side) => (

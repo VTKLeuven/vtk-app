@@ -7,7 +7,9 @@ import { t } from '../../../i18n';
 import { useScreenSize } from '../../../layout';
 import { fmt } from '../../../spel/rounds';
 import { makeRng } from '../../../spel/random';
+import { hogerDoek, MOTIEVEN } from '../../../spel/blok/machines';
 import { FONTS, PLAY, WORLDS } from '../../../theme/tokens';
+import { PixDoek, PixPas } from '../blok/Pix';
 import { Hud, HudScore } from '../wereld/Hud';
 import { Key } from '../wereld/Key';
 import { Stage } from '../wereld/Stage';
@@ -367,7 +369,8 @@ export function Schatten({ seed, onDone }: GameProps) {
   const name = (item: Item) => t(item[0], item[1]);
   const higherLabel = pair.group.higher ? t(...pair.group.higher) : t('Hoger', 'Higher');
   const lowerLabel = pair.group.lower ? t(...pair.group.lower) : t('Lager', 'Lower');
-  const { tint, Icon } = LOOKS[pair.group.label[0]] ?? LOOKS.Hoogte;
+  const kind = LOOKS[pair.group.label[0]] ? pair.group.label[0] : 'Hoogte';
+  const { tint, Icon } = LOOKS[kind];
   const { height } = useScreenSize();
   const keyHeight = height < 720 ? 84 : 112;
   const panel = (item: Item, value: string, style: object | null) => (
@@ -381,6 +384,7 @@ export function Schatten({ seed, onDone }: GameProps) {
   return (
     <Stage
       world={{ ...WORLDS.schatten, bg: tint }}
+      backdrop={<PixDoek key={tint} id={`hoger-doek:${tint}`} maak={(w, h) => hogerDoek(tint, w, h)} px={4} />}
       hud={
         <Hud>
           <View style={styles.kind}>
@@ -408,10 +412,10 @@ export function Schatten({ seed, onDone }: GameProps) {
       }
     >
       <View style={styles.pair}>
-        <View style={styles.motif} pointerEvents="none">
-          <Icon size={250} color="#FFFFFF" strokeWidth={1.4} opacity={0.1} />
+        <View style={[styles.motif, { height: height < 720 ? 76 : 124 }]} pointerEvents="none">
+          <PixPas id={`hoger-motief:${kind}`} maak={MOTIEVEN[kind]} w={220} h={height < 720 ? 76 : 124} max={3} />
         </View>
-        {panel(pair.a, valueText(pair.group, pair.a[2]), null)}
+        {panel(pair.a, valueText(pair.group, pair.a[2]), styles.known)}
         <View style={styles.middle}>
           <View style={styles.line} />
           <Text style={styles.versus}>{t('en dan', 'and then')}</Text>
@@ -448,17 +452,19 @@ const styles = StyleSheet.create({
   kind: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 },
   kindText: { flex: 1, fontFamily: FONTS.semibold, fontSize: 14, lineHeight: 17, color: PLAY.hudInk },
   pair: { flex: 1, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 12, width: '100%', maxWidth: 560, alignSelf: 'center' },
-  motif: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'flex-start' },
-  side: { flex: 1, borderRadius: 28, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 18, gap: 6 },
-  asked: { backgroundColor: 'rgba(8, 14, 32, 0.42)' },
-  good: { backgroundColor: '#1C8A57' },
-  bad: { backgroundColor: '#C22B22' },
+  // Het voorwerp van de soort staat op het bovenste bord.
+  motif: { alignItems: 'center', justifyContent: 'flex-end', marginBottom: -9, zIndex: 1 },
+  side: { flex: 1, borderRadius: 6, borderWidth: 3, boxShadow: '0px 5px 0px rgba(5, 9, 22, 0.55)', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 18, gap: 6 },
+  known: { backgroundColor: '#1D2742', borderColor: '#4C5B80' },
+  asked: { backgroundColor: '#0B1328', borderColor: '#FFD23F' },
+  good: { backgroundColor: '#1C8A57', borderColor: '#7FE0AE' },
+  bad: { backgroundColor: '#C22B22', borderColor: '#FFB0A8' },
   name: { fontFamily: FONTS.bold, fontSize: 24, lineHeight: 30, color: '#FFFFFF', textAlign: 'center' },
   nameLong: { fontSize: 20, lineHeight: 25 },
   value: { fontFamily: FONTS.bold, fontSize: 52, lineHeight: 62, color: '#FFD23F', textAlign: 'center', fontVariant: ['tabular-nums'] },
   valueSmall: { fontSize: 40, lineHeight: 47 },
-  middle: { flexDirection: 'row', alignItems: 'center', gap: 12, marginVertical: 8 },
-  line: { flex: 1, height: 2, backgroundColor: 'rgba(255, 255, 255, 0.35)' },
+  middle: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 12, marginBottom: 7 },
+  line: { flex: 1, height: 3, backgroundColor: 'rgba(255, 255, 255, 0.4)' },
   versus: { fontFamily: FONTS.semibold, fontSize: 15, color: '#FFFFFF' },
   buttons: { flexDirection: 'row', gap: 12 },
   button: { flex: 1 },

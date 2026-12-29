@@ -1,4 +1,5 @@
 import * as Linking from 'expo-linking';
+import { useLocalSearchParams } from 'expo-router';
 import { Check, Globe, Phone, Plus } from 'lucide-react-native';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -66,6 +67,9 @@ const MAX_PIPS = 6;
  */
 export default function ShiftenScreen() {
   const router = useTabRouter();
+  // De melding "Morgen sta je ingepland" opent op die dag.
+  const { dag } = useLocalSearchParams<{ dag?: string }>();
+  const asked = useRef(dag ?? null);
   const { locale, viewer } = useApp();
   const resource = useResource('shiften', () => fetchShifts(locale), locale, viewer !== null);
   const days = useMemo(() => {
@@ -194,6 +198,10 @@ export default function ShiftenScreen() {
             style={styles.day}
             onLayout={(event) => {
               offsets.current[day.key] = event.nativeEvent.layout.y;
+              if (asked.current !== day.key) return;
+              asked.current = null;
+              // Even wachten: de kop meet zich pas na de dagen.
+              setTimeout(() => jumpTo(day.key), 300);
             }}
           >
             <DayMargin dayKey={day.key} iso={day.shifts[0].start} locale={locale} />

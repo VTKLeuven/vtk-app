@@ -1,4 +1,5 @@
 import { Image } from 'expo-image';
+import { useLocalSearchParams } from 'expo-router';
 import { Bell, Check, CircleAlert } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
@@ -26,6 +27,7 @@ import { useApp } from '../state/app';
 import { useTabRouter } from '../navigation';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../theme/tokens';
 import { HeadScroll } from '../components/HeadScroll';
+import { dayKeyOf } from '../monthGrid';
 import { t } from '../i18n';
 import { TabBarSpacer, barMargin, useTabBarSpace } from '../components/TabBar';
 
@@ -49,9 +51,12 @@ const LOW_STOCK = 5;
  * besteld hebt, staat bij de verkoopdag zelf, met het afhaaluur erbij. Een oud
  * adres met `?tab=afhalen` (een pushbericht, een taak op Home) komt dus gewoon
  * hier uit.
+ *
+ * `?dag=2027-01-05` klapt die verkoopdag meteen open: zo opent een melding op wat ze zegt.
  */
 export default function BroodjesScreen() {
   const router = useTabRouter();
+  const params = useLocalSearchParams<{ dag?: string }>();
   const { locale, viewer, gate, refresh: refreshApp } = useApp();
   const resource = useResource('theokot', () => fetchTheokot(locale), locale);
 
@@ -110,6 +115,7 @@ export default function BroodjesScreen() {
       <Ordering
         head={head}
         data={resource.data}
+        openDay={params.dag ?? null}
         stale={resource.stale}
         refreshing={resource.refreshing}
         onRefresh={() => void resource.refresh()}
@@ -136,6 +142,7 @@ export default function BroodjesScreen() {
 function Ordering({
   head,
   data,
+  openDay,
   stale,
   refreshing,
   onRefresh,
@@ -145,6 +152,8 @@ function Ordering({
   /** De gele kop; scrolt mee met de rest. */
   head: () => React.ReactNode;
   data: AppTheokot;
+  /** De dag (`YYYY-MM-DD`) die open staat tot je er zelf een kiest. */
+  openDay: string | null;
   stale: boolean;
   refreshing: boolean;
   onRefresh: () => void;
@@ -153,7 +162,10 @@ function Ordering({
 }) {
   const { sessions, ban, message, maxItemsPerOrder, maxWeeklySpecialPerOrder } = data;
   const tabSpace = useTabBarSpace();
-  const [expanded, setExpanded] = useState<string | null>(null);
+  // `undefined`: je koos nog niets, dan volgt het de melding die je hierheen bracht.
+  const [chosen, setExpanded] = useState<string | null | undefined>(undefined);
+  const asked = openDay ? sessions.find((session) => dayKeyOf(session.date) === openDay) : undefined;
+  const expanded = chosen === undefined ? (asked?.id ?? null) : chosen;
   const open = sessions.find((session) => session.id === expanded) ?? null;
   const day = useDayOrder(open, {
     locale,

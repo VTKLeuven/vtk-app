@@ -24,6 +24,8 @@ import { formatDayShort, formatShortDate } from '../format';
 import {
   kurtLinkFor,
   LIBRARY_ZONES,
+  libraryClock,
+  libraryDays,
   libraryPhoto,
   libraryStatusLine,
   occupancyLine,
@@ -32,6 +34,8 @@ import {
   useFavoriteLibrary,
   useFavoriteZone,
 } from '../library';
+import { addDays } from '../brussels';
+import { todayKey } from '../monthGrid';
 import { useApp } from '../state/app';
 import { COLORS, FONTS, RADIUS, SPACING, TYPE } from '../theme/tokens';
 import { useWebScrollRest } from '../webScroll';
@@ -165,19 +169,7 @@ function Row({ library, favorite, hideOccupancy }: { library: AppLibrary; favori
   );
 }
 
-/** "08:30"; 1440 is "24:00" en niet "00:00", want AGORA sluit om middernacht. */
-function clock(minutes: number): string {
-  if (minutes >= 1440) return '24:00';
-  return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
-}
-
 type Day = NonNullable<AppLibrary['days']>[number];
-
-function addDays(date: string, days: number): string {
-  const noon = new Date(`${date}T12:00:00Z`);
-  noon.setUTCDate(noon.getUTCDate() + days);
-  return noon.toISOString().slice(0, 10);
-}
 
 /**
  * De dagen per zeven, vanaf vandaag: eerst de komende zeven dagen, dan de zeven
@@ -195,12 +187,12 @@ function bySeven(days: Day[]): { start: string; days: Day[] }[] {
 /**
  * Wat onder een opengeklapte bib staat: je favoriete zaal, en de uren van de
  * komende zeven dagen, met opzij vegen (of de pijltjes) voor de zeven erna.
- * Zoveel dagen als de bib al kent, tot twee weken ver.
+ * Zoveel dagen als de bib al kent, tot twee weken ver; een dag waarvoor ze niets geeft, is gesloten.
  */
 function Details({ library }: { library: AppLibrary }) {
   const { locale } = useApp();
-  const weeks = bySeven(library.days ?? []);
-  const today = library.days?.[0]?.date ?? null;
+  const today = todayKey();
+  const weeks = bySeven(libraryDays(library, today));
   const [width, setWidth] = useState(0);
   const [page, setPage] = useState(0);
   const onRest = useWebScrollRest(({ x }) => {
@@ -279,7 +271,7 @@ function Details({ library }: { library: AppLibrary }) {
                   const noon = `${day.date}T12:00:00Z`;
                   const isToday = day.date === today;
                   const hours = day.windows.length
-                    ? day.windows.map((window) => `${clock(window.start)} - ${clock(window.end ?? 1440)}`).join(', ')
+                    ? day.windows.map((window) => `${libraryClock(window.start)} - ${libraryClock(window.end ?? 1440)}`).join(', ')
                     : t('gesloten', 'closed');
                   return (
                     <View key={day.date} style={styles.day}>

@@ -90,7 +90,6 @@ export function AlmaToday() {
     <HomeSection
       title={t('Alma vandaag', 'Alma today')}
       edit={{
-        label: t('Aanpassen', 'Edit'),
         accessibilityLabel: t('Kiezen welke Alma’s er staan', 'Choose which Almas show'),
         onPress: () => setArranging(true),
       }}

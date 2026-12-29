@@ -1,5 +1,5 @@
 import { memo, useMemo } from 'react';
-import Svg, { Circle, Ellipse, G, Line, Path, Polyline, Rect, Text as SvgText } from 'react-native-svg';
+import Svg, { Text as SvgText } from 'react-native-svg';
 
 import { t } from '../../../i18n';
 import { FIX_NAMES } from '../../../spel/robotica';
@@ -19,7 +19,7 @@ import {
 } from '../../../spel/roboticaSim';
 import { FONTS, PIXEL, type PixelTile } from '../../../theme/tokens';
 import { BeamScene, CartPoleScene, ConveyorScene, SliderScene, WaiterScene } from './RoboticaMachines';
-import { at, clamp, deg, Grid, INK, Meter, SCENE_H, SCENE_W, Spark, STRIP_H } from './RoboticaParts';
+import { at, Circle, clamp, deg, Ellipse, G, Grid, INK, Line, Meter, Path, Polyline, Rect, SCENE_H, SCENE_W, Spark, STRIP_H, Vloer } from './RoboticaParts';
 
 export { SCENE_H, SCENE_W } from './RoboticaParts';
 
@@ -143,7 +143,7 @@ function ArmScene({ run, k, time }: { run: ArmRun; k: number; time: number }) {
   return (
     <G>
       <Grid step={20} color={PIXEL.white} opacity={0.6} />
-      <Rect x={0} y={158} width={SCENE_W} height={22} fill={PIXEL.steel} />
+      <Vloer y={158} soort="staal" />
       <Rect x={0} y={158} width={SCENE_W} height={3} fill={PIXEL.steel2} />
       {/* Het doel: de arm in stippellijn en een vizier waar de grijper moet komen. */}
       <Line x1={sx} y1={sy} x2={gx} y2={gy} stroke={PIXEL.yellow} strokeWidth={13} strokeLinecap="round" opacity={0.45} />
@@ -441,7 +441,7 @@ function GantryScene({ run, k }: { run: GantryRun; k: number }) {
       <Rect x={10} y={22} width={300} height={10} fill={PIXEL.slate} />
       <Rect x={10} y={32} width={10} height={130} fill={PIXEL.slate2} />
       <Rect x={300} y={32} width={10} height={130} fill={PIXEL.slate2} />
-      <Rect x={0} y={160} width={SCENE_W} height={20} fill={PIXEL.wood} />
+      <Vloer y={160} soort="hout" />
       <Line x1={0} y1={160} x2={SCENE_W} y2={160} stroke={INK} strokeWidth={2} />
       {/* De vakken, met wat er al in viel. */}
       {run.slots.map((slot, index) => {
@@ -517,7 +517,7 @@ function GripperScene({ run, k, time }: { run: GripperRun; k: number; time: numb
   return (
     <G>
       <Grid step={20} color={PIXEL.white} opacity={0.5} />
-      <Rect x={0} y={table} width={SCENE_W} height={SCENE_H - table} fill={PIXEL.wood} />
+      <Vloer y={table} soort="hout" />
       <Line x1={0} y1={table} x2={SCENE_W} y2={table} stroke={INK} strokeWidth={2} />
       {/* De arm erboven. */}
       <Rect x={cx - 6} y={0} width={12} height={fingerTop - 18} fill={PIXEL.slate} />
@@ -582,7 +582,7 @@ function BalanceScene({ run, k, time, base }: { run: BalanceRun; k: number; time
   return (
     <G>
       <Grid step={20} color={PIXEL.white} opacity={0.5} />
-      <Rect x={0} y={floor} width={SCENE_W} height={SCENE_H - floor} fill={PIXEL.steel} />
+      <Vloer y={floor} soort="staal" />
       <Line x1={0} y1={floor} x2={SCENE_W} y2={floor} stroke={INK} strokeWidth={2} />
       <G transform={`translate(${x} ${floor - wheelR}) rotate(${deg(tilt)})`}>
         <Rect x={-8} y={-92} width={16} height={92} rx={4} fill={PIXEL.steel2} />
@@ -771,7 +771,7 @@ export const Scope = memo(function Scope({
       {full ? <Polyline points={actual.join(' ')} fill="none" stroke={PIXEL.yellow} strokeWidth={1.5} opacity={0.45} strokeLinejoin="round" /> : null}
       {/* De lijn gloeit: een brede, doorschijnende eronder. */}
       <Polyline points={actual.slice(0, shown + 1).join(' ')} fill="none" stroke={PIXEL.yellow} strokeWidth={5} opacity={0.25} strokeLinejoin="round" />
-      <Polyline points={actual.slice(0, shown + 1).join(' ')} fill="none" stroke={PIXEL.yellow} strokeWidth={1.8} strokeLinejoin="round" />
+      <Polyline points={actual.slice(0, shown + 1).join(' ')} fill="none" stroke={PIXEL.yellow} strokeWidth={2} strokeLinejoin="round" />
       <Circle cx={head[0]} cy={head[1]} r={5} fill={PIXEL.yellow} opacity={0.3} />
       <Circle cx={head[0]} cy={head[1]} r={2.5} fill={PIXEL.white} />
       {legend.map((entry) => {

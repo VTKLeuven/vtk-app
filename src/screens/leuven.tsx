@@ -1,4 +1,4 @@
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { RefreshControl, StyleSheet } from 'react-native';
 
@@ -20,9 +20,13 @@ import { COLORS, SPACING } from '../theme/tokens';
  * Mijn Leuven: alles over jou (december 2026). Je eiland per dag, week, maand of academiejaar, en eronder
  * tegels naar de rest (`LeuvenTegels.tsx`, 29 december 2026). Wat er op je eiland staat en wie er langskwam,
  * staat op `mijn-eiland`, je studeertijd met je doelen op `blok-statistieken`. Zet hier geen lijst of kaart meer bij.
+ *
+ * Een melding opent meteen waarover ze gaat (29 december 2026): `?bezoek=1` het blad met de bezoekjes,
+ * `?gebouw=<id>` dat gebouw op het grote eiland, met hoeveel karren puin er nog liggen.
  */
 export default function LeuvenScreen() {
   const router = useTabRouter();
+  const { bezoek, gebouw } = useLocalSearchParams<{ bezoek?: string; gebouw?: string }>();
   const [view, setView] = useState<MyIslandView>({ period: 'week', back: 0 });
   const mine = useMyIsland(view);
   const kept = useResource('studeren-bewaard', fetchStudyKeepsakes);
@@ -66,6 +70,7 @@ export default function LeuvenScreen() {
         mine={mine}
         view={view}
         onView={setView}
+        target={gebouw ? { build: gebouw } : bezoek ? 'visits' : null}
         onOpen={() => router.push(`/mijn-eiland?periode=${view.period}&terug=${view.back}`)}
       />
       {overview ? <LeuvenTiles overview={overview} collection={collection.data} keepsakes={kept.data?.notes ?? []} look={look} /> : null}

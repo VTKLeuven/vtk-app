@@ -1,6 +1,6 @@
 import { useIsFocused } from 'expo-router';
 import { ArrowLeftRight, Maximize2, Trash2, X } from 'lucide-react-native';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import {
@@ -98,6 +98,14 @@ export function useMyIsland({ period, back }: MyIslandView) {
 
 export type MyIsland = ReturnType<typeof useMyIsland>;
 
+/** Wat een melding meteen opent: de bezoekjes, of een gebouw op het grote eiland. */
+export type IslandTarget = 'visits' | { build: string };
+
+/** Waar we iets zoeken dat deze week niet op je eiland staat. */
+const SEEK: AppStudyCityPeriod[] = ['week', 'maand', 'jaar'];
+/** iOS toont geen venster zolang het scherm zelf nog binnenschuift. */
+const SETTLE_MS = 500;
+
 /**
  * De periode, je tijd en je eiland. `onOpen`: een tik opent de pagina van je eiland (op Mijn Leuven); zonder
  * opent een tik het over het hele scherm, om in te zoomen en een gebouw aan te tikken.
@@ -107,11 +115,14 @@ export function MyIslandSection({
   view,
   onView,
   onOpen,
+  target = null,
 }: {
   mine: MyIsland;
   view: MyIslandView;
   onView: (view: MyIslandView) => void;
   onOpen?: () => void;
+  /** Opent één keer, zodra het eiland vers binnen is. */
+  target?: IslandTarget | null;
 }) {
   const { resource, overview, city, stale, reloadCity, reloadAll } = mine;
   const { period, back } = view;
@@ -224,6 +235,32 @@ export function MyIslandSection({
     setVisits(new Set(fresh.map((note) => note.id)));
     markVisitsSeen(city?.notes ?? []);
   };
+
+  const seeking = useRef(target);
+  const { settled } = resource;
+  const seek = () => {
+    const wanted = seeking.current;
+    if (!wanted || !city) return;
+    const there = wanted === 'visits' ? notes > 0 : city.builds.some((build) => build.id === wanted.build);
+    // Staat het er deze week niet op, dan deze maand, dan dit jaar; en anders (het laatste puin is weg) gewoon je eiland.
+    const wider = there ? undefined : SEEK[SEEK.indexOf(period) + 1];
+    if (wider) return onView({ period: wider, back: 0 });
+    seeking.current = null;
+    if (!there) return onView({ period: 'week', back: 0 });
+    if (wanted === 'visits') return openVisits();
+    setPicked(wanted.build);
+    setZoomed(true);
+  };
+  const latestSeek = useRef(seek);
+  useEffect(() => {
+    latestSeek.current = seek;
+  });
+  // Pas op een vers antwoord: het bezoekje van de melding staat nog niet in wat het toestel bewaarde.
+  useEffect(() => {
+    if (!seeking.current || !settled || stale) return;
+    const timer = setTimeout(() => latestSeek.current(), SETTLE_MS);
+    return () => clearTimeout(timer);
+  }, [settled, stale, period]);
 
   return (
     <>

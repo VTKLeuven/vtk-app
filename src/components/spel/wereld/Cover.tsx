@@ -8,7 +8,7 @@ export type CoverKey = AppGameKey | 'quiz' | 'almadle';
 
 /**
  * De omslag van een spel: hetzelfde voorwerp als in het spel zelf, als beeld van 900 op 780.
- * De bronnen staan als SVG in `scripts/spel/omslagen/`; een lijst van dertig live tekeningen
+ * `scripts/spel/proef/omslagen.cjs` neemt het uit het spel; een lijst van vijftig live tekeningen
  * zou het scrollen haperig maken.
  */
 const COVERS: Record<CoverKey, number> = {
@@ -43,6 +43,25 @@ const COVERS: Record<CoverKey, number> = {
   si: require('../../../../assets/spel/si.webp'),
   stopwatch: require('../../../../assets/spel/stopwatch.webp'),
   robotica: require('../../../../assets/spel/robotica.webp'),
+  douane: require('../../../../assets/spel/douane.webp'),
+  puzzelstuk: require('../../../../assets/spel/puzzelstuk.webp'),
+  vlaggenverf: require('../../../../assets/spel/vlaggenverf.webp'),
+  rij: require('../../../../assets/spel/rij.webp'),
+  zever: require('../../../../assets/spel/zever.webp'),
+  pintje: require('../../../../assets/spel/pintje.webp'),
+  pixelvlag: require('../../../../assets/spel/pixelvlag.webp'),
+  duim: require('../../../../assets/spel/duim.webp'),
+  ver: require('../../../../assets/spel/ver.webp'),
+  lift: require('../../../../assets/spel/lift.webp'),
+  lief: require('../../../../assets/spel/lief.webp'),
+  boor: require('../../../../assets/spel/boor.webp'),
+  stadland: require('../../../../assets/spel/stadland.webp'),
+  top10: require('../../../../assets/spel/top10.webp'),
+  kliekjes: require('../../../../assets/spel/kliekjes.webp'),
+  kroegen: require('../../../../assets/spel/kroegen.webp'),
+  delen: require('../../../../assets/spel/delen.webp'),
+  wipper: require('../../../../assets/spel/wipper.webp'),
+  vinger: require('../../../../assets/spel/vinger.webp'),
   quiz: require('../../../../assets/spel/quiz.webp'),
   almadle: require('../../../../assets/spel/almadle.webp'),
 };

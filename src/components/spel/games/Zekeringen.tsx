@@ -2,15 +2,14 @@ import * as Haptics from 'expo-haptics';
 import { Zap } from 'lucide-react-native';
 import { memo, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import Svg, { Circle } from 'react-native-svg';
 
 import { t } from '../../../i18n';
 import { makeRng } from '../../../spel/random';
+import { bakstenen, kastPlaat, zekering } from '../../../spel/blok/machines';
 import { FONTS, WORLDS } from '../../../theme/tokens';
+import { Pix, PixDoek } from '../blok/Pix';
 import { Hud, HudClock, HudInfo } from '../wereld/Hud';
-import { BrickBackdrop } from '../wereld/scenes/Drawn';
 import { Measure, Stage } from '../wereld/Stage';
-import { C, R } from '../wereld/svg';
 import { useStopwatch } from './common';
 import type { GameProps } from './types';
 
@@ -67,7 +66,7 @@ export function Zekeringen({ seed, onDone }: GameProps) {
   return (
     <Stage
       world={WORLDS.zekeringen}
-      backdrop={<BrickBackdrop brick="#664E41" dark="#533E33" />}
+      backdrop={<PixDoek id="zekering-muur" maak={bakstenen} px={3} />}
       hud={
         <Hud>
           <HudClock elapsed={watch.elapsed} />
@@ -82,6 +81,7 @@ export function Zekeringen({ seed, onDone }: GameProps) {
           const cellH = Math.min(cellW * 1.6, (h - 28 - 82 - 12 - 18) / SIZE);
           return (
             <View style={[styles.cabinet, { width }]}>
+              <PixDoek id="zekering-kast" maak={kastPlaat} px={3} />
               <View style={styles.label}>
                 <Zap size={20} color="#0E1A36" fill="#0E1A36" />
                 <Text style={styles.labelText}>{t('Zet alle lampen aan', 'Turn all the lights on')}</Text>
@@ -117,33 +117,17 @@ export function Zekeringen({ seed, onDone }: GameProps) {
 
 /** Een lampje boven een schakelaar. Aan: geel licht en de hendel groen, omhoog. */
 const Fuse = memo(function Fuse({ lit, w, h }: { lit: boolean; w: number; h: number }) {
+  const [W, H] = [Math.round(w / 2), Math.round(h / 2)];
   return (
-    <Svg width={w} height={h} viewBox="0 0 76 118" preserveAspectRatio="xMidYMid meet">
-      {lit ? <C x={38} y={29} r={28} c="#FFD23F" o={0.45} /> : null}
-      <C x={38} y={29} r={20} c="#8792A8" />
-      <C x={38} y={29} r={16} c={lit ? '#FFC21F' : '#2B3448'} />
-      <C x={33} y={23} r={5} c="#FFFFFF" o={lit ? 0.95 : 0.25} />
-      <R x={20} y={57} w={36} h={54} c="#1D2742" r={8} />
-      {lit ? (
-        <>
-          <R x={24} y={61} w={28} h={28} c="#2FA36B" r={6} />
-          <R x={24} y={61} w={28} h={7} c="#6FD6A0" r={4} />
-          <R x={36.5} y={71} w={3} h={11} c="#FFFFFF" r={1} />
-        </>
-      ) : (
-        <>
-          <R x={24} y={79} w={28} h={28} c="#D83A2E" r={6} />
-          <R x={24} y={100} w={28} h={7} c="#8E1F16" r={4} />
-          <Circle cx={38} cy={90} r={5} fill="none" stroke="#FFFFFF" strokeWidth={2.5} />
-        </>
-      )}
-    </Svg>
+    <View pointerEvents="none">
+      <Pix id={`zekering:${lit ? 1 : 0}:${W}x${H}`} maak={() => zekering(lit, W, H)} px={2} style={{ width: w, height: h }} />
+    </View>
   );
 });
 
 const styles = StyleSheet.create({
   cabinet: {
-    borderRadius: 22,
+    borderRadius: 4,
     backgroundColor: '#C8CFD9',
     borderTopWidth: 8,
     borderTopColor: '#E9EDF3',
@@ -153,12 +137,12 @@ const styles = StyleSheet.create({
     paddingTop: 10,
     paddingBottom: 12,
     gap: 10,
-    boxShadow: '0px 12px 24px rgba(20, 12, 8, 0.45)',
+    boxShadow: '0px 8px 0px rgba(28, 17, 11, 0.6)',
   },
-  label: { height: 40, borderRadius: 10, backgroundColor: '#FFD23F', flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14 },
+  label: { height: 40, borderRadius: 4, marginHorizontal: 6, backgroundColor: '#FFD23F', flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14 },
   labelText: { fontFamily: FONTS.bold, fontSize: 17, color: '#0E1A36' },
-  box: { borderRadius: 14, backgroundColor: '#7F8A9C', padding: 6, gap: 6 },
+  box: { borderRadius: 4, backgroundColor: '#5C6A85', padding: 6, gap: 6, boxShadow: 'inset 0px 3px 0px #46536D' },
   row: { flexDirection: 'row', gap: 6 },
-  cell: { borderRadius: 10, backgroundColor: '#F4F6FA', borderBottomWidth: 4, borderBottomColor: '#CDD4DF', overflow: 'hidden' },
-  pressed: { backgroundColor: '#DDE3EC' },
+  cell: { borderRadius: 3, backgroundColor: '#F4F6FA', overflow: 'hidden' },
+  pressed: { opacity: 0.82 },
 });

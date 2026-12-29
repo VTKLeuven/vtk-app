@@ -1,8 +1,11 @@
 import { useSyncExternalStore } from 'react';
 
 import type { AppLibrary } from './api/contract';
+import { formatDayShort } from './format';
+import { addDays } from './brussels';
+import { todayKey } from './monthGrid';
 import { clearPref, getPref, setPref } from './storage';
-import { t } from './i18n';
+import { LANG, t } from './i18n';
 
 /**
  * Je favoriete bibliotheek: die staat op Home onder "Voor jou", met hoe vol ze
@@ -195,11 +198,44 @@ export function occupancyLine(library: AppLibrary): string | null {
   );
 }
 
-/** "Open, tot 22:00" of "Gesloten, morgen 08:30". */
+type LibraryDay = NonNullable<AppLibrary['days']>[number];
+
+/** "08:30"; 1440 is "24:00" en niet "00:00", want AGORA sluit om middernacht. */
+export function libraryClock(minutes: number): string {
+  if (minutes >= 1440) return '24:00';
+  return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+}
+
+/**
+ * De dagen van een bib vanaf vandaag, zonder gaten. In een sluitingsweek (tussen kerst en nieuw) geeft
+ * KU Leuven voor die dagen niets, en dan begint `days` pas bij de eerste dag met uren: die stond hier tot
+ * 29 december 2026 als "Vandaag". Leeg wanneer er niets bekend is.
+ */
+export function libraryDays(library: AppLibrary, today: string = todayKey()): LibraryDay[] {
+  const known = (library.days ?? []).filter((day) => day.date >= today);
+  if (known.length === 0) return [];
+  const byDate = new Map(known.map((day) => [day.date, day]));
+  const last = known[known.length - 1].date;
+  const days: LibraryDay[] = [];
+  for (let date = today; date <= last; date = addDays(date, 1)) days.push(byDate.get(date) ?? { date, windows: [] });
+  return days;
+}
+
+/** "ma 4 jan 08:00", als de bib pas over twee dagen of later weer opengaat. */
+function opensLater(library: AppLibrary): string | null {
+  const today = todayKey();
+  const next = libraryDays(library, today).find((day) => day.windows.length > 0);
+  if (!next || next.date <= addDays(today, 1)) return null;
+  return `${formatDayShort(`${next.date}T12:00:00Z`, LANG)} ${libraryClock(next.windows[0].start)}`;
+}
+
+/** "Open, tot 22:00", "Gesloten, morgen 08:30" of "Gesloten tot ma 4 jan 08:00". */
 export function libraryStatusLine(library: AppLibrary): string {
   if (library.unavailable) return t('Bezetting niet beschikbaar', 'Occupancy unavailable');
   const { detail } = library;
   if (library.openNow) return t(`Open, ${detail}`, `Open, ${detail}`);
+  const later = opensLater(library);
+  if (later) return t(`Gesloten tot ${later}`, `Closed until ${later}`);
   // De hele week dicht: de server zegt dan enkel "gesloten".
   if (detail === 'gesloten' || detail === 'closed') return t('Gesloten', 'Closed');
   // "Uren niet bekend" is al een zin.

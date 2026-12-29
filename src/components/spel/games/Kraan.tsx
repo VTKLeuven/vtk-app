@@ -1,14 +1,14 @@
 import * as Haptics from 'expo-haptics';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
-import Svg, { Defs, G, Line, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 
 import { t } from '../../../i18n';
 import { makeRng } from '../../../spel/random';
+import { DIEP, giek, haak, kraanLucht, kraanWolk, leuven, loopkat, mast, stroppen, verdieping, werf } from '../../../spel/blok/machines';
 import { FONTS, WORLDS } from '../../../theme/tokens';
+import { Pix, PixDoek } from '../blok/Pix';
 import { Hud, HudInfo, HudScore } from '../wereld/Hud';
 import { Stage } from '../wereld/Stage';
-import { C, L, R, shade } from '../wereld/svg';
 import type { GameProps } from './types';
 
 const VISIBLE = 8;
@@ -21,8 +21,9 @@ const MAST_W = 24;
 const HANG = 44;
 /** Het veld waarin de verdieping zwaait: het scherm min een marge aan elke kant. */
 const MARGIN = 16;
-const BRICK = '#C4553A';
 const STEEL = '#1D2742';
+/** Een blokje van de kraan en het gebouw, in punten. */
+const PX = 2;
 
 type Block = { x: number; w: number };
 type Fall = { x: number; w: number; bottom: number; id: number };
@@ -143,7 +144,7 @@ export function Kraan({ seed, onDone }: GameProps) {
     <Stage
       world={WORLDS.kraan}
       bleed
-      backdrop={<Sky />}
+      backdrop={<PixDoek id="kraan-lucht" maak={kraanLucht} px={4} />}
       hud={
         <Hud>
           <View style={styles.hint}>
@@ -173,17 +174,17 @@ export function Kraan({ seed, onDone }: GameProps) {
                 <Falling key={fall.id} fall={fall} h={blockH} drop={areaH * 0.6} />
               ))}
               {/* De kabel van de loopkat naar de haak, en de verdieping aan twee stroppen. */}
-              <View style={[styles.cable, { left: hookX - 1.5, top: JIB_Y + JIB_H, height: Math.max(0, hangTop - (JIB_Y + JIB_H) - 28) }]} />
-              <View style={[styles.hook, { left: hookX - 9, top: hangTop - 32 }]} />
-              <Svg style={[styles.slings, { left: x, width: blockW, top: hangTop - 18 }]} height={20} width={blockW}>
-                <Line x1={blockW / 2} y1={0} x2={Math.min(6, blockW / 4)} y2={20} stroke={STEEL} strokeWidth={2.5} />
-                <Line x1={blockW / 2} y1={0} x2={blockW - Math.min(6, blockW / 4)} y2={20} stroke={STEEL} strokeWidth={2.5} />
-              </Svg>
+              <View style={[styles.cable, { left: hookX - 2, top: JIB_Y + JIB_H, height: Math.max(0, hangTop - (JIB_Y + JIB_H) - 28) }]} />
+              <View style={[styles.hook, { left: hookX - 9, top: hangTop - 32 }]}>
+                <Pix id="kraan-haak" maak={haak} px={PX} />
+              </View>
+              <View style={[styles.slings, { left: x, top: hangTop - 18 }]}>
+                <Pix id={`kraan-strop:${Math.round(blockW / PX)}`} maak={() => stroppen(Math.max(2, Math.round(blockW / PX)))} px={PX} />
+              </View>
               {over ? null : <Floor index={stack.length} x={x} w={blockW} h={blockH} bottom={hangBottom} />}
               <Jib width={width} />
               <View style={[styles.trolley, { left: hookX - 18 }]}>
-                <View style={styles.wheel} />
-                <View style={styles.wheel} />
+                <Pix id="kraan-loopkat" maak={loopkat} px={PX} />
               </View>
               {perfect ? <Perfect key={perfect} /> : null}
             </>
@@ -194,21 +195,6 @@ export function Kraan({ seed, onDone }: GameProps) {
   );
 }
 
-const Sky = memo(function Sky() {
-  return (
-    <Svg width="100%" height="100%" preserveAspectRatio="none" viewBox="0 0 100 100">
-      <Defs>
-        <LinearGradient id="lucht" x1="0" y1="0" x2="0" y2="1">
-          <Stop offset="0" stopColor="#4FA3E0" />
-          <Stop offset="0.55" stopColor="#A9D8F2" />
-          <Stop offset="0.88" stopColor="#FDE9C9" />
-        </LinearGradient>
-      </Defs>
-      <Rect x={0} y={0} width={100} height={100} fill="url(#lucht)" />
-    </Svg>
-  );
-});
-
 /** Een verdieping: baksteen met een rij ramen, sommige met licht aan. De fundering is beton. */
 const Floor = memo(function Floor({ index, x, w, h, bottom }: { index: number; x: number; w: number; h: number; bottom: number }) {
   return (
@@ -218,34 +204,13 @@ const Floor = memo(function Floor({ index, x, w, h, bottom }: { index: number; x
   );
 });
 
+/** De voorkant vult het vak; het dak en de zijkant steken er rechtsboven uit. */
 function FloorDrawing({ index, w, h }: { index: number; w: number; h: number }) {
-  if (index === 0) {
-    return (
-      <Svg width={w} height={h}>
-        <R x={0} y={0} w={w} h={h} c="#8D93A0" />
-        <R x={0} y={0} w={w} h={6} c="#C2C7D1" />
-        <R x={0} y={h - 4} w={w} h={4} c="#6D7381" />
-      </Svg>
-    );
-  }
-  const count = Math.floor((w - 4) / 24);
-  const pad = (w - count * 24) / 2;
+  const [W, H] = [Math.max(1, Math.round(w / PX)), Math.ceil(h / PX)];
   return (
-    <Svg width={w} height={h}>
-      <R x={0} y={0} w={w} h={h} c={BRICK} />
-      <R x={w - Math.min(7, w)} y={0} w={7} h={h} c={shade(BRICK, -0.16)} />
-      <R x={0} y={0} w={w} h={6} c="#F0E3CC" />
-      <R x={0} y={h - 3} w={w} h={3} c={shade(BRICK, -0.32)} />
-      {Array.from({ length: count }, (_, slot) => {
-        const lit = (index * 7 + slot * 3) % 5 === 0;
-        return (
-          <G key={slot}>
-            <R x={pad + slot * 24 + 5} y={11} w={14} h={h - 18} c={lit ? '#FFD23F' : '#25355C'} r={2} />
-            <R x={pad + slot * 24 + 5} y={11} w={14} h={3} c={lit ? '#FFF0B0' : '#3F548A'} r={1} />
-          </G>
-        );
-      })}
-    </Svg>
+    <View pointerEvents="none" style={styles.drawing}>
+      <Pix id={`kraan-vloer:${index}:${W}x${H}`} maak={() => verdieping(index, W, H)} px={PX} style={{ width: w + DIEP * PX }} />
+    </View>
   );
 }
 
@@ -284,38 +249,21 @@ function Perfect() {
 
 /** De giek over de hele breedte: twee gele balken met een vakwerk ertussen, en de trekstangen erboven. */
 const Jib = memo(function Jib({ width }: { width: number }) {
-  const full = width + MARGIN * 2 + 80;
-  const steps = Math.ceil(full / JIB_H);
-  const zigzag = Array.from({ length: steps * 2 + 1 }, (_, index) => `${(index * JIB_H) / 2},${JIB_Y + (index % 2 ? 3 : JIB_H - 3)}`);
-  const mast = MARGIN + 40 + MAST_W / 2;
+  const full = Math.ceil((width + MARGIN * 2 + 80) / PX);
   return (
-    <Svg style={[styles.jib, { left: -MARGIN - 40, width: full }]} width={full} height={JIB_Y + JIB_H} pointerEvents="none">
-      <L x1={mast} y1={5} x2={mast + width * 0.6} y2={JIB_Y} c="#8A650F" w={2} />
-      <L x1={mast} y1={5} x2={0} y2={JIB_Y} c="#8A650F" w={2} />
-      <Path d={`M${mast - 15},${JIB_Y} L${mast},4 L${mast + 15},${JIB_Y}`} fill="none" stroke="#E0A919" strokeWidth={5} strokeLinejoin="round" />
-      <Path d={`M${zigzag.join(' L')}`} fill="none" stroke="#D99F12" strokeWidth={3} />
-      <R x={0} y={JIB_Y} w={full} h={5} c="#FFD23F" />
-      <R x={0} y={JIB_Y + JIB_H - 5} w={full} h={5} c="#E0A919" />
-    </Svg>
+    <View pointerEvents="none" style={[styles.jib, { left: -MARGIN - 40 }]}>
+      <Pix id={`kraan-giek:${full}`} maak={() => giek(full, (MARGIN + 40 + MAST_W / 2) / PX)} px={PX} />
+    </View>
   );
 });
 
 /** De mast links, met de cabine net onder de giek. */
 const Mast = memo(function Mast({ height }: { height: number }) {
-  const h = Math.max(0, height);
-  const cross = Array.from({ length: Math.ceil(h / MAST_W) }, (_, index) => {
-    const y = index * MAST_W;
-    return `M2,${y} L${MAST_W - 2},${y + MAST_W} M${MAST_W - 2},${y} L2,${y + MAST_W}`;
-  });
+  const h = Math.max(1, Math.ceil(height / PX));
   return (
-    <Svg style={[styles.mast, { height: h }]} width={MAST_W + 34} height={h} pointerEvents="none">
-      <Path d={cross.join(' ')} stroke="#D99F12" strokeWidth={2.5} />
-      <R x={0} y={0} w={4.5} h={h} c="#FFD23F" />
-      <R x={MAST_W - 4.5} y={0} w={4.5} h={h} c="#E0A919" />
-      <R x={MAST_W} y={JIB_H + 2} w={30} h={32} c="#FFD23F" r={5} />
-      <R x={MAST_W + 6} y={JIB_H + 8} w={19} h={14} c="#25355C" r={3} />
-      <R x={MAST_W} y={JIB_H + 29} w={30} h={5} c="#C9921A" r={2} />
-    </Svg>
+    <View pointerEvents="none" style={styles.mast}>
+      <Pix id={`kraan-mast:${h}`} maak={() => mast(h)} px={PX} />
+    </View>
   );
 });
 
@@ -327,45 +275,29 @@ const Clouds = memo(function Clouds({ width, seed }: { width: number; seed: numb
   }, [seed, width]);
   return (
     <>
-      {clouds.map((cloud, index) => (
-        <Svg key={index} pointerEvents="none" style={[styles.cloud, { left: cloud.left, top: cloud.top }]} width={cloud.w} height={cloud.w * 0.44} viewBox="0 0 94 41">
-          <C x={24} y={24} r={15} c="#FFFFFF" />
-          <C x={47} y={20} r={19} c="#FFFFFF" />
-          <C x={72} y={25} r={14} c="#FFFFFF" />
-          <R x={9} y={23} w={77} h={16} c="#FFFFFF" r={8} />
-        </Svg>
-      ))}
+      {clouds.map((cloud, index) => {
+        const b = Math.round(cloud.w / 4);
+        return (
+          <View key={index} pointerEvents="none" style={[styles.cloud, { left: cloud.left, top: cloud.top }]}>
+            <Pix id={`kraan-wolk:${b}`} maak={() => kraanWolk(b)} px={4} />
+          </View>
+        );
+      })}
     </>
   );
 });
 
-/** Leuven achteraan (het stadhuis en de toren van de bib), en de grond eronder. */
+/** Leuven achteraan (het stadhuis en de toren van de bib), en de werf ervoor. */
 const Ground = memo(function Ground({ width }: { width: number }) {
-  const [far, near] = ['#B9CDD8', '#8FA9BC'];
-  const base = 210;
+  const W = Math.ceil((width + MARGIN * 2) / 3);
   return (
     <>
-      <Svg style={[styles.skyline, { bottom: GROUND, left: -MARGIN }]} width={width + MARGIN * 2} height={base} viewBox={`0 0 390 ${base}`} preserveAspectRatio="xMidYMax slice" pointerEvents="none">
-        <Path d={`M-200,${base} V${base - 60} h180 v-10 h54 v-22 h30 v30 h26 v-44 l16,-22 l16,22 v36 h40 v-26 h34 v40 h36 v-52 h30 v30 h28 v-20 h34 v36 h266 V${base}Z`} fill={far} />
-        <R x={22} y={base - 92} w={84} h={92} c={near} />
-        <Path d={`M19,${base - 92} L32,${base - 124} H96 L109,${base - 92}Z`} fill={near} />
-        {[0, 1, 2, 3].map((index) => (
-          <Path key={index} d={`M${18 + index * 28},${base - 92} v-34 l4,-26 l4,26 v34z`} fill={near} />
-        ))}
-        {[0, 1, 2].map((row) =>
-          [0, 1, 2, 3, 4, 5].map((column) => <R key={`${row}:${column}`} x={29 + column * 13} y={base - 32 - row * 27} w={7} h={16} c={far} r={3.5} />),
-        )}
-        <R x={262} y={base - 62} w={120} h={62} c={near} />
-        <Path d={`M262,${base - 62} l14,-22 h92 l14,22z`} fill={near} />
-        <R x={306} y={base - 172} w={34} h={172} c={near} />
-        <R x={302} y={base - 176} w={42} h={7} c={near} />
-        <Path d={`M310,${base - 176} v-14 q13,-6 13,-20 q0,14 13,20 v14z`} fill={near} />
-        <C x={323} y={base - 150} r={9} c={far} />
-        {[0, 1, 2, 3, 4, 5].map((index) => (
-          <R key={index} x={270 + index * 19} y={base - 38} w={10} h={26} c={far} r={5} />
-        ))}
-      </Svg>
-      <View style={styles.ground} />
+      <View pointerEvents="none" style={[styles.skyline, { bottom: GROUND - 2 }]}>
+        <Pix id={`kraan-leuven:${W}`} maak={() => leuven(W)} px={3} />
+      </View>
+      <View pointerEvents="none" style={[styles.skyline, { bottom: GROUND - 63 }]}>
+        <Pix id={`kraan-werf:${W}`} maak={() => werf(W)} px={3} />
+      </View>
     </>
   );
 });
@@ -374,28 +306,16 @@ const styles = StyleSheet.create({
   hint: { flex: 1, alignItems: 'flex-start' },
   area: { flex: 1 },
   field: { flex: 1, marginHorizontal: MARGIN },
-  ground: { position: 'absolute', left: -1000, right: -1000, bottom: 0, height: GROUND, backgroundColor: '#6FAF57', borderTopWidth: 8, borderTopColor: '#8CC873' },
-  skyline: { position: 'absolute' },
-  cloud: { position: 'absolute', opacity: 0.9 },
+  skyline: { position: 'absolute', left: -MARGIN },
+  cloud: { position: 'absolute' },
   jib: { position: 'absolute', top: 0 },
   mast: { position: 'absolute', left: 0, top: JIB_Y },
-  trolley: {
-    position: 'absolute',
-    top: JIB_Y + JIB_H - 6,
-    width: 36,
-    height: 13,
-    borderRadius: 4,
-    backgroundColor: STEEL,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 4,
-  },
-  wheel: { width: 7, height: 7, borderRadius: 4, backgroundColor: '#8792A8' },
-  cable: { position: 'absolute', width: 3, backgroundColor: STEEL },
-  hook: { position: 'absolute', width: 18, height: 15, borderRadius: 4, backgroundColor: '#C8372D' },
+  trolley: { position: 'absolute', top: JIB_Y + JIB_H - 8 },
+  cable: { position: 'absolute', width: 4, backgroundColor: STEEL },
+  hook: { position: 'absolute' },
   slings: { position: 'absolute' },
-  floor: { position: 'absolute', overflow: 'hidden' },
+  floor: { position: 'absolute' },
+  drawing: { position: 'absolute', left: 0, bottom: 0 },
   perfect: {
     position: 'absolute',
     alignSelf: 'center',

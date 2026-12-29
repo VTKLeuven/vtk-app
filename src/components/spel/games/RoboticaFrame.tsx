@@ -2,7 +2,9 @@ import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { useScreenSize } from '../../../layout';
+import { lab } from '../../../spel/blok/puzzels';
 import { FONTS, PLAY, WORLDS } from '../../../theme/tokens';
+import { PixDoek } from '../blok/Pix';
 import { Measure, Stage } from '../wereld/Stage';
 import { SCENE_H, SCENE_W, STRIP_H } from './RoboticaParts';
 
@@ -36,7 +38,7 @@ export function LabFrame({
 }) {
   const small = useScreenSize().height < 720;
   return (
-    <Stage world={{ ...WORLDS.robotica, bg: tile }} hud={hud} panel={<View style={small ? styles.panelSmall : styles.panel}>{children}</View>}>
+    <Stage world={{ ...WORLDS.robotica, bg: tile }} backdrop={<PixDoek id={`lab:${tile}`} maak={lab(tile)} px={3} />} hud={hud} panel={<View style={small ? styles.panelSmall : styles.panel}>{children}</View>}>
       <Measure style={styles.lab}>
         {(w, h) => {
           const ratio = SCENE_H / SCENE_W;

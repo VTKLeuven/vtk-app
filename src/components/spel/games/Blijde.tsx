@@ -1,17 +1,19 @@
 import * as Haptics from 'expo-haptics';
 import { Minus, Plus } from 'lucide-react-native';
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import Svg, { Circle, Defs, G as Group, LinearGradient, Path, Polyline, Rect, Stop } from 'react-native-svg';
+import Svg, { Path } from 'react-native-svg';
 
 import { t } from '../../../i18n';
 import { useScreenSize } from '../../../layout';
 import { makeRng } from '../../../spel/random';
+import { avond, blijdeArm, inslag, kei, onderstel, pijlpunt, toren, veld } from '../../../spel/blok/puzzels';
+import { blokLijn } from '../../../spel/blok/blok';
 import { FONTS, WORLDS } from '../../../theme/tokens';
+import { Pix, PixDoek } from '../blok/Pix';
 import { Hud, HudInfo, HudScore } from '../wereld/Hud';
 import { Key } from '../wereld/Key';
 import { Measure, Stage } from '../wereld/Stage';
-import { C, L, R } from '../wereld/svg';
 import type { GameProps } from './types';
 
 const SHOTS = 10;
@@ -127,7 +129,7 @@ export function Blijde({ seed, onDone }: GameProps) {
   return (
     <Stage
       world={world}
-      backdrop={<Sky />}
+      backdrop={<PixDoek id="avond" maak={avond} px={4} />}
       hud={
         <Hud>
           <HudScore value={score} unit={t('punten', 'points')} grow />
@@ -186,7 +188,8 @@ export function Blijde({ seed, onDone }: GameProps) {
 }
 
 const STONE = { key: '#F0E6CC', keyInk: '#4A3228', keyEdge: '#C2AE84' };
-const WOOD = '#7A4A22';
+/** Een pixel van het veld in punten. */
+const PX = 2;
 
 /**
  * Het veld op schaal: 330 meter in de breedte, en de hoogte met dezelfde schaal, zodat een worp
@@ -199,80 +202,42 @@ function Field({ w, h, target, angle, last, trail, charging, power }: { w: numbe
   const toY = (meters: number) => ground - meters * scale;
   const rad = (angle * Math.PI) / 180;
   const x = toX(target);
-  const tw = Math.max(12, EDGE * 2 * scale);
-  const bull = Math.max(6, BULL * 2 * scale);
-  const th = 74;
-  const line = (path: [number, number][]) => path.map(([px, py]) => `${toX(px)},${toY(py)}`).join(' ');
-  // De arm spant naar achter terwijl je inhoudt.
-  const arm = -48 - (charging ? power * 62 : trail ? -70 : 0);
+  const tw = Math.round(Math.max(12, EDGE * 2 * scale) / PX);
+  const bull = Math.max(3, Math.round((BULL * 2 * scale) / PX));
+  const line = (path: [number, number][]) => blokLijn(path.map(([px, py]) => [toX(px), toY(py)]), 3, 1, 3);
+  // De arm spant naar achter terwijl je inhoudt; in stappen, zodat elke stand maar een keer getekend wordt.
+  const arm = Math.round((-48 - (charging ? power * 62 : trail ? -70 : 0)) / 4) * 4;
+  const [px, py] = [ORIGIN - 2, ground - 44];
+  const tip: [number, number] = [ORIGIN + Math.cos(rad) * 62, ground - 40 - Math.sin(rad) * 62];
+  const at = (cx: number, cy: number, n: number) => ({ position: 'absolute' as const, left: cx - (n * PX) / 2, top: cy - (n * PX) / 2 });
+  const head = trail?.[trail.length - 1];
+  const groen = Math.ceil(w / 3);
   return (
-    <Svg width={w} height={h}>
-      <Path d={`M-400,${ground} Q${w / 2},${ground - 18} ${w + 400},${ground - 4} V${h} H-400Z`} fill="#7BAA5E" />
-      <Path d={`M-400,${ground + 7} Q${w / 2},${ground - 9} ${w + 400},${ground + 5} V${h} H-400Z`} fill="#5E8A48" />
+    <View style={{ width: w, height: h }}>
+      <View style={[styles.grass, { top: ground - 12, height: h - ground + 12 }]}>
+        <Pix id={`veld:${groen}:${Math.ceil((h - ground) / 3)}`} maak={() => veld(groen * 3, Math.ceil((h - ground) / 3) + 4, 4)} px={3} style={{ marginLeft: -w }} />
+      </View>
       {/* De toren: de rand is de hele breedte, de roos het gele vlak in het midden. */}
-      <R x={x - tw / 2} y={ground - th} w={tw} h={th + 4} c="#E3D3AE" />
-      <R x={x + tw / 2 - tw * 0.2} y={ground - th} w={tw * 0.2} h={th + 4} c="#C2AE84" />
-      <R x={x - bull / 2} y={ground - th} w={bull} h={th + 4} c="#FFC91F" />
-      <R x={x - tw / 2 - 3} y={ground - th - 8} w={tw + 6} h={10} c="#EDE0C0" />
-      {[0, 1, 2].map((index) => (
-        <R key={index} x={x - tw / 2 - 3 + index * ((tw + 6) * 0.385)} y={ground - th - 16} w={(tw + 6) * 0.23} h={9} c="#EDE0C0" />
-      ))}
-      <L x1={x} y1={ground - th - 8} x2={x} y2={ground - th - 44} c="#4A3228" w={3} />
-      <Path d={`M${x},${ground - th - 45} q12,-5 24,3 q-10,4 -24,13z`} fill="#C8372D" />
-      {/* De vorige worp als stippellijn, zodat je kan bijsturen. */}
-      {last ? <Polyline points={line(last.path)} fill="none" stroke="#7E2C1C" strokeWidth={3.5} strokeDasharray="1 9" strokeLinecap="round" /> : null}
-      {last && toX(last.landing) < w + 6 ? (
-        <Circle cx={toX(last.landing)} cy={ground} r={7} fill={last.points ? '#1C8A57' : '#C8372D'} stroke="#FFFFFF" strokeWidth={3} />
-      ) : null}
-      {/* De richting waarin je werpt. */}
-      <L x1={ORIGIN} y1={ground - 40} x2={ORIGIN + Math.cos(rad) * 62} y2={ground - 40 - Math.sin(rad) * 62} c="#C8372D" w={4.5} />
-      <Group rotation={-angle} originX={ORIGIN + Math.cos(rad) * 62} originY={ground - 40 - Math.sin(rad) * 62}>
-        <Path d={`M${ORIGIN + Math.cos(rad) * 62 - 3},${ground - 40 - Math.sin(rad) * 62 - 9} l16,9 l-16,9z`} fill="#C8372D" />
-      </Group>
+      <Pix id={`toren:${tw}:${bull}`} maak={() => toren(tw, bull)} px={PX} style={{ position: 'absolute', left: x - (tw / 2 + 2) * PX, top: ground - 37 * PX - 28 * PX + 4 }} />
+      <Svg width={w} height={h} style={StyleSheet.absoluteFill}>
+        {/* De vorige worp als stippellijn, zodat je kan bijsturen. */}
+        {last ? <Path d={line(last.path)} fill="#7E2C1C" /> : null}
+        {trail ? <Path d={line(trail)} fill="#7E2C1C" /> : null}
+        {/* De richting waarin je werpt. */}
+        <Path d={blokLijn([[ORIGIN, ground - 40], tip], PX, 2)} fill="#C8372D" />
+      </Svg>
+      {last && toX(last.landing) < w + 6 ? <Pix id={`inslag:${last.points > 0}`} maak={() => inslag(last.points > 0)} px={1.5} style={{ position: 'absolute', left: toX(last.landing) - 8, top: ground - 8 }} /> : null}
+      <Pix id={`pijlpunt:${angle}`} maak={() => pijlpunt(-angle)} px={PX} style={at(tip[0], tip[1], 13)} />
       {/* De blijde. */}
-      <R x={ORIGIN - 34} y={ground - 9} w={66} h={7} c={WOOD} r={3} />
-      <Path d={`M${ORIGIN - 24},${ground - 8} L${ORIGIN - 2},${ground - 44} L${ORIGIN + 20},${ground - 8}`} fill="none" stroke={WOOD} strokeWidth={6.5} strokeLinejoin="round" />
-      <Group rotation={arm} originX={ORIGIN - 2} originY={ground - 44}>
-        <L x1={ORIGIN - 18} y1={ground - 44} x2={ORIGIN + 36} y2={ground - 44} c="#A8713C" w={6.5} />
-        <R x={ORIGIN - 31} y={ground - 54} w={18} h={20} c="#5B6272" r={4} />
-        {trail ? null : <C x={ORIGIN + 38} y={ground - 49} r={6} c="#6D7686" />}
-      </Group>
-      <C x={ORIGIN - 2} y={ground - 44} r={4.5} c="#2B2A2A" />
-      {[-24, 22].map((dx) => (
-        <Group key={dx}>
-          <C x={ORIGIN + dx} y={ground - 2} r={8} c="#54361B" />
-          <C x={ORIGIN + dx} y={ground - 2} r={3} c="#A8713C" />
-        </Group>
-      ))}
-      {trail ? (
-        <>
-          <Polyline points={line(trail)} fill="none" stroke="#7E2C1C" strokeWidth={3.5} strokeDasharray="1 9" strokeLinecap="round" />
-          <Circle cx={toX(trail[trail.length - 1][0])} cy={toY(trail[trail.length - 1][1])} r={8} fill="#6D7686" stroke="#3C4452" strokeWidth={2.5} />
-        </>
-      ) : null}
-    </Svg>
+      <Pix id="onderstel" maak={onderstel} px={PX} style={{ position: 'absolute', left: px - 20.5 * PX, top: py - 3.5 * PX }} />
+      <Pix id={`arm:${arm}:${trail ? 0 : 1}`} maak={() => blijdeArm(arm, !trail)} px={PX} style={at(px, py, 55)} />
+      {head ? <Pix id="kei" maak={kei} px={PX} style={at(toX(head[0]), toY(head[1]), 9)} /> : null}
+    </View>
   );
 }
 
-const Sky = memo(function Sky() {
-  return (
-    <Svg width="100%" height="100%" viewBox="0 0 390 844" preserveAspectRatio="xMidYMax slice">
-      <Defs>
-        <LinearGradient id="avond" x1="0" y1="0" x2="0" y2="1">
-          <Stop offset="0" stopColor="#F4A65E" />
-          <Stop offset="0.5" stopColor="#FAD9A0" />
-          <Stop offset="0.75" stopColor="#FDEFCF" />
-        </LinearGradient>
-      </Defs>
-      <Rect x={0} y={0} width={390} height={844} fill="url(#avond)" />
-      <C x={108} y={350} r={40} c="#FFF6DC" />
-      <Path d="M0,520 Q60,450 130,490 T270,460 T390,480 V844 H0Z" fill="#E2AE82" />
-      <Path d="M0,580 Q90,510 190,560 T390,540 V844 H0Z" fill="#C98F72" />
-    </Svg>
-  );
-});
-
 const styles = StyleSheet.create({
+  grass: { position: 'absolute', left: 0, right: 0 },
   result: {
     position: 'absolute',
     top: 14,
@@ -290,8 +255,8 @@ const styles = StyleSheet.create({
   resultMiss: { color: '#A32A10' },
   powerRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   powerLabel: { fontFamily: FONTS.bold, fontSize: 16, color: '#F0E6CC' },
-  powerTrack: { flex: 1, height: 24, borderRadius: 12, padding: 4, backgroundColor: '#2B1B15' },
-  powerFill: { height: 16, borderRadius: 8, backgroundColor: '#FF8A3D' },
+  powerTrack: { flex: 1, height: 24, borderRadius: 4, padding: 4, backgroundColor: '#2B1B15' },
+  powerFill: { height: 16, borderRadius: 1, borderTopWidth: 4, borderTopColor: '#FFB27A', backgroundColor: '#FF8A3D' },
   controls: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   round: { width: 58 },
   angle: { minWidth: 56, textAlign: 'center', fontFamily: FONTS.bold, fontSize: 27, color: '#FFFFFF', fontVariant: ['tabular-nums'] },

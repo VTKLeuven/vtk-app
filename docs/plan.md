@@ -1422,3 +1422,31 @@ Voorstel op https://claude.ai/artifact/77kazfM3GYs8jGoqCzYDG1 (voor en na, elk s
   tik Blokken. Enkel bij een por, niet bij aanmoedigen of een vraag om pauze.
 - **Hoe**: vtk.be zet `por=1` in het pad van de melding (`nudgeMessage`), `app/_layout.tsx` leest dat. Een oudere app
   negeert het. Burgieclan en app.vtk.be krijgen geen meldingen, dus daar verandert niets.
+
+## 29 december 2026: negentien nieuwe spelletjes, en alles in blokjes
+
+De gebruiker koos uit 22 voorstellen (https://claude.ai/artifact/Xfjc2eLfuhg32Ge8qDtZ2o) en keurde alle
+bestaande in de nieuwe vorm goed (https://claude.ai/artifact/3einfq6J37uSTS6KMK8d2K).
+
+- **Nieuw**: Douanecontrole, Puzzelstuk, Vlaggenverf, Op een rij, Echt of zever, Een pintje, Pixelvlag, Duim
+  omhoog, Zo ver mogelijk, Volle lift, Land zoekt lief, Diepboren, Stad land pint, De top 10, Kliekjes,
+  Kroegentocht, Eerlijk delen, De buitenwipper en Natte vinger. Allemaal in de rotatie, geen enkel elke dag.
+- **Niet gekozen**: Belgies, het papieren vliegtuig en de brug. Niet opnieuw voorstellen.
+- **Alles in blokjes**: de 31 bestaande spelletjes, de quiz en Almadle hebben dezelfde regels, zaadjes en
+  scores, maar voorwerpen en decors uit de voxels van Blokken. Alle 52 omslagen zijn nieuw.
+- **Quiz**: een fout zegt nu duidelijk dat het fout is. **Almadle**: rustig, met de foto groot en zonder
+  achtergrond in pixels.
+- **Duim omhoog**: per rit is er een land dicht dat op de kortste weg ligt, dus je moet errond.
+- **Rotatie**: hoogstens een rekenspel per beurt (op de site, `lib/spel/lineup.ts`).
+- **Bronnen**: BACI (uitvoer), Wereldbank, Natural Earth, GeoNames, OpenStreetMap (Leuven), flag-icons.
+
+## 29 december 2026: elke melding naar het juiste scherm, de bib in een sluitingsweek, een potlood bij de Alma
+
+- **Meldingen**: puin opent dat gebouw op je eiland met de karren die er nog liggen, een bezoekje het blad met de
+  bezoekjes, een uitdaging dat spel, een broodje of shift die dag, een succeswens en de bus "Voor jou" op Home. De
+  vraag om pauze ging al naar haar eigen scherm (wie komt er al, en "Ik kom eraan!", een halfuur lang), maar de tekst
+  klonk alsof de tik zelf het antwoord was; nu staat er "Kijk wie er allemaal komt." De paden staan op de site.
+- **Bib**: tussen kerst en nieuw geeft KU Leuven geen uren, en de app noemde de eerste dag die ze wel kende "Vandaag".
+  Nu lopen de dagen vanaf vandaag, met "gesloten" waar niets staat, en zegt de regel "Gesloten tot ma 4 jan 08:00".
+- **Alma op Home**: een potlood in plaats van het woord "Aanpassen".
+- **Burgieclan** krijgt geen meldingen, dus daar verandert niets.

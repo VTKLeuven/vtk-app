@@ -4,10 +4,11 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { t } from '../../../i18n';
 import { makeRng, type Rng } from '../../../spel/random';
-import { FONTS, PLAY, WORLDS } from '../../../theme/tokens';
+import { binaBlok, binaBord, bitjes } from '../../../spel/blok/puzzels';
+import { FONTS, WORLDS } from '../../../theme/tokens';
+import { Pix, PixDoek } from '../blok/Pix';
 import { Hud, HudClock, HudInfo } from '../wereld/Hud';
 import { Measure, Stage } from '../wereld/Stage';
-import { shade } from '../wereld/svg';
 import { useStopwatch } from './common';
 import type { GameProps } from './types';
 
@@ -147,6 +148,7 @@ export function Binairo({ seed, onDone }: GameProps) {
   return (
     <Stage
       world={WORLDS.binairo}
+      backdrop={<PixDoek id="bitjes" maak={bitjes} px={4} />}
       hud={
         <Hud>
           <HudClock elapsed={watch.elapsed} />
@@ -156,11 +158,13 @@ export function Binairo({ seed, onDone }: GameProps) {
     >
       <Measure>
         {(w, h) => {
-          const side = Math.min(w - 24, h - 130, 520);
+          const cel = Math.floor((Math.min(w - 24, h - 130, 520) - RAND * 4 - (SIZE - 1) * GAT * 2) / SIZE / 2);
+          const side = (RAND * 2 + SIZE * cel + (SIZE - 1) * GAT) * 2;
           const digit = side * 0.088;
           return (
             <>
-              <View style={[styles.board, { width: side, height: side }]}>
+              <View style={[styles.board, { width: side, height: side + 10 }]}>
+                <Pix id={`binabord:${cel}`} maak={() => binaBord(SIZE, cel, GAT, RAND)} px={2} style={styles.under} />
                 {Array.from({ length: SIZE }, (_, row) => (
                   <View key={row} style={styles.row}>
                     {Array.from({ length: SIZE }, (_, column) => {
@@ -177,15 +181,11 @@ export function Binairo({ seed, onDone }: GameProps) {
                             `Row ${row + 1}, column ${column + 1}: ${value === null ? 'empty' : value}${given ? ', given' : ''}`,
                           )}
                           onPress={() => tap(cell)}
-                          style={[
-                            styles.cell,
-                            // Een gegeven cijfer is een volle toets; wat je zelf invult, is een rand.
-                            value !== null && (given ? { backgroundColor: color, borderColor: color, borderBottomColor: shade(color, -0.28) } : [styles.own, { borderColor: color }]),
-                            wrong.has(cell) && styles.wrong,
-                          ]}
+                          style={[styles.cell, { width: cel * 2, height: cel * 2 }]}
                         >
+                          {value === null ? null : <Pix id={`binablok:${cel}:${value}:${given}:${wrong.has(cell)}`} maak={() => binaBlok(cel, value, given, wrong.has(cell))} px={2} style={styles.under} />}
                           {value === null ? null : (
-                            <Text style={[styles.digit, { fontSize: digit, lineHeight: digit * 1.25, color: given ? '#16224A' : color }]}>{value}</Text>
+                            <Text style={[styles.digit, { fontSize: digit, lineHeight: digit * 1.25, color: given ? '#16224A' : color, marginBottom: given ? 5 : 0 }]}>{value}</Text>
                           )}
                         </Pressable>
                       );
@@ -209,23 +209,18 @@ export function Binairo({ seed, onDone }: GameProps) {
   );
 }
 
+/** Het kader en de ruimte tussen twee vakken, in pixels van twee punten. */
+const RAND = 7;
+const GAT = 3;
+
 const styles = StyleSheet.create({
-  board: {
-    borderRadius: 28,
-    backgroundColor: '#16224A',
-    borderBottomWidth: 8,
-    borderBottomColor: '#0B1430',
-    padding: 13,
-    paddingBottom: 9,
-    gap: 6,
-  },
-  row: { flex: 1, flexDirection: 'row', gap: 6 },
-  cell: { flex: 1, borderRadius: 12, backgroundColor: '#0B1430', borderWidth: 3, borderColor: '#2C3D75', alignItems: 'center', justifyContent: 'center' },
-  own: { backgroundColor: '#22346B' },
-  wrong: { borderColor: PLAY.bad, borderBottomColor: PLAY.bad, borderWidth: 5 },
+  board: { padding: RAND * 2, gap: GAT * 2 },
+  under: { position: 'absolute', left: 0, top: 0 },
+  row: { flexDirection: 'row', gap: GAT * 2 },
+  cell: { alignItems: 'center', justifyContent: 'center' },
   digit: { fontFamily: FONTS.bold },
   rules: { marginTop: 18, gap: 6 },
   rule: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#1D2742' },
+  dot: { width: 8, height: 8, backgroundColor: '#1D2742' },
   ruleText: { fontFamily: FONTS.semibold, fontSize: 16, lineHeight: 22, color: '#1D2742' },
 });

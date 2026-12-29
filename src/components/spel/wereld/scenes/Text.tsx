@@ -1,9 +1,11 @@
 import { StyleSheet, Text, View } from 'react-native';
-import Svg, { Defs, G, Line, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 
 import { FONTS } from '../../../../theme/tokens';
 import { MathText, mathSize } from '../MathText';
-import { C, L, R, T, fitText } from '../svg';
+import { gedraaid } from '../../../../spel/blok/blok';
+import { kanPunten, kolf, meter, punten, type Vel } from '../../../../spel/blok/snel';
+import { T, fitText } from '../svg';
+import { Tekening } from './Tekening';
 import type { SceneProps } from './types';
 
 /**
@@ -17,84 +19,83 @@ const LCD = '#1E2A18';
 
 export function Calculator({ visual, w, h }: SceneProps<'big'>) {
   const bw = Math.min(w - 36, 440);
-  const bh = Math.min(h - 16, bw * 1.18);
+  const bh = Math.min(h - 22, bw * 1.18);
   const x = (w - bw) / 2;
-  const y = (h - bh) / 2;
+  const y = (h - bh) / 2 - 3;
   const top = Math.min(58, bh * 0.17);
-  const lcdY = y + top + 10;
-  const lcdH = bh - top - 22;
-  const lcdW = bw - 24;
-  const size = fitText(visual.text, lcdW - 40, Math.min(84, lcdH * 0.36), 0.58);
+  const lcdY = y + top + 12;
+  const lcdH = bh - top - 28;
+  const lcdW = bw - 28;
   const cell = Math.min(34, bw / 11);
+  const p = punten(visual.text);
+  // Eén stip is een heel aantal pixels, met een voeg ertussen.
+  const stip = Math.max(4, 2 * Math.floor(Math.min((lcdW - 30) / p.w, (lcdH * 0.5) / 7, 14) / 2));
+  const gewoon = kanPunten(visual.text);
+  const size = fitText(visual.text, lcdW - 40, Math.min(84, lcdH * 0.36), 0.58);
+  const teken = (v: Vel) => {
+    v.blok(x, y, bw, bh, '#1F2740', { dik: 5, rond: 5, vlek: 29, rand: 2 });
+    v.r(x + bw - 26 - 4 * (cell + 3), y + 13, 4 * (cell + 3) + 7, top - 10, '#10162A', 1);
+    for (let i = 0; i < 4; i += 1) {
+      const [cx, cy] = [x + bw - 22 - (4 - i) * (cell + 3), y + 16];
+      v.r(cx, cy, cell, top - 16, (a, b) => ((a + b) % 9 < 2 ? '#7A4A67' : b < v.Y(cy) + 4 ? '#57344A' : '#3A2230'));
+    }
+    v.r(x + 11, lcdY - 3, lcdW + 6, lcdH + 6, '#10162A', 3);
+    v.r(x + 14, lcdY, lcdW, lcdH, (a, b) => { const f = (b - v.Y(lcdY)) / v.M(lcdH); return f < 0.03 ? '#9DB081' : f < 0.4 || (f < 0.5 && (a + b) % 2) ? '#CBDAB0' : '#BFD1A2'; }, 2);
+    const zet = (i: number, j: number, c: string, sx: number, sy: number) => v.r(sx + i * stip, sy + j * stip, stip - 2, stip - 2, c);
+    const rechts = x + 14 + lcdW - 16 - p.w * stip;
+    const sy = lcdY + lcdH * 0.42 - 3.5 * stip;
+    const kol = Math.floor((lcdW - 26) / stip);
+    for (let j = 0; j < 7; j += 1) for (let i = p.w - kol; i < p.w; i += 1) zet(i, j, '#C1D1A6', rechts, sy);
+    if (gewoon) {
+      for (const [i, j] of p.op) v.r(rechts + i * stip + 2, sy + j * stip + 2, stip - 2, stip - 2, '#9FB283');
+      for (const [i, j] of p.op) zet(i, j, LCD, rechts, sy);
+    }
+    v.r(x + 30, lcdY + lcdH * 0.68, lcdW - 32, 2, '#8FA573');
+    const d = Math.max(4, 2 * Math.round(stip * 0.32));
+    for (const [i, j] of punten('=').op) v.r(x + 32 + i * d, lcdY + lcdH * 0.84 - 3.5 * d + j * d, d - 1, d - 1, LCD);
+    v.r(x + bw - 14 - 22 - stip * 4, lcdY + lcdH * 0.76, stip * 4, lcdH * 0.16, (a, b) => ((a + b) % 2 ? '#A3B689' : '#8FA573'));
+  };
   return (
-    <Svg width={w} height={h}>
-      <Defs>
-        <LinearGradient id="lcd" x1="0" y1="0" x2="0" y2="1">
-          <Stop offset="0" stopColor="#CFDDB6" />
-          <Stop offset="1" stopColor="#B9CC9C" />
-        </LinearGradient>
-      </Defs>
-      <R x={x} y={y + 7} w={bw} h={bh} c="#10162A" r={28} o={0.55} />
-      <R x={x} y={y} w={bw} h={bh} c="#1B2238" r={28} />
+    <Tekening id={`reken:${visual.text}`} w={w} h={h} px={2} teken={teken}>
       <T x={x + 22} y={y + top * 0.72 + 4} s={18} c="#E8ECF6" a="start">
         VTK 82
       </T>
-      {[0, 1, 2, 3].map((index) => (
-        <G key={index}>
-          <R x={x + bw - 20 - (4 - index) * (cell + 3)} y={y + 14} w={cell} h={top - 14} c="#3A2230" r={3} />
-          <R x={x + bw - 20 - (4 - index) * (cell + 3)} y={y + 14} w={cell} h={(top - 14) / 3} c="#57344A" r={3} />
-        </G>
-      ))}
-      <Rect x={x + 12} y={lcdY} width={lcdW} height={lcdH} rx={18} fill="url(#lcd)" />
-      <R x={x + 28} y={lcdY + 6} w={lcdW - 32} h={5} c="#E3EDCF" r={3} o={0.8} />
-      <T x={x + bw - 32} y={lcdY + lcdH * 0.42 + size * 0.3} s={size} c={LCD} a="end">
-        {visual.text}
-      </T>
-      <R x={x + 32} y={lcdY + lcdH * 0.64} w={bw - 64} h={3} c={LCD} o={0.25} />
-      <T x={x + 32} y={lcdY + lcdH * 0.92} s={Math.min(46, lcdH * 0.22)} c={LCD} a="start">
-        =
-      </T>
-      <R x={x + bw - 66} y={lcdY + lcdH * 0.74} w={34} h={lcdH * 0.18} c={LCD} r={5} o={0.18} />
-    </Svg>
+      {gewoon ? null : (
+        <T x={x + bw - 36} y={lcdY + lcdH * 0.42 + size * 0.36} s={size} c={LCD} a="end">
+          {visual.text}
+        </T>
+      )}
+    </Tekening>
   );
 }
 
-function Rule({ x, y, length, angle }: { x: number; y: number; length: number; angle: number }) {
-  const count = Math.floor((length - 24) / 11);
-  return (
-    <G rotation={angle} originX={x + length / 2} originY={y + 34}>
-      <R x={x} y={y + 10} w={length} h={68} c="#0F5B61" r={8} o={0.55} />
-      <R x={x} y={y} w={length} h={68} c="#FFD23F" r={8} />
-      <R x={x} y={y} w={length} h={7} c="#FFE48A" r={4} />
-      <R x={x} y={y + 61} w={length} h={7} c="#D9A91E" r={4} />
-      {Array.from({ length: count + 1 }, (_, index) => (
-        <R key={index} x={x + 12 + index * 11} y={y + 7} w={2.4} h={index % 10 === 0 ? 28 : index % 5 === 0 ? 20 : 12} c="#3A2E0A" />
-      ))}
-    </G>
-  );
-}
 
 export function FoldingRule({ visual, w, h }: SceneProps<'big'>) {
   const cw = Math.min(w - 64, 360);
   const ch = Math.min(190, h * 0.52);
   const x = (w - cw) / 2;
   const y = (h - ch) / 2;
-  const length = w + 90;
   const size = fitText(visual.text, cw - 36, Math.min(84, ch * 0.52), 0.58);
   return (
-    <Svg width={w} height={h}>
-      <Rule x={-60} y={y - 74} length={length} angle={-13} />
-      <Rule x={-30} y={y + ch + 6} length={length} angle={-13} />
-      <R x={x} y={y + 9} w={cw} h={ch} c="#0B4A50" r={26} o={0.4} />
-      <R x={x} y={y} w={cw} h={ch} c="#FFFFFF" r={26} />
+    <Tekening
+      id={`meter:${cw}`}
+      w={w}
+      h={h}
+      px={2}
+      teken={(v) => {
+        meter(v, w / 2 - 15, y - 40, -13);
+        meter(v, w / 2 + 15, y + ch + 40, -13);
+        v.r(x + 3, y + 12, cw, ch, (a, b) => ((a + b) % 2 ? '#0F5B61' : '#125C63'), 4);
+        v.blok(x, y, cw, ch, '#FFFDF6', { dik: 5, rond: 4, rand: 2 });
+        for (const [a, b] of [[x + 12, y + 12], [x + cw - 12, y + 12], [x + 12, y + ch - 12], [x + cw - 12, y + ch - 12]]) { v.c(a, b, 4, '#B9D6D6'); v.r(a - 3, b - 1, 6, 1, '#5E8F92'); }
+      }}
+    >
       <T x={w / 2} y={y + ch / 2 + size * 0.36} s={size} c="#14343A">
         {visual.text}
       </T>
-    </Svg>
+    </Tekening>
   );
 }
-
-const LAMP_ON = '#FFD23F';
 
 /** Een paneel met een lamp per bit; bij veel bits worden de lampen kleiner. */
 export function LampPanel({ visual, w, h }: SceneProps<'big'>) {
@@ -103,71 +104,50 @@ export function LampPanel({ visual, w, h }: SceneProps<'big'>) {
   const x = (w - pw) / 2;
   const slot = (pw - 36) / bits.length;
   const r = Math.min(40, slot * 0.39);
-  const ph = Math.min(h - 14, r * 2 + 210);
-  const y = (h - ph) / 2;
+  const ph = Math.min(h - 18, r * 2 + 210);
+  const y = (h - ph) / 2 - 2;
   const boxH = Math.min(ph * 0.46, r * 2 + 48);
   const digit = Math.min(58, slot * 0.86);
   const switchH = Math.min(62, ph - boxH - digit - 62);
   const digitY = y + 20 + boxH + digit * 0.95;
+  const teken = (v: Vel) => {
+    v.blok(x, y, pw, ph, '#F2E6CF', { dik: 5, rond: 4, vlek: 31, rand: 2 });
+    for (const [a, b] of [[x + 13, y + ph - 13], [x + pw - 13, y + ph - 13]]) { v.knop(a, b, 6, '#C7B48E'); v.l(a - 3, b - 3, a + 2, b + 2, '#7E6C48', 2); }
+    v.r(x + 12, y + 12, pw - 24, boxH + 4, '#C7B48E', 3);
+    v.r(x + 14, y + 14, pw - 28, boxH, (i, j) => (j < v.Y(y + 14) + 3 ? '#171B28' : (i + j * 2) % 13 === 0 ? '#2F3548' : '#2A2F40'), 3);
+    bits.forEach((bit, index) => {
+      const cx = x + 18 + slot * (index + 0.5);
+      const cy = y + 14 + boxH / 2;
+      const on = bit === '1';
+      if (on) v.gloed(cx, cy, r * 1.34, '#A8762A', 0.7);
+      v.knop(cx, cy, r, '#59627A');
+      v.c(cx, cy, r * 0.86, '#0F1320');
+      const [mx, my, R] = [cx / v.px, cy / v.px, (r * 0.78) / v.px];
+      v.c(cx, cy, r * 0.78, (i, j) => {
+        const d = Math.hypot(i + 0.5 - mx, j + 0.5 - my) / R;
+        const q = Math.hypot(i + 0.5 - mx + R * 0.34, j + 0.5 - my + R * 0.36) / R;
+        if (on) return q < 0.24 ? '#FFFFFF' : q < 0.5 || (q < 0.62 && (i + j) % 2) ? '#FFF1B0' : d > 0.84 ? '#E0A21C' : '#FFD23F';
+        return q < 0.18 ? '#8A6A58' : q < 0.5 ? '#5C4334' : d > 0.84 ? '#33231B' : '#4A3428';
+      });
+      if (switchH > 26) {
+        const sw = switchH * 0.56;
+        v.r(cx - sw / 2 - 2, digitY + 12, sw + 4, switchH + 4, '#C7B48E', 2);
+        v.r(cx - sw / 2, digitY + 14, sw, switchH, '#2A2F40', 2);
+        v.blok(cx - sw / 2 + 4, digitY + (on ? 17 : 15 + switchH * 0.48), sw - 8, switchH * 0.4, on ? '#FF7A52' : '#F2E6CF', { dik: 2, rond: 1 });
+      }
+    });
+  };
   return (
-    <Svg width={w} height={h}>
-      <R x={x} y={y + 8} w={pw} h={ph} c="#A83A1C" r={26} />
-      <R x={x} y={y} w={pw} h={ph} c="#F2E6CF" r={26} />
-      {[
-        [x + 15, y + ph - 15],
-        [x + pw - 15, y + ph - 15],
-      ].map(([cx, cy]) => (
-        <G key={cx}>
-          <C x={cx} y={cy} r={6} c="#C7B48E" />
-          <L x1={cx - 3} y1={cy - 3} x2={cx + 3} y2={cy + 3} c="#8E7C58" w={2} />
-        </G>
+    <Tekening id={`bits:${visual.text}`} w={w} h={h} px={2} teken={teken}>
+      {bits.map((bit, index) => (
+        <T key={index} x={x + 18 + slot * (index + 0.5)} y={digitY} s={digit} c="#2A2F40">
+          {bit}
+        </T>
       ))}
-      <R x={x + 14} y={y + 14} w={pw - 28} h={boxH} c="#2A2F40" r={18} />
-      {bits.map((bit, index) => {
-        const cx = x + 18 + slot * (index + 0.5);
-        const cy = y + 14 + boxH / 2;
-        const on = bit === '1';
-        return (
-          <G key={index}>
-            {on ? <C x={cx} y={cy} r={r * 1.28} c="#FFB01F" o={0.28} /> : null}
-            <C x={cx} y={cy} r={r} c="#0F1320" />
-            <C x={cx} y={cy} r={r * 0.84} c={on ? LAMP_ON : '#4A3428'} />
-            {on ? <C x={cx} y={cy} r={r * 0.5} c="#FFF3C4" o={0.75} /> : null}
-            <Path
-              d={`M${cx - r * 0.5},${cy - r * 0.32} a${r * 0.6},${r * 0.6} 0 0 1 ${r * 0.5},${-r * 0.3}`}
-              stroke="#FFFFFF"
-              strokeWidth={Math.max(2.5, r * 0.11)}
-              strokeLinecap="round"
-              fill="none"
-              opacity={on ? 0.9 : 0.2}
-            />
-            <T x={cx} y={digitY} s={digit} c="#2A2F40">
-              {bit}
-            </T>
-            {switchH > 26 ? (
-              <>
-                <R x={cx - switchH * 0.28} y={digitY + 14} w={switchH * 0.56} h={switchH} c="#2A2F40" r={switchH * 0.28} />
-                <C x={cx} y={digitY + 14 + (on ? switchH * 0.29 : switchH * 0.71)} r={switchH * 0.22} c={on ? '#FF7A52' : '#F2E6CF'} />
-              </>
-            ) : null}
-          </G>
-        );
-      })}
-    </Svg>
+    </Tekening>
   );
 }
 
-export function ElementsBackdrop() {
-  return (
-    <Svg width="100%" height="100%" viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice">
-      {Array.from({ length: 12 }, (_, row) =>
-        Array.from({ length: 6 }, (_, column) => (
-          <R key={`${row}:${column}`} x={-18 + column * 72} y={-20 + row * 76} w={66} h={70} c={(row * 5 + column * 3) % 4 ? '#6446B0' : '#6C4FBA'} r={10} />
-        )),
-      )}
-    </Svg>
-  );
-}
 
 export function ElementTile({ visual, w, h }: SceneProps<'big'>) {
   const th = Math.min(h - 24, 330);
@@ -176,15 +156,22 @@ export function ElementTile({ visual, w, h }: SceneProps<'big'>) {
   const y = (h - th) / 2 - 4;
   const size = Math.min(tw * (visual.text.length > 1 ? 0.66 : 0.84), th * 0.6);
   return (
-    <Svg width={w} height={h}>
-      <R x={x} y={y + 12} w={tw} h={th} c="#2E1D63" r={30} o={0.5} />
-      <R x={x} y={y} w={tw} h={th} c="#D9C48C" r={30} />
-      <R x={x} y={y} w={tw} h={th - 12} c="#FFF6DC" r={30} />
-      <R x={x + 14} y={y + 14} w={tw - 28} h={th - 40} c="#F6E9C2" r={20} />
+    <Tekening
+      id="element"
+      w={w}
+      h={h}
+      px={3}
+      teken={(v) => {
+        v.r(x + 9, y + 18, tw, th - 6, (i, j) => ((i + j) % 2 ? '#3B2678' : '#4C3392'), 4);
+        v.blok(x, y, tw, th - 15, '#FFF6DC', { dik: 6, rond: 4, rand: 2 });
+        v.r(x + 15, y + 15, tw - 30, th - 45, '#D9C48C', 2);
+        v.r(x + 15, y + 18, tw - 30, th - 48, (i, j) => ((i * 3 + j * 5) % 29 === 0 ? '#EFDFB2' : '#F8ECC8'), 2);
+      }}
+    >
       <T x={w / 2} y={y + (th - 12) / 2 + size * 0.36} s={size} c="#2E1D63">
         {visual.text}
       </T>
-    </Svg>
+    </Tekening>
   );
 }
 
@@ -193,13 +180,21 @@ export function Chalkboard({ visual, w, h }: SceneProps<'big'>) {
   const size = mathSize(formula, w - 60, h * 0.5, 92);
   return (
     <View style={[styles.fill, { width: w, height: h }]}>
-      <Svg width={w} height={h} style={styles.under}>
-        {/* Krijt en een spons, op de richel. */}
-        <R x={24} y={h - 13} w={58} h={11} c="#FFFFFF" r={4} />
-        <R x={92} y={h - 13} w={32} h={11} c="#FFD23F" r={4} />
-        <R x={w - 104} y={h - 24} w={74} h={22} c="#E9DCC6" r={4} />
-        <R x={w - 104} y={h - 24} w={74} h={11} c="#3A2A20" r={4} />
-      </Svg>
+      <View style={styles.under}>
+        <Tekening
+          id="bord"
+          w={w}
+          h={h}
+          px={3}
+          teken={(v) => {
+            // Krijt en een spons, op de richel.
+            v.blok(24, h - 15, 54, 9, '#FFFFFF', { dik: 2, rond: 1 });
+            v.blok(90, h - 15, 30, 9, '#FFD23F', { dik: 2, rond: 1 });
+            v.blok(w - 106, h - 27, 78, 12, '#5A4030', { dik: 0, rond: 1 });
+            v.blok(w - 106, h - 15, 78, 9, '#E9DCC6', { dik: 2, rond: 0, vlek: 3 });
+          }}
+        />
+      </View>
       <View style={styles.chalk}>
         <MathText text="f(x) =" size={Math.min(46, h * 0.16)} color="#BFD8CB" />
         <MathText text={formula} size={size} color="#FFFFFF" />
@@ -208,19 +203,6 @@ export function Chalkboard({ visual, w, h }: SceneProps<'big'>) {
   );
 }
 
-export function PaperBackdrop() {
-  return (
-    <Svg width="100%" height="100%" viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice">
-      {Array.from({ length: 19 }, (_, index) => (
-        <Line key={`v${index}`} x1={(index + 1) * 20} y1={0} x2={(index + 1) * 20} y2={844} stroke="#CFE0F3" strokeWidth={1.2} />
-      ))}
-      {Array.from({ length: 42 }, (_, index) => (
-        <Line key={`h${index}`} x1={0} y1={(index + 1) * 20} x2={390} y2={(index + 1) * 20} stroke="#CFE0F3" strokeWidth={1.2} />
-      ))}
-      <Line x1={30} y1={0} x2={30} y2={844} stroke="#EE8E86" strokeWidth={2.5} />
-    </Svg>
-  );
-}
 
 const PEN = '#1B3FA8';
 
@@ -233,16 +215,27 @@ export function PaperMatrix({ visual, w, h }: SceneProps<'matrix'>) {
   const cell = (side - 44) / n;
   const row = (height - 28) / n;
   const size = Math.min(cell * 0.56, row * 0.62);
+  const teken = (v: Vel) => {
+    for (const k of [0, 1]) {
+      const q = k ? x + side : x;
+      const s = k ? -1 : 1;
+      v.pad([[q + 28 * s, y + 4], [q + 4 * s, y + 4], [q + 4 * s, y + height - 4], [q + 28 * s, y + height - 4]], PEN, 7);
+      v.r(k ? q - 2 : q, y + 4, 2, height - 8, '#4467C4');
+    }
+    // De balpen naast het blad.
+    const b = gedraaid(62, 189, (u, q) => {
+      if (q < -58 || q > 58 || Math.abs(u) > 4) return null;
+      if (q > 46) return Math.abs(u) <= (58 - q) / 3 ? (q > 53 ? PEN : '#D9DEE8') : null;
+      if (q < -38) return Math.abs(u) > (q < -55 ? 2 : 3.5) ? null : u > 1 ? '#9A7A18' : u < -1 ? '#E9CC62' : '#C9A227';
+      if (q > 43) return '#C9A227';
+      return u > 2 ? '#071440' : u < -1.2 && u > -2.6 ? '#4A69BE' : '#0B1F5C';
+    });
+    const s = gedraaid(62, 189, (u, q) => (q > -58 && q < 50 && Math.abs(u) <= 3.5 ? '#DAD9D2' : null));
+    v.plak(s, w - 20, h * 0.5 + 6, 'midden');
+    v.plak(b, w - 26, h * 0.5, 'midden');
+  };
   return (
-    <Svg width={w} height={h}>
-      <Path
-        d={`M${x + 28},${y} H${x + 4} V${y + height} H${x + 28} M${x + side - 28},${y} H${x + side - 4} V${y + height} H${x + side - 28}`}
-        stroke={PEN}
-        strokeWidth={7}
-        strokeLinejoin="round"
-        strokeLinecap="round"
-        fill="none"
-      />
+    <Tekening id={`matrix:${n}`} w={w} h={h} px={2} teken={teken}>
       {visual.rows.map((values, r) =>
         values.map((value, c) => (
           <T key={`${r}:${c}`} x={x + 22 + cell * (c + 0.5)} y={y + 14 + row * (r + 0.5) + size * 0.36} s={size} c={PEN}>
@@ -250,15 +243,7 @@ export function PaperMatrix({ visual, w, h }: SceneProps<'matrix'>) {
           </T>
         )),
       )}
-      {/* De balpen naast het blad, waar er plaats is. */}
-      <G rotation={9} originX={w - 26} originY={h * 0.5}>
-        <R x={w - 32} y={h * 0.5 - 70} w={14} h={150} c="#0B1F5C" r={2} />
-        <R x={w - 28} y={h * 0.5 - 70} w={4} h={150} c="#35519E" />
-        <R x={w - 33} y={h * 0.5 - 98} w={16} h={36} c="#C9A227" r={4} />
-        <Path d={`M${w - 32},${h * 0.5 + 80} h14 l-5,24 h-4z`} fill="#D9DEE8" />
-        <Path d={`M${w - 27},${h * 0.5 + 104} h4 l-2,10z`} fill={PEN} />
-      </G>
-    </Svg>
+    </Tekening>
   );
 }
 
@@ -272,18 +257,27 @@ export function ComplexPlane({ visual, w, h }: SceneProps<'big'>) {
   const size = Math.min(...lines.map((line) => mathSize(line, cw - 36, (ch - 24) / lines.length, 74)));
   return (
     <View style={[styles.fill, { width: w, height: h }]}>
-      <Svg width={w} height={h} style={styles.under}>
-        {[1, 0.76, 0.53, 0.3].map((part, index) => (
-          <G key={part}>
-            <C x={w / 2} y={cy} r={Math.min(w, h) * 0.52 * part} c={['#2D2C74', '#33327E', '#3A3888', '#413F92'][index]} />
-          </G>
-        ))}
-        <L x1={8} y1={cy} x2={w - 8} y2={cy} c="#8E8CF0" w={3} />
-        <L x1={w / 2} y1={6} x2={w / 2} y2={h - 6} c="#8E8CF0" w={3} />
-        <Path d={`M${w - 16},${cy - 7} l11,7 l-11,7z M${w / 2 - 7},16 l7,-11 l7,11z`} fill="#8E8CF0" />
-        <R x={(w - cw) / 2} y={cy - ch / 2 + 9} w={cw} h={ch} c="#17164A" r={28} o={0.6} />
-        <R x={(w - cw) / 2} y={cy - ch / 2} w={cw} h={ch} c="#FFF2F6" r={28} />
-      </Svg>
+      <View style={styles.under}>
+        <Tekening
+          id={`vlak:${ch}`}
+          w={w}
+          h={h}
+          px={2}
+          teken={(v) => {
+            const m = Math.min(w, h) * 0.52;
+            [1, 0.76, 0.53, 0.3].forEach((part, i) => {
+              v.ring(w / 2, cy, m * part, m * part - 4, '#5452A8');
+              v.gloed(w / 2, cy, m * part, ['#2D2C74', '#33327E', '#3A3888', '#413F92'][i]);
+            });
+            v.r(8, cy - 1, w - 20, 3, '#8E8CF0');
+            v.r(w / 2 - 1, 12, 3, h - 18, '#8E8CF0');
+            v.poly([[w - 18, cy - 9], [w - 4, cy], [w - 18, cy + 9]], '#8E8CF0');
+            v.poly([[w / 2 - 9, 18], [w / 2, 3], [w / 2 + 9, 18]], '#8E8CF0');
+            for (let i = -6; i <= 6; i += 1) if (i) { v.r(w / 2 + (i * w) / 15 - 1, cy - 5, 2, 11, '#8E8CF0'); v.r(w / 2 - 5, cy + (i * h) / 15 - 1, 11, 2, '#8E8CF0'); }
+            v.blok((w - cw) / 2, cy - ch / 2, cw, ch, '#FFF2F6', { dik: 5, rond: 4, rand: 2 });
+          }}
+        />
+      </View>
       <Text style={[styles.axis, { right: 12, top: cy - 34 }]}>Re</Text>
       <Text style={[styles.axis, { left: w / 2 + 14, top: 2 }]}>Im</Text>
       <View style={styles.center}>
@@ -306,47 +300,34 @@ export function FlipBoard({ visual, w, h }: SceneProps<'big'>) {
   const cw = (bw - 28 - gap * 2) / 3;
   const ch = (bh - 28 - gap) / 2;
   const size = Math.min(ch * 0.46, ...values.map((value) => fitText(value, cw - 26, 68, 0.62)));
+  const plek = (index: number) => [x + 14 + (index % 3) * (cw + gap), y + 14 + Math.floor(index / 3) * (ch + gap)];
+  const teken = (v: Vel) => {
+    for (const q of [x + bw * 0.16, x + bw * 0.84]) for (let k = -4; k < y + 6; k += 8) v.r(q - (((k + 4) / 8) % 2 ? 2 : 5), k, ((k + 4) / 8) % 2 ? 4 : 10, 7, ((k + 4) / 8) % 2 ? '#5A6276' : '#3A4153');
+    v.blok(x, y, bw, bh, '#1B1F2A', { dik: 5, rond: 3, vlek: 37, rand: 2 });
+    values.forEach((value, index) => {
+      const [vx, vy] = plek(index);
+      const asked = value === '?';
+      const [top, bottom] = asked ? ['#FFD23F', '#EFBB1A'] : ['#3A4152', '#2A303E'];
+      v.r(vx, vy, cw, ch, bottom, 2);
+      v.r(vx, vy, cw, ch / 2, top, 2);
+      v.r(vx + 4, vy, cw - 8, 2, asked ? '#FFE993' : '#566077');
+      v.r(vx + 4, vy + ch - 3, cw - 8, 3, asked ? '#C9981A' : '#171B25');
+      v.r(vx, vy + ch / 2 - 2, cw, 3, asked ? '#B98A12' : '#10131B');
+      v.r(vx, vy + ch / 2 + 1, cw, 2, asked ? '#FFDD6E' : '#3F475A');
+      for (const q of [vx - 1, vx + cw - 5]) v.r(q, vy + ch / 2 - 10, 6, 20, (_, j) => (j < v.Y(vy + ch / 2 - 10) + 2 ? '#A3ADBE' : '#6D7686'));
+    });
+  };
   return (
-    <Svg width={w} height={h}>
-      <R x={x + bw * 0.13} y={0} w={10} h={y + 10} c="#7A5606" />
-      <R x={x + bw * 0.87 - 10} y={0} w={10} h={y + 10} c="#7A5606" />
-      <R x={x} y={y + 9} w={bw} h={bh} c="#A87A0A" r={22} />
-      <R x={x} y={y} w={bw} h={bh} c="#14171F" r={22} />
-      {values.map((value, index) => {
-        const vx = x + 14 + (index % 3) * (cw + gap);
-        const vy = y + 14 + Math.floor(index / 3) * (ch + gap);
-        const asked = value === '?';
-        const [top, bottom] = asked ? ['#FFD23F', '#EFBB1A'] : ['#333A49', '#272D3A'];
-        return (
-          <G key={index}>
-            <R x={vx} y={vy} w={cw} h={ch} c={bottom} r={12} />
-            <Path d={`M${vx},${vy + ch / 2 - 1} v${-(ch / 2 - 13)} a12,12 0 0 1 12,-12 h${cw - 24} a12,12 0 0 1 12,12 v${ch / 2 - 13}z`} fill={top} />
-            <R x={vx} y={vy + ch / 2 - 1} w={cw} h={2.5} c={asked ? '#C9981A' : '#14171F'} />
-            <R x={vx - 2} y={vy + ch / 2 - 9} w={6} h={18} c="#6D7686" r={2} />
-            <R x={vx + cw - 4} y={vy + ch / 2 - 9} w={6} h={18} c="#6D7686" r={2} />
-            <T x={vx + cw / 2} y={vy + ch / 2 + size * 0.36} s={size} c={asked ? '#14171F' : '#FFFFFF'}>
-              {value}
-            </T>
-          </G>
-        );
-      })}
-    </Svg>
+    <Tekening id={`klap:${values.length}`} w={w} h={h} px={2} teken={teken}>
+      {values.map((value, index) => (
+        <T key={index} x={plek(index)[0] + cw / 2} y={plek(index)[1] + ch / 2 + size * 0.36} s={size} c={value === '?' ? '#14171F' : '#FFFFFF'}>
+          {value}
+        </T>
+      ))}
+    </Tekening>
   );
 }
 
-function Flask({ x, y, s, liquid }: { x: number; y: number; s: number; liquid: string }) {
-  const p = (dx: number, dy: number) => `${x + dx * s},${y + dy * s}`;
-  const body = `M${p(-14, -150)} L${p(-14, -104)} L${p(-50, -18)} Q${p(-54, 0)} ${p(-38, 0)} L${p(38, 0)} Q${p(54, 0)} ${p(50, -18)} L${p(14, -104)} L${p(14, -150)}`;
-  const level = `M${p(-31, -64)} L${p(-50, -18)} Q${p(-54, 0)} ${p(-38, 0)} L${p(38, 0)} Q${p(54, 0)} ${p(50, -18)} L${p(31, -64)} Z`;
-  return (
-    <G>
-      <Path d={`${body} Z`} fill="#FFFFFF" opacity={0.8} />
-      <Path d={level} fill={liquid} />
-      <Path d={body} stroke="#7FA2AC" strokeWidth={4 * s} strokeLinejoin="round" fill="none" />
-      <R x={x - 20 * s} y={y - 156 * s} w={40 * s} h={10 * s} c="#7FA2AC" r={5 * s} />
-    </G>
-  );
-}
 
 /**
  * De reactie op een kaart, met een leeg vak voor elke stof, en het glaswerk eronder als decor:
@@ -367,20 +348,23 @@ export function LabReaction({ visual, w, h }: SceneProps<'big'>) {
     ((cardH - 30) / lines.length) * 0.62,
   );
   const cy = (h - 90) / 2;
-  const glass = Math.min(0.85, (h - cy - cardH / 2) / 175);
+  const glass = Math.min(0.85, (h - cy - cardH / 2 - 12) / 175);
   return (
     <View style={[styles.fill, { width: w, height: h }]}>
-      <Svg width={w} height={h} style={styles.under}>
-        {Array.from({ length: 9 }, (_, index) => (
-          <Line key={index} x1={0} y1={(index * h) / 8} x2={w} y2={(index * h) / 8} stroke="#D5E6E4" strokeWidth={3} />
-        ))}
-        {Array.from({ length: 7 }, (_, index) => (
-          <Line key={index} x1={(index * w) / 6} y1={0} x2={(index * w) / 6} y2={h} stroke="#D5E6E4" strokeWidth={3} />
-        ))}
-        <Flask x={w * 0.17} y={h} s={glass} liquid="#F0C24B" />
-        <Flask x={w * 0.5} y={h} s={glass * 0.8} liquid="#0E9C87" />
-        <Flask x={w * 0.83} y={h} s={glass} liquid="#C96BA8" />
-      </Svg>
+      <View style={styles.under}>
+        <Tekening
+          id="labo"
+          w={w}
+          h={h}
+          px={2}
+          teken={(v) => {
+            v.r(0, h - 12, w, 12, (i, j) => (j < v.Y(h - 12) + 2 ? '#9FB6BC' : j === v.Y(h) - 1 ? '#5E8792' : '#7FA2AC'));
+            kolf(v, w * 0.17, h - 9, glass, '#F0C24B');
+            kolf(v, w * 0.5, h - 9, glass * 0.8, '#0E9C87');
+            kolf(v, w * 0.83, h - 9, glass, '#C96BA8');
+          }}
+        />
+      </View>
       <View style={[styles.reaction, { width: cw, height: cardH, top: Math.max(4, cy - cardH / 2) }]}>
         {lines.map((line, row) => (
           <View key={row} style={styles.reactionRow}>

@@ -534,7 +534,7 @@ async function schedule(plan: TripPlan): Promise<void> {
     ALARM_ID,
     new Date(when),
     { title: t(`Om ${clock(plan.leaveAt)} vertrekken`, `Leave at ${clock(plan.leaveAt)}`), body: alarmBody(plan) },
-    { path: '/' },
+    { path: '/?naar=voorjou' },
   );
 }
 

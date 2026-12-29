@@ -6,6 +6,8 @@ import { FONTS } from '../../../theme/tokens';
 import { MathText, mathSize } from './MathText';
 import { SevenSegment } from './SevenSegment';
 import { Blocks } from './scenes/Drawn';
+import { lampje } from '../../../spel/blok/snel';
+import { Pix } from '../blok/Pix';
 import { fitText } from './svg';
 
 const SERIF: AppGameKey[] = ['grafiek', 'afgeleiden', 'complex'];
@@ -19,10 +21,9 @@ export function KeyLabel({ game, option, all, visual, width, height, color }: { 
   if (game === 'binair') return <SevenSegment text={option} height={Math.min(46, height * 0.5)} />;
   if (game === 'poorten') {
     const on = option === '1';
-    const r = Math.min(26, height * 0.2);
     return (
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-        <View style={{ width: r * 2, height: r * 2, borderRadius: r, borderWidth: 4, borderColor: '#C9D2DC', backgroundColor: on ? '#FFD23F' : '#33404F' }} />
+        <Pix id={`lampje:${on}`} maak={() => lampje(on)} px={2} />
         <Text style={{ fontFamily: FONTS.bold, fontSize: Math.min(58, height * 0.5), color }}>{option}</Text>
       </View>
     );
