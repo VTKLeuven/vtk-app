@@ -961,7 +961,7 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
   naast elkaar op hetzelfde dak, en op Mijn Leuven elk op een eigen dak. Het eiland van
   de groep en dat op bezoek openen met een tik over het hele scherm (`EilandViewer.tsx`).
   **Het eiland van een groep is wat de groep bouwde** (14 december 2026): het volgt de dag, week,
-  maand of blok die in de ranglijst open staat (`onPeriod` van `GroupBoard`), met elk gebouw dat
+  maand of blok die in de ranglijst open staat (`onPeriod` van `GroupBoard`; op zijn eigen scherm kies je ze daar), met elk gebouw dat
   af raakte, elke ruïne en de werven van wie nu bezig is (`GET /studeren/groepen/:id/eiland`,
   `studyGroupCity` op de site, hoogstens `STUDY_GROUP_CITY_MAX`). Tot dan stond er enkel wat
   iemand op dat moment bouwde, en verdween een gebouw zodra het af was; dat begreep niemand.
@@ -972,11 +972,20 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
   het nieuwste opent, met de vogels, wie wandelt en het feest). Groter dan 400 niet: een plan wordt op
   de telefoon een beeld van tientallen MB. Een oudere app vraagt niets en krijgt er nog 120.
   Iedereen kiest zelf wat hij bouwt: er is geen gebouw van de groep.
+  **Het scherm van een groep** (29 december 2026, optie 2 uit
+  https://claude.ai/artifact/7ybfYiD6H8MM9wxiiMAH9a): bovenaan bleef alles zoals het was (de ranglijst met
+  zestien mensen, Pauze en Porren, de rare vogels), en daaronder staan Examens, Eiland, Muur en Groepsfoto
+  als vier tegels (`GroepTegels.tsx`) met hun echte beeld en enkel een naam; een regel tekst eronder wilde
+  de gebruiker niet. Onder elkaar was het een ellenlange lijst, dus zet daar geen nieuw onderdeel meer
+  voluit bij. Elke tegel opent zijn eigen scherm: `studiegroep-examens/[id]`, `studiegroep-eiland/[id]` (met
+  zijn eigen dag, week, maand en blok, en het puin eronder), `muur/[id]`, en de foto meteen over het hele
+  scherm. De code en het doel staan enkel nog in de instellingen; wie alleen in zijn groep zit, ziet de
+  code ook op de groep. De groep met al je vrienden heeft geen muur: daar vult de foto de rij.
   **Examens in je groep** (14 december 2026, op vraag van een lid): je examens vul je in onder
   Kalender › Planning › Blok (op Burgieclan), en vtk.be houdt er een kopie van bij telkens je
   planning langskomt (`StudyExam`, `mirrorExams` op de site; Home laadt die al voor je lessen).
   Je groepen zien standaard het vak, de dag en het uur (opt-out met de schakelaar in Blok,
-  `ShareExams` in `BlokView.tsx`). Op de groep staat onder "Examens" (uitleg achter het
+  `ShareExams` in `BlokView.tsx`). Op de groep staat achter de tegel "Examens" (uitleg achter het
   info-icoon) een echte agenda (14 december 2026, nummers 1, 11 en 13 uit
   https://claude.ai/artifact/3kkSJ9QvqDKwiKHxFRUU77; de gebruiker vond elke vorm zonder agenda
   onoverzichtelijk, en dat is de enige eis). Een gewone groep kiest met twee pillen naast de kop,
@@ -1060,8 +1069,8 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
   toestel getekend**: `voxel.ts` bouwt ze uit blokjes, `png.ts` maakt er een PNG van, en
   `render.ts` doet dat in een wachtrij die de app laat ademen en alles bewaart. Hermes heeft
   geen JIT: een figuur kost er zo'n 20 ms, dus teken nooit tientallen tegelijk buiten die
-  wachtrij. Elke groep heeft onder "Wat jullie nu bouwen" een **groepsfoto** van iedereen met
-  een figuur voor het kasteel van Arenberg (`GroupPhotoCard` in `Figuur.tsx`, het kasteel getekend
+  wachtrij. Elke groep heeft als tegel een **groepsfoto** van iedereen met
+  een figuur voor het kasteel van Arenberg (`GroupPhotoTile`, en `GroupPhotoCard` per post, in `Figuur.tsx`, het kasteel getekend
   naar de foto in `castle` in `render.ts`), om in te zoomen. **Koppels** (13 december 2026, een
   easter egg; canvas https://claude.ai/artifact/X6EinFTQQgveC7kku1FdKz, variant D): wie het bestuur
   in diezelfde admin als koppel aanduidt (`StudyCouple`), krijgt in de praesidiumgroep

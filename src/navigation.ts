@@ -92,6 +92,9 @@ export const TAB_ROUTES = {
     'studiegroep/nieuw',
     // De code, het doel, de leden en eruit stappen, achter de ronde knop van de groep.
     'studiegroep-instellingen/[id]',
+    // De examens en het eiland van een groep, achter hun tegel op haar scherm (29 december 2026).
+    'studiegroep-examens/[id]',
+    'studiegroep-eiland/[id]',
     // Vrienden toevoegen, vanuit de groep met al je vrienden (december 2026).
     'vrienden',
     // De cijfers van een groepsgenoot, met een tik op een naam in de ranglijst.

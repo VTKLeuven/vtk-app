@@ -132,6 +132,64 @@ function Photo({ photo, width, onPick }: { photo: GroupPhoto; width: number; onP
   );
 }
 
+/** De foto over het hele scherm, scherper getekend om in te zoomen; een tik op iemand zegt wie het is. */
+function GroupPhotoViewer({
+  title,
+  people,
+  photo,
+  total,
+  onMake,
+  onClose,
+}: {
+  title: string;
+  people: ReturnType<typeof withFigure>;
+  /** De foto zoals ze in de lijst staat, tot de scherpe er is. */
+  photo: GroupPhoto | null;
+  total: number;
+  /** Wie zelf nog geen figuur heeft, kan er hier een maken. */
+  onMake?: () => void;
+  onClose: () => void;
+}) {
+  const [picked, setPicked] = useState<string | null>(null);
+  const scale = zoomScale(people.length);
+  const sharp = useGroupPhoto(scale === INLINE_SCALE ? EMPTY_PEOPLE : people, scale);
+  const shown = sharp ?? photo;
+  const name = people.find((person) => person.id === picked)?.name;
+  return (
+    <EilandViewer
+      title={title}
+      dusk={0}
+      tappable={false}
+      island={(viewWidth) => (shown ? <Photo photo={shown} width={viewWidth} onPick={setPicked} /> : null)}
+      footer={
+        name ? (
+          <View style={styles.nameCard}>
+            <Text style={styles.name}>{name}</Text>
+          </View>
+        ) : onMake ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => {
+              onClose();
+              onMake();
+            }}
+            style={({ pressed }) => [styles.nameCard, pressed && styles.pressed]}
+          >
+            <Text style={styles.name}>{t('Maak je figuur om erbij te staan', 'Make your figure to join them')}</Text>
+          </Pressable>
+        ) : people.length < total ? (
+          <View style={styles.nameCard}>
+            <Text style={styles.hint}>
+              {t(`${people.length} van de ${total} hebben een figuur.`, `${people.length} of ${total} have a figure.`)}
+            </Text>
+          </View>
+        ) : null
+      }
+      onClose={onClose}
+    />
+  );
+}
+
 /**
  * De groepsfoto (december 2026): iedereen van de groep die een figuur heeft, samen voor
  * het kasteel van Arenberg. Een tik opent ze over het hele scherm om in te zoomen, en
@@ -152,14 +210,9 @@ export const GroupPhotoCard = memo(function GroupPhotoCard({
 }) {
   const { width } = useScreenSize();
   const [zoomed, setZoomed] = useState(false);
-  const [picked, setPicked] = useState<string | null>(null);
   const people = useMemo(() => withFigure(members), [members]);
   const photo = useGroupPhoto(people, INLINE_SCALE);
-  const bigScale = zoomScale(people.length);
-  const zoomedPhoto = useGroupPhoto(zoomed && bigScale !== INLINE_SCALE ? people : EMPTY_PEOPLE, bigScale);
-  const big = bigScale === INLINE_SCALE ? photo : zoomedPhoto;
   const inner = Math.min(width - SPACING.lg * 2, 560) - SPACING.md * 2;
-  const name = people.find((person) => person.id === picked)?.name;
 
   if (people.length === 0) {
     return onMake ? (
@@ -212,34 +265,47 @@ export const GroupPhotoCard = memo(function GroupPhotoCard({
           </Pressable>
         ) : null}
       </Pressable>
-      {zoomed ? (
-        <EilandViewer
-          title={title}
-          dusk={0}
-          tappable={false}
-          island={(viewWidth) =>
-            big ? (
-              <Photo photo={big} width={viewWidth} onPick={setPicked} />
-            ) : photo ? (
-              <Photo photo={photo} width={viewWidth} onPick={setPicked} />
-            ) : null
-          }
-          footer={
-            name ? (
-              <View style={styles.nameCard}>
-                <Text style={styles.name}>{name}</Text>
-              </View>
-            ) : null
-          }
-          onClose={() => {
-            setZoomed(false);
-            setPicked(null);
-          }}
-        />
-      ) : null}
+      {zoomed ? <GroupPhotoViewer title={title} people={people} photo={photo} total={total} onClose={() => setZoomed(false)} /> : null}
     </>
   );
 });
+
+/**
+ * De groepsfoto als tegel op het scherm van de groep (29 december 2026): een tik opent ze meteen over
+ * het hele scherm. Heeft nog niemand een figuur, dan opent ze het maken van de jouwe.
+ */
+export function GroupPhotoTile({
+  title,
+  members,
+  total,
+  onMake,
+  children,
+}: {
+  title: string;
+  members: PhotoMember[];
+  total: number;
+  onMake?: () => void;
+  children: (picture: React.ReactNode, open: () => void) => React.ReactNode;
+}) {
+  const [zoomed, setZoomed] = useState(false);
+  const people = useMemo(() => withFigure(members), [members]);
+  const photo = useGroupPhoto(people, INLINE_SCALE);
+  const picture =
+    people.length === 0 ? (
+      <UserRound color={PIXEL.navy} size={34} />
+    ) : photo ? (
+      // Een panorama staat er met het midden op, zodat er nog gezichten te zien zijn.
+      <Image source={{ uri: photo.uri }} contentFit="cover" contentPosition="bottom" style={StyleSheet.absoluteFill} />
+    ) : null;
+  return (
+    <>
+      {children(picture, () => (people.length === 0 ? onMake?.() : setZoomed(true)))}
+      {zoomed ? (
+        <GroupPhotoViewer title={title} people={people} photo={photo} total={total} onMake={onMake} onClose={() => setZoomed(false)} />
+      ) : null}
+    </>
+  );
+}
 
 const styles = StyleSheet.create({
   tile: { backgroundColor: PIXEL.tiles.sky, alignItems: 'center', overflow: 'hidden' },

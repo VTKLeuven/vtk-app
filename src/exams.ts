@@ -100,3 +100,32 @@ export const WISH_SUGGESTIONS = [
   t('Smijt ze plat', 'Crush it'),
   t('Achteraf een pint?', 'A drink afterwards?'),
 ];
+
+/** "2027-01-01" voor elke dag in januari 2027. */
+export function monthOf(date: string): string {
+  return `${date.slice(0, 7)}-01`;
+}
+
+/**
+ * De maand die de kalender eerst toont: die van de examenperiode (januari van oktober tot
+ * januari, juni van maart tot juni), en niet de maand van vandaag, waar meestal maar een
+ * enkel examen in valt. Heeft niemand dan examen, of is het een andere tijd van het jaar,
+ * dan de drukste maand vanaf vandaag.
+ */
+export function examPeriodMonth(exams: AppStudyExam[], today: string): string {
+  const [year, number] = today.split('-').map(Number);
+  const period = number >= 10 ? `${year + 1}-01-01` : number === 1 ? `${year}-01-01` : number >= 3 && number <= 6 ? `${year}-06-01` : null;
+  const ahead = exams.filter((exam) => exam.date >= today);
+  if (period && ahead.some((exam) => monthOf(exam.date) === period)) return period;
+  const counts = new Map<string, number>();
+  for (const exam of ahead) counts.set(monthOf(exam.date), (counts.get(monthOf(exam.date)) ?? 0) + 1);
+  let best = monthOf(today);
+  let most = 0;
+  for (const [key, count] of counts) {
+    if (count > most || (count === most && key < best)) {
+      best = key;
+      most = count;
+    }
+  }
+  return best;
+}

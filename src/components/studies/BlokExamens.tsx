@@ -10,8 +10,10 @@ import {
   examDayLabel,
   examLine,
   examStarted,
+  examPeriodMonth,
   examWhen,
   firstName,
+  monthOf,
   personColors,
   shortTime,
   WISH_SUGGESTIONS,
@@ -29,7 +31,7 @@ import { Clover } from '../Clover';
 import { MarqueeText } from '../MarqueeText';
 import { MonthGrid, SplitExamBar } from '../planning/MonthGrid';
 import { Sheet } from '../planning/PlanningSheets';
-import { Button, SectionHeading } from '../ui';
+import { Button } from '../ui';
 import { MemberAvatar } from './blokArt';
 import { InfoButton } from './InfoButton';
 import { fullNameOf, WhoRow } from './WhoRow';
@@ -171,9 +173,14 @@ export function GroupExams({ group }: { group: AppStudyGroup }) {
     </Pressable>
   );
   const heading = (
-    <SectionHeading after={info} right={<View style={styles.headRight}>{who}{own}{toggle}</View>}>
-      {t('Examens', 'Exams')}
-    </SectionHeading>
+    <View style={styles.head}>
+      {toggle}
+      <View style={styles.headRight}>
+        {info}
+        {who}
+        {own}
+      </View>
+    </View>
   );
   const picker = picking ? (
     <PersonSheet
@@ -379,35 +386,6 @@ function groupByDay(exams: AppStudyExam[]): Map<string, AppStudyExam[]> {
     else map.set(exam.date, [exam]);
   }
   return map;
-}
-
-/** "2027-01-01" voor elke dag in januari 2027. */
-function monthOf(date: string): string {
-  return `${date.slice(0, 7)}-01`;
-}
-
-/**
- * De maand die de kalender eerst toont: die van de examenperiode (januari van oktober tot
- * januari, juni van maart tot juni), en niet de maand van vandaag, waar meestal maar een
- * enkel examen in valt. Heeft niemand dan examen, of is het een andere tijd van het jaar,
- * dan de drukste maand vanaf vandaag.
- */
-function examPeriodMonth(exams: AppStudyExam[], today: string): string {
-  const [year, number] = today.split('-').map(Number);
-  const period = number >= 10 ? `${year + 1}-01-01` : number === 1 ? `${year}-01-01` : number >= 3 && number <= 6 ? `${year}-06-01` : null;
-  const ahead = exams.filter((exam) => exam.date >= today);
-  if (period && ahead.some((exam) => monthOf(exam.date) === period)) return period;
-  const counts = new Map<string, number>();
-  for (const exam of ahead) counts.set(monthOf(exam.date), (counts.get(monthOf(exam.date)) ?? 0) + 1);
-  let best = monthOf(today);
-  let most = 0;
-  for (const [key, count] of counts) {
-    if (count > most || (count === most && key < best)) {
-      best = key;
-      most = count;
-    }
-  }
-  return best;
 }
 
 function addMonths(month: string, count: number): string {
@@ -1300,6 +1278,7 @@ const styles = StyleSheet.create({
     ...CARD_SHADOW,
   },
   loading: { paddingVertical: SPACING.lg, alignItems: 'center' },
+  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACING.sm },
   headRight: { flexDirection: 'row', alignItems: 'center', gap: 2 },
   toggle: { flexDirection: 'row', backgroundColor: COLORS.surface, borderRadius: RADIUS.pill, padding: 3 },
   toggleItem: { height: 28, borderRadius: 14, paddingHorizontal: 10, alignItems: 'center', justifyContent: 'center' },
