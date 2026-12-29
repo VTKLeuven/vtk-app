@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { AppStudyBirds, AppStudyGroup, AppStudyOverview } from '../../api/contract';
+import { withShortNames } from '../../blokken/names';
 import { figureSprite, type FigureKey } from '../../blokken/sprites';
 import { formatSpan, formatTime } from '../../format';
 import { LANG, t } from '../../i18n';
@@ -92,10 +93,11 @@ export function BirdsCard({
   const [open, setOpen] = useState(false);
   if (!birds || !anyBird(birds)) return null;
   const present = BIRDS.filter((bird) => holderOf(birds, bird));
+  const members = withShortNames(group.members);
   const whoIs = (userId: string): Who => {
-    const member = group.members.find((entry) => entry.userId === userId);
+    const member = members.find((entry) => entry.userId === userId);
     return {
-      name: member?.isYou ? t('Jij', 'You') : (member?.name.split(/\s+/)[0] ?? t('Iemand', 'Someone')),
+      name: member?.isYou ? t('Jij', 'You') : (member?.short ?? t('Iemand', 'Someone')),
       fullName: fullNameOf(member),
     };
   };

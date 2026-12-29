@@ -888,7 +888,7 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
   hoeveel). De ranglijst van een groep opent op vandaag en is per persoon een raster van vier
   per rij (december 2026, optie A uit https://claude.ai/artifact/9tbi1QQ8AxArFrvbrv5avN): wie
   dezelfde voornaam heeft als iemand anders in die groep (jezelf niet meegeteld), krijgt de eerste letter
-  van de achternaam erbij (`shortNames`). **Op een briefje, een succeswens, een vraag om pauze, bij een
+  van de achternaam erbij (`shortNames` in `src/blokken/names.ts`), ook bij de rare vogels en de examens van die groep. **Op een briefje, een succeswens, een vraag om pauze, bij een
   eiland en in de meldingen kiest de site de naam** (29 december 2026, intake #77): enkel de voornaam, en de
   initialen erbij als je meer dan een persoon met die voornaam op bezoek kan krijgen, uit al je groepen en
   je vrienden samen (`visitorNames`). In een lijst is de hele rij een knop met een pijltje rechts, die openklapt naar de volledige naam (`WhoRow`, `fullName`), ook bij de rare vogels en de examens; gaat een scherm of kaart al over één persoon, dan staat de volledige naam er gewoon;

@@ -12,13 +12,13 @@ import {
   examStarted,
   examPeriodMonth,
   examWhen,
-  firstName,
   monthOf,
   personColors,
   shortTime,
   WISH_SUGGESTIONS,
   wishProblem,
 } from '../../exams';
+import { withShortNames, type NamedMember } from '../../blokken/names';
 import { LANG, t } from '../../i18n';
 import { useTabRouter } from '../../navigation';
 import { getPref, setPref } from '../../storage';
@@ -86,7 +86,7 @@ export function GroupExams({ group }: { group: AppStudyGroup }) {
     setPref(VIEW_PREF, next);
   };
 
-  const memberOf = useMemo(() => new Map(group.members.map((member) => [member.userId, member])), [group.members]);
+  const memberOf = useMemo(() => new Map(withShortNames(group.members).map((member) => [member.userId, member])), [group.members]);
   const colorOf = useMemo(() => personColors(group.members), [group.members]);
   const me = group.members.find((member) => member.isYou);
   const myPosts = useMemo(() => postsOf(me), [me]);
@@ -372,9 +372,9 @@ function postsOf(member: AppStudyMemberState | undefined): string[] {
   return member?.post ? member.post.split(' · ') : [];
 }
 
-function nameOf(member: AppStudyMemberState | undefined): string {
+function nameOf(member: NamedMember | undefined): string {
   if (!member) return t('Iemand', 'Someone');
-  return member.isYou ? t('Jij', 'You') : firstName(member.name);
+  return member.isYou ? t('Jij', 'You') : member.short;
 }
 
 /** De examens per dag. */
@@ -393,7 +393,7 @@ function addMonths(month: string, count: number): string {
   return new Date(Date.UTC(year, number - 1 + count, 1, 12)).toISOString().slice(0, 10);
 }
 
-function dayList(list: AppStudyExam[], memberOf: Map<string, AppStudyMemberState>): string {
+function dayList(list: AppStudyExam[], memberOf: Map<string, NamedMember>): string {
   return list.length === 0 ? t('geen examens', 'no exams') : list.map((exam) => `${nameOf(memberOf.get(exam.userId))}: ${examLine(exam)}`).join(', ');
 }
 
@@ -435,7 +435,7 @@ function MonthCalendar({
   selected: string | null;
   byDay: Map<string, AppStudyExam[]>;
   counts: boolean;
-  memberOf: Map<string, AppStudyMemberState>;
+  memberOf: Map<string, NamedMember>;
   colorOf: Map<string, string>;
   onMonth: (month: string) => void;
   onSelect: (day: string) => void;
@@ -510,7 +510,7 @@ function DayCard({
   exams: AppStudyExam[];
   day: string;
   today: string;
-  memberOf: Map<string, AppStudyMemberState>;
+  memberOf: Map<string, NamedMember>;
   colorOf: Map<string, string>;
   onWished: (id: string) => void;
 }) {
@@ -544,7 +544,7 @@ function EventRow({
   onWished,
 }: {
   exam: AppStudyExam;
-  member: AppStudyMemberState | undefined;
+  member: NamedMember | undefined;
   color: string | undefined;
   today: string;
   boxed: boolean;
@@ -597,7 +597,7 @@ function WeekAgenda({
   today: string;
   selected: string;
   byDay: Map<string, AppStudyExam[]>;
-  memberOf: Map<string, AppStudyMemberState>;
+  memberOf: Map<string, NamedMember>;
   colorOf: Map<string, string>;
   withWish: (exam: AppStudyExam) => AppStudyExam;
   onSelect: (day: string) => void;
@@ -758,7 +758,7 @@ function DaySheet({
   exams: AppStudyExam[];
   day: string;
   today: string;
-  memberOf: Map<string, AppStudyMemberState>;
+  memberOf: Map<string, NamedMember>;
   myPosts: string[];
   onWished: (id: string) => void;
   onClose: () => void;
@@ -807,7 +807,7 @@ function ExamRow({
   onWished,
 }: {
   exam: AppStudyExam;
-  member: AppStudyMemberState | undefined;
+  member: NamedMember | undefined;
   today: string;
   onWished: (id: string) => void;
 }) {
@@ -994,7 +994,7 @@ function WishHintFor({
 }: {
   exams: AppStudyExam[];
   today: string;
-  memberOf: Map<string, AppStudyMemberState>;
+  memberOf: Map<string, NamedMember>;
   side?: 'left' | 'right';
 }) {
   const seen = useSyncExternalStore(subscribeWishHint, isWishHintSeen);
@@ -1149,7 +1149,7 @@ export function MemberExams({ group, userId }: { group: AppStudyGroup; userId: s
   );
   const [wished, setWished] = useState<Set<string>>(new Set());
   const [open, setOpen] = useState(false);
-  const member = group.members.find((entry) => entry.userId === userId);
+  const member = withShortNames(group.members).find((entry) => entry.userId === userId);
   const data = resource.data;
   if (!data || !member) return null;
   const today = data.today;

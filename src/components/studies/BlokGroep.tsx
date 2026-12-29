@@ -6,6 +6,7 @@ import type { AppStudyGroup, AppStudyMemberState, AppStudyPeriod } from '../../a
 import { fetchStudyGroupBoard } from '../../api/endpoints';
 import { messageFor, useResource } from '../../api/useResource';
 import { buildingName } from '../../blokken/buildings';
+import { shortNames } from '../../blokken/names';
 import { studyTier, studyTierHours } from '../../blokken/status';
 import type { FigureKey } from '../../blokken/sprites';
 import { formatSpan } from '../../format';
@@ -221,40 +222,6 @@ function MoreButton({ all, count, onPress }: { all: boolean; count: number; onPr
 const POST_PREVIEW = 5;
 /** Zoveel mensen toont het raster eerst (vier rijen), en jezelf; de rest achter "Toon alle". */
 const GRID_PREVIEW = 16;
-
-/**
- * Korte namen voor het raster: de voornaam, en wie dezelfde voornaam heeft als iemand
- * anders in de groep, krijgt de eerste letter van de achternaam erbij ("Jarne P", "Jarne N").
- * Is dat nog niet genoeg, dan komen er letters bij. Jezelf geef je niet mee: jij staat er als
- * "Jij", dus wie enkel met jou zijn voornaam deelt, houdt gewoon die voornaam.
- */
-export function shortNames(members: { userId: string; name: string }[]): Map<string, string> {
-  type Person = { id: string; first: string; last: string };
-  const byFirst = new Map<string, Person[]>();
-  for (const member of members) {
-    const words = member.name.trim().split(/\s+/);
-    const person: Person = { id: member.userId, first: words[0] ?? member.name, last: words.slice(1).join(' ') };
-    const key = person.first.toLowerCase();
-    const bucket = byFirst.get(key);
-    if (bucket) bucket.push(person);
-    else byFirst.set(key, [person]);
-  }
-  const result = new Map<string, string>();
-  for (const same of byFirst.values()) {
-    for (const person of same) {
-      if (same.length === 1 || !person.last) {
-        result.set(person.id, person.first);
-        continue;
-      }
-      let length = 1;
-      const prefix = (last: string) => last.slice(0, length).toLowerCase();
-      while (length < person.last.length && same.some((other) => other.id !== person.id && prefix(other.last) === prefix(person.last)))
-        length += 1;
-      result.set(person.id, `${person.first} ${person.last.slice(0, length)}`);
-    }
-  }
-  return result;
-}
 
 type Row = {
   key: string;

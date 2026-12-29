@@ -92,7 +92,8 @@ export function ExamsCard() {
       })}
 
       {shown.map((exam, index) => {
-        const name = firstName(exam.person.name);
+        // Een oudere site stuurt de korte naam niet mee.
+        const name = exam.shortName ?? firstName(exam.person.name);
         return (
           <View key={exam.id} style={[styles.block, (index > 0 || mine.length > 0) && styles.divided]}>
             <WhoRow people={[{ name, fullName: exam.person.name }]} style={styles.person} inset={44 + SPACING.md}>
