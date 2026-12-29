@@ -103,7 +103,7 @@ export default function BezoekScreen() {
           titleContent={
             <>
               {t('Bij ', 'At ')}
-              <TapName name={name} fullName={island?.fullName} />
+              <TapName name={name} fullName={island?.fullName} onHead />
               {t('', "'s")}
             </>
           }
