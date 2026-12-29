@@ -58,6 +58,7 @@ import {
   type AppStudyOverview,
   type AppStudySession,
   type AppStudyShop,
+  type AppStudySitting,
   type AppStudyStats,
   type AppStudyStopResult,
   type AppStudyTask,
@@ -75,6 +76,7 @@ import {
   type AppStudyWall,
   type AppStudyWallPixel,
 } from '../api/contract';
+import { formatTime } from '../format';
 import { t } from '../i18n';
 import { demoWrapped, demoWrappedReady } from './wrapped';
 import { PENCIL } from '../avatar/drawing';
@@ -1307,80 +1309,142 @@ function buildStudyGroupPart(groupId: string, rest: string, period: 'dag' | 'wee
   } satisfies AppStudyMemberStats;
 }
 
-function buildStudyStats(period: AppStudyCityPeriod, back: number): AppStudyStats {
-  const overview = buildStudyOverview();
-  const hours = Array.from({ length: 24 }, (_, h) => (h >= 9 && h <= 17 ? 1_800 : 0));
-  return {
-    period,
-    back,
-    from: brusselsDateKey(-6),
-    to: brusselsDateKey(0),
-    hasOlder: false,
-    seconds: overview.weekSeconds,
-    previousSeconds: 28_800,
-    lockedSeconds: 10_800,
-    sessions: 7,
-    longestSeconds: 5_400,
-    days: overview.week,
-    hours,
-    subjects: [
-      { name: 'Lineaire Algebra', seconds: 14_400 },
-      { name: 'Thermodynamica', seconds: 12_600 },
-      { name: 'Elektrische Netwerken', seconds: 9_000 },
-    ],
-    allTime: {
-      seconds: 124_200,
-      days: 19,
-      streak: 4,
-      longestStreak: 7,
-      sessions: 31,
-      longestSeconds: 7_200,
-      bestDay: { date: brusselsDateKey(-2), seconds: 7_200 },
-      bestWeek: { from: brusselsDateKey(-6), seconds: overview.weekSeconds },
-    },
-    pausedSeconds: 900,
-    rhythm: { averageStart: 570, averageEnd: 1050, earliestStart: 510, latestEnd: 1200 },
-    modes: [
-      { mode: 'timer', seconds: 21_600 },
-      { mode: 'pomodoro', seconds: 14_400 },
-    ],
-    lengths: [1, 3, 2, 1, 0],
-    builds: { completed: 6, unfinished: 1, coins: 185 },
-    sittings: [
+/** Hoelang de demo die dag studeerde: de laatste zeven dagen uit het overzicht, ervoor een vast patroon. */
+function demoDaySeconds(offset: number, week: AppStudyStats['days']): number {
+  if (offset > 0 || offset < -96) return 0;
+  if (offset > -7) return week[6 + offset]?.seconds ?? 0;
+  return [7_200, 0, 5_400, 9_000, 3_600, 0, 10_800, 6_300, 1_800, 8_100, 0][-offset % 11];
+}
+
+const DEMO_COURSES = ['Lineaire Algebra', 'Thermodynamica', 'Elektrische Netwerken'];
+
+/** Eén keer per dag, of twee als het lang was. De laatste is een pomodoro met pauzes. */
+function demoSittings(offset: number, seconds: number): AppStudySitting[] {
+  const at = (hour: number, minute: number) => isoAt(offset, hour, minute);
+  const base = { completed: true, coins: 25, pauses: [], breaks: [] };
+  if (offset === 0) {
+    return [
       {
-        id: 'demo-sit-1',
-        startedAt: isoAt(-1, 14, 0),
-        endedAt: isoAt(-1, 14, 45),
-        seconds: 2_700,
-        subject: 'Lineaire Algebra',
-        mode: 'timer',
-        building: 'cba',
-        completed: true,
-        coins: 25,
-        lockedSeconds: 2_700,
-        pausedSeconds: 0,
-        pauses: [],
-        breaks: [],
-      },
-      {
+        ...base,
         id: 'demo-sit-2',
-        startedAt: isoAt(0, 9, 12),
-        endedAt: isoAt(0, 11, 2),
-        seconds: 5_100,
+        startedAt: at(9, 12),
+        endedAt: at(11, 7),
+        seconds,
         subject: 'Thermodynamica',
         mode: 'pomodoro',
         building: 'alma3',
-        completed: true,
         coins: 20,
-        lockedSeconds: 5_100,
+        lockedSeconds: seconds,
         pausedSeconds: 600,
-        pauses: [{ from: isoAt(0, 10, 40), to: isoAt(0, 10, 50) }],
+        pauses: [{ from: at(10, 40), to: at(10, 50) }],
         breaks: [
-          { from: isoAt(0, 9, 37), to: isoAt(0, 9, 42) },
-          { from: isoAt(0, 10, 7), to: isoAt(0, 10, 17) },
+          { from: at(9, 37), to: at(9, 42) },
+          { from: at(10, 7), to: at(10, 17) },
         ],
       },
-    ],
+    ];
+  }
+  const parts = seconds > 5_400 ? [Math.round(seconds / 120) * 60, seconds - Math.round(seconds / 120) * 60] : seconds > 0 ? [seconds] : [];
+  return parts.map((part, index) => {
+    const start = (index === 0 ? 9 * 60 : 14 * 60) + ((-offset * 17) % 60);
+    const end = start + part / 60;
+    return {
+      ...base,
+      id: `demo-sit${offset}-${index}`,
+      startedAt: at(Math.floor(start / 60), start % 60),
+      endedAt: at(Math.floor(end / 60), end % 60),
+      seconds: part,
+      subject: DEMO_COURSES[(-offset + index) % 3],
+      mode: 'timer' as const,
+      building: part >= 5_400 ? 'atletiek' : part >= 3_600 ? 'cba' : 'kot',
+      lockedSeconds: index === 0 ? part : 0,
+      pausedSeconds: 0,
+    };
+  });
+}
+
+function buildStudyStats(period: AppStudyCityPeriod, back: number): AppStudyStats {
+  const overview = buildStudyOverview();
+  const goal = state.studyDailyGoalMinutes * 60;
+  const today = brusselsDateKey(0);
+  const offsetOf = (date: string) => Math.round((Date.parse(`${date}T12:00:00Z`) - Date.parse(`${today}T12:00:00Z`)) / 86_400_000);
+  const key = (year: number, month: number, day: number) => new Date(Date.UTC(year, month, day, 12)).toISOString().slice(0, 10);
+  const [year, month, day] = [Number(today.slice(0, 4)), Number(today.slice(5, 7)) - 1, Number(today.slice(8))];
+  const rangeOf = (steps: number): [string, string] => {
+    if (period === 'dag') return [key(year, month, day - steps), key(year, month, day - steps)];
+    if (period === 'week') {
+      const monday = day - ((new Date(`${today}T12:00:00Z`).getUTCDay() + 6) % 7) - 7 * steps;
+      return [key(year, month, monday), key(year, month, monday + 6)];
+    }
+    if (period === 'maand') return [key(year, month - steps, 1), key(year, month - steps + 1, 0)];
+    const start = (month >= 8 ? year : year - 1) - steps;
+    return [key(start, 8, 1), key(start + 1, 7, 31)];
+  };
+  const daysOf = ([from, to]: [string, string]): AppStudyStats['days'] =>
+    Array.from({ length: offsetOf(to) - offsetOf(from) + 1 }, (_, index) => {
+      const offset = offsetOf(from) + index;
+      const seconds = demoDaySeconds(offset, overview.week);
+      return { date: brusselsDateKey(offset), seconds, goalMet: seconds >= goal };
+    });
+  const total = (list: AppStudyStats['days']) => list.reduce((sum, entry) => sum + entry.seconds, 0);
+  const [from, to] = rangeOf(back);
+  const days = daysOf([from, to]);
+  const sittings = days.flatMap((entry) => demoSittings(offsetOf(entry.date), entry.seconds));
+  const sum = (list: AppStudySitting[]) => list.reduce((all, sitting) => all + sitting.seconds, 0);
+  const minute = (iso: string) => {
+    const [hour, rest] = formatTime(iso, 'nl').split(':').map(Number);
+    return hour * 60 + rest;
+  };
+  const hours = Array.from({ length: 24 }, () => 0);
+  for (const sitting of sittings) {
+    const start = minute(sitting.startedAt);
+    for (let at = 0; at < sitting.seconds / 60; at += 1) hours[Math.floor((start + at) / 60)] += 60;
+  }
+  const studied = days.filter((entry) => entry.seconds > 0).map((entry) => demoSittings(offsetOf(entry.date), entry.seconds));
+  const starts = studied.map((list) => minute(list[0].startedAt));
+  const ends = studied.map((list) => minute(list[list.length - 1].endedAt as string));
+  const mean = (list: number[]) => Math.round(list.reduce((all, value) => all + value, 0) / Math.max(1, list.length));
+  const modes = (['timer', 'pomodoro'] as const)
+    .map((mode) => ({ mode, seconds: sum(sittings.filter((sitting) => sitting.mode === mode)) }))
+    .filter((entry) => entry.seconds > 0);
+  const lengths = [0, 0, 0, 0, 0];
+  for (const sitting of sittings) lengths[[1_800, 3_600, 5_400, 7_200].filter((edge) => sitting.seconds >= edge).length] += 1;
+  const ever = Array.from({ length: 97 }, (_, index) => ({ date: brusselsDateKey(-index), seconds: demoDaySeconds(-index, overview.week) }));
+  const bestDay = ever.reduce((top, entry) => (entry.seconds > top.seconds ? entry : top), ever[0]);
+  return {
+    period,
+    back,
+    from,
+    to,
+    hasOlder: offsetOf(from) > -96,
+    seconds: total(days),
+    previousSeconds: total(daysOf(rangeOf(back + 1))),
+    lockedSeconds: sittings.reduce((all, sitting) => all + sitting.lockedSeconds, 0),
+    sessions: sittings.length,
+    longestSeconds: Math.max(0, ...sittings.map((sitting) => (sitting.breaks?.length ? 1_500 : sitting.seconds))),
+    days,
+    hours,
+    subjects: DEMO_COURSES.map((name) => ({ name, seconds: sum(sittings.filter((sitting) => sitting.subject === name)) }))
+      .filter((entry) => entry.seconds > 0)
+      .sort((a, b) => b.seconds - a.seconds),
+    allTime: {
+      seconds: ever.reduce((all, entry) => all + entry.seconds, 0),
+      days: ever.filter((entry) => entry.seconds > 0).length,
+      streak: 4,
+      longestStreak: 7,
+      sessions: ever.reduce((all, entry) => all + demoSittings(offsetOf(entry.date), entry.seconds).length, 0),
+      longestSeconds: 5_400,
+      bestDay,
+      bestWeek: { from: rangeOf(0)[0], seconds: overview.weekSeconds },
+    },
+    pausedSeconds: sittings.reduce((all, sitting) => all + (sitting.pausedSeconds ?? 0), 0),
+    rhythm: studied.length
+      ? { averageStart: mean(starts), averageEnd: mean(ends), earliestStart: Math.min(...starts), latestEnd: Math.max(...ends) }
+      : null,
+    modes,
+    lengths,
+    builds: { completed: sittings.length, unfinished: 0, coins: sittings.reduce((all, sitting) => all + sitting.coins, 0) },
+    ...(period === 'jaar' ? {} : { sittings }),
   };
 }
 

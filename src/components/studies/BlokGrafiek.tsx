@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { ArrowUp } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { formatSpan } from '../../format';
@@ -9,7 +10,76 @@ import { Card } from '../ui';
 /** De grafieken van Statistieken. Elke toont één reeks, dus één kleur en geen legende. */
 
 /** `title` is wat er bij een tik bovenaan staat, `label` wat onder de balk past. */
-export type Bar = { key: string; title: string; label?: string; seconds: number };
+export type Bar = {
+  key: string;
+  title: string;
+  label?: string;
+  seconds: number;
+  /** De dag of maand die nu loopt: zijn naam staat vet. */
+  now?: boolean;
+};
+
+/**
+ * De grote grafiek bovenaan Statistieken: enkel de balken, met een streeplijn op je dagdoel, en eronder één regel.
+ * Die zegt eerst hoe het zich verhoudt tot de periode ervoor, en na een tik op een balk wat die waard is.
+ */
+export function MainChart({ bars, goalSeconds, line }: { bars: Bar[]; goalSeconds?: number; line: { text: string; more: boolean } }) {
+  const [picked, setPicked] = useState<string | null>(null);
+  // Een doel ver boven alles wat je deed, maakt de balken klein: dat is dan ook zo.
+  const top = Math.max(1, goalSeconds ?? 0, ...bars.map((bar) => bar.seconds));
+  const shown = bars.find((bar) => bar.key === picked);
+  const gap = bars.length > 14 ? 2 : SPACING.sm;
+  return (
+    <Card>
+      <View style={[styles.bars, { gap }]}>
+        {bars.map((bar) => (
+          <Pressable
+            key={bar.key}
+            accessibilityRole="button"
+            accessibilityLabel={`${bar.title}, ${formatSpan(bar.seconds)}`}
+            accessibilityState={{ selected: bar.key === picked }}
+            onPress={() => setPicked((current) => (current === bar.key ? null : bar.key))}
+            style={styles.column}
+          >
+            <View
+              style={[
+                styles.bar,
+                styles.barWide,
+                bar.seconds === 0 && styles.zero,
+                bar.key === picked && styles.barOn,
+                { height: bar.seconds === 0 ? 2 : Math.max(4, Math.round((bar.seconds / top) * CHART)) },
+              ]}
+            />
+          </Pressable>
+        ))}
+        {goalSeconds ? <View pointerEvents="none" style={[styles.goalLine, { bottom: Math.round((goalSeconds / top) * CHART) - 1 }]} /> : null}
+      </View>
+      <View style={[styles.labels, { gap }]} accessible={false} importantForAccessibility="no-hide-descendants">
+        {bars.map((bar) => (
+          <View key={bar.key} style={styles.labelBox}>
+            {bar.label ? (
+              <Text style={[styles.label, bar.now && styles.labelNow]} numberOfLines={1}>
+                {bar.label}
+              </Text>
+            ) : null}
+          </View>
+        ))}
+      </View>
+      <View style={styles.lineRow}>
+        {!shown && line.more ? <ArrowUp color={COLORS.okInk} size={14} strokeWidth={2.75} /> : null}
+        <Text style={[styles.line, !shown && line.more && styles.lineMore]} numberOfLines={1} adjustsFontSizeToFit accessibilityLiveRegion="polite">
+        {shown ? (
+          <>
+            {shown.title}, <Text style={styles.strong}>{formatSpan(shown.seconds)}</Text>
+          </>
+        ) : (
+          line.text
+        )}
+        </Text>
+      </View>
+    </Card>
+  );
+}
 
 /** Staande balken. Een tik toont de waarde; tot dan staat de hoogste er. */
 export function BarCard({
@@ -72,7 +142,7 @@ export function BarCard({
 }
 
 /** Liggende balken met de naam erbij, voor de vakken. */
-export function RowsCard({ title, rows }: { title: string; rows: { label: string; seconds: number }[] }) {
+export function RowsCard({ title, rows }: { title?: string; rows: { label: string; seconds: number; color?: string }[] }) {
   const best = Math.max(1, ...rows.map((row) => row.seconds));
   const total = Math.max(
     1,
@@ -81,9 +151,9 @@ export function RowsCard({ title, rows }: { title: string; rows: { label: string
   if (rows.length === 0) return null;
   return (
     <Card>
-      <Text style={styles.title}>{title}</Text>
-      {rows.map((row) => (
-        <View key={row.label} style={styles.row} accessible accessibilityLabel={`${row.label}, ${formatSpan(row.seconds)}`}>
+      {title ? <Text style={styles.title}>{title}</Text> : null}
+      {rows.map((row, index) => (
+        <View key={row.label} style={[styles.row, !title && index === 0 && styles.rowFirst]} accessible accessibilityLabel={`${row.label}, ${formatSpan(row.seconds)}`}>
           <View style={styles.rowHead}>
             <Text style={styles.rowName} numberOfLines={1}>
               {row.label}
@@ -94,7 +164,7 @@ export function RowsCard({ title, rows }: { title: string; rows: { label: string
             </Text>
           </View>
           <View style={styles.track}>
-            <View style={[styles.fill, { width: `${Math.max(1, (row.seconds / best) * 100)}%` }]} />
+            <View style={[styles.fill, row.color ? { backgroundColor: row.color } : null, { width: `${Math.max(1, (row.seconds / best) * 100)}%` }]} />
           </View>
         </View>
       ))}
@@ -158,10 +228,17 @@ const styles = StyleSheet.create({
   bar: { width: '100%', maxWidth: 28, borderTopLeftRadius: 4, borderTopRightRadius: 4, backgroundColor: COLORS.strong },
   barOn: { backgroundColor: COLORS.yellowDeep },
   zero: { backgroundColor: COLORS.line2 },
+  barWide: { maxWidth: 34 },
+  goalLine: { position: 'absolute', left: 0, right: 0, borderTopWidth: 1.5, borderStyle: 'dashed', borderColor: COLORS.muted },
+  labelNow: { fontFamily: FONTS.bold, color: COLORS.strong },
+  lineRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, marginTop: SPACING.sm },
+  line: { ...TYPE.small, flexShrink: 1, color: COLORS.muted, fontVariant: ['tabular-nums'] },
+  lineMore: { fontFamily: FONTS.semibold, color: COLORS.okInk },
   labels: { flexDirection: 'row', height: 18, marginTop: 4 },
   labelBox: { flex: 1, alignItems: 'center', overflow: 'visible' },
   label: { ...TYPE.small, fontSize: 11, lineHeight: 15, minWidth: 30, textAlign: 'center', color: COLORS.muted },
   row: { gap: 6, marginTop: SPACING.md },
+  rowFirst: { marginTop: 0 },
   rowHead: { flexDirection: 'row', alignItems: 'baseline', gap: SPACING.md },
   rowName: { flex: 1, fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.ink },
   track: { height: 6, borderRadius: RADIUS.pill, backgroundColor: COLORS.paper2, overflow: 'hidden' },

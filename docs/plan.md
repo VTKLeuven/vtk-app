@@ -1205,6 +1205,7 @@ Na een canvas met vier opties voor elk scherm:
 - **Statistieken** (`blok-statistieken.tsx`, vanaf Mijn Leuven): per dag, week, maand en
   academiejaar, met terugbladeren: per uur, weekdag en vak, je langste keer, beste dag en
   reeks. Enkel voor jezelf.
+  Sinds 29 december 2026 je uren bovenaan en de rest achter zes tegels (`statistiek/[deel]`).
 - **De ranglijst van een groep** gaat per week en per maand, ook terug in de tijd, tot de
   groep gemaakt is.
 - **"Stuur een bericht" heet nu Porren.**

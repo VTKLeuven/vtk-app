@@ -454,7 +454,7 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
   https://claude.ai/artifact/Y9nr8bAqkzakj85pXY7HFj, zoals het scherm van een groep): Statistieken, Bouwwerk, Verzameling,
   Winkel, Plakboek en Boeket (`LeuvenTegels.tsx`, de tegel zelf in `Tegel.tsx`), elk een beeld en enkel een naam.
   Een tik op het eiland opent `mijn-eiland` (je vogel, wie op bezoek kwam, wat je bouwde), `bouwwerk` je grote
-  bouwwerk, en `blok-statistieken` alles over je studeertijd met je doelen bovenaan (dezelfde pagina als achter je eigen
+  bouwwerk, en `blok-statistieken` alles over je studeertijd, achter zes tegels (dezelfde pagina als achter je eigen
   poppetje in een groep; een aparte, kortere Jouw week stond er één dag en verborg de rest); het eiland zelf is `MijnEiland.tsx` op beide. Alles stond
   tot dan onder elkaar, ruim drie schermen lang: zet er dus geen lijst, kaart of regel uitleg meer bij. Loopt je teller, dan staan enkel je groep en Mijn Leuven als rij onder de
   werf (26 december 2026; tot dan enkel je groep). Zet op Blokken zelf niets meer bij; de gebruiker vond de
@@ -868,8 +868,13 @@ elke zelfgemaakte veeg niet vloeiend genoeg; maak er geen nieuwe. Mijn Leuven ho
 (een Pan van react-native-gesture-handler), omdat drie eilanden tegelijk tekenen te zwaar is;
 daar blijven de vorige cijfers gedimd staan tot de nieuwe er zijn (`useKeptData`). Zet in zo'n
 pagina geen horizontale lijst. Sinds iOS 26 veegt een stack over het hele scherm terug, dus
-beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand. `blok-statistieken.tsx` is van jezelf: je ritme, een tijdlijn, hoelang je zit,
-  en elke keer apart, die je daar weggooit of een ander begin en einde geeft (13 december 2026,
+beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand. `blok-statistieken.tsx` is van jezelf: je uren per dag, week, maand of
+  jaar als één grafiek met een streeplijn op je dagdoel, en **de rest achter zes tegels** (29 december 2026,
+  voorstel 1 uit https://claude.ai/artifact/Xr7bxuEGN2oWNeJwZhoRZP; tot dan stond alles onder elkaar, vier
+  schermen lang): Vakken, Ritme, Elke keer, Focus, Doelen en Sinds je begon (`StatsTegels.tsx`,
+  `statistiek/[deel].tsx`, de rekenkant in `src/blokken/stats.ts`). Zet op Statistieken zelf geen kaart meer bij:
+  een nieuw cijfer hoort achter een tegel. Een tegel opent op de periode die je open had. Achter Elke keer
+  staat elke keer apart, die je daar weggooit of een ander begin en einde geeft (13 december 2026,
   met draaiwielen; tot dan enkel korter met -15/-5/-1). Langer mag, op vertrouwen, maar **tijd
   erbij levert nooit bakstenen op**: de site zet ze als rij zonder slot, een werf raakt er niet
   mee af en het saldo gaat nooit omhoog; korter kost de bakstenen van die tijd (`BlokSessies.tsx`,

@@ -352,6 +352,9 @@ export function SittingPieces({ sitting, open = false }: { sitting: TimelineSitt
   );
 }
 
+/** Zoveel dagen staan er eerst; een week staat er altijd helemaal. */
+const DAYS_FIRST = 7;
+
 /** "14:05 - 16:30", of "sinds 14:05" zolang ze loopt. */
 function rangeLine(sitting: { startedAt: string; endedAt: string | null }): string {
   if (!sitting.endedAt) return t(`Sinds ${formatTime(sitting.startedAt, LANG)}`, `Since ${formatTime(sitting.startedAt, LANG)}`);
@@ -361,19 +364,38 @@ function rangeLine(sitting: { startedAt: string; endedAt: string | null }): stri
 /**
  * Elke keer, per dag. Een afgesloten keer tik je aan om ze in te korten of weg te gooien.
  * In wat nog loopt, zet je een vergeten pauze (`ForgottenBreakSheet`). Eronder staan de werkblokken en pauzes van die keer
- * (`SittingPieces`), met `pieces` meteen open.
+ * (`SittingPieces`), met `pieces` meteen open. Van een maand staan eerst de laatste `DAYS_FIRST` dagen er; de rest
+ * komt met een knop.
  */
-export function SittingList({ sittings, onChanged, pieces = false }: { sittings: AppStudySitting[]; onChanged: () => void; pieces?: boolean }) {
+export function SittingList({
+  sittings,
+  onChanged,
+  colorOf,
+  pieces = false,
+}: {
+  sittings: AppStudySitting[];
+  onChanged: () => void;
+  /** De kleur van een vak, als blokje ervoor. */
+  colorOf: (subject: string | null) => string;
+  pieces?: boolean;
+}) {
   const [open, setOpen] = useState<AppStudySitting | null>(null);
+  const [all, setAll] = useState(false);
   const shown = sittings.filter((sitting) => sitting.seconds > 0 || !sitting.endedAt);
   if (shown.length === 0) return null;
-  const days = [...new Set(shown.map((sitting) => brussels(sitting.startedAt).date))].reverse();
+  const every = [...new Set(shown.map((sitting) => brussels(sitting.startedAt).date))].reverse();
+  const days = all ? every : every.slice(0, DAYS_FIRST);
+  const totalOf = (day: string) => shown.reduce((sum, sitting) => (brussels(sitting.startedAt).date === day ? sum + sitting.seconds : sum), 0);
   return (
     <View style={styles.list}>
-      <Text style={styles.listTitle}>{t('Elke keer', 'Every session')}</Text>
       {days.map((day) => (
         <View key={day} style={styles.list}>
-          {days.length > 1 ? <Text style={styles.dayLabel}>{shortDay(day)}</Text> : null}
+          {every.length > 1 ? (
+            <View style={styles.dayHead}>
+              <Text style={[styles.dayLabel, styles.flex]}>{shortDay(day)}</Text>
+              <Text style={styles.dayLabel}>{formatSpan(totalOf(day))}</Text>
+            </View>
+          ) : null}
           <CardList>
             {shown
               .filter((sitting) => brussels(sitting.startedAt).date === day)
@@ -397,9 +419,12 @@ export function SittingList({ sittings, onChanged, pieces = false }: { sittings:
                       <View style={styles.flex}>
                         <Text style={styles.rowTitle}>{rangeLine(sitting)}</Text>
                         {what ? (
-                          <Text style={styles.sub} numberOfLines={1}>
-                            {what}
-                          </Text>
+                          <View style={styles.what}>
+                            {sitting.subject ? <View style={[styles.course, { backgroundColor: colorOf(sitting.subject) }]} /> : null}
+                            <Text style={[styles.sub, styles.flex]} numberOfLines={1}>
+                              {what}
+                            </Text>
+                          </View>
                         ) : null}
                       </View>
                       {sitting.lockedSeconds > 0 ? (
@@ -415,6 +440,9 @@ export function SittingList({ sittings, onChanged, pieces = false }: { sittings:
           </CardList>
         </View>
       ))}
+      {days.length < every.length ? (
+        <Button label={t(`Nog ${every.length - days.length} dagen`, `${every.length - days.length} more days`)} variant="ghost" onPress={() => setAll(true)} />
+      ) : null}
       <Text style={styles.hint}>
         {t(
           'Een timer vergeten starten of stoppen, of geen vak gekozen? Tik op die keer om het vak, het begin en het einde aan te passen, of om ze weg te gooien. In een keer die nog loopt, zet je zo een pauze die je vergat.',
@@ -853,7 +881,9 @@ const styles = StyleSheet.create({
   axisIndent: { marginLeft: 28 + SPACING.sm },
   axisLabel: { ...TYPE.small, fontSize: 11, color: COLORS.muted },
   list: { gap: SPACING.sm },
-  listTitle: { ...TYPE.cardTitle, color: COLORS.ink, marginTop: SPACING.xs },
+  dayHead: { flexDirection: 'row', gap: SPACING.md, paddingHorizontal: 4 },
+  what: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  course: { width: 10, height: 10, borderRadius: 3 },
   dayLabel: { ...TYPE.small, fontFamily: FONTS.semibold, color: COLORS.muted, marginTop: SPACING.xs },
   row: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, minHeight: 58 },
   rowTitle: { fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.ink, fontVariant: ['tabular-nums'] },

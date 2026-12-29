@@ -114,6 +114,8 @@ export const TAB_ROUTES = {
     // De muur waar een groep samen op tekent, een pixel per tien minuten (29 december 2026).
     'muur/[id]',
     'blok-statistieken',
+    // Achter de tegels van Statistieken (29 december 2026): vakken, ritme, elke keer, focus, doelen, sinds je begon.
+    'statistiek/[deel]',
     'verzameling',
     'blok-winkel',
     // Je figuur maken, vanuit de winkel, Mijn Leuven of de groepsfoto (december 2026).

@@ -48,7 +48,8 @@ export function PeriodStepper({
   onBack,
   info,
 }: {
-  title: string;
+  /** Zonder getal staat enkel de periode er, vet: op de schermen achter een tegel van Statistieken. */
+  title?: string;
   line: string;
   /** Een klein icoon achter de regel; het neemt geen hoogte in. */
   info?: React.ReactNode;
@@ -63,7 +64,7 @@ export function PeriodStepper({
         <ChevronLeft color={COLORS.strong} size={18} />
       </YellowRoundButton>
       <View style={styles.text}>
-        <Text style={styles.title}>{title}</Text>
+        {title ? <Text style={styles.title}>{title}</Text> : null}
         {info ? (
           <View style={styles.lineInfo}>
             <Text style={[styles.line, styles.shrink]} numberOfLines={1}>
@@ -72,7 +73,7 @@ export function PeriodStepper({
             {info}
           </View>
         ) : (
-          <Text style={styles.line}>{line}</Text>
+          <Text style={title ? styles.line : styles.lineOnly}>{line}</Text>
         )}
       </View>
       <YellowRoundButton label={t('Later', 'Later')} disabled={back === 0} onPress={() => onBack(back - 1)}>
@@ -411,6 +412,7 @@ const styles = StyleSheet.create({
   root: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
   text: { flex: 1, alignItems: 'center' },
   title: { fontFamily: FONTS.bold, fontSize: 34, letterSpacing: -1.2, color: COLORS.strong, fontVariant: ['tabular-nums'] },
+  lineOnly: { fontFamily: FONTS.semibold, fontSize: 16, lineHeight: 22, textAlign: 'center', color: COLORS.strong },
   line: { ...TYPE.small, fontSize: 14, color: COLORS.body, textAlign: 'center' },
   // Links evenveel plaats als het icoon rechts, zodat de regel in het midden blijft. De negatieve marge zit op
   // de rij en niet op de knop: op Android krijgt een knop die buiten zijn ouder steekt, daar geen tik.
