@@ -16,6 +16,24 @@ niet opnieuw moet beginnen. Pas het hier aan wanneer je het daar aanpast.
 
 **What's New in This Version** (per versie, verplicht vanaf de tweede):
 
+- **1.7.5** (29 december 2026; alles sinds 1.7.3, want 1.7.4 was enkel een fix voor het slot op een iPhone.
+  "Wat vroegen ze?" staat er niet in: dat zet IT later aan):
+
+  ```
+  Vuurwerk op oudejaarsnacht: om middernacht gaat het af boven je stad en die van je groep. Wie dan nog blokt, krijgt een hoedje voor zijn figuur.
+
+  Blok Wrapped: na je laatste examen krijg je je blok als verhaal. Je uren, je langste stuk, nachtuil of vroege vogel, en je stad die opnieuw opgebouwd wordt, met een beeld en een filmpje om te delen.
+
+  Bouw ruim veertig nieuwe gebouwen uit Leuven, met een kraan die echt aan je werf bouwt. Je figuur wandelt mee over het eiland en kreeg bijna 400 stukken bij. Je vrienden zijn nu ook een groep op Blokken.
+
+  Elk spelletje kreeg een eigen wereld over het hele scherm, met een klassement van alle leden. Zoek vrienden op naam, geef elk vak in je lessenrooster een eigen kleur, en bekijk het menu van de Alma als tegels.
+  ```
+
+  Voor Google (457; ook in `play-store/whatsnew/`, met de Engelse ernaast):
+
+  ```
+  Op oudejaarsnacht is er vuurwerk boven je stad, en wie om middernacht blokt, krijgt een hoedje. Na je laatste examen krijg je Blok Wrapped: je blok als verhaal, met een filmpje om te delen. Bouw ruim veertig nieuwe Leuvense gebouwen, met een kraan die echt bouwt. Je figuur wandelt mee en kreeg bijna 400 stukken bij. Elk spelletje is een eigen wereld, met een klassement van alle leden. Zoek vrienden op naam, en geef elk vak in je rooster een eigen kleur.
+  ```
 - **1.7.2** (9 december 2026 als 1.6.2 geschreven; alles sinds 1.6.1, de laatste versie in de App Store. Bij Apple heet deze versie 1.7.2, want 1.6.2 was daar al gebruikt):
 
   ```
