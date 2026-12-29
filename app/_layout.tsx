@@ -11,11 +11,12 @@ import * as WebBrowser from 'expo-web-browser';
 import { Stack, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { LanguageChoice } from '../src/components/LanguageChoice';
+import { LockIn } from '../src/components/LockIn';
 import { languageChosen } from '../src/i18n';
 import { libraryReminderTarget } from '../src/libraryReminders';
 import { AppProvider, useApp } from '../src/state/app';
@@ -44,6 +45,9 @@ export default function RootLayout() {
   const router = useRouter();
   // Bij de eerste start eerst de taal; daarna nooit meer (zie src/i18n.ts).
   const [askLanguage, setAskLanguage] = useState(() => !languageChosen());
+  // Gepord en op de melding getikt: eerst de kat, dan Blokken (`LockIn`).
+  const [lockIn, setLockIn] = useState(false);
+  const closeLockIn = useCallback(() => setLockIn(false), []);
   const [fontsLoaded] = useFonts({
     Inter_400Regular,
     Inter_500Medium,
@@ -98,6 +102,8 @@ export default function RootLayout() {
       }
       const path = data?.path;
       if (typeof path === 'string' && path.startsWith('/')) {
+        // `nudgeMessage` op de site zet `por=1`; een oudere app kent dat niet en opent gewoon Blokken.
+        setLockIn(/[?&]por=1(&|$)/.test(path));
         // Met het tabscherm eronder, zodat terug niet uit de tab valt.
         router.push(path as never, { withAnchor: true });
       }
@@ -153,6 +159,7 @@ export default function RootLayout() {
               }}
             />
           </Stack>
+          {lockIn ? <LockIn onClose={closeLockIn} /> : null}
           {askLanguage ? <LanguageChoice onDone={() => setAskLanguage(false)} /> : null}
           <WebRoot />
         </AppProvider>

@@ -951,7 +951,9 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
   Wie nog niet begon, ziet hetzelfde achter het gebouw dat hij kiest (`BlokStart`). Lucht en pixels volgen
   ook de hoogte van het scherm, op een klein scherm schuift er niets op de werf, en de stad licht hoogstens
   twee keer per seconde op (`flashAt`, WCAG 2.3.1): `vuurwerk-check.mjs` bewaakt dat.
-  Berichten tussen groepsgenoten hebben grenzen op de server (`studyNudges.ts`).
+  Berichten tussen groepsgenoten hebben grenzen op de server (`studyNudges.ts`). Een tik op de melding
+  van een por toont eerst de kat ("Lock in bro", `LockIn.tsx`, 29 december 2026) over het hele scherm, en dan
+  Blokken: de site zet `por=1` in het pad, `app/_layout.tsx` leest dat, en een oudere app negeert het.
   **Op bezoek en de haan en de uil** (december 2026): een groepsgenoot laat op je eiland een
   bloem, tekening of briefje achter (`bezoek/[id]`, `BlokBezoek.tsx`, `studyNotes.ts` op de site),
   en wie vandaag als eerste begon en gisteren als laatste stopte, krijgt de haan of de uil

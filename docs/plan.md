@@ -1415,3 +1415,10 @@ Voorstel op https://claude.ai/artifact/77kazfM3GYs8jGoqCzYDG1 (voor en na, elk s
 - **Waar**: `FeaturedCard` in `SpelCards.tsx`, `featured` in `GET /spel`. Aan of uit en alles wat erop staat:
   Admin › Website › App › Spelletjes. Een volgend spel vraagt geen update van de app.
 - **Volgorde**: eerst de site, dan de app. Zonder `featured` in het antwoord staat er niets.
+
+## 29 december 2026: gepord, en dan de kat
+
+- **Wat**: wie op de melding van een por tikt, ziet eerst "Lock in bro" over het hele scherm (`LockIn.tsx`), en na een
+  tik Blokken. Enkel bij een por, niet bij aanmoedigen of een vraag om pauze.
+- **Hoe**: vtk.be zet `por=1` in het pad van de melding (`nudgeMessage`), `app/_layout.tsx` leest dat. Een oudere app
+  negeert het. Burgieclan en app.vtk.be krijgen geen meldingen, dus daar verandert niets.
