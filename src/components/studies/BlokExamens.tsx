@@ -32,6 +32,7 @@ import { Sheet } from '../planning/PlanningSheets';
 import { Button, SectionHeading } from '../ui';
 import { MemberAvatar } from './blokArt';
 import { InfoButton } from './InfoButton';
+import { fullNameOf, TapName } from './TapName';
 
 /**
  * De examens van een groep (december 2026) als agenda, gekozen uit
@@ -192,9 +193,15 @@ export function GroupExams({ group }: { group: AppStudyGroup }) {
     <View style={styles.personChip}>
       <MemberAvatar member={chosen} size={26} ring={false} />
       <Text style={styles.personChipText} numberOfLines={1}>
-        {chosen.isYou
-          ? t('Enkel jouw examens', 'Only your exams')
-          : t(`Enkel de examens van ${firstName(chosen.name)}`, `Only ${firstName(chosen.name)}'s exams`)}
+        {chosen.isYou ? (
+          t('Enkel jouw examens', 'Only your exams')
+        ) : (
+          <>
+            {t('Enkel de examens van ', 'Only ')}
+            <TapName name={firstName(chosen.name)} fullName={chosen.name} />
+            {t('', "'s exams")}
+          </>
+        )}
       </Text>
       <Pressable
         accessibilityRole="button"
@@ -581,7 +588,7 @@ function EventRow({
       <View style={[styles.eventBody, boxed && styles.eventBox, boxed && { backgroundColor: `${tint}1F` }]}>
         <Text style={styles.rowName}>{exam.subject}</Text>
         <Text style={styles.rowDetail} numberOfLines={1}>
-          {nameOf(member)}
+          <TapName name={nameOf(member)} fullName={fullNameOf(member)} />
         </Text>
         <View style={styles.eventStatus}>
           <ExamStatus exam={exam} name={nameOf(member)} today={today} wide onWished={onWished} />
@@ -835,7 +842,7 @@ function ExamRow({
       {member ? <MemberAvatar member={member} size={36} ring={false} /> : <View style={styles.avatarGap} />}
       <View style={styles.rowText}>
         <Text style={styles.rowName} numberOfLines={1}>
-          {nameOf(member)}
+          <TapName name={nameOf(member)} fullName={fullNameOf(member)} />
         </Text>
         {/* Een lange vaknaam schuift, zoals bij wie nu bezig is. */}
         <MarqueeText style={styles.rowDetail}>{examLine(exam)}</MarqueeText>

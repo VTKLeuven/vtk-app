@@ -91,9 +91,8 @@ export function ExamsCard() {
               <MemberAvatar member={asMember(exam.person)} size={44} ring={false} />
               <View style={styles.personText}>
                 <Text style={styles.name}>
-                  {exam.date === data.today
-                    ? t(`${name} heeft vandaag examen`, `${name} has an exam today`)
-                    : t(`${name} heeft morgen examen`, `${name} has an exam tomorrow`)}
+                  <TapName name={name} fullName={exam.person.name} />
+                  {exam.date === data.today ? t(' heeft vandaag examen', ' has an exam today') : t(' heeft morgen examen', ' has an exam tomorrow')}
                 </Text>
                 <Text style={styles.detail} numberOfLines={2}>
                   {`${exam.time ? t(`${exam.subject} om ${shortTime(exam.time)}`, `${exam.subject} at ${shortTime(exam.time)}`) : exam.subject}, ${exam.groupName}`}
