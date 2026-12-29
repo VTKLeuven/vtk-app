@@ -1362,7 +1362,7 @@ Voorstel op https://claude.ai/artifact/77kazfM3GYs8jGoqCzYDG1 (voor en na, elk s
   in vonken en licht op de daken. Wie minder beweging vraagt, krijgt een stil beeld. Wie om middernacht
   blokte, krijgt de vuurwerkhoed voor zijn figuur en zet hem met één tik op; wie nog geen figuur had, heeft
   er dan een.
-- **Waar**: `vuurwerk.ts`, `nieuwjaar.ts`, `Vuurwerk.tsx`, `BlokNieuwjaar.tsx`, `BlokEiland.tsx`,
+- **Waar**: `vuurwerk.ts`, `middernacht.ts`, `Middernacht.tsx`, `BlokNieuwjaar.tsx`, `BlokEiland.tsx`,
   `BlokBezig.tsx`, de hoed in `src/avatar/stukken/hoofd.ts`. Enkel JavaScript en assets.
 - **Volgorde**: eerst de site, want die geeft de hoed; het vuurwerk zelf heeft de site niet nodig.
 - **Getest** in een browser met de echte schermen en de echte routes van de site (react-native-web): over

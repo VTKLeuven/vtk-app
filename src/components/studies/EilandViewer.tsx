@@ -6,7 +6,7 @@ import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-na
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { skyColor } from '../../blokken/daylight';
-import { useNewYear } from '../../blokken/nieuwjaar';
+import { useNewYear } from '../../blokken/middernacht';
 import { t } from '../../i18n';
 import { COLORS, FONTS, PIXEL, RADIUS, SPACING, TYPE } from '../../theme/tokens';
 import { IslandViewerContext } from './BlokEiland';

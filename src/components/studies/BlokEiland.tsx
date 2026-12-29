@@ -16,7 +16,7 @@ import { useMiniWalker } from '../../avatar/render';
 import { guestSprites, placeVenue, runnerSprites, RUNNER_KINDS } from '../../blokken/feest';
 import { flightOf, isChristmas, skyFor, sleighPixel } from '../../blokken/kerst';
 import { islandLayout, placedAt } from '../../blokken/layout';
-import { useNewYear } from '../../blokken/nieuwjaar';
+import { useNewYear } from '../../blokken/middernacht';
 import {
   carSprite,
   figureSprite,
@@ -41,7 +41,7 @@ import { PIXEL } from '../../theme/tokens';
 import type { Placed, Plot } from '../../blokken/layout';
 import { BlokFeest } from './BlokFeest';
 import { BUBBLE_ROOM, Kerstman, SleighShadow, type Sky } from './Kerstman';
-import { useShowClock, Vuurwerk, VuurwerkRuimte, Weerschijn } from './Vuurwerk';
+import { useShowClock, Vuurwerk, VuurwerkRuimte, Weerschijn } from './Middernacht';
 
 /**
  * Het eiland: een stad zoals Leuven, met een ring, kromme straten en de Dijle (december
@@ -349,7 +349,7 @@ export const Island = memo(function Island({
     [flight, clock, scale, grow, plan.left, plan.top, headroom, width, ground.h],
   );
 
-  // Oudejaarsnacht: vuurwerk boven elke stad waar leven is, ook als dit scherm al open stond (`Vuurwerk.tsx`).
+  // Oudejaarsnacht: vuurwerk boven elke stad waar leven is, ook als dit scherm al open stond (`Middernacht.tsx`).
   const newYear = useNewYear();
   const fireworks = alive && newYear.phase !== 'off';
   const showClock = useShowClock(newYear, fireworks && !still);

@@ -6,7 +6,7 @@ import { nearestNewYear, phaseAt, type NewYearPhase } from './vuurwerk';
 
 /**
  * Of het oudejaarsnacht is, voor elk scherm met een eiland of de werf (28 december 2026). Wat er te
- * zien is, staat in `vuurwerk.ts`, en `Vuurwerk.tsx` tekent het.
+ * zien is, staat in `vuurwerk.ts`, en `Middernacht.tsx` tekent het.
  *
  * **Een scherm dat al open stond, begint vanzelf**: de fase wisselt op haar eigen tijdklok, en opnieuw
  * wanneer je terug in de app komt, want een slapende telefoon laat een tijdklok liggen.

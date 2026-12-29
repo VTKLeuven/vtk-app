@@ -8,13 +8,13 @@ import { STUDY_AVATAR_FIGURE, STUDY_LOOK_DEFAULT, STUDY_NEW_YEAR_HAT, type AppSt
 import { fetchStudyShop, updateStudyShop } from '../../api/endpoints';
 import { messageFor } from '../../api/useResource';
 import { useFigureImage } from '../../avatar/render';
-import { useNewYear, type NewYearMoment } from '../../blokken/nieuwjaar';
+import { useNewYear, type NewYearMoment } from '../../blokken/middernacht';
 import { t } from '../../i18n';
 import { COLORS, FONTS, KERST, SPACING, TYPE } from '../../theme/tokens';
 import { useSheetOpen } from '../SlideSheet';
 import { Button } from '../ui';
 import { KerstHeuvel, KerstLucht, type Den } from './BlokWerfKerst';
-import { useShowClock, Vuurwerk } from './Vuurwerk';
+import { useShowClock, Vuurwerk } from './Middernacht';
 
 /**
  * Wie op 1 januari om middernacht zat te blokken, krijgt een hoedje (28 december 2026). De server beslist

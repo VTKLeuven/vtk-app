@@ -2,7 +2,7 @@ import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 
 import { installId } from '../installId';
-import { noteServerTime } from '../blokken/nieuwjaar';
+import { noteServerTime } from '../blokken/middernacht';
 import { handleDemoRequest, isDemoSession } from '../demo/demo';
 import { clearCache, clearPref, getPref, setPref } from '../storage';
 import { APP_ERROR, type AppErrorBody } from './contract';

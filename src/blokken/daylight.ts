@@ -3,7 +3,7 @@ import { AppState } from 'react-native';
 
 import { IS_DARK } from '../theme/mode';
 import { SCHEMER } from '../theme/tokens';
-import { useNewYear } from './nieuwjaar';
+import { useNewYear } from './middernacht';
 
 /**
  * Hoe donker het is in Leuven. Daarmee wordt je eiland donker na zonsondergang.

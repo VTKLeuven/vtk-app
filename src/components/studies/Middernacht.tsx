@@ -12,7 +12,7 @@ import Animated, {
   type SharedValue,
 } from 'react-native-reanimated';
 
-import type { NewYearMoment } from '../../blokken/nieuwjaar';
+import type { NewYearMoment } from '../../blokken/middernacht';
 import {
   BURST,
   BURST_KINDS,
@@ -35,21 +35,21 @@ import { PIXEL } from '../../theme/tokens';
  * en dan staat het nieuwe jaar er in vonken. Een halfuur lang, in golven, met een slotstuk.
  *
  * Wat er wanneer hangt, zegt `src/blokken/vuurwerk.ts`. Een knal is een blad met beelden dat achter een
- * venster schuift (`scripts/blokken/vuurwerk.py`), dus de hele show zijn een dertigtal views, op een
+ * venster schuift (`scripts/blokken/middernacht.py`), dus de hele show zijn een dertigtal views, op een
  * eiland van twintig gebouwen even goed als op een van vierhonderd. Alles beweegt op de UI-thread en
  * staat stil zodra je het scherm verlaat. Wie minder beweging vraagt, krijgt een stil beeld zonder
  * aftellen.
  */
 
 const SHEETS: Record<BurstKind, number> = {
-  goud: require('../../../assets/blokken/vuurwerk-goud.png'),
-  blauw: require('../../../assets/blokken/vuurwerk-blauw.png'),
-  rood: require('../../../assets/blokken/vuurwerk-rood.png'),
-  wilg: require('../../../assets/blokken/vuurwerk-wilg.png'),
-  ring: require('../../../assets/blokken/vuurwerk-ring.png'),
-  groen: require('../../../assets/blokken/vuurwerk-groen.png'),
+  goud: require('../../../assets/blokken/middernacht-goud.png'),
+  blauw: require('../../../assets/blokken/middernacht-blauw.png'),
+  rood: require('../../../assets/blokken/middernacht-rood.png'),
+  wilg: require('../../../assets/blokken/middernacht-wilg.png'),
+  ring: require('../../../assets/blokken/middernacht-ring.png'),
+  groen: require('../../../assets/blokken/middernacht-groen.png'),
 };
-const DIGITS: number = require('../../../assets/blokken/vuurwerk-cijfers.png');
+const DIGITS: number = require('../../../assets/blokken/middernacht-cijfers.png');
 const ROWS = Math.ceil(BURST.frames / BURST.columns);
 
 /** De seconden sinds middernacht, op de UI-thread; loopt enkel zolang het scherm open staat. */

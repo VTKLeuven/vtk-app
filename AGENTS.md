@@ -909,9 +909,9 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
   **Oudejaarsnacht** (28 december 2026): van 1 januari 00:00 tot 00:30 in Brussel is er vuurwerk boven elk
   eiland waar leven is en boven de werf, elk jaar vanzelf, met de laatste tien seconden aftellen. Alles volgt
   uit de klok (`src/blokken/vuurwerk.ts`, zonder imports, want burgieclan heeft er een kopie van;
-  `contract:check` kijkt het na), `nieuwjaar.ts` zegt een scherm dat al open stond wanneer het begint en
-  volgt de klok van de server als die van het toestel fout staat, `Vuurwerk.tsx` tekent het, en de bladen
-  maakt `scripts/blokken/vuurwerk.py`. **Wie om middernacht blokte, krijgt de vuurwerkhoed**, die niet te
+  `contract:check` kijkt het na), `middernacht.ts` zegt een scherm dat al open stond wanneer het begint en
+  volgt de klok van de server als die van het toestel fout staat, `Middernacht.tsx` tekent het, en de bladen
+  maakt `scripts/blokken/middernacht.py`. **Wie om middernacht blokte, krijgt de vuurwerkhoed**, die niet te
   koop is: de site beslist dat uit je sessies (`studyNewYear.ts`), geeft hem als `gift` in het overzicht, en
   `BlokNieuwjaar.tsx` toont hem één keer, nooit over een blad of `BlokKlaar` (twee modals tegelijk laten op
   iOS de tab vastlopen, vandaar `useSheetOpen`). **Naspelen**: developer mode aan, en dan onderaan Meer ›

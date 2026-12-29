@@ -8,7 +8,7 @@ import { STUDY_POMODOROS, studyBuildingsFor, type AppPlanning, type AppStudyColl
 import { fetchStudyOverview, updateStudyShop } from '../../api/endpoints';
 import { buildingName, buildingSpan, landmarkLine, minutesOf } from '../../blokken/buildings';
 import { buildingSprite, type Look } from '../../blokken/sprites';
-import { useNewYear } from '../../blokken/nieuwjaar';
+import { useNewYear } from '../../blokken/middernacht';
 import { TOTAL_CLOCK_PREF } from '../../blokken/totalClock';
 import { CAN_LOCK, allowedCount, focusChoice, missingPermissions, setFocusChoice } from '../../focus';
 import { t } from '../../i18n';
@@ -25,7 +25,7 @@ import { CANNOT_LOCK, LockLine, lockRequired } from './BlokSlot';
 import { SubjectPicker, SubjectsEditor } from './BlokVak';
 import { DENNEN_KEUZE, KerstHeuvel, KerstLucht, KERST_LOOK, KERST_NACHT } from './BlokWerfKerst';
 import { FocusContent, FOCUS_TITLE } from './FocusSheet';
-import { useShowClock, Vuurwerk } from './Vuurwerk';
+import { useShowClock, Vuurwerk } from './Middernacht';
 import { useScreenSize } from '../../layout';
 
 /** Wat je koos om te beginnen. */

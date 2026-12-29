@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Het vuurwerk van oudejaarsnacht (28 december 2026): `python3 scripts/blokken/vuurwerk.py`.
+"""Het vuurwerk van oudejaarsnacht (28 december 2026): `python3 scripts/blokken/middernacht.py`.
 
-Elke knal is een blad met `BEELDEN` beelden naast en onder elkaar (`assets/blokken/vuurwerk-*.png`);
-de app schuift dat blad achter een venster van een beeld door (`src/components/studies/Vuurwerk.tsx`).
+Elke knal is een blad met `BEELDEN` beelden naast en onder elkaar (`assets/blokken/middernacht-*.png`);
+de app schuift dat blad achter een venster van een beeld door (`src/components/studies/Middernacht.tsx`).
 Zo kost een knal twee views in plaats van tientallen vonken die elk apart bewegen. Hoe groot een beeld
 is en hoeveel er zijn, staat ook in `src/blokken/vuurwerk.ts`: verander je het hier, dan ook daar.
 
@@ -116,7 +116,7 @@ def ring(aantal, snel, toon, plat=1.0, draai=0.0, duur=1.0):
 def bewaar(naam, blad):
   im = Image.fromarray(blad)
   im = im.resize((im.width * VERGROOT, im.height * VERGROOT), 0)
-  pad = os.path.join(ROOT, f'vuurwerk-{naam}.png')
+  pad = os.path.join(ROOT, f'middernacht-{naam}.png')
   im.save(pad, optimize=True)
   print(naam, im.size, os.path.getsize(pad))
 

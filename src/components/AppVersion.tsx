@@ -2,7 +2,7 @@ import Constants, { ExecutionEnvironment } from 'expo-constants';
 import { useRef } from 'react';
 import { Alert, Platform, Pressable, StyleSheet, Text } from 'react-native';
 
-import { rehearseNewYear, REHEARSAL_SECONDS } from '../blokken/nieuwjaar';
+import { rehearseNewYear, REHEARSAL_SECONDS } from '../blokken/middernacht';
 import { isDevMode, setDevMode, useDevMode } from '../devMode';
 
 import type { AppLocale } from '../api/contract';

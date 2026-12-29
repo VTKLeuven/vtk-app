@@ -10,7 +10,7 @@ import { countedSince, liveBuild, nextBuilding, type LiveBuild } from '../../blo
 import { TOTAL_CLOCK_PREF } from '../../blokken/totalClock';
 import { skyColor, useDarkness } from '../../blokken/daylight';
 import { themeToday } from '../../blokken/kerst';
-import { useNewYear } from '../../blokken/nieuwjaar';
+import { useNewYear } from '../../blokken/middernacht';
 import { lookAt } from '../../blokken/sprites';
 import { CAN_LOCK, missingPermissions, setFocusChoice } from '../../focus';
 import { t } from '../../i18n';
@@ -27,7 +27,7 @@ import { TaskList } from './BlokTaken';
 import { SubjectPicker } from './BlokVak';
 import { DENNEN_WERF, KerstHeuvel, KerstLucht, KERST_LOOK, KERST_NACHT } from './BlokWerfKerst';
 import { FocusSheet } from './FocusSheet';
-import { useShowClock, Vuurwerk, VuurwerkRuimte } from './Vuurwerk';
+import { useShowClock, Vuurwerk, VuurwerkRuimte } from './Middernacht';
 
 /** "54:12", en "1:04:12" boven het uur. Met `inMinutes` lopen de minuten door: "64:12". */
 export function shortClock(seconds: number, inMinutes = false): string {
@@ -39,7 +39,7 @@ export function shortClock(seconds: number, inMinutes = false): string {
 }
 
 /**
- * Zoveel lucht komt er op oudejaarsnacht boven de werf bij, voor het vuurwerk (`Vuurwerk.tsx`). `height` is
+ * Zoveel lucht komt er op oudejaarsnacht boven de werf bij, voor het vuurwerk (`Middernacht.tsx`). `height` is
  * zonder de randen van het toestel. Op een klein scherm komt er niets bij: Pauze en Stoppen blijven boven
  * de tabbalk staan.
  */
