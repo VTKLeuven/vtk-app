@@ -92,6 +92,8 @@ import type {
   AppStudyRuinCart,
   AppStudyGroupRuins,
   AppStudyKeepsakes,
+  AppStudyPhoto,
+  AppStudyPhotoRequest,
   AppStudyWall,
   AppStudyWallPixel,
   AppStudyLandmarkKey,
@@ -770,6 +772,11 @@ export function fetchStudyWall(groupId: string): Promise<AppStudyWall> {
 
 export function paintStudyWall(groupId: string, pixels: AppStudyWallPixel[]): Promise<AppStudyWall> {
   return apiFetch(appApi(`/studeren/groepen/${encodeURIComponent(groupId)}/muur`), { method: 'POST', body: { pixels } });
+}
+
+/** De groepsfoto, getekend en bijgehouden door vtk.be. Duurt het te lang, dan is het toestel zelf al bezig. */
+export function fetchStudyPhoto(input: AppStudyPhotoRequest): Promise<AppStudyPhoto> {
+  return apiFetch(appApi('/studeren/groepsfoto'), { method: 'POST', body: input, timeout: 20_000 });
 }
 
 /** Alles wat je ooit op je eiland kreeg: je plakboek en je boeket. */

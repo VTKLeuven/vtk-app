@@ -15,7 +15,9 @@ import Animated, {
 import Svg, { Path } from 'react-native-svg';
 
 import type { AppStudyLook } from '../../api/contract';
-import { useFigureImage, useGroupPhoto, type GroupPhoto } from '../../avatar/render';
+import { INLINE_SCALE, photoScale, type GroupPhoto } from '../../avatar/photo';
+import { useFigureImage, useGroupPhoto } from '../../avatar/render';
+import '../../blokken/groepsfoto';
 import { t } from '../../i18n';
 import { COLORS, FONTS, PIXEL, RADIUS, SPACING, TYPE } from '../../theme/tokens';
 import { CARD_SHADOW } from '../HomeSection';
@@ -52,9 +54,6 @@ function withFigure(members: PhotoMember[]) {
     .map((member) => ({ id: member.userId, name: member.name, look: member.look, holdsHandWith: member.holdsHandWith }));
 }
 
-/** Hoe scherp de foto getekend wordt: in de lijst, en over het hele scherm om in te zoomen. */
-const INLINE_SCALE = 3;
-const zoomScale = (count: number) => (count > 30 ? INLINE_SCALE : count > 18 ? 4 : 5);
 const EMPTY_PEOPLE: ReturnType<typeof withFigure> = [];
 /** Hoeveel punten per pixel een panorama krijgt in de kaart: een hoofd zo'n 25 punten breed. */
 const WIDE_FACTOR = 1.75;
@@ -151,7 +150,7 @@ function GroupPhotoViewer({
   onClose: () => void;
 }) {
   const [picked, setPicked] = useState<string | null>(null);
-  const scale = zoomScale(people.length);
+  const scale = photoScale(people.length);
   const sharp = useGroupPhoto(scale === INLINE_SCALE ? EMPTY_PEOPLE : people, scale);
   const shown = sharp ?? photo;
   const name = people.find((person) => person.id === picked)?.name;

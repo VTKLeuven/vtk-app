@@ -67,6 +67,15 @@ if (mode === 'sync') {
     process.exit(1);
   }
   console.log('Contract gelijk aan vtk-website-new.');
+  // vtk.be tekent de groepsfoto met een kopie van `src/avatar/`; hier is de app de bron.
+  const sync = join(website, 'scripts/sync-avatar.mjs');
+  if (existsSync(sync)) {
+    const run = spawnSync(process.execPath, [sync, '--check'], { stdio: 'inherit', env: { ...process.env, VTK_APP_DIR: root } });
+    if (run.status !== 0) {
+      console.error('De tekencode op vtk.be loopt achter. Draai daar `node scripts/sync-avatar.mjs`.');
+      process.exit(1);
+    }
+  }
 } else {
   console.error('Gebruik: node scripts/contract.mjs sync|check [--strict]');
   process.exit(2);

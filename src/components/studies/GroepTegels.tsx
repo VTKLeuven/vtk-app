@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
-import { memo, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { memo, useMemo } from 'react';
+import { StyleSheet, View } from 'react-native';
 
 import type { AppStudyGroup, AppStudyGroupExams } from '../../api/contract';
 import { fetchStudyGroupExams } from '../../api/endpoints';
@@ -15,13 +15,10 @@ import { IS_EN, LANG, t } from '../../i18n';
 import { monthWeeks } from '../../planning/blok';
 import { IS_DARK } from '../../theme/mode';
 import { COLORS, FONTS, PIXEL, SPACING } from '../../theme/tokens';
-import { CARD_SHADOW } from '../HomeSection';
 import { Island } from './BlokEiland';
 import { GroupPhotoTile } from './Figuur';
 import { islandLabel, type GroupIsland } from './GroepEiland';
-
-/** Even hoog in elke tegel, zodat de vier gelijk staan. */
-const PICTURE = 116;
+import { PICTURE, Tile, TileGrid } from './Tegel';
 
 /**
  * Onder de ranglijst van een groep (29 december 2026): haar examens, eiland, muur en foto als vier
@@ -68,49 +65,9 @@ export const GroupTiles = memo(function GroupTiles({
     </GroupPhotoTile>,
   ];
   return (
-    <View style={styles.grid}>
-      <View style={styles.row}>{tiles.slice(0, 2)}</View>
-      <View style={styles.row}>{tiles.slice(2)}</View>
-    </View>
+    <TileGrid>{tiles}</TileGrid>
   );
 });
-
-function Tile({
-  title,
-  label = title,
-  fill = COLORS.paper2,
-  onPress,
-  children,
-}: {
-  title: string;
-  label?: string;
-  fill?: string;
-  onPress: () => void;
-  children: (width: number) => React.ReactNode;
-}) {
-  const [width, setWidth] = useState(0);
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      onPress={onPress}
-      style={({ pressed }) => [styles.tile, pressed && styles.pressed]}
-    >
-      <View
-        style={[styles.picture, { backgroundColor: fill }]}
-        pointerEvents="none"
-        accessibilityElementsHidden
-        importantForAccessibility="no-hide-descendants"
-        onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
-      >
-        {width > 0 ? children(width) : null}
-      </View>
-      <Text style={styles.title} numberOfLines={1}>
-        {title}
-      </Text>
-    </Pressable>
-  );
-}
 
 export const islandSky = (dusk: number) => skyColor(!IS_DARK && isChristmas() ? PIXEL.tiles.sky : COLORS.paper2, COLORS.band, dusk);
 
@@ -173,14 +130,8 @@ function ExamsPicture({ group }: { group: AppStudyGroup }) {
 }
 
 const styles = StyleSheet.create({
-  grid: { gap: SPACING.md },
-  row: { flexDirection: 'row', gap: SPACING.md },
-  tile: { flex: 1, minWidth: 0, padding: 10, paddingBottom: 12, gap: 10, borderRadius: 20, backgroundColor: COLORS.raised, ...CARD_SHADOW },
-  picture: { height: PICTURE, borderRadius: 12, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
-  title: { fontFamily: FONTS.semibold, fontSize: 15, color: COLORS.strong, paddingHorizontal: 4 },
   island: { maxHeight: PICTURE - 6, justifyContent: 'flex-end', overflow: 'hidden' },
   dim: { opacity: 0.55 },
-  pressed: { opacity: 0.6 },
 
   calendar: { height: PICTURE, aspectRatio: CALENDAR.w / CALENDAR.h },
 });

@@ -25,7 +25,7 @@ const I18N =
 
 const REACT =
   'data:text/javascript,' +
-  encodeURIComponent(`export const useEffect = () => {}; export const useState = (value) => [value, () => {}];`);
+  encodeURIComponent(`export const useEffect = () => {}; export const useMemo = (make) => make(); export const useState = (value) => [value, () => {}];`);
 
 register(
   'data:text/javascript,' +

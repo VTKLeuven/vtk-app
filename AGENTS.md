@@ -449,8 +449,13 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
   de andere Mijn Leuven (`leuven`: alles over jou, met doelen, verzameling en winkel).
   Onder "Waaraan werk je?" staan je favorieten (ster, op het toestel) boven de vakken
   per semester, met het lopende open (`src/blokken/subjects.ts`).
-  Onder die twee tegels staan Verzameling en Winkel (`ShowcaseTiles`), laag op Blokken
-  en groot op Mijn Leuven. Loopt je teller, dan staan enkel je groep en Mijn Leuven als rij onder de
+  Onder die twee tegels staan Verzameling en Winkel (`ShowcaseTiles`), laag op Blokken.
+  **Mijn Leuven is je eiland met tegels eronder** (29 december 2026, voorstel 1 uit
+  https://claude.ai/artifact/Y9nr8bAqkzakj85pXY7HFj, zoals het scherm van een groep): Week, Bouwwerk, Verzameling,
+  Winkel, Plakboek en Boeket (`LeuvenTegels.tsx`, de tegel zelf in `Tegel.tsx`), elk een beeld en enkel een naam.
+  Een tik op het eiland opent `mijn-eiland` (je vogel, wie op bezoek kwam, wat je bouwde), en `jouw-week` en
+  `bouwwerk` zijn de andere twee schermen erachter; het eiland zelf is `MijnEiland.tsx` op beide. Alles stond
+  tot dan onder elkaar, ruim drie schermen lang: zet er dus geen lijst, kaart of regel uitleg meer bij. Loopt je teller, dan staan enkel je groep en Mijn Leuven als rij onder de
   werf (26 december 2026; tot dan enkel je groep). Zet op Blokken zelf niets meer bij; de gebruiker vond de
   eerste versie veel te druk. Maar **verstop of schrap op de groep en Mijn Leuven
   niets**: die twee dragen alles wat vroeger onder de teller stond. (Wie op een
@@ -1091,7 +1096,13 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
   achteraan zou de rij ervoor ze verbergen, dus een koppel staat altijd vooraan. Vanaf `WIDE_FROM` (19) mensen is ze een
   panorama in twee of drie rijen waar je in de kaart door veegt: het praesidium is met tachtig, en
   verkleind tot de kaart was niemand nog te herkennen;
-  in de praesidiumgroep ook per post, in het blad van die post. Een rij staat 21 px hoger dan de rij ervoor, zodat elk gezicht met de schouders boven
+  in de praesidiumgroep ook per post, in het blad van die post. **vtk.be tekent de foto en houdt ze bij** (29 december
+  2026, `POST /studeren/groepsfoto`, `studyPhoto.ts` op de site), want met tachtig mensen deed een telefoon er
+  seconden over: de app stuurt enkel de figuren (nooit van wie ze zijn), en bewaart de laatste foto van elke groep, zodat
+  ze er bij het openen meteen staat (`src/blokken/groepsfoto.ts`). Antwoordt de site niet binnen anderhalve seconde, dan
+  begint het toestel zelf (`useGroupPhoto`). De site tekent met een kopie van `photo.ts`, `voxel.ts`, `png.ts` en
+  `stukken/`: verandert daar iets, draai dan in vtk-website-new `node scripts/sync-avatar.mjs`; `contract:check` kijkt het
+  na. Een nieuw stuk dat de site nog niet kent, tekent het toestel zelf. Een rij staat 21 px hoger dan de rij ervoor, zodat elk gezicht met de schouders boven
   de haren vooraan uitkomt, en de grootsten staan achteraan (12 december 2026). Een neus is een
   schaduwpixel en geen blokje, lang haar hangt onder de schouder enkel achter de rug, en een
   fleece of hoodie (`los` in `TOPS`) heeft geen taille: anders vulde het logo van de praesidiumtrui
