@@ -16,6 +16,7 @@ import { useMiniWalker } from '../../avatar/render';
 import { guestSprites, placeVenue, runnerSprites, RUNNER_KINDS } from '../../blokken/feest';
 import { flightOf, isChristmas, skyFor, sleighPixel } from '../../blokken/kerst';
 import { islandLayout, placedAt } from '../../blokken/layout';
+import { useNewYear } from '../../blokken/nieuwjaar';
 import {
   carSprite,
   figureSprite,
@@ -39,6 +40,7 @@ import { PIXEL } from '../../theme/tokens';
 import type { Placed, Plot } from '../../blokken/layout';
 import { BlokFeest } from './BlokFeest';
 import { BUBBLE_ROOM, Kerstman, SleighShadow, type Sky } from './Kerstman';
+import { FIREWORK_SKY, Vuurwerk } from './Vuurwerk';
 
 /**
  * Het eiland: een stad zoals Leuven, met een ring, kromme straten en de Dijle (december
@@ -59,6 +61,8 @@ const PEOPLE = 5;
 /** Hoe hoog de straat en de stoep liggen (`LAND` in `kaart.py`). */
 const ROAD = 3;
 const PAVEMENT = 4;
+/** Zo donker (van 0 tot 1) moet het zijn voor vuurwerk. */
+const FIREWORKS_FROM = 0.7;
 /** Een easter egg is klein; zoveel punten is hij minstens om aan te tikken. */
 const TOUCH = 48;
 /** Telkens even ver gedraaid, te beginnen bij `x+`. */
@@ -212,6 +216,10 @@ export const Island = memo(function Island({
   // Op kerstdag vliegt de kerstman over elke stad waar verkeer is (`Kerstman.tsx`), en krijgt ze wat meer lucht.
   const christmas = alive && isChristmas();
   const flight = useMemo(() => (christmas ? flightOf(plan) : null), [christmas, plan]);
+  // Op oudejaarsnacht en nieuwjaarsdag gaat er vuurwerk af boven elke stad, zodra het donker is (`Vuurwerk.tsx`).
+  // De lucht ervoor staat er ook als het eiland even stilligt, anders verspringt het scherm eronder.
+  const newYear = useNewYear();
+  const fireworks = duskOf(stableLook) >= FIREWORKS_FROM ? newYear : null;
   const grow = Math.min(1.5, Math.max(1, 1 / scale));
   const placed = useMemo(() => placeFigures(figures, buildings, stableLook, grow), [figures, buildings, stableLook, grow]);
   const headroom = useMemo(
@@ -221,8 +229,9 @@ export const Island = memo(function Island({
         ...placed.map((figure) => -figure.top),
         venue ? -venue.top : 0,
         flight ? skyFor(flight, plan, sleighPixel(scale, grow) / scale) + BUBBLE_ROOM / scale : 0,
+        fireworks ? FIREWORK_SKY * ground.w : 0,
       ),
-    [room, placed, venue, flight, plan, scale, grow],
+    [room, placed, venue, flight, plan, scale, grow, fireworks, ground.w],
   );
 
   const { moves, guests, plaza } = useMemo(() => {
@@ -348,6 +357,7 @@ export const Island = memo(function Island({
           label,
           plaza ? t(`Er loopt een parade rond ${buildingName(plaza.key)}.`, `There is a parade around ${buildingName(plaza.key)}.`) : null,
           flight ? t('De kerstman vliegt erover.', 'Santa is flying over it.') : null,
+          fireworks ? t('Er is vuurwerk boven de stad.', 'There are fireworks above the city.') : null,
           festivity && venue ? t(`Vandaag staat ${festivity.title} in de stad.`, `${festivity.title} is in town today.`) : null,
         ]
           .filter(Boolean)
@@ -433,6 +443,9 @@ export const Island = memo(function Island({
             )
           : null}
         {flight && sky ? <Kerstman flight={flight} sky={sky} look={stableLook} still={still} /> : null}
+        {fireworks && alive ? (
+          <Vuurwerk newYear={fireworks} clock={clock} still={still} width={width} height={(headroom + ground.h) * scale} />
+        ) : null}
       </View>
       {onPlot ? (
         <Pressable

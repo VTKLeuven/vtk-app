@@ -6,6 +6,7 @@ import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-na
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { skyColor } from '../../blokken/daylight';
+import { useNewYear } from '../../blokken/nieuwjaar';
 import { t } from '../../i18n';
 import { COLORS, FONTS, PIXEL, RADIUS, SPACING, TYPE } from '../../theme/tokens';
 import { IslandViewerContext } from './BlokEiland';
@@ -194,12 +195,14 @@ function Chrome({
   onClose: () => void;
 }) {
   const insets = useSafeAreaInsets();
+  const phase = useNewYear()?.phase;
+  const wish = phase === 'middernacht' || phase === 'nieuwjaar' ? t('Gelukkig nieuwjaar!', 'Happy New Year!') : null;
   return (
     <>
       <View style={[styles.bar, { top: insets.top + SPACING.sm }]} pointerEvents="box-none">
         <View style={styles.titles} pointerEvents="none">
           <Text style={[styles.title, night && styles.light]}>{title}</Text>
-          <Text style={[styles.hint, night && styles.light]}>{tappable ? t('Knijp om te zoomen, tik op een gebouw.', 'Pinch to zoom, tap a building.') : t('Knijp om te zoomen, sleep om rond te kijken.', 'Pinch to zoom, drag to look around.')}</Text>
+          <Text style={[styles.hint, night && styles.light]}>{wish ? wish : tappable ? t('Knijp om te zoomen, tik op een gebouw.', 'Pinch to zoom, tap a building.') : t('Knijp om te zoomen, sleep om rond te kijken.', 'Pinch to zoom, drag to look around.')}</Text>
         </View>
         <Pressable accessibilityRole="button" accessibilityLabel={t('Sluiten', 'Close')} onPress={onClose} hitSlop={10} style={styles.close}>
           <X color={COLORS.strong} size={22} />

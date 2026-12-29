@@ -906,6 +906,13 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
   enkel een beeld: het thema dat je kocht blijft wat de server zegt, en de winkel
   (`blok-winkel.tsx`) toont elk thema zoals het is, dus gebruik daar geen `themeToday`. Testen
   doe je door de datum van het toestel op 25 december te zetten.
+  **Oud en nieuw** (29 december 2026, 5A en 5B uit https://claude.ai/artifact/AVSwND5KzToAVpHu7XeJPN,
+  `src/blokken/nieuwjaar.ts` en `Vuurwerk.tsx`): boven elk eiland gaat er op 31 december vanaf het
+  donker af en toe een pijl af, de laatste tien seconden tellen af in de lucht, om middernacht is er
+  een half uur groot vuurwerk, en heel 1 januari staat het nieuwe jaar in vonken boven de stad, die
+  daarvoor die dag nacht blijft (`useDarkness`). Het jaartal komt uit de datum, dus er hoeft nooit
+  iets aangepast te worden. De ontploffingen en de tien cijfers zijn vellen met beelden uit
+  `scripts/blokken/vuurwerk.py`. Geen uitleg erbij; dat vroeg de gebruiker zo.
   Berichten tussen groepsgenoten hebben grenzen op de server (`studyNudges.ts`).
   **Op bezoek en de haan en de uil** (december 2026): een groepsgenoot laat op je eiland een
   bloem, tekening of briefje achter (`bezoek/[id]`, `BlokBezoek.tsx`, `studyNotes.ts` op de site),
