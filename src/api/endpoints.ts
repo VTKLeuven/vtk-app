@@ -765,7 +765,7 @@ export function fetchStudyGroupRuins(groupId: string): Promise<AppStudyGroupRuin
   return apiFetch(appApi(`/studeren/groepen/${encodeURIComponent(groupId)}/puin`));
 }
 
-/** De muur van een groep: samen één tekening, een pixel per kwartier studeren. */
+/** De muur van een groep: samen één tekening, een pixel per tien minuten studeren. */
 export function fetchStudyWall(groupId: string): Promise<AppStudyWall> {
   return apiFetch(appApi(`/studeren/groepen/${encodeURIComponent(groupId)}/muur`));
 }

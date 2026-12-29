@@ -4,7 +4,7 @@ import { Alert, AppState, RefreshControl, StyleSheet, Text, View, type GestureRe
 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { STUDY_DRAWING_PALETTE, STUDY_WALL_BATCH, type AppStudyWall, type AppStudyWallErrorCode } from '../../api/contract';
+import { STUDY_DRAWING_PALETTE, STUDY_WALL_BATCH, STUDY_WALL_PIXEL_SECONDS, type AppStudyWall, type AppStudyWallErrorCode } from '../../api/contract';
 import { ApiError } from '../../api/client';
 import { fetchStudyWall, paintStudyWall } from '../../api/endpoints';
 import { messageFor, useResource } from '../../api/useResource';
@@ -19,6 +19,12 @@ import { Button, ErrorState, Loading, StaleNotice } from '../../components/ui';
 import { t } from '../../i18n';
 import { useScreenSize, useWide } from '../../layout';
 import { COLORS, SPACING, TYPE } from '../../theme/tokens';
+
+const PIXEL_MINUTES = STUDY_WALL_PIXEL_SECONDS / 60;
+const PIXEL_RULE = t(
+  `Je krijgt een pixel voor elke ${PIXEL_MINUTES} minuten dat je studeert.`,
+  `You get a pixel for every ${PIXEL_MINUTES} minutes you study.`,
+);
 
 /** Zoveel pixels breed en hoog is het stuk waarin je tekent. */
 const VIEW = 25;
@@ -366,8 +372,17 @@ function Wall({
         </View>
         <View style={styles.side}>
           <Text style={styles.title}>{left === 1 ? t('Nog 1 pixel', '1 pixel left') : t(`Nog ${left} pixels`, `${left} pixels left`)}</Text>
-          {left === 0 && pending.size === 0 ? <Text style={styles.hint}>{nextPixelText(wall)}</Text> : null}
-          {pending.size > 0 ? <Button label={t('Bewaren', 'Save')} onPress={save} busy={busy} /> : null}
+          {/* De knop komt over de uitleg, zodat het tekenblad eronder niet verschuift bij je eerste pixel. */}
+          <View style={styles.under}>
+            <Text style={[styles.hint, pending.size > 0 && styles.hidden]} accessibilityElementsHidden={pending.size > 0}>
+              {left === 0 && pending.size === 0 ? nextPixelText(wall) : PIXEL_RULE}
+            </Text>
+            {pending.size > 0 ? (
+              <View style={styles.save}>
+                <Button label={t('Bewaren', 'Save')} onPress={save} busy={busy} />
+              </View>
+            ) : null}
+          </View>
         </View>
       </View>
 
@@ -425,5 +440,8 @@ const styles = StyleSheet.create({
   side: { flex: 1, minWidth: 0, gap: SPACING.sm },
   title: { ...TYPE.cardTitle, color: COLORS.ink },
   hint: { ...TYPE.small, color: COLORS.muted },
+  under: { minHeight: 52 },
+  hidden: { opacity: 0 },
+  save: { position: 'absolute', top: 0, left: 0, right: 0 },
   card: { backgroundColor: COLORS.raised, borderRadius: 20, padding: SPACING.md, gap: SPACING.md, alignItems: 'center', ...CARD_SHADOW },
 });

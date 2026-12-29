@@ -1045,7 +1045,7 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
   `scripts/blokken/boeket.py`, waar elke bloem komt staat in `src/blokken/boeket.ts` (drie maten papier,
   hoogstens 110 bloemen). Zet er geen aantallen of uitleg bij: dat wilde de gebruiker uitdrukkelijk niet.
   **De muur van een groep** (29 december 2026, 3A uit hetzelfde canvas): samen één tekening, een pixel per
-  kwartier studeren, in `muur/[id].tsx` en op een vrij perceel van het eiland van de groep
+  tien minuten studeren, in `muur/[id].tsx` en op een vrij perceel van het eiland van de groep
   (`src/blokken/muur.ts` tekent ze op het toestel). Ze groeit met hoeveel leden er de laatste week
   studeerden, van 64 bij 32 tot 256 bij 128 (`studyWallScale`), en wordt nooit kleiner. Een plaats telt
   daarom vanaf het midden. Je tekent in een stuk van 25 bij 25; het kader op de hele muur erboven kiest
