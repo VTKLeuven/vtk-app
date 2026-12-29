@@ -1,18 +1,16 @@
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { RefreshControl, StyleSheet } from 'react-native';
 
-import { buildingName } from '../blokken/buildings';
 import { themeToday } from '../blokken/kerst';
+import { markVisitsSeen } from '../blokken/seenVisits';
 import { HeadScroll } from '../components/HeadScroll';
 import { YellowHead } from '../components/YellowHead';
-import { NoteRow, sharedGroupId } from '../components/studies/BlokBezoek';
 import { PERIODS } from '../components/studies/BlokPeriode';
 import { MyBirdsCard } from '../components/studies/BlokVogels';
-import { Builds, MyIslandSection, removeNote, useMyIsland, type MyIslandView } from '../components/studies/MijnEiland';
-import { CardList, SectionHeading } from '../components/ui';
+import { Builds, MyIslandSection, useMyIsland, VisitList, type MyIslandView } from '../components/studies/MijnEiland';
+import { SectionHeading } from '../components/ui';
 import { t } from '../i18n';
-import { useTabRouter } from '../navigation';
 import { COLORS, SPACING } from '../theme/tokens';
 
 /**
@@ -21,13 +19,17 @@ import { COLORS, SPACING } from '../theme/tokens';
  */
 export default function MijnEilandScreen() {
   const params = useLocalSearchParams<{ periode?: string; terug?: string }>();
-  const router = useTabRouter();
   const [view, setView] = useState<MyIslandView>(() => ({
     period: PERIODS.find((entry) => entry.value === params.periode)?.value ?? 'week',
     back: Math.max(0, Number.parseInt(params.terug ?? '0', 10) || 0),
   }));
   const mine = useMyIsland(view);
   const { city, overview, resource, reloadAll } = mine;
+
+  // Hier staan ze eronder, dus dan heb je ze gezien.
+  useEffect(() => {
+    if (city?.notes) markVisitsSeen(city.notes);
+  }, [city?.notes]);
 
   const opened = useRef(false);
   useFocusEffect(
@@ -58,21 +60,7 @@ export default function MijnEilandScreen() {
       {city?.notes && city.notes.length > 0 ? (
         <>
           <SectionHeading>{t('Op bezoek geweest', 'Visitors')}</SectionHeading>
-          <CardList>
-            {city.notes.map((note) => {
-              const groupId = sharedGroupId(overview, note.from.userId);
-              const built = city.builds.find((build) => build.id === note.buildId);
-              return (
-                <NoteRow
-                  key={note.id}
-                  note={note}
-                  building={built ? buildingName(built.building) : null}
-                  onVisit={groupId ? () => router.push(`/bezoek/${note.from.userId}?groep=${encodeURIComponent(groupId)}`) : undefined}
-                  onRemove={note.removable ? () => removeNote(note, () => void resource.reload()) : undefined}
-                />
-              );
-            })}
-          </CardList>
+          <VisitList city={city} overview={overview} onRemoved={() => void resource.reload()} />
         </>
       ) : null}
       {city && city.builds.length > 0 ? (

@@ -30,17 +30,21 @@ import { skyColor, useDarkness } from '../../blokken/daylight';
 import { useFestivity } from '../../blokken/feest';
 import { useStudyOverview } from '../../blokken/keepAlive';
 import { isChristmas, themeToday } from '../../blokken/kerst';
+import { markVisitsSeen, useNewVisits } from '../../blokken/seenVisits';
 import { lookAt } from '../../blokken/sprites';
 import { useStrollers, type Stroller } from '../../blokken/stroll';
 import { formatSpan } from '../../format';
 import { IS_EN, t } from '../../i18n';
 import { useScreenSize } from '../../layout';
+import { useTabRouter } from '../../navigation';
 import { useApp } from '../../state/app';
 import { IS_DARK } from '../../theme/mode';
 import { COLORS, FONTS, PIXEL, SPACING, TYPE } from '../../theme/tokens';
+import { Sheet } from '../planning/PlanningSheets';
 import { Card, CardList, ErrorState, Loading, StaleNotice } from '../ui';
+import { CARD_SHADOW } from '../HomeSection';
 import { VisitorSheet } from './BlokBezoeker';
-import { noteFigures } from './BlokBezoek';
+import { noteFigures, NoteRow, sharedGroupId } from './BlokBezoek';
 import { shopErrorText } from './BlokDoelen';
 import { Island, type IslandFigure, type IslandPerson } from './BlokEiland';
 import { PERIODS, PeriodStepper, PeriodSwipe, rangeText } from './BlokPeriode';
@@ -213,6 +217,13 @@ export function MyIslandSection({
   const pickedLandmark = city?.landmarks?.find((landmark) => landmark.key === picked) ?? null;
 
   const notes = city?.notes?.length ?? 0;
+  const fresh = useNewVisits(city?.notes);
+  // De bezoekjes in een blad, met welke er nieuw waren toen je het opende: vanaf dan zijn ze gezien.
+  const [visits, setVisits] = useState<ReadonlySet<string> | null>(null);
+  const openVisits = () => {
+    setVisits(new Set(fresh.map((note) => note.id)));
+    markVisitsSeen(city?.notes ?? []);
+  };
 
   return (
     <>
@@ -269,7 +280,7 @@ export function MyIslandSection({
             >
               <Maximize2 color={COLORS.strong} size={16} />
             </Pressable>
-            {/* Puin ruim je op het grote eiland, wat iemand achterliet lees je op de pagina van je eiland. */}
+            {/* Puin ruim je op het grote eiland, wat iemand achterliet lees je in een blad. */}
             {ruins > 0 ? (
               <Pill
                 side="left"
@@ -278,7 +289,20 @@ export function MyIslandSection({
               />
             ) : null}
             {onOpen && notes > 0 ? (
-              <Pill side="right" label={notes === 1 ? t('1 bezoekje', '1 visit') : t(`${notes} bezoekjes`, `${notes} visits`)} onPress={onOpen} />
+              <Pill
+                side="right"
+                label={
+                  fresh.length > 0
+                    ? fresh.length === 1
+                      ? t('1 nieuw bezoekje', '1 new visit')
+                      : t(`${fresh.length} nieuwe bezoekjes`, `${fresh.length} new visits`)
+                    : notes === 1
+                      ? t('1 bezoekje', '1 visit')
+                      : t(`${notes} bezoekjes`, `${notes} visits`)
+                }
+                fresh={fresh.length > 0}
+                onPress={openVisits}
+              />
             ) : null}
           </View>
           {city.builds.length === 0 && !city.landmarks?.length ? (
@@ -290,6 +314,9 @@ export function MyIslandSection({
       )}
 
       {find ? <VisitorSheet find={find} onClose={() => setFind(null)} /> : null}
+      <Sheet visible={visits !== null && notes > 0} title={t('Op bezoek geweest', 'Visitors')} onClose={() => setVisits(null)}>
+        {city ? <VisitList city={city} overview={overview} fresh={visits} onLeave={() => setVisits(null)} onRemoved={() => void resource.reload()} /> : null}
+      </Sheet>
       {zoomed && city ? (
         <EilandViewer
           title={t('Mijn Leuven', 'My Leuven')}
@@ -331,16 +358,63 @@ export function MyIslandSection({
   );
 }
 
-/** Een klein woord op het eiland zelf: er ligt puin, of er kwam iemand op bezoek. */
-function Pill({ side, label, onPress }: { side: 'left' | 'right'; label: string; onPress: () => void }) {
+/** Wie er op bezoek kwam en wat die achterliet, het nieuwste eerst: in een blad op Mijn Leuven, en op de pagina van je eiland. */
+export function VisitList({
+  city,
+  overview,
+  fresh = null,
+  onLeave,
+  onRemoved,
+}: {
+  city: AppStudyCity;
+  overview: AppStudyOverview | null;
+  /** Welke je nog niet zag. */
+  fresh?: ReadonlySet<string> | null;
+  /** Je gaat naar iemands eiland: een blad sluit dan eerst. */
+  onLeave?: () => void;
+  onRemoved: () => void;
+}) {
+  const router = useTabRouter();
+  return (
+    <CardList>
+      {[...(city.notes ?? [])].reverse().map((note) => {
+        const groupId = sharedGroupId(overview, note.from.userId);
+        const built = city.builds.find((build) => build.id === note.buildId);
+        return (
+          <NoteRow
+            key={note.id}
+            note={note}
+            building={built ? buildingName(built.building) : null}
+            fresh={fresh?.has(note.id)}
+            onVisit={
+              groupId
+                ? () => {
+                    onLeave?.();
+                    router.push(`/bezoek/${note.from.userId}?groep=${encodeURIComponent(groupId)}`);
+                  }
+                : undefined
+            }
+            onRemove={note.removable ? () => removeNote(note, onRemoved) : undefined}
+          />
+        );
+      })}
+    </CardList>
+  );
+}
+
+/**
+ * Een klein woord op het eiland zelf: er ligt puin, of er kwam iemand op bezoek. Is er iets nieuws bij (`fresh`), dan
+ * is het geel en groter.
+ */
+function Pill({ side, label, fresh = false, onPress }: { side: 'left' | 'right'; label: string; fresh?: boolean; onPress: () => void }) {
   return (
     <Pressable
       accessibilityRole="button"
       onPress={onPress}
       hitSlop={10}
-      style={({ pressed }) => [styles.pill, side === 'left' ? styles.pillLeft : styles.pillRight, pressed && styles.pressed]}
+      style={({ pressed }) => [styles.pill, side === 'left' ? styles.pillLeft : styles.pillRight, fresh && styles.pillFresh, pressed && styles.pressed]}
     >
-      <Text style={styles.pillText} numberOfLines={1}>
+      <Text style={[styles.pillText, fresh && styles.pillTextFresh]} numberOfLines={1}>
         {label}
       </Text>
     </Pressable>
@@ -647,4 +721,6 @@ const styles = StyleSheet.create({
   pillLeft: { left: SPACING.sm },
   pillRight: { right: SPACING.sm },
   pillText: { fontFamily: FONTS.semibold, fontSize: 13, color: COLORS.strong },
+  pillFresh: { height: 38, paddingHorizontal: 16, borderRadius: 19, backgroundColor: COLORS.yellow, ...CARD_SHADOW },
+  pillTextFresh: { fontFamily: FONTS.bold, fontSize: 15, color: COLORS.onYellow },
 });

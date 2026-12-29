@@ -120,10 +120,13 @@ function what(note: AppStudyNote, building: string | null): string {
 export function NoteRow({
   note,
   building,
+  fresh = false,
   onVisit,
   onRemove,
 }: {
   note: AppStudyNote;
+  /** Je zag het nog niet: een geel woordje ernaast. */
+  fresh?: boolean;
   building: string | null;
   onVisit?: () => void;
   onRemove?: () => void;
@@ -138,7 +141,10 @@ export function NoteRow({
           <FigureTile figure={note.kind} tile={NOTE_TILES[note.kind]} />
         )}
         <View style={styles.body}>
-          <Text style={styles.title}>{t(`${note.from.name} was op bezoek`, `${note.from.name} came by`)}</Text>
+          <View style={styles.titleRow}>
+            <Text style={[styles.title, styles.shrink]}>{t(`${note.from.name} was op bezoek`, `${note.from.name} came by`)}</Text>
+            {fresh ? <Text style={styles.fresh}>{t('Nieuw', 'New')}</Text> : null}
+          </View>
           <Text style={styles.line}>{what(note, building)}</Text>
         </View>
       </WhoRow>
@@ -182,6 +188,19 @@ const styles = StyleSheet.create({
   body: { flex: 1, minWidth: 0, gap: 4 },
   below: { gap: 4, paddingLeft: INDENT },
   title: { fontFamily: FONTS.semibold, fontSize: 16, color: COLORS.ink },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  shrink: { flexShrink: 1 },
+  fresh: {
+    fontFamily: FONTS.bold,
+    fontSize: 12,
+    lineHeight: 16,
+    color: COLORS.onYellow,
+    backgroundColor: COLORS.yellow,
+    borderRadius: 8,
+    overflow: 'hidden',
+    paddingHorizontal: 7,
+    paddingVertical: 1,
+  },
   line: { ...TYPE.body, color: COLORS.body },
   quote: {
     ...TYPE.body,

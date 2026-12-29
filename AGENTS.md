@@ -453,6 +453,8 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
   **Mijn Leuven is je eiland met tegels eronder** (29 december 2026, voorstel 1 uit
   https://claude.ai/artifact/Y9nr8bAqkzakj85pXY7HFj, zoals het scherm van een groep): Statistieken, Bouwwerk, Verzameling,
   Winkel, Plakboek en Boeket (`LeuvenTegels.tsx`, de tegel zelf in `Tegel.tsx`), elk een beeld en enkel een naam.
+  De knop met de bezoekjes op het eiland opent ze in een blad (`VisitList`), en is geel zolang er een bij is die je nog
+  niet zag (`src/blokken/seenVisits.ts`, op het toestel; 29 december 2026).
   Een tik op het eiland opent `mijn-eiland` (je vogel, wie op bezoek kwam, wat je bouwde), `bouwwerk` je grote
   bouwwerk, en `blok-statistieken` alles over je studeertijd, achter zes tegels (dezelfde pagina als achter je eigen
   poppetje in een groep; een aparte, kortere Jouw week stond er één dag en verborg de rest); het eiland zelf is `MijnEiland.tsx` op beide. Alles stond

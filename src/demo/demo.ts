@@ -52,6 +52,7 @@ import {
   type AppStudyGroupCity,
   type AppStudyGroupExams,
   type AppStudyMemberStats,
+  type AppStudyNote,
   type AppStudyExamRecall,
   type AppStudyExamRecallResult,
   type AppStudyExamsSoon,
@@ -1193,6 +1194,13 @@ function buildDemoKeepsakes(): AppStudyKeepsakes {
   return { notes };
 }
 
+function demoVisits(): AppStudyNote[] {
+  return buildDemoKeepsakes()
+    .notes.slice(0, 3)
+    .reverse()
+    .map((note) => ({ ...note, buildId: state.studyBuilds[0]?.id ?? null, expiresAt: isoAt(3, 12, 0), removable: true }));
+}
+
 function buildStudyCity(period: AppStudyCityPeriod, back: number): AppStudyCity {
   return {
     period,
@@ -1207,6 +1215,8 @@ function buildStudyCity(period: AppStudyCityPeriod, back: number): AppStudyCity 
       { name: 'Elektrische Netwerken', seconds: state.studyTodaySeconds },
     ],
     hasOlder: false,
+    // Dezelfde drie als bovenaan je plakboek en je boeket.
+    notes: back === 0 ? demoVisits() : undefined,
     landmarks: STUDY_LANDMARKS.map((lm) => ({
       key: lm.key,
       seconds: lm.key === 'bib' ? 36_000 : 0,
