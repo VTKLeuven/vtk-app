@@ -10,6 +10,7 @@ import { useStudyOverview } from '../../blokken/keepAlive';
 import { HeadScroll } from '../../components/HeadScroll';
 import { YellowHead } from '../../components/YellowHead';
 import { breakErrorText, breakIsOpen, useBreakReply, useNow } from '../../components/studies/BlokPauze';
+import { TapName } from '../../components/studies/TapName';
 import { MemberAvatar } from '../../components/studies/blokArt';
 import { Button, Card, CardList, ErrorState, Loading, SectionHeading, StaleNotice } from '../../components/ui';
 import { formatTime } from '../../format';
@@ -91,7 +92,14 @@ export default function PauzeScreen() {
         {asker ? <MemberAvatar member={asker} size={56} ring={false} /> : null}
         <View style={styles.flex}>
           <Text style={styles.title}>
-            {mine ? t('Je vroeg om pauze', 'You asked for a break') : t(`${request.fromName} vraagt om pauze`, `${request.fromName} asks for a break`)}
+            {mine ? (
+              t('Je vroeg om pauze', 'You asked for a break')
+            ) : (
+              <>
+                <TapName name={request.fromName} fullName={request.fromFullName} />
+                {t(' vraagt om pauze', ' asks for a break')}
+              </>
+            )}
           </Text>
           <Text style={styles.line}>
             {t(`Om ${formatTime(request.at, LANG)} in ${request.groupName}`, `At ${formatTime(request.at, LANG)} in ${request.groupName}`)}
@@ -132,6 +140,7 @@ export default function PauzeScreen() {
               key={entry.userId}
               member={memberOf.get(entry.userId)}
               name={entry.userId === viewerId ? t('Jij', 'You') : entry.name}
+              fullName={entry.userId === viewerId ? null : entry.fullName}
               detail={t(`om ${formatTime(entry.at, LANG)}`, `at ${formatTime(entry.at, LANG)}`)}
               done
             />
@@ -161,11 +170,13 @@ export default function PauzeScreen() {
 function PersonRow({
   member,
   name,
+  fullName,
   detail,
   done = false,
 }: {
   member: AppStudyMemberState | undefined;
   name: string;
+  fullName?: string | null;
   detail: string | null;
   done?: boolean;
 }) {
@@ -174,7 +185,7 @@ function PersonRow({
       {member ? <MemberAvatar member={member} size={40} ring={false} /> : <View style={styles.blank} />}
       <View style={styles.flex}>
         <Text style={styles.name} numberOfLines={1}>
-          {name}
+          <TapName name={name} fullName={fullName} />
         </Text>
         {detail ? <Text style={styles.hint}>{detail}</Text> : null}
       </View>

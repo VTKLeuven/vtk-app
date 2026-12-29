@@ -45,6 +45,7 @@ export function YellowHead<T extends string>({
   right,
   back = false,
   onTitlePress,
+  titleHint,
   children,
 }: {
   title: string;
@@ -75,6 +76,8 @@ export function YellowHead<T extends string>({
   back?: boolean;
   /** Enkel met `back`: een tik op de titel kiest iets anders (je blokgroep); er staat een pijltje bij. */
   onTitlePress?: () => void;
+  /** Wat een tik op de titel doet als er niets te kiezen valt (de volledige naam tonen); dan staat er geen pijltje bij. */
+  titleHint?: string;
   children?: React.ReactNode;
 }) {
   const insets = useSafeAreaInsets();
@@ -132,7 +135,7 @@ export function YellowHead<T extends string>({
               <Pressable
                 accessible={Boolean(onTitlePress)}
                 accessibilityRole="button"
-                accessibilityHint={onTitlePress ? t('Tik om te wisselen', 'Tap to switch') : undefined}
+                accessibilityHint={onTitlePress ? (titleHint ?? t('Tik om te wisselen', 'Tap to switch')) : undefined}
                 disabled={!onTitlePress}
                 onPress={onTitlePress}
                 style={({ pressed }) => [styles.titleRow, pressed && styles.pressed]}
@@ -140,11 +143,11 @@ export function YellowHead<T extends string>({
                 <Text
                   accessibilityRole="header"
                   numberOfLines={3}
-                  style={[styles.title, styles.titleInline, title.length > (onTitlePress ? 12 : 30) && styles.titleInlineLong, styles.titleShrink]}
+                  style={[styles.title, styles.titleInline, title.length > (onTitlePress && !titleHint ? 12 : 30) && styles.titleInlineLong, styles.titleShrink]}
                 >
                   {title}
                 </Text>
-                {onTitlePress ? <ChevronDown color={HEAD.title} size={21} strokeWidth={2.4} /> : null}
+                {onTitlePress && !titleHint ? <ChevronDown color={HEAD.title} size={21} strokeWidth={2.4} /> : null}
               </Pressable>
               {/* Onder de titel, naast de terugknop: links gelijk met de titel. */}
               {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}

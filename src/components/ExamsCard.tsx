@@ -1,9 +1,9 @@
 import { useFocusEffect } from 'expo-router';
 import { PencilLine } from 'lucide-react-native';
-import { useCallback, useState } from 'react';
+import { Fragment, useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
-import type { AppStudyExamsSoon } from '../api/contract';
+import type { AppStudyExamWish, AppStudyExamsSoon } from '../api/contract';
 import { fetchStudyExamsSoon } from '../api/endpoints';
 import { useResource } from '../api/useResource';
 import { asMember, examWhen, firstName, shortTime } from '../exams';
@@ -13,6 +13,7 @@ import { COLORS, FONTS, SPACING, TYPE } from '../theme/tokens';
 import { Clover } from './Clover';
 import { ExamRecallCard } from './ExamRecallCard';
 import { CARD_SHADOW } from './HomeSection';
+import { TapName } from './studies/TapName';
 import { MemberAvatar } from './studies/blokArt';
 import { WishButtons, Wished } from './studies/BlokExamens';
 import { isFreshWrapped, WrappedCard } from './studies/BlokWrapped';
@@ -62,26 +63,31 @@ export function ExamsCard() {
       </View>
 
       {mine.map((exam) => {
-        const names = exam.from.map((wish) => wish.name);
         return (
           <View key={exam.id} style={styles.block}>
             <View style={styles.nameRow}>
               <Text style={styles.nameFlex}>
-                {exam.from.length === 1
-                  ? t(`${names[0]} wenst je succes`, `${names[0]} wishes you luck`)
-                  : t(`${exam.from.length} mensen wensen je succes`, `${exam.from.length} people wish you luck`)}
+                {exam.from.length === 1 ? (
+                  <>
+                    <TapName name={exam.from[0].name} fullName={exam.from[0].fullName} />
+                    {t(' wenst je succes', ' wishes you luck')}
+                  </>
+                ) : (
+                  t(`${exam.from.length} mensen wensen je succes`, `${exam.from.length} people wish you luck`)
+                )}
               </Text>
               <Clover size={18} />
             </View>
             <Text style={styles.detail}>
               {`${exam.subject}, ${examWhen(exam, data.today)}.`}
-              {exam.from.length > 1 ? ` ${joinNames(names)}.` : ''}
+              {exam.from.length > 1 ? <JoinedNames wishes={exam.from} /> : null}
             </Text>
             {exam.from
               .filter((wish) => wish.message)
               .map((wish) => (
                 <Text key={wish.userId} style={styles.quote}>
-                  {`${wish.name}: ${wish.message}`}
+                  <TapName name={wish.name} fullName={wish.fullName} />
+                  {`: ${wish.message}`}
                 </Text>
               ))}
           </View>
@@ -138,9 +144,19 @@ export function ExamsCard() {
   );
 }
 
-function joinNames(names: string[]): string {
-  if (names.length <= 1) return names.join('');
-  return t(`${names.slice(0, -1).join(', ')} en ${names[names.length - 1]}`, `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`);
+/** " Daan, Noor en Lotte." achter het examen, elke naam aan te tikken. */
+function JoinedNames({ wishes }: { wishes: AppStudyExamWish[] }) {
+  return (
+    <>
+      {wishes.map((wish, index) => (
+        <Fragment key={wish.userId}>
+          {index === 0 ? ' ' : index === wishes.length - 1 ? t(' en ', ' and ') : ', '}
+          <TapName name={wish.name} fullName={wish.fullName} />
+        </Fragment>
+      ))}
+      .
+    </>
+  );
 }
 
 const styles = StyleSheet.create({

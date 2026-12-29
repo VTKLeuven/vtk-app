@@ -6,6 +6,7 @@ import { figureSprite, flowerSprite, type FigureKey } from '../../blokken/sprite
 import { t } from '../../i18n';
 import { COLORS, FONTS, PIXEL, RADIUS, SPACING, TYPE } from '../../theme/tokens';
 import type { IslandFigure } from './BlokEiland';
+import { TapName } from './TapName';
 import { DrawingImage } from './blokArt';
 
 /**
@@ -134,7 +135,10 @@ export function NoteRow({
         <FigureTile figure={note.kind} tile={NOTE_TILES[note.kind]} />
       )}
       <View style={styles.body}>
-        <Text style={styles.title}>{t(`${note.from.name} was op bezoek`, `${note.from.name} came by`)}</Text>
+        <Text style={styles.title}>
+          <TapName name={note.from.name} fullName={note.from.fullName} />
+          {t(' was op bezoek', ' came by')}
+        </Text>
         <Text style={styles.line}>{what(note, building)}</Text>
         {note.text ? <Text style={styles.quote}>{`"${note.text}"`}</Text> : null}
         {note.kind === 'tekening' && note.drawing ? (

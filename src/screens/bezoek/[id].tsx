@@ -42,12 +42,15 @@ export default function BezoekScreen() {
   const { width } = useScreenSize();
   const [drawingNow, setDrawingNow] = useState(false);
   const [zoomed, setZoomed] = useState(false);
+  const [fullName, setFullName] = useState(false);
   const resource = useResource('studeren-bezoek', () => fetchStudyMemberIsland(groupId, userId), `${groupId}:${userId}`);
   const { reload } = resource;
   const island = resource.data;
   const dusk = useDarkness();
   const festivity = useFestivity();
-  const name = island?.name ?? t('je groepsgenoot', 'your group member');
+  // Een tik op de titel toont de volledige naam (`TapName` doet dat in een zin).
+  const canExpand = Boolean(island?.fullName && island.fullName !== island.name);
+  const name = (canExpand && fullName ? island?.fullName : island?.name) ?? t('je groepsgenoot', 'your group member');
   // Binnen de kaart: de rand van het scherm, de kaart en haar binnenkant eraf.
   const inner = Math.min(width, 560) - SPACING.lg * 2 - SPACING.lg * 2;
   const boardWidth = Math.min(inner, 360);
@@ -95,7 +98,14 @@ export default function BezoekScreen() {
 
   return (
     <HeadScroll
-      head={<YellowHead title={t(`Bij ${name}`, `At ${name}'s`)} back />}
+      head={
+        <YellowHead
+          title={t(`Bij ${name}`, `At ${name}'s`)}
+          back
+          onTitlePress={canExpand ? () => setFullName((shown) => !shown) : undefined}
+          titleHint={fullName ? t('Toont de korte naam', 'Shows the short name') : t('Toont de volledige naam', 'Shows the full name')}
+        />
+      }
       style={styles.root}
       contentContainerStyle={styles.content}
       scrollEnabled={!drawingNow}
