@@ -616,19 +616,7 @@ const BoardPage = memo(function BoardPage({
         hasOlder={scope !== 'period' && Boolean(board?.hasOlder)}
         back={scope === 'period' ? 0 : back}
         onBack={onBack}
-      />
-      {goal > 0 ? (
-        <View style={styles.goal}>
-          <ProgressBar share={ready ? total / goal : 0} color={COLORS.strong} />
-          <Text style={styles.hint}>{t(`Groepsdoel: ${formatSpan(goal)} per week`, `Group goal: ${formatSpan(goal)} a week`)}</Text>
-        </View>
-      ) : null}
-
-      <View>
-        {posts.length > 0 || (ready && others) ? (
-          <View style={styles.pickers}>
-            {posts.length > 0 ? <ByToggle value={by} onChange={onBy} /> : <View />}
-            {perPost ? (
+        info={perPost ? (
               <InfoButton
                 title={t('Per post', 'Per post')}
                 text={t(
@@ -645,6 +633,18 @@ const BoardPage = memo(function BoardPage({
                 )}
               />
             ) : null}
+      />
+      {goal > 0 ? (
+        <View style={styles.goal}>
+          <ProgressBar share={ready ? total / goal : 0} color={COLORS.strong} />
+          <Text style={styles.hint}>{t(`Groepsdoel: ${formatSpan(goal)} per week`, `Group goal: ${formatSpan(goal)} a week`)}</Text>
+        </View>
+      ) : null}
+
+      <View>
+        {posts.length > 0 ? (
+          <View style={styles.pickers}>
+            <ByToggle value={by} onChange={onBy} />
           </View>
         ) : null}
 

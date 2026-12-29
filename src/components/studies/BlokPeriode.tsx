@@ -46,9 +46,12 @@ export function PeriodStepper({
   hasOlder,
   back,
   onBack,
+  info,
 }: {
   title: string;
   line: string;
+  /** Een klein icoon achter de regel; het neemt geen hoogte in. */
+  info?: React.ReactNode;
   hasOlder: boolean;
   /** 0 is de lopende periode. */
   back: number;
@@ -61,7 +64,16 @@ export function PeriodStepper({
       </YellowRoundButton>
       <View style={styles.text}>
         <Text style={styles.title}>{title}</Text>
-        <Text style={styles.line}>{line}</Text>
+        {info ? (
+          <View style={styles.lineInfo}>
+            <Text style={[styles.line, styles.shrink]} numberOfLines={1}>
+              {line}
+            </Text>
+            {info}
+          </View>
+        ) : (
+          <Text style={styles.line}>{line}</Text>
+        )}
       </View>
       <YellowRoundButton label={t('Later', 'Later')} disabled={back === 0} onPress={() => onBack(back - 1)}>
         <ChevronRight color={COLORS.strong} size={18} />
@@ -400,4 +412,8 @@ const styles = StyleSheet.create({
   text: { flex: 1, alignItems: 'center' },
   title: { fontFamily: FONTS.bold, fontSize: 34, letterSpacing: -1.2, color: COLORS.strong, fontVariant: ['tabular-nums'] },
   line: { ...TYPE.small, fontSize: 14, color: COLORS.body, textAlign: 'center' },
+  // Links evenveel plaats als het icoon rechts, zodat de regel in het midden blijft. De negatieve marge zit op
+  // de rij en niet op de knop: op Android krijgt een knop die buiten zijn ouder steekt, daar geen tik.
+  lineInfo: { flexDirection: 'row', alignItems: 'center', height: 32, marginVertical: -6, paddingLeft: 32 },
+  shrink: { flexShrink: 1 },
 });

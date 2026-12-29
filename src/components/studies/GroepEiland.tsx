@@ -17,7 +17,7 @@ import { useDarkness } from '../../blokken/daylight';
 import { useFestivity } from '../../blokken/feest';
 import { themeToday } from '../../blokken/kerst';
 import type { Plot } from '../../blokken/layout';
-import { useIslandWall, type IslandWall } from '../../blokken/muur';
+import { useIslandWall, wallOrArt, type IslandWall, type WallDrawing } from '../../blokken/muur';
 import { CITY_MAX_PLOTS, lookAt, type Look } from '../../blokken/sprites';
 import { useStrollers, type Stroller } from '../../blokken/stroll';
 import { t } from '../../i18n';
@@ -50,7 +50,8 @@ export type GroupIsland = {
   dusk: number;
   size: number;
   figures: IslandFigure[];
-  wall: AppStudyWall | null;
+  /** De muur, of een tekening zolang er niemand tekende (`wallOrArt`). */
+  wall: WallDrawing | null;
   wallImage: IslandWall | null;
   /** Of het de lopende periode is, op het nieuwste eiland: enkel daar loopt er iemand rond. */
   live: boolean;
@@ -143,7 +144,9 @@ export function useGroupIsland({
   const live = view.back === 0 && newest;
   const plots = useMemo<Plot[]>(() => builds.map(groupPlot), [builds]);
   const look = useMemo<Look>(() => lookAt(theme, dusk), [theme, dusk]);
-  const wallImage = useIslandWall(wall, look);
+  // Tekende er nog niemand, dan een tekening in de plaats van een kale muur.
+  const shownWall = useMemo(() => (wall ? wallOrArt(wall, id) : null), [wall, id]);
+  const wallImage = useIslandWall(shownWall, look);
   const figures = useMemo<IslandFigure[]>(
     () => (group && birds && newest && !cityStale ? islandBirds(group, birds, builds) : EMPTY_FIGURES),
     [group, birds, newest, cityStale, builds],
@@ -182,7 +185,7 @@ export function useGroupIsland({
     dusk,
     size: view.scope === 'dag' ? 4 : 6,
     figures,
-    wall,
+    wall: shownWall,
     wallImage: live ? wallImage : null,
     live,
     title,

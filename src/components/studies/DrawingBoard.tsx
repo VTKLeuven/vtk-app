@@ -1,22 +1,12 @@
-import { Eraser, PaintBucket, Pencil, Pipette, Trash2, Undo2 } from 'lucide-react-native';
 import { useNavigation } from 'expo-router';
 import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Alert, Pressable, StyleSheet, View, type GestureResponderEvent } from 'react-native';
+import { Alert, StyleSheet, View, type GestureResponderEvent } from 'react-native';
 
 import { BACKGROUND, EMPTY, PALETTE, SIZE, colorAt, fill, paint } from '../../avatar/drawing';
 import { t } from '../../i18n';
 import { COLORS, RADIUS, SPACING } from '../../theme/tokens';
 import { CARD_SHADOW } from '../HomeSection';
-
-type Tool = 'pen' | 'gum' | 'emmer' | 'pipet';
-const TOOLS: { value: Tool; label: string; Icon: typeof Pencil }[] = [
-  { value: 'pen', label: t('Potlood', 'Pencil'), Icon: Pencil },
-  { value: 'gum', label: t('Gom', 'Eraser'), Icon: Eraser },
-  { value: 'emmer', label: t('Emmer', 'Fill'), Icon: PaintBucket },
-  { value: 'pipet', label: t('Pipet', 'Colour picker'), Icon: Pipette },
-];
-/** Zoveel stappen terug. */
-const HISTORY = 40;
+import { DRAWING_HISTORY, DrawingPalette, DrawingTools, PixelGrid, type DrawingTool } from './DrawingControls';
 
 /**
  * Het tekenblad van 20 bij 20 pixels (december 2026): het blad zelf, potlood, gom, emmer
@@ -44,7 +34,7 @@ export function DrawingBoard({
   bare?: boolean;
 }) {
   const [color, setColor] = useState(0);
-  const [tool, setTool] = useState<Tool>('pen');
+  const [tool, setTool] = useState<DrawingTool>('pen');
   const history = useRef<string[]>([]);
   const last = useRef<number | null>(null);
   // Een snelle veeg geeft meerdere bewegingen voor er opnieuw getekend wordt: elke stap
@@ -68,7 +58,7 @@ export function DrawingBoard({
     onChange(next);
   };
   const remember = () => {
-    history.current = [...history.current.slice(-(HISTORY - 1)), latest.current];
+    history.current = [...history.current.slice(-(DRAWING_HISTORY - 1)), latest.current];
   };
   const cellAt = (event: GestureResponderEvent): number | null => {
     const x = Math.floor(event.nativeEvent.locationX / cell);
@@ -171,64 +161,13 @@ export function DrawingBoard({
           {Array.from({ length: SIZE }, (_, row) => (
             <Row key={row} cells={value.slice(row * SIZE, row * SIZE + SIZE)} size={cell} />
           ))}
+          <PixelGrid count={SIZE} cell={cell} />
         </View>
 
-        <View style={styles.tools}>
-          {TOOLS.map(({ value: option, label, Icon }) => {
-            const on = tool === option;
-            return (
-              <Pressable
-                key={option}
-                accessibilityRole="button"
-                accessibilityLabel={label}
-                accessibilityState={{ selected: on }}
-                onPress={() => setTool(option)}
-                style={({ pressed }) => [styles.tool, on && styles.toolOn, pressed && styles.pressed]}
-              >
-                <Icon color={on ? COLORS.onSelectedAccent : COLORS.strong} size={20} />
-              </Pressable>
-            );
-          })}
-          <View style={styles.flex} />
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t('Ongedaan maken', 'Undo')}
-            onPress={undo}
-            style={({ pressed }) => [styles.tool, pressed && styles.pressed]}
-          >
-            <Undo2 color={COLORS.strong} size={20} />
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t('Alles wissen', 'Clear everything')}
-            onPress={clear}
-            style={({ pressed }) => [styles.tool, pressed && styles.pressed]}
-          >
-            <Trash2 color={COLORS.strong} size={20} />
-          </Pressable>
-        </View>
+        <DrawingTools tool={tool} onTool={setTool} onUndo={undo} onClear={clear} />
       </View>
 
-      <View style={styles.palette}>
-        {PALETTE.map((hex, index) => {
-          const on = index === color && tool !== 'gum';
-          return (
-            <Pressable
-              key={hex}
-              accessibilityRole="button"
-              accessibilityLabel={t(`Kleur ${index + 1}`, `Colour ${index + 1}`)}
-              accessibilityState={{ selected: on }}
-              onPress={() => {
-                setColor(index);
-                if (tool === 'gum' || tool === 'pipet') setTool('pen');
-              }}
-              style={[styles.swatchRing, on && styles.swatchRingOn]}
-            >
-              <View style={[styles.swatch, { backgroundColor: hex }]} />
-            </Pressable>
-          );
-        })}
-      </View>
+      <DrawingPalette color={color} tool={tool} onColor={setColor} onTool={setTool} />
     </View>
   );
 }
@@ -238,7 +177,7 @@ const Row = memo(function Row({ cells, size }: { cells: string; size: number }) 
   return (
     <View style={styles.row}>
       {Array.from(cells, (char, index) => (
-        <View key={index} style={[styles.cell, { width: size, height: size, backgroundColor: PALETTE[parseInt(char, 36)] }]} />
+        <View key={index} style={{ width: size, height: size, backgroundColor: PALETTE[parseInt(char, 36)] }} />
       ))}
     </View>
   );
@@ -246,19 +185,8 @@ const Row = memo(function Row({ cells, size }: { cells: string; size: number }) 
 
 const styles = StyleSheet.create({
   wrap: { gap: SPACING.lg, alignSelf: 'stretch' },
-  flex: { flex: 1 },
-  pressed: { opacity: 0.8 },
   card: { backgroundColor: COLORS.raised, borderRadius: 20, padding: SPACING.md, gap: SPACING.md, alignItems: 'center' },
   cardBare: { backgroundColor: 'transparent', padding: 0, borderRadius: 0 },
   board: { borderRadius: RADIUS.sm, overflow: 'hidden' },
   row: { flexDirection: 'row' },
-  // Een zacht raster, zodat je ziet waar een pixel begint; in de avatar zelf staat het niet.
-  cell: { borderRightWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(14, 26, 54, 0.1)' },
-  tools: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs, alignSelf: 'stretch' },
-  tool: { width: 44, height: 44, borderRadius: 22, backgroundColor: COLORS.wash, alignItems: 'center', justifyContent: 'center' },
-  toolOn: { backgroundColor: COLORS.selected },
-  palette: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.xs },
-  swatchRing: { width: 42, height: 42, borderRadius: 21, padding: 3, borderWidth: 2, borderColor: 'transparent' },
-  swatchRingOn: { borderColor: COLORS.strong },
-  swatch: { flex: 1, borderRadius: 18, borderWidth: StyleSheet.hairlineWidth, borderColor: COLORS.controlBorder },
 });

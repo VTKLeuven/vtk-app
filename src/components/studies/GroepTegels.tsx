@@ -2,17 +2,19 @@ import { Image } from 'expo-image';
 import { memo, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import type { AppStudyGroup, AppStudyGroupExams, AppStudyWall } from '../../api/contract';
+import type { AppStudyGroup, AppStudyGroupExams } from '../../api/contract';
 import { fetchStudyGroupExams } from '../../api/endpoints';
 import { useResource } from '../../api/useResource';
 import { skyColor } from '../../blokken/daylight';
 import { isChristmas } from '../../blokken/kerst';
-import { PLASTER, useWallUri } from '../../blokken/muur';
-import { examPeriodMonth, personColors } from '../../exams';
+import { CALENDAR, CALENDAR_WALL, calendarPicture, type CalendarMark } from '../../blokken/kalender';
+import { PLASTER, useDrawn, useWallUri, type WallDrawing } from '../../blokken/muur';
+import { pngUri } from '../../avatar/png';
+import { examPeriodMonth } from '../../exams';
 import { IS_EN, LANG, t } from '../../i18n';
 import { monthWeeks } from '../../planning/blok';
 import { IS_DARK } from '../../theme/mode';
-import { COLORS, COURSE_COLORS, FONTS, ON_COURSE, PIXEL, SPACING } from '../../theme/tokens';
+import { COLORS, FONTS, PIXEL, SPACING } from '../../theme/tokens';
 import { CARD_SHADOW } from '../HomeSection';
 import { Island } from './BlokEiland';
 import { GroupPhotoTile } from './Figuur';
@@ -43,7 +45,7 @@ export const GroupTiles = memo(function GroupTiles({
 }) {
   const { wall } = island;
   const tiles = [
-    <Tile key="examens" title={t('Examens', 'Exams')} onPress={onExams}>
+    <Tile key="examens" title={t('Examens', 'Exams')} onPress={onExams} fill={CALENDAR_WALL}>
       {() => <ExamsPicture group={group} />}
     </Tile>,
     <Tile key="eiland" title={t('Eiland', 'Island')} label={islandLabel(group, island)} onPress={onIsland} fill={islandSky(island.dusk)}>
@@ -132,66 +134,42 @@ function IslandPicture({ island, width }: { island: GroupIsland; width: number }
   );
 }
 
-function WallPicture({ wall }: { wall: AppStudyWall }) {
+function WallPicture({ wall }: { wall: WallDrawing }) {
   const uri = useWallUri(wall);
   return uri ? <Image source={{ uri }} contentFit="cover" style={StyleSheet.absoluteFill} /> : null;
 }
 
 const MONTHS = IS_EN
-  ? ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
-  : ['Januari', 'Februari', 'Maart', 'April', 'Mei', 'Juni', 'Juli', 'Augustus', 'September', 'Oktober', 'November', 'December'];
+  ? ['JANUARY', 'FEBRUARY', 'MARCH', 'APRIL', 'MAY', 'JUNE', 'JULY', 'AUGUST', 'SEPTEMBER', 'OCTOBER', 'NOVEMBER', 'DECEMBER']
+  : ['JANUARI', 'FEBRUARI', 'MAART', 'APRIL', 'MEI', 'JUNI', 'JULI', 'AUGUSTUS', 'SEPTEMBER', 'OKTOBER', 'NOVEMBER', 'DECEMBER'];
 
-/**
- * De maand van de examens als een blad van een kalender: een balk met de maand en elke dag op zijn
- * weekdag. Een dag met een examen is gekleurd zoals in de grote kalender: in de kleur van wie, en in
- * het praesidium hoe drukker hoe donkerder.
- */
+/** De maand van de examens als pixeltekening: zie `src/blokken/kalender.ts`. */
 function ExamsPicture({ group }: { group: AppStudyGroup }) {
   const { data } = useResource<AppStudyGroupExams>('studiegroep-examens', () => fetchStudyGroupExams(group.id, LANG), group.id);
   const members = group.members;
-  const { month, byDay } = useMemo(() => {
-    const colorOf = personColors(members);
+  const { month, marks } = useMemo(() => {
+    const ids = new Set(members.map((member) => member.userId));
+    const you = members.find((member) => member.isYou)?.userId;
     const today = data?.today ?? new Date().toISOString().slice(0, 10);
-    const exams = (data?.exams ?? []).filter((exam) => colorOf.has(exam.userId));
-    const days = new Map<string, string[]>();
-    for (const exam of exams) days.set(exam.date, [...(days.get(exam.date) ?? []), colorOf.get(exam.userId) ?? COURSE_COLORS[0]]);
-    return { month: examPeriodMonth(exams, today).slice(0, 7), byDay: days };
+    const exams = (data?.exams ?? []).filter((exam) => ids.has(exam.userId));
+    const shown = examPeriodMonth(exams, today).slice(0, 7);
+    const counts = Array<number>(31).fill(0);
+    const mine = new Set<number>();
+    for (const exam of exams) {
+      if (exam.date.slice(0, 7) !== shown) continue;
+      const day = Number(exam.date.slice(8, 10)) - 1;
+      counts[day] += 1;
+      if (exam.userId === you) mine.add(day);
+    }
+    // Druk is een derde van de drukste dag: zo zegt het ook iets bij tachtig mensen.
+    const busy = Math.max(2, Math.ceil(Math.max(...counts) / 3));
+    return { month: shown, marks: counts.map((count, day): CalendarMark => (mine.has(day) ? 3 : count === 0 ? 0 : count >= busy ? 2 : 1)) };
   }, [data, members]);
-  const heat = group.kind === 'praesidium';
-  return (
-    <View style={styles.sheet}>
-      <View style={styles.sheetHead}>
-        <Text style={styles.month} numberOfLines={1} allowFontScaling={false}>
-          {MONTHS[Number(month.slice(5, 7)) - 1]}
-        </Text>
-      </View>
-      <View style={styles.weeks}>
-        {monthWeeks(month).map((week) => (
-          <View key={week[0]} style={styles.week}>
-            {week.map((date) => {
-              if (date.slice(0, 7) !== month) return <View key={date} style={styles.day} />;
-              const colors = byDay.get(date) ?? [];
-              const busy = colors.length >= 4;
-              const fills = colors.length === 0 ? [] : heat ? [busy ? COLORS.band : COLORS.yellow] : colors.slice(0, 3);
-              const text = colors.length === 0 ? COLORS.body : heat ? (busy ? COLORS.yellow : COLORS.onYellow) : ON_COURSE;
-              return (
-                <View key={date} style={styles.day}>
-                  <View style={styles.dayBox}>
-                    {fills.map((color, index) => (
-                      <View key={index} style={[styles.dayFill, { backgroundColor: color }]} />
-                    ))}
-                    <Text style={[styles.dayText, { color: text }, colors.length > 0 && styles.dayExam]} allowFontScaling={false}>
-                      {Number(date.slice(8, 10))}
-                    </Text>
-                  </View>
-                </View>
-              );
-            })}
-          </View>
-        ))}
-      </View>
-    </View>
-  );
+  const uri = useDrawn(`kalender:${month}:${marks.join('')}`, () => {
+    const weeks = monthWeeks(month).map((week) => week.map((date) => (date.slice(0, 7) === month ? Number(date.slice(8, 10)) : null)));
+    return pngUri(calendarPicture(MONTHS[Number(month.slice(5, 7)) - 1], weeks, marks), 6);
+  });
+  return uri ? <Image source={{ uri }} contentFit="contain" style={styles.calendar} /> : null;
 }
 
 const styles = StyleSheet.create({
@@ -204,14 +182,5 @@ const styles = StyleSheet.create({
   dim: { opacity: 0.55 },
   pressed: { opacity: 0.6 },
 
-  sheet: { ...StyleSheet.absoluteFill },
-  sheetHead: { height: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.selected },
-  month: { fontFamily: FONTS.bold, fontSize: 12, lineHeight: 15, color: COLORS.onSelectedAccent },
-  weeks: { flex: 1, paddingHorizontal: 6, paddingVertical: 4 },
-  week: { flex: 1, maxHeight: 18, flexDirection: 'row' },
-  day: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  dayBox: { width: 17, height: 14, borderRadius: 4, overflow: 'hidden', flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
-  dayFill: { flex: 1, alignSelf: 'stretch' },
-  dayText: { position: 'absolute', fontFamily: FONTS.medium, fontSize: 9, lineHeight: 12, fontVariant: ['tabular-nums'] },
-  dayExam: { fontFamily: FONTS.bold },
+  calendar: { height: PICTURE, aspectRatio: CALENDAR.w / CALENDAR.h },
 });

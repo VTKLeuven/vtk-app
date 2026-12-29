@@ -976,7 +976,9 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
   https://claude.ai/artifact/7ybfYiD6H8MM9wxiiMAH9a): bovenaan bleef alles zoals het was (de ranglijst met
   zestien mensen, Pauze en Porren, de rare vogels), en daaronder staan Examens, Eiland, Muur en Groepsfoto
   als vier tegels (`GroepTegels.tsx`) met hun echte beeld en enkel een naam; een regel tekst eronder wilde
-  de gebruiker niet. Onder elkaar was het een ellenlange lijst, dus zet daar geen nieuw onderdeel meer
+  de gebruiker niet. De kalender op de tegel is pixelkunst zoals de andere drie (`src/blokken/kalender.ts`): geel
+  is een examen, voller geel een drukke dag, navy een examen van jou. Geen kleur per persoon; dat vond de
+  gebruiker lelijk. Onder elkaar was het een ellenlange lijst, dus zet daar geen nieuw onderdeel meer
   voluit bij. Elke tegel opent zijn eigen scherm: `studiegroep-examens/[id]`, `studiegroep-eiland/[id]` (met
   zijn eigen dag, week, maand en blok, en het puin eronder), `muur/[id]`, en de foto meteen over het hele
   scherm. De code en het doel staan enkel nog in de instellingen; wie alleen in zijn groep zit, ziet de
@@ -1043,6 +1045,12 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
   daarom vanaf het midden. Je tekent in een stuk van 25 bij 25; het kader op de hele muur erboven kiest
   welk. De groep met al je vrienden heeft geen muur. `useHideTabBar` haalt er de tabbalk weg, want de muur
   neemt elke veeg en scrollen gaat er dus moeilijk.
+  Het gerei is dat van een tekening op bezoek (`DrawingControls.tsx`, ook voor je avatar): potlood, gom,
+  emmer, pipet, alles wissen, en ongedaan maken per aanraking. Hou die drie bladen gelijk; dat vroeg de
+  gebruiker. De gom en alles wissen halen enkel weg wat je nog niet bewaarde. Een pixel is er een geheel
+  aantal punten groot, met het raster als eigen lijnen (`PixelGrid`): als rand van elk vakje viel de helft
+  weg. **Zolang niemand tekende**, tonen de tegel en het eiland een tekening uit
+  `scripts/blokken/muurkunst.py` (`wallOrArt`, elke dag een andere); de muur zelf is altijd echt.
   **VTK-dagen op het eiland** (december 2026, https://claude.ai/artifact/Pgx5mTKoBWjqrZG66px5ck):
   op de dag van de jobfair, de 24 urenloop of het galabal staat dat evenement in elke stad, op het
   voorste vrije perceel (is er geen, dan wordt de stad een perceel groter), met wie erbij hoort op
