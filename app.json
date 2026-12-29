@@ -4,7 +4,7 @@
     "slug": "vtk-app",
     "owner": "vtk-it",
     "scheme": "vtk",
-    "version": "1.7.5",
+    "version": "1.7.6",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -49,7 +49,8 @@
       [
         "expo-notifications",
         {
-          "color": "#FFD23F"
+          "icon": "./assets/notification-icon.png",
+          "color": "#0E1A36"
         }
       ],
       [
