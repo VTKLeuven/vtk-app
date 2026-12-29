@@ -32,14 +32,17 @@ export function Hud({ children }: { children: ReactNode }) {
   );
 }
 
-/** Hoeveel tijd er nog is van een minuut (of van een vraag). Onder de tien seconden rood. */
-export function HudTimeBar({ fraction, seconds, low, penalty = false }: { fraction: number; seconds: number; low: boolean; penalty?: boolean }) {
+/**
+ * Hoeveel tijd er nog is van een minuut (of van een vraag). Onder de tien seconden rood.
+ * `penalty` toont even hoeveel seconden een fout antwoord kostte.
+ */
+export function HudTimeBar({ fraction, seconds, low, penalty = null }: { fraction: number; seconds: number; low: boolean; penalty?: number | null }) {
   return (
     <View style={styles.time} accessible accessibilityLabel={t(`Nog ${seconds} seconden`, `${seconds} seconds left`)}>
       <View style={styles.track}>
-        <View style={[styles.fill, { width: `${Math.max(0, Math.min(1, fraction)) * 100}%` }, (low || penalty) && styles.fillLow]} />
+        <View style={[styles.fill, { width: `${Math.max(0, Math.min(1, fraction)) * 100}%` }, (low || penalty !== null) && styles.fillLow]} />
       </View>
-      <Text style={[styles.seconds, (low || penalty) && styles.secondsLow]}>{penalty ? '−3 s' : `${seconds} s`}</Text>
+      <Text style={[styles.seconds, (low || penalty !== null) && styles.secondsLow]}>{penalty !== null ? `−${penalty} s` : `${seconds} s`}</Text>
     </View>
   );
 }

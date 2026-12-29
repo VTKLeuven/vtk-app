@@ -1,3 +1,4 @@
+// De spelletjes nakijken (`npm run spel:check`). Onderaan de straf van de snelle spelletjes; de rest is
 // Robotdokter: kijkt na dat elke opgave precies één oplossing heeft, dat elke
 // afstelling haalbaar is maar niet vanzelf lukt, en dat de doe-rondes eerlijk zijn.
 // Per robot moet de fout zelf mislukken, de juiste ingreep slagen en elk fout
@@ -31,6 +32,9 @@ const { TUNINGS, tuneFor } = await import('../src/spel/roboticaTuning.ts');
 const { makeRounds, PLAY_KINDS, ROUNDS } = await import('../src/spel/robotica.ts');
 const { REACH_LEVELS, makeReach, solve } = await import('../src/spel/roboticaReach.ts');
 const { makeLocalize, CELLS, MAX_MOVES } = await import('../src/spel/roboticaLocalize.ts');
+const { ROUND_MAKERS } = await import('../src/spel/rounds.ts');
+const { ANSWER_GAP_MS, penaltySeconds } = await import('../src/spel/penalty.ts');
+const { makeRng } = await import('../src/spel/random.ts');
 const { BAL, makeBalance, startState, stepBalance, ghostRun } = await import('../src/spel/roboticaBalance.ts');
 
 const fouten = [];
@@ -124,11 +128,48 @@ for (let seed = 1; seed <= 300; seed += 1) {
   for (const kind of PLAY_KINDS) if (kinds.filter((entry) => entry === kind).length !== 1) fouten.push(`zaadje ${seed}: ${kind} niet precies één keer`);
 }
 
+// De snelle spelletjes (een minuut, een paar knoppen): blind op dezelfde knop blijven tikken mag
+// hoogstens iets meer dan de helft opleveren van wie nadenkt. Zo is de straf per spel gekozen
+// (`src/spel/penalty.ts`). Hieronder hoeveel seconden een opgave ongeveer vraagt: uit de mediaan van de
+// scores van eind december 2026, en geschat voor binair, reeksen, katrol en poorten (te weinig eerlijke scores).
+const DENKTIJD = {
+  elementen: 1.7, grafiek: 2, rekenen: 3.4, binair: 5, hefboom: 4.5, katrol: 5, draaien: 4.5, eenheden: 7, afgeleiden: 6,
+  reeksen: 6, tandwielen: 7, matrix: 8, netwerk: 8, complex: 11, reacties: 12, poorten: 7,
+};
+const BEURTEN = 200;
+let ergste = { game: '', deel: 0 };
+for (const [game, make] of Object.entries(ROUND_MAKERS)) {
+  const denktijd = DENKTIJD[game];
+  if (!denktijd) {
+    fouten.push(`${game}: geen denktijd in DENKTIJD, dus de straf is niet na te kijken`);
+    continue;
+  }
+  const straf = penaltySeconds(game);
+  // Wie nadenkt, heeft er negen op de tien juist.
+  const eerlijk = (60 * 0.9) / (denktijd + 0.1 * straf);
+  for (const knop of [0, 1, 2, 3]) {
+    let juist = 0;
+    for (let seed = 1; seed <= BEURTEN; seed += 1) {
+      const rng = makeRng(seed * 7919);
+      for (let level = 0, left = 60; left > 0; level += 1) {
+        const round = make(rng, level);
+        if (knop % round.options.length === round.answer) juist += 1;
+        else left -= straf;
+        left -= ANSWER_GAP_MS / 1000;
+      }
+    }
+    const deel = juist / BEURTEN / eerlijk;
+    if (deel > ergste.deel) ergste = { game, deel };
+    if (deel > 0.6) fouten.push(`${game}: blind tikken levert ${(juist / BEURTEN).toFixed(1)} op, tegen ${eerlijk.toFixed(1)} met nadenken; de straf van ${straf} s is te klein`);
+  }
+}
+
 if (fouten.length > 0) {
-  console.error('Robotdokter klopt niet:\n' + fouten.map((fout) => `  ${fout}`).join('\n'));
+  console.error('De spelletjes kloppen niet:\n' + fouten.map((fout) => `  ${fout}`).join('\n'));
   process.exit(1);
 }
 console.log(
   `Robotdokter: ${SCENARIOS.length} robots, elk met precies één oplossing; ${TUNINGS.length} keer afstellen, elk haalbaar; ` +
     `${REACH_LEVELS} blokken, elk enkel met omklappen; de slinger haalbaar voor ${menselijk} van ${BALANCE_SEEDS} met 0,25 s vertraging.`,
 );
+console.log(`Snelle spelletjes: blind tikken levert nergens meer op dan ${Math.round(ergste.deel * 100)}% van nadenken (het meest bij ${ergste.game}).`);

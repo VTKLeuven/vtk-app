@@ -1400,3 +1400,11 @@ Voorstel op https://claude.ai/artifact/77kazfM3GYs8jGoqCzYDG1 (voor en na, elk s
   cijfers van een vorige blok komen niet in beeld, en delen kan maar een keer tegelijk. Het filmpje werd
   kleiner (was 720 op 1280), begint met je volle beeld, heeft om de twee seconden een sleutelbeeld en
   vraagt zonder JIT ongeveer de helft van het werk; het wordt al gemaakt terwijl het verhaal loopt.
+
+## 29 december 2026: Spelen, een straf per spel en een grotere geheugenchip
+
+- **Straf per spel**: in elk spel van een minuut kostte een fout drie seconden. Bij Logica (twee knoppen) haalde
+  blind tikken daarmee vijftien juiste, meer dan wie nadacht: 52 van de 146 scores die week waren hoger dan twaalf.
+  Nu gaat het van 3 seconden (Elementen, Grafieken) tot 10 (Reacties) en 20 (Logica), geijkt op de mediaan per spel.
+  De uitleg en de speelbalk tonen het juiste aantal, en `spel:check` speelt elk spel blind.
+- **Geheugenchip**: na 22 rondes wordt de chip zes op zes in plaats van vol; het einde is nu ronde 33.

@@ -13,8 +13,11 @@ import { R } from '../wereld/svg';
 import type { GameProps } from './types';
 
 const LIVES = 3;
-/** Vijf op vijf met één cel die uit blijft: met alle 25 aan valt er niets meer te onthouden. */
-const LAST = 24;
+/** Zes op zes met één cel die uit blijft: met alle 36 aan valt er niets meer te onthouden. */
+const LAST = 35;
+
+/** Hoeveel cellen de chip op een rij heeft: hij groeit telkens er te weinig uit blijft om te onthouden. */
+const sizeFor = (count: number) => (count >= 25 ? 6 : count >= 7 ? 5 : 4);
 
 type Phase = 'show' | 'input' | 'won' | 'lost' | 'full';
 
@@ -22,9 +25,9 @@ type Phase = 'show' | 'input' | 'won' | 'lost' | 'full';
  * Geheugenchip: een paar cellen lichten even op; tik ze daarna allemaal aan. Lukt
  * het, dan komt er één cel bij. Een fout kost een leven en geeft een nieuw patroon
  * van dezelfde grootte; drie fouten en het is gedaan. De score is hoeveel rondes je
- * haalde. Vanaf zeven cellen wordt de chip vijf op vijf, en na de ronde met 24 is hij
- * vol: dan heb je het spel uitgespeeld (28 december 2026, intake #71 en #72; vroeger
- * bleef het voor altijd doorgaan met alle cellen aan). Stop je zelf, dan telt wat je haalde.
+ * haalde. Vanaf zeven cellen wordt de chip vijf op vijf, en vanaf 25 (na 22 rondes) zes op zes
+ * (29 december 2026: te veel spelers haalden het einde). Na de ronde met 35 is hij vol: dan heb
+ * je het spel uitgespeeld (intake #71 en #72). Stop je zelf, dan telt wat je haalde.
  */
 export function Geheugen({ seed, onDone }: GameProps) {
   const leave = useStop();
@@ -35,7 +38,7 @@ export function Geheugen({ seed, onDone }: GameProps) {
   const [score, setScore] = useState(0);
   const [lives, setLives] = useState(LIVES);
   const [attempt, setAttempt] = useState(0);
-  const size = count >= 7 ? 5 : 4;
+  const size = sizeFor(count);
   // Een nieuw patroon voor elke poging; het zaadje maakt de reeks voor iedereen gelijk.
   const pattern = useMemo(
     () => new Set(rng.shuffle(Array.from({ length: size * size }, (_, index) => index)).slice(0, count)),
@@ -127,12 +130,13 @@ export function Geheugen({ seed, onDone }: GameProps) {
       <Measure>
         {(w, h) => {
           const side = Math.min(w - 28, h - 66, 520);
+          const gap = size > 5 ? 7 : 9;
           return (
             <View style={{ width: side, height: side }}>
               <Pins side={side} />
-              <View style={styles.board}>
+              <View style={[styles.board, { gap }]}>
                 {Array.from({ length: size }, (_, row) => (
-                  <View key={row} style={styles.row}>
+                  <View key={row} style={[styles.row, { gap }]}>
                     {Array.from({ length: size }, (_, column) => {
                       const cell = row * size + column;
                       const lit = phase === 'show' || phase === 'lost' ? pattern.has(cell) : false;
@@ -182,8 +186,8 @@ function Pins({ side }: { side: number }) {
 const styles = StyleSheet.create({
   status: { minHeight: 40, justifyContent: 'center' },
   pins: { position: 'absolute', left: 0, top: -30 },
-  board: { flex: 1, borderRadius: 24, backgroundColor: '#141A29', padding: 14, gap: 9, borderTopWidth: 6, borderTopColor: '#39435A' },
-  row: { flex: 1, flexDirection: 'row', gap: 9 },
+  board: { flex: 1, borderRadius: 24, backgroundColor: '#141A29', padding: 14, borderTopWidth: 6, borderTopColor: '#39435A' },
+  row: { flex: 1, flexDirection: 'row' },
   // Een cel die uit is, moet je nog goed kunnen zien staan: ze is lichter dan de chip en heeft een rand.
   cell: { flex: 1, borderRadius: 14, backgroundColor: '#2B3757', borderWidth: 2, borderColor: '#7284B5', alignItems: 'center', overflow: 'hidden' },
   shine: { width: '72%', height: 5, borderRadius: 3, marginTop: 6, backgroundColor: 'rgba(255, 255, 255, 0.14)' },

@@ -1,5 +1,6 @@
 import { APP_GAMES, type AppGameKey } from '../api/contract';
 import { IS_EN, t } from '../i18n';
+import { penaltySeconds } from './penalty';
 
 /**
  * De spelletjes van Spelen, zoals de app ze toont. Welke er zijn en hoe
@@ -21,53 +22,59 @@ export type GameInfo = {
   unit: string;
 };
 
+/** De uitleg van een spel van een minuut, met wat een fout antwoord daar kost. */
+function quick(game: AppGameKey, nl: string, en: string): string {
+  const cost = penaltySeconds(game);
+  return t(`${nl} Je hebt een minuut; een fout antwoord kost ${cost} seconden.`, `${en} You have one minute; a wrong answer costs ${cost} seconds.`);
+}
+
 const INFO: Record<AppGameKey, Omit<GameInfo, 'key' | 'kind'>> = {
   rekenen: {
     name: t('Hoofdrekenen', 'Mental maths'),
     tagline: t('Zonder rekenmachine, zoals in het eerste jaar', 'No calculator, like first year'),
-    howTo: t('Een minuut om zoveel mogelijk sommen op te lossen. Fout kost je drie seconden.', 'One minute to solve as many sums as you can. A wrong answer costs three seconds.'),
+    howTo: quick('rekenen', 'Los zoveel mogelijk sommen op.', 'Solve as many sums as you can.'),
     unit: t('juist', 'correct'),
   },
   eenheden: {
     name: t('Eenheden', 'Units'),
     tagline: t('Van km naar mm zonder te twijfelen', 'From km to mm without hesitating'),
-    howTo: t('Zet om naar de gevraagde eenheid. Een minuut, fout kost drie seconden.', 'Convert to the unit asked. One minute, a wrong answer costs three seconds.'),
+    howTo: quick('eenheden', 'Zet om naar de gevraagde eenheid.', 'Convert to the unit asked.'),
     unit: t('juist', 'correct'),
   },
   poorten: {
     name: t('Logica', 'Logic'),
     tagline: t('Een schakeling van drie of vier poorten', 'A circuit of three or four gates'),
-    howTo: t('Volg de schakeling van links naar rechts: wat komt er op het einde uit, 0 of 1? Drie poorten, later vier. Een minuut, fout kost drie seconden.', 'Follow the circuit from left to right: what comes out at the end, 0 or 1? Three gates, later four. One minute, a wrong answer costs three seconds.'),
+    howTo: quick('poorten', 'Volg de schakeling van links naar rechts: wat komt er op het einde uit, 0 of 1? Drie poorten, later vier.', 'Follow the circuit from left to right: what comes out at the end, 0 or 1? Three gates, later four.'),
     unit: t('juist', 'correct'),
   },
   binair: {
     name: t('Binair', 'Binary'),
     tagline: t('Enen en nullen naar gewone getallen', 'Ones and zeros to normal numbers'),
-    howTo: t('Zet het binaire getal om naar het decimaal. Een minuut.', 'Convert the binary number to decimal. One minute.'),
+    howTo: quick('binair', 'Zet het binaire getal om naar het decimaal.', 'Convert the binary number to decimal.'),
     unit: t('juist', 'correct'),
   },
   elementen: {
     name: t('Elementen', 'Elements'),
     tagline: t('Het periodiek systeem, uit je hoofd', 'The periodic table, by heart'),
-    howTo: t('Welk element hoort bij het symbool? Een minuut, fout kost drie seconden.', 'Which element goes with the symbol? One minute, a wrong answer costs three seconds.'),
+    howTo: quick('elementen', 'Welk element hoort bij het symbool?', 'Which element goes with the symbol?'),
     unit: t('juist', 'correct'),
   },
   grafiek: {
     name: t('Grafieken', 'Graphs'),
     tagline: t('Welke functie is dat?', 'Which function is that?'),
-    howTo: t('Kijk naar de grafiek en kies de functie. Een minuut.', 'Look at the graph and pick the function. One minute.'),
+    howTo: quick('grafiek', 'Kijk naar de grafiek en kies de functie.', 'Look at the graph and pick the function.'),
     unit: t('juist', 'correct'),
   },
   tandwielen: {
     name: t('Tandwielen', 'Gears'),
     tagline: t('Hoe snel draait het laatste wiel?', 'How fast does the last gear turn?'),
-    howTo: t('Het eerste wiel draait aan een gegeven toerental. Hoe snel draait het laatste? Een minuut.', 'The first gear turns at a given speed. How fast does the last one turn? One minute.'),
+    howTo: quick('tandwielen', 'Het eerste wiel draait aan een gegeven toerental. Hoe snel draait het laatste?', 'The first gear turns at a given speed. How fast does the last one turn?'),
     unit: t('juist', 'correct'),
   },
   hefboom: {
     name: t('Hefboom', 'Lever'),
     tagline: t('Breng de wip in evenwicht', 'Balance the seesaw'),
-    howTo: t('Welk gewicht moet er aan de andere kant om de hefboom in evenwicht te brengen? Een minuut.', 'What weight on the other side balances the lever? One minute.'),
+    howTo: quick('hefboom', 'Welk gewicht moet er aan de andere kant om de hefboom in evenwicht te brengen?', 'What weight on the other side balances the lever?'),
     unit: t('juist', 'correct'),
   },
   kraan: {
@@ -115,49 +122,49 @@ const INFO: Record<AppGameKey, Omit<GameInfo, 'key' | 'kind'>> = {
   netwerk: {
     name: t('Vervangweerstand', 'Equivalent resistance'),
     tagline: t('Serie, parallel, en alles ertussen', 'Series, parallel and everything in between'),
-    howTo: t('Hoe groot is de weerstand tussen A en B? Eerst twee weerstanden, later vier. Een minuut, fout kost drie seconden.', "What's the resistance between A and B? Two resistors first, four later. One minute, a wrong answer costs three seconds."),
+    howTo: quick('netwerk', 'Hoe groot is de weerstand tussen A en B? Eerst twee weerstanden, later vier.', "What's the resistance between A and B? Two resistors first, four later."),
     unit: t('juist', 'correct'),
   },
   afgeleiden: {
     name: t('Afgeleiden', 'Derivatives'),
     tagline: t('Kettingregel zonder nadenken', 'Chain rule without thinking'),
-    howTo: t('Kies de afgeleide. Eerst de standaardfuncties, dan de kettingregel, later de productregel. Een minuut, fout kost drie seconden.', 'Pick the derivative. Standard functions first, then the chain rule, later the product rule. One minute, a wrong answer costs three seconds.'),
+    howTo: quick('afgeleiden', 'Kies de afgeleide. Eerst de standaardfuncties, dan de kettingregel, later de productregel.', 'Pick the derivative. Standard functions first, then the chain rule, later the product rule.'),
     unit: t('juist', 'correct'),
   },
   matrix: {
     name: t('Determinant', 'Determinant'),
     tagline: t('Lineaire algebra uit je hoofd', 'Linear algebra in your head'),
-    howTo: t('Wat is de determinant? Twee op twee, later drie op drie met nullen. Een minuut, fout kost drie seconden.', "What's the determinant? Two by two, later three by three with zeros. One minute, a wrong answer costs three seconds."),
+    howTo: quick('matrix', 'Wat is de determinant? Twee op twee, later drie op drie met nullen.', "What's the determinant? Two by two, later three by three with zeros."),
     unit: t('juist', 'correct'),
   },
   complex: {
     name: t('Complexe getallen', 'Complex numbers'),
     tagline: t('i² = −1, en verder', 'i² = −1, and onwards'),
-    howTo: t('Optellen, vermenigvuldigen, modulus, machten van i en het argument. Een minuut, fout kost drie seconden.', 'Add, multiply, modulus, powers of i and the argument. One minute, a wrong answer costs three seconds.'),
+    howTo: quick('complex', 'Optellen, vermenigvuldigen, modulus, machten van i en het argument.', 'Add, multiply, modulus, powers of i and the argument.'),
     unit: t('juist', 'correct'),
   },
   reeksen: {
     name: t('Wat komt erna?', 'What comes next?'),
     tagline: t('Vind het patroon in de rij', 'Find the pattern'),
-    howTo: t('Vijf getallen: wat is het zesde? Hoe verder, hoe sluwer het patroon. Een minuut, fout kost drie seconden.', 'Five numbers: what is the sixth? The further you get, the sneakier the pattern. One minute, a wrong answer costs three seconds.'),
+    howTo: quick('reeksen', 'Vijf getallen: wat is het zesde? Hoe verder, hoe sluwer het patroon.', 'Five numbers: what is the sixth? The further you get, the sneakier the pattern.'),
     unit: t('juist', 'correct'),
   },
   reacties: {
     name: t('Reacties', 'Reactions'),
     tagline: t('Maak de vergelijking kloppend', 'Balance the equation'),
-    howTo: t('Welke kleinste gehele coëfficiënten maken de reactie kloppend? Tel de atomen. Een minuut, fout kost drie seconden.', 'Which smallest whole coefficients balance the reaction? Count the atoms. One minute, a wrong answer costs three seconds.'),
+    howTo: quick('reacties', 'Welke kleinste gehele coëfficiënten maken de reactie kloppend? Tel de atomen.', 'Which smallest whole coefficients balance the reaction? Count the atoms.'),
     unit: t('juist', 'correct'),
   },
   katrol: {
     name: t('Takel', 'Pulleys'),
     tagline: t('Tel de touwen', 'Count the ropes'),
-    howTo: t('Hoeveel kracht heb je nodig om de last te heffen, en hoeveel touw trek je in? Tel de touwen die de onderste blok dragen. Een minuut.', 'How much force lifts the load, and how much rope do you pull? Count the ropes holding the lower block. One minute.'),
+    howTo: quick('katrol', 'Hoeveel kracht heb je nodig om de last te heffen, en hoeveel touw trek je in? Tel de touwen die de onderste blok dragen.', 'How much force lifts the load, and how much rope do you pull? Count the ropes holding the lower block.'),
     unit: t('juist', 'correct'),
   },
   draaien: {
     name: t('Draaien', 'Rotations'),
     tagline: t('Ruimtelijk inzicht, zoals in de ijkingstoets', 'Spatial reasoning, like the entrance test'),
-    howTo: t('Welke van de vier is dezelfde vorm, enkel gedraaid? Een spiegelbeeld telt niet. Een minuut, fout kost drie seconden.', 'Which of the four is the same shape, only rotated? A mirror image does not count. One minute, a wrong answer costs three seconds.'),
+    howTo: quick('draaien', 'Welke van de vier is dezelfde vorm, enkel gedraaid? Een spiegelbeeld telt niet.', 'Which of the four is the same shape, only rotated? A mirror image does not count.'),
     unit: t('juist', 'correct'),
   },
   geheugen: {

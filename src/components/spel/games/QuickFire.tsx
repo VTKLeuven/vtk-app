@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 
 import type { AppGameKey } from '../../../api/contract';
 import { t } from '../../../i18n';
+import { ANSWER_GAP_MS, penaltySeconds } from '../../../spel/penalty';
 import { makeRng } from '../../../spel/random';
 import type { RoundMaker } from '../../../spel/rounds';
 import { WORLDS } from '../../../theme/tokens';
@@ -16,19 +17,16 @@ import { RoundScene, SceneBackdrop } from '../wereld/scenes';
 import type { GameProps } from './types';
 
 const DURATION_MS = 60_000;
-/** Drie seconden en niet twee (intake #53): anders haalde blind tikken meer dan echt proberen. */
-const PENALTY_MS = 3_000;
-/** Hoogstens één antwoord per halve seconde: zo snel leest niemand een opgave, en blijven tikken op één hoek loont niet. */
-const ANSWER_GAP_MS = 500;
 
 /**
  * Een snel spelletje: een minuut, telkens een opgave met vier (of twee) knoppen,
  * met tekst of met een tekening (`optionVisuals`). Elk spel is een eigen voorwerp met eigen
  * toetsen (`wereld/`): een rekenmachine, een printplaat, een klapbord.
- * Juist telt één; fout kost drie seconden, en er telt hoogstens één antwoord per halve
- * seconde. De opgaven komen uit `make` met het zaadje, dus wie hetzelfde zaadje speelt, krijgt dezelfde reeks.
+ * Juist telt één; fout kost tijd, per spel een andere (`penaltySeconds`), en er telt hoogstens
+ * één antwoord per halve seconde. De opgaven komen uit `make` met het zaadje, dus wie hetzelfde zaadje speelt, krijgt dezelfde reeks.
  */
 export function QuickFire({ game, seed, onDone, make }: GameProps & { game: AppGameKey; make: RoundMaker }) {
+  const cost = penaltySeconds(game);
   const rng = useMemo(() => makeRng(seed), [seed]);
   const [level, setLevel] = useState(0);
   const [round, setRound] = useState(() => make(rng, 0));
@@ -71,7 +69,7 @@ export function QuickFire({ game, seed, onDone, make }: GameProps & { game: AppG
       setScore(scoreRef.current);
       void Haptics.selectionAsync();
     } else {
-      deadline.current -= PENALTY_MS;
+      deadline.current -= cost * 1000;
       setPenalty(true);
       setTimeout(() => setPenalty(false), 700);
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
@@ -97,7 +95,7 @@ export function QuickFire({ game, seed, onDone, make }: GameProps & { game: AppG
       flash={flash}
       hud={
         <Hud>
-          <HudTimeBar fraction={left / DURATION_MS} seconds={seconds} low={left < 10_000} penalty={penalty} />
+          <HudTimeBar fraction={left / DURATION_MS} seconds={seconds} low={left < 10_000} penalty={penalty ? cost : null} />
           <HudScore value={score} unit={t('juist', 'correct')} label={t(`${score} juist`, `${score} correct`)} />
         </Hud>
       }

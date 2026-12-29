@@ -1239,7 +1239,10 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
   de weetjes, de vragen en wat juist is staan op de site (`lib/spel/`). Een spel
   krijgt een zaadje (`src/spel/random.ts`) en is daarmee volledig bepaald: zo
   speelt een vriend bij een uitdaging exact hetzelfde spel. **Gebruik in een spel
-  dus nooit `Math.random`**, enkel de `rng` uit dat zaadje. **Elk spel is een eigen wereld over het hele scherm** (24 december 2026, canvas
+  dus nooit `Math.random`**, enkel de `rng` uit dat zaadje. **Een fout antwoord in een spel van een
+  minuut kost per spel een andere tijd** (29 december 2026, `src/spel/penalty.ts`), naar hoelang een opgave
+  duurt en hoeveel knoppen er zijn: gokken mag nooit meer opleveren dan nadenken. `npm run spel:check` speelt
+  elk spel blind en kijkt dat na; een nieuw snel spel heeft er een regel nodig. **Elk spel is een eigen wereld over het hele scherm** (24 december 2026, canvas
   https://claude.ai/artifact/77kazfM3GYs8jGoqCzYDG1): een echt voorwerp (een rekenmachine, een
   oscilloscoop, een zekeringkast) vlak getekend, zonder zwarte randen. Terwijl je speelt, zijn de gele
   kop en de tabbalk weg (`useHideTabBar`) en staat bovenaan de speelbalk (`Hud`), in elk spel dezelfde
