@@ -19,7 +19,7 @@ import { COLORS, SPACING } from '../theme/tokens';
 /**
  * Mijn Leuven: alles over jou (december 2026). Je eiland per dag, week, maand of academiejaar, en eronder
  * tegels naar de rest (`LeuvenTegels.tsx`, 29 december 2026). Wat er op je eiland staat en wie er langskwam,
- * staat op `mijn-eiland`, je week met je doelen op `jouw-week`. Zet hier geen lijst of kaart meer bij.
+ * staat op `mijn-eiland`, je studeertijd met je doelen op `blok-statistieken`. Zet hier geen lijst of kaart meer bij.
  */
 export default function LeuvenScreen() {
   const router = useTabRouter();

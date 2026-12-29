@@ -451,10 +451,11 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
   per semester, met het lopende open (`src/blokken/subjects.ts`).
   Onder die twee tegels staan Verzameling en Winkel (`ShowcaseTiles`), laag op Blokken.
   **Mijn Leuven is je eiland met tegels eronder** (29 december 2026, voorstel 1 uit
-  https://claude.ai/artifact/Y9nr8bAqkzakj85pXY7HFj, zoals het scherm van een groep): Week, Bouwwerk, Verzameling,
+  https://claude.ai/artifact/Y9nr8bAqkzakj85pXY7HFj, zoals het scherm van een groep): Statistieken, Bouwwerk, Verzameling,
   Winkel, Plakboek en Boeket (`LeuvenTegels.tsx`, de tegel zelf in `Tegel.tsx`), elk een beeld en enkel een naam.
-  Een tik op het eiland opent `mijn-eiland` (je vogel, wie op bezoek kwam, wat je bouwde), en `jouw-week` en
-  `bouwwerk` zijn de andere twee schermen erachter; het eiland zelf is `MijnEiland.tsx` op beide. Alles stond
+  Een tik op het eiland opent `mijn-eiland` (je vogel, wie op bezoek kwam, wat je bouwde), `bouwwerk` je grote
+  bouwwerk, en `blok-statistieken` alles over je studeertijd met je doelen bovenaan (dezelfde pagina als achter je eigen
+  poppetje in een groep; een aparte, kortere Jouw week stond er één dag en verborg de rest); het eiland zelf is `MijnEiland.tsx` op beide. Alles stond
   tot dan onder elkaar, ruim drie schermen lang: zet er dus geen lijst, kaart of regel uitleg meer bij. Loopt je teller, dan staan enkel je groep en Mijn Leuven als rij onder de
   werf (26 december 2026; tot dan enkel je groep). Zet op Blokken zelf niets meer bij; de gebruiker vond de
   eerste versie veel te druk. Maar **verstop of schrap op de groep en Mijn Leuven

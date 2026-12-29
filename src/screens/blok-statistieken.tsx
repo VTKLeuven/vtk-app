@@ -1,14 +1,16 @@
 import { useEffect, useState } from 'react';
 import { RefreshControl, StyleSheet, Text, View } from 'react-native';
 
-import { STUDY_SITTING_BUCKETS, type AppStudyCityPeriod, type AppStudyMode, type AppStudyStats } from '../api/contract';
+import { STUDY_SITTING_BUCKETS, type AppStudyCityPeriod, type AppStudyMode, type AppStudyOverview, type AppStudyStats } from '../api/contract';
 import { fetchStudyStats } from '../api/endpoints';
 import { messageFor, useResource } from '../api/useResource';
+import { useStudyOverview } from '../blokken/keepAlive';
 import { HeadScroll } from '../components/HeadScroll';
 import { YellowHead } from '../components/YellowHead';
 import { BarCard, RowsCard, YearCard, type Bar } from '../components/studies/BlokGrafiek';
 import { PERIODS, PeriodPager, PeriodStepper, rangeText, useOlderMap } from '../components/studies/BlokPeriode';
 import { Segments } from '../components/studies/blokArt';
+import { GoalsCard } from '../components/studies/DoelenKaart';
 import { SittingList, Timeline, clockText } from '../components/studies/BlokSessies';
 import { Card, ErrorState, Loading, StaleNotice } from '../components/ui';
 import { formatSpan } from '../format';
@@ -16,6 +18,7 @@ import { IS_EN, t } from '../i18n';
 import { useWide } from '../layout';
 import { shortDay } from '../planning/grid';
 import { nowInLeuven } from '../planning/now';
+import { useApp } from '../state/app';
 import { COLORS, FONTS, SPACING, TYPE } from '../theme/tokens';
 
 const WEEKDAYS = IS_EN
@@ -37,26 +40,36 @@ const PREVIOUS: Record<AppStudyCityPeriod, string> = {
 };
 
 /**
- * Statistieken: je studeertijd in detail (december 2026), vanaf Mijn Leuven: een tijdlijn,
- * elke keer apart (die je kan inkorten of weggooien), je ritme en hoelang je zit.
+ * Statistieken: je studeertijd in detail (december 2026): je doelen, een tijdlijn, elke keer
+ * apart (die je kan inkorten of weggooien), je ritme en hoelang je zit, per dag, week, maand of
+ * jaar. Eén pagina, achter de tegel op Mijn Leuven en achter je eigen poppetje in een groep: tot
+ * 29 december 2026 opende die tegel een tweede, kortere (Jouw week), en vond niemand de rest.
  * Een groepsgenoot ziet een deel hiervan (`studiegenoot/[id]`), zoals in YeolPumTa.
  */
 export default function BlokStatistiekenScreen() {
   const [period, setPeriod] = useState<AppStudyCityPeriod>('week');
   const [back, setBack] = useState(0);
+  const { viewer } = useApp();
+  const you = useStudyOverview(viewer?.id);
   const older = useOlderMap(period);
   // Omlaag trekken ververst de periode in beeld (elke pagina haalt haar eigen op).
   const [nonce, setNonce] = useState(0);
   // "Sinds het begin" hangt niet af van de periode: dat van de lopende volstaat.
   const allTime = useResource('studeren-statistieken', () => fetchStudyStats(period, 0), `${period}:0`).data;
 
+  const refresh = () => {
+    setNonce((n) => n + 1);
+    void you.reload();
+  };
+
   return (
     <HeadScroll
       head={<YellowHead title={t('Statistieken', 'Statistics')} back />}
       style={styles.root}
       contentContainerStyle={styles.content}
-      refreshControl={<RefreshControl refreshing={false} tintColor={COLORS.strong} onRefresh={() => setNonce((n) => n + 1)} />}
+      refreshControl={<RefreshControl refreshing={false} tintColor={COLORS.strong} onRefresh={refresh} />}
     >
+      {you.data ? <GoalsCard overview={you.data} onChange={you.set} /> : null}
       <Segments
         value={period}
         options={PERIODS}
@@ -70,7 +83,9 @@ export default function BlokStatistiekenScreen() {
         back={back}
         hasOlder={older.hasOlder}
         onBack={setBack}
-        renderPage={(page) => <StatsPage period={period} back={page} nonce={nonce} onBack={setBack} onOlder={older.report} />}
+        renderPage={(page) => (
+          <StatsPage period={period} back={page} nonce={nonce} overview={you.data} onBack={setBack} onOlder={older.report} />
+        )}
       />
       {allTime ? <AllTime stats={allTime} /> : null}
     </HeadScroll>
@@ -82,12 +97,14 @@ function StatsPage({
   period,
   back,
   nonce,
+  overview,
   onBack,
   onOlder,
 }: {
   period: AppStudyCityPeriod;
   back: number;
   nonce: number;
+  overview: AppStudyOverview | null;
   onBack: (next: number) => void;
   onOlder: (back: number, value: boolean) => void;
 }) {
@@ -121,7 +138,7 @@ function StatsPage({
       {stats.seconds === 0 ? (
         <Text style={styles.hint}>{t('In deze periode studeerde je nog niet.', 'You have not studied in this period.')}</Text>
       ) : (
-        <Details stats={stats} onChanged={() => void resource.refresh()} />
+        <Details stats={stats} overview={overview} onChanged={() => void resource.refresh()} />
       )}
     </>
   );
@@ -149,7 +166,7 @@ const lengthLabel = (index: number) => {
   return `${span(edges[index])}-${span(edges[index + 1])}`;
 };
 
-function Details({ stats, onChanged }: { stats: AppStudyStats; onChanged: () => void }) {
+function Details({ stats, overview, onChanged }: { stats: AppStudyStats; overview: AppStudyOverview | null; onChanged: () => void }) {
   const studied = stats.days.filter((day) => day.seconds > 0);
   const best = studied.reduce((top, day) => (day.seconds > top.seconds ? day : top), studied[0]);
   const goals = stats.days.filter((day) => day.goalMet).length;
@@ -193,6 +210,19 @@ function Details({ stats, onChanged }: { stats: AppStudyStats; onChanged: () => 
         </View>
       </Card>
 
+      {stats.period === 'jaar' ? (
+        <>
+          <BarCard title={t('Per maand', 'Per month')} bars={monthBars(stats)} />
+          <YearCard days={stats.days} monthName={(month) => monthName(month)} today={nowInLeuven().date} />
+        </>
+      ) : oneDay ? null : (
+        <BarCard title={t('Per dag', 'Per day')} bars={dayBars(stats, overview)} />
+      )}
+      <RowsCard
+        title={t('Per vak', 'Per course')}
+        rows={stats.subjects.map((subject) => ({ label: subject.name ?? t('Zonder vak', 'No course'), seconds: subject.seconds }))}
+      />
+
       {stats.sittings && (oneDay || stats.period === 'week') ? (
         <Timeline title={t('Wanneer je studeerde', 'When you studied')} days={stats.days.map((day) => day.date)} sittings={stats.sittings} />
       ) : null}
@@ -220,14 +250,6 @@ function Details({ stats, onChanged }: { stats: AppStudyStats; onChanged: () => 
         </Card>
       ) : null}
 
-      {stats.period === 'jaar' ? (
-        <>
-          <BarCard title={t('Per maand', 'Per month')} bars={monthBars(stats)} />
-          <YearCard days={stats.days} monthName={(month) => monthName(month)} today={nowInLeuven().date} />
-        </>
-      ) : oneDay ? null : (
-        <BarCard title={t('Per dag', 'Per day')} bars={dayBars(stats)} />
-      )}
       <BarCard
         title={t('Per uur', 'Per hour')}
         bars={stats.hours.map((seconds, hour) => ({
@@ -262,10 +284,6 @@ function Details({ stats, onChanged }: { stats: AppStudyStats; onChanged: () => 
           bars={stats.lengths.map((value, index) => ({ key: String(index), title: lengthLabel(index), label: lengthLabel(index), seconds: value }))}
         />
       ) : null}
-      <RowsCard
-        title={t('Per vak', 'Per course')}
-        rows={stats.subjects.map((subject) => ({ label: subject.name ?? t('Zonder vak', 'No course'), seconds: subject.seconds }))}
-      />
       {stats.modes && stats.modes.length > 1 ? (
         <RowsCard title={t('Per manier', 'Per mode')} rows={stats.modes.map((entry) => ({ label: MODES[entry.mode], seconds: entry.seconds }))} />
       ) : null}
@@ -273,14 +291,18 @@ function Details({ stats, onChanged }: { stats: AppStudyStats; onChanged: () => 
   );
 }
 
-function dayBars(stats: AppStudyStats): Bar[] {
+/** Een week zegt ook welke dag vrij was of een examen; elke dag of zijn doel gehaald is. */
+function dayBars(stats: AppStudyStats, overview: AppStudyOverview | null): Bar[] {
   return stats.days.map((day) => {
     const number = Number(day.date.slice(8));
     const name = WEEKDAYS[weekday(day.date)].slice(0, IS_EN ? 3 : 2);
+    // Een examendag is ook vrij (je reeks breekt niet), maar heet zo.
+    const off = overview?.examDays?.includes(day.date) ? t('examen', 'exam') : overview?.freeDays?.includes(day.date) ? t('vrij', 'off') : null;
+    const note = day.goalMet ? t('doel gehaald', 'goal reached') : off;
     return {
       key: day.date,
-      title: shortDay(day.date),
-      label: stats.period === 'week' ? name : number === 1 || number % 7 === 1 ? String(number) : undefined,
+      title: note ? `${shortDay(day.date)}, ${note}` : shortDay(day.date),
+      label: stats.period === 'week' ? (off ?? name) : number === 1 || number % 7 === 1 ? String(number) : undefined,
       seconds: day.seconds,
     };
   });

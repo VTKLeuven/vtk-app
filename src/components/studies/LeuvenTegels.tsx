@@ -17,7 +17,7 @@ const SHOWN_AVATARS = ['raket', 'kever', 'integraal'];
 
 /**
  * Onder je eiland op Mijn Leuven (29 december 2026, voorstel 1 uit
- * https://claude.ai/artifact/Y9nr8bAqkzakj85pXY7HFj): je week, je grote bouwwerk, je verzameling, de winkel, en
+ * https://claude.ai/artifact/Y9nr8bAqkzakj85pXY7HFj): je statistieken, je grote bouwwerk, je verzameling, de winkel, en
  * wat anderen achterlieten, als tegels zoals op het scherm van een groep. Tot dan stond alles onder elkaar en
  * scrolde je ruim drie schermen ver.
  */
@@ -51,9 +51,9 @@ export function LeuvenTiles({
   return (
     <TileGrid>
       <Tile
-        title={t('Week', 'Week')}
-        label={t(`Jouw week, ${formatSpan(overview.weekSeconds)}`, `Your week, ${formatSpan(overview.weekSeconds)}`)}
-        onPress={() => router.push('/jouw-week')}
+        title={t('Statistieken', 'Statistics')}
+        label={t(`Statistieken, deze week ${formatSpan(overview.weekSeconds)}`, `Statistics, this week ${formatSpan(overview.weekSeconds)}`)}
+        onPress={() => router.push('/blok-statistieken')}
       >
         {() => <WeekPicture week={overview.week} />}
       </Tile>
@@ -104,7 +104,7 @@ export function LeuvenTiles({
   );
 }
 
-/** Je laatste zeven dagen als balken: geel waar je je doel haalde, zoals op Jouw week. */
+/** Je laatste zeven dagen als balken: geel waar je je doel haalde. */
 function WeekPicture({ week }: { week: AppStudyOverview['week'] }) {
   const best = Math.max(1, ...week.map((day) => day.seconds));
   return (
