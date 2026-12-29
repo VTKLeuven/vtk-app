@@ -148,11 +148,12 @@ type StoryProps = {
   onClose: () => void;
 };
 
-export function WrappedStory({ ready, ...story }: StoryProps & { ready: AppStudyWrappedReady }) {
+/** `example`: een verzonnen blok uit developer mode (`AppVersion.tsx`); dan komt er niets van de server. */
+export function WrappedStory({ ready, example, ...story }: StoryProps & { ready: AppStudyWrappedReady; example?: AppStudyWrapped }) {
   const { onClose } = story;
-  const resource = useResource<AppStudyWrapped>('studeren-wrapped', fetchStudyWrapped, `${ready.from}:${ready.to}`);
+  const resource = useResource<AppStudyWrapped>('studeren-wrapped', fetchStudyWrapped, `${ready.from}:${ready.to}`, !example);
   // Wat er eenmaal staat, blijft: een vers antwoord mag de cijfers niet wisselen terwijl je kijkt.
-  const [shown, setShown] = useState<AppStudyWrapped | null>(null);
+  const [shown, setShown] = useState<AppStudyWrapped | null>(example ?? null);
   const answered = resource.settled && !resource.error;
   if (!shown && resource.data && (answered || isOf(resource.data, ready))) setShown(resource.data);
 

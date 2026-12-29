@@ -1139,7 +1139,8 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
   een chat het voorbeeldje van. Rekenwerk loopt in korte stappen terwijl het verhaal loopt (`runSteps`,
   `QUIET`), want Hermes heeft geen JIT; meet het met `node --jitless`. De letters op het beeld zijn omtrekken uit `scripts/blokken/letters.py`: komt er een teken
   bij, draai dat dan opnieuw. `contract:check` draait `scripts/wrapped/check.mjs` mee. Bekijken zonder
-  examens: het demo-account, en op het web met `?wrapped=<geval>` (`src/demo/wrapped.ts`). Wat hier
+  examens: het demo-account, in developer mode "Blok Wrapped uitproberen" onderaan Meer › Profiel (een verzonnen
+  blok), en op het web met `?wrapped=<geval>` (`src/demo/wrapped.ts`). Wat hier
   verandert, moet mee naar Burgieclan (`lib/wrapped/` gaat met `blokken:sync`, de kaarten met de hand).
 - `src/lessonsWidget.ts` - de widget met je lessen (december 2026): je volgende drie
   lessen als lijst, je dag als strook, en op een iPhone ook op het vergrendelscherm. De app

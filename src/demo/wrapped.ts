@@ -1,8 +1,8 @@
 import { STUDY_BUILDINGS, STUDY_LOOK_DEFAULT, type AppStudyBuild, type AppStudyWrapped } from '../api/contract';
 
 /**
- * Een verzonnen Blok Wrapped voor het demo-account, zodat je ze kan bekijken zonder examens af te
- * wachten. In een testbuild kies je met `?wrapped=<naam>` in het adres van de webversie een ander
+ * Een verzonnen Blok Wrapped voor het demo-account en voor developer mode (`AppVersion.tsx`), zodat je ze
+ * kan bekijken zonder examens af te wachten. In een testbuild kies je met `?wrapped=<naam>` in het adres van de webversie een ander
  * geval uit `CASES`; in een gewone build is er enkel het gewone.
  */
 const DAY = 86_400_000;
