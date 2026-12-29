@@ -1050,7 +1050,9 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
   gebruiker. De gom en alles wissen halen enkel weg wat je nog niet bewaarde. Een pixel is er een geheel
   aantal punten groot, met het raster als eigen lijnen (`PixelGrid`): als rand van elk vakje viel de helft
   weg. **Zolang niemand tekende**, tonen de tegel en het eiland een tekening uit
-  `scripts/blokken/muurkunst.py` (`wallOrArt`, elke dag een andere); de muur zelf is altijd echt.
+  `scripts/blokken/muurkunst.py` (`wallOrArt`, elke dag een andere); de muur zelf is altijd echt. De vijf
+  koos de gebruiker uit dertien (https://claude.ai/artifact/N218pbb4B9VuD61zSRkCuG): eenden, bloemen,
+  krijtbord, onder water en in de boom. Een landschap in raster vond die niet leuk.
   **VTK-dagen op het eiland** (december 2026, https://claude.ai/artifact/Pgx5mTKoBWjqrZG66px5ck):
   op de dag van de jobfair, de 24 urenloop of het galabal staat dat evenement in elke stad, op het
   voorste vrije perceel (is er geen, dan wordt de stad een perceel groter), met wie erbij hoort op
