@@ -4,8 +4,8 @@ import { ArrowLeftRight, ChevronRight, Maximize2, Trash2, X } from 'lucide-react
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { Alert, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 
-import { STUDY_RUIN_CLEAR_PRICE, STUDY_VISITORS, type AppStudyBuild, type AppStudyCity, type AppStudyLandmark, type AppStudyCityPeriod, type AppStudyNote, type AppStudyOverview, type AppStudyVisitorFind, type AppStudyVisitorKey } from '../api/contract';
-import { clearStudyRuin, demolishStudyBuild, fetchStudyCity, fetchStudyCollection, findStudyVisitor, removeStudyNote, swapStudyBuilds } from '../api/endpoints';
+import { STUDY_VISITORS, type AppStudyBuild, type AppStudyCity, type AppStudyLandmark, type AppStudyCityPeriod, type AppStudyNote, type AppStudyOverview, type AppStudyVisitorFind, type AppStudyVisitorKey } from '../api/contract';
+import { clearStudyRuin, demolishStudyBuild, fetchStudyCity, fetchStudyCollection, fetchStudyKeepsakes, findStudyVisitor, removeStudyNote, swapStudyBuilds } from '../api/endpoints';
 import { ApiError } from '../api/client';
 import { messageFor, useKeptData, useResource } from '../api/useResource';
 import { buildingName, buildingSpan, landmarkLine, landmarkProgress } from '../blokken/buildings';
@@ -23,10 +23,11 @@ import { Island, type IslandFigure, type IslandPerson } from '../components/stud
 import { LandmarkCard } from '../components/studies/BlokGroot';
 import { EilandViewer } from '../components/studies/EilandViewer';
 import { PERIODS, PeriodStepper, PeriodSwipe, rangeText } from '../components/studies/BlokPeriode';
-import { ShowcaseTiles } from '../components/studies/BlokTegels';
+import { KeepsakeTiles, ShowcaseTiles } from '../components/studies/BlokTegels';
+import { OwnRuin, ruinProgress } from '../components/studies/BlokPuin';
 import { MyBirdsCard, myBirds } from '../components/studies/BlokVogels';
 import { buildProgress, BuildingImage, Coins, LandmarkImage, plotsOf, ProgressBar, Segments } from '../components/studies/blokArt';
-import { Button, Card, CardList, ErrorState, Loading, SectionHeading, StaleNotice } from '../components/ui';
+import { Card, CardList, ErrorState, Loading, SectionHeading, StaleNotice } from '../components/ui';
 import { formatSpan } from '../format';
 import { IS_EN, t } from '../i18n';
 import { useTabRouter } from '../navigation';
@@ -76,6 +77,7 @@ export default function LeuvenScreen() {
   const [moving, setMoving] = useState<string | null>(null);
   const [swapping, setSwapping] = useState(false);
   const collection = useResource('studeren-verzameling', fetchStudyCollection);
+  const kept = useResource('studeren-bewaard', fetchStudyKeepsakes);
   const resource = useResource('studeren-stad', () => fetchStudyCity(period, back), `${period}:${back}`);
   const { viewer } = useApp();
   const you = useStudyOverview(viewer?.id);
@@ -121,7 +123,14 @@ export default function LeuvenScreen() {
   );
 
   const theme = themeToday(overview?.theme);
-  const islandPlots = useMemo(() => (city ? plotsOf(city.builds.slice(-MAX_PLOTS)) : []), [city]);
+  const islandPlots = useMemo(() => {
+    if (!city) return [];
+    const builds = city.builds.slice(-MAX_PLOTS);
+    // Elke kar puin die iemand nam, maakt de ruïne kleiner.
+    return plotsOf(builds).map((plot, index) =>
+      builds[index].ruin ? { ...plot, progress: ruinProgress(plot.building, builds[index].seconds, builds[index].ruin) } : plot,
+    );
+  }, [city]);
   const islandLook = useMemo(() => lookAt(theme, dusk), [theme, dusk]);
   const islandVisitors = useMemo(
     () => (city ? (city.visitors ?? []).map((visitor) => visitor.key).filter((key) => STUDY_VISITORS.includes(key)) : []),
@@ -194,6 +203,7 @@ export default function LeuvenScreen() {
           onRefresh={() => {
             void resource.refresh();
             void collection.reload();
+            void kept.reload();
             void reload().then(() => setChanged(null));
           }}
         />
@@ -256,14 +266,8 @@ export default function LeuvenScreen() {
           {ruins > 0 ? (
             <Text style={styles.hint}>
               {ruins === 1
-                ? t(
-                    'Een werf die niet af raakte, is ingestort. Tik op je eiland en dan op de ruïne om ze te ruimen.',
-                    'A site that was never finished has collapsed. Tap your island, then the ruin, to clear it.',
-                  )
-                : t(
-                    `${ruins} werven die niet af raakten, zijn ingestort. Tik op je eiland en dan op een ruïne om ze te ruimen.`,
-                    `${ruins} sites that were never finished have collapsed. Tap your island, then a ruin, to clear it.`,
-                  )}
+                ? t('Er ligt puin op je eiland. Tik erop.', 'There is rubble on your island. Tap it.')
+                : t(`Er liggen ${ruins} ruïnes op je eiland. Tik erop.`, `There are ${ruins} ruins on your island. Tap one.`)}
             </Text>
           ) : null}
           {back === 0 && overview ? <MyBirdsCard overview={overview} /> : null}
@@ -280,7 +284,10 @@ export default function LeuvenScreen() {
                       note={note}
                       building={built ? buildingName(built.building) : null}
                       onVisit={groupId ? () => router.push(`/bezoek/${note.from.userId}?groep=${encodeURIComponent(groupId)}`) : undefined}
-                      onRemove={note.removable ? () => removeNote(note, () => void resource.reload()) : undefined}
+                      onRemove={note.removable ? () => removeNote(note, () => {
+                        void resource.reload();
+                        void kept.reload();
+                      }) : undefined}
                     />
                   );
                 })}
@@ -290,6 +297,7 @@ export default function LeuvenScreen() {
         </>
       )}
 
+      {kept.data ? <KeepsakeTiles notes={kept.data.notes} /> : null}
       {overview ? (
         <LandmarkCard
           overview={overview}
@@ -542,13 +550,13 @@ function PlotCard({
   };
   const name = build ? buildingName(build.building) : '';
   // Een ruïne ruimen kost bakstenen, dus eerst vragen. Laten staan kost niets.
-  const clear = () => {
+  const clear = (price: number) => {
     if (!build) return;
     Alert.alert(
       t(`${name} ruimen?`, `Clear ${name}?`),
       t(
-        `De ruïne verdwijnt van je eiland voor ${STUDY_RUIN_CLEAR_PRICE} bakstenen. Je tijd blijft meetellen.`,
-        `The ruin disappears from your island for ${STUDY_RUIN_CLEAR_PRICE} bricks. Your time still counts.`,
+        `De ruïne verdwijnt van je eiland voor ${price} bakstenen. Je tijd blijft meetellen.`,
+        `The ruin disappears from your island for ${price} bricks. Your time still counts.`,
       ),
       [
         { text: t('Laten staan', 'Keep it'), style: 'cancel' },
@@ -556,7 +564,7 @@ function PlotCard({
           text: t('Ruimen', 'Clear'),
           onPress: () => {
             setClearing(true);
-            clearStudyRuin(build.id)
+            clearStudyRuin(build.id, price)
               .then(onCleared)
               .catch((error: unknown) => Alert.alert(t('Dat lukte niet', 'That did not work'), shopErrorText(error)))
               .finally(() => setClearing(false));
@@ -571,7 +579,7 @@ function PlotCard({
         {build ? (
           <BuildingImage
             building={build.building}
-            progress={buildProgress(build)}
+            progress={build.ruin ? ruinProgress(build.building, build.seconds, build.ruin) : buildProgress(build)}
             ruin={!build.completed}
             look={{ theme, night: false }}
             width={64}
@@ -591,15 +599,7 @@ function PlotCard({
                 {build.subject ? t(`${buildingSpan(build.building, build.seconds)} aan ${build.subject}`, `${buildingSpan(build.building, build.seconds)} on ${build.subject}`) : buildingSpan(build.building, build.seconds)}
               </Text>
               {build.coins > 0 ? <Coins amount={build.coins} prefix="+" color={COLORS.body} size={22} /> : null}
-              {build.completed ? null : (
-                <View style={styles.clear}>
-                  <Button
-                    label={t(`Puin ruimen voor ${STUDY_RUIN_CLEAR_PRICE} bakstenen`, `Clear the rubble for ${STUDY_RUIN_CLEAR_PRICE} bricks`)}
-                    onPress={clear}
-                    busy={clearing}
-                  />
-                </View>
-              )}
+              {build.ruin ? <OwnRuin ruin={build.ruin} busy={clearing} onClear={clear} /> : null}
             </>
           ) : landmark ? (
             <>
@@ -789,7 +789,6 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.wash,
   },
   plotActionText: { fontFamily: FONTS.semibold, fontSize: 12, color: COLORS.strong },
-  clear: { marginTop: SPACING.sm, alignSelf: 'flex-start' },
   plotLine: { ...TYPE.body, color: COLORS.ink },
   hint: { ...TYPE.small, color: COLORS.muted },
   bar: { flexDirection: 'row', gap: 3, height: 14, marginBottom: SPACING.sm },

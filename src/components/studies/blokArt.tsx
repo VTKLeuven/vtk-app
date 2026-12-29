@@ -121,9 +121,9 @@ export function AvatarImage({ avatar, size }: { avatar: string; size: number }) 
 }
 
 /** Een getekende avatar (`STUDY_AVATAR_DRAWN`), even groot en even rond als de andere. */
-export const DrawingImage = memo(function DrawingImage({ drawing, size, label }: { drawing: string; size: number; label?: string }) {
-  const uri = useDrawingUri(drawing, size > 60 ? 12 : 6);
-  const shape = { width: size, height: size, borderRadius: size * 0.28 };
+export const DrawingImage = memo(function DrawingImage({ drawing, size, label, radius = size * 0.28 }: { drawing: string; size: number; label?: string; radius?: number }) {
+  const uri = useDrawingUri(drawing, size > 200 ? 24 : size > 60 ? 12 : 6);
+  const shape = { width: size, height: size, borderRadius: radius };
   if (!uri) return <View style={[styles.avatar, shape]} />;
   return <Image source={{ uri }} accessibilityLabel={label ?? t('Getekende avatar', 'Drawn avatar')} style={[styles.avatar, shape]} />;
 });

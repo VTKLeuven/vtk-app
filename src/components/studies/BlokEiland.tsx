@@ -16,6 +16,7 @@ import { useMiniWalker } from '../../avatar/render';
 import { guestSprites, placeVenue, runnerSprites, RUNNER_KINDS } from '../../blokken/feest';
 import { flightOf, isChristmas, skyFor, sleighPixel } from '../../blokken/kerst';
 import { islandLayout, placedAt } from '../../blokken/layout';
+import { onWall, placeWall, type IslandWall } from '../../blokken/muur';
 import { useNewYear } from '../../blokken/nieuwjaar';
 import {
   carSprite,
@@ -122,6 +123,9 @@ export type IslandFigure = { key: string; plot: string; figure: FigureKey; spot:
 
 /** Waar op de stoep voor een perceel van 60 bij 36: een deel van de rand van de voorste hoek naar de linkse. */
 const FRONT_SLOTS = [0.22, 0.42, 0.62, 0.8];
+/** De muur van de groep op een vrij perceel (`src/blokken/muur.ts`); `onPress` opent ze. */
+export type IslandMural = { image: IslandWall; onPress?: () => void };
+
 const EMPTY_LANDMARKS: AppStudyLandmark[] = [];
 const EMPTY_VISITORS: AppStudyVisitorKey[] = [];
 const EMPTY_FIGURES: IslandFigure[] = [];
@@ -158,6 +162,7 @@ export const Island = memo(function Island({
   onPlot,
   parade = null,
   people = EMPTY_PEOPLE,
+  mural = null,
 }: {
   plots: Plot[];
   landmarks?: AppStudyLandmark[];
@@ -177,6 +182,7 @@ export const Island = memo(function Island({
   parade?: { landmark: string; avatars: string[]; visitors: AppStudyVisitorKey[] } | null;
   /** Figuren die meewandelen (`FigureWalker`), met twee passen op de stoep; `null` is een lege plaats. */
   people?: (IslandPerson | null)[];
+  mural?: IslandMural | null;
 }) {
   const router = useTabRouter();
   const viewer = useContext(IslandViewerContext);
@@ -199,12 +205,15 @@ export const Island = memo(function Island({
 
   const stableLook = useMemo<Look>(() => ({ theme: look.theme, night: look.night, dusk: look.dusk }), [look.theme, look.night, look.dusk]);
   const hasFestivity = Boolean(festivity);
-  // Op een VTK-dag krijgt de zaal een perceel; is er geen vrij, dan wordt de stad er een groter.
+  const hasMural = Boolean(mural);
+  // De zaal van een VTK-dag en de muur van een groep krijgen elk een perceel; zijn er geen vrij, dan
+  // wordt de stad groter.
   const layout = useMemo(() => {
     const base = islandLayout(plots, landmarks, stableLook, size);
-    if (hasFestivity && base.plan.plots <= plots.length) return islandLayout(plots, landmarks, stableLook, plots.length + 1);
+    const extra = Number(hasFestivity) + Number(hasMural);
+    if (extra > 0 && base.plan.plots < plots.length + extra) return islandLayout(plots, landmarks, stableLook, plots.length + extra);
     return base;
-  }, [plots, landmarks, stableLook, size, hasFestivity]);
+  }, [plots, landmarks, stableLook, size, hasFestivity, hasMural]);
   const { plan, ground, buildings, headroom: room } = layout;
   const festivityScene = festivity?.scene ?? null;
   const venue = useMemo(
@@ -212,6 +221,11 @@ export const Island = memo(function Island({
     [festivityScene, layout, plots.length, stableLook],
   );
   const scene = venue?.scene ?? null;
+  const muralImage = mural?.image ?? null;
+  const wall = useMemo(
+    () => (muralImage ? placeWall(layout, plots.length, venue ? 1 : 0, muralImage) : null),
+    [muralImage, layout, plots.length, venue],
+  );
   const scale = width / ground.w;
   // Op kerstdag vliegt de kerstman over elke stad waar verkeer is (`Kerstman.tsx`), en krijgt ze wat meer lucht.
   const christmas = alive && isChristmas();
@@ -228,10 +242,11 @@ export const Island = memo(function Island({
         room,
         ...placed.map((figure) => -figure.top),
         venue ? -venue.top : 0,
+        wall ? -wall.top : 0,
         flight ? skyFor(flight, plan, sleighPixel(scale, grow) / scale) + BUBBLE_ROOM / scale : 0,
         fireworks ? FIREWORK_SKY * ground.w : 0,
       ),
-    [room, placed, venue, flight, plan, scale, grow, fireworks, ground.w],
+    [room, placed, venue, wall, flight, plan, scale, grow, fireworks, ground.w],
   );
 
   const { moves, guests, plaza } = useMemo(() => {
@@ -402,6 +417,22 @@ export const Island = memo(function Island({
             ]}
           />
         ) : null}
+        {wall ? (
+          <Image
+            source={{ uri: wall.uri }}
+            contentFit="fill"
+            style={[
+              styles.still,
+              {
+                left: wall.left * scale,
+                top: (wall.top + headroom) * scale,
+                width: wall.w * scale,
+                height: wall.h * scale,
+                zIndex: wall.order * 2,
+              },
+            ]}
+          />
+        ) : null}
         {venue && alive ? (
           <BlokFeest venue={venue} stage={{ clock, scale, headroom }} night={stableLook.night} still={still} />
         ) : null}
@@ -457,6 +488,11 @@ export const Island = memo(function Island({
             const x = at.locationX ?? at.offsetX ?? 0;
             const y = at.locationY ?? at.offsetY ?? 0;
             const hit = placedAt(buildings, x / scale, y / scale - headroom);
+            if (wall && mural?.onPress && onWall(wall, x / scale, y / scale - headroom) && (!hit || hit.order <= wall.order)) {
+              viewer?.close();
+              mural.onPress();
+              return;
+            }
             if (hit) onPlot(hit.key);
           }}
         />

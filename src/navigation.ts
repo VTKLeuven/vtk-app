@@ -100,6 +100,11 @@ export const TAB_ROUTES = {
     'pauze/[id]',
     // Samen blokken: je eiland, je gebouwen en prestaties, en de winkel.
     'leuven',
+    // Alles wat je ooit op bezoek kreeg: tekeningen en briefjes, en de bloemen (29 december 2026).
+    'plakboek',
+    'boeket',
+    // De muur waar een groep samen op tekent, een pixel per kwartier (29 december 2026).
+    'muur/[id]',
     'blok-statistieken',
     'verzameling',
     'blok-winkel',

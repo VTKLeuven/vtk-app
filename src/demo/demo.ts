@@ -62,8 +62,17 @@ import {
   type AppToday,
   type AppViewer,
   type AppVouchers,
+  type AppStudyGroupRuins,
+  type AppStudyKeepsake,
+  type AppStudyKeepsakes,
+  type AppStudyMemberIsland,
+  type AppStudyRuinCart,
+  type AppStudyVisitor,
+  type AppStudyWall,
+  type AppStudyWallPixel,
 } from '../api/contract';
 import { t } from '../i18n';
+import { PENCIL } from '../avatar/drawing';
 
 /**
  * Geisoleerde demomodus, naar het patroon van `demo.ts` in schuss-elo.
@@ -180,6 +189,9 @@ type DemoMutableState = {
   gameBests: Partial<Record<AppGameKey, number>>;
   hiddenFromEveryone: boolean;
   studyBuilds: AppStudyBuild[];
+  studyWall: AppStudyWall;
+  /** Wie er al een kar puin nam bij de ruïne van een groepsgenoot. */
+  studyCarts: AppStudyVisitor[];
   gameAttempts: Partial<Record<AppGameKey, number>>;
 };
 
@@ -252,6 +264,8 @@ function createInitialState(): DemoMutableState {
     gameBests: { rekenen: 42, eenheden: 35, binair: 28 },
     hiddenFromEveryone: false,
     studyBuilds: demoBuilds(),
+    studyWall: buildDemoWall(),
+    studyCarts: [{ userId: 'demo-visitor-0', name: 'Marie', avatar: 'panda', avatarUrl: null }],
     gameAttempts: {},
   };
 }
@@ -1077,6 +1091,21 @@ function demoBuilds(): AppStudyBuild[] {
       coins: 20,
     },
     {
+      id: 'demo-build-ruin',
+      building: 'alma3',
+      startedAt: isoAt(-1, 19, 0),
+      seconds: 1_500,
+      completed: false,
+      subject: 'Lineaire Algebra',
+      coins: 0,
+      ruin: {
+        carts: 2,
+        helpers: [{ userId: 'demo-visitor-0', name: 'Marie', avatar: 'panda', avatarUrl: null }],
+        canHelp: false,
+        self: { from: isoAt(6, 19, 0), price: 100 },
+      },
+    },
+    {
       id: 'demo-build-3',
       building: 'cba',
       startedAt: isoAt(0, 11, 0),
@@ -1100,6 +1129,58 @@ function changeDemoBuild(id: string, change: { swapWith?: string } | null): void
     [builds[at], builds[other]] = [builds[other], builds[at]];
   }
   state.studyBuilds = builds;
+}
+
+const DEMO_CARTS = 3;
+const DEMO_YOU: AppStudyVisitor = { userId: 'demo-you', name: 'Jij', avatar: 'vos', avatarUrl: null };
+
+/** Een muur van 64 bij 32 met al iets op: lucht, gras, een regenboog en een hart. */
+function buildDemoWall(): AppStudyWall {
+  const [width, height] = [64, 32];
+  const heart = ['.aa.aa.', 'aaaaaaa', 'aaaaaaa', '.aaaaa.', '..aaa..', '...a...'];
+  const bow = [12, 11, 10, 13, 14, 16];
+  let pixels = '';
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const radius = Math.round(Math.hypot(x - 45, y - 25));
+      const inHeart = heart[y - 8]?.[x - 12] === 'a';
+      const color = inHeart ? 12 : y >= 25 ? 13 : radius <= 17 && radius > 11 ? bow[17 - radius] : x < 40 || y > 12 ? 5 : null;
+      pixels += color === null ? '.' : color.toString(36);
+    }
+  }
+  return { width, height, pixels, left: 7, nextIn: 640, last: { name: 'Wout', at: isoAt(0, 8, 0) } };
+}
+
+function paintDemoWall(painted: AppStudyWallPixel[]): AppStudyWall {
+  const wall = state.studyWall;
+  const cells = wall.pixels.split('');
+  for (const { x, y, color } of painted) cells[(y + wall.height / 2) * wall.width + x + wall.width / 2] = color.toString(36);
+  state.studyWall = { ...wall, pixels: cells.join(''), left: Math.max(0, wall.left - painted.length), last: { name: 'Jij', at: new Date().toISOString() } };
+  return state.studyWall;
+}
+
+/** Wat groepsgenoten ooit achterlieten: voor het plakboek en het boeket. */
+function buildDemoKeepsakes(): AppStudyKeepsakes {
+  const people: AppStudyVisitor[] = ['Marie', 'Lotte', 'Wout', 'Noor', 'Jonas'].map((name, index) => ({
+    userId: `demo-visitor-${index}`,
+    name,
+    avatar: ['panda', 'uil', 'vos', 'capibara', 'robot'][index],
+    avatarUrl: null,
+  }));
+  const words = ['Succes morgen!', 'Je kan dit', 'Tot straks aan de Alma, ik trakteer op koffie', 'Hup hup hup'];
+  const notes: AppStudyKeepsake[] = Array.from({ length: 34 }, (_, index) => {
+    const kind = index % 3 === 2 ? (index % 2 ? 'briefje' : 'tekening') : 'bloem';
+    return {
+      id: `demo-keepsake-${index}`,
+      kind,
+      text: kind === 'briefje' ? words[index % words.length] : null,
+      drawing: kind === 'tekening' ? PENCIL : null,
+      flower: kind === 'bloem' ? (index * 7) % 16 : null,
+      from: people[(index * index) % 5],
+      createdAt: isoAt(-index * 2, 14, 0),
+    };
+  });
+  return { notes };
 }
 
 function buildStudyCity(period: AppStudyCityPeriod, back: number): AppStudyCity {
@@ -1154,6 +1235,46 @@ function buildStudyGroupPart(groupId: string, rest: string, period: 'dag' | 'wee
       live: member.studying,
     }));
     return { ...range, total: builds.length, builds } satisfies AppStudyGroupCity;
+  }
+  if (rest === 'muur') return state.studyWall satisfies AppStudyWall;
+  if (rest === 'puin') {
+    const other = group.members.find((entry) => !entry.isYou);
+    const left = DEMO_CARTS - state.studyCarts.length;
+    return {
+      ruins: other && left > 0 ? [{ id: 'demo-ruin-other', building: 'cba', seconds: 1_800, userId: other.userId, name: other.name, left }] : [],
+    } satisfies AppStudyGroupRuins;
+  }
+  const host = group.members.find((entry) => rest === `leden/${entry.userId}/eiland`);
+  if (host) {
+    return {
+      userId: host.userId,
+      name: host.name,
+      theme: 'gewoon',
+      builds: [
+        { id: 'demo-visit-1', building: 'alma3', completed: true },
+        ...(state.studyCarts.length < DEMO_CARTS
+          ? [
+              {
+                id: 'demo-ruin-other',
+                building: 'cba',
+                completed: false,
+                seconds: 1_800,
+                ruin: {
+                  carts: DEMO_CARTS,
+                  helpers: state.studyCarts,
+                  canHelp: !state.studyCarts.some((helper) => helper.userId === DEMO_YOU.userId),
+                  self: null,
+                },
+              },
+            ]
+          : []),
+        { id: 'demo-visit-2', building: 'park', completed: true },
+      ],
+      landmarks: [],
+      landmark: null,
+      notes: [],
+      leftToday: false,
+    } satisfies AppStudyMemberIsland;
   }
   if (rest === 'examens') return { today: brusselsDateKey(0), exams: [], shareExams: true } satisfies AppStudyGroupExams;
   const member = group.members.find((entry) => rest === `leden/${entry.userId}`);
@@ -2073,6 +2194,18 @@ export async function handleDemoRequest(
   }
   if (pathname === '/api/app/v1/studeren/examens') {
     return { today: isoAt(0, 12, 0).slice(0, 10), others: [], mine: [], shareExams: true };
+  }
+  if (pathname === '/api/app/v1/studeren/bezoek' && method === 'GET') return buildDemoKeepsakes();
+  if (method === 'POST' && pathname.startsWith('/api/app/v1/studeren/groepen/') && pathname.endsWith('/muur')) {
+    return paintDemoWall((options.body as { pixels?: AppStudyWallPixel[] } | undefined)?.pixels ?? []);
+  }
+  if (method === 'POST' && pathname.includes('/ruines/')) {
+    if (!state.studyCarts.some((helper) => helper.userId === DEMO_YOU.userId)) state.studyCarts = [...state.studyCarts, DEMO_YOU];
+    return {
+      coins: state.studyCoins,
+      cleared: state.studyCarts.length >= DEMO_CARTS,
+      ruin: { carts: DEMO_CARTS, helpers: state.studyCarts, canHelp: false, self: null },
+    } satisfies AppStudyRuinCart;
   }
   const studyGroupMatch = /^\/api\/app\/v1\/studeren\/groepen\/([^/]+)\/(.+)$/.exec(pathname);
   if (studyGroupMatch && method === 'GET') {

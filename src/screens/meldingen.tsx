@@ -83,8 +83,8 @@ const TOPICS: Record<AppNotificationTopic, { label: string; hint: string }> = {
   'study.visit': {
     label: t('Iemand was op bezoek', 'Someone came by'),
     hint: t(
-      'Als een groepsgenoot een bloem, tekening of briefje op je eiland achterliet. Ook uit de praesidiumgroep, en hoogstens één keer per dag per persoon.',
-      'When someone in your group left a flower, drawing or note on your island. Also from the praesidium group, and at most once a day per person.',
+      'Als een groepsgenoot een bloem, tekening of briefje op je eiland achterliet, of puin kwam ruimen. Ook uit de praesidiumgroep, en hoogstens één keer per dag per persoon.',
+      'When someone in your group left a flower, drawing or note on your island, or cleared rubble. Also from the praesidium group, and at most once a day per person.',
     ),
   },
   'study.luck': {
@@ -93,6 +93,10 @@ const TOPICS: Record<AppNotificationTopic, { label: string; hint: string }> = {
       'Als een groepsgenoot je succes wenst voor een examen, met of zonder eigen berichtje. Ook uit de praesidiumgroep, en één keer per examen per persoon.',
       'When someone in your group wishes you luck for an exam, with or without a message of their own. Also from the praesidium group, and once per exam per person.',
     ),
+  },
+  'study.recall': {
+    label: t('Wat vroegen ze?', 'What did they ask?'),
+    hint: t('Een uur na je examen: welke vragen weet je nog?', 'An hour after your exam: which questions do you remember?'),
   },
   'study.praesidium': {
     label: t('Ook uit de praesidiumgroep', 'Also from the praesidium group'),

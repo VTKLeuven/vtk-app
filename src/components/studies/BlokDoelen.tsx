@@ -23,6 +23,12 @@ export function shopErrorText(error: unknown): string {
   switch (code) {
     case 'NOT_A_RUIN':
       return t('Die ruïne is er niet meer.', 'That ruin is no longer there.');
+    case 'NEEDS_HELP':
+      return t('De eerste week ruimen anderen het puin.', 'For the first week, others clear the rubble.');
+    case 'PRICE_CHANGED':
+      return t('De prijs veranderde net. Probeer het nog eens.', 'The price just changed. Try again.');
+    case 'NOT_ALLOWED':
+      return t('Hier kan je geen kar meer nemen.', 'You cannot take a cart here any more.');
     case 'NOT_ENOUGH_COINS':
       return t('Je hebt niet genoeg bakstenen.', 'You do not have enough bricks.');
     case 'ONE_PER_WEEK':
