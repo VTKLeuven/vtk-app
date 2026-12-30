@@ -6,6 +6,7 @@ import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import {
   STUDY_AVATAR_DRAWN,
   STUDY_AVATARS,
+  STUDY_AVATAR_VARIANT_PRICE,
   STUDY_COIN_MINUTES,
   STUDY_DRAWING_PRICE,
   STUDY_EARNED_AVATARS,
@@ -34,7 +35,7 @@ import { useApp } from '../state/app';
 import { COLORS, FONTS, HEAD, PIXEL, SPACING, TYPE } from '../theme/tokens';
 import { useTileGrid } from '../layout';
 
-type Tab = 'burgie' | 'dieren' | 'verdiend' | 'themas';
+type Tab = 'burgie' | 'dieren' | 'varia' | 'verdiend' | 'themas';
 
 /**
  * Alle avatars in de winkel: wat je koopt, en wat je verdient (december 2026). Een verdiende
@@ -114,6 +115,11 @@ export default function BlokWinkelScreen() {
   const owned = shop.owned.includes(`avatar:${item.key}`);
   const drawnOwned = shop.owned.includes(`avatar:${STUDY_AVATAR_DRAWN}`);
   const wearing = shop.avatar === shown;
+  // Een andere stijl koop je apart, en pas wanneer je de gewone hebt.
+  const style = shown !== item.key;
+  const shownOwned = shop.owned.includes(`avatar:${shown}`);
+  const shownPrice = style ? STUDY_AVATAR_VARIANT_PRICE : item.price;
+  const needsBase = style && !owned;
 
   return (
     <HeadScroll head={head} style={styles.root} contentContainerStyle={styles.content}>
@@ -173,6 +179,7 @@ export default function BlokWinkelScreen() {
         options={[
           { value: 'burgie', label: 'Burgie' },
           { value: 'dieren', label: t('Dieren', 'Animals') },
+          { value: 'varia', label: t('Varia', 'Other') },
           { value: 'verdiend', label: t('Verdiend', 'Earned') },
           { value: 'themas', label: t('Eiland', 'Island') },
         ]}
@@ -251,8 +258,8 @@ export default function BlokWinkelScreen() {
                 <Text style={styles.hint}>
                   {variants.length > 1
                     ? t(
-                        `${variants.length} tekeningen in één: je kiest zelf welke je draagt.`,
-                        `${variants.length} drawings in one: you choose which one you wear.`,
+                        `Er zijn nog ${variants.length - 1} andere stijlen, elk voor ${STUDY_AVATAR_VARIANT_PRICE} bakstenen.`,
+                        `There are ${variants.length - 1} other styles, ${STUDY_AVATAR_VARIANT_PRICE} bricks each.`,
                       )
                     : t('Komt in je groep in de plaats van je profielfoto.', 'Replaces your profile photo in your group.')}
                 </Text>
@@ -265,12 +272,22 @@ export default function BlokWinkelScreen() {
                     key={variant}
                     accessibilityRole="radio"
                     accessibilityState={{ checked: variant === shown }}
-                    accessibilityLabel={AVATARS[variant]?.name ?? variant}
+                    accessibilityLabel={`${AVATARS[variant]?.name ?? variant}, ${
+                      shop.owned.includes(`avatar:${variant}`)
+                        ? t('van jou', 'yours')
+                        : t(`${variant === item.key ? item.price : STUDY_AVATAR_VARIANT_PRICE} bakstenen`, `${variant === item.key ? item.price : STUDY_AVATAR_VARIANT_PRICE} bricks`)
+                    }`}
                     onPress={() => setPickedVariant(variant)}
                     style={[styles.variant, variant === shown && styles.tileOn]}
                   >
                     <AvatarImage avatar={variant} size={52} />
-                    {shop.avatar === variant ? <Text style={styles.price}>{t('Aan', 'In use')}</Text> : null}
+                    {shop.avatar === variant ? (
+                      <Text style={styles.price}>{t('Aan', 'In use')}</Text>
+                    ) : shop.owned.includes(`avatar:${variant}`) ? (
+                      <Text style={styles.price}>{t('Van jou', 'Yours')}</Text>
+                    ) : (
+                      <Coins amount={variant === item.key ? item.price : STUDY_AVATAR_VARIANT_PRICE} size={20} />
+                    )}
                   </Pressable>
                 ))}
               </View>
@@ -279,17 +296,19 @@ export default function BlokWinkelScreen() {
               label={
                 item.earned && !owned
                   ? (EARNED_HOW[item.key] ?? t('Nog niet verdiend', 'Not earned yet'))
-                  : buyLabel(shop.coins, item.price, owned, wearing, t('Aandoen', 'Use'), t('Mijn foto terugzetten', 'Use my photo again'))
+                  : needsBase && !wearing
+                    ? t('Koop eerst de gewone', 'Buy the regular one first')
+                    : buyLabel(shop.coins, shownPrice, shownOwned, wearing, t('Aandoen', 'Use'), t('Mijn foto terugzetten', 'Use my photo again'))
               }
-              disabled={item.earned ? !owned : !owned && shop.coins < item.price}
+              disabled={!wearing && (item.earned && !owned ? true : needsBase || (!shownOwned && shop.coins < shownPrice))}
               busy={busy}
               onPress={() =>
                 void run(
                   wearing
                     ? [{ avatar: null }]
-                    : owned
+                    : shownOwned
                       ? [{ avatar: shown }]
-                      : [{ buy: `avatar:${item.key}` }, { avatar: shown }],
+                      : [{ buy: `avatar:${shown}` }, { avatar: shown }],
                 )
               }
             />
