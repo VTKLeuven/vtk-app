@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { ChevronRight, Pencil, UserRound } from 'lucide-react-native';
 import { useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import {
   STUDY_AVATAR_DRAWN,
@@ -10,32 +10,28 @@ import {
   STUDY_COIN_MINUTES,
   STUDY_DRAWING_PRICE,
   STUDY_EARNED_AVATARS,
-  STUDY_THEMES,
   studyAvatarBase,
   studyAvatarVariants,
   type AppStudyShop,
 } from '../api/contract';
-import { fetchStudyShop, updateStudyShop } from '../api/endpoints';
-import { messageFor, useResource } from '../api/useResource';
+import { messageFor } from '../api/useResource';
 import { PENCIL, isBlank } from '../avatar/drawing';
 import { AVATARS, EARNED_HOW } from '../blokken/avatars';
-import { THEME_NAMES, buildingName, minutesOf } from '../blokken/buildings';
 import { HeadScroll } from '../components/HeadScroll';
 import { CARD_SHADOW } from '../components/HomeSection';
 import { YellowHead } from '../components/YellowHead';
 import { AvatarImage, BuildingImage, Coins, DrawingImage, Segments } from '../components/studies/blokArt';
-import { Island } from '../components/studies/BlokEiland';
 import { FigurePortrait } from '../components/studies/Figuur';
-import { shopErrorText } from '../components/studies/BlokDoelen';
+import { buyLabel, byPrice, useShop } from '../components/studies/winkel';
 import { Button, Card, ErrorState, Loading } from '../components/ui';
-import { formatSpan } from '../format';
 import { t } from '../i18n';
 import { useTabRouter } from '../navigation';
 import { useApp } from '../state/app';
 import { COLORS, FONTS, HEAD, PIXEL, SPACING, TYPE } from '../theme/tokens';
-import { useTileGrid } from '../layout';
+import { useScreenSize, useTileGrid } from '../layout';
 
-type Tab = 'burgie' | 'dieren' | 'varia' | 'verdiend' | 'themas';
+/** `richtingen` zijn de andere academische bachelors (31 december 2026); die van ons staan op Burgie. */
+type Tab = 'burgie' | 'dieren' | 'verdiend' | 'richtingen' | 'varia';
 
 /**
  * Alle avatars in de winkel: wat je koopt, en wat je verdient (december 2026). Een verdiende
@@ -50,13 +46,6 @@ function shelfOf(shop: AppStudyShop): ShopAvatar[] {
   return [...BOUGHT, ...earned];
 }
 
-/** Wat er in de winkel op een thema-kaart staat: een stukje eiland in dat thema. */
-const PREVIEW = ['park', 'kasteel', 'bos', 'alma3'].map((building) => ({ key: building, building, progress: 1 }));
-
-/**
- * De winkel van Samen blokken: avatars voor in je groep, en thema's voor je eiland.
- * Betalen doe je enkel met bakstenen, en die verdien je enkel door te studeren.
- */
 /**
  * Op de tegel van het tekenblad: de tekening die je draagt, anders je eerste waar iets op
  * staat, anders een potlood.
@@ -67,17 +56,21 @@ function shownDrawing(shop: AppStudyShop): string {
   return drawings.find((drawing) => drawing) ?? PENCIL;
 }
 
+/**
+ * De winkel van Samen blokken: avatars voor in je groep. Alles voor je eiland zit achter zijn rij
+ * (`winkel-eiland.tsx`), en je figuur ook. Betalen doe je enkel met bakstenen, en die verdien je
+ * enkel door te studeren.
+ */
 export default function BlokWinkelScreen() {
   const { tile, tileStyle } = useTileGrid(118, { gap: 10, side: SPACING.lg, least: 4 });
+  // Vier stijlen naast elkaar, ook op een smalle telefoon.
+  const narrow = useScreenSize().width < 360;
   const router = useTabRouter();
   const [tab, setTab] = useState<Tab>('burgie');
   const [picked, setPicked] = useState<string | null>(null);
   const [pickedVariant, setPickedVariant] = useState<string | null>(null);
-  const [fresh, setFresh] = useState<AppStudyShop | null>(null);
-  const [busy, setBusy] = useState(false);
   const { viewer } = useApp();
-  const resource = useResource('studeren-winkel', fetchStudyShop);
-  const shop = fresh ?? resource.data;
+  const { shop, resource, busy, run } = useShop();
 
   const head = <YellowHead title={t('Winkel', 'Shop')} back />;
   if (!shop) {
@@ -91,18 +84,6 @@ export default function BlokWinkelScreen() {
       </HeadScroll>
     );
   }
-
-  /** Kopen en meteen aandoen. */
-  const run = async (steps: Parameters<typeof updateStudyShop>[0][]) => {
-    setBusy(true);
-    try {
-      for (const step of steps) setFresh(await updateStudyShop(step));
-    } catch (error) {
-      Alert.alert(t('Dat lukte niet', 'That did not work'), shopErrorText(error));
-    } finally {
-      setBusy(false);
-    }
-  };
 
   const all = shelfOf(shop);
   // Wat je draagt, kan een andere tekening van een avatar zijn (`panda.bamboe`); de tegel is die van de avatar zelf.
@@ -154,6 +135,20 @@ export default function BlokWinkelScreen() {
         </View>
         <ChevronRight color={COLORS.muted} size={20} />
       </Pressable>
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => router.push('/winkel-eiland')}
+        style={({ pressed }) => [styles.figure, pressed && styles.pressed]}
+      >
+        <View style={styles.islandImage}>
+          <BuildingImage building="kasteel" width={56} />
+        </View>
+        <View style={styles.flex}>
+          <Text style={styles.name}>{t('Je eiland', 'Your island')}</Text>
+          <Text style={styles.hint}>{t("Gebouwen om te ontgrendelen, en thema's.", 'Buildings to unlock, and themes.')}</Text>
+        </View>
+        <ChevronRight color={COLORS.muted} size={20} />
+      </Pressable>
       {/* Wie een avatar, figuur of tekening draagt, zet hier zijn foto van vtk.be terug. Dat kon
           eerst enkel door de avatar die je draagt opnieuw aan te tikken, en dat vond niemand. */}
       {shop.avatar !== null ? (
@@ -179,207 +174,129 @@ export default function BlokWinkelScreen() {
         options={[
           { value: 'burgie', label: 'Burgie' },
           { value: 'dieren', label: t('Dieren', 'Animals') },
-          { value: 'varia', label: t('Varia', 'Other') },
           { value: 'verdiend', label: t('Verdiend', 'Earned') },
-          { value: 'themas', label: t('Eiland', 'Island') },
+          { value: 'richtingen', label: t('Richtingen', 'Majors') },
+          { value: 'varia', label: t('Varia', 'Other') },
         ]}
         onChange={setTab}
       />
 
-      {tab === 'themas' ? (
-        <>
-        {(shop.buildings ?? []).length > 0 ? (
-          <>
-            <Text style={styles.section}>{t('Gebouwen', 'Buildings')}</Text>
+      <Card>
+        <View style={styles.preview}>
+          <AvatarImage avatar={shown} size={72} />
+          <View style={styles.flex}>
+            <Text style={styles.name}>{AVATARS[shown]?.name ?? shown}</Text>
             <Text style={styles.hint}>
-              {t(
-                'Deze gebouwen ontgrendel je eerst; daarna bouw je ze zo vaak je wil.',
-                'Unlock these buildings first; after that, build them as often as you like.',
-              )}
+              {variants.length > 1
+                ? t(
+                    `Er zijn nog ${variants.length - 1} andere stijlen, elk voor ${STUDY_AVATAR_VARIANT_PRICE} bakstenen.`,
+                    `There are ${variants.length - 1} other styles, ${STUDY_AVATAR_VARIANT_PRICE} bricks each.`,
+                  )
+                : t('Komt in je groep in de plaats van je profielfoto.', 'Replaces your profile photo in your group.')}
             </Text>
-            {byPrice(shop.buildings ?? []).map((building) => {
-              const has = shop.owned.includes(`building:${building.key}`);
-              return (
-                <Card key={building.key} style={styles.theme}>
-                  <BuildingImage building={building.key} width={96} />
-                  <View style={[styles.flex, styles.themeText]}>
-                    <Text style={styles.name}>{buildingName(building.key)}</Text>
-                    <Text style={styles.hint}>{formatSpan(minutesOf(building.key) * 60)}</Text>
-                    <Button
-                      label={
-                        has
-                          ? t('Ontgrendeld', 'Unlocked')
-                          : shop.coins < building.price
-                            ? t(`Nog ${building.price - shop.coins} bakstenen te gaan`, `${building.price - shop.coins} bricks to go`)
-                            : t(`Ontgrendelen voor ${building.price} bakstenen`, `Unlock for ${building.price} bricks`)
-                      }
-                      variant={has ? 'ghost' : 'primary'}
-                      disabled={busy || has || shop.coins < building.price}
-                      onPress={() => void run([{ buy: `building:${building.key}` }])}
-                    />
-                  </View>
-                </Card>
-              );
-            })}
-            <Text style={styles.section}>{t("Thema's", 'Themes')}</Text>
-          </>
-        ) : null}
-        {byPrice(STUDY_THEMES).map((theme) => {
-          const has = shop.owned.includes(`theme:${theme.key}`);
-          const active = shop.theme === theme.key;
-          return (
-            <Card key={theme.key} style={styles.theme}>
-              <Island
-                plots={PREVIEW}
-                look={{ theme: theme.key, night: false }}
-                width={132}
-                label={t(`Voorbeeld van ${THEME_NAMES[theme.key]}`, `Preview of ${THEME_NAMES[theme.key]}`)}
-              />
-              <View style={[styles.flex, styles.themeText]}>
-                <Text style={styles.name}>{THEME_NAMES[theme.key]}</Text>
-                <Button
-                  label={buyLabel(shop.coins, theme.price, has, active, t('Kiezen', 'Choose'), t('Gekozen', 'Chosen'))}
-                  variant={has ? 'ghost' : 'primary'}
-                  disabled={busy || active || (!has && shop.coins < theme.price)}
-                  onPress={() => void run(has ? [{ theme: theme.key }] : [{ buy: `theme:${theme.key}` }, { theme: theme.key }])}
-                />
-              </View>
-            </Card>
-          );
-        })}
-        </>
-      ) : (
-        <>
-          <Card>
-            <View style={styles.preview}>
-              <AvatarImage avatar={shown} size={72} />
-              <View style={styles.flex}>
-                <Text style={styles.name}>{AVATARS[shown]?.name ?? shown}</Text>
-                <Text style={styles.hint}>
-                  {variants.length > 1
-                    ? t(
-                        `Er zijn nog ${variants.length - 1} andere stijlen, elk voor ${STUDY_AVATAR_VARIANT_PRICE} bakstenen.`,
-                        `There are ${variants.length - 1} other styles, ${STUDY_AVATAR_VARIANT_PRICE} bricks each.`,
-                      )
-                    : t('Komt in je groep in de plaats van je profielfoto.', 'Replaces your profile photo in your group.')}
-                </Text>
-              </View>
-            </View>
-            {variants.length > 1 ? (
-              <View style={styles.variants} accessibilityRole="radiogroup">
-                {variants.map((variant) => (
-                  <Pressable
-                    key={variant}
-                    accessibilityRole="radio"
-                    accessibilityState={{ checked: variant === shown }}
-                    accessibilityLabel={`${AVATARS[variant]?.name ?? variant}, ${
-                      shop.owned.includes(`avatar:${variant}`)
-                        ? t('van jou', 'yours')
-                        : t(`${variant === item.key ? item.price : STUDY_AVATAR_VARIANT_PRICE} bakstenen`, `${variant === item.key ? item.price : STUDY_AVATAR_VARIANT_PRICE} bricks`)
-                    }`}
-                    onPress={() => setPickedVariant(variant)}
-                    style={[styles.variant, variant === shown && styles.tileOn]}
-                  >
-                    <AvatarImage avatar={variant} size={52} />
-                    {shop.avatar === variant ? (
-                      <Text style={styles.price}>{t('Aan', 'In use')}</Text>
-                    ) : shop.owned.includes(`avatar:${variant}`) ? (
-                      <Text style={styles.price}>{t('Van jou', 'Yours')}</Text>
-                    ) : (
-                      <Coins amount={variant === item.key ? item.price : STUDY_AVATAR_VARIANT_PRICE} size={20} />
-                    )}
-                  </Pressable>
-                ))}
-              </View>
-            ) : null}
-            <Button
-              label={
-                item.earned && !owned
-                  ? (EARNED_HOW[item.key] ?? t('Nog niet verdiend', 'Not earned yet'))
-                  : needsBase && !wearing
-                    ? t('Koop eerst de gewone', 'Buy the regular one first')
-                    : buyLabel(shop.coins, shownPrice, shownOwned, wearing, t('Aandoen', 'Use'), t('Mijn foto terugzetten', 'Use my photo again'))
-              }
-              disabled={!wearing && (item.earned && !owned ? true : needsBase || (!shownOwned && shop.coins < shownPrice))}
-              busy={busy}
-              onPress={() =>
-                void run(
-                  wearing
-                    ? [{ avatar: null }]
-                    : shownOwned
-                      ? [{ avatar: shown }]
-                      : [{ buy: `avatar:${shown}` }, { avatar: shown }],
-                )
-              }
-            />
-          </Card>
-          <View style={styles.grid}>
-            {byPrice(all.filter((entry) => entry.shelf === tab)).map((entry) => {
-              const has = shop.owned.includes(`avatar:${entry.key}`);
-              return (
-                <Pressable
-                  key={entry.key}
-                  accessibilityRole="radio"
-                  accessibilityState={{ checked: entry.key === item.key }}
-                  accessibilityLabel={`${AVATARS[entry.key]?.name ?? entry.key}, ${
-                    has ? t('van jou', 'yours') : entry.earned ? t('nog niet verdiend', 'not earned yet') : t(`${entry.price} bakstenen`, `${entry.price} bricks`)
-                  }`}
-                  onPress={() => setPicked(entry.key)}
-                  style={[styles.tile, tileStyle, entry.key === item.key && styles.tileOn]}
-                >
-                  <View style={entry.earned && !has && styles.notYet}>
-                    <AvatarImage avatar={wornBase === entry.key && shop.avatar ? shop.avatar : entry.key} size={Math.min(60, tile - 18)} />
-                  </View>
-                  {has ? (
-                    <Text style={styles.price}>{wornBase === entry.key ? t('Aan', 'In use') : t('Van jou', 'Yours')}</Text>
-                  ) : entry.earned ? (
-                    <Text style={styles.price}>{t('Verdienen', 'Earn it')}</Text>
-                  ) : (
-                    <Coins amount={entry.price} size={22} />
-                  )}
-                </Pressable>
-              );
-            })}
-            {tab === 'burgie' ? (
-              // Je eigen tekening, als duurste van de rij; tekenen opent meteen het blad.
+          </View>
+        </View>
+        {variants.length > 1 ? (
+          <View style={[styles.variants, narrow && styles.variantsNarrow]} accessibilityRole="radiogroup">
+            {variants.map((variant) => (
               <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`${t('Teken je avatar', 'Draw your avatar')}, ${
-                  drawnOwned ? t('van jou', 'yours') : t(`${STUDY_DRAWING_PRICE} bakstenen`, `${STUDY_DRAWING_PRICE} bricks`)
+                key={variant}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: variant === shown }}
+                accessibilityLabel={`${AVATARS[variant]?.name ?? variant}, ${
+                  shop.owned.includes(`avatar:${variant}`)
+                    ? t('van jou', 'yours')
+                    : t(`${variant === item.key ? item.price : STUDY_AVATAR_VARIANT_PRICE} bakstenen`, `${variant === item.key ? item.price : STUDY_AVATAR_VARIANT_PRICE} bricks`)
                 }`}
-                onPress={() => router.push('/tekenen')}
-                style={[styles.tile, tileStyle]}
+                onPress={() => setPickedVariant(variant)}
+                style={[styles.variant, variant === shown && styles.tileOn]}
               >
-                <View>
-                  <DrawingImage drawing={shownDrawing(shop)} size={Math.min(60, tile - 18)} label={t('Zelf tekenen', 'Draw it yourself')} />
-                  <View style={styles.drawBadge}>
-                    <Pencil color={HEAD.onButton} size={12} strokeWidth={2.5} />
-                  </View>
-                </View>
-                {drawnOwned ? (
-                  <Text style={styles.price}>{shop.avatar === STUDY_AVATAR_DRAWN ? t('Aan', 'In use') : t('Van jou', 'Yours')}</Text>
+                <AvatarImage avatar={variant} size={narrow ? 44 : 52} />
+                {shop.avatar === variant ? (
+                  <Text style={styles.price}>{t('Aan', 'In use')}</Text>
+                ) : shop.owned.includes(`avatar:${variant}`) ? (
+                  <Text style={styles.price}>{t('Van jou', 'Yours')}</Text>
                 ) : (
-                  <Coins amount={STUDY_DRAWING_PRICE} size={22} />
+                  <Coins amount={variant === item.key ? item.price : STUDY_AVATAR_VARIANT_PRICE} size={narrow ? 16 : 20} />
                 )}
               </Pressable>
-            ) : null}
+            ))}
           </View>
-        </>
-      )}
+        ) : null}
+        <Button
+          label={
+            item.earned && !owned
+              ? (EARNED_HOW[item.key] ?? t('Nog niet verdiend', 'Not earned yet'))
+              : needsBase && !wearing
+                ? t('Koop eerst de gewone', 'Buy the regular one first')
+                : buyLabel(shop.coins, shownPrice, shownOwned, wearing, t('Aandoen', 'Use'), t('Mijn foto terugzetten', 'Use my photo again'))
+          }
+          disabled={!wearing && (item.earned && !owned ? true : needsBase || (!shownOwned && shop.coins < shownPrice))}
+          busy={busy}
+          onPress={() =>
+            void run(
+              wearing
+                ? [{ avatar: null }]
+                : shownOwned
+                  ? [{ avatar: shown }]
+                  : [{ buy: `avatar:${shown}` }, { avatar: shown }],
+            )
+          }
+        />
+      </Card>
+      <View style={styles.grid}>
+        {byPrice(all.filter((entry) => entry.shelf === tab)).map((entry) => {
+          const has = shop.owned.includes(`avatar:${entry.key}`);
+          return (
+            <Pressable
+              key={entry.key}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: entry.key === item.key }}
+              accessibilityLabel={`${AVATARS[entry.key]?.name ?? entry.key}, ${
+                has ? t('van jou', 'yours') : entry.earned ? t('nog niet verdiend', 'not earned yet') : t(`${entry.price} bakstenen`, `${entry.price} bricks`)
+              }`}
+              onPress={() => setPicked(entry.key)}
+              style={[styles.tile, tileStyle, entry.key === item.key && styles.tileOn]}
+            >
+              <View style={entry.earned && !has && styles.notYet}>
+                <AvatarImage avatar={wornBase === entry.key && shop.avatar ? shop.avatar : entry.key} size={Math.min(60, tile - 18)} />
+              </View>
+              {has ? (
+                <Text style={styles.price}>{wornBase === entry.key ? t('Aan', 'In use') : t('Van jou', 'Yours')}</Text>
+              ) : entry.earned ? (
+                <Text style={styles.price}>{t('Verdienen', 'Earn it')}</Text>
+              ) : (
+                <Coins amount={entry.price} size={22} />
+              )}
+            </Pressable>
+          );
+        })}
+        {tab === 'burgie' ? (
+          // Je eigen tekening, als duurste van de rij; tekenen opent meteen het blad.
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`${t('Teken je avatar', 'Draw your avatar')}, ${
+              drawnOwned ? t('van jou', 'yours') : t(`${STUDY_DRAWING_PRICE} bakstenen`, `${STUDY_DRAWING_PRICE} bricks`)
+            }`}
+            onPress={() => router.push('/tekenen')}
+            style={[styles.tile, tileStyle]}
+          >
+            <View>
+              <DrawingImage drawing={shownDrawing(shop)} size={Math.min(60, tile - 18)} label={t('Zelf tekenen', 'Draw it yourself')} />
+              <View style={styles.drawBadge}>
+                <Pencil color={HEAD.onButton} size={12} strokeWidth={2.5} />
+              </View>
+            </View>
+            {drawnOwned ? (
+              <Text style={styles.price}>{shop.avatar === STUDY_AVATAR_DRAWN ? t('Aan', 'In use') : t('Van jou', 'Yours')}</Text>
+            ) : (
+              <Coins amount={STUDY_DRAWING_PRICE} size={22} />
+            )}
+          </Pressable>
+        ) : null}
+      </View>
     </HeadScroll>
   );
-}
-
-/** Van goedkoop naar duur; wat evenveel kost, blijft in de volgorde van het contract. */
-function byPrice<T extends { price: number }>(items: readonly T[]): T[] {
-  return [...items].sort((a, b) => a.price - b.price);
-}
-
-function buyLabel(coins: number, price: number, owned: boolean, active: boolean, use: string, inUse: string): string {
-  if (active) return inUse;
-  if (owned) return use;
-  if (coins < price) return t(`Nog ${price - coins} bakstenen te gaan`, `${price - coins} bricks to go`);
-  return t(`Kopen voor ${price} bakstenen`, `Buy for ${price} bricks`);
 }
 
 const styles = StyleSheet.create({
@@ -397,6 +314,7 @@ const styles = StyleSheet.create({
     ...CARD_SHADOW,
   },
   figureEmpty: { width: 56, height: 56, borderRadius: 16, backgroundColor: PIXEL.tiles.sky, alignItems: 'center', justifyContent: 'center' },
+  islandImage: { width: 56, height: 56, alignItems: 'center', justifyContent: 'center' },
   pressed: { opacity: 0.85 },
   drawBadge: {
     position: 'absolute',
@@ -431,6 +349,7 @@ const styles = StyleSheet.create({
   },
   tileOn: { borderColor: COLORS.selected },
   variants: { flexDirection: 'row', gap: 10, marginBottom: SPACING.md },
+  variantsNarrow: { gap: 6 },
   variant: {
     flex: 1,
     height: 92,
@@ -443,8 +362,5 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.wash,
   },
   price: { fontFamily: FONTS.semibold, fontSize: 13, color: COLORS.body },
-  theme: { flexDirection: 'row', alignItems: 'center', gap: SPACING.lg },
   notYet: { opacity: 0.3 },
-  section: { fontFamily: FONTS.bold, fontSize: 17, color: COLORS.strong },
-  themeText: { gap: SPACING.sm },
 });

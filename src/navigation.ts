@@ -118,6 +118,8 @@ export const TAB_ROUTES = {
     'statistiek/[deel]',
     'verzameling',
     'blok-winkel',
+    // De winkel voor je eiland, achter zijn eigen rij (31 december 2026).
+    'winkel-eiland',
     // Je figuur maken, vanuit de winkel, Mijn Leuven of de groepsfoto (december 2026).
     'figuur',
     // Je eigen avatar tekenen, vanuit de winkel (december 2026).

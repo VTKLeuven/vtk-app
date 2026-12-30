@@ -911,21 +911,20 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
   initialen erbij als je meer dan een persoon met die voornaam op bezoek kan krijgen, uit al je groepen en
   je vrienden samen (`visitorNames`). In een lijst is de hele rij een knop met een pijltje rechts, die openklapt naar de volledige naam (`WhoRow`, `fullName`), ook bij de rare vogels en de examens; gaat een scherm of kaart al over één persoon, dan staat de volledige naam er gewoon;
   in de ranglijst opent een tik de cijfers, met de volledige naam bovenaan. De avatars per
-  studierichting tekent `scripts/blokken/richtingen.py`; ze staan op de plank Burgie.
+  studierichting van bij ons staan op de plank Burgie, die van de andere academische bachelors
+  (31 december 2026) op de plank Richtingen (`richtingen`).
   De panda heeft drie stijlen (12 december 2026, `STUDY_AVATAR_VARIANTS` in het contract, gedragen
   als `panda.bamboe`). Een nieuwe stijl van een avatar komt daar en in `AVATARS` bij, niet als eigen
   avatar in `STUDY_AVATARS`. **Elke andere stijl koop je apart** (30 december 2026,
   `STUDY_AVATAR_VARIANT_PRICE`, 200 bakstenen), en pas wanneer je de gewone hebt; wie er toen een
   droeg, hield die. Bij de kleren van je figuur (`STUDY_LOOK_VARIANTS`) hoort elke versie er wel bij.
-  Sinds 18 december 2026 hebben ook de eenden er zo: de badeend met een zonnebril, als piraat of
-  als cowboy, en de woerd en het vrouwtje als heer, piloot of koning (`scripts/blokken/eenden.py`,
-  gekozen uit vijftien voorstellen per eend). Draai daarna `status.py`, en vergroot ze zoals `maak.py`.
-  Twaalf avatars van 21 december 2026 (negen dieren, en oscilloscoop, microscoop en zonnepaneel op
-  Burgie, gekozen uit https://claude.ai/artifact/RcchUXF32TdtqLxqC4nq37) tekent `scripts/blokken/meer.py`,
-  met een eigen palet: `dieren.py` en `eenden.py` zetten letters in het gedeelde `INK` anders.
-  Zesenveertig van 30 december 2026, met hun stijlen, tekent `scripts/blokken/zesenveertig.py`; wat geen
-  dier is en niet van Burgie, ligt op de plank Varia (`varia`). `vergroot.py` vergroot enkel de avatars,
-  zonder alles van `maak.py` opnieuw te tekenen.
+  Sinds 31 december 2026 heeft bijna elke avatar er drie, ook wie je verdient: daar koop je de stijlen
+  pas als je hem verdiend hebt. Wat geen dier is en niet van een richting, ligt op de plank Varia (`varia`).
+  **Elke avatar staat als tekst in `scripts/blokken/tekeningen/*.txt`** (twintig rijen van twintig letters)
+  en `scripts/blokken/avatars.py` maakt er de beelden van; draai daarna `vergroot.py` (naar
+  `assets/blokken`) en `status.py`. De scripts die ze vroeger elk apart tekenden, zijn weg: ze zouden de
+  hertekende avatars overschrijven. De gebouwen en thema's staan niet meer tussen de avatars in de winkel,
+  maar achter de rij Je eiland (`winkel-eiland`).
   Angela, de camionette van VTK (`scripts/blokken/angela.py`, `vanSprite`), rijdt mee op de
   ring, even snel als de eerste auto en een halve baan erachter; de auto's zelf blijven wat ze
   waren. Werktuigkunde (`wtk`, Celestijnenlaan 300) is sinds december 2026 een gebouw van 3u40.

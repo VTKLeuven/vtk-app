@@ -10,6 +10,7 @@ import type { Plot } from '../../blokken/layout';
 import type { StudyTier } from '../../blokken/status';
 import { buildingSprite, craneSprite, craneWorkAt, landmarkSprite, ruinSprite, type Look, type Sprite } from '../../blokken/sprites';
 import { t } from '../../i18n';
+import { useScreenSize } from '../../layout';
 import { initials } from '../../planning/friends';
 import { COLORS, FONTS, RADIUS, TYPE } from '../../theme/tokens';
 import { FigurePortrait } from './Figuur';
@@ -201,6 +202,8 @@ export function Segments<T extends string>({
   onChange: (next: T) => void;
   style?: StyleProp<ViewStyle>;
 }) {
+  // Vijf woorden naast elkaar passen op een smalle telefoon enkel iets kleiner.
+  const tight = useScreenSize().width < 380 && options.length > 4;
   return (
     <View style={[styles.segments, style]} accessibilityRole="tablist">
       {options.map((option) => {
@@ -211,9 +214,9 @@ export function Segments<T extends string>({
             accessibilityRole="tab"
             accessibilityState={{ selected: active }}
             onPress={() => onChange(option.value)}
-            style={[styles.segment, active && styles.segmentOn]}
+            style={[styles.segment, tight && styles.segmentTight, active && styles.segmentOn]}
           >
-            <Text style={[styles.segmentText, active && styles.segmentTextOn]} numberOfLines={1}>
+            <Text style={[styles.segmentText, tight && styles.segmentTextTight, active && styles.segmentTextOn]} numberOfLines={1}>
               {option.label}
             </Text>
           </Pressable>
@@ -273,7 +276,10 @@ const styles = StyleSheet.create({
   live: { borderWidth: 2, borderColor: COLORS.yellowDeep },
   initials: { ...TYPE.small, fontFamily: FONTS.semibold, color: COLORS.strong },
   segments: { flexDirection: 'row', height: 44, borderRadius: RADIUS.pill, backgroundColor: COLORS.wash },
-  segment: { flex: 1, alignItems: 'center', justifyContent: 'center', borderRadius: RADIUS.pill, paddingHorizontal: 4 },
+  // Elk vak zo breed als zijn woord en de rest gelijk verdeeld: met vijf in een rij paste "Richtingen" anders niet.
+  segment: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto', alignItems: 'center', justifyContent: 'center', borderRadius: RADIUS.pill, paddingHorizontal: 4 },
+  segmentTight: { paddingHorizontal: 2 },
+  segmentTextTight: { fontSize: 12.5 },
   segmentOn: { backgroundColor: COLORS.selected },
   segmentText: { fontFamily: FONTS.semibold, fontSize: 14, color: COLORS.strong },
   segmentTextOn: { color: COLORS.onSelectedAccent },
