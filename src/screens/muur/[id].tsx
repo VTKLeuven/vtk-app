@@ -170,8 +170,7 @@ function Wall({
     before.current = null;
     change(next);
   };
-  const room = Math.min(wall.left, STUDY_WALL_BATCH);
-  const left = Math.max(0, room - pending.size);
+  const left = Math.max(0, wall.left - pending.size);
   const board = cell * VIEW;
   const small = width / wall.width;
 
@@ -199,7 +198,7 @@ function Wall({
     const key = keyOf(x, y);
     // Wat er al zo staat, zou een pixel kosten voor niets.
     if (tool === 'gum' || onWall(x, y) === color.toString(36)) return next.delete(key);
-    if (next.get(key)?.color === color || (!next.has(key) && next.size >= room)) return false;
+    if (next.get(key)?.color === color || (!next.has(key) && next.size >= wall.left)) return false;
     next.set(key, { x, y, color });
     return true;
   };
@@ -294,25 +293,39 @@ function Wall({
     );
   };
 
-  const save = () => {
+  /**
+   * De server neemt hoogstens `STUDY_WALL_BATCH` pixels in één keer, dus meer gaat in stukken. Na elk stuk
+   * gaat enkel weg wat bewaard is: loopt het halverwege mis, dan staat de rest er nog.
+   */
+  const save = async () => {
     setBusy(true);
-    paintStudyWall(groupId, [...pending.values()])
-      .then((next) => {
-        onSaved(next);
+    try {
+      const keys = [...latest.current.keys()];
+      for (let index = 0; index < keys.length; index += STUDY_WALL_BATCH) {
+        const batch = keys.slice(index, index + STUDY_WALL_BATCH).flatMap((key) => latest.current.get(key) ?? []);
+        if (batch.length === 0) continue;
+        const saved = await paintStudyWall(groupId, batch);
+        const rest = new Map(latest.current);
+        for (const pixel of batch) {
+          const key = keyOf(pixel.x, pixel.y);
+          if (rest.get(key)?.color === pixel.color) rest.delete(key);
+        }
+        onSaved(saved);
         history.current = [];
-        change(NOTHING);
-      })
-      .catch((error: unknown) => {
-        const code = error instanceof ApiError ? (error.code as AppStudyWallErrorCode | undefined) : undefined;
-        Alert.alert(
-          t('Dat lukte niet', 'That did not work'),
-          code === 'NOT_ENOUGH_PIXELS'
-            ? t('Zoveel pixels heb je niet meer.', 'You do not have that many pixels left.')
-            : messageFor(error instanceof Error ? error : null),
-        );
-        void onReload();
-      })
-      .finally(() => setBusy(false));
+        change(rest);
+      }
+    } catch (error) {
+      const code = error instanceof ApiError ? (error.code as AppStudyWallErrorCode | undefined) : undefined;
+      Alert.alert(
+        t('Dat lukte niet', 'That did not work'),
+        code === 'NOT_ENOUGH_PIXELS'
+          ? t('Zoveel pixels heb je niet meer.', 'You do not have that many pixels left.')
+          : messageFor(error instanceof Error ? error : null),
+      );
+      void onReload();
+    } finally {
+      setBusy(false);
+    }
   };
 
   const rows = useMemo(
@@ -349,18 +362,12 @@ function Wall({
         >
           <WallImage wall={wall} width={width}>
             {[...pending.values()].map((pixel) => (
-              <View
+              <Dot
                 key={keyOf(pixel.x, pixel.y)}
-                style={[
-                  styles.dot,
-                  {
-                    left: (pixel.x + halfW) * small,
-                    top: (pixel.y + halfH) * small,
-                    width: small,
-                    height: small,
-                    backgroundColor: STUDY_DRAWING_PALETTE[pixel.color],
-                  },
-                ]}
+                left={(pixel.x + halfW) * small}
+                top={(pixel.y + halfH) * small}
+                size={small}
+                color={STUDY_DRAWING_PALETTE[pixel.color]}
               />
             ))}
             <View
@@ -379,7 +386,7 @@ function Wall({
             </Text>
             {pending.size > 0 ? (
               <View style={styles.save}>
-                <Button label={t('Bewaren', 'Save')} onPress={save} busy={busy} />
+                <Button label={t('Bewaren', 'Save')} onPress={() => void save()} busy={busy} />
               </View>
             ) : null}
           </View>
@@ -411,6 +418,11 @@ function Wall({
     </>
   );
 }
+
+/** Een pixel die je nog niet bewaarde, op de hele muur; het kunnen er honderden zijn, dus enkel een nieuwe tekent. */
+const Dot = memo(function Dot({ left, top, size, color }: { left: number; top: number; size: number; color: string }) {
+  return <View style={[styles.dot, { left, top, width: size, height: size, backgroundColor: color }]} />;
+});
 
 /** Eén rij van het blad; enkel een rij die veranderde, tekent opnieuw. */
 const Row = memo(function Row({ cells, size }: { cells: string; size: number }) {
