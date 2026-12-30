@@ -1,6 +1,6 @@
 import { Check, ChevronRight, LockKeyhole } from 'lucide-react-native';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Pressable, Share, StyleSheet, Text, View } from 'react-native';
+import { Alert, Platform, Pressable, Share, StyleSheet, Text, View, type AlertButton } from 'react-native';
 
 import type { AppStudyGroup, AppStudyMemberState, AppStudyPeriod } from '../../api/contract';
 import { fetchStudyGroupBoard } from '../../api/endpoints';
@@ -18,7 +18,7 @@ import { Sheet } from '../planning/PlanningSheets';
 import { GroupPhotoCard } from './Figuur';
 import { Button, Card, CardList } from '../ui';
 import { MemberAvatar, ProgressBar, Segments } from './blokArt';
-import { NudgeButton, useNudges } from './BlokBerichten';
+import { askAsFriend, friendAction, NudgeButton, useNudges } from './BlokBerichten';
 import { PeriodPager, PeriodStepper, rangeText, useOlderMap } from './BlokPeriode';
 import { InfoButton } from './InfoButton';
 import { PostEmblem, PostPodium, type PostStanding } from './BlokPodium';
@@ -267,6 +267,7 @@ export const GroupBoard = memo(function GroupBoard({
   onRemove,
   onOpen,
   onPeriod,
+  onChanged,
 }: {
   group: AppStudyGroup;
   period: AppStudyPeriod | null;
@@ -276,6 +277,8 @@ export const GroupBoard = memo(function GroupBoard({
   onOpen?: (member: AppStudyMemberState) => void;
   /** Welke periode er open staat, zodat het eiland van de groep ze volgt. */
   onPeriod?: (scope: Scope, back: number) => void;
+  /** Na een vriendschapsverzoek: het overzicht zegt hoe je nu tot die persoon staat. */
+  onChanged?: () => void;
 }) {
   // Zoals in YeolPumTa opent de ranglijst op vandaag (december 2026).
   const [scope, setScope] = useState<Scope>('dag');
@@ -291,6 +294,15 @@ export const GroupBoard = memo(function GroupBoard({
   const onNudgeMember = useCallback((member: AppStudyMemberState) => {
     nudgesPressRef.current(member);
   }, []);
+  const groupId = group.id;
+  const onFriendMember = useCallback(
+    (member: AppStudyMemberState) => {
+      void askAsFriend(groupId, member).then((sent) => {
+        if (sent) onChanged?.();
+      });
+    },
+    [groupId, onChanged],
+  );
   const older = useOlderMap(scope);
   useEffect(() => {
     onPeriod?.(scope, scope === 'period' ? 0 : back);
@@ -325,6 +337,7 @@ export const GroupBoard = memo(function GroupBoard({
         onAll={setAll}
         nudgedIds={nudges.sent}
         onNudge={onNudgeMember}
+        onFriend={onFriendMember}
         onOpen={onOpen}
         onRemove={onRemove}
         onPick={setPicked}
@@ -332,7 +345,7 @@ export const GroupBoard = memo(function GroupBoard({
         onOlder={older.report}
       />
     ),
-    [group, period, scope, by, all, nudges.sent, onNudgeMember, onOpen, onRemove, older.report],
+    [group, period, scope, by, all, nudges.sent, onNudgeMember, onFriendMember, onOpen, onRemove, older.report],
   );
   const pickedMembers = useMemo(() => {
     if (!picked) return [];
@@ -421,6 +434,7 @@ const BoardPage = memo(function BoardPage({
   onAll,
   nudgedIds,
   onNudge,
+  onFriend,
   onOpen,
   onRemove,
   onPick,
@@ -437,6 +451,7 @@ const BoardPage = memo(function BoardPage({
   onAll: (next: boolean) => void;
   nudgedIds: string[];
   onNudge: (member: AppStudyMemberState) => void;
+  onFriend: (member: AppStudyMemberState) => void;
   onOpen?: (member: AppStudyMemberState) => void;
   onRemove?: (member: AppStudyMemberState) => void;
   onPick: (picked: PickedPost) => void;
@@ -595,8 +610,8 @@ const BoardPage = memo(function BoardPage({
               <InfoButton
                 title={t('Ranglijst', 'Leaderboard')}
                 text={t(
-                  'Groen randje: nu bezig. Vanaf 2 uur vandaag krijg je een gele rand met lijnen, en om de 2 uur meer: vonken, navy, vlammen en op 10 uur vuur. Het beweegt zolang je bezig bent. Wie niet bezig is, staat grijs. Slotje: andere apps op slot. Tik op iemand voor de cijfers; lang drukken om aan te moedigen wie bezig is, of te porren wie dat niet is. Een keer per dag per persoon.',
-                  'Green border: studying now. From 2 hours today you get a yellow border with lines, and more every 2 hours: sparks, navy, flames and fire at 10 hours. It moves while you are studying. Whoever is not studying is greyed out. Lock: other apps locked. Tap someone for their statistics; long press to cheer on whoever is studying, or nudge everyone else. Once a day per person.',
+                  'Groen randje: nu bezig. Vanaf 2 uur vandaag krijg je een gele rand met lijnen, en om de 2 uur meer: vonken, navy, vlammen en op 10 uur vuur. Het beweegt zolang je bezig bent. Wie niet bezig is, staat grijs. Slotje: andere apps op slot. Tik op iemand voor de cijfers; lang drukken om aan te moedigen wie bezig is, of te porren wie dat niet is (een keer per dag per persoon), of om een vriendschapsverzoek te sturen.',
+                  'Green border: studying now. From 2 hours today you get a yellow border with lines, and more every 2 hours: sparks, navy, flames and fire at 10 hours. It moves while you are studying. Whoever is not studying is greyed out. Lock: other apps locked. Tap someone for their statistics; long press to cheer on whoever is studying, or nudge everyone else (once a day per person), or to send a friend request.',
                 )}
               />
             ) : null}
@@ -630,6 +645,7 @@ const BoardPage = memo(function BoardPage({
                     bird={birdOf(back === 0 ? group.birds : board?.birds, row.member.userId)}
                     onOpen={onOpen}
                     onNudge={others && !row.member.isYou && !row.member.paused ? onNudge : undefined}
+                    onFriend={onFriend}
                     nudged={nudgedSet.has(row.member.userId)}
                     onRemove={onRemove && !row.member.isYou ? onRemove : undefined}
                   />
@@ -681,8 +697,9 @@ const BoardPage = memo(function BoardPage({
 /**
  * Eén persoon in het raster (december 2026, zoals YeolPumTa): de avatar met een groen
  * randje wie nu bezig is, een slotje wie zijn andere apps op slot heeft, de rang bij de
- * top drie, en de tijd. Een tik opent de cijfers; lang drukken moedigt aan of port, en
- * laat wie de groep maakte iemand verwijderen.
+ * top drie, en de tijd. Een tik opent de cijfers; lang drukken moedigt aan of port,
+ * stuurt een vriendschapsverzoek (30 december 2026), en laat wie de groep maakte iemand
+ * verwijderen.
  */
 const MemberTile = memo(function MemberTile({
   member,
@@ -693,6 +710,7 @@ const MemberTile = memo(function MemberTile({
   bird = null,
   onOpen,
   onNudge,
+  onFriend,
   nudged,
   onRemove,
 }: {
@@ -706,6 +724,7 @@ const MemberTile = memo(function MemberTile({
   bird?: FigureKey | null;
   onOpen?: (member: AppStudyMemberState) => void;
   onNudge?: (member: AppStudyMemberState) => void;
+  onFriend: (member: AppStudyMemberState) => void;
   nudged: boolean;
   onRemove?: (member: AppStudyMemberState) => void;
 }) {
@@ -717,15 +736,24 @@ const MemberTile = memo(function MemberTile({
   // het gaat over vandaag. Wie een trede heeft, draagt die in plaats van de groene rand.
   const tier = now ? studyTier(member.todaySeconds) : 0;
   const nudge = onNudge && !nudged ? (member.studying ? t('Aanmoedigen', 'Cheer on') : t('Porren', 'Nudge')) : null;
+  const friend = friendAction(member);
   const more = () => {
-    if (!nudge && !onRemove) return;
-    Alert.alert(member.name, undefined, [
+    const actions: AlertButton[] = [
       ...(nudge && onNudge ? [{ text: nudge, onPress: () => onNudge(member) }] : []),
+      ...(friend ? [{ text: friend, onPress: () => onFriend(member) }] : []),
       ...(onRemove
         ? [{ text: t('Uit de groep verwijderen', 'Remove from the group'), style: 'destructive' as const, onPress: () => onRemove(member) }]
         : []),
-      { text: t('Annuleren', 'Cancel'), style: 'cancel' as const },
-    ]);
+    ];
+    if (actions.length === 0) return;
+    // Android toont hoogstens drie knoppen. Staan die vol, dan valt Annuleren weg en sluit een tik ernaast.
+    const full = Platform.OS === 'android' && actions.length >= 3;
+    Alert.alert(
+      member.name,
+      friend ? t('Vrienden zien elkaars lessen en studietijd.', "Friends see each other's classes and study time.") : undefined,
+      full ? actions : [...actions, { text: t('Annuleren', 'Cancel'), style: 'cancel' }],
+      { cancelable: true },
+    );
   };
   const state = live ? t('nu bezig', 'studying now') : paused ? t('pauze', 'on a break') : null;
   const birdName = birdLabel(bird);
@@ -745,10 +773,12 @@ const MemberTile = memo(function MemberTile({
       accessibilityHint={t('Toont de cijfers', 'Shows the statistics')}
       accessibilityActions={[
         ...(nudge ? [{ name: 'nudge', label: nudge }] : []),
+        ...(friend ? [{ name: 'friend', label: friend }] : []),
         ...(onRemove ? [{ name: 'remove', label: t('Uit de groep verwijderen', 'Remove from the group') }] : []),
       ]}
       onAccessibilityAction={(event) => {
         if (event.nativeEvent.actionName === 'nudge') onNudge?.(member);
+        if (event.nativeEvent.actionName === 'friend') onFriend(member);
         if (event.nativeEvent.actionName === 'remove') onRemove?.(member);
       }}
       onPress={() => onOpen?.(member)}

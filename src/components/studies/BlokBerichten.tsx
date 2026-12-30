@@ -3,8 +3,8 @@ import { Check, MessageCircle, ThumbsUp } from 'lucide-react-native';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { ApiError } from '../../api/client';
-import type { AppStudyGroup, AppStudyMemberState, AppStudyNudgeErrorCode } from '../../api/contract';
-import { sendStudyNudge } from '../../api/endpoints';
+import type { AppFriendError, AppStudyGroup, AppStudyMemberState, AppStudyNudgeErrorCode } from '../../api/contract';
+import { askStudyMemberAsFriend, sendStudyNudge } from '../../api/endpoints';
 import { messageFor } from '../../api/useResource';
 import { t } from '../../i18n';
 import { todayKey } from '../../monthGrid';
@@ -139,6 +139,58 @@ export function useNudges(group: AppStudyGroup) {
     );
   };
   return { sent, busy, send, press };
+}
+
+/** Wat je met dit lid kan om vrienden te worden, of `null`: al vrienden, al gevraagd, of een oudere server. */
+export function friendAction(member: AppStudyMemberState): string | null {
+  if (member.friendship === 'none') return t('Vriendschapsverzoek sturen', 'Send friend request');
+  if (member.friendship === 'received') return t('Vriendschapsverzoek aanvaarden', 'Accept friend request');
+  return null;
+}
+
+function friendErrorText(error: unknown, first: string): string {
+  const code = error instanceof ApiError ? (error.code as AppFriendError | 'NOT_FOUND' | undefined) : undefined;
+  switch (code) {
+    case 'TOO_MANY_FRIENDS':
+      return t('Je hebt het maximum aantal vrienden bereikt.', 'You have reached the maximum number of friends.');
+    case 'TOO_MANY_REQUESTS':
+      return t(
+        'Je hebt te veel verzoeken die nog openstaan. Trek er een paar in bij Vrienden.',
+        'You have too many open requests. Withdraw a few under Friends.',
+      );
+    case 'CODE_INVALID':
+      return t(`${first} kan geen verzoeken krijgen.`, `${first} cannot receive requests.`);
+    case 'NOT_FOUND':
+      return t('Die persoon zit niet meer in deze groep.', 'That person is no longer in this group.');
+    default:
+      return messageFor(error instanceof Error ? error : null);
+  }
+}
+
+/** Een groepsgenoot vragen, of het verzoek van die persoon aanvaarden. `true` als het lukte. */
+export async function askAsFriend(groupId: string, member: AppStudyMemberState): Promise<boolean> {
+  const first = member.name.split(' ')[0];
+  try {
+    const { added } = await askStudyMemberAsFriend(groupId, member.userId);
+    if (added) {
+      Alert.alert(
+        t('Jullie zijn vrienden', 'You are friends'),
+        t(`Jij en ${first} zien nu elkaars lessen en studietijd.`, `You and ${first} now see each other's classes and study time.`),
+      );
+    } else {
+      Alert.alert(
+        t('Verzoek verstuurd', 'Request sent'),
+        t(
+          `Als ${first} aanvaardt, zien jullie elkaars lessen en studietijd.`,
+          `Once ${first} accepts, you see each other's classes and study time.`,
+        ),
+      );
+    }
+    return true;
+  } catch (error) {
+    Alert.alert(t('Dat lukte niet', 'That did not work'), friendErrorText(error, first));
+    return false;
+  }
 }
 
 /** Zo vaak legt het venster uit wat het ballonnetje doet, op dit toestel. */

@@ -521,7 +521,9 @@ Android al bij het laden wanneer die ontbreekt (zijn specs gebruiken `getEnforci
   2026, `GET /vrienden/zoek`): dat stuurt een verzoek, en pas wie aanvaardt, wordt vriend.
   Verzoeken aan jou staan bovenaan Vrienden (en in het blad van de planning), met een
   pushbericht (`friend.request`); een geweigerd verzoek blijft voor de afzender
-  "verstuurd". Een zoekresultaat draagt een ondertekende `ref`, nooit een account-id. De knop staat in de lege hoek linksboven in het raster van de week: kies
+  "verstuurd". Een zoekresultaat draagt een ondertekende `ref`, nooit een account-id. Iemand uit je
+  blokgroep vraag je met lang drukken op zijn avatar in de ranglijst (30 december 2026, `askAsFriend` in
+  `BlokBerichten.tsx`); `friendship` op het lid zegt of dat kan. De knop staat in de lege hoek linksboven in het raster van de week: kies
   wie, en of hun rooster bij het jouwe komt of in de plaats ervan. Die keuze wordt
   bewust niet bewaard. Een les van een vriend kan je één keer of elke week in je
   eigen planning zetten (`friendLessons`); ze staat dan ook bij je lessen op Home,

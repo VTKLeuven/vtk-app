@@ -876,6 +876,13 @@ export function sendFriendRequest(ref: string): Promise<AppFriends> {
   return apiFetch<AppFriends>(appApi('/vrienden/verzoeken'), { method: 'POST', body: { ref } });
 }
 
+/** Een groepsgenoot vragen, vanuit de ranglijst. Vroeg die jou al, dan staat hij meteen in `added`. */
+export function askStudyMemberAsFriend(groupId: string, userId: string): Promise<AppFriends> {
+  return apiFetch<AppFriends>(appApi(`/studeren/groepen/${encodeURIComponent(groupId)}/leden/${encodeURIComponent(userId)}/vriend`), {
+    method: 'POST',
+  });
+}
+
 /** Een verzoek aan jou aanvaarden of weigeren. */
 export function answerFriendRequest(id: string, accept: boolean): Promise<AppFriends> {
   return apiFetch<AppFriends>(appApi(`/vrienden/verzoeken/${encodeURIComponent(id)}`), { method: 'POST', body: { accept } });

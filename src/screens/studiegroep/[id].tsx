@@ -305,6 +305,7 @@ const StudiegroepBody = memo(function StudiegroepBody({
         onRemove={onRemoveMember}
         onOpen={onOpenMember}
         onPeriod={onPeriod}
+        onChanged={onBreakChanged}
       />
       {lockRequired(overview) ? (
         <Text style={styles.hint}>
