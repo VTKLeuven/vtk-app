@@ -544,26 +544,26 @@ w.5666566655666dd5..
 .w5665566655666555w.
 wwww566665556665wwww
 wwwwwwwwwwwwwwwwwwww
-@eekhoorn-ski|Zwarte piste, geen probleem|Black run, no problem|#8fb8e0|1=f09a55 2=94431c 3=cf6a2c 4=fdf2d5
-.....33......33.....
-..w..3a3....3a3..w..
-.....3333333333.....
-....333333333333....
-....sLbbbbbbbbLs222.
-....sbbbbssbbbbs3332
-.w..3344444444333132
-....34444kk444432332
-..w..3444ww4443.2332
-.....rrrrrrrrrr.2332
-...33rrrrrrrrrr33332
-..s33344444444333s2.
-..s.3344444444333s..
-w.s.334444444433.sw.
-..s.3333....3333.s..
-..s.rrr......rrr.s..
-wwwwrrrwwwwwwrrrwwww
-wwwwrrrwwwwwwrrrwwww
-wwwwRRRwwwwwwRRRwwww
+@eekhoorn-ski|Zwarte piste, geen probleem|Black run, no problem|#8fc0e8|1=f29a55 2=f7a98a 3=7a4a2c 4=fff3d8
+...........1111..w..
+..1..1....11SSSS....
+..1S.1S..1SSSSSST...
+..12S12S.1SS11SSST..
+.w1SSSSSS1S1..1SST..
+..1SSSSSS1.....1SST.
+.kbbbbbkkS.....1SST.
+.kbLbbbkSS.w...1SST.
+.kSSSSSSST....1SSST.
+.444SSSrrrrr.1SSST..
+..444rrrrrrr1SSST...
+....44SSSS1SSSST..w.
+.33S44SSSSSSSST.....
+.s..44SSSSSSST......
+..s.444SSSSST...rrrr
+...s.33SS33SrrrrrRww
+...srrrrrrrrrRwwwwww
+rrrrrrrRRRwwwwwwwwww
+.RRRwwwwwwwwwwwwwwww
 wwwwwwwwwwwwwwwwwwww
 @flamingo-zwemband|Vakantiestand|Holiday mode|#8fd8e8|
 ....WWWW............
