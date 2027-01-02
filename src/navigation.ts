@@ -108,6 +108,8 @@ export const TAB_ROUTES = {
     // Achter de tegels van Mijn Leuven (29 december 2026): je eiland en je grote bouwwerk.
     'mijn-eiland',
     'bouwwerk',
+    // Wat iedereen vandaag bouwde, samen op een eiland (2 januari 2027).
+    'heel-leuven',
     // Alles wat je ooit op bezoek kreeg: tekeningen en briefjes, en de bloemen (29 december 2026).
     'plakboek',
     'boeket',

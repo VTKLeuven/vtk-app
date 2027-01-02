@@ -79,6 +79,7 @@ import {
 } from '../api/contract';
 import { formatTime } from '../format';
 import { t } from '../i18n';
+import { demoAllLeuven, demoAllLeuvenCount } from './heelLeuven';
 import { demoWrapped, demoWrappedReady } from './wrapped';
 import { PENCIL } from '../avatar/drawing';
 
@@ -1078,6 +1079,7 @@ function buildStudyOverview(): AppStudyOverview {
       completed: false,
     })),
     wrapped: demoWrappedReady(),
+    allLeuven: demoAllLeuvenCount(brusselsDateKey(0)),
   };
 }
 
@@ -2331,6 +2333,7 @@ export async function handleDemoRequest(
     } satisfies AppStudyExamRecallResult;
   }
   if (pathname === '/api/app/v1/studeren/wrapped') return demoWrapped();
+  if (pathname === '/api/app/v1/studeren/heel-leuven') return demoAllLeuven(brusselsDateKey(0)) ?? undefined;
   if (pathname === '/api/app/v1/studeren/bezoek' && method === 'GET') return buildDemoKeepsakes();
   if (method === 'POST' && pathname.startsWith('/api/app/v1/studeren/groepen/') && pathname.endsWith('/muur')) {
     return paintDemoWall((options.body as { pixels?: AppStudyWallPixel[] } | undefined)?.pixels ?? []);

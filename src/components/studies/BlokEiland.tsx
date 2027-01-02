@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { useFocusEffect } from 'expo-router';
-import { createContext, memo, useCallback, useContext, useMemo } from 'react';
-import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { createContext, memo, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { PixelRatio, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, {
   useAnimatedStyle,
   useDerivedValue,
@@ -21,6 +21,7 @@ import { onWall, placeWall, type IslandWall } from '../../blokken/muur';
 import { useNewYear } from '../../blokken/nieuwjaar';
 import {
   carSprite,
+  CITY_MAX_PLOTS,
   figureSprite,
   flowerSprite,
   lookAt,
@@ -29,6 +30,7 @@ import {
   walkerSprite,
   type CarHeading,
   type FigureKey,
+  type GroundTile,
   type Heading,
   type Lane,
   type Look,
@@ -151,6 +153,77 @@ export type IslandPerson = { key: string; look: AppStudyLook };
  */
 export const IslandViewerContext = createContext<{ close: () => void; /** Zoveel keer verkleind staat het eiland daar. */ fit: number } | null>(null);
 
+/** Zoveel gebouwen komen er per beeld bij op een grote stad; een gewone stad staat er meteen. */
+const BATCH = 200;
+/** Zoveel pixels telt de bodem hoogstens op het toestel (50 MB); een grotere stad wordt wat grover ingeladen. */
+const FLOOR_PIXELS = 12_500_000;
+
+/**
+ * De bodem. Die van een heel grote stad staat in stukken, en is te zwaar om op ware grootte in te laden.
+ * Het systeem laadt een beeld op de maat van zijn vlak: daarom staat ze dan kleiner en wordt ze uitvergroot.
+ */
+const Floor = memo(function Floor({ tiles, w, h, scale, top }: { tiles: GroundTile[]; w: number; h: number; scale: number; top: number }) {
+  if (tiles.length === 1) {
+    return <Image source={{ uri: tiles[0].uri }} contentFit="fill" style={[styles.still, { left: 0, top, width: w * scale, height: h * scale }]} />;
+  }
+  const detail = Math.min(1, Math.sqrt(FLOOR_PIXELS / (w * h)));
+  const shrink = Math.max(1, (scale * PixelRatio.get()) / detail);
+  const unit = scale / shrink;
+  return (
+    <View style={[styles.still, { left: 0, top, width: w * unit, height: h * unit, transformOrigin: 'top left', transform: [{ scale: shrink }] }]}>
+      {tiles.map((tile) => (
+        <Image
+          key={`${tile.x}:${tile.y}`}
+          source={{ uri: tile.uri }}
+          contentFit="fill"
+          style={[styles.still, { left: tile.x * unit, top: tile.y * unit, width: tile.w * unit, height: tile.h * unit }]}
+        />
+      ))}
+    </View>
+  );
+});
+
+const Batch = memo(function Batch({ buildings, scale, headroom }: { buildings: Placed[]; scale: number; headroom: number }) {
+  return buildings.map(({ key, sprite, order, left, top }) => (
+    <Image
+      key={key}
+      source={{ uri: sprite.uri }}
+      contentFit="fill"
+      style={[
+        styles.still,
+        {
+          left: left * scale,
+          top: (top + headroom) * scale,
+          width: sprite.w * scale,
+          height: sprite.h * scale,
+          zIndex: order * 2,
+        },
+      ]}
+    />
+  ));
+});
+
+/**
+ * De gebouwen. Honderden tegelijk laten het scherm even stilvallen, dus een grote stad groeit in een paar
+ * beelden vanuit het midden. `zIndex` bepaalt wie voor wie staat, niet de volgorde hier.
+ */
+function Houses({ buildings, scale, headroom }: { buildings: Placed[]; scale: number; headroom: number }) {
+  const [shown, setShown] = useState(1);
+  const batches = useMemo(() => {
+    const out: Placed[][] = [];
+    for (let start = 0; start < buildings.length; start += BATCH) out.push(buildings.slice(start, start + BATCH));
+    return out;
+  }, [buildings]);
+  useEffect(() => {
+    if (shown >= batches.length) return;
+    const frame = requestAnimationFrame(() => setShown((value) => value + 1));
+    return () => cancelAnimationFrame(frame);
+  }, [shown, batches.length]);
+  // Tot de grootste gewone stad zoals altijd: alles in een keer.
+  const count = buildings.length <= CITY_MAX_PLOTS ? batches.length : shown;
+  return batches.slice(0, count).map((batch, index) => <Batch key={index} buildings={batch} scale={scale} headroom={headroom} />);
+}
+
 /**
  * Elk gebouw op zijn perceel, het oudste in het midden. `alive` zet er verkeer op, en `visitors` wie je kan aantikken.
  * `festivity` zet de zaal van een VTK-dag op het voorste vrije perceel (`src/blokken/feest.ts`), met wie erbij hoort op straat.
@@ -174,6 +247,7 @@ export const Island = memo(function Island({
   parade = null,
   people = EMPTY_PEOPLE,
   mural = null,
+  huge = false,
 }: {
   plots: Plot[];
   landmarks?: AppStudyLandmark[];
@@ -194,6 +268,8 @@ export const Island = memo(function Island({
   /** Figuren die meewandelen (`FigureWalker`), met twee passen op de stoep; `null` is een lege plaats. */
   people?: (IslandPerson | null)[];
   mural?: IslandMural | null;
+  /** Eén eiland tot 1600 gebouwen (Heel Leuven), in plaats van hoogstens 400. */
+  huge?: boolean;
 }) {
   const router = useTabRouter();
   const viewer = useContext(IslandViewerContext);
@@ -220,12 +296,12 @@ export const Island = memo(function Island({
   // De zaal van een VTK-dag en de muur van een groep krijgen elk een perceel; zijn er geen vrij, dan
   // wordt de stad groter.
   const layout = useMemo(() => {
-    const base = islandLayout(plots, landmarks, stableLook, size);
+    const base = islandLayout(plots, landmarks, stableLook, size, huge);
     const extra = Number(hasFestivity) + Number(hasMural);
-    if (extra > 0 && base.plan.plots < plots.length + extra) return islandLayout(plots, landmarks, stableLook, plots.length + extra);
+    if (extra > 0 && base.plan.plots < plots.length + extra) return islandLayout(plots, landmarks, stableLook, plots.length + extra, huge);
     return base;
-  }, [plots, landmarks, stableLook, size, hasFestivity, hasMural]);
-  const { plan, ground, buildings, headroom: room } = layout;
+  }, [plots, landmarks, stableLook, size, huge, hasFestivity, hasMural]);
+  const { plan, ground, floor, buildings, headroom: room } = layout;
   const festivityScene = festivity?.scene ?? null;
   const venue = useMemo(
     () => (festivityScene ? placeVenue(layout, plots.length, festivityScene, stableLook) : null),
@@ -410,11 +486,7 @@ export const Island = memo(function Island({
           .join('. ')
           .replaceAll('.. ', '. ')}
       >
-        <Image
-          source={{ uri: ground.uri }}
-          contentFit="fill"
-          style={[styles.still, { left: 0, top: headroom * scale, width, height: ground.h * scale }]}
-        />
+        <Floor tiles={floor} w={ground.w} h={ground.h} scale={scale} top={headroom * scale} />
         {lit ? (
           <Weerschijn clock={showClock} zIndex={0} strength={0.45}>
             <Image
@@ -425,23 +497,7 @@ export const Island = memo(function Island({
           </Weerschijn>
         ) : null}
         {flight && sky ? <SleighShadow flight={flight} sky={sky} /> : null}
-        {buildings.map(({ key, sprite, order, left, top }) => (
-          <Image
-            key={key}
-            source={{ uri: sprite.uri }}
-            contentFit="fill"
-            style={[
-              styles.still,
-              {
-                left: left * scale,
-                top: (top + headroom) * scale,
-                width: sprite.w * scale,
-                height: sprite.h * scale,
-                zIndex: order * 2,
-              },
-            ]}
-          />
-        ))}
+        <Houses buildings={buildings} scale={scale} headroom={headroom} />
         {venue ? (
           <Image
             source={{ uri: venue.sprite.uri }}

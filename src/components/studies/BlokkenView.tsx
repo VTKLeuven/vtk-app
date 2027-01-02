@@ -66,6 +66,7 @@ import { LandmarkImage, plotsOf } from './blokArt';
 import { Island } from './BlokEiland';
 import { canChooseLandmark, currentLandmark, finishedLandmark, LANDMARK_TITLE, LandmarkPicker } from './BlokGroot';
 import { BlokBezig } from './BlokBezig';
+import { AllLeuvenRow } from './HeelLeuven';
 import { AvatarStack, currentGroup, GroupSheet, liveLine, presentMembers } from './BlokGroep';
 import { BlokKlaar } from './BlokKlaar';
 import { Nieuwjaarsgeschenk } from './BlokNieuwjaar';
@@ -798,6 +799,10 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
                 <ChevronRight color={COLORS.muted} size={18} />
               </Pressable>
             ),
+            // Iedereen die vandaag blokt (2 januari 2027), enkel zolang het op de site aan staat.
+            !showAll && overview.allLeuven ? (
+              <AllLeuvenRow key="heel-leuven" row count={overview.allLeuven} onPress={() => router.push('/heel-leuven')} />
+            ) : null,
           ]}
         />
       ) : null}
@@ -845,6 +850,7 @@ export function BlokkenView({ tabs }: { tabs: StudiesTabs }) {
             />
           </View>
         )}
+        {showAll && overview.allLeuven ? <AllLeuvenRow count={overview.allLeuven} onPress={() => router.push('/heel-leuven')} /> : null}
         {!showAll ? null : (
           <FriendsRow
             friends={friends.data}

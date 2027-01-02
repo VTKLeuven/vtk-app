@@ -8,10 +8,24 @@ een vast zaadje, dus `maak.py` geeft elke keer dezelfde stad. `x` loopt naar rec
 import numpy as np, networkx as nx
 from scipy.spatial import Voronoi, ConvexHull
 from scipy.ndimage import gaussian_filter1d, distance_transform_edt
+from scipy.spatial import cKDTree
 
 PLOT,BIG=(60,36),(120,72)
 WEG,STEEG,RING,DIJLE=6.5,3.2,8,5.5                                         # halve breedtes
+VEEL=500                                                                  # vanaf zoveel percelen enkel met de buren rekenen; eronder blijft elk plan byte voor byte gelijk
 GAP=19                                                                    # zoveel plaats is er tussen twee percelen
+
+def duw_buren(c,half):
+  """Zoals de duw in `pak`, maar enkel tussen buren: alles met alles vraagt bij 1600 percelen te lang."""
+  reik=2*half.max(0); ij=cKDTree(c/reik).query_pairs(1,p=np.inf,output_type='ndarray')
+  i,j=ij.T; d=c[i]-c[j]; o=half[i]+half[j]-np.abs(d); hit=(o>0).all(1)
+  if not hit.any(): return None
+  i,j,d,o=i[hit],j[hit],d[hit],o[hit]; as_=(o[:,0]>=o[:,1]).astype(int); r=np.arange(len(i)); s=o[r,as_]*np.sign(d[r,as_]+1e-9)
+  push=np.zeros_like(c); np.add.at(push,(i,as_),s); np.add.at(push,(j,as_),-s); return push
+
+def overlapt(c,half):
+  reik=2*half.max(0); i,j=cKDTree(c/reik).query_pairs(1,p=np.inf,output_type='ndarray').T
+  return ((half[i]+half[j]-np.abs(c[i]-c[j])-5)>0).all(1).any()
 
 def pak(n,b,seed):
   """Percelen rond een midden, de grote naar achter zodat er niets achter verdwijnt."""
@@ -23,12 +37,25 @@ def pak(n,b,seed):
   pull=np.zeros((k,2)); pull[:b]=np.array([(-.5,-.3),(.2,-.7),(-.7,.3),(.6,-.5),(-.75,-.8),(-.2,-.95)])[:b]*R
   for step in range(1500):
     c+=(pull-c)*(.012 if step<900 else 0)
+    if k>=VEEL:
+      for _ in range(2 if step<900 else 6):
+        push=duw_buren(c,half)
+        if push is None: break
+        c+=push*.3
+      continue
     for _ in range(2 if step<900 else 6):
       d=c[:,None]-c[None]; o=half[:,None]+half[None]-np.abs(d); o[np.arange(k),np.arange(k)]=-1
       hit=(o>0).all(2)
       if not hit.any(): break
       ax=(o[...,0]<o[...,1])[...,None]; push=np.where(np.concatenate([ax,~ax],2),o*np.sign(d+1e-9),0)*hit[...,None]
       c+=push.sum(1)*.3
+  if k>=VEEL:
+    for _ in range(20000):                                                  # een grote stad heeft meer stappen nodig om van binnen naar buiten uit te wijken
+      push=duw_buren(c,half)
+      if push is None or not overlapt(c,half): break
+      c+=push*.3
+    assert not overlapt(c,half),('percelen overlappen',n,b,seed)
+    return np.round(c-size/2).astype(int),size.astype(int)
   o=half[:,None]+half[None]-np.abs(c[:,None]-c[None]); o[np.arange(k),np.arange(k)]=-1
   assert not ((o-5)>0).all(2).any(),('percelen overlappen',n,b,seed)
   return np.round(c-size/2).astype(int),size.astype(int)
@@ -61,7 +88,7 @@ def ringweg(pos,size):
   rand=np.concatenate([np.concatenate([[(x+t,y+s*d) for t in range(0,w+1,4) for s in(0,1)],[(x+s*w,y+t) for t in range(0,d+1,4) for s in(0,1)]]) for (x,y),(w,d) in zip(pos,size)]).astype(float)
   d=rand-mid; pw=np.arctan2(*d.T[::-1])%(2*np.pi); pr=np.hypot(*d.T); hoek=lambda b: np.abs((a-b+np.pi)%(2*np.pi)-np.pi)
   for _ in range(90):                                                     # waar een perceel te dicht komt, wijkt de ring uit
-    ring=glad(mid+u*hull[:,None],6,True); af=np.hypot(*(rand[:,None]-ring[None]).transpose(2,0,1)).min(1)
+    ring=glad(mid+u*hull[:,None],6,True); af=cKDTree(ring).query(rand)[0] if len(pos)>=VEEL else np.hypot(*(rand[:,None]-ring[None]).transpose(2,0,1)).min(1)
     q=ring-mid; w=np.arctan2(*q.T[::-1])%(2*np.pi); o=w.argsort(); r=np.hypot(*q.T)
     kort=np.maximum(pr+2-np.interp(pw,w[o],r[o],period=2*np.pi),RING+4-af)
     if kort.max()<=0: break
@@ -238,7 +265,10 @@ STAP=7                                                                    # om d
 def volgorde(pos,size):
   """Van achter naar voren; los van elkaar staande rechthoeken hebben altijd zo'n volgorde."""
   k=len(pos); end=pos+size; g=nx.DiGraph(); g.add_nodes_from(range(k))
-  for i in range(k):
+  if k>=VEEL:
+    voor=(end[:,None]<=pos[None]).any(2)&~(end[None]<=pos[:,None]).any(2); np.fill_diagonal(voor,False); g.add_edges_from(zip(*(q.tolist() for q in np.nonzero(voor))))
+  else:
+   for i in range(k):
     for j in range(k):
       if i!=j and (end[i]<=pos[j]).any() and not (end[j]<=pos[i]).any(): g.add_edge(i,j)
   rank=np.zeros(k,int)
@@ -298,7 +328,7 @@ def banen(m):
       if len(d)>40: droog.append(glad(l[d],2))
   wandel=[baan(l) for l in sorted(droog,key=len,reverse=True)[:16]]
   hoog=np.where(np.arange(len(pos))<m['big'],125,48); gast=[]
-  for l in droog:
+  for l in droog if len(pos)<VEEL else ():                                # op een heel grote stad staan geen easter eggs
     def dicht(p):
       """Staat er een gebouw voor?"""
       s=p[0]-p[1]; t=p.sum()/2; a,b=pos,pos+size

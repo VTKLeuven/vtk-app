@@ -72,6 +72,7 @@ import type {
   AppFriendInvite,
   AppFriendLink,
   AppStudyAction,
+  AppStudyAllLeuven,
   AppStudyCity,
   AppStudyCityPeriod,
   AppStudyCollection,
@@ -629,6 +630,11 @@ export function fetchStudyGroupBoard(groupId: string, period: AppStudyGroupBoard
  */
 export function fetchStudyGroupCity(groupId: string, period: AppStudyGroupCityPeriod, back: number): Promise<AppStudyGroupCity> {
   return apiFetch(appApi(`/studeren/groepen/${encodeURIComponent(groupId)}/eiland?periode=${period}&terug=${back}&alle=1`));
+}
+
+/** Wat iedereen vandaag bouwde, op een eiland (2 januari 2027); `NOT_FOUND` als het op de site uit staat. */
+export function fetchStudyAllLeuven(): Promise<AppStudyAllLeuven> {
+  return apiFetch(appApi('/studeren/heel-leuven'));
 }
 
 /** De examens van een groep, voor de examenkalender (december 2026). */

@@ -1450,3 +1450,13 @@ bestaande in de nieuwe vorm goed (https://claude.ai/artifact/3einfq6J37uSTS6KMK8
   Nu lopen de dagen vanaf vandaag, met "gesloten" waar niets staat, en zegt de regel "Gesloten tot ma 4 jan 08:00".
 - **Alma op Home**: een potlood in plaats van het woord "Aanpassen".
 - **Burgieclan** krijgt geen meldingen, dus daar verandert niets.
+
+## 2 januari 2027: Heel Leuven
+
+- **Een eiland van iedereen**, elke dag opnieuw: elk gebouw dat vandaag ergens bij VTK gebouwd wordt, met enkel
+  initialen. Een rij op Blokken opent het; over het hele scherm zoom je in tot op een gebouw. Het bestuur zet het
+  tijdelijk aan in de admin, en het staat standaard uit. Het ontwerp staat in
+  `docs/superpowers/specs/2027-01-02-heel-leuven-design.md`.
+- **Nooit gesplitst**: er zijn plannen van 800 en 1600 percelen bij. Nagekeken op het web met 0, 143, 400, 800 en 1600
+  gebouwen; op een echte telefoon moet het nog bekeken worden.
+- **Burgieclan** heeft hetzelfde eiland op `/blokken/heel-leuven`.

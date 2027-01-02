@@ -996,6 +996,15 @@ beide zetten `fullScreenGestureEnabled` uit: terug gaat dan enkel vanaf de rand.
   het nieuwste opent, met de vogels, wie wandelt en het feest). Groter dan 400 niet: een plan wordt op
   de telefoon een beeld van tientallen MB. Een oudere app vraagt niets en krijgt er nog 120.
   Iedereen kiest zelf wat hij bouwt: er is geen gebouw van de groep.
+  **Heel Leuven** (2 januari 2027, `heel-leuven`, `HeelLeuven.tsx`): een eiland met wat iedereen vandaag
+  bouwde, als rij onder je groep en Mijn Leuven op Blokken, zolang het bestuur het aanzet (Admin › Website ›
+  App › Blokken; dan stuurt de site `allLeuven` in het overzicht). Elke dag begint het leeg. Je ziet enkel
+  initialen ("M.V.I."), het gebouw en de stand: zet er geen naam, tijd of ranglijst bij. Het wordt **nooit
+  in eilanden gesplitst**, want dat vroeg de gebruiker zo: tot 1600 gebouwen, met de prop `huge` van
+  `Island` en `EilandViewer`. De plannen van 800 en 1600 maakt `scripts/blokken/heel_leuven.py` in
+  `src/blokken/plans-groot.json` (enkel ingeladen als het nodig is), met de bodem in stukken (`groundTiles`),
+  want als een beeld is hij te groot voor een telefoon. Uitproberen: het demo-account op het web met
+  `?leuven=<aantal>` of `?leuven=uit` (`src/demo/heelLeuven.ts`).
   **Het scherm van een groep** (29 december 2026, optie 2 uit
   https://claude.ai/artifact/7ybfYiD6H8MM9wxiiMAH9a): bovenaan bleef alles zoals het was (de ranglijst met
   zestien mensen, Pauze en Porren, de rare vogels), en daaronder staan Examens, Eiland, Muur en Groepsfoto

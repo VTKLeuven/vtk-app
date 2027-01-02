@@ -1,6 +1,6 @@
 import type { AppStudyBuild, AppStudyLandmark } from '../api/contract';
 import { landmarkProgress, minutesOf } from './buildings';
-import { buildingSprite, cityPlan, groundSprite, landmarkSprite, roofOf, ruinRoofOf, ruinSprite, type Look, type Plan, type Sprite } from './sprites';
+import { buildingSprite, cityPlan, groundSprite, groundTiles, landmarkSprite, roofOf, ruinRoofOf, ruinSprite, type GroundTile, type Look, type Plan, type Sprite } from './sprites';
 
 /**
  * Waar elk gebouw op het eiland staat, zonder React. Het eiland in de app
@@ -53,21 +53,28 @@ export type Placed = {
 
 export type IslandLayout = {
   plan: Plan;
+  /** De bodem met haar maat. Bij een heel grote stad is `uri` leeg: teken dan `floor`. */
   ground: Sprite;
+  /** De bodem in stukken; een gewone stad heeft er een. */
+  floor: GroundTile[];
   /** Van achter naar voren is `order` oplopend. */
   buildings: Placed[];
   /** Zoveel blokjes lucht boven de bodem, voor de torens achteraan. */
   headroom: number;
 };
 
-/** Elk gebouw op zijn perceel, het oudste in het midden. `size`: minstens zoveel gewone percelen. */
-export function islandLayout(plots: Plot[], landmarks: AppStudyLandmark[], look: Look, size = 0): IslandLayout {
+/**
+ * Elk gebouw op zijn perceel, het oudste in het midden. `size`: minstens zoveel gewone percelen.
+ * `huge`: de stad mag voorbij 400 gebouwen groeien, tot 1600 (Heel Leuven).
+ */
+export function islandLayout(plots: Plot[], landmarks: AppStudyLandmark[], look: Look, size = 0, huge = false): IslandLayout {
   const big = landmarks.flatMap((landmark) => {
     const sprite = landmarkSprite(landmark.key, landmarkProgress(landmark), look);
     return sprite ? [{ key: landmark.key as string, sprite, ...BIG }] : [];
   });
-  const plan = cityPlan(Math.max(size, plots.length), big.length);
+  const plan = cityPlan(Math.max(size, plots.length), big.length, huge);
   const ground = groundSprite(plan, look);
+  const floor = groundTiles(plan, look);
 
   const buildings = [
     ...big.slice(0, plan.big).map((entry, index) => ({ ...entry, roof: null, slot: plan.slots[index] })),
@@ -91,8 +98,8 @@ export function islandLayout(plots: Plot[], landmarks: AppStudyLandmark[], look:
     top: plan.top - 1 + (x + y + w + d) / 2 - sprite.h,
   }));
   // De torens achteraan steken boven de bodem uit, en wie daar wandelt ook een beetje.
-  const headroom = Math.max(14, ...buildings.map(({ top }) => -top));
-  return { plan, ground, buildings, headroom };
+  const headroom = buildings.reduce((most, { top }) => Math.max(most, -top), 14);
+  return { plan, ground, floor, buildings, headroom };
 }
 
 /**

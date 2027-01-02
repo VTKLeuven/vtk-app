@@ -23,6 +23,12 @@ import { IslandViewerContext } from './BlokEiland';
 const RENDER = 2.5;
 /** Op ware grootte past het eiland in de breedte; zover kan je inzoomen. */
 const MAX_ZOOM = 5;
+/**
+ * Op een heel grote stad (Heel Leuven) is een gebouw in het begin maar een paar punten groot: dan kan je
+ * verder inzoomen, en wordt ze groter getekend zodat de pixels ook dan scherp blijven.
+ */
+const HUGE_RENDER = 6;
+const HUGE_ZOOM = 9;
 const SPRING = { damping: 22, stiffness: 220 };
 /** Vanaf hier is de lucht paars genoeg voor lichte tekst. */
 const LIGHT_TEXT_FROM = 0.6;
@@ -33,6 +39,7 @@ export function EilandViewer({
   island,
   footer,
   tappable = true,
+  huge = false,
   onClose,
 }: {
   title: string;
@@ -44,15 +51,18 @@ export function EilandViewer({
   footer?: React.ReactNode;
   /** Of een tik op een gebouw iets doet; anders zegt de uitleg bovenaan dat niet. */
   tappable?: boolean;
+  /** Een stad van honderden gebouwen: verder inzoomen. */
+  huge?: boolean;
   onClose: () => void;
 }) {
-  const viewer = useMemo(() => ({ close: onClose, fit: 1 / RENDER }), [onClose]);
+  const render = huge ? HUGE_RENDER : RENDER;
+  const viewer = useMemo(() => ({ close: onClose, fit: 1 / render }), [onClose, render]);
   return (
     <Modal visible animationType="fade" onRequestClose={onClose} statusBarTranslucent>
       {/* Een modal is een eigen venster: zonder een eigen root komen de gebaren er niet aan (`PhotoViewer.tsx`). */}
       <GestureHandlerRootView style={[styles.root, { backgroundColor: skyColor(PIXEL.tiles.sky, COLORS.band, dusk, true) }]}>
         <IslandViewerContext.Provider value={viewer}>
-          <Stage island={island} />
+          <Stage island={island} render={render} maxZoom={huge ? HUGE_ZOOM : MAX_ZOOM} />
         </IslandViewerContext.Provider>
         <Chrome title={title} night={dusk >= LIGHT_TEXT_FROM} footer={footer} tappable={tappable} onClose={onClose} />
       </GestureHandlerRootView>
@@ -60,13 +70,13 @@ export function EilandViewer({
   );
 }
 
-function Stage({ island }: { island: (width: number) => React.ReactNode }) {
+function Stage({ island, render, maxZoom }: { island: (width: number) => React.ReactNode; render: number; maxZoom: number }) {
   const { width, height } = useWindowDimensions();
-  const fit = 1 / RENDER;
-  const big = width * RENDER;
+  const fit = 1 / render;
+  const big = width * render;
   // Enkel voor hoever je mag schuiven; het eiland zelf staat met flex in het midden, zodat
   // het niet verspringt wanneer de hoogte binnenkomt.
-  const content = useSharedValue(height * RENDER);
+  const content = useSharedValue(height * render);
 
   const scale = useSharedValue(fit);
   // Op oudejaarsnacht staat er lucht boven de stad: dan is ze op een breed scherm wat kleiner, zodat het
@@ -103,7 +113,7 @@ function Stage({ island }: { island: (width: number) => React.ReactNode }) {
   };
   const settle = () => {
     'worklet';
-    const s = Math.min(fit * MAX_ZOOM, Math.max(rest.value, scale.value));
+    const s = Math.min(fit * maxZoom, Math.max(rest.value, scale.value));
     scale.value = withSpring(s, SPRING);
     x.value = withSpring(clamp(x.value, limit(s, big, width)), SPRING);
     y.value = withSpring(clamp(y.value, limit(s, content.value, height)), SPRING);
@@ -133,7 +143,7 @@ function Stage({ island }: { island: (width: number) => React.ReactNode }) {
         focusY.value = fy;
         return;
       }
-      const next = Math.min(fit * MAX_ZOOM * 1.3, Math.max(rest.value * 0.7, startScale.value * event.scale));
+      const next = Math.min(fit * maxZoom * 1.3, Math.max(rest.value * 0.7, startScale.value * event.scale));
       const ratio = next / startScale.value;
       // Het punt onder je vingers blijft onder je vingers, ook als je ze verschuift.
       scale.value = next;

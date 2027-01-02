@@ -400,14 +400,33 @@ export type Plan = {
   /** Stukken stoep waar geen gebouw voor staat, voor de easter eggs. */
   guests: Lane[];
 };
+/** Een stuk van de bodem van een heel grote stad; `x` en `y` in blokjes vanaf haar linkerbovenhoek. */
+type TileRaw = Raw & { x: number; y: number };
+/** Een plan uit `plans-groot.json`: de bodem is te groot voor een beeld en staat er in stukken. */
+type HugePlan = Plan & { w: number; h: number; tiles: TileRaw[] };
 const plans = plansData as (Plan & Raw)[];
+
+let hugePlans: HugePlan[] | null = null;
+/**
+ * De plannen van 800 en 1600 percelen voor Heel Leuven (2 januari 2027, `scripts/blokken/heel_leuven.py`).
+ * Pas ingeladen als een stad zo groot wordt: voor elk ander eiland zijn ze enkel gewicht.
+ */
+function loadHugePlans(): HugePlan[] {
+  hugePlans ??= require('./plans-groot.json') as HugePlan[];
+  return hugePlans;
+}
 
 /**
  * De kleinste stad waar alles op past, of de grootste met plaats voor de grote bouwwerken.
  * De plannen van 200 en 400 (21 december 2026, voor het eiland van een groep) hebben er geen,
  * en staan achteraan: daarom niet zomaar het laatste plan.
  */
-export function cityPlan(plots: number, big: number): Plan {
+export function cityPlan(plots: number, big: number, huge = false): Plan {
+  // Enkel Heel Leuven groeit voorbij de grootste gewone stad; een groep krijgt er dan een eiland bij.
+  if (huge && big === 0 && plots > CITY_MAX_PLOTS) {
+    const cities = loadHugePlans();
+    return cities.find((plan) => plan.plots >= plots) ?? cities[cities.length - 1];
+  }
   return (
     plans.find((plan) => plan.plots >= plots && plan.big >= big) ??
     plans.filter((plan) => plan.big >= big).reduce<Plan | undefined>((best, plan) => (!best || plan.plots > best.plots ? plan : best), undefined) ??
@@ -420,5 +439,16 @@ export const CITY_MAX_PLOTS = Math.max(...plans.map((plan) => plan.plots));
 
 /** De bodem van een stad: straten, water, gras en bomen. */
 export function groundSprite(plan: Plan, look: Look): Sprite {
+  // Een heel grote stad heeft enkel stukken (`groundTiles`); hier telt dan enkel haar maat.
+  if ('tiles' in plan) return { uri: '', w: (plan as HugePlan).w, h: (plan as HugePlan).h };
   return paint(`bodem:${plan.plots}:${plan.big}`, plan as Plan & Raw, look);
+}
+
+/** Een stuk bodem op zijn plaats, in blokjes. */
+export type GroundTile = Sprite & { x: number; y: number };
+
+/** De bodem om te tekenen: een beeld, of bij een heel grote stad de stukken ervan. */
+export function groundTiles(plan: Plan, look: Look): GroundTile[] {
+  if (!('tiles' in plan)) return [{ ...groundSprite(plan, look), x: 0, y: 0 }];
+  return (plan as HugePlan).tiles.map((tile, index) => ({ ...paint(`bodem:${plan.plots}:${index}`, tile, look), x: tile.x, y: tile.y }));
 }
